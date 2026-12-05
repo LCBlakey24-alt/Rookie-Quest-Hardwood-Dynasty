@@ -1,13 +1,27 @@
+import type { ReactNode } from 'react';
+import { useMemo } from 'react';
+import { SeasonStatLine } from './SeasonStatLine';
+import { aggregateSeasonPlayers } from '../game/seasonPlayerStats';
+import type { SimulatedGameResult } from '../game/simulateGame';
+import type { SeasonResultArchive } from '../types/careerSave';
 import { canReleasePlayer, createRenewedContract, formatMoney, getContractRiskLabel, getExpiringPlayers, getPlayerContract, getReleaseSaving, getTeamAnnualWages } from '../game/contracts';
 import type { Player, Team } from '../types/basketball';
 
 type ContractsScreenProps = {
   team: Team;
+  season: number;
+  leagueResults: SimulatedGameResult[];
+  playoffResults: SimulatedGameResult[];
+  previousSeason?: SeasonResultArchive;
   onReleasePlayer: (playerId: string) => void;
   onRenewContract: (playerId: string) => void;
 };
 
-export function ContractsScreen({ team, onReleasePlayer, onRenewContract }: ContractsScreenProps) {
+export function ContractsScreen({ team, season, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract }: ContractsScreenProps) {
+  const [league, playoffs] = useMemo(() => [leagueResults, playoffResults].map((results) =>
+    new Map(aggregateSeasonPlayers(results, team.id).map((row) => [row.playerId, row]))),
+    [leagueResults, playoffResults, team.id]);
+  const previous = previousSeason?.managedClubPlayers;
   const annualWages = getTeamAnnualWages(team);
   const expiringPlayers = getExpiringPlayers(team);
   const highRiskPlayers = team.roster.filter((player) => getContractRiskLabel(player, team) === 'High risk');
@@ -22,7 +36,7 @@ export function ContractsScreen({ team, onReleasePlayer, onRenewContract }: Cont
         <div>
           <p className="eyebrow">Contracts</p>
           <h3>{team.name} wage structure</h3>
-          <p className="muted">Review squad wages, expiring deals and contract risk before future recruitment.</p>
+          <p className="muted">Compare wages and renewal offers with what each player produced on court.</p>
         </div>
         <span className="chip">{formatMoney(annualWages)} annual wages</span>
       </div>
@@ -94,7 +108,19 @@ export function ContractsScreen({ team, onReleasePlayer, onRenewContract }: Cont
 
         <div className="box-score-list full-box-score-list">
           {sortedRoster.map((player) => (
-            <ContractRow onReleasePlayer={onReleasePlayer} onRenewContract={onRenewContract} player={player} team={team} key={player.id} />
+            <ContractRow onReleasePlayer={onReleasePlayer} onRenewContract={onRenewContract} player={player} team={team} key={player.id}>
+              <details>
+                <summary>{player.name} season performance</summary>
+                <p><strong>Season {season} league:</strong> <SeasonStatLine row={league.get(player.id)} /></p>
+                <p><strong>Season {season} playoffs:</strong> <SeasonStatLine row={playoffs.get(player.id)} /></p>
+                {previous && (
+                  <>
+                    <p><strong>Season {previousSeason?.seasonNumber} league:</strong> <SeasonStatLine row={previous.league.find((row) => row.teamId === team.id && row.playerId === player.id)} /></p>
+                    <p><strong>Season {previousSeason?.seasonNumber} playoffs:</strong> <SeasonStatLine row={previous.playoffs.find((row) => row.teamId === team.id && row.playerId === player.id)} /></p>
+                  </>
+                )}
+              </details>
+            </ContractRow>
           ))}
         </div>
       </article>
@@ -112,7 +138,7 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
   );
 }
 
-function ContractRow({ onReleasePlayer, onRenewContract, player, team }: { onReleasePlayer: (playerId: string) => void; onRenewContract: (playerId: string) => void; player: Player; team: Team }) {
+function ContractRow({ onReleasePlayer, onRenewContract, player, team, children }: { children: ReactNode; onReleasePlayer: (playerId: string) => void; onRenewContract: (playerId: string) => void; player: Player; team: Team }) {
   const contract = getPlayerContract(player, team);
   const renewedContract = createRenewedContract(player, team);
   const releaseApproval = canReleasePlayer(team, player.id);
@@ -125,6 +151,7 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team }: { onRel
         <strong>{player.name}</strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
         {canRenew && <span>Renewal offer: {formatMoney(renewedContract.annualWage)} / {renewedContract.yearsRemaining} year{renewedContract.yearsRemaining === 1 ? '' : 's'}</span>}
+        {children}
         <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {releaseApproval.reason}</span>
       </div>
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />

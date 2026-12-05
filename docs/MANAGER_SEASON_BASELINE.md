@@ -30,6 +30,12 @@ The aim is to prove the club-management loop before graphics or animation work. 
 
 ## Basic offseason and next season
 
-After a champion has been crowned, open **Summary → Offseason → Start Season 2** (or the next season number). The same club, squad, player development, contracts, rotation, tactics and training responsibilities carry over. Offseason rest clears accumulated fatigue. Outstanding injuries, player ages and contract years stay unchanged in this baseline; retirements, renewals and market changes are separate future work.
+After a champion has been crowned, open **Summary → Offseason → Start Season 2** (or the next season number). The same club, squad, player development, contracts, rotation, tactics and training responsibilities carry over. Offseason rest clears accumulated fatigue. Outstanding injuries, player ages and contract years stay unchanged in this baseline; contract expiry, retirements and market changes are separate future work.
 
-The next season starts with fresh standings and the same league format. **Summary → Past seasons** keeps the final table, champion and runner-up, all fixture scores and the manager’s cumulative record. The archive keeps scorelines rather than detailed box scores and individual game reports. Version 10 files include the year and history. Season 1 and in-progress match saves from earlier builds remain readable.
+The next season starts with fresh standings and the same league format. **Summary → Past seasons** keeps the final table, champion and runner-up, all fixture scores and the manager’s cumulative record. The archive keeps scorelines and compact season totals for the managed club's players rather than individual game reports. Version 10 files include the year and history. Season 1 and in-progress match saves from earlier builds remain readable.
+
+## Contract decisions and season evidence
+
+**Summary → Offseason → Review Contracts** opens the existing wage, release and renewal decisions. Expand a player's **season performance** beside their contract to see league and playoff totals separately, including corner threes and turnovers per recorded ball-handling chance. In the next season the cards can show the previous season as well. **Summary → Past seasons → Squad performance** looks back at that season even if a player has since left.
+
+Stats are aggregated from finished box scores. Percentages use summed makes and attempts, not the average of game percentages. Old results without detailed shooting contribute only their recorded basic counting stats; the coverage label tells you how many games had detail. Previously archived score-only seasons cannot be backfilled. Contract years do not tick down yet; this pass supports the decision without changing offers or the transfer market.

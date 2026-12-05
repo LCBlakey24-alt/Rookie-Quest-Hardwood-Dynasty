@@ -885,7 +885,11 @@ export function App() {
         {activeView === 'Team Select' && <TeamSelectScreen selectedTeamId={selectedTeam.id} teams={effectiveTeams} onSelectTeam={handleSelectTeam} onCreateCustomTeam={handleCreateCustomTeam} />}
         {activeView === 'Roster' && <RosterScreen team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition} />}
         {activeView === 'Development' && <DevelopmentScreen latestDevelopmentReport={latestDevelopmentReport} team={selectedTeam} />}
-        {activeView === 'Contracts' && <ContractsScreen team={selectedTeam} onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} />}
+        {activeView === 'Contracts' && <ContractsScreen
+          team={selectedTeam} season={currentSeason} leagueResults={results} playoffResults={playoffResults}
+          previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
+          onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract}
+        />}
         {activeView === 'Free Agents' && <FreeAgentsScreen signedFreeAgentIds={signedFreeAgentIds} team={selectedTeam} onSignFreeAgent={handleSignFreeAgent} />}
         {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}
         {activeView === 'Tactics' && (
@@ -952,6 +956,7 @@ export function App() {
               <p className="eyebrow">Season {currentSeason} complete</p>
               <h3>Offseason</h3>
               <p>The squad rests and keeps its progress. Your club, rotation, tactics and staff instructions carry over. Season {currentSeason}’s standings and scores go into Past seasons.</p>
+              <button className="secondary-action" onClick={() => setActiveView('Contracts')}>Review Contracts</button>
               <button className="primary-action" disabled={isSimulating} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
             </article>}
             <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />

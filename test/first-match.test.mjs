@@ -33,6 +33,9 @@ const { suggestClub, createPlaceholderCrest } = await server.ssrLoadModule('/src
 const { startNextSeason } = await server.ssrLoadModule('/src/game/seasonTransition.ts');
 const { createEmptyCareerHistory } = await server.ssrLoadModule('/src/types/careerSave.ts');
 
+const { aggregateSeasonPlayers } = await server.ssrLoadModule('/src/game/seasonPlayerStats.ts');
+const { newShotLine } = await server.ssrLoadModule('/src/game/playerSkills.ts');
+
 test('every stock rotation totals 200 and keeps five starters', () => {
   for (const team of teams) {
     const rotation = createDefaultRotation(team);
@@ -306,6 +309,8 @@ test('offseason only advances once after a completed bracket and preserves the c
   assert.equal(next.history.champions[0].championTeamId, playoffResults.at(-1).winnerTeamId);
   assert.equal(next.history.resultArchive[0].regularSeasonResults.length, 132);
   assert.equal(next.history.resultArchive[0].playoffResults.length, 7);
+  assert.equal(total(next.history.resultArchive[0].managedClubPlayers.league, 'minutes'),
+    regularResults.filter((g) => [g.homeTeamId, g.awayTeamId].includes(team.id)).reduce((n, g) => n + (g.overtime ? 225 : 200), 0));
   assert.equal(next.history.resultArchive[0].regularSeasonResults[0].firstHalf, undefined);
   assert.equal(next.history.managerRecord.regularSeasonWins + next.history.managerRecord.regularSeasonLosses, 22);
   assert.equal(next.history.managerRecord.seasonsCompleted, 1);
@@ -406,4 +411,17 @@ test('shot zones, turnover chances, points, assists and live rebounds reconcile 
     }
     assert.equal(total(allRows,'rebounds'), misses);
   }
+});
+
+
+test('season player record sums weighted denominators and distinguishes legacy stat coverage', () => {
+  const teamId = 'bristol-breakers';
+  const player = { playerId: 'bristol-2', playerName: 'Dante Vale', teamId, minutes: 25, points: 3, rebounds: 2, assists: 1 };
+  const detail = (attempts) => ({ ...player, shooting: { ...newShotLine(), zones: { ...newShotLine().zones, corner: [1, attempts] }, used: attempts, turnovers: 1 } });
+  const home = (row) => ({ homeTeamId: teamId, awayTeamId: 'london', homeBoxScore: [row] });
+  const away = (row) => ({ awayTeamId: teamId, homeTeamId: 'london', awayBoxScore: [row] });
+  const [row] = aggregateSeasonPlayers([home(detail(1)), away(detail(9)), home(player), home({ ...player, minutes: 0 }), { homeTeamId: teamId, topPerformers: [player] }], teamId);
+  assert.deepEqual(row.shooting.zones.corner, [2, 10]);
+  assert.deepEqual([row.games, row.trackedGames, row.minutes, row.assists, row.shooting.turnovers, row.shooting.used], [3, 2, 75, 3, 2, 10]);
+  assert.equal(aggregateSeasonPlayers([home(player)], teamId)[0].shooting, undefined);
 });

@@ -1,3 +1,4 @@
+import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
 import type { SimulatedGameResult } from './simulateGame';
@@ -106,6 +107,10 @@ export function archiveCompletedSeason(input: {
         seasonNumber: input.currentSeason,
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
         playoffResults: input.playoffResults.map(archiveScore),
+        managedClubPlayers: {
+          league: aggregateSeasonPlayers(input.regularSeasonResults, input.selectedTeamId),
+          playoffs: aggregateSeasonPlayers(input.playoffResults, input.selectedTeamId),
+        },
       },
     ],
     managerRecord: {

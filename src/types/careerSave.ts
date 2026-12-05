@@ -1,3 +1,4 @@
+import type { SeasonPlayerRow } from '../game/seasonPlayerStats';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { TacticalSettings } from '../game/tactics';
@@ -28,6 +29,7 @@ export type SeasonResultArchive = {
   seasonNumber: number;
   regularSeasonResults: ArchivedGame[];
   playoffResults: ArchivedGame[];
+  managedClubPlayers?: { league: SeasonPlayerRow[]; playoffs: SeasonPlayerRow[] };
 };
 
 export type ManagerCareerRecord = {

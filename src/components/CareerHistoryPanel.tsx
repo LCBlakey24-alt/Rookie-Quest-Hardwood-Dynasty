@@ -1,3 +1,4 @@
+import { SeasonStatLine } from './SeasonStatLine';
 import type { ArchivedGame, CareerHistory } from '../types/careerSave';
 
 export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory; teamId: string }) {
@@ -28,6 +29,20 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
               <summary>Final standings</summary>
               <ol>{table.map((row) => <li key={row.teamId}>{row.teamName}: {row.wins}–{row.losses}</li>)}</ol>
             </details>
+            {games?.managedClubPlayers ? (
+              <details>
+                <summary>Squad performance</summary>
+                {(['league', 'playoffs'] as const).map((stage) => {
+                  const managed = games.managedClubPlayers?.[stage].filter((row) => row.teamId === teamId) ?? [];
+                  return <section key={stage} aria-label={stage === 'league' ? 'Archived league performance' : 'Archived playoff performance'}>
+                    <h4>{stage === 'league' ? 'League' : 'Playoffs'}</h4>
+                    {managed.length
+                      ? <ul>{managed.map((row) => <li key={row.playerId}><strong>{row.playerName}:</strong> <SeasonStatLine row={row} /></li>)}</ul>
+                      : <p>No player minutes were recorded for this stage.</p>}
+                  </section>;
+                })}
+              </details>
+            ) : <p>This season was archived before individual stats were saved.</p>}
             {games && (
               <>
                 <details>
