@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
+import { dutyLead } from './game/staffDepartment';
 import { StaffScreen } from './components/StaffScreen';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { ContractsScreen } from './components/ContractsScreen';
@@ -861,10 +862,10 @@ export function App() {
             </div>
             <div className="option-row">
               <label>Training lead <select value={routine.training} onChange={(e) => setRoutine(setDecisionOwners(routine, { training: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
-                <option value="manager">Manager</option><option value="staff">Training coach</option>
+                <option value="manager">Manager</option><option value="staff">{dutyLead(routine.department, 'training').member.name}</option>
               </select></label>
               <label>Lineup lead <select value={routine.lineup} onChange={(e) => setRoutine(setDecisionOwners(routine, { lineup: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
-                <option value="manager">Manager</option><option value="staff">Assistant coach</option>
+                <option value="manager">Manager</option><option value="staff">{dutyLead(routine.department, 'lineup').member.name}</option>
               </select></label>
             </div>
             {routine.overrides?.lineup && <p>Your rotation will be used for the next game only.</p>}
@@ -959,7 +960,7 @@ export function App() {
         />}
         {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}
         {activeView === 'Staff' && (
-          <StaffScreen team={selectedTeam}>
+          <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
               trainingFocus={trainingFocus} preparationDue={preparationDue} onChange={setRoutine}
               openTactics={() => setActiveView('Tactics')} />

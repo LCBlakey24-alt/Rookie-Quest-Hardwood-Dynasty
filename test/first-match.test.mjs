@@ -791,3 +791,57 @@ test('taking permanent control clears only that job’s temporary choices, and o
     { ...both, day: MATCH_DAY });
   assert.deepEqual(normaliseRoutine(defaultRoutine), defaultRoutine);
 });
+
+
+const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
+  await server.ssrLoadModule('/src/game/staffDepartment.ts');
+
+test('every club can hire a specialist, with real limits against duplicate, unaffordable and unknown hires', () => {
+  assert.equal(staffCandidates.length, 10);
+  for (const club of teams) {
+    const department = hireStaff(club, undefined, 'staff-nia-okafor');
+    assert.ok(department, club.name);
+    assert.equal(departmentMembers(department).length, 5);
+    assert.deepEqual(hireStaff(club, department, 'staff-nia-okafor'), department);
+    assert.deepEqual(hireStaff(club, department, 'bad-id'), department);
+  }
+  const bristolStaff = hireStaff(bristol, undefined, 'staff-nia-okafor');
+  assert.deepEqual(hireStaff(bristol, bristolStaff, 'staff-callum-shaw'), bristolStaff);
+});
+
+test('attack and defence specialists make distinct decisions; save restore retains appointments and a manager override wins', () => {
+  const recruit = (id, club = bristol) => {
+    const hired = hireStaff(club, undefined, id);
+    return assignStaff(assignStaff(hired, 'training', id), 'lineup', id);
+  };
+  const attack = { ...defaultRoutine, training: 'staff', lineup: 'staff', department: recruit('staff-nia-okafor') };
+  const defence = { ...attack, department: recruit('staff-callum-shaw') };
+  const evidence = prepareForMatch(bristol, attack, 'Balanced').routine.completed;
+  assert.deepEqual(evidence.map(({ focus, staffName }) => [focus, staffName]), [['Offense', 'Nia Okafor'], ['Offense', 'Nia Okafor']]);
+  assert.deepEqual(prepareForMatch(bristol, defence, 'Balanced').routine.completed.map(({ focus }) => focus), ['Defense', 'Defense']);
+  assert.equal(resolveTraining(bristol, overridePractice(attack, 'tuesday', 'Conditioning'), 'Balanced', 'tuesday'), 'Conditioning');
+  assert.deepEqual(normaliseRoutine(JSON.parse(JSON.stringify(attack))), attack);
+  assert.deepEqual(beginNextWeek(attack).department, attack.department);
+  const club = { ...bristol, roster: bristol.roster.map((p) => ['bristol-1', 'bristol-6'].includes(p.id)
+    ? { ...p, overall: 78, skills: p.id === 'bristol-1' ? { pass: 95, corner: 95, perimeter: 48 } : { pass: 48, corner: 48, perimeter: 95 } } : p) };
+  assert.equal(resolveLineup(club, swapped, attack).find(({ playerId }) => playerId === 'bristol-1').isStarter, true);
+  assert.equal(resolveLineup(club, swapped, defence).find(({ playerId }) => playerId === 'bristol-6').isStarter, true);
+  assert.equal(total(resolveLineup(club, swapped, defence), 'minutes'), 200);
+  assert.deepEqual(resolveLineup(club, swapped, overrideLineup(defence, true)), resolveGameRotation(club, swapped));
+});
+
+test('advisers cannot be assigned outside their expertise and released coaches return duties to the starter staff', () => {
+  const base = hireStaff(london, undefined, 'staff-finn-murray');
+  const department = hireStaff(london, base, 'staff-asha-singh');
+  assert.deepEqual(assignStaff(department, 'lineup', 'staff-asha-singh'), department);
+  assert.deepEqual(assignStaff(department, 'training', 'staff-finn-murray'), department);
+  const appointed = assignStaff(department, 'training', 'staff-asha-singh');
+  const oneTired = { ...bristol, roster: bristol.roster.map((player, i) => ({ ...player, fatigue: i ? 0 : 36 })) };
+  assert.equal(resolveTraining(oneTired, { ...defaultRoutine, training: 'staff', department: appointed }, 'Balanced'), 'Conditioning');
+  const reduced = releaseStaff(appointed, 'staff-asha-singh');
+  assert.equal(dutyLead(reduced, 'training').member.name, 'Elsie Ward');
+  assert.equal(reduced.hires.length, 1);
+  assert.match(staffBriefForTeam(departmentMembers(reduced).at(-1), bristol), /corner.*above the break/);
+  const old = normaliseRoutine({ ...defaultRoutine, department: { hires: ['bad-id'], training: 'bad-id' } });
+  assert.deepEqual(old, defaultRoutine);
+});

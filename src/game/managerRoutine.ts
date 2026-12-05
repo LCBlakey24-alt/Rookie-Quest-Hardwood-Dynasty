@@ -1,3 +1,5 @@
+import { dutyLead, normaliseDepartment, type StaffDepartment } from './staffDepartment';
+import { playerSkills } from './playerSkills';
 import { createDefaultRotation, resolveGameRotation } from './rotation';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { RotationPlan, Team } from '../types/basketball';
@@ -8,6 +10,7 @@ export type PracticeEffect = {
   slot: PracticeSlot;
   focus: TrainingFocus;
   owner: DecisionOwner;
+  staffName?: string;
   form: number;
   morale: number;
   fatigue: number;
@@ -19,6 +22,7 @@ export type ManagerRoutine = {
   lineup: DecisionOwner;
   planned: Record<PracticeSlot, TrainingFocus | null>;
   completed: PracticeEffect[];
+  department?: StaffDepartment;
   overrides?: { practice?: Partial<Record<PracticeSlot, TrainingFocus>>; lineup?: true };
 };
 export const MATCH_DAY = 6;
@@ -57,12 +61,14 @@ export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): Manage
     }
   }
   if (value?.lineup === 'staff' && value.overrides?.lineup === true) overrides.lineup = true;
+  const department = normaliseDepartment(value?.department);
   return {
     day,
     training: value?.training === 'staff' ? 'staff' : 'manager',
     lineup: value?.lineup === 'staff' ? 'staff' : 'manager',
     planned: { tuesday: isFocus(tuesday) ? tuesday : null, thursday: isFocus(thursday) ? thursday : null },
     completed,
+    ...(department ? { department } : {}),
     ...(Object.keys(overrides).length ? { overrides } : {}),
   };
 }
@@ -112,26 +118,37 @@ export function beginNextWeek(routine: ManagerRoutine): ManagerRoutine {
 export function resolveTraining(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, slot?: PracticeSlot): TrainingFocus {
   if (routine.training === 'manager') return (slot && routine.planned[slot]) || manualFocus;
   if (slot && routine.overrides?.practice?.[slot]) return routine.overrides.practice[slot]!;
-  return recommendTraining(team);
+  return recommendTraining(team, routine.department);
 }
 
-export function recommendTraining(team: Team): TrainingFocus {
+export function recommendTraining(team: Team, department?: StaffDepartment): TrainingFocus {
+  const policy = dutyLead(department, 'training').policy;
   const needRecovery = team.roster.some((player) => player.injury)
-    || team.roster.filter((player) => (player.fatigue ?? 0) >= 45).length >= 2;
-  return needRecovery ? 'Conditioning' : 'Balanced';
+    || team.roster.filter((player) => (player.fatigue ?? 0) >= (policy === 'recovery' ? 35 : 45)).length >= (policy === 'recovery' ? 1 : 2);
+  return needRecovery ? 'Conditioning' : policy === 'attack' ? 'Offense' : policy === 'defence' ? 'Defense' : 'Balanced';
 }
 
 export function resolveLineup(team: Team, planned: RotationPlan, routine: ManagerRoutine): RotationPlan {
   if (routine.lineup === 'manager' || routine.overrides?.lineup) return resolveGameRotation(team, planned);
-  return recommendLineup(team);
+  return recommendLineup(team, routine.department);
 }
 
-export function recommendLineup(team: Team): RotationPlan {
+export function recommendLineup(team: Team, department?: StaffDepartment): RotationPlan {
+  const policy = dutyLead(department, 'lineup').policy;
+  function selectionScore(player: Team['roster'][number]) {
+    if (policy === 'youth') return player.overall + (player.age <= 23 ? Math.min(4, Math.max(0, (player.potential - player.overall) * 0.3)) : 0);
+    if (policy !== 'attack' && policy !== 'defence') return player.overall;
+    const skills = playerSkills(player);
+    const big = player.position === 'C' || player.position === 'PF';
+    const fit = policy === 'attack' ? (big ? skills.finish : (skills.pass + Math.max(skills.corner, skills.above)) / 2)
+      : (big ? skills.protect : skills.perimeter);
+    return player.overall * 0.65 + fit * 0.35;
+  }
   const evaluated = {
     ...team,
     roster: team.roster.map((player) => ({
       ...player,
-      overall: player.overall - ((player.fatigue ?? 0) * 0.10)
+      overall: selectionScore(player) - ((player.fatigue ?? 0) * 0.10)
         - (player.injury?.severity === 'Major' ? 40 : player.injury?.severity === 'Minor' ? 20 : player.injury ? 8 : 0),
     })),
   };
@@ -178,8 +195,11 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
     return { ...player, form, morale, fatigue };
   });
   const average = (value: number) => Math.round(10 * value / (roster.length || 1)) / 10;
+  const owner = routine.overrides?.practice?.[entry.slot] ? 'manager' as const : routine.training;
+  const staffLead = owner === 'staff' ? dutyLead(routine.department, 'training') : undefined;
   const outcome = {
-    slot: entry.slot, focus, owner: routine.overrides?.practice?.[entry.slot] ? 'manager' as const : routine.training,
+    slot: entry.slot, focus, owner,
+    ...(staffLead?.policy ? { staffName: staffLead.member.name } : {}),
     form: average(total.form), morale: average(total.morale), fatigue: average(total.fatigue),
   };
   const consumed = { ...routine.overrides?.practice };
@@ -207,7 +227,7 @@ export function getPreparationEdge(completed: PracticeEffect[]): PreparationEdge
 
 export function describePractice(effect: PracticeEffect) {
   const signed = (value: number) => value > 0 ? `+${value}` : String(value);
-  const coach = effect.owner === 'staff' ? 'Training coach' : 'Manager';
+  const coach = effect.owner === 'staff' ? (effect.staffName ?? 'Training coach') : 'Manager';
   const boost = effect.focus === 'Offense' ? ' · Small attacking edge' : effect.focus === 'Defense' ? ' · Small defensive edge' : '';
   return `${coach} · ${FOCUS_LABELS[effect.focus]} · Squad average: form ${signed(effect.form)}, morale ${signed(effect.morale)}, fatigue ${signed(effect.fatigue)}${boost}`;
 }

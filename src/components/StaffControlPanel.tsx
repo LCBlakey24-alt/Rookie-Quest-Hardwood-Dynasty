@@ -1,3 +1,4 @@
+import { assignStaff, dutyLead, dutyOptions } from '../game/staffDepartment';
 import type { TrainingFocus } from './TrainingScreen';
 import type { RotationPlan, Team } from '../types/basketball';
 import {
@@ -18,6 +19,10 @@ type Props = {
 };
 
 export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, onChange, openTactics }: Props) {
+  const trainingLead = dutyLead(routine.department, 'training').member;
+  const lineupLead = dutyLead(routine.department, 'lineup').member;
+  const trainer = trainingLead.name.split(' ')[0];
+  const coach = lineupLead.name.split(' ')[0];
   let forecastTeam = team;
   let sandbox = routine;
   const forecasts = new Map<string, TrainingFocus>();
@@ -27,11 +32,11 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
     const forecast = forecastUntil(forecastTeam, sandbox, trainingFocus, day);
     forecastTeam = forecast.team;
     sandbox = forecast.routine;
-    forecasts.set(slot, recommendTraining(forecastTeam));
+    forecasts.set(slot, recommendTraining(forecastTeam, routine.department));
   }
   const prepared = preparationDue ? prepareForMatch(team, routine, trainingFocus) : null;
   const preparedTeam = prepared?.team ?? team;
-  const staffLineup = recommendLineup(preparedTeam);
+  const staffLineup = recommendLineup(preparedTeam, routine.department);
   const managerLineup = resolveGameRotation(preparedTeam, rotation);
   const matchLineup = resolveLineup(preparedTeam, rotation, routine);
   const staffPicking = routine.lineup === 'staff' && !routine.overrides?.lineup;
@@ -55,7 +60,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
             onChange((current) => setDecisionOwners(current, { training }));
           }}>
           <option value="manager">Manager · advice only</option>
-          <option value="staff">Elsie Ward · automatic</option>
+          <option value="staff">{trainingLead.name} · automatic</option>
         </select></label>
         <label>Weekly lineup lead <select value={routine.lineup}
           onChange={(event) => {
@@ -63,8 +68,22 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
             onChange((current) => setDecisionOwners(current, { lineup }));
           }}>
           <option value="manager">Manager · advice only</option>
-          <option value="staff">Mara Owen · automatic</option>
+          <option value="staff">{lineupLead.name} · automatic</option>
         </select></label>
+      </div>
+      <div className="staff-practice-grid">
+        {(['training', 'lineup'] as const).map((duty) => {
+          const options = dutyOptions(routine.department, duty);
+          const specialist = duty === 'training' ? trainingLead : lineupLead;
+          return <label key={duty}>{duty === 'training' ? 'Practice adviser' : 'Lineup adviser'}
+            <select value={specialist.id} onChange={(event) => {
+              const id = event.target.value;
+              onChange((current) => ({ ...current, department: assignStaff(current.department, duty, id) }));
+            }}>
+              {options.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}</option>)}
+            </select>
+          </label>;
+        })}
       </div>
       {!preparationDue ? <p className="muted">No upcoming club fixture. Weekly responsibilities will carry forward.</p> : <>
         <section aria-label="Practice decisions" className="staff-panel">
@@ -81,14 +100,14 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
               const forecast = forecasts.get(slot) ?? 'Balanced';
               return <div className="staff-card" key={slot}>
                 <strong>{label}</strong>
-                <p className="muted">Elsie's recommendation: {FOCUS_LABELS[forecast]}</p>
+                <p className="muted">{trainer}’s recommendation: {FOCUS_LABELS[forecast]}</p>
                 <label>{delegated ? `${label} one-off choice` : `${label} recurring choice`}
                   <select value={choice ?? ''} onChange={(event) => {
                     const value = event.target.value;
                     const focus = isFocus(value) ? value : null;
                     onChange((current) => delegated ? overridePractice(current, slot, focus) : planPractice(current, slot, focus));
                   }}>
-                    <option value="">{delegated ? "Let Elsie decide" : `Weekly default (${FOCUS_LABELS[trainingFocus]})`}</option>
+                    <option value="">{delegated ? `Let ${trainer} decide` : `Weekly default (${FOCUS_LABELS[trainingFocus]})`}</option>
                     {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) =>
                       <option value={focus} key={focus}>{FOCUS_LABELS[focus]}</option>)}
                   </select>
@@ -100,21 +119,21 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
         <section aria-label="Lineup comparison" className="staff-panel">
           <h4>Next game lineup</h4>
           <p className="muted" aria-live="polite">
-            {staffPicking ? "Mara’s rotation is scheduled. She prioritises availability and condition."
-              : routine.overrides?.lineup ? 'Your rotation is scheduled for this game only. Mara takes over again next game.'
-              : 'Your rotation is scheduled. Mara’s plan is shown for comparison.'}
+            {staffPicking ? `${coach}’s rotation is scheduled. Staff consider availability and condition.`
+              : routine.overrides?.lineup ? `Your rotation is scheduled for this game only. ${coach} takes over again next game.`
+              : `Your rotation is scheduled. ${coach}’s plan is shown for comparison.`}
           </p>
           <div className="option-row">
             {routine.lineup === 'staff' && <button className="secondary-action"
               onClick={() => onChange((current) => overrideLineup(current, !current.overrides?.lineup))}>
-              {routine.overrides?.lineup ? 'Let Mara pick this game' : 'Use my rotation for this game'}
+              {routine.overrides?.lineup ? `Let ${coach} pick this game` : 'Use my rotation for this game'}
             </button>}
             <button className="secondary-action" onClick={openTactics}>Edit my rotation</button>
           </div>
           <div className="staff-comparison-wrap">
             <table className="staff-comparison">
               <caption>Projected regulation minutes at tip-off. ★ starts. Staff plans can change if the squad changes.</caption>
-              <thead><tr><th scope="col">Player</th><th scope="col">My plan</th><th scope="col">Mara’s plan</th><th scope="col">Scheduled</th></tr></thead>
+              <thead><tr><th scope="col">Player</th><th scope="col">My plan</th><th scope="col">{coach}’s plan</th><th scope="col">Scheduled</th></tr></thead>
               <tbody>{matchLineup.map((entry) => {
                 const player = preparedTeam.roster.find(({ id }) => id === entry.playerId);
                 const cell = (row?: typeof entry) => row ? `${row.minutes}${row.isStarter ? ' ★' : ''}` : '—';
