@@ -1,18 +1,16 @@
-# Hoop Dynasty Manager Roadmap
+# Hardwood Dynasty Roadmap
 
-## Current Status
+## Current focus
 
-The project is newly created and currently in planning/setup stage.
+Manager Mode first, code before graphics. The current draft has a full BSBL season, playoffs, local saves, hands-on and delegated preparation, and separate Tuesday/Thursday practices. The next coding milestone is a **text-only half-time decision** that changes the second half, with the one-click match path kept intact.
 
-Completed:
+## Long-term roadmap
 
-- Repository created
-- README added
-- Design direction added
-- Game design document added
-- Main league direction agreed: British Super Basketball League (BSBL)
+- [Global leagues, player movement and club growth](GLOBAL_LEAGUES_AND_CLUB_GROWTH.md): season-specific real-world competition structures with fictional identities; promotion/relegation where appropriate; cross-border transfers; league and club economics; arenas, facilities and fan nights.
+- [Player Career](PLAYER_CAREER.md): a separate text-first mode in the same world, with chapters continuing the same save.
+- [Manager season baseline](MANAGER_SEASON_BASELINE.md): the current playable loop and its verified scope.
 
----
+The foundations below are retained as staged design milestones, not a list of today's open tasks.
 
 # Phase 1: Project Foundation
 
@@ -168,33 +166,9 @@ Success criteria:
 
 ---
 
-# Recommended Build Order
+## Forward build order
 
-Build in this order:
-
-1. Vite/React/Tailwind app scaffold
-2. Design tokens and layout shell
-3. Fictional BSBL team/player data
-4. Dashboard screen
-5. Match simulator
-6. Standings calculator
-7. Roster screen
-8. Tactics screen
-9. Playoffs
-10. Player development
-11. Player career mode
-
----
-
-# Immediate Next Coding Target
-
-Create the first app scaffold with:
-
-- `src/types`
-- `src/data`
-- `src/game`
-- `src/components`
-- `src/pages`
-- `src/styles`
-
-The first visible screen should be a dark Midnight Court dashboard placeholder with navigation and sample Bristol Breakers data.
+1. Prove text-only half-time decisions and keep the full-season save stable.
+2. Add next-season rollover and a contrasting competition format with a working transfer market.
+3. Prove club economics with one arena project and one fan night, then widen the world.
+4. Build Player Career on the shared world rather than starting a second simulation.
