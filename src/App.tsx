@@ -29,7 +29,7 @@ import { calculateBoardConfidence } from './game/boardConfidence';
 import { formatMoney, getTeamAnnualWages, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
 import { availableMarket, establishMarketBaseline, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
-import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } from './game/localSave';
+import { clearLocalSeasonSave, decodeLocalSeasonSave, encodeLocalSeasonSave, getBackupLocalSeasonSaveMeta, loadLocalSeasonSave, readLocalPreference, saveLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
@@ -102,6 +102,8 @@ export function App() {
   const [latestDevelopmentReport, setLatestDevelopmentReport] = useState<PlayerDevelopmentChange[]>(initialSave?.latestDevelopmentReport ?? []);
   const [tactics, setTactics] = useState<TacticalSettings>(initialSave?.tactics ?? defaultTactics);
   const [savedAt, setSavedAt] = useState<string | null>(initialSave?.savedAt ?? null);
+  const [saveWarning, setSaveWarning] = useState<{ message: string; unsaved: boolean } | null>(null);
+  const currentSaveRaw = useRef<string | null>(initialSave ? encodeLocalSeasonSave(initialSave) : null);
   const [routine, setRoutine] = useState<ManagerRoutine>(initialSave?.managerRoutine ?? defaultRoutine);
   const simulationLock = useRef(false);
   const [trainingFocus, setTrainingFocus] = useState<TrainingFocus>(initialSave?.trainingFocus ?? 'Balanced');
@@ -111,16 +113,16 @@ export function App() {
   const [pendingMatch, setPendingMatch] = useState<PendingMatch | null>(initialSave?.pendingMatch ?? null);
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
-    const saved = window.localStorage.getItem('hoop-dynasty-display-density');
+    const saved = readLocalPreference('hoop-dynasty-display-density');
     return saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV' ? saved : 'Compact';
   });
   const [focusMode, setFocusMode] = useState<FocusMode>(() => {
     if (typeof window === 'undefined') return 'My Team';
-    return window.localStorage.getItem('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
+    return readLocalPreference('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
   });
   const [motionMode, setMotionMode] = useState<MotionMode>(() => {
     if (typeof window === 'undefined') return 'Standard';
-    return window.localStorage.getItem('hoop-dynasty-motion-mode') === 'Reduced' ? 'Reduced' : 'Standard';
+    return readLocalPreference('hoop-dynasty-motion-mode') === 'Reduced' ? 'Reduced' : 'Standard';
   });
   const [rngSeed, setRngSeed] = useState<number>(initialSave?.rngSeed && initialSave.rngSeed > 0 ? initialSave.rngSeed : generateSeed());
   const [backupMeta, setBackupMeta] = useState<{ savedAt: string; teamId: string } | null>(() => typeof window === 'undefined' ? null : getBackupLocalSeasonSaveMeta());
@@ -151,11 +153,11 @@ export function App() {
   useEffect(() => {
     document.body.classList.remove('density-normal', 'density-compact', 'density-ultra', 'density-tv');
     document.body.classList.add(`density-${displayDensity.toLowerCase()}`);
-    window.localStorage.setItem('hoop-dynasty-display-density', displayDensity);
+    writeLocalPreference('hoop-dynasty-display-density', displayDensity);
   }, [displayDensity]);
 
   useEffect(() => {
-    window.localStorage.setItem('hoop-dynasty-focus-mode', focusMode);
+    writeLocalPreference('hoop-dynasty-focus-mode', focusMode);
   }, [focusMode]);
 
   useEffect(() => {
@@ -179,12 +181,18 @@ export function App() {
   const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
     getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0))]));
   const hasRivalBids = Object.values(activeBids).some(Boolean);
+  const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select';
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   useEffect(() => {
-    const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
-    setSavedAt(save.savedAt);
+    if (!careerOpen) return;
+    const write = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
+    currentSaveRaw.current = write.encoded;
+    if (write.primary === 'saved') setSavedAt(write.save.savedAt);
+    setSaveWarning(write.primary === 'failed'
+      ? { message: `Career not saved (${write.reason}). Export the current career before closing or reloading.`, unsaved: true }
+      : write.backup === 'failed' ? { message: 'Career saved, but the previous backup could not be updated.', unsaved: false } : null);
     setBackupMeta(getBackupLocalSeasonSaveMeta());
-  }, [results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
+  }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
 
   const preparationDue = Boolean(nextFixture) || (outstanding.length === 0
     && nextPlayoffStage(standings, playoffResults).some((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id));
@@ -265,14 +273,13 @@ export function App() {
   function handleResetSeason() {
     const confirmed = window.confirm('Reset local season? This clears current save and backup data for this browser profile.');
     if (!confirmed) return;
-    clearLocalSeasonSave();
+    if (clearLocalSeasonSave()) setSavedAt(null);
     setCurrentSeason(1);
     setCareerHistory(createEmptyCareerHistory());
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
     setTactics(defaultTactics);
-    setSavedAt(null);
     setTrainingFocus('Balanced');
     setRoutine(defaultRoutine);
     const nextSeed = generateSeed();
@@ -283,14 +290,13 @@ export function App() {
 
   function handleStartNewFranchise() {
     if ((results.length || playoffResults.length || pendingMatch || currentSeason > 1) && !window.confirm('Start a new franchise and replace this season? Export your save from the dashboard first if you want to keep it.')) return;
-    clearLocalSeasonSave();
+    // Keep the prior saved career until the player picks a new club and a write succeeds.
     setCurrentSeason(1);
     setCareerHistory(createEmptyCareerHistory());
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
     setTactics(defaultTactics);
-    setSavedAt(null);
     setTrainingFocus('Balanced');
     setRoutine(defaultRoutine);
     const nextSeed = generateSeed();
@@ -301,7 +307,7 @@ export function App() {
   }
 
   function handleExportSave() {
-    const raw = exportLocalSeasonSave();
+    const raw = currentSaveRaw.current;
     if (!raw) {
       setSimNotice('No save found to export.');
       return;
@@ -321,7 +327,7 @@ export function App() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const result = typeof reader.result === 'string' ? importLocalSeasonSave(reader.result) : null;
+      const result = typeof reader.result === 'string' ? decodeLocalSeasonSave(reader.result) : null;
       if (!result) {
         setSimNotice('Import failed. Invalid save file.');
         return;
@@ -339,13 +345,13 @@ export function App() {
       setLatestConditionReport(result.latestConditionReport);
       setLatestDevelopmentReport(result.latestDevelopmentReport);
       setTactics(result.tactics);
-      setSavedAt(result.savedAt);
+      currentSaveRaw.current = encodeLocalSeasonSave(result);
       setTrainingFocus(result.trainingFocus);
       setRoutine(result.managerRoutine);
       setRngSeed(nextSeed);
       resetSimulationRng(nextSeed, result.rngCalls);
       setActiveView('Dashboard');
-      setSimNotice('Save imported.');
+      setSimNotice('Career opened from file.');
     };
     reader.readAsText(file);
     event.target.value = '';
@@ -365,7 +371,6 @@ export function App() {
     setResults([]);
     setPlayoffResults([]);
     setTactics(defaultTactics);
-    setSavedAt(null);
     setTrainingFocus('Balanced');
     setRoutine(defaultRoutine);
     const nextSeed = generateSeed();
@@ -430,7 +435,7 @@ export function App() {
       secondaryColor: input.secondaryColor,
       tertiaryColor: input.tertiaryColor,
       logoUrl: input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
-      miniLogoUrl: input.miniLogoUrl ?? input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
+      miniLogoUrl: input.miniLogoUrl,
       reputation: tierReputation,
       identity: `${input.tier} tier expansion club`,
       legacyStory: `${input.name} are a newly-controlled custom franchise slot.`,
@@ -668,6 +673,16 @@ export function App() {
     });
   }
 
+  const saveStatus = saveWarning && (
+    <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
+      <strong>{saveWarning.message}</strong>
+      {saveWarning.unsaved && <>
+        <p>{savedAt ? `Last confirmed browser save: ${new Date(savedAt).toLocaleString()}` : 'No confirmed browser save for this session.'}</p>
+        <button className="secondary-action" onClick={handleExportSave}>Export Current Career</button>
+      </>}
+    </article>
+  );
+
   if (activeView === 'Landing') {
     return (
       <LandingScreen
@@ -687,6 +702,7 @@ export function App() {
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
       <main className="content-area halftime-screen" style={{ maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+        {saveStatus}
         <article className="panel" aria-labelledby="half-time-heading">
           <p className="eyebrow">{pendingMatch.playoff ? 'Playoffs' : 'Regular season'}</p>
           <h1 id="half-time-heading">Half-time</h1>
@@ -807,6 +823,7 @@ export function App() {
       </aside>
 
       <section className="content-area">
+        {saveStatus}
         <header className="hero-card">
           <div>
             <p className="eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>

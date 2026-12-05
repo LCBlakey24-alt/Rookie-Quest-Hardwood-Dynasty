@@ -1,3 +1,4 @@
+import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useState } from 'react';
 
 type LandingScreenProps = {
@@ -39,7 +40,7 @@ const franchiseHighlights = [
 export function LandingScreen({ hasSave, selectedTeamName, onContinue, onNewFranchise }: LandingScreenProps) {
   const [showIntro, setShowIntro] = useState(() => {
     if (typeof window === 'undefined') return true;
-    return window.localStorage.getItem('hoop-dynasty-hide-intro') !== '1';
+    return readLocalPreference('hoop-dynasty-hide-intro') !== '1';
   });
 
   function handleStartGame() {
@@ -48,7 +49,7 @@ export function LandingScreen({ hasSave, selectedTeamName, onContinue, onNewFran
 
   function handleToggleShowIntro(enabled: boolean) {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('hoop-dynasty-hide-intro', enabled ? '0' : '1');
+      writeLocalPreference('hoop-dynasty-hide-intro', enabled ? '0' : '1');
     }
   }
 

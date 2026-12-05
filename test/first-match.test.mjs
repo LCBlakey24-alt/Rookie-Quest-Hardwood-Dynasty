@@ -18,7 +18,7 @@ const { createDefaultRotation, resolveGameRotation } = await server.ssrLoadModul
 const { calculateWinProbability } = await server.ssrLoadModule('/src/game/winProbability.ts');
 const { simulateGame, startMatch, finishMatch } = await server.ssrLoadModule('/src/game/simulateGame.ts');
 const { createSeededRng } = await server.ssrLoadModule('/src/game/rng.ts');
-const { importLocalSeasonSave } = await server.ssrLoadModule("/src/game/localSave.ts");
+const { decodeLocalSeasonSave, encodeLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } = await server.ssrLoadModule("/src/game/localSave.ts");
 const get = (id) => teams.find((team) => team.id === id);
 const bristol = get('bristol-breakers');
 const london = get('london-lionsgate');
@@ -888,4 +888,66 @@ test('raising medical ability improves physio fit, not recruitment fit or willin
   assert.deepEqual(roleInterest(betterMedical, 'Recruitment Scout'), roleInterest(elin, 'Recruitment Scout'));
   const izzy = staffCandidates.find(({ id }) => id === 'staff-izzy-hughes');
   assert.equal(roleInterest(izzy, 'Recruitment Scout').level, 'Open to discussion');
+});
+
+const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
+const BACKUP_KEY = SAVE_KEY + '-backup';
+
+test('a primary save failure preserves both stored copies and the open career is still exportable', () => {
+  const stored = new Map();
+  let failure = null;
+  globalThis.window = { localStorage: {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => {
+      if (key === failure) throw new DOMException('Full', 'QuotaExceededError');
+      stored.set(key, value);
+    },
+    removeItem: (key) => { stored.delete(key); },
+  } };
+  try {
+    const save = (team) => saveLocalSeason([], {}, [], team.id, 'Balanced', null, team);
+    assert.equal(save(bristol).primary, 'saved');
+    assert.equal(save(london).backup, 'updated');
+    const old = new Map(stored);
+    failure = SAVE_KEY;
+    const blocked = save({ ...bristol, name: 'New custom career' });
+    assert.equal(blocked.primary, 'failed');
+    assert.equal(blocked.backup, 'unchanged');
+    assert.deepEqual(old, stored);
+    assert.equal(decodeLocalSeasonSave(blocked.encoded).selectedTeamState.name, 'New custom career');
+    assert.equal(loadLocalSeasonSave().selectedTeamId, london.id);
+    failure = BACKUP_KEY;
+    const recent = save(bristol);
+    assert.equal(recent.primary, 'saved');
+    assert.equal(recent.backup, 'failed');
+    assert.equal(stored.get(BACKUP_KEY), old.get(BACKUP_KEY));
+    assert.equal(loadLocalSeasonSave().selectedTeamId, bristol.id);
+  } finally { delete globalThis.window; }
+});
+
+test('storage disabled still returns a usable current snapshot', () => {
+  globalThis.window = { get localStorage() { throw new DOMException('Denied', 'SecurityError'); } };
+  try {
+    const write = saveLocalSeason([], {}, [], bristol.id, 'Balanced', null, bristol);
+    assert.equal(write.primary, 'failed');
+    assert.equal(write.reason, 'storage unavailable');
+    assert.equal(decodeLocalSeasonSave(write.encoded).selectedTeamState.name, bristol.name);
+  } finally { delete globalThis.window; }
+});
+
+test('crest assets round trip once across club and half-time, including legacy plain JSON files', () => {
+  const crest = 'data:image/png;base64,' + 'A'.repeat(2_650_000);
+  const mini = 'data:image/webp;base64,' + 'B'.repeat(80_000);
+  const custom = { ...bristol, logoUrl: crest, miniLogoUrl: mini };
+  const pendingMatch = { fixtureId: 'fixture-1', playoff: false, preparedRoutine: defaultRoutine,
+    match: startMatch(custom, london, { rng: createSeededRng(92) }) };
+  const legacyRaw = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: custom.id,
+    selectedTeamState: custom, pendingMatch });
+  const migrated = decodeLocalSeasonSave(legacyRaw);
+  const encoded = encodeLocalSeasonSave(migrated);
+  assert.ok(legacyRaw.length > 5 * 1024 * 1024);
+  assert.ok(encoded.length < 3 * 1024 * 1024);
+  assert.equal(JSON.parse(encoded).crestAssets.length, 2);
+  assert.deepEqual(decodeLocalSeasonSave(encoded), migrated);
+  assert.equal(decodeLocalSeasonSave(encoded).pendingMatch.match.home.team.logoUrl, crest);
 });

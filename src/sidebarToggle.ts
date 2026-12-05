@@ -1,8 +1,9 @@
+import { readLocalPreference, writeLocalPreference } from './game/localSave';
 const STORAGE_KEY = 'hoop-dynasty-sidebar-collapsed';
 const TOGGLE_SELECTOR = '.sidebar-collapse-toggle';
 
 function getInitialCollapsedState() {
-  return window.localStorage.getItem(STORAGE_KEY) === 'true';
+  return readLocalPreference(STORAGE_KEY) === 'true';
 }
 
 function hasSidebarLayout() {
@@ -16,7 +17,7 @@ function setCollapsedState(isCollapsed: boolean) {
     document.body.classList.toggle('sidebar-is-collapsed', shouldCollapse);
   }
 
-  window.localStorage.setItem(STORAGE_KEY, String(isCollapsed));
+  writeLocalPreference(STORAGE_KEY, String(isCollapsed));
 }
 
 function getExistingToggle() {

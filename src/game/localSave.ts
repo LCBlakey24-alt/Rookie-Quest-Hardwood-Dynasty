@@ -8,7 +8,7 @@ import { createEmptyCareerHistory, type CareerHistory, type CareerPhase } from '
 
 const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
 const SAVE_BACKUP_KEY = 'hoop-dynasty-manager-save-v1-backup';
-const SAVE_VERSION = 11;
+const SAVE_VERSION = 12;
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 const DEFAULT_TRAINING_FOCUS: TrainingFocus = 'Balanced';
 const DEFAULT_CAREER_PHASE: CareerPhase = 'Regular Season';
@@ -53,8 +53,7 @@ export function loadLocalSeasonSave(): LocalSeasonSave | null {
     const rawSave = window.localStorage.getItem(SAVE_KEY);
     if (!rawSave) return null;
 
-    const parsedSave = JSON.parse(rawSave) as Partial<LocalSeasonSave>;
-    return migrateSave(parsedSave);
+    return decodeLocalSeasonSave(rawSave);
   } catch {
     return null;
   }
@@ -98,41 +97,102 @@ export function saveLocalSeason(
     pendingMatch,
   };
 
+  const encoded = encodeLocalSeasonSave(save);
+  let existing: string | null;
   try {
-    const existing = window.localStorage.getItem(SAVE_KEY);
-    const encoded = JSON.stringify(save);
-    try {
-      window.localStorage.setItem(SAVE_KEY, encoded);
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'QuotaExceededError' && window.localStorage.getItem(SAVE_BACKUP_KEY))) throw error;
-      // An old large backup must not prevent the active career from being saved.
-      window.localStorage.removeItem(SAVE_BACKUP_KEY);
-      window.localStorage.setItem(SAVE_KEY, encoded);
-    }
-    if (existing && existing !== encoded) window.localStorage.setItem(SAVE_BACKUP_KEY, existing);
-  } catch {
-    // Ignore quota/private mode write failures; continue in-memory session.
+    existing = window.localStorage.getItem(SAVE_KEY);
+    window.localStorage.setItem(SAVE_KEY, encoded);
+  } catch (error) {
+    return { save, encoded, primary: 'failed' as const, backup: 'unchanged' as const,
+      reason: error instanceof DOMException && error.name === 'QuotaExceededError' ? 'storage full' : 'storage unavailable' };
   }
-
-  return save;
+  // Do not replace a valid backup with missing or malformed primary data.
+  if (!existing || existing === encoded || !decodeLocalSeasonSave(existing)) {
+    return { save, encoded, primary: 'saved' as const, backup: 'unchanged' as const };
+  }
+  try {
+    window.localStorage.setItem(SAVE_BACKUP_KEY, existing);
+    return { save, encoded, primary: 'saved' as const, backup: 'updated' as const };
+  } catch {
+    return { save, encoded, primary: 'saved' as const, backup: 'failed' as const };
+  }
 }
 
 export function clearLocalSeasonSave() {
-  window.localStorage.removeItem(SAVE_KEY);
-  window.localStorage.removeItem(SAVE_BACKUP_KEY);
+  try {
+    window.localStorage.removeItem(SAVE_KEY);
+    window.localStorage.removeItem(SAVE_BACKUP_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function exportLocalSeasonSave() {
-  return window.localStorage.getItem(SAVE_KEY);
+const inMemoryPreferences = new Map<string, string>();
+
+export function readLocalPreference(key: string) {
+  if (inMemoryPreferences.has(key)) return inMemoryPreferences.get(key) ?? null;
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
+export function writeLocalPreference(key: string, value: string) {
+  inMemoryPreferences.set(key, value);
+  try { window.localStorage.setItem(key, value); } catch { /* Keep the in-session preference. */ }
+}
+
+export function encodeLocalSeasonSave(save: LocalSeasonSave) {
+  const assets: string[] = [];
+  const seen = new Map<string, number>();
+  const data = JSON.stringify(save, (key, value: unknown) => {
+    if (!isCrestField(key) || typeof value !== 'string' || !value.startsWith('data:image/')) return value;
+    let index = seen.get(value);
+    if (index === undefined) {
+      index = assets.length;
+      seen.set(value, index);
+      assets.push(value);
+    }
+    return { crestAsset: index };
+  });
+  return assets.length ? data.slice(0, -1) + ',"crestAssets":' + JSON.stringify(assets) + '}' : data;
+}
+
+function isCrestField(key: string) {
+  return key === 'logoUrl' || key === 'miniLogoUrl';
+}
+
+export function decodeLocalSeasonSave(raw: string) {
+  try {
+    const parsed = JSON.parse(raw) as Partial<LocalSeasonSave> & { crestAssets?: unknown[] };
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (Array.isArray(parsed.crestAssets)) {
+      const assets = parsed.crestAssets;
+      delete parsed.crestAssets;
+      const resolve = (node: unknown) => {
+        if (!node || typeof node !== 'object') return;
+        for (const [key, value] of Object.entries(node)) {
+          if (isCrestField(key) && value && typeof value === 'object' && 'crestAsset' in value) {
+            const index = value.crestAsset;
+            const asset = typeof index === 'number' && Number.isInteger(index) && index >= 0 ? assets[index] : undefined;
+            if (typeof asset !== 'string' || !asset.startsWith('data:image/')) throw new Error('Invalid crest asset');
+            (node as Record<string, unknown>)[key] = asset;
+          } else resolve(value);
+        }
+      };
+      resolve(parsed);
+    }
+    return migrateSave(parsed);
+  } catch {
+    return null;
+  }
 }
 
 export function importLocalSeasonSave(rawSave: string) {
+  const migrated = decodeLocalSeasonSave(rawSave);
+  if (!migrated) return null;
   try {
-    const parsedSave = JSON.parse(rawSave) as Partial<LocalSeasonSave>;
-    const migratedSave = migrateSave(parsedSave);
-    if (!migratedSave) return null;
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(migratedSave));
-    return migratedSave;
+    // Keep this API for existing consumers. The app imports into memory, then autosaves.
+    window.localStorage.setItem(SAVE_KEY, encodeLocalSeasonSave(migrated));
+    return migrated;
   } catch {
     return null;
   }
@@ -143,11 +203,10 @@ export function restoreBackupLocalSeasonSave() {
     const backupRaw = window.localStorage.getItem(SAVE_BACKUP_KEY);
     if (!backupRaw) return null;
 
-    const parsedSave = JSON.parse(backupRaw) as Partial<LocalSeasonSave>;
-    const migratedSave = migrateSave(parsedSave);
+    const migratedSave = decodeLocalSeasonSave(backupRaw);
     if (!migratedSave) return null;
 
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(migratedSave));
+    window.localStorage.setItem(SAVE_KEY, encodeLocalSeasonSave(migratedSave));
     return migratedSave;
   } catch {
     return null;
@@ -159,8 +218,7 @@ export function getBackupLocalSeasonSaveMeta(): Pick<LocalSeasonSaveMeta, 'saved
     const backupRaw = window.localStorage.getItem(SAVE_BACKUP_KEY);
     if (!backupRaw) return null;
 
-    const parsedSave = JSON.parse(backupRaw) as Partial<LocalSeasonSave>;
-    const migratedSave = migrateSave(parsedSave);
+    const migratedSave = decodeLocalSeasonSave(backupRaw);
     if (!migratedSave) return null;
 
     return {

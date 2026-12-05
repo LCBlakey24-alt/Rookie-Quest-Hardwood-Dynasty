@@ -1,3 +1,4 @@
+import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
 import { useEffect, useState } from 'react';
@@ -27,8 +28,6 @@ type TeamSelectScreenProps = {
 
 type ExpansionFilter = 'All' | LeagueExpansionProfile['status'];
 
-const MAX_LOGO_UPLOAD_BYTES = 2 * 1024 * 1024;
-
 export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
@@ -42,6 +41,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
   const [expansionFilter, setExpansionFilter] = useState<ExpansionFilter>('All');
   const [selectedLeaguePreview, setSelectedLeaguePreview] = useState(leagueExpansionProfiles[0]?.leagueId ?? 'bsbl');
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [preparingCrest, setPreparingCrest] = useState(false);
 
   const highestReputation = [...teams].sort((a, b) => b.reputation - a.reputation)[0];
   const mostHistoric = [...teams].sort((a, b) => b.championships - a.championships)[0];
@@ -77,23 +77,17 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
     }
   }, [filteredLeagues, selectedLeaguePreview]);
 
-  function handleUpload(file: File | null, setter: (value: string | undefined) => void) {
+  async function handleUpload(file: File | null, setter: (value: string | undefined) => void) {
     if (!file) return;
-
-    if (file.size > MAX_LOGO_UPLOAD_BYTES) {
-      setUploadError('Logo upload must be 2MB or smaller.');
-      return;
-    }
-
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Please upload an image file.');
-      return;
-    }
-
+    setPreparingCrest(true);
     setUploadError(null);
-    const reader = new FileReader();
-    reader.onload = () => setter(typeof reader.result === 'string' ? reader.result : undefined);
-    reader.readAsDataURL(file);
+    try {
+      setter(await prepareClubCrest(file));
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Logo upload failed.');
+    } finally {
+      setPreparingCrest(false);
+    }
   }
 
   if (!selectedTeam || !highestReputation || !mostHistoric || !bestRebuild) {
@@ -258,7 +252,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                   </div>
                   <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
                     <strong>Custom Club Setup</strong>
-                    <button className="secondary-action" onClick={() => {
+                    <button className="secondary-action" disabled={preparingCrest} onClick={() => {
                       const club = suggestClub(generateSeed());
                       setCustomName(club.name);
                       setCustomCity(club.city);
@@ -281,14 +275,15 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       <label className="muted">Tertiary <input type="color" value={customTertiaryColor} onChange={(event) => setCustomTertiaryColor(event.target.value)} /></label>
                     </div>
                     <div className="option-row" style={{ marginTop: '0.5rem' }}>
-                      <label className="muted">Main Logo <input type="file" accept="image/*" onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
-                      <label className="muted">Mini Logo <input type="file" accept="image/*" onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
+                      <label className="muted">Main Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
+                      <label className="muted">Mini Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
                     </div>
+                    {preparingCrest && <span role="status">Preparing crest for the career save…</span>}
                     {uploadError && <span className="warning">{uploadError}</span>}
                   </div>
                   <button
                     className="secondary-action"
-                    disabled={!trimmedName || !trimmedCity || !isValidShortName}
+                    disabled={preparingCrest || !trimmedName || !trimmedCity || !isValidShortName}
                     onClick={() => onCreateCustomTeam({
                       baseTeamId: team.id,
                       name: trimmedName || `${team.city} Custom`,
