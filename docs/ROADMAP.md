@@ -2,9 +2,11 @@
 
 ## Current focus
 
-Manager Mode first, code before graphics. The current draft has a full BSBL season, playoffs, local saves, hands-on and delegated preparation, and separate Tuesday/Thursday practices. The next coding milestone is a **text-only half-time decision** that changes the second half, with the one-click match path kept intact.
+Manager Mode first, code before graphics. The draft now supports complete seasons, live half-time decisions and rolling the same squad and career into a new year. The next player-depth milestone is one [attribute-driven matchup](PLAYER_ATTRIBUTES_AND_COURT_FIT.md): a corner spacer versus a lead creator, with visible differences in actual match stats.
 
 ## Long-term roadmap
+
+- [Player attributes and court fit](PLAYER_ATTRIBUTES_AND_COURT_FIT.md): separate ability, tendencies, role and results; make zone strengths and defensive jobs affect the text simulation.
 
 - [Global leagues, player movement and club growth](GLOBAL_LEAGUES_AND_CLUB_GROWTH.md): season-specific real-world competition structures with fictional identities; promotion/relegation where appropriate; cross-border transfers; league and club economics; arenas, facilities and fan nights.
 - [Player Career](PLAYER_CAREER.md): a separate text-first mode in the same world, with chapters continuing the same save.
@@ -168,7 +170,7 @@ Success criteria:
 
 ## Forward build order
 
-1. Prove text-only half-time decisions and keep the full-season save stable.
-2. Add next-season rollover and a contrasting competition format with a working transfer market.
+1. Build one attribute-driven matchup while protecting half-time and multi-season saves. Add focused development and meaningful offseason renewals in separate passes.
+2. Add a contrasting competition format and a working transfer market.
 3. Prove club economics with one arena project and one fan night, then widen the world.
 4. Build Player Career on the shared world rather than starting a second simulation.
