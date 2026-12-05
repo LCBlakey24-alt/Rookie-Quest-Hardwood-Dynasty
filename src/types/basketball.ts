@@ -51,6 +51,7 @@ export type Player = {
   developmentProgress?: number;
   contract?: PlayerContract;
   nextSeasonContract?: PlayerContract;
+  plannedMinutes?: number;
 };
 
 export type Team = {

@@ -28,7 +28,7 @@ export function createDefaultRotation(team: Team): RotationPlan {
     const isStarter = starterIds.has(player.id);
     const minutes = isStarter
       ? starterMinutesByPosition[player.position]
-      : roleFallbackMinutes[player.role];
+      : player.plannedMinutes ?? roleFallbackMinutes[player.role];
 
     return {
       playerId: player.id,

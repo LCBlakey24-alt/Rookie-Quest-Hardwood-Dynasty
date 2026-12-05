@@ -10,7 +10,7 @@ The aim is to prove the club-management loop before graphics or animation work. 
 - **Save:** existing saves default to manager-led preparation. The current day, both responsibilities, results, managed squad and simulation state persist. A completed season remains available in the summary after reload.
 
 ## Next depth to add, after this plays reliably
-1. Extend the offseason with player ageing and competing bids from rival clubs.
+1. Extend the offseason with player ageing, retirements, rookie intake and turnover across rival rosters.
 2. Turn staff roles into actual hires with quality, pay and named responsibilities, starting with training and lineups; add scouting and squad administration once those work.
 3. Expand text match decisions only after the existing loop plays reliably. Graphics and animations still come later.
 
@@ -50,4 +50,10 @@ Deals in force lose one year only when the managed club starts its next season. 
 
 **Free Agents** keeps a career's market, seeded with unsigned players. Release a player in **Contracts** and they appear in that market immediately. A player whose contract runs out joins the pool only when the manager confirms the season rollover. They keep their identity, position, ratings and development. Expand **past performance** on the market row to see recorded seasons for your club. A successful signing removes the entry and keeps the same player ID; a blocked offer changes neither record. Signings and releases wait until a match is finished.
 
-Departing players ask for their previous annual wage for this first pass. Existing wages are fixed for the signed term rather than recalculated when a player develops. The board can accept replacement wages up to its fixed allowance without deliberately increasing it as new deals are signed; a club with a lower payroll at rollover can have its replacement allowance reduced. The normal board approval and low-cost emergency rule still apply. The market, allowance and completed stats persist through browser saves and file imports. Older saves start from the seed pool minus players already signed; departed players from before this feature cannot be reconstructed. Rival bids and player ageing are not part of this pass.
+Departing players ask for their previous annual wage for this first pass. Existing wages are fixed for the signed term rather than recalculated when a player develops. The board can accept replacement wages up to its fixed allowance without deliberately increasing it as new deals are signed; a club with a lower payroll at rollover can have its replacement allowance reduced. The normal board approval and low-cost emergency rule still apply. The market, allowance and completed stats persist through browser saves and file imports. Older saves start from the seed pool minus players already signed; departed players from before this feature cannot be reconstructed. Player ageing is not part of this pass.
+
+## Rival free-agent offers
+
+Some players who leave a club attract a rival bid. The rival assesses its depth at the player’s position and has a limited recruiting allowance and one active signing slot. Seed free agents without a departure record are still available for a direct signing. The two offers from your club use the same annual wage: planned bench minutes (8) or a rotation role (18). The player weighs playing time, pay and a small club-reputation pull. The outcome is immediate. Passing or starting the next fixture without answering can let a rival sign the player. The Dashboard links to outstanding bids and the market records who signed.
+
+The signed player is added to the rival’s official rotation and appears in league and playoff simulations. Rollover returns a rival recruit whose deal expired to the market; rival clubs' original lineup and contracts do not otherwise turn over yet. An agreed playing-time offer sets the rotation plan, not a guaranteed match total: minutes can change with the line-up, injuries and regulation balancing. Both rival signings and decisions persist in local saves and file imports.

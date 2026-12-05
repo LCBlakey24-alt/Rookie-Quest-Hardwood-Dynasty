@@ -41,6 +41,13 @@ const { getPlayerContract, renewPlayerContract } = await server.ssrLoadModule('/
 const { canSignFreeAgent } = await server.ssrLoadModule('/src/game/freeAgents.ts');
 const { freeAgents } = await server.ssrLoadModule('/src/data/freeAgents.ts');
 
+const { availableMarket, releaseToMarket, signFromMarket, rollMarketForward, replacementWageLimit } =
+  await server.ssrLoadModule('/src/game/freeAgentMarket.ts');
+const { createFreeAgentContract } = await server.ssrLoadModule('/src/game/freeAgents.ts');
+const { getTeamAnnualWages, lockRosterContracts } = await server.ssrLoadModule('/src/game/contracts.ts');
+const { applyRivalRosters, BENCH_OFFER_MINUTES, clearUnansweredBids, decideMarketOffer, expireRivalContracts,
+  getRivalBid, ROTATION_OFFER_MINUTES } = await server.ssrLoadModule('/src/game/rivalMarket.ts');
+
 test('every stock rotation totals 200 and keeps five starters', () => {
   for (const team of teams) {
     const rotation = createDefaultRotation(team);
@@ -483,11 +490,6 @@ test('emergency cover can fill the offseason minimum without opening the normal 
   assert.equal(canSignFreeAgent(prospect, { ...projected, roster: [...projected.roster, bristol.roster[8]] }, true).approved, false);
 });
 
-const { availableMarket, releaseToMarket, signFromMarket, rollMarketForward, replacementWageLimit } =
-  await server.ssrLoadModule('/src/game/freeAgentMarket.ts');
-const { createFreeAgentContract } = await server.ssrLoadModule('/src/game/freeAgents.ts');
-const { getTeamAnnualWages, lockRosterContracts } = await server.ssrLoadModule('/src/game/contracts.ts');
-
 test('stock Bristol can let Ruben expire, then bring him back without losing his completed season', () => {
   const veteran = bristol.roster.find((p) => p.name === 'Ruben Scott');
   const rng = createSeededRng(22);
@@ -532,7 +534,7 @@ test('release preserves a developed former seed instead of resurrecting the orig
   assert.equal(releaseToMarket(team, history, 'bristol-1'), null);
   const entries = availableMarket(released.history, released.team).filter(({ player }) => player.id === developed.id);
   assert.equal(entries.length, 1);
-  assert.deepEqual(entries[0].departure, { kind: 'Released', club: team.name, annualWage: 65000 });
+  assert.deepEqual(entries[0].departure, { kind: 'Released', club: team.name, clubId: team.id, annualWage: 65000 });
   assert.equal(entries[0].player.nextSeasonContract, undefined);
   assert.deepEqual(entries[0].player.skills, { handle: 82 });
   assert.equal(entries[0].player.overall, 69);
@@ -590,4 +592,75 @@ test('player development cannot increase wages on a signed contract', () => {
   const expired = opening.roster.find((p) => p.name === 'Ruben Scott');
   assert.equal(getTeamAnnualWages(afterExpiry) + expired.contract.annualWage, getTeamAnnualWages(opening));
   assert.equal(lockRosterContracts(opening), opening);
+});
+
+function formerBristolVeteran() {
+  const player = bristol.roster.find(({ name }) => name === 'Ruben Scott');
+  const opening = lockRosterContracts(bristol);
+  const projection = projectOffseasonRoster(opening);
+  const history = rollMarketForward(createEmptyCareerHistory(), opening, projection.team, projection.departing);
+  const entry = availableMarket(history, projection.team).find((entry) => entry.player.id === player.id);
+  return { entry, managed: projection.team, history };
+}
+
+test('rival bids come from another club and an 18-minute role can win on the same wage', () => {
+  const { entry, managed, history } = formerBristolVeteran();
+  const { player } = entry;
+  const rival = getRivalBid(entry, teams, managed, history, 2);
+  assert.ok(rival);
+  assert.notEqual(rival.club.id, managed.id);
+  assert.equal(rival.annualWage, 61000);
+  assert.ok(rival.minutes > BENCH_OFFER_MINUTES && rival.minutes < ROTATION_OFFER_MINUTES);
+  assert.equal(decideMarketOffer(managed, history, player.id, teams, 2, false, undefined), null);
+  const won = decideMarketOffer(managed, history, player.id, teams, 2, false, ROTATION_OFFER_MINUTES);
+  const signed = won.team.roster.find((p) => p.id === player.id);
+  assert.equal(signed.contract.annualWage, rival.annualWage);
+  assert.equal(signed.plannedMinutes, 18);
+  assert.equal(won.history.marketDecisions.at(-1).teamName, managed.name);
+  assert.ok(!availableMarket(won.history, won.team).some((agent) => agent.player.id === player.id));
+  assert.equal(decideMarketOffer(managed, { ...history, replacementWageLimit: 0 }, player.id, teams, 2, false, ROTATION_OFFER_MINUTES), null);
+});
+
+test('an 8-minute bid can lose; the rival signing persists and the same player appears in the opponent box score', () => {
+  const { entry, managed, history } = formerBristolVeteran();
+  const id = entry.player.id;
+  const lost = decideMarketOffer(managed, history, id, teams, 2, false, BENCH_OFFER_MINUTES);
+  assert.equal(lost.team, managed);
+  const deal = lost.history.rivalSignings[0];
+  assert.equal(deal.player.id, id);
+  assert.equal(deal.player.contract.annualWage, 61000);
+  assert.equal(lost.history.marketDecisions.at(-1).reason, 'Preferred rotation');
+  const reopen = JSON.parse(JSON.stringify(lost.history));
+  const build = (season) => applyRivalRosters(teams.map((t) => t.id === managed.id ? managed : t), reopen, season, managed.id);
+  assert.ok(!build(1).some((t) => t.roster.some((p) => p.id === id)));
+  const league = build(2);
+  assert.equal(league.flatMap(({ roster }) => roster).filter((p) => p.id === id).length, 1);
+  const opponent = league.find(({ id }) => id === deal.teamId);
+  const result = simulateGame(managed, opponent, { rng: createSeededRng(22) });
+  assert.ok(result.awayBoxScore.find((p) => p.playerId === id).minutes > 0);
+  assert.ok(!result.homeBoxScore.some((p) => p.playerId === id));
+  assert.ok(!availableMarket(reopen, managed).some((agent) => agent.player.id === id));
+  assert.equal(decideMarketOffer(managed, reopen, id, teams, 2, false, ROTATION_OFFER_MINUTES), null);
+  const season3 = expireRivalContracts(reopen, teams, 3);
+  const returned = availableMarket(season3, managed).find((agent) => agent.player.id === id);
+  assert.ok(returned);
+  assert.equal(returned.departure.clubId, opponent.id);
+  assert.equal(season3.rivalSignings.length, 0);
+  assert.notEqual(getRivalBid(returned, teams, managed, season3, 3)?.club.id, opponent.id);
+});
+
+test('unanswered offers settle once and off-season rival signings only appear in their first eligible season', () => {
+  const { entry, managed, history } = formerBristolVeteran();
+  const ignored = clearUnansweredBids(history, managed, teams, 2);
+  assert.equal(ignored.marketDecisions[0].reason, 'No counter-offer');
+  assert.equal(clearUnansweredBids(ignored, managed, teams, 2), ignored);
+  const passed = decideMarketOffer(managed, history, entry.player.id, teams, 2, true, 'Pass');
+  assert.equal(passed.history.rivalSignings[0].startsIn, 3);
+  const hasRecruit = (season) => applyRivalRosters(teams, passed.history, season, managed.id)
+    .filter((club) => club.id !== managed.id)
+    .some((club) => club.roster.some((p) => p.id === entry.player.id));
+  assert.equal(hasRecruit(2), false);
+  // In a real new season the managed slot no longer has the player; omit the old stock roster here too.
+  const effective = teams.map((club) => club.id === managed.id ? managed : club);
+  assert.equal(applyRivalRosters(effective, passed.history, 3, managed.id).some((club) => club.id !== managed.id && club.roster.some((p) => p.id === entry.player.id)), true);
 });

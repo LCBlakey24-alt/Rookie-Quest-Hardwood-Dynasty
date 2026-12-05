@@ -1,17 +1,20 @@
 import { SeasonStatLine } from './SeasonStatLine';
 import { canSignFreeAgent, createFreeAgentContract, getFreeAgentFitLabel, getFreeAgentInterest } from '../game/freeAgents';
+import { BENCH_OFFER_MINUTES, ROTATION_OFFER_MINUTES, type MarketChoice, type RivalBid } from '../game/rivalMarket';
 import { formatMoney } from '../game/contracts';
 import type { Team } from '../types/basketball';
-import type { FreeAgentEntry, SeasonResultArchive } from '../types/careerSave';
+import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../types/careerSave';
 
 type FreeAgentsScreenProps = {
   market: FreeAgentEntry[];
   team: Team;
   wageLimit: number;
   history: SeasonResultArchive[];
+  bids: Record<string, RivalBid | undefined>;
+  decisions: MarketDecision[];
   matchInProgress: boolean;
   nextSeason?: number;
-  onSignFreeAgent: (playerId: string) => void;
+  onSignFreeAgent: (playerId: string, choice?: MarketChoice) => void;
 };
 
 const offerRules = (entry: FreeAgentEntry, wageLimit: number) => ({
@@ -19,7 +22,7 @@ const offerRules = (entry: FreeAgentEntry, wageLimit: number) => ({
 });
 const exactWage = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
-export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent, bids, decisions }: FreeAgentsScreenProps) {
   const offseason = Boolean(nextSeason);
   const availableFreeAgents = [...market]
     .sort((a, b) => getMarketScore(b, team, offseason, wageLimit) - getMarketScore(a, team, offseason, wageLimit));
@@ -47,6 +50,14 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
         <SummaryCard label="Roster Space" value={openRosterSpots.toString()} helper="Suggested max squad: 14" />
       </section>
 
+      {decisions.length > 0 && <article className="panel" aria-label="Recent market decisions">
+        <h3>Recent market decisions</h3>
+        <ul>
+          {[...decisions].reverse().map((decision, index) => <li key={`${decision.playerId}-${index}`}>
+            {decision.playerName} signed with {decision.teamName} · Season {decision.season} · {formatMoney(decision.annualWage)}/year · {decision.minutes} planned min · {decision.reason}
+          </li>)}
+        </ul>
+      </article>}
       <article className="panel result-detail-panel">
         <div className="panel-header">
           <div>
@@ -60,6 +71,7 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
           <div className="assistant-note">
             <strong>Market sorting</strong>
             <span>Players are ranked by board approval, interest, team fit, OVR and potential upside.</span>
+            {Object.values(bids).some(Boolean) && <span>Offers are decided straight away. Unanswered rival offers close when the next fixture starts.</span>}
             {matchInProgress && <span>Finish the match before signing players.</span>}
           </div>
         </div>
@@ -67,7 +79,7 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
         <div className="box-score-list full-box-score-list">
           {availableFreeAgents.map((entry) => (
             <FreeAgentRow key={entry.player.id} entry={entry} team={team} offseason={offseason} wageLimit={wageLimit}
-              history={history} matchInProgress={matchInProgress} onSignFreeAgent={onSignFreeAgent} />
+              history={history} matchInProgress={matchInProgress} onSignFreeAgent={onSignFreeAgent} bid={bids[entry.player.id]} />
           ))}
           {availableFreeAgents.length === 0 && (
             <div className="box-score-row">
@@ -83,8 +95,8 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
   );
 }
 
-function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgress, onSignFreeAgent }:
-  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason'> & { entry: FreeAgentEntry; offseason: boolean }) {
+function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgress, onSignFreeAgent, bid }:
+  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason' | 'bids' | 'decisions'> & { entry: FreeAgentEntry; offseason: boolean; bid?: RivalBid }) {
   const { player, departure } = entry;
   const rules = offerRules(entry, wageLimit);
   const contract = createFreeAgentContract(player, team, rules.lastWage);
@@ -105,6 +117,7 @@ function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgr
         <span>{player.age} · {player.position} · {player.archetype} · {fit}</span>
         {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
         <span>{approval.reason} · Projected wages: {exactWage(approval.projectedWages)} · Signing limit: {exactWage(approval.wageLimit)}</span>
+        {bid && <p><strong>Rival offer: {bid.club.name}</strong> {formatMoney(bid.annualWage)}/year · {bid.minutes} planned min</p>}
         {previousSeasons.length > 0 && <details>
           <summary>{player.name} past performance</summary>
           {previousSeasons.map(({ seasonNumber, league, playoffs }) => (
@@ -119,10 +132,14 @@ function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgr
       <StatBlock label="POT" value={player.potential.toString()} />
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label="INT" value={interest} />
-      <button className={canSign ? 'option-button active' : 'option-button'} disabled={!canSign}
+      {bid ? <div className="action-row">
+        <button type="button" className="option-button" disabled={!canSign} aria-label={`Offer bench minutes to ${player.name}`} onClick={() => onSignFreeAgent(player.id, BENCH_OFFER_MINUTES)}>Offer {BENCH_OFFER_MINUTES} min</button>
+        <button type="button" className="option-button active" disabled={!canSign} aria-label={`Offer rotation minutes to ${player.name}`} onClick={() => onSignFreeAgent(player.id, ROTATION_OFFER_MINUTES)}>Offer {ROTATION_OFFER_MINUTES} min</button>
+        <button type="button" className="option-button" disabled={matchInProgress} aria-label={`Pass on ${player.name}`} onClick={() => onSignFreeAgent(player.id, 'Pass')}>Pass</button>
+      </div> : <button className={canSign ? 'option-button active' : 'option-button'} disabled={!canSign}
         aria-label={canSign ? `Sign ${player.name}` : `Signing blocked: ${player.name}`} onClick={() => onSignFreeAgent(player.id)}>
         {canSign ? 'Sign' : 'Blocked'}
-      </button>
+      </button>}
     </div>
   );
 }

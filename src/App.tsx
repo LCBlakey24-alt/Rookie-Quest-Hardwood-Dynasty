@@ -25,16 +25,17 @@ import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { formatMoney, getTeamAnnualWages, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
-import { availableMarket, establishMarketBaseline, releaseToMarket, replacementWageLimit, signFromMarket } from './game/freeAgentMarket';
+import { availableMarket, establishMarketBaseline, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
 import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
 import { startNextSeason } from './game/seasonTransition';
+import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, expireRivalContracts, getRivalBid, type MarketChoice } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
 import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
-import { createDefaultRotation, normaliseRotation } from './game/rotation';
+import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from './game/rotation';
 import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
 import { calculateSimulationDiagnostics } from './game/simulationDiagnostics';
@@ -127,7 +128,7 @@ export function App() {
 
   const selectedTeam = selectedTeamState.id === selectedTeamId ? selectedTeamState : getTeam(selectedTeamId);
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
-  const effectiveTeams = mergeTeamState(teams, selectedTeam);
+  const effectiveTeams = applyRivalRosters(mergeTeamState(teams, selectedTeam), careerHistory, currentSeason, selectedTeam.id);
   const topPlayers = [...selectedTeam.roster]
     .sort((a, b) => b.overall - a.overall)
     .slice(0, 3);
@@ -160,6 +161,10 @@ export function App() {
   const currentRoundFixtures = getFixturesForRound(currentRound);
   const champion = outstanding.length === 0 ? getChampion(standings, playoffResults) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
+  const market = availableMarket(careerHistory, selectedTeam);
+  const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
+    getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0))]));
+  const hasRivalBids = Object.values(activeBids).some(Boolean);
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   useEffect(() => {
     const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
@@ -367,11 +372,14 @@ export function App() {
     setCareerHistory(transfer.history);
   }
 
-  function handleSignFreeAgent(playerId: string) {
-    if (pendingMatch) return;
-    const transfer = signFromMarket(selectedTeam, careerHistory, playerId, Boolean(champion));
+  function handleSignFreeAgent(playerId: string, choice?: MarketChoice) {
+    if (pendingMatch || simulationLock.current) return;
+    const transfer = decideMarketOffer(selectedTeam, careerHistory, playerId, teams, currentSeason, Boolean(champion), choice);
     if (!transfer) return;
-    setSelectedTeamState(transfer.team);
+    if (transfer.team !== selectedTeam) {
+      setSelectedTeamState(transfer.team);
+      if (typeof choice === 'number') setRotationPlan(updateRotationMinutes(transfer.team, rotation, playerId, choice));
+    }
     setCareerHistory(transfer.history);
   }
 
@@ -444,8 +452,13 @@ export function App() {
     setRoutine(prepared.routine);
   }
 
-  function createBatchState() {
-    return { managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport };
+  function createBatchState(settleMarket = true) {
+    const history = settleMarket ? clearUnansweredBids(careerHistory, selectedTeam, teams, currentSeason) : careerHistory;
+    if (history !== careerHistory) setCareerHistory(history);
+    return {
+      managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport,
+      clubs: applyRivalRosters(mergeTeamState(teams, selectedTeam), history, currentSeason, selectedTeam.id),
+    };
   }
 
   function startFixture(fixture: Fixture, state: ReturnType<typeof createBatchState>) {
@@ -455,8 +468,8 @@ export function App() {
     const edge = getPreparationEdge(prepared?.routine.completed ?? []);
     const lineup = prepared ? resolveLineup(prepared.team, rotation, prepared.routine) : null;
     const match = startMatch(
-      homeIsUser && prepared ? prepared.team : getTeam(fixture.homeTeamId),
-      awayIsUser && prepared ? prepared.team : getTeam(fixture.awayTeamId),
+      homeIsUser && prepared ? prepared.team : getTeam(fixture.homeTeamId, state.clubs),
+      awayIsUser && prepared ? prepared.team : getTeam(fixture.awayTeamId, state.clubs),
       {
         homeTactics: homeIsUser ? tactics : defaultTactics,
         awayTactics: awayIsUser ? tactics : defaultTactics,
@@ -482,6 +495,7 @@ export function App() {
     return {
       result: { ...result, managerPreparation: practice },
       state: {
+        ...state,
         managedTeam: development.team,
         routine: beginNextWeek(preparedRoutine),
         conditionReport: condition.changes,
@@ -522,7 +536,7 @@ export function App() {
     if (!pendingMatch) return;
     runSimAction(() => {
       const { match, preparedRoutine, playoff } = pendingMatch;
-      const settled = settleFixture(match, preparedRoutine, createBatchState(), pace);
+      const settled = settleFixture(match, preparedRoutine, createBatchState(false), pace);
       if (playoff) setPlayoffResults([...playoffResults, settled.result]);
       else setResults([...results, settled.result]);
       commitBatchState(settled.state);
@@ -580,7 +594,7 @@ export function App() {
     runSimAction(() => {
       const regular = simulateFixturesBatch(outstanding, createBatchState());
       const finalResults = [...results, ...regular.batchResults];
-      const finalStandings = calculateStandings(effectiveTeams, finalResults);
+      const finalStandings = calculateStandings(regular.state.clubs, finalResults);
       let post = [...playoffResults];
       let state = regular.state;
       for (let round = 0; round < 3; round++) {
@@ -609,7 +623,7 @@ export function App() {
     if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
-      setCareerHistory(next.history);
+      setCareerHistory(expireRivalContracts(next.history, teams, next.season));
       setSelectedTeamState(next.team);
       setRotationPlan(normaliseRotation(next.team, rotation));
       setRoutine(next.routine);
@@ -830,6 +844,11 @@ export function App() {
             )}
           </article>
         )}
+        {activeView === 'Dashboard' && hasRivalBids && <article className="panel">
+          <h3>Rival offers on the table</h3>
+          <p>Unanswered offers can turn into rival signings when you advance to the next fixture.</p>
+          <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Review Rival Offers</button>
+        </article>}
         {activeView === 'Dashboard' && (
           <DashboardView
             boardConfidence={boardConfidence}
@@ -902,7 +921,8 @@ export function App() {
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}
         />}
         {activeView === 'Free Agents' && <FreeAgentsScreen
-          market={availableMarket(careerHistory, selectedTeam)} team={offseasonRoster?.team ?? selectedTeam}
+          market={market} team={offseasonRoster?.team ?? selectedTeam}
+          bids={activeBids} decisions={careerHistory.marketDecisions ?? []}
           wageLimit={replacementWageLimit(careerHistory, selectedTeam)} history={careerHistory.resultArchive} matchInProgress={Boolean(pendingMatch)}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
         />}

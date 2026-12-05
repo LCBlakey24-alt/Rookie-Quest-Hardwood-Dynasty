@@ -8,7 +8,10 @@ import { signFreeAgent } from './freeAgents';
 
 export function availableMarket(history: CareerHistory, team: Team): FreeAgentEntry[] {
   const saved = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
-  const seen = new Set(team.roster.map((player) => player.id));
+  const seen = new Set([
+    ...team.roster.map((player) => player.id),
+    ...(Array.isArray(history.rivalSignings) ? history.rivalSignings.flatMap((deal) => deal?.player?.id ?? []) : []),
+  ]);
   return saved.filter((entry) => {
     const player = entry?.player;
     if (typeof player?.id !== 'string' || !player.id || typeof player.name !== 'string' ||
@@ -37,10 +40,10 @@ export function establishMarketBaseline(history: CareerHistory, team: Team): Car
 function recordDepartures(market: FreeAgentEntry[], players: Player[], team: Team, kind: 'Released' | 'Expired') {
   const pool = new Map(market.map((entry) => [entry.player.id, entry]));
   for (const player of players) {
-    const unsigned = { ...player, contract: undefined, nextSeasonContract: undefined };
+    const unsigned = { ...player, contract: undefined, nextSeasonContract: undefined, plannedMinutes: undefined };
     pool.set(player.id, {
       player: unsigned,
-      departure: { club: team.name, kind, annualWage: getPlayerContract(player, team).annualWage },
+      departure: { club: team.name, clubId: team.id, kind, annualWage: getPlayerContract(player, team).annualWage },
     });
   }
   return Array.from(pool.values());
@@ -60,13 +63,14 @@ export function releaseToMarket(team: Team, history: CareerHistory, playerId: st
   };
 }
 
-export function signFromMarket(team: Team, history: CareerHistory, playerId: string, offseason: boolean) {
+export function signFromMarket(team: Team, history: CareerHistory, playerId: string, offseason: boolean, plannedMinutes?: number) {
   const pool = availableMarket(history, team);
   const entry = pool.find(({ player }) => player.id === playerId);
   if (!entry) return null;
   const limit = replacementWageLimit(history, team);
   const rules = { replacementWageLimit: limit, lastWage: entry.departure?.annualWage };
-  const next = offseason ? signOffseasonFreeAgent(team, entry.player, rules) : signFreeAgent(team, entry.player, false, rules);
+  const candidate = plannedMinutes === undefined ? entry.player : { ...entry.player, plannedMinutes };
+  const next = offseason ? signOffseasonFreeAgent(team, candidate, rules) : signFreeAgent(team, candidate, false, rules);
   if (next === team) return null;
   return { team: next, history: { ...history, freeAgentMarket: pool.filter(({ player }) => player.id !== playerId), replacementWageLimit: limit } };
 }

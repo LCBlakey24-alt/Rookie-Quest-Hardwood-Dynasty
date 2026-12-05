@@ -44,10 +44,29 @@ export type ManagerCareerRecord = {
 
 export type FreeAgentEntry = {
   player: Player;
-  departure?: { club: string; kind: 'Released' | 'Expired'; annualWage: number };
+  departure?: { club: string; clubId?: string; kind: 'Released' | 'Expired'; annualWage: number };
+};
+
+export type RivalSigning = {
+  teamId: string;
+  player: Player;
+  startsIn: number;
+  endsAfter: number;
+};
+
+export type MarketDecision = {
+  playerId: string;
+  playerName: string;
+  teamName: string;
+  season: number;
+  annualWage: number;
+  minutes: number;
+  reason: 'Preferred rotation' | 'Preferred club' | 'No counter-offer';
 };
 
 export type CareerHistory = {
+  rivalSignings?: RivalSigning[];
+  marketDecisions?: MarketDecision[];
   freeAgentMarket?: FreeAgentEntry[];
   replacementWageLimit?: number;
   champions: SeasonChampionRecord[];
