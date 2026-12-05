@@ -30,6 +30,9 @@ const { advancePreparationDay, beginNextWeek, defaultRoutine, getPreparationEdge
 const { applyPostGameCondition } = await server.ssrLoadModule('/src/game/playerCondition.ts');
 const { suggestClub, createPlaceholderCrest } = await server.ssrLoadModule('/src/game/clubIdentity.ts');
 
+const { startNextSeason } = await server.ssrLoadModule('/src/game/seasonTransition.ts');
+const { createEmptyCareerHistory } = await server.ssrLoadModule('/src/types/careerSave.ts');
+
 test('every stock rotation totals 200 and keeps five starters', () => {
   for (const team of teams) {
     const rotation = createDefaultRotation(team);
@@ -275,4 +278,41 @@ test('a regulation tie gets a separate decisive overtime with points and minutes
     assert.equal(total(game[side + 'BoxScore'], 'minutes'), 225);
     assert.equal(total(game[side + 'BoxScore'], 'points'), game[side + 'Score']);
   }
+});
+
+
+test('offseason only advances once after a completed bracket and preserves the custom squad', () => {
+  const rng = createSeededRng(32);
+  const team = { ...bristol, name: 'Lincoln Lightning', roster: bristol.roster.map((p) => ({
+    ...p, fatigue: 64, developmentProgress: 39, contract: { annualWage: 50000, yearsRemaining: 2, status: 'Secure' },
+  })) };
+  const league = teams.map((club) => club.id === team.id ? team : club);
+  const play = ({ homeTeamId, awayTeamId }) => simulateGame(league.find((club) => club.id === homeTeamId), league.find((club) => club.id === awayTeamId), { rng });
+  const regularResults = seasonFixtures.map(play);
+  const standings = calculateStandings(league, regularResults);
+  const playoffResults = [];
+  for (let i = 0; i < 3; i++) playoffResults.push(...nextPlayoffStage(standings, playoffResults).map(play));
+  const history = createEmptyCareerHistory();
+  const routine = { ...defaultRoutine, day: MATCH_DAY, lineup: 'staff', planned: { tuesday: 'Conditioning', thursday: 'Defense' } };
+  const input = { season: 1, history, team, routine, standings, regularResults, playoffResults, remainingRegularGames: 0, matchInProgress: false };
+  assert.equal(startNextSeason({ ...input, remainingRegularGames: 1 }), null);
+  assert.equal(startNextSeason({ ...input, matchInProgress: true }), null);
+  assert.equal(startNextSeason({ ...input, playoffResults: playoffResults.slice(0, -1) }), null);
+  const next = startNextSeason(input);
+  assert.equal(next.season, 2);
+  assert.equal(next.team.name, team.name);
+  assert.deepEqual(next.team.roster, team.roster.map((p) => ({ ...p, fatigue: 0 })));
+  assert.deepEqual(next.routine, { ...routine, day: 0, completed: [] });
+  assert.equal(next.history.champions[0].championTeamId, playoffResults.at(-1).winnerTeamId);
+  assert.equal(next.history.resultArchive[0].regularSeasonResults.length, 132);
+  assert.equal(next.history.resultArchive[0].playoffResults.length, 7);
+  assert.equal(next.history.resultArchive[0].regularSeasonResults[0].firstHalf, undefined);
+  assert.equal(next.history.managerRecord.regularSeasonWins + next.history.managerRecord.regularSeasonLosses, 22);
+  assert.equal(next.history.managerRecord.seasonsCompleted, 1);
+  assert.equal(startNextSeason({ ...input, history: next.history }), null);
+  const third = startNextSeason({ ...input, season: 2, history: next.history });
+  assert.deepEqual(third.history.champions.map((row) => row.seasonNumber), [1, 2]);
+  assert.equal(third.history.managerRecord.seasonsCompleted, 2);
+  assert.equal(third.history.managerRecord.regularSeasonWins + third.history.managerRecord.regularSeasonLosses, 44);
+  assert.equal(history.champions.length, 0);
 });

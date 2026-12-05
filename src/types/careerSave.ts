@@ -21,10 +21,13 @@ export type SeasonStandingArchive = {
   standings: Standing[];
 };
 
+// Keep the historical scoreboard, not large replay, practice and box-score payloads.
+export type ArchivedGame = Pick<SimulatedGameResult, 'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'>;
+
 export type SeasonResultArchive = {
   seasonNumber: number;
-  regularSeasonResults: SimulatedGameResult[];
-  playoffResults: SimulatedGameResult[];
+  regularSeasonResults: ArchivedGame[];
+  playoffResults: ArchivedGame[];
 };
 
 export type ManagerCareerRecord = {

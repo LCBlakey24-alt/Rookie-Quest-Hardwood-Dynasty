@@ -8,7 +8,7 @@ import { createEmptyCareerHistory, type CareerHistory, type CareerPhase } from '
 
 const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
 const SAVE_BACKUP_KEY = 'hoop-dynasty-manager-save-v1-backup';
-const SAVE_VERSION = 9;
+const SAVE_VERSION = 10;
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 const DEFAULT_TRAINING_FOCUS: TrainingFocus = 'Balanced';
 const DEFAULT_CAREER_PHASE: CareerPhase = 'Regular Season';
@@ -100,10 +100,9 @@ export function saveLocalSeason(
 
   try {
     const existing = window.localStorage.getItem(SAVE_KEY);
-    if (existing) {
-      window.localStorage.setItem(SAVE_BACKUP_KEY, existing);
-    }
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    const encoded = JSON.stringify(save);
+    window.localStorage.setItem(SAVE_KEY, encoded);
+    if (existing && existing !== encoded) window.localStorage.setItem(SAVE_BACKUP_KEY, existing);
   } catch {
     // Ignore quota/private mode write failures; continue in-memory session.
   }

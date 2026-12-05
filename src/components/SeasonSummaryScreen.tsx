@@ -15,7 +15,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
   const champion = getChampion(standings, playoffResults);
   const regularSeasonComplete = gamesPlayed >= totalGames;
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
-  const userPosition = userStanding ? standings.findIndex((standing) => standing.teamId === userTeamId) + 1 : null;
+  const userPosition = userStanding && userStanding.played > 0 ? standings.findIndex((standing) => standing.teamId === userTeamId) + 1 : null;
   const topFour = standings.slice(0, 4);
   const playoffCut = standings.slice(0, 8);
   const userTeam = teams.find((team) => team.id === userTeamId);
@@ -39,7 +39,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           <SummaryCard label="Regular Season" value={regularSeasonComplete ? 'Complete' : 'In Progress'} helper={`${gamesPlayed}/${totalGames} games played`} />
           <SummaryCard label="Playoff Games" value={playoffResults.length.toString()} helper="Postseason games played" />
           <SummaryCard label="Champion" value="TBD" helper="Final winner required" />
-          <SummaryCard label="Your Finish" value={userPosition ? ordinal(userPosition) : '—'} helper={userStanding ? `${userStanding.wins}-${userStanding.losses}` : 'No games played'} />
+          <SummaryCard label="Your Finish" value={userPosition ? ordinal(userPosition) : '—'} helper={userPosition && userStanding ? `${userStanding.wins}-${userStanding.losses}` : 'No games played'} />
         </section>
 
         <article className="panel season-summary-panel">

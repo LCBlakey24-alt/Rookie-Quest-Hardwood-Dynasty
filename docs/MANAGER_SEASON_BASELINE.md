@@ -10,7 +10,7 @@ The aim is to prove the club-management loop before graphics or animation work. 
 - **Save:** existing saves default to manager-led preparation. The current day, both responsibilities, results, managed squad and simulation state persist. A completed season remains available in the summary after reload.
 
 ## Next depth to add, after this plays reliably
-1. Build offseason and next-season continuity with the same club and save.
+1. Add offseason contract decisions and ageing once the rollover is reliable.
 2. Turn staff roles into actual hires with quality, pay and named responsibilities, starting with training and lineups; add scouting and squad administration once those work.
 3. Expand text match decisions only after the existing loop plays reliably. Graphics and animations still come later.
 
@@ -27,3 +27,9 @@ The aim is to prove the club-management loop before graphics or animation work. 
 - **Keep Plan** or switch your pace for the remainder of this game. Faster pace tends to increase both teams’ scoring; slower pace reduces it. It does not guarantee a win, change the first half, or rewrite your permanent tactics.
 - The half-time save can be resumed after reload or exported. The fixture only changes standings, condition and development when it ends. Earlier fixtures on the schedule can already be complete.
 - **Quick Sim My Next Game**, round and season shortcuts use the same engine and keep your plan. Results show half-time and second-half scoring, plus a simplified decisive overtime if regulation is tied. Older results remain readable as prior-version recaps.
+
+## Basic offseason and next season
+
+After a champion has been crowned, open **Summary → Offseason → Start Season 2** (or the next season number). The same club, squad, player development, contracts, rotation, tactics and training responsibilities carry over. Offseason rest clears accumulated fatigue. Outstanding injuries, player ages and contract years stay unchanged in this baseline; retirements, renewals and market changes are separate future work.
+
+The next season starts with fresh standings and the same league format. **Summary → Past seasons** keeps the final table, champion and runner-up, all fixture scores and the manager’s cumulative record. The archive keeps scorelines rather than detailed box scores and individual game reports. Version 10 files include the year and history. Season 1 and in-progress match saves from earlier builds remain readable.

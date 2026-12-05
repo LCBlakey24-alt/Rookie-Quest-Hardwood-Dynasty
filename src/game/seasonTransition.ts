@@ -1,0 +1,46 @@
+import type { Standing, Team } from '../types/basketball';
+import { archiveCompletedSeason } from './careerRollover';
+import type { CareerHistory } from '../types/careerSave';
+import { beginNextWeek, type ManagerRoutine } from './managerRoutine';
+import { createFinalMatchup, getChampion } from './playoffs';
+import type { SimulatedGameResult } from './simulateGame';
+
+type SeasonFinish = {
+  season: number;
+  history: CareerHistory;
+  team: Team;
+  routine: ManagerRoutine;
+  standings: Standing[];
+  regularResults: SimulatedGameResult[];
+  playoffResults: SimulatedGameResult[];
+  remainingRegularGames: number;
+  matchInProgress: boolean;
+};
+
+export function startNextSeason(input: SeasonFinish) {
+  const { season, history, team, routine, standings, regularResults, playoffResults } = input;
+  if (input.remainingRegularGames !== 0 || input.matchInProgress) return null;
+  const champion = getChampion(standings, playoffResults);
+  const final = createFinalMatchup(standings, playoffResults);
+  const clubStanding = standings.find((row) => row.teamId === team.id);
+  if (!champion || !final || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
+  const runnerUp = final.homeSeed.standing.teamId === champion.standing.teamId ? final.awaySeed : final.homeSeed;
+  return {
+    season: season + 1,
+    history: archiveCompletedSeason({
+      currentSeason: season,
+      history,
+      championRecord: {
+        seasonNumber: season, championTeamId: champion.standing.teamId, championTeamName: champion.standing.teamName,
+        championSeed: champion.seed, runnerUpTeamId: runnerUp.standing.teamId, runnerUpTeamName: runnerUp.standing.teamName,
+      },
+      standings,
+      regularSeasonResults: regularResults,
+      playoffResults,
+      selectedTeamId: team.id,
+    }),
+    // Offseason rest rolls off accumulated fatigue; contracts and outstanding injuries do not change yet.
+    team: { ...team, roster: team.roster.map((player) => ({ ...player, fatigue: 0 })) },
+    routine: beginNextWeek(routine),
+  };
+}

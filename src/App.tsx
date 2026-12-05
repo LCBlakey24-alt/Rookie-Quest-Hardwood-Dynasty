@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
@@ -27,6 +28,7 @@ import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loa
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
+import { startNextSeason } from './game/seasonTransition';
 import { getChampion } from './game/playoffs';
 import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
@@ -39,6 +41,8 @@ import { finishMatch, startMatch, type MatchAtBreak, type SimulatedGameResult } 
 import { defaultTactics, tacticOptions, type Pace, type TacticalSettings } from './game/tactics';
 import { calculateWinProbability } from './game/winProbability';
 import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from './types/basketball';
+
+import { createEmptyCareerHistory } from './types/careerSave';
 
 type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Board & Finance' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra';
@@ -81,6 +85,8 @@ const initialRotation = normaliseRotation(initialSelectedTeam, initialSave?.rota
 export function App() {
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
   const [results, setResults] = useState<SimulatedGameResult[]>(initialSave?.results ?? []);
+  const [currentSeason, setCurrentSeason] = useState(initialSave?.currentSeason ?? 1);
+  const [careerHistory, setCareerHistory] = useState(() => initialSave?.careerHistory ?? createEmptyCareerHistory());
   const [playoffResults, setPlayoffResults] = useState<SimulatedGameResult[]>(initialSave?.playoffResults ?? []);
   const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
   const [selectedTeamState, setSelectedTeamState] = useState<Team>(initialSelectedTeam);
@@ -154,10 +160,10 @@ export function App() {
   const champion = outstanding.length === 0 ? getChampion(standings, playoffResults) : null;
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   useEffect(() => {
-    const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase }, routine, pendingMatch);
+    const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
     setSavedAt(save.savedAt);
     setBackupMeta(getBackupLocalSeasonSaveMeta());
-  }, [results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
+  }, [results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
 
   const preparationDue = Boolean(nextFixture) || (outstanding.length === 0
     && nextPlayoffStage(standings, playoffResults).some((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id));
@@ -239,6 +245,8 @@ export function App() {
     const confirmed = window.confirm('Reset local season? This clears current save and backup data for this browser profile.');
     if (!confirmed) return;
     clearLocalSeasonSave();
+    setCurrentSeason(1);
+    setCareerHistory(createEmptyCareerHistory());
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
@@ -253,8 +261,10 @@ export function App() {
   }
 
   function handleStartNewFranchise() {
-    if ((results.length || playoffResults.length || pendingMatch) && !window.confirm('Start a new franchise and replace this season? Export your save from the dashboard first if you want to keep it.')) return;
+    if ((results.length || playoffResults.length || pendingMatch || currentSeason > 1) && !window.confirm('Start a new franchise and replace this season? Export your save from the dashboard first if you want to keep it.')) return;
     clearLocalSeasonSave();
+    setCurrentSeason(1);
+    setCareerHistory(createEmptyCareerHistory());
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
@@ -296,6 +306,8 @@ export function App() {
         return;
       }
       const nextSeed = result.rngSeed > 0 ? result.rngSeed : generateSeed();
+      setCurrentSeason(result.currentSeason);
+      setCareerHistory(result.careerHistory);
       setPendingMatch(result.pendingMatch);
       setResults(result.results);
       setPlayoffResults(result.playoffResults);
@@ -319,13 +331,15 @@ export function App() {
   }
 
   function handleSelectTeam(teamId: string) {
-    if ((results.length || playoffResults.length || pendingMatch) && !window.confirm('Change clubs and start a new season? This replaces the current save.')) return;
+    if ((results.length || playoffResults.length || pendingMatch || currentSeason > 1) && !window.confirm('Change clubs and start a new season? This replaces the current save.')) return;
     const freshTeam = getTeam(teamId);
     setSelectedTeamId(teamId);
     setSelectedTeamState(freshTeam);
     setRotationPlan(createDefaultRotation(freshTeam));
     setLatestConditionReport([]);
     setLatestDevelopmentReport([]);
+    setCurrentSeason(1);
+    setCareerHistory(createEmptyCareerHistory());
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
@@ -370,7 +384,7 @@ export function App() {
     logoUrl?: string;
     miniLogoUrl?: string;
   }) {
-    if ((results.length || playoffResults.length || pendingMatch) && !window.confirm('Create a club and start a new season? This replaces the current save.')) return;
+    if ((results.length || playoffResults.length || pendingMatch || currentSeason > 1) && !window.confirm('Create a club and start a new season? This replaces the current save.')) return;
     const baseTeam = getTeam(input.baseTeamId);
     const tierReputation = input.tier === 'Top' ? 82 : input.tier === 'Mid' ? 72 : 62;
     const overallDelta = input.tier === 'Top' ? 4 : input.tier === 'Mid' ? 0 : -4;
@@ -397,6 +411,8 @@ export function App() {
     setSelectedTeamId(baseTeam.id);
     setSelectedTeamState(customTeam);
     setRotationPlan(createDefaultRotation(customTeam));
+    setCurrentSeason(1);
+    setCareerHistory(createEmptyCareerHistory());
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
@@ -571,6 +587,30 @@ export function App() {
     });
   }
 
+  function handleStartNextSeason() {
+    if (!champion || pendingMatch) return;
+    const next = startNextSeason({
+      season: currentSeason, history: careerHistory, team: selectedTeam, routine, standings,
+      regularResults: results, playoffResults, remainingRegularGames: outstanding.length,
+      matchInProgress: Boolean(pendingMatch),
+    });
+    if (!next) return;
+    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?`)) return;
+    runSimAction(() => {
+      setCurrentSeason(next.season);
+      setCareerHistory(next.history);
+      setSelectedTeamState(next.team);
+      setRoutine(next.routine);
+      setResults([]);
+      setPlayoffResults([]);
+      setLatestConditionReport([]);
+      setLatestDevelopmentReport([]);
+      setSimKeyEvent('Next My Game');
+      setActiveView('Dashboard');
+      setSimNotice(`Season ${next.season} is ready.`);
+    });
+  }
+
   function handleSimulateToKeyEvent() {
     if (simKeyEvent === 'Next My Game') handleSimulateToNextMyGame();
     else if (simKeyEvent === 'Season End') handleSimulateSeasonEnd();
@@ -715,7 +755,7 @@ export function App() {
       <section className="content-area">
         <header className="hero-card">
           <div>
-            <p className="eyebrow">British Super Basketball League · {selectedTeam.nation}</p>
+            <p className="eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
             <h2>{selectedTeam.name}</h2>
             <p className="hero-copy">{selectedTeam.identity}. Built for {selectedTeam.playStyle.toLowerCase()} basketball.</p>
           </div>
@@ -903,14 +943,23 @@ export function App() {
         )}
         {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} onTrainingFocusChange={setTrainingFocus} />}
         {activeView === 'Summary' && (
-          <SeasonSummaryScreen
-            gamesPlayed={results.length}
-            playoffResults={playoffResults}
-            standings={standings}
-            teams={effectiveTeams}
-            totalGames={seasonFixtures.length}
-            userTeamId={selectedTeam.id}
-          />
+          <>
+            {champion && <article className="panel" aria-label="Offseason">
+              <p className="eyebrow">Season {currentSeason} complete</p>
+              <h3>Offseason</h3>
+              <p>The squad rests and keeps its progress. Your club, rotation, tactics and staff instructions carry over. Season {currentSeason}’s standings and scores go into Past seasons.</p>
+              <button className="primary-action" disabled={isSimulating} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
+            </article>}
+            <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />
+            <SeasonSummaryScreen
+              gamesPlayed={results.length}
+              playoffResults={playoffResults}
+              standings={standings}
+              teams={effectiveTeams}
+              totalGames={seasonFixtures.length}
+              userTeamId={selectedTeam.id}
+            />
+          </>
         )}
       </section>
     </main>

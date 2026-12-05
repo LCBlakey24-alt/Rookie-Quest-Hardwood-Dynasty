@@ -80,6 +80,7 @@ export function archiveCompletedSeason(input: {
   playoffResults: SimulatedGameResult[];
   selectedTeamId: string;
 }): CareerHistory {
+  if (input.history.standingsArchive.some((row) => row.seasonNumber === input.currentSeason)) return input.history;
   const selectedStanding = input.standings.find((standing) => standing.teamId === input.selectedTeamId);
   const regularSeasonWins = selectedStanding?.wins ?? 0;
   const regularSeasonLosses = selectedStanding?.losses ?? 0;
@@ -103,8 +104,8 @@ export function archiveCompletedSeason(input: {
       ...input.history.resultArchive.filter((archive) => archive.seasonNumber !== input.currentSeason),
       {
         seasonNumber: input.currentSeason,
-        regularSeasonResults: input.regularSeasonResults,
-        playoffResults: input.playoffResults,
+        regularSeasonResults: input.regularSeasonResults.map(archiveScore),
+        playoffResults: input.playoffResults.map(archiveScore),
       },
     ],
     managerRecord: {
@@ -121,6 +122,10 @@ export function archiveCompletedSeason(input: {
         : previousBestFinish,
     },
   };
+}
+
+function archiveScore({ homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {
+  return { homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId };
 }
 
 function createChampionRecord(
