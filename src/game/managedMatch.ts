@@ -17,7 +17,7 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
   if (![home.team.id, away.team.id].includes(selectedTeamId)) return null;
   if (completed.some((game) => game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
   const validBox = (score: number, rows: MatchAtBreak['firstHalf']['homeBoxScore']) =>
-    Number.isInteger(score) && score > 0 && Array.isArray(rows) && rows.every((row) => row && Number.isInteger(row.points))
+    Number.isInteger(score) && score >= 0 && Array.isArray(rows) && rows.every((row) => row && Number.isInteger(row.points))
     && rows.reduce((sum, row) => sum + row.points, 0) === score;
   if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
   if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;

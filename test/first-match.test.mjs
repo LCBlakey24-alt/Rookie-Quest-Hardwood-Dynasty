@@ -316,3 +316,94 @@ test('offseason only advances once after a completed bracket and preserves the c
   assert.equal(third.history.managerRecord.regularSeasonWins + third.history.managerRecord.regularSeasonLosses, 44);
   assert.equal(history.champions.length, 0);
 });
+
+test('tactical forecasts and match outputs ignore an unused reserve, while the same active player affects tactical fit', () => {
+  const stock = createDefaultRotation(bristol);
+  const reserveId = 'bristol-10';
+  const reserveMinutes = stock.find((row) => row.playerId === reserveId).minutes;
+  const bench = stock.map((row) => ({
+    ...row, minutes: row.playerId === reserveId ? 0 : row.playerId === 'bristol-1' ? row.minutes + reserveMinutes : row.minutes,
+  }));
+  assert.equal(total(bench, 'minutes'), 200);
+  assert.ok(reserveMinutes > 0 && resolveGameRotation(bristol, bench).find((row) => row.playerId === reserveId).minutes === 0);
+  const build = (change) => ({ ...bristol, roster: bristol.roster.map((player) => player.id === reserveId ? { ...player, ...change } : player) });
+  for (const [team, change] of [
+    [build({ archetype: 'Sharpshooter' }), { offensiveFocus: 'Three-Point Heavy' }],
+    [build({ overall: 99 }), { usageFocus: 'Star Player' }],
+  ]) {
+    const defaults = { pace: 'Fast', offensiveFocus: 'Transition', defensiveStyle: 'Man-to-Man', reboundingFocus: 'Balanced', usageFocus: 'Balanced' };
+    const options = { homeTactics: { ...defaults, ...change }, homeRotation: bench };
+    const chance = (club, rotation) => calculateWinProbability(club, london, { ...options, homeRotation: rotation }).homeWinProbability;
+    assert.equal(chance(bristol, bench), chance(team, bench));
+    assert.ok(chance(team, stock) > chance(bristol, stock));
+    for (let i = 0; i < 300; i++) {
+      const seed = Math.imul(i + 1, 2654435761) >>> 0;
+      const play = (club) => simulateGame(club, london, { ...options, rng: createSeededRng(seed) });
+      const original = play(bristol);
+      assert.ok(!original.homeBoxScore.some((row) => row.playerId === reserveId));
+      assert.deepEqual(play(team), original);
+    }
+  }
+});
+
+test('same-overall specialists and creators create different match outcomes in the same slot', () => {
+  const slot = bristol.roster[1];
+  const source = (skills) => ({ ...bristol, roster: bristol.roster.map((p) => p.id === slot.id ? { ...p, skills } : p) });
+  const corner = source({ corner: 88, above: 72, handle: 58, pass: 68 });
+  const creator = source({ corner: 66, above: 79, handle: 86, pass: 86 });
+  const tactics = { pace: 'Balanced', defensiveStyle: 'Man-to-Man', offensiveFocus: 'Balanced', reboundingFocus: 'Balanced', usageFocus: 'Balanced' };
+  const aggregate = (team, role) => {
+    const totals = { cornerMakes: 0, cornerAttempts: 0, aboveAttempts: 0, turnovers: 0, handled: 0 };
+    for (let i = 1; i <= 170; i++) {
+      const game = simulateGame(team, london, {
+        homeTactics: { ...tactics, playerRoles: { [slot.id]: role } },
+        awayTactics: { ...tactics, defensiveStyle: 'Press' },
+        rng: createSeededRng(Math.imul(i, 2654435761) >>> 0),
+      });
+      const player = game.homeBoxScore.find((p) => p.playerId === slot.id);
+      const stats = player.shooting;
+      totals.cornerMakes += stats.zones.corner[0]; totals.cornerAttempts += stats.zones.corner[1];
+      totals.aboveAttempts += stats.zones.above[1]; totals.turnovers += stats.turnovers; totals.handled += stats.used;
+    }
+    return totals;
+  };
+  const spacer = aggregate(corner, 'Corner Spacer');
+  const otherSpacer = aggregate(creator, 'Corner Spacer');
+  const lead = aggregate(creator, 'Lead Creator');
+  const otherLead = aggregate(corner, 'Lead Creator');
+  assert.ok(spacer.cornerMakes / spacer.cornerAttempts > otherSpacer.cornerMakes / otherSpacer.cornerAttempts + .04, JSON.stringify({spacer,otherSpacer}));
+  assert.ok(lead.turnovers / lead.handled < otherLead.turnovers / otherLead.handled - .045, JSON.stringify({lead,otherLead}));
+  assert.ok(lead.cornerAttempts < otherSpacer.cornerAttempts * .75, JSON.stringify({lead,otherSpacer}));
+  assert.ok(lead.handled > otherSpacer.handled * 1.6, JSON.stringify({lead,otherSpacer}));
+  if (process.env.PRINT_RATINGS_PROOF) console.log(JSON.stringify({spacer,otherSpacer,lead,otherLead}));
+});
+
+test('shot zones, turnover chances, points, assists and live rebounds reconcile for the whole match', () => {
+  const zones = ['rim','paint','mid','corner','above'];
+  for (let i = 0; i < 80; i++) {
+    const result = simulateGame(teams[i % teams.length], teams[(i + 5) % teams.length], { rng: createSeededRng(Math.imul(i + 7, 2654435761) >>> 0) });
+    const allRows = [...result.homeBoxScore, ...result.awayBoxScore];
+    let misses = 0;
+    for (const side of ['home','away']) {
+      const rows = result[side + 'BoxScore'];
+      assert.equal(total(rows,'points'), result[side + 'Score']);
+      let fieldGoals = 0;
+      for (const p of rows) {
+        const s = p.shooting;
+        assert.ok(s.turnovers <= s.used && s.oreb <= p.rebounds);
+        let points = s.ft[0];
+        assert.ok(s.ft[0] <= s.ft[1]);
+        for (const zone of zones) {
+          const [made, attempted] = s.zones[zone];
+          assert.ok(made >= 0 && made <= attempted);
+          fieldGoals += made;
+          points += made * (zone === 'corner' || zone === 'above' ? 3 : 2);
+          misses += attempted - made;
+        }
+        assert.equal(points, p.points);
+      }
+      assert.ok(total(rows,'assists') <= fieldGoals);
+    }
+    assert.equal(total(allRows,'rebounds'), misses);
+  }
+});

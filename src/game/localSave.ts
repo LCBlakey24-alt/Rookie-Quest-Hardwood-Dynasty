@@ -8,7 +8,7 @@ import { createEmptyCareerHistory, type CareerHistory, type CareerPhase } from '
 
 const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
 const SAVE_BACKUP_KEY = 'hoop-dynasty-manager-save-v1-backup';
-const SAVE_VERSION = 10;
+const SAVE_VERSION = 11;
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 const DEFAULT_TRAINING_FOCUS: TrainingFocus = 'Balanced';
 const DEFAULT_CAREER_PHASE: CareerPhase = 'Regular Season';
@@ -101,7 +101,14 @@ export function saveLocalSeason(
   try {
     const existing = window.localStorage.getItem(SAVE_KEY);
     const encoded = JSON.stringify(save);
-    window.localStorage.setItem(SAVE_KEY, encoded);
+    try {
+      window.localStorage.setItem(SAVE_KEY, encoded);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'QuotaExceededError' && window.localStorage.getItem(SAVE_BACKUP_KEY))) throw error;
+      // An old large backup must not prevent the active career from being saved.
+      window.localStorage.removeItem(SAVE_BACKUP_KEY);
+      window.localStorage.setItem(SAVE_KEY, encoded);
+    }
     if (existing && existing !== encoded) window.localStorage.setItem(SAVE_BACKUP_KEY, existing);
   } catch {
     // Ignore quota/private mode write failures; continue in-memory session.

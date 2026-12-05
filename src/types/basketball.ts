@@ -1,3 +1,5 @@
+import type { PlayerSkills } from '../game/playerSkills';
+
 export type Nation = 'England' | 'Wales' | 'Scotland';
 
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
@@ -41,6 +43,7 @@ export type Player = {
   archetype: PlayerArchetype;
   overall: number;
   potential: number;
+  skills?: Partial<PlayerSkills>;
   morale: number;
   form: number;
   fatigue?: number;

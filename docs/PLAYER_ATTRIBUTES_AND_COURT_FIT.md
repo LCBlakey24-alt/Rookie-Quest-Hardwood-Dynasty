@@ -1,12 +1,12 @@
 # Hardwood Dynasty: player attributes, court fit and match statistics
 
-Design proposal for Manager Mode. No player ratings, scoring logic or saved careers are changed by this document.
+Living design for Manager Mode. The first playable slice is described below; later catalogue items and detailed scouting remain proposals.
 
 ## The decision to design around
 
 Two players with the same overall should not be interchangeable. Think of Football Manager’s separation of attributes, positional familiarity and roles, but split basketball roles between **what you ask the player to do on offence** and **who or what you ask them to defend**. Playing point guard is a position; running pick-and-roll is a job; shooting a corner three is a situation. A shooting guard can defend the opponent’s point guard while the team’s main creator hides on a lower-usage wing.
 
-Today Hardwood has overall, potential, position, archetype, form, morale, fatigue and injuries. Rotation-weighted overall feeds the match odds. Its scoring engine produces team half-scores and distributes points by minutes, overall and tactics; rebounds and assists depend substantially on listed position. That works for a prototype but cannot explain a player being a dangerous corner shooter or an ineffective rim protector. Do not add cosmetic ratings that the engine never uses.
+Before this slice Hardwood had overall, potential, position, archetype, form, morale, fatigue and injuries. Rotation-weighted overall feeds the match odds. Its original scoring engine produced team half-scores and distributed points by minutes, overall and tactics; rebounds and assists depended substantially on listed position. That works for a prototype but cannot explain a player being a dangerous corner shooter or an ineffective rim protector. Do not add cosmetic ratings that the engine never uses.
 
 ## A player profile with four separate layers
 
@@ -55,3 +55,9 @@ Give each role a shortlist of its key attributes and an explanation such as “s
 - Same-seed Quick Sim equals a half-time save/reload with Keep Plan. A later change affects only the unplayed part. Validate all scores and tracked events through a full season, playoff overtime and rollover; verify career saves remain portable.
 
 References: [Football Manager’s role and familiarity design](https://www.footballmanager.com/fm26/features/possession-out-possession-fm26s-new-tactical-evolution) · [NBA stats glossary](https://www.nba.com/stats/help/glossary) · [NBA zone reporting](https://www.nba.com/stats/quicklinks).
+
+## Playable first slice
+
+Open **Tactics → Player ratings and roles**. The default comparison is Dante Vale (Bristol) versus Finn Gallagher (Newcastle), both 76 OVR. Inspect the nine live abilities, compare any two players, or assign one of three offensive roles to your own rotation. Automatic selects by position/archetype. New matches simulate ball-handler decisions, turnovers, field-goal attempts in five zones, assists, free throws and live rebounds before calculating the score. The Results screen exposes makes/attempts and turnover opportunities. The match remains an abstract half engine, not a full court trace; specific defensive assignments, individual training, true shooting percentage and advanced possession rates are not implemented here.
+
+The fixture’s match-engine version protects legacy half-time saves. Older completed reports remain readable without inventing shot breakdowns. The pre-game percentage is still a planned-lineup heuristic, not calibrated odds for this engine. Listed position or an idle reserve does not get a scoring-usage bonus from outside the rotation. Three-point fouls, overtime detail and lineup stints remain simplified. Save schema 11 preserves the active career if an older backup consumes the storage allowance.

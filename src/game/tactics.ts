@@ -1,3 +1,5 @@
+import type { OffensiveRole } from './playerSkills';
+
 export type Pace = 'Slow' | 'Balanced' | 'Fast';
 export type OffensiveFocus = 'Inside' | 'Balanced' | 'Three-Point Heavy' | 'Transition';
 export type DefensiveStyle = 'Man-to-Man' | 'Zone' | 'Press';
@@ -10,6 +12,7 @@ export type TacticalSettings = {
   defensiveStyle: DefensiveStyle;
   reboundingFocus: ReboundingFocus;
   usageFocus: UsageFocus;
+  playerRoles?: Record<string, OffensiveRole>;
 };
 
 export const defaultTactics: TacticalSettings = {

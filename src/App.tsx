@@ -9,6 +9,7 @@ import { InboxScreen } from './components/InboxScreen';
 import { LandingScreen } from './components/LandingScreen';
 import { LeagueScreen } from './components/LeagueScreen';
 import { MatchResultScreen } from './components/MatchResultScreen';
+import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
 import { ScheduleScreen } from './components/ScheduleScreen';
@@ -888,6 +889,8 @@ export function App() {
         {activeView === 'Free Agents' && <FreeAgentsScreen signedFreeAgentIds={signedFreeAgentIds} team={selectedTeam} onSignFreeAgent={handleSignFreeAgent} />}
         {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}
         {activeView === 'Tactics' && (
+          <>
+          <PlayerRolesPanel team={selectedTeam} clubs={effectiveTeams} tactics={tactics} onChange={setTactics} />
           <TacticsScreen
             team={selectedTeam}
             tactics={tactics}
@@ -895,6 +898,7 @@ export function App() {
             onRotationChange={setRotationPlan}
             onTacticsChange={setTactics}
           />
+          </>
         )}
         {activeView === 'Schedule' && (
           <ScheduleScreen
@@ -1102,7 +1106,7 @@ function DashboardView({
             <p className="muted">Round {nextFixture.round} of {totalRounds} · BSBL Regular Season</p>
             <div className="tactics-summary-row">
               <span>{nextMatchupLabel ?? 'Hidden matchup'}</span>
-              {nextMatchupOdds && <span title="Simulation estimate using planned rotations and tactics">{nextMatchupOdds}</span>}
+              {nextMatchupOdds && <span title="Lineup estimate using planned rotations and tactics; not calibrated to the possession engine">{nextMatchupOdds}</span>}
               <span>{tactics.pace}</span>
               <span>{tactics.offensiveFocus}</span>
               <span>{tactics.defensiveStyle}</span>

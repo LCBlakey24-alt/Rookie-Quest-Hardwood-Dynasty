@@ -1,3 +1,4 @@
+import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
 import { useEffect, useMemo, useState } from 'react';
 import type { PlayerBoxScore, SimulatedGameResult } from '../game/simulateGame';
@@ -106,6 +107,28 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
             )}
           </p>
           {latestResult.overtime && <p>Overtime: {latestResult.overtime.homeScore}–{latestResult.overtime.awayScore}</p>}
+        </article>
+      )}
+
+      {[...homeBoxScore, ...awayBoxScore].some((row) => row.shooting) && (
+        <article className="panel" aria-label="Shot zones and ball handling">
+          <h3>Shot zones and ball handling</h3>
+          <p>Each zone shows makes/attempts. Ball-handler chances can include a second chance after an offensive rebound.</p>
+          {([[homeTeam, homeBoxScore], [awayTeam, awayBoxScore]] as const).map(([team, rows]) => {
+            const club = team;
+            return (
+              <details key={club.id} open={club.id === selectedTeamId}>
+                <summary>{club.name}</summary>
+                <ul>{rows.map((row) => row.shooting && (
+                  <li key={row.playerId}>
+                    <strong>{row.playerName}:</strong>{' '}
+                    {shotZones.map((zone) => `${zoneLabels[zone]} ${row.shooting!.zones[zone].join('/')}`).join(' · ')}
+                    {' · '}FT {row.shooting.ft.join('/')} · Turnovers {row.shooting.turnovers}/{row.shooting.used} chances · OREB {row.shooting.oreb}
+                  </li>
+                ))}</ul>
+              </details>
+            );
+          })}
         </article>
       )}
 

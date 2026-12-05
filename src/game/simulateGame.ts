@@ -1,3 +1,5 @@
+import { mergeShotLines, type ShotLine } from './playerSkills';
+import { playPossessionPeriod } from './possessionEngine';
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
 import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
@@ -14,6 +16,7 @@ export type PlayerBoxScore = {
   points: number;
   rebounds: number;
   assists: number;
+  shooting?: ShotLine;
 };
 
 export type SimulatedGameResult = {
@@ -60,6 +63,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  engineVersion?: 2 | 3; // Omitted in existing paused fixtures; finish those using their original rules.
   home: MatchSide;
   away: MatchSide;
   firstHalf: MatchPeriod;
@@ -81,8 +85,8 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     tactics: options.awayTactics ?? defaultTactics,
     preparation: options.awayPreparation,
   };
-  const firstHalf = playPeriod(home, away, options.rng ?? Math.random, 'first');
-  return { home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel };
+  const firstHalf = playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random);
+  return { engineVersion: 3, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel };
 }
 
 export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?: PaceAdjustment): SimulatedGameResult {
@@ -92,11 +96,15 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const home = change('home');
   const away = change('away');
   const { firstHalf, matchupLabel } = match;
-  const secondHalf = playPeriod(home, away, rng, 'second');
+  const legacyFullRosterFit = match.engineVersion === undefined;
+  const nextPeriod = (period: 'second' | 'overtime') => match.engineVersion === 3
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime')
+    : playPeriod(home, away, rng, period, legacyFullRosterFit);
+  const secondHalf = nextPeriod('second');
   let homeScore = firstHalf.homeScore + secondHalf.homeScore;
   let awayScore = firstHalf.awayScore + secondHalf.awayScore;
   // A tied regulation game gets one decisive five-minute prototype overtime.
-  const overtime = homeScore === awayScore ? playPeriod(home, away, rng, 'overtime') : undefined;
+  const overtime = homeScore === awayScore ? nextPeriod('overtime') : undefined;
   homeScore += overtime?.homeScore ?? 0;
   awayScore += overtime?.awayScore ?? 0;
   const winnerTeamId = homeScore > awayScore ? home.team.id : away.team.id;
@@ -129,8 +137,9 @@ export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGa
   return finishMatch(startMatch(homeTeam, awayTeam, { ...options, rng }), rng);
 }
 
-function getOdds(home: MatchSide, away: MatchSide) {
+function getOdds(home: MatchSide, away: MatchSide, legacyFullRosterFit = false) {
   return calculateWinProbability(home.team, away.team, {
+    legacyFullRosterFit,
     homeTactics: home.tactics, awayTactics: away.tactics,
     homeRotation: home.rotation, awayRotation: away.rotation,
     homePreparation: home.preparation, awayPreparation: away.preparation,
@@ -149,12 +158,16 @@ function splitRotation(rotation: RotationPlan, period: 'first' | 'second' | 'ove
   });
 }
 
-function playPeriod(home: MatchSide, away: MatchSide, rng: () => number, period: 'first' | 'second' | 'overtime'): MatchPeriod {
+function periodSide(side: MatchSide, period: 'first' | 'second' | 'overtime'): MatchSide {
+  return { ...side, rotation: splitRotation(side.rotation, period) };
+}
+
+function playPeriod(home: MatchSide, away: MatchSide, rng: () => number, period: 'first' | 'second' | 'overtime', legacyFullRosterFit = false): MatchPeriod {
   const h = getTacticalModifier(home.tactics);
   const a = getTacticalModifier(away.tactics);
   const pace = (p: Pace) => p === 'Fast' ? 7 : p === 'Slow' ? -5 : 0;
   const tempo = (pace(home.tactics.pace) + pace(away.tactics.pace)) / 2;
-  const homeRead = getOdds(home, away).homeWinProbability;
+  const homeRead = getOdds(home, away, legacyFullRosterFit).homeWinProbability;
   const edge = Math.log(homeRead / (1 - homeRead));
   const seconds = period === 'overtime' ? 300 : 1200;
   const share = seconds / 2400;
@@ -172,8 +185,8 @@ function playPeriod(home: MatchSide, away: MatchSide, rng: () => number, period:
   }
   return {
     homeScore, awayScore,
-    homeBoxScore: createTeamBoxScore(home.team, homeScore, h, home.tactics, rng, splitRotation(home.rotation, period)),
-    awayBoxScore: createTeamBoxScore(away.team, awayScore, a, away.tactics, rng, splitRotation(away.rotation, period)),
+    homeBoxScore: createTeamBoxScore(home.team, homeScore, h, home.tactics, rng, splitRotation(home.rotation, period), legacyFullRosterFit),
+    awayBoxScore: createTeamBoxScore(away.team, awayScore, a, away.tactics, rng, splitRotation(away.rotation, period), legacyFullRosterFit),
   };
 }
 
@@ -181,9 +194,11 @@ function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore[], ove
   const rows = new Map<string, PlayerBoxScore>();
   for (const row of [...first, ...second, ...overtime]) {
     const prior = rows.get(row.playerId);
+    const shooting = mergeShotLines(prior?.shooting, row.shooting);
     rows.set(row.playerId, prior ? {
       ...prior, minutes: prior.minutes + row.minutes, points: prior.points + row.points,
       rebounds: prior.rebounds + row.rebounds, assists: prior.assists + row.assists,
+      ...(shooting ? { shooting } : {}),
     } : { ...row });
   }
   return rotation.flatMap(({ playerId }) => rows.get(playerId) ?? []);
@@ -281,11 +296,15 @@ function createTeamBoxScore(
   tactics: TacticalSettings,
   rng: () => number,
   rotation: RotationPlan,
+  legacyFullRosterFit: boolean,
 ): PlayerBoxScore[] {
   const entries = new Map(rotation.map((entry) => [entry.playerId, entry]));
+  const bestOverall = tactics.usageFocus === 'Star Player'
+    ? Math.max(...team.roster.filter((player) => legacyFullRosterFit || (entries.get(player.id)?.minutes ?? 0) > 0).map((player) => player.overall))
+    : Infinity;
   const usageWeights = team.roster.map((player) => {
     const minutes = entries.get(player.id)?.minutes ?? 0;
-    const starBoost = tactics.usageFocus === 'Star Player' && player.overall >= getTeamBestOverall(team) ? modifier.starUsageBonus : 0;
+    const starBoost = tactics.usageFocus === 'Star Player' && player.overall >= bestOverall ? modifier.starUsageBonus : 0;
     const guardBoost = ['PG', 'SG'].includes(player.position) ? modifier.guardUsageBonus : 0;
     const bigBoost = ['PF', 'C'].includes(player.position) ? modifier.bigUsageBonus : 0;
     const fatiguePenalty = (player.fatigue ?? 0) * 0.12;
@@ -336,10 +355,6 @@ function getEffectiveOverall(player: Player) {
         : 0;
 
   return Math.max(35, player.overall - injuryPenalty);
-}
-
-function getTeamBestOverall(team: Team) {
-  return Math.max(...team.roster.map((player) => player.overall));
 }
 
 function createRebounds(player: Player, rng: () => number) {
