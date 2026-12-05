@@ -2,6 +2,7 @@ import type { Player, Position, RotationPlan, Team } from '../types/basketball';
 
 export const TARGET_TEAM_MINUTES = 200;
 export const STARTER_COUNT = 5;
+export const MAX_REGULATION_MINUTES = 40;
 
 const starterMinutesByPosition: Record<Position, number> = {
   PG: 32,
@@ -147,16 +148,16 @@ export function resolveGameRotation(team: Team, rotation?: RotationPlan | null):
 
 function balanceGameMinutes(rotation: RotationPlan): RotationPlan {
   const total = getTotalRotationMinutes(rotation);
-  const target = Math.min(TARGET_TEAM_MINUTES, rotation.length * 48);
-  if (total === target || total === 0) return rotation;
+  const target = Math.min(TARGET_TEAM_MINUTES, rotation.length * MAX_REGULATION_MINUTES);
+  if ((total === target && rotation.every(({ minutes }) => minutes <= MAX_REGULATION_MINUTES)) || total === 0) return rotation;
 
   const quotas = rotation.map(({ minutes }) => minutes * target / total);
-  const balanced = quotas.map((quota) => Math.min(48, Math.floor(quota)));
+  const balanced = quotas.map((quota) => Math.min(MAX_REGULATION_MINUTES, Math.floor(quota)));
   let remaining = target - balanced.reduce((sum, minutes) => sum + minutes, 0);
   while (remaining > 0) {
     let best = -1;
     for (let index = 0; index < rotation.length; index++) {
-      if (balanced[index] === 48) continue;
+      if (balanced[index] === MAX_REGULATION_MINUTES) continue;
       if (best === -1
         || (rotation[index].minutes > 0 && rotation[best].minutes === 0)
         || ((rotation[index].minutes > 0) === (rotation[best].minutes > 0)
@@ -258,5 +259,5 @@ function getPlayer(team: Team, playerId: string) {
 function clampMinutes(minutes: number) {
   if (!Number.isFinite(minutes)) return 0;
 
-  return Math.max(0, Math.min(48, Math.round(minutes)));
+  return Math.max(0, Math.min(MAX_REGULATION_MINUTES, Math.round(minutes)));
 }

@@ -1,3 +1,4 @@
+import { restorePendingMatch, type PendingMatch } from './managedMatch';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import { normaliseRoutine, type ManagerRoutine } from './managerRoutine';
 import { defaultTactics, type TacticalSettings } from './tactics';
@@ -7,7 +8,7 @@ import { createEmptyCareerHistory, type CareerHistory, type CareerPhase } from '
 
 const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
 const SAVE_BACKUP_KEY = 'hoop-dynasty-manager-save-v1-backup';
-const SAVE_VERSION = 8;
+const SAVE_VERSION = 9;
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 const DEFAULT_TRAINING_FOCUS: TrainingFocus = 'Balanced';
 const DEFAULT_CAREER_PHASE: CareerPhase = 'Regular Season';
@@ -30,6 +31,7 @@ export type LocalSeasonSave = {
   savedAt: string;
   trainingFocus: TrainingFocus;
   managerRoutine: ManagerRoutine;
+  pendingMatch: PendingMatch | null;
 };
 
 export type LocalSeasonSaveMeta = {
@@ -72,6 +74,7 @@ export function saveLocalSeason(
   rngCalls: number = 0,
   careerFields: LocalSeasonCareerFields = {},
   managerRoutine?: ManagerRoutine,
+  pendingMatch: PendingMatch | null = null,
 ) {
   const existingCareerFields = readExistingCareerFields();
   const save: LocalSeasonSave = {
@@ -92,6 +95,7 @@ export function saveLocalSeason(
     savedAt: new Date().toISOString(),
     trainingFocus,
     managerRoutine: normaliseRoutine(managerRoutine),
+    pendingMatch,
   };
 
   try {
@@ -189,6 +193,8 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
     savedAt: save.savedAt ?? new Date().toISOString(),
     trainingFocus: isTrainingFocus(save.trainingFocus) ? save.trainingFocus : DEFAULT_TRAINING_FOCUS,
     managerRoutine: normaliseRoutine(save.managerRoutine),
+    pendingMatch: restorePendingMatch(save.pendingMatch, save.selectedTeamId ?? DEFAULT_TEAM_ID,
+      save.pendingMatch?.playoff ? (Array.isArray(save.playoffResults) ? save.playoffResults : []) : save.results),
   };
 }
 

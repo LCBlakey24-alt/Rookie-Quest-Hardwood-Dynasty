@@ -1,0 +1,25 @@
+import { isFocus, type ManagerRoutine } from './managerRoutine';
+import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
+
+export type PendingMatch = {
+  fixtureId: string;
+  playoff: boolean;
+  match: MatchAtBreak;
+  preparedRoutine: ManagerRoutine;
+};
+
+export function restorePendingMatch(value: PendingMatch | null | undefined, selectedTeamId: string, completed: SimulatedGameResult[]) {
+  if (!value || typeof value.fixtureId !== 'string' || typeof value.playoff !== 'boolean') return null;
+  const { home, away, firstHalf } = value.match ?? {};
+  if (!home || !away || !firstHalf || home.team?.id === away.team?.id) return null;
+  if (![home, away].every((side) => typeof side.team?.id === 'string' && Array.isArray(side.team?.roster)
+    && Array.isArray(side.rotation) && ['Slow', 'Balanced', 'Fast'].includes(side.tactics?.pace))) return null;
+  if (![home.team.id, away.team.id].includes(selectedTeamId)) return null;
+  if (completed.some((game) => game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
+  const validBox = (score: number, rows: MatchAtBreak['firstHalf']['homeBoxScore']) =>
+    Number.isInteger(score) && score > 0 && Array.isArray(rows) && rows.every((row) => row && Number.isInteger(row.points))
+    && rows.reduce((sum, row) => sum + row.points, 0) === score;
+  if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
+  if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;
+  return value;
+}

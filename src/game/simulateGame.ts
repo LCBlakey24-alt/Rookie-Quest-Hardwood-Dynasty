@@ -1,7 +1,7 @@
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
-import { defaultTactics, type TacticalSettings } from './tactics';
+import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
-import { resolveGameRotation, rotationAverage } from './rotation';
+import { resolveGameRotation } from './rotation';
 import type { Player, RotationPlan, Team } from '../types/basketball';
 
 export type PlayerBoxScore = {
@@ -29,6 +29,10 @@ export type SimulatedGameResult = {
   summary: string;
   playByPlay?: string[];
   managerPreparation?: PracticeEffect[];
+  firstHalf?: MatchPeriod;
+  secondHalf?: MatchPeriod;
+  overtime?: MatchPeriod;
+  secondHalfPace?: { home: Pace; away: Pace };
 };
 
 type SimulateGameOptions = {
@@ -41,80 +45,152 @@ type SimulateGameOptions = {
   rng?: () => number;
 };
 
-export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): SimulatedGameResult {
-  const homeTactics = options.homeTactics ?? defaultTactics;
-  const rng = options.rng ?? Math.random;
-  const awayTactics = options.awayTactics ?? defaultTactics;
-  const homeModifier = getTacticalModifier(homeTactics);
-  const awayModifier = getTacticalModifier(awayTactics);
-  const homeRotation = resolveGameRotation(homeTeam, options.homeRotation);
-  const awayRotation = resolveGameRotation(awayTeam, options.awayRotation);
-  const winProbability = calculateWinProbability(homeTeam, awayTeam, { homeTactics, awayTactics, homeRotation, awayRotation, homePreparation: options.homePreparation, awayPreparation: options.awayPreparation });
-  homeModifier.scoreBonus += (options.homePreparation?.attack ?? 0) - (options.awayPreparation?.defence ?? 0);
-  awayModifier.scoreBonus += (options.awayPreparation?.attack ?? 0) - (options.homePreparation?.defence ?? 0);
-  const homeWins = rng() <= winProbability.homeWinProbability;
-  const winnerTeamId = homeWins ? homeTeam.id : awayTeam.id;
-  const homeStrength = calculateTeamStrength(homeTeam, homeRotation) + 3 + homeModifier.strengthBonus;
-  const awayStrength = calculateTeamStrength(awayTeam, awayRotation) + awayModifier.strengthBonus;
-  const scores = createProbabilityAwareScoreline({
-    rng,
-    awayModifier,
-    awayStrength,
-    awayTeam,
-    homeModifier,
-    homeStrength,
-    homeTeam,
-    homeWins,
-  });
+export type MatchPeriod = {
+  homeScore: number;
+  awayScore: number;
+  homeBoxScore: PlayerBoxScore[];
+  awayBoxScore: PlayerBoxScore[];
+};
 
-  const homeBoxScore = createTeamBoxScore(homeTeam, scores.homeScore, homeModifier, homeTactics, rng, homeRotation);
-  const awayBoxScore = createTeamBoxScore(awayTeam, scores.awayScore, awayModifier, awayTactics, rng, awayRotation);
+type MatchSide = {
+  team: Team;
+  rotation: RotationPlan;
+  tactics: TacticalSettings;
+  preparation?: PreparationEdge;
+};
+
+export type MatchAtBreak = {
+  home: MatchSide;
+  away: MatchSide;
+  firstHalf: MatchPeriod;
+  matchupLabel: string;
+};
+
+type PaceAdjustment = { side: 'home' | 'away'; pace: Pace };
+
+export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): MatchAtBreak {
+  const home: MatchSide = {
+    team: homeTeam,
+    rotation: resolveGameRotation(homeTeam, options.homeRotation),
+    tactics: options.homeTactics ?? defaultTactics,
+    preparation: options.homePreparation,
+  };
+  const away: MatchSide = {
+    team: awayTeam,
+    rotation: resolveGameRotation(awayTeam, options.awayRotation),
+    tactics: options.awayTactics ?? defaultTactics,
+    preparation: options.awayPreparation,
+  };
+  const firstHalf = playPeriod(home, away, options.rng ?? Math.random, 'first');
+  return { home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel };
+}
+
+export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?: PaceAdjustment): SimulatedGameResult {
+  const change = (side: 'home' | 'away') => adjustment?.side === side
+    ? { ...match[side], tactics: { ...match[side].tactics, pace: adjustment.pace } }
+    : match[side];
+  const home = change('home');
+  const away = change('away');
+  const { firstHalf, matchupLabel } = match;
+  const secondHalf = playPeriod(home, away, rng, 'second');
+  let homeScore = firstHalf.homeScore + secondHalf.homeScore;
+  let awayScore = firstHalf.awayScore + secondHalf.awayScore;
+  // A tied regulation game gets one decisive five-minute prototype overtime.
+  const overtime = homeScore === awayScore ? playPeriod(home, away, rng, 'overtime') : undefined;
+  homeScore += overtime?.homeScore ?? 0;
+  awayScore += overtime?.awayScore ?? 0;
+  const winnerTeamId = homeScore > awayScore ? home.team.id : away.team.id;
+  const homeBoxScore = combineBoxScores(firstHalf.homeBoxScore, secondHalf.homeBoxScore, overtime?.homeBoxScore ?? [], home.rotation);
+  const awayBoxScore = combineBoxScores(firstHalf.awayBoxScore, secondHalf.awayBoxScore, overtime?.awayBoxScore ?? [], away.rotation);
   const topPerformers = [...homeBoxScore, ...awayBoxScore]
     .sort((a, b) => b.points + b.rebounds + b.assists - (a.points + a.rebounds + a.assists))
     .slice(0, 5);
-
+  const firstHalfLeader = [...firstHalf.homeBoxScore, ...firstHalf.awayBoxScore].sort((a, b) => b.points - a.points)[0];
   return {
-    homeTeamId: homeTeam.id,
-    awayTeamId: awayTeam.id,
-    homeScore: scores.homeScore,
-    awayScore: scores.awayScore,
-    winnerTeamId,
-    matchupLabel: winProbability.matchupLabel,
-    homeBoxScore,
-    awayBoxScore,
-    topPerformers,
-    summary: createSummary(homeTeam, awayTeam, scores.homeScore, scores.awayScore, homeTactics, winProbability.matchupLabel),
-    playByPlay: createPlayByPlay(homeTeam, awayTeam, scores.homeScore, scores.awayScore, winnerTeamId, topPerformers),
+    homeTeamId: home.team.id, awayTeamId: away.team.id,
+    homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
+    firstHalf, secondHalf,
+    ...(overtime ? { overtime } : {}),
+    secondHalfPace: { home: home.tactics.pace, away: away.tactics.pace },
+    summary: createSummary(home.team, away.team, homeScore, awayScore),
+    playByPlay: [
+      `Tip-off: ${home.team.shortName} vs ${away.team.shortName}.`,
+      `Half-time: ${home.team.shortName} ${firstHalf.homeScore}–${firstHalf.awayScore} ${away.team.shortName}.`,
+      ...(firstHalfLeader ? [`First-half scoring leader: ${firstHalfLeader.playerName} (${firstHalfLeader.points} points).`] : []),
+      `Second half: ${secondHalf.homeScore}–${secondHalf.awayScore}. Pace: ${home.team.shortName} ${home.tactics.pace.toLowerCase()}, ${away.team.shortName} ${away.tactics.pace.toLowerCase()}.`,
+      ...(overtime ? [`Overtime: ${overtime.homeScore}–${overtime.awayScore}.`] : []),
+      `Final: ${home.team.shortName} ${homeScore}–${awayScore} ${away.team.shortName}.`,
+    ],
   };
 }
 
-function createPlayByPlay(
-  homeTeam: Team,
-  awayTeam: Team,
-  homeScore: number,
-  awayScore: number,
-  winnerTeamId: string,
-  topPerformers: PlayerBoxScore[],
-) {
-  const winnerName = winnerTeamId === homeTeam.id ? homeTeam.shortName : awayTeam.shortName;
-  const loserName = winnerTeamId === homeTeam.id ? awayTeam.shortName : homeTeam.shortName;
-  const star = topPerformers[0];
-  const margin = Math.abs(homeScore - awayScore);
+export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): SimulatedGameResult {
+  const rng = options.rng ?? Math.random;
+  return finishMatch(startMatch(homeTeam, awayTeam, { ...options, rng }), rng);
+}
 
-  return [
-    `Tip-off: ${homeTeam.shortName} vs ${awayTeam.shortName} underway.`,
-    `Q1: Fast start as both teams trade early runs.`,
-    `Q2: ${star?.playerName ?? 'A key starter'} sparks a momentum swing.`,
-    `Halftime: ${homeTeam.shortName} ${Math.round(homeScore * 0.48)} - ${Math.round(awayScore * 0.48)} ${awayTeam.shortName}.`,
-    `Q3: Defensive pressure rises and transition chances increase.`,
-    `Q4: ${winnerName} execute late possessions with composure.`,
-    `Final: ${winnerName} beat ${loserName} by ${margin}.`,
-  ];
+function getOdds(home: MatchSide, away: MatchSide) {
+  return calculateWinProbability(home.team, away.team, {
+    homeTactics: home.tactics, awayTactics: away.tactics,
+    homeRotation: home.rotation, awayRotation: away.rotation,
+    homePreparation: home.preparation, awayPreparation: away.preparation,
+  });
+}
+
+function splitRotation(rotation: RotationPlan, period: 'first' | 'second' | 'overtime'): RotationPlan {
+  let odd = 0;
+  const closingFive = period === 'overtime'
+    ? new Set([...rotation].sort((a, b) => b.minutes - a.minutes).slice(0, 5).map((row) => row.playerId))
+    : null;
+  return rotation.map((row) => {
+    if (closingFive) return { ...row, minutes: closingFive.has(row.playerId) ? 5 : 0 };
+    const first = Math.floor(row.minutes / 2) + (row.minutes % 2 === 1 && odd++ % 2 === 0 ? 1 : 0);
+    return { ...row, minutes: period === 'first' ? first : row.minutes - first };
+  });
+}
+
+function playPeriod(home: MatchSide, away: MatchSide, rng: () => number, period: 'first' | 'second' | 'overtime'): MatchPeriod {
+  const h = getTacticalModifier(home.tactics);
+  const a = getTacticalModifier(away.tactics);
+  const pace = (p: Pace) => p === 'Fast' ? 7 : p === 'Slow' ? -5 : 0;
+  const tempo = (pace(home.tactics.pace) + pace(away.tactics.pace)) / 2;
+  const homeRead = getOdds(home, away).homeWinProbability;
+  const edge = Math.log(homeRead / (1 - homeRead));
+  const seconds = period === 'overtime' ? 300 : 1200;
+  const share = seconds / 2400;
+  const noise = () => rng() + rng() + rng() + rng() - 2;
+  const span = (9 + (h.varianceBonus + a.varianceBonus) / 2) / 13;
+  const margin = (7.5 * edge * share + noise() * 14 * Math.sqrt(share) * span);
+  const homeBase = 84 + getPlayStyleScoreModifier(home.team.playStyle) + h.scoreBonus;
+  const awayBase = 84 + getPlayStyleScoreModifier(away.team.playStyle) + a.scoreBonus;
+  const centre = ((homeBase + awayBase) / 2 + tempo) * share + noise() * 6 * Math.sqrt(share);
+  let homeScore = Math.max(1, Math.round(centre + margin / 2));
+  let awayScore = Math.max(1, Math.round(centre - margin / 2));
+  if (period === 'overtime' && homeScore === awayScore) {
+    if (rng() < homeRead) homeScore += 2;
+    else awayScore += 2;
+  }
+  return {
+    homeScore, awayScore,
+    homeBoxScore: createTeamBoxScore(home.team, homeScore, h, home.tactics, rng, splitRotation(home.rotation, period)),
+    awayBoxScore: createTeamBoxScore(away.team, awayScore, a, away.tactics, rng, splitRotation(away.rotation, period)),
+  };
+}
+
+function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore[], overtime: PlayerBoxScore[], rotation: RotationPlan) {
+  const rows = new Map<string, PlayerBoxScore>();
+  for (const row of [...first, ...second, ...overtime]) {
+    const prior = rows.get(row.playerId);
+    rows.set(row.playerId, prior ? {
+      ...prior, minutes: prior.minutes + row.minutes, points: prior.points + row.points,
+      rebounds: prior.rebounds + row.rebounds, assists: prior.assists + row.assists,
+    } : { ...row });
+  }
+  return rotation.flatMap(({ playerId }) => rows.get(playerId) ?? []);
 }
 
 type TacticalModifier = {
   scoreBonus: number;
-  strengthBonus: number;
   varianceBonus: number;
   assistBonus: number;
   reboundBonus: number;
@@ -126,7 +202,6 @@ type TacticalModifier = {
 function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   const modifier: TacticalModifier = {
     scoreBonus: 0,
-    strengthBonus: 0,
     varianceBonus: 0,
     assistBonus: 0,
     reboundBonus: 0,
@@ -136,14 +211,11 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   };
 
   if (tactics.pace === 'Fast') {
-    modifier.scoreBonus += 7;
     modifier.varianceBonus += 4;
   }
 
   if (tactics.pace === 'Slow') {
-    modifier.scoreBonus -= 5;
     modifier.varianceBonus -= 3;
-    modifier.strengthBonus += 1;
   }
 
   if (tactics.offensiveFocus === 'Three-Point Heavy') {
@@ -166,12 +238,10 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   if (tactics.defensiveStyle === 'Press') {
     modifier.scoreBonus += 3;
     modifier.varianceBonus += 4;
-    modifier.strengthBonus -= 1;
   }
 
   if (tactics.defensiveStyle === 'Zone') {
     modifier.scoreBonus -= 2;
-    modifier.strengthBonus += 1;
   }
 
   if (tactics.reboundingFocus === 'Crash Boards') {
@@ -181,7 +251,6 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
 
   if (tactics.reboundingFocus === 'Get Back') {
     modifier.reboundBonus -= 1;
-    modifier.strengthBonus += 1;
   }
 
   if (tactics.usageFocus === 'Star Player') modifier.starUsageBonus += 16;
@@ -189,59 +258,6 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   if (tactics.usageFocus === 'Bigs') modifier.bigUsageBonus += 12;
 
   return modifier;
-}
-
-function calculateTeamStrength(team: Team, rotation: RotationPlan) {
-  const overall = rotationAverage(team, rotation, getEffectiveOverall);
-  const morale = rotationAverage(team, rotation, (player) => player.morale);
-  const form = rotationAverage(team, rotation, (player) => player.form);
-  const fatigue = rotationAverage(team, rotation, (player) => player.fatigue ?? 0);
-  return overall * 0.68 + morale * 0.14 + form * 0.14 + team.reputation * 0.08 - fatigue * 0.08;
-}
-
-type ScorelineInput = {
-  awayModifier: TacticalModifier;
-  awayStrength: number;
-  awayTeam: Team;
-  homeModifier: TacticalModifier;
-  homeStrength: number;
-  homeTeam: Team;
-  homeWins: boolean;
-  rng: () => number;
-};
-
-function createProbabilityAwareScoreline({
-  awayModifier,
-  awayStrength,
-  awayTeam,
-  homeModifier,
-  homeStrength,
-  homeTeam,
-  homeWins,
-  rng,
-}: ScorelineInput) {
-  let homeScore = createScore(homeStrength, awayStrength, homeTeam.playStyle, homeModifier, rng);
-  let awayScore = createScore(awayStrength, homeStrength, awayTeam.playStyle, awayModifier, rng);
-
-  if (homeWins && homeScore <= awayScore) {
-    homeScore = awayScore + randomBetween(1, 9, rng);
-  }
-
-  if (!homeWins && awayScore <= homeScore) {
-    awayScore = homeScore + randomBetween(1, 9, rng);
-  }
-
-  return { homeScore, awayScore };
-}
-
-function createScore(ownStrength: number, opponentStrength: number, playStyle: string, modifier: TacticalModifier, rng: () => number) {
-  const styleBonus = getPlayStyleScoreModifier(playStyle);
-  const strengthGap = (ownStrength - opponentStrength) * 0.9;
-  const varianceRange = Math.max(3, 9 + modifier.varianceBonus);
-  const variance = randomBetween(-varianceRange, varianceRange + 1, rng);
-  const score = 84 + styleBonus + modifier.scoreBonus + strengthGap + variance;
-
-  return Math.max(62, Math.round(score));
 }
 
 function getPlayStyleScoreModifier(playStyle: string) {
@@ -340,24 +356,11 @@ function createAssists(player: Player, rng: () => number) {
   return randomBetween(1, 4, rng);
 }
 
-function createSummary(homeTeam: Team, awayTeam: Team, homeScore: number, awayScore: number, homeTactics: TacticalSettings, matchupLabel: string) {
-  const winner = homeScore > awayScore ? homeTeam : awayTeam;
-  const loser = homeScore > awayScore ? awayTeam : homeTeam;
+function createSummary(home: Team, away: Team, homeScore: number, awayScore: number) {
+  const [winner, loser] = homeScore > awayScore ? [home, away] : [away, home];
   const margin = Math.abs(homeScore - awayScore);
-  const tacticalNote = ` Matchup read: ${matchupLabel}. ${homeTeam.shortName} used ${homeTactics.pace.toLowerCase()} pace with ${homeTactics.offensiveFocus.toLowerCase()} offence.`;
-
-  if (margin <= 3) {
-    return `${winner.name} edged out ${loser.name} in a tense late-game finish.${tacticalNote}`;
-  }
-
-  if (margin >= 18) {
-    return `${winner.name} controlled the game from early on and made a statement win.${tacticalNote}`;
-  }
-
-  return `${winner.name} found enough separation after half-time to beat ${loser.name}.${tacticalNote}`;
+  return `${winner.name} beat ${loser.name} by ${margin} ${margin === 1 ? 'point' : 'points'}.`;
 }
-
-
 
 function randomBetween(min: number, max: number, rng: () => number) {
   return Math.floor(rng() * (max - min + 1)) + min;

@@ -8,8 +8,9 @@ after(() => server.close());
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { createDefaultRotation, resolveGameRotation } = await server.ssrLoadModule('/src/game/rotation.ts');
 const { calculateWinProbability } = await server.ssrLoadModule('/src/game/winProbability.ts');
-const { simulateGame } = await server.ssrLoadModule('/src/game/simulateGame.ts');
+const { simulateGame, startMatch, finishMatch } = await server.ssrLoadModule('/src/game/simulateGame.ts');
 const { createSeededRng } = await server.ssrLoadModule('/src/game/rng.ts');
+const { importLocalSeasonSave } = await server.ssrLoadModule("/src/game/localSave.ts");
 const get = (id) => teams.find((team) => team.id === id);
 const bristol = get('bristol-breakers');
 const london = get('london-lionsgate');
@@ -34,7 +35,7 @@ test('every stock rotation totals 200 and keeps five starters', () => {
     const rotation = createDefaultRotation(team);
     assert.equal(total(rotation, 'minutes'), 200, team.id);
     assert.equal(rotation.filter((entry) => entry.isStarter).length, 5, team.id);
-    assert.ok(rotation.every((entry) => Number.isInteger(entry.minutes) && entry.minutes >= 0 && entry.minutes <= 48), team.id);
+    assert.ok(rotation.every((entry) => Number.isInteger(entry.minutes) && entry.minutes >= 0 && entry.minutes <= 40), team.id);
   }
 });
 
@@ -50,7 +51,7 @@ test('tip-off balances incomplete plans without mutating the saved rotation', ()
   const short = plan.map((entry, i) => ({ ...entry, minutes: i < 4 ? 48 : 0 }));
   const emergency = resolveGameRotation(bristol, short);
   assert.equal(total(emergency, 'minutes'), 200);
-  assert.ok(emergency.every(({ minutes }) => minutes <= 48));
+  assert.ok(emergency.every(({ minutes }) => minutes <= 40));
 });
 
 test('moving Bristol minutes from Mercer to Voss changes odds and results across fixed seeds', () => {
@@ -77,7 +78,7 @@ test('both box scores match the scoreboard and minutes for every pairing over mu
         const game = simulateGame(home, away, { rng: createSeededRng(seed) });
         for (const [score, rows] of [[game.homeScore, game.homeBoxScore], [game.awayScore, game.awayBoxScore]]) {
           assert.equal(total(rows, 'points'), score);
-          assert.equal(total(rows, 'minutes'), 200);
+          assert.equal(total(rows, 'minutes'), game.overtime ? 225 : 200);
           assert.equal(rows.filter((row) => row.isStarter).length, 5);
           assert.ok(rows.every((row) => Number.isInteger(row.points) && row.points >= 0));
         }
@@ -202,4 +203,76 @@ test('delegated minor injury recovers through two games with the original manual
   }
   assert.deepEqual(planned, original);
   assert.ok(resolveLineup(club, planned, delegated).find(({ playerId }) => playerId === injuredId).minutes > 0);
+});
+
+test('a JSON save at the break resumes identically to Quick Sim with the same RNG position', () => {
+  const rng = createSeededRng(22);
+  let calls = 0;
+  const pending = {
+    fixtureId: 'round-1-game-1', playoff: false,
+    match: startMatch(bristol, london, { homeRotation: swapped, rng: () => { calls++; return rng(); } }),
+    preparedRoutine: defaultRoutine,
+  };
+  const stored = new Map();
+  globalThis.window = { localStorage: { setItem: (key, value) => stored.set(key, value), getItem: (key) => stored.get(key) ?? null } };
+  try {
+    const migrated = importLocalSeasonSave(JSON.stringify({
+      version: 9, results: [], tactics: pending.match.home.tactics,
+      rngSeed: 22, rngCalls: calls, selectedTeamId: bristol.id, pendingMatch: pending,
+    }));
+    assert.ok(migrated?.pendingMatch);
+    assert.equal(migrated.results.length, 0);
+    const resumedRng = createSeededRng(migrated.rngSeed);
+    for (let i = 0; i < migrated.rngCalls; i++) resumedRng();
+    const quick = simulateGame(bristol, london, { homeRotation: swapped, rng: createSeededRng(22) });
+    assert.deepEqual(finishMatch(migrated.pendingMatch.match, resumedRng), quick);
+    assert.equal(importLocalSeasonSave(JSON.stringify({
+      version: 8, results: [quick], tactics: pending.match.home.tactics, selectedTeamId: bristol.id,
+    })).pendingMatch, null);
+    assert.equal(importLocalSeasonSave(JSON.stringify({
+      version: 9, results: [quick], tactics: pending.match.home.tactics, selectedTeamId: bristol.id, pendingMatch: pending,
+    })).pendingMatch, null);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('changing pace for the away coach touches only the unplayed part and preserves each half', () => {
+  let pointGain = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const from = () => {
+      const rng = createSeededRng(seed);
+      const match = startMatch(bristol, london, { rng });
+      return { rng, match };
+    };
+    const base = from();
+    const fast = finishMatch(base.match, base.rng);
+    const alternate = from();
+    const slow = finishMatch(alternate.match, alternate.rng, { side: 'away', pace: 'Slow' });
+    assert.deepEqual(slow.firstHalf, fast.firstHalf);
+    assert.equal(alternate.match.away.tactics.pace, 'Fast');
+    assert.deepEqual(slow.secondHalfPace, { home: 'Fast', away: 'Slow' });
+    for (const period of [slow.firstHalf, slow.secondHalf]) {
+      assert.equal(total(period.homeBoxScore, 'minutes'), 100);
+      assert.equal(total(period.awayBoxScore, 'minutes'), 100);
+      assert.ok([...period.homeBoxScore, ...period.awayBoxScore].every((row) => row.minutes <= 20));
+    }
+    for (const side of ['home', 'away']) {
+      assert.equal(slow[side + 'Score'], slow.firstHalf[side + 'Score'] + slow.secondHalf[side + 'Score'] + (slow.overtime?.[side + 'Score'] ?? 0));
+    }
+    pointGain += fast.secondHalf.homeScore + fast.secondHalf.awayScore - slow.secondHalf.homeScore - slow.secondHalf.awayScore;
+  }
+  assert.ok(pointGain > 240, pointGain);
+});
+
+test('a regulation tie gets a separate decisive overtime with points and minutes accounted for', () => {
+  const game = simulateGame(bristol, { ...bristol, id: london.id }, { rng: () => 0.5, awayPreparation: {attack: 3, defence: 0} });
+  assert.ok(game.overtime);
+  assert.equal(game.firstHalf.homeScore + game.secondHalf.homeScore, game.firstHalf.awayScore + game.secondHalf.awayScore);
+  assert.notEqual(game.homeScore, game.awayScore);
+  for (const side of ['home', 'away']) {
+    assert.equal(total(game.overtime[side + 'BoxScore'], 'minutes'), 25);
+    assert.equal(total(game[side + 'BoxScore'], 'minutes'), 225);
+    assert.equal(total(game[side + 'BoxScore'], 'points'), game[side + 'Score']);
+  }
 });

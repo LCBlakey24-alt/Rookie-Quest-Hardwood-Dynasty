@@ -10,9 +10,9 @@ The aim is to prove the club-management loop before graphics or animation work. 
 - **Save:** existing saves default to manager-led preparation. The current day, both responsibilities, results, managed squad and simulation state persist. A completed season remains available in the summary after reload.
 
 ## Next depth to add, after this plays reliably
-1. Let the manager assign specific sessions on the preparation calendar and record their effect in the match report.
+1. Build offseason and next-season continuity with the same club and save.
 2. Turn staff roles into actual hires with quality, pay and named responsibilities, starting with training and lineups; add scouting and squad administration once those work.
-3. Add staged match decisions and a visible text match timeline; then build offseason and next-season continuity. Graphics and animations come after the basic decisions and outcomes are reliable.
+3. Expand text match decisions only after the existing loop plays reliably. Graphics and animations still come later.
 
 ## Coaching week follow-up
 
@@ -20,3 +20,10 @@ The aim is to prove the club-management loop before graphics or animation work. 
 - Attack and Defence each trade some extra fatigue for a focused match advantage; Balanced trades less fatigue for a small form and morale boost; Recovery lowers fatigue. Injured players skip active drills. Once a session runs, its actual outcome stays in the match report even if the remaining plan changes.
 - When Training is delegated, the coach chooses each session based on the current squad. A delegated assistant rests injured players when at least five healthy players can cover regulation minutes. With fewer than five fit players, the emergency lineup can still use injured players. Neither job rewrites the manually saved plan.
 - Match shortcuts use the same saved calendar as day-by-day play. No second practice is applied at tip-off. Older saves keep their current day and run only the still-pending sessions.
+
+## Half-time decisions
+
+- Choose **Play My Next Game** on the Dashboard or **Play My Playoff Game** in Playoffs. The match stops after a simulated first half, with the actual score and each club’s scoring leader.
+- **Keep Plan** or switch your pace for the remainder of this game. Faster pace tends to increase both teams’ scoring; slower pace reduces it. It does not guarantee a win, change the first half, or rewrite your permanent tactics.
+- The half-time save can be resumed after reload or exported. The fixture only changes standings, condition and development when it ends. Earlier fixtures on the schedule can already be complete.
+- **Quick Sim My Next Game**, round and season shortcuts use the same engine and keep your plan. Results show half-time and second-half scoring, plus a simplified decisive overtime if regulation is tied. Older results remain readable as prior-version recaps.

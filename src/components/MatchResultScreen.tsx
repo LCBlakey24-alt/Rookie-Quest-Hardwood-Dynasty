@@ -54,7 +54,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         <article className="panel empty-result-panel">
           <p className="eyebrow">Next Step</p>
           <h3>Go to Dashboard</h3>
-          <p className="muted">Use Simulate Next Fixture or Simulate Round to create a result here.</p>
+          <p className="muted">Play your next game or use Quick Sim to create a result here.</p>
         </article>
       </section>
     );
@@ -95,6 +95,19 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
           <ResultTeam team={awayTeam} score={latestResult.awayScore} align="right" />
         </div>
       </article>
+
+      {latestResult.firstHalf && latestResult.secondHalf && (
+        <article className="panel" aria-label="Score by period">
+          <h3>Score by period</h3>
+          <p>Half-time: {latestResult.firstHalf.homeScore}–{latestResult.firstHalf.awayScore}</p>
+          <p>Second half: {latestResult.secondHalf.homeScore}–{latestResult.secondHalf.awayScore}
+            {latestResult.secondHalfPace && (
+              <> · {homeTeam.shortName}: {latestResult.secondHalfPace.home} pace · {awayTeam.shortName}: {latestResult.secondHalfPace.away} pace</>
+            )}
+          </p>
+          {latestResult.overtime && <p>Overtime: {latestResult.overtime.homeScore}–{latestResult.overtime.awayScore}</p>}
+        </article>
+      )}
 
       <section className="league-summary-grid">
         <SummaryCard label="Winner" value={winner.shortName} helper={`${winner.name} by ${margin}`} />

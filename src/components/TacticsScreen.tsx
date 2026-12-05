@@ -158,7 +158,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
                 <input
                   aria-label={`${player.name} expected minutes`}
                   className="minutes-input"
-                  max={48}
+                  max={40}
                   min={0}
                   onChange={(event) => handleMinutesChange(player.id, Number(event.target.value))}
                   type="number"
