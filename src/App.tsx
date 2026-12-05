@@ -19,6 +19,7 @@ import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen'
 import { getFixturesForRound, seasonFixtures } from './data/fixtures';
 import { teams } from './data/teams';
 import { calculateStandings } from './game/calculateStandings';
+import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { releasePlayer, renewPlayerContract } from './game/contracts';
 import { signFreeAgent } from './game/freeAgents';
@@ -26,7 +27,9 @@ import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loa
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
 import { applyTrainingFocus } from './game/training';
-import { createFinalMatchup, createQuarterFinalMatchups, createSemiFinalMatchups, type PlayoffMatchup } from './game/playoffs';
+import { getChampion } from './game/playoffs';
+import { advancePreparationDay, defaultRoutine, MATCH_DAY, prepareForMatch, resolveLineup, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
+import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
 import { createDefaultRotation, normaliseRotation } from './game/rotation';
 import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
@@ -86,6 +89,8 @@ export function App() {
   const [latestDevelopmentReport, setLatestDevelopmentReport] = useState<PlayerDevelopmentChange[]>(initialSave?.latestDevelopmentReport ?? []);
   const [tactics, setTactics] = useState<TacticalSettings>(initialSave?.tactics ?? defaultTactics);
   const [savedAt, setSavedAt] = useState<string | null>(initialSave?.savedAt ?? null);
+  const [routine, setRoutine] = useState<ManagerRoutine>(initialSave?.managerRoutine ?? defaultRoutine);
+  const simulationLock = useRef(false);
   const [trainingFocus, setTrainingFocus] = useState<TrainingFocus>(initialSave?.trainingFocus ?? 'Balanced');
   const [simNotice, setSimNotice] = useState<string | null>(null);
   const [simKeyEvent, setSimKeyEvent] = useState<SimKeyEvent>('Next My Game');
@@ -121,12 +126,6 @@ export function App() {
   const hasSave = Boolean(initialSave) || results.length > 0 || playoffResults.length > 0;
 
   useEffect(() => {
-    const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current);
-    setSavedAt(save.savedAt);
-    setBackupMeta(getBackupLocalSeasonSaveMeta());
-  }, [results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed]);
-
-  useEffect(() => {
     document.body.classList.remove('density-normal', 'density-compact', 'density-ultra');
     document.body.classList.add(`density-${displayDensity.toLowerCase()}`);
     window.localStorage.setItem('hoop-dynasty-display-density', displayDensity);
@@ -142,17 +141,25 @@ export function App() {
     document.body.style.setProperty('--team-tertiary', selectedTeam.tertiaryColor ?? '#38bdf8');
   }, [selectedTeam.primaryColor, selectedTeam.secondaryColor, selectedTeam.tertiaryColor]);
 
-  const latestResult = [...playoffResults, ...results]
+  const latestResult = [...results, ...playoffResults]
     .reverse()
     .find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const standings = calculateStandings(effectiveTeams, results);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
-  const nextFixture = seasonFixtures.find((fixture) => {
-    if (hasResultForFixture(fixture, results)) return false;
-    return fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
-  });
-  const currentRound = nextFixture?.round ?? totalRounds;
+  const outstanding = remainingFixtures(seasonFixtures, results);
+  const nextFixture = outstanding.find((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id);
+  const currentRound = outstanding[0]?.round ?? totalRounds;
   const currentRoundFixtures = getFixturesForRound(currentRound);
+  const champion = outstanding.length === 0 ? getChampion(standings, playoffResults) : null;
+  const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
+  useEffect(() => {
+    const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase }, routine);
+    setSavedAt(save.savedAt);
+    setBackupMeta(getBackupLocalSeasonSaveMeta());
+  }, [results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase]);
+
+  const preparationDue = Boolean(nextFixture) || (outstanding.length === 0
+    && nextPlayoffStage(standings, playoffResults).some((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id));
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
   const boardConfidence = calculateBoardConfidence({
@@ -179,14 +186,22 @@ export function App() {
     : seasonFixtures;
   const nextHomeTeam = nextFixture ? getTeam(nextFixture.homeTeamId, effectiveTeams) : null;
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
+  const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus) : null;
+  const preparedTeam = preparedForOdds?.team ?? selectedTeam;
+  const preparedFocus = resolveTraining(preparedTeam, routine, trainingFocus);
+  const trainedTeam = applyTrainingFocus(preparedTeam, preparedFocus);
+  const previewLineup = resolveLineup(preparedTeam, rotation, routine);
   const nextMatchup = nextHomeTeam && nextAwayTeam
-    ? calculateWinProbability(nextHomeTeam, nextAwayTeam, {
-      homeTactics: nextHomeTeam.id === selectedTeam.id ? tactics : defaultTactics,
-      awayTactics: nextAwayTeam.id === selectedTeam.id ? tactics : defaultTactics,
-      homeRotation: nextHomeTeam.id === selectedTeam.id ? rotation : null,
-      awayRotation: nextAwayTeam.id === selectedTeam.id ? rotation : null,
-    })
-    : null;
+    ? calculateWinProbability(
+      nextHomeTeam.id === selectedTeam.id ? trainedTeam : nextHomeTeam,
+      nextAwayTeam.id === selectedTeam.id ? trainedTeam : nextAwayTeam,
+      {
+        homeTactics: nextHomeTeam.id === selectedTeam.id ? tactics : defaultTactics,
+        awayTactics: nextAwayTeam.id === selectedTeam.id ? tactics : defaultTactics,
+        homeRotation: nextHomeTeam.id === selectedTeam.id ? previewLineup : null,
+        awayRotation: nextAwayTeam.id === selectedTeam.id ? previewLineup : null,
+      },
+    ) : null;
   const nextMatchupLabel = nextMatchup?.matchupLabel ?? null;
   const nextMatchupOdds = nextMatchup && nextHomeTeam && nextAwayTeam
     ? `Win odds: ${nextHomeTeam.shortName} ${(nextMatchup.homeWinProbability * 100).toFixed(1)}% · ${nextAwayTeam.shortName} ${(nextMatchup.awayWinProbability * 100).toFixed(1)}%`
@@ -227,6 +242,7 @@ export function App() {
     setTactics(defaultTactics);
     setSavedAt(null);
     setTrainingFocus('Balanced');
+    setRoutine(defaultRoutine);
     const nextSeed = generateSeed();
     setRngSeed(nextSeed);
     resetSimulationRng(nextSeed);
@@ -234,12 +250,14 @@ export function App() {
   }
 
   function handleStartNewFranchise() {
+    if ((results.length || playoffResults.length) && !window.confirm('Start a new franchise and replace this season? Export your save from the dashboard first if you want to keep it.')) return;
     clearLocalSeasonSave();
     setResults([]);
     setPlayoffResults([]);
     setTactics(defaultTactics);
     setSavedAt(null);
     setTrainingFocus('Balanced');
+    setRoutine(defaultRoutine);
     const nextSeed = generateSeed();
     setRngSeed(nextSeed);
     resetSimulationRng(nextSeed);
@@ -285,8 +303,9 @@ export function App() {
       setTactics(result.tactics);
       setSavedAt(result.savedAt);
       setTrainingFocus(result.trainingFocus);
+      setRoutine(result.managerRoutine);
       setRngSeed(nextSeed);
-      resetSimulationRng(nextSeed);
+      resetSimulationRng(nextSeed, result.rngCalls);
       setActiveView('Dashboard');
       setSimNotice('Save imported.');
     };
@@ -295,6 +314,7 @@ export function App() {
   }
 
   function handleSelectTeam(teamId: string) {
+    if ((results.length || playoffResults.length) && !window.confirm('Change clubs and start a new season? This replaces the current save.')) return;
     const freshTeam = getTeam(teamId);
     setSelectedTeamId(teamId);
     setSelectedTeamState(freshTeam);
@@ -306,6 +326,7 @@ export function App() {
     setTactics(defaultTactics);
     setSavedAt(null);
     setTrainingFocus('Balanced');
+    setRoutine(defaultRoutine);
     const nextSeed = generateSeed();
     setRngSeed(nextSeed);
     resetSimulationRng(nextSeed);
@@ -343,6 +364,7 @@ export function App() {
     logoUrl?: string;
     miniLogoUrl?: string;
   }) {
+    if ((results.length || playoffResults.length) && !window.confirm('Create a club and start a new season? This replaces the current save.')) return;
     const baseTeam = getTeam(input.baseTeamId);
     const tierReputation = input.tier === 'Top' ? 82 : input.tier === 'Mid' ? 72 : 62;
     const overallDelta = input.tier === 'Top' ? 4 : input.tier === 'Mid' ? 0 : -4;
@@ -355,8 +377,8 @@ export function App() {
       primaryColor: input.primaryColor,
       secondaryColor: input.secondaryColor,
       tertiaryColor: input.tertiaryColor,
-      logoUrl: input.logoUrl,
-      miniLogoUrl: input.miniLogoUrl,
+      logoUrl: input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
+      miniLogoUrl: input.miniLogoUrl ?? input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
       reputation: tierReputation,
       identity: `${input.tier} tier expansion club`,
       legacyStory: `${input.name} are a newly-controlled custom franchise slot.`,
@@ -369,211 +391,146 @@ export function App() {
     setSelectedTeamId(baseTeam.id);
     setSelectedTeamState(customTeam);
     setRotationPlan(createDefaultRotation(customTeam));
+    setResults([]);
+    setPlayoffResults([]);
+    setTactics(defaultTactics);
+    setTrainingFocus('Balanced');
+    setRoutine(defaultRoutine);
+    setLatestConditionReport([]);
+    setLatestDevelopmentReport([]);
+    const nextSeed = generateSeed();
+    setRngSeed(nextSeed);
+    resetSimulationRng(nextSeed);
     setActiveView('Dashboard');
   }
 
-  function simulateFixtureWithManagedState(fixture: Fixture, managedTeam: Team) {
-    const localTeams = mergeTeamState(teams, managedTeam);
-    const homeTeam = getTeam(fixture.homeTeamId, localTeams);
-    const awayTeam = getTeam(fixture.awayTeamId, localTeams);
-    const homeIsUser = homeTeam.id === selectedTeam.id;
-    const awayIsUser = awayTeam.id === selectedTeam.id;
-    const homeTactics = homeIsUser ? tactics : defaultTactics;
-    const awayTactics = awayIsUser ? tactics : defaultTactics;
-    const adjustedHome = homeIsUser ? applyTrainingFocus(homeTeam, trainingFocus) : homeTeam;
-    const adjustedAway = awayIsUser ? applyTrainingFocus(awayTeam, trainingFocus) : awayTeam;
-    const result = simulateGame(adjustedHome, adjustedAway, {
-      homeTactics,
-      awayTactics,
-      homeRotation: homeIsUser ? rotation : null,
-      awayRotation: awayIsUser ? rotation : null,
-      rng: simulationRng,
-    });
-
-    if (!homeIsUser && !awayIsUser) return { result, managedTeam, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport };
-
-    const condition = applyPostGameCondition(managedTeam, rotation, trainingFocus);
-    const development = applyPostGameDevelopment(condition.team, rotation);
-    return { result, managedTeam: development.team, conditionReport: condition.changes, developmentReport: development.changes };
+  function handleAdvanceDay() {
+    if (simulationLock.current || !preparationDue) return;
+    const prepared = advancePreparationDay(selectedTeam, routine, trainingFocus);
+    setSelectedTeamState(prepared.team);
+    setRoutine(prepared.routine);
   }
 
-  function simulateFixturesBatch(
-    currentResults: SimulatedGameResult[],
-    fixtures: Fixture[],
-    stopAfter?: (fixture: Fixture) => boolean,
-  ) {
-    if (fixtures.length === 0) {
-      return {
-        newResults: [] as SimulatedGameResult[],
-        managedTeam: selectedTeam,
-        conditionReport: latestConditionReport,
-        developmentReport: latestDevelopmentReport,
-      };
-    }
+  function createBatchState() {
+    return { managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport };
+  }
 
-    let managedTeam = selectedTeam;
-    let conditionReport = latestConditionReport;
-    let developmentReport = latestDevelopmentReport;
-    const newResults: SimulatedGameResult[] = [];
-
+  function simulateFixturesBatch(fixtures: Fixture[], state: ReturnType<typeof createBatchState>) {
+    const batchResults: SimulatedGameResult[] = [];
     for (const fixture of fixtures) {
-      if (hasResultForFixture(fixture, currentResults)) continue;
-      const simulation = simulateFixtureWithManagedState(fixture, managedTeam);
-      managedTeam = simulation.managedTeam;
-      conditionReport = simulation.conditionReport;
-      developmentReport = simulation.developmentReport;
-      newResults.push(simulation.result);
-      if (stopAfter?.(fixture)) break;
+      const homeIsUser = fixture.homeTeamId === selectedTeam.id;
+      const awayIsUser = fixture.awayTeamId === selectedTeam.id;
+      const managed = homeIsUser || awayIsUser;
+      const prepared = managed ? prepareForMatch(state.managedTeam, state.routine, trainingFocus) : null;
+      const focus = prepared ? resolveTraining(prepared.team, prepared.routine, trainingFocus) : trainingFocus;
+      const lineup = prepared ? resolveLineup(prepared.team, rotation, prepared.routine) : null;
+      const trained = prepared ? applyTrainingFocus(prepared.team, focus) : state.managedTeam;
+      batchResults.push(simulateGame(
+        homeIsUser ? trained : getTeam(fixture.homeTeamId),
+        awayIsUser ? trained : getTeam(fixture.awayTeamId),
+        {
+          homeTactics: homeIsUser ? tactics : defaultTactics,
+          awayTactics: awayIsUser ? tactics : defaultTactics,
+          homeRotation: homeIsUser ? lineup : null,
+          awayRotation: awayIsUser ? lineup : null,
+          rng: simulationRng,
+        },
+      ));
+      if (prepared && lineup) {
+        const condition = applyPostGameCondition(prepared.team, lineup, focus);
+        const development = applyPostGameDevelopment(condition.team, lineup);
+        state = {
+          managedTeam: development.team,
+          routine: { ...prepared.routine, day: 0 },
+          conditionReport: condition.changes,
+          developmentReport: development.changes,
+        };
+      }
     }
+    return { batchResults, state };
+  }
 
-    return { newResults, managedTeam, conditionReport, developmentReport };
+  function commitBatchState(state: ReturnType<typeof createBatchState>) {
+    setSelectedTeamState(state.managedTeam);
+    setRoutine(state.routine);
+    setLatestConditionReport(state.conditionReport);
+    setLatestDevelopmentReport(state.developmentReport);
   }
 
   function runSimAction(action: () => void) {
-    if (isSimulating) return;
+    if (simulationLock.current) return;
+    simulationLock.current = true;
     setIsSimulating(true);
     try {
       action();
     } finally {
-      window.setTimeout(() => setIsSimulating(false), 0);
+      window.setTimeout(() => {
+        simulationLock.current = false;
+        setIsSimulating(false);
+      }, 0);
     }
   }
 
-  function handleSimulateNextFixture() {
-    if (isSimulating) return;
-    if (!nextFixture) return;
+  function playRegular(fixtures: Fixture[], notice: string) {
+    if (fixtures.length === 0) return;
     runSimAction(() => {
-      setSimNotice('Simulating next fixture...');
-      setResults((currentResults) => {
-        if (hasResultForFixture(nextFixture, currentResults)) return currentResults;
-
-        const simulation = simulateFixtureWithManagedState(nextFixture, selectedTeam);
-        setSelectedTeamState(simulation.managedTeam);
-        setLatestConditionReport(simulation.conditionReport);
-        setLatestDevelopmentReport(simulation.developmentReport);
-        return [...currentResults, simulation.result];
-      });
-    });
-  }
-
-  function handleSimulateCurrentRound() {
-    if (isSimulating) return;
-    runSimAction(() => {
-      setSimNotice(`Simulating round ${currentRound}...`);
-      setResults((currentResults) => {
-        const { newResults, managedTeam, conditionReport, developmentReport } = simulateFixturesBatch(currentResults, currentRoundFixtures);
-
-        if (newResults.length === 0) return currentResults;
-        setSelectedTeamState(managedTeam);
-        setLatestConditionReport(conditionReport);
-        setLatestDevelopmentReport(developmentReport);
-        return [...currentResults, ...newResults];
-      });
-    });
-  }
-
-  function handleSimulateRestOfSeason() {
-    if (isSimulating) return;
-    runSimAction(() => {
-      setSimNotice('Simulating rest of regular season...');
-      setResults((currentResults) => {
-        const { newResults, managedTeam, conditionReport, developmentReport } = simulateFixturesBatch(currentResults, seasonFixtures);
-
-        if (newResults.length === 0) return currentResults;
-        setSelectedTeamState(managedTeam);
-        setLatestConditionReport(conditionReport);
-        setLatestDevelopmentReport(developmentReport);
-        return [...currentResults, ...newResults];
-      });
+      const batch = simulateFixturesBatch(fixtures, createBatchState());
+      setResults([...results, ...batch.batchResults]);
+      commitBatchState(batch.state);
+      setSimNotice(notice);
     });
   }
 
   function handleSimulateToNextMyGame() {
-    if (isSimulating) return;
+    const index = nextFixture ? outstanding.findIndex((fixture) => fixture.id === nextFixture.id) : -1;
+    playRegular(index < 0 ? outstanding : outstanding.slice(0, index + 1), 'Fixture results are ready.');
+  }
+
+  function handleSimulateCurrentRound() {
+    playRegular(remainingFixtures(currentRoundFixtures, results), `Round ${currentRound} complete.`);
+  }
+
+  function handleSimulateRestOfSeason() {
+    playRegular(outstanding, 'Regular season complete.');
+  }
+
+  function handleSimulateSeasonEnd() {
+    if (champion) return;
     runSimAction(() => {
-      setSimNotice('Simulating to next user game...');
-      setResults((currentResults) => {
-        const { newResults, managedTeam, conditionReport, developmentReport } = simulateFixturesBatch(
-          currentResults,
-          seasonFixtures,
-          (fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id,
-        );
-
-        if (newResults.length > 0) {
-          setSelectedTeamState(managedTeam);
-          setLatestConditionReport(conditionReport);
-          setLatestDevelopmentReport(developmentReport);
-        }
-
-        return [...currentResults, ...newResults];
-      });
+      const regular = simulateFixturesBatch(outstanding, createBatchState());
+      const finalResults = [...results, ...regular.batchResults];
+      const finalStandings = calculateStandings(effectiveTeams, finalResults);
+      let post = [...playoffResults];
+      let state = regular.state;
+      for (let round = 0; round < 3; round++) {
+        const stage = nextPlayoffStage(finalStandings, post);
+        if (!stage.length) break;
+        const batch = simulateFixturesBatch(stage, state);
+        post = [...post, ...batch.batchResults];
+        state = batch.state;
+      }
+      setResults(finalResults);
+      setPlayoffResults(post);
+      commitBatchState(state);
+      setActiveView('Summary');
     });
   }
 
   function handleSimulateToKeyEvent() {
-    if (isSimulating) return;
-    if (simKeyEvent === 'Next My Game') {
-      handleSimulateToNextMyGame();
-      return;
-    }
+    if (simKeyEvent === 'Next My Game') handleSimulateToNextMyGame();
+    else if (simKeyEvent === 'Season End') handleSimulateSeasonEnd();
+    else handleSimulateRestOfSeason();
+  }
 
-    if (simKeyEvent === 'Season End') {
-      handleSimulateRestOfSeason();
-      return;
-    }
-
+  function handleSimulatePlayoffStage() {
+    if (outstanding.length > 0) return;
+    const stage = nextPlayoffStage(standings, playoffResults);
+    if (!stage.length) return;
     runSimAction(() => {
-      setSimNotice('Simulating to playoffs start...');
-      setResults((currentResults) => {
-        const regularSeasonComplete = seasonFixtures.every((fixture) => hasResultForFixture(fixture, currentResults));
-        if (regularSeasonComplete) return currentResults;
-        const { newResults, managedTeam, conditionReport, developmentReport } = simulateFixturesBatch(currentResults, seasonFixtures);
-        if (newResults.length === 0) return currentResults;
-        setSelectedTeamState(managedTeam);
-        setLatestConditionReport(conditionReport);
-        setLatestDevelopmentReport(developmentReport);
-        return [...currentResults, ...newResults];
-      });
+      const batch = simulateFixturesBatch(stage, createBatchState());
+      setPlayoffResults([...playoffResults, ...batch.batchResults]);
+      commitBatchState(batch.state);
     });
-  }
-
-  function handleSimulatePlayoffMatchups(matchups: PlayoffMatchup[]) {
-    setPlayoffResults((currentResults) => {
-      const newResults = matchups
-        .filter((matchup) => !currentResults.some((result) => result.homeTeamId === matchup.homeSeed.standing.teamId && result.awayTeamId === matchup.awaySeed.standing.teamId))
-        .map((matchup) => simulateGame(
-          getTeam(matchup.homeSeed.standing.teamId, effectiveTeams),
-          getTeam(matchup.awaySeed.standing.teamId, effectiveTeams),
-          {
-            homeTactics: matchup.homeSeed.standing.teamId === selectedTeam.id ? tactics : defaultTactics,
-            awayTactics: matchup.awaySeed.standing.teamId === selectedTeam.id ? tactics : defaultTactics,
-            homeRotation: matchup.homeSeed.standing.teamId === selectedTeam.id ? rotation : null,
-            awayRotation: matchup.awaySeed.standing.teamId === selectedTeam.id ? rotation : null,
-            rng: simulationRng,
-          },
-        ));
-
-      return [...currentResults, ...newResults];
-    });
-  }
-
-  function handleSimulateQuarterFinals() {
-    setSimNotice('Simulating quarter finals...');
-    handleSimulatePlayoffMatchups(createQuarterFinalMatchups(standings));
-  }
-
-  function handleSimulateSemiFinals() {
-    setSimNotice('Simulating semi finals...');
-    handleSimulatePlayoffMatchups(createSemiFinalMatchups(standings, playoffResults));
-  }
-
-  function handleSimulateFinal() {
-    const final = createFinalMatchup(standings, playoffResults);
-
-    if (!final) return;
-
-    setSimNotice('Simulating final...');
-    handleSimulatePlayoffMatchups([final]);
   }
 
   if (activeView === 'Landing') {
@@ -690,19 +647,48 @@ export function App() {
         </header>
 
         {activeView === 'Dashboard' && (
+          <article className="panel" aria-label="Manager routine">
+            <h3>Club routine</h3>
+            <p>Training and lineups can be handled by you or your staff. Match shortcuts run any remaining preparation automatically.</p>
+            <div className="option-row">
+              <button className="secondary-action" onClick={() => setRoutine({ ...routine, training: 'staff', lineup: 'staff' })}>Quick management</button>
+              <button className="secondary-action" onClick={() => setRoutine({ ...routine, training: 'manager', lineup: 'manager' })}>Hands-on management</button>
+            </div>
+            <div className="option-row">
+              <label>Training lead <select value={routine.training} onChange={(e) => setRoutine({ ...routine, training: e.target.value === 'staff' ? 'staff' : 'manager' })}>
+                <option value="manager">Manager</option><option value="staff">Training coach</option>
+              </select></label>
+              <label>Lineup lead <select value={routine.lineup} onChange={(e) => setRoutine({ ...routine, lineup: e.target.value === 'staff' ? 'staff' : 'manager' })}>
+                <option value="manager">Manager</option><option value="staff">Assistant coach</option>
+              </select></label>
+            </div>
+            <p>Weekly focus: {resolveTraining(selectedTeam, routine, trainingFocus)}</p>
+            {preparationDue && (
+              <>
+                <p>Preparation: {nextFixture ? `Week ${nextFixture.round}` : 'Postseason'} · {WEEK_DAYS[routine.day]} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>
+                <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>Advance One Day</button>
+              </>
+            )}
+          </article>
+        )}
+        {activeView === 'Dashboard' && (
           <DashboardView
             boardConfidence={boardConfidence}
             currentRound={currentRound}
+            remainingRegularGames={outstanding.length}
+            championName={champion?.standing.teamName ?? null}
+            openPlayoffs={() => setActiveView('Playoffs')}
+            openSummary={() => setActiveView('Summary')}
+            finishSeason={handleSimulateSeasonEnd}
             diagnostics={diagnostics}
             developmentReady={developmentReady}
             handleResetSeason={handleResetSeason}
             handleExportSave={handleExportSave}
             handleOpenImportSave={() => importInputRef.current?.click()}
             handleSimulateCurrentRound={handleSimulateCurrentRound}
-            handleSimulateNextFixture={handleSimulateNextFixture}
+            handleSimulateNextFixture={handleSimulateToNextMyGame}
             handleSimulateRestOfSeason={handleSimulateRestOfSeason}
             handleSimulateToKeyEvent={handleSimulateToKeyEvent}
-            handleSimulateToNextMyGame={handleSimulateToNextMyGame}
             isSimulating={isSimulating}
             latestResult={latestResult}
             nextAwayTeam={nextAwayTeam}
@@ -795,9 +781,9 @@ export function App() {
         {activeView === 'Playoffs' && (
           <PlayoffsScreen
             gamesPlayed={results.length}
-            onSimulateFinal={handleSimulateFinal}
-            onSimulateQuarterFinals={handleSimulateQuarterFinals}
-            onSimulateSemiFinals={handleSimulateSemiFinals}
+            onSimulateFinal={handleSimulatePlayoffStage}
+            onSimulateQuarterFinals={handleSimulatePlayoffStage}
+            onSimulateSemiFinals={handleSimulatePlayoffStage}
             playoffResults={playoffResults}
             standings={standings}
             totalGames={seasonFixtures.length}
@@ -853,7 +839,6 @@ type DashboardViewProps = {
   handleSimulateNextFixture: () => void;
   handleSimulateRestOfSeason: () => void;
   handleSimulateToKeyEvent: () => void;
-  handleSimulateToNextMyGame: () => void;
   isSimulating: boolean;
   latestResult: SimulatedGameResult | null;
   nextAwayTeam: Team | null;
@@ -861,6 +846,11 @@ type DashboardViewProps = {
   nextHomeTeam: Team | null;
   nextMatchupLabel: string | null;
   nextMatchupOdds: string | null;
+  remainingRegularGames: number;
+  championName: string | null;
+  openPlayoffs: () => void;
+  openSummary: () => void;
+  finishSeason: () => void;
   results: SimulatedGameResult[];
   savedAt: string | null;
   backupMeta: { savedAt: string; teamId: string } | null;
@@ -893,7 +883,6 @@ function DashboardView({
   handleSimulateNextFixture,
   handleSimulateRestOfSeason,
   handleSimulateToKeyEvent,
-  handleSimulateToNextMyGame,
   isSimulating,
   latestResult,
   nextAwayTeam,
@@ -901,6 +890,11 @@ function DashboardView({
   nextHomeTeam,
   nextMatchupLabel,
   nextMatchupOdds,
+  remainingRegularGames,
+  championName,
+  openPlayoffs,
+  openSummary,
+  finishSeason,
   results,
   savedAt,
   backupMeta,
@@ -951,9 +945,8 @@ function DashboardView({
               <span>{tactics.offensiveFocus}</span>
               <span>{tactics.defensiveStyle}</span>
             </div>
-            <button className="primary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>{isSimulating ? 'Simulating...' : 'Simulate Next Fixture'}</button>
+            <button className="primary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>{isSimulating ? 'Simulating...' : 'Play My Next Game'}</button>
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateCurrentRound}>Simulate Round {currentRound}</button>
-            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToNextMyGame}>Simulate To Next My Game</button>
             <div className="option-row">
               <select
                 aria-label="Select simulation target"
@@ -967,12 +960,19 @@ function DashboardView({
               <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToKeyEvent}>Simulate To Key Event</button>
             </div>
             <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>
-            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Simulate Rest of Season</button>
+            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Regular Season</button>
           </>
         ) : (
           <>
-            <h3>Regular season complete</h3>
-            <p className="muted">All {seasonFixtures.length} BSBL regular season games have been simulated.</p>
+            <h3>{championName ? 'Season complete' : remainingRegularGames ? 'Your regular-season games are complete' : 'Regular season complete'}</h3>
+            {remainingRegularGames > 0 ? (
+              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Remaining League Games</button>
+            ) : championName ? (
+              <><p>{championName} won the BSBL.</p><button className="primary-action" onClick={openSummary}>Open Season Summary</button></>
+            ) : (
+              <><button className="primary-action" onClick={openPlayoffs}>Open Playoffs</button>
+                <button className="secondary-action" disabled={isSimulating} onClick={finishSeason}>Simulate To Season End</button></>
+            )}
           </>
         )}
       </article>
@@ -1104,14 +1104,6 @@ function getTeam(teamId: string, teamList: Team[] = teams): Team {
   }
 
   return team;
-}
-
-function hasResultForFixture(fixture: Fixture, results: SimulatedGameResult[]) {
-  return results.some((result) => isResultForFixture(fixture, result));
-}
-
-function isResultForFixture(fixture: Fixture, result: SimulatedGameResult) {
-  return result.homeTeamId === fixture.homeTeamId && result.awayTeamId === fixture.awayTeamId;
 }
 
 function getOrdinalPosition(position: number) {

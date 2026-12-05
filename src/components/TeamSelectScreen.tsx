@@ -1,3 +1,5 @@
+import { suggestClub } from '../game/clubIdentity';
+import { generateSeed } from '../game/rng';
 import { useEffect, useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { getTeamProfile } from '../data/teamProfiles';
@@ -256,6 +258,18 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                   </div>
                   <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
                     <strong>Custom Club Setup</strong>
+                    <button className="secondary-action" onClick={() => {
+                      const club = suggestClub(generateSeed());
+                      setCustomName(club.name);
+                      setCustomCity(club.city);
+                      setCustomShortName(club.shortName);
+                      setCustomPrimaryColor(club.primaryColor);
+                      setCustomSecondaryColor(club.secondaryColor);
+                      setCustomTertiaryColor(club.tertiaryColor);
+                      setCustomLogoUrl(undefined);
+                      setCustomMiniLogoUrl(undefined);
+                    }}>Generate Club Identity</button>
+                    <p className="muted">The new club takes over this league slot and gets a simple initials crest unless you add your own logo.</p>
                     <div className="option-row" style={{ marginTop: '0.5rem' }}>
                       <input value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder="Club name" />
                       <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" />

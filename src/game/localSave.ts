@@ -1,4 +1,5 @@
 import type { TrainingFocus } from '../components/TrainingScreen';
+import { normaliseRoutine, type ManagerRoutine } from './managerRoutine';
 import { defaultTactics, type TacticalSettings } from './tactics';
 import type { SimulatedGameResult } from './simulateGame';
 import type { PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from '../types/basketball';
@@ -6,7 +7,7 @@ import { createEmptyCareerHistory, type CareerHistory, type CareerPhase } from '
 
 const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
 const SAVE_BACKUP_KEY = 'hoop-dynasty-manager-save-v1-backup';
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 const DEFAULT_TRAINING_FOCUS: TrainingFocus = 'Balanced';
 const DEFAULT_CAREER_PHASE: CareerPhase = 'Regular Season';
@@ -28,6 +29,7 @@ export type LocalSeasonSave = {
   tactics: TacticalSettings;
   savedAt: string;
   trainingFocus: TrainingFocus;
+  managerRoutine: ManagerRoutine;
 };
 
 export type LocalSeasonSaveMeta = {
@@ -69,6 +71,7 @@ export function saveLocalSeason(
   rngSeed: number = 0,
   rngCalls: number = 0,
   careerFields: LocalSeasonCareerFields = {},
+  managerRoutine?: ManagerRoutine,
 ) {
   const existingCareerFields = readExistingCareerFields();
   const save: LocalSeasonSave = {
@@ -88,6 +91,7 @@ export function saveLocalSeason(
     tactics,
     savedAt: new Date().toISOString(),
     trainingFocus,
+    managerRoutine: normaliseRoutine(managerRoutine),
   };
 
   try {
@@ -184,6 +188,7 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
     tactics: { ...defaultTactics, ...save.tactics },
     savedAt: save.savedAt ?? new Date().toISOString(),
     trainingFocus: isTrainingFocus(save.trainingFocus) ? save.trainingFocus : DEFAULT_TRAINING_FOCUS,
+    managerRoutine: normaliseRoutine(save.managerRoutine),
   };
 }
 

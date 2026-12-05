@@ -21,6 +21,13 @@ const swapped = plan.map((entry) => ({
   minutes: entry.playerId === 'bristol-1' ? 14 : entry.playerId === 'bristol-6' ? 34 : entry.minutes,
 }));
 
+const { seasonFixtures } = await server.ssrLoadModule('/src/data/fixtures.ts');
+const { calculateStandings } = await server.ssrLoadModule('/src/game/calculateStandings.ts');
+const { getChampion } = await server.ssrLoadModule('/src/game/playoffs.ts');
+const { remainingFixtures, nextPlayoffStage } = await server.ssrLoadModule('/src/game/seasonProgress.ts');
+const { advancePreparationDay, defaultRoutine, MATCH_DAY, prepareForMatch, resolveLineup, resolveTraining } = await server.ssrLoadModule('/src/game/managerRoutine.ts');
+const { suggestClub, createPlaceholderCrest } = await server.ssrLoadModule('/src/game/clubIdentity.ts');
+
 test('every stock rotation totals 200 and keeps five starters', () => {
   for (const team of teams) {
     const rotation = createDefaultRotation(team);
@@ -76,4 +83,68 @@ test('both box scores match the scoreboard and minutes for every pairing over mu
       }
     }
   }
+});
+
+test('all 22 rounds schedule six distinct home/away matchups and crown one champion', () => {
+  const random = createSeededRng(22);
+  const play = (fixture) => simulateGame(get(fixture.homeTeamId), get(fixture.awayTeamId), { rng: random });
+  assert.equal(seasonFixtures.length, 132);
+  assert.equal(new Set(seasonFixtures.map(({ homeTeamId, awayTeamId }) => homeTeamId + '/' + awayTeamId)).size, 132);
+  for (let round = 1; round <= 22; round++) {
+    const fixtures = seasonFixtures.filter((fixture) => fixture.round === round);
+    assert.equal(fixtures.length, 6);
+    assert.equal(new Set(fixtures.flatMap(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId])).size, 12);
+  }
+  const results = seasonFixtures.map(play);
+  assert.equal(remainingFixtures(seasonFixtures, results).length, 0);
+  const standings = calculateStandings(teams, results);
+  assert.ok(standings.every((entry) => entry.played === 22 && entry.wins + entry.losses === 22));
+  const playoffs = [];
+  for (const count of [4, 2, 1]) {
+    const stage = nextPlayoffStage(standings, playoffs);
+    assert.equal(stage.length, count);
+    assert.equal(nextPlayoffStage(standings, [...playoffs, play(stage[0])]).length, count === 1 ? 0 : count - 1);
+    playoffs.push(...stage.map(play));
+  }
+  assert.equal(playoffs.length, 7);
+  assert.equal(nextPlayoffStage(standings, playoffs).length, 0);
+  assert.equal(getChampion(standings, playoffs).standing.teamId, playoffs.at(-1).winnerTeamId);
+});
+
+test('daily preparation and match shortcut yield the same team without moving past match day', () => {
+  const tiredTeam = { ...bristol, roster: bristol.roster.map((p) => ({ ...p, fatigue: 60 })) };
+  const routine = { ...defaultRoutine, training: 'staff', lineup: 'staff' };
+  let daily = { team: tiredTeam, routine };
+  for (let day = 0; day < MATCH_DAY; day++) daily = advancePreparationDay(daily.team, daily.routine, 'Offense');
+  assert.equal(daily.routine.day, MATCH_DAY);
+  assert.deepEqual(daily, prepareForMatch(tiredTeam, routine, 'Offense'));
+  assert.deepEqual(advancePreparationDay(daily.team, daily.routine, 'Offense'), daily);
+  assert.equal(resolveTraining(tiredTeam, routine, 'Offense'), 'Conditioning');
+  assert.equal(resolveTraining(tiredTeam, defaultRoutine, 'Offense'), 'Offense');
+  assert.ok(daily.team.roster.every(({ fatigue }) => fatigue < 60));
+});
+
+test('assistant selection can sit an injured usual starter without changing the saved manual lineup', () => {
+  const injured = {
+    ...bristol, roster: bristol.roster.map((p) => p.id === 'bristol-1'
+      ? { ...p, injury: { severity: 'Major', type: 'Injury', gamesRemaining: 2 } }
+      : p),
+  };
+  const manual = createDefaultRotation(injured);
+  const before = structuredClone(manual);
+  const delegated = resolveLineup(injured, manual, { ...defaultRoutine, lineup: 'staff' });
+  assert.equal(total(delegated, 'minutes'), 200);
+  assert.equal(delegated.filter((entry) => entry.isStarter).length, 5);
+  assert.equal(delegated.find(({ playerId }) => playerId === 'bristol-1').minutes, 0);
+  assert.deepEqual(manual, before);
+});
+
+test('generated clubs have a stable short code, colours and safe placeholder crest', () => {
+  const club = suggestClub(417);
+  assert.deepEqual(suggestClub(417), club);
+  assert.match(club.shortName, /^[A-Z]{3}$/);
+  assert.ok(club.name.startsWith(club.city));
+  const crest = createPlaceholderCrest(club.shortName, club.primaryColor, club.secondaryColor);
+  assert.match(decodeURIComponent(crest), /<svg .*<path .*<text /);
+  assert.ok(decodeURIComponent(crest).includes(`>${club.shortName}</text>`));
 });
