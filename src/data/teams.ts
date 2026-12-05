@@ -1,6 +1,7 @@
+import { seedShootingRatings } from '../game/playerSkills';
 import type { Team } from '../types/basketball';
 
-export const teams: Team[] = [
+const stock: Team[] = [
   {
     id: 'bristol-breakers', name: 'Bristol Breakers', nation: 'England', city: 'Bristol', shortName: 'BRI', primaryColor: '#F97316', secondaryColor: '#0B1020', identity: 'Fast, aggressive, exciting', foundedYear: 1978, championships: 2, historicPlayers: ['Malcolm "Jet" Reed', 'Darius Cole'], legacyStory: 'Docklands club rebuilt around pace after a 2004 rebrand.', playStyle: 'Fast Break', reputation: 68, record: { wins: 0, losses: 0 },
     roster: [
@@ -182,5 +183,7 @@ export const teams: Team[] = [
     ],
   },
 ];
+
+export const teams = stock.map((team) => ({ ...team, roster: team.roster.map(seedShootingRatings) }));
 
 export const userTeam = teams[0];

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
@@ -6,6 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
+const { shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { createDefaultRotation, resolveGameRotation } = await server.ssrLoadModule('/src/game/rotation.ts');
@@ -36,7 +38,7 @@ const { startNextSeason } = await server.ssrLoadModule('/src/game/seasonTransiti
 const { createEmptyCareerHistory } = await server.ssrLoadModule('/src/types/careerSave.ts');
 
 const { aggregateSeasonPlayers } = await server.ssrLoadModule('/src/game/seasonPlayerStats.ts');
-const { newShotLine } = await server.ssrLoadModule('/src/game/playerSkills.ts');
+const { newShotLine, playerSkills, neutralShootingRatings } = await server.ssrLoadModule('/src/game/playerSkills.ts');
 
 const { projectOffseasonRoster, signOffseasonFreeAgent } = await server.ssrLoadModule('/src/game/contractOffseason.ts');
 const { getPlayerContract, renewPlayerContract } = await server.ssrLoadModule('/src/game/contracts.ts');
@@ -678,4 +680,72 @@ test('every stock club resolves to a unique, local, scalable crest', async () =>
     assert.match(svg, /viewBox="0 0 128 128"/);
     assert.doesNotMatch(svg, /<script|<image|<foreignObject/);
   }));
+});
+
+test('new stock players have distinct shooting ratings and older players use neutral values', () => {
+  const dante = bristol.roster.find(({ id }) => id === 'bristol-2');
+  const finn = get('newcastle-knights').roster.find(({ id }) => id === 'newcastle-1');
+  assert.equal(dante.overall, finn.overall);
+  assert.deepEqual([playerSkills(dante).paint, playerSkills(dante).mid, playerSkills(dante).freeThrow], [68, 83, 88]);
+  assert.deepEqual([playerSkills(finn).paint, playerSkills(finn).mid, playerSkills(finn).freeThrow], [81, 78, 82]);
+  const savedBefore = playerSkills({ ...dante, skills: undefined });
+  assert.deepEqual([savedBefore.paint, savedBefore.mid, savedBefore.freeThrow], [72, 72, 76]);
+  const change = { ...savedBefore, paint: 90, mid: 54, freeThrow: 95 };
+  assert.deepEqual(['rim','paint','mid','corner','above'].map((zone) => shotRating(change, zone, 4)),
+    [savedBefore.finish, 90, 54, savedBefore.corner, savedBefore.above]);
+  assert.equal(freeThrowChance(savedBefore, 4), .76);
+  assert.equal(freeThrowChance(change, 3), .76);
+});
+
+test('adding short-paint and mid-range ability helps its intended shot across seeded games', () => {
+  const sample = (key, rating) => {
+    const team = { ...bristol, roster: bristol.roster.map((p) => ({ ...p, skills: { ...p.skills, [key]: rating } })) };
+    let makes = 0, attempts = 0;
+    for (let i = 1; i <= 180; i++) {
+      const result = startMatch(team, london, { rng: createSeededRng(Math.imul(i, 2654435761) >>> 0) }).firstHalf;
+      for (const row of result.homeBoxScore) { const [m, a] = row.shooting.zones[key]; makes += m; attempts += a; }
+    }
+    return { makes, attempts };
+  };
+  for (const zone of ['paint', 'mid']) {
+    const low = sample(zone, 54), high = sample(zone, 90);
+    assert.ok(low.attempts > 600 && high.attempts > 600);
+    assert.ok(high.makes / high.attempts > low.makes / low.attempts + .10, JSON.stringify({ zone, low, high }));
+    if (process.env.PRINT_SHOOTING_PROOF) console.log({ zone, low, high });
+  }
+});
+
+test('individual free throws alter makes without adding trips or changing field goals', () => {
+  const makeTeam = (freeThrow) => ({ ...bristol, roster: bristol.roster.map((p) => ({ ...p, skills: { ...p.skills, freeThrow } })) });
+  const low = makeTeam(53), high = makeTeam(95);
+  let attempts = 0, lowMakes = 0, highMakes = 0;
+  for (let i = 1; i <= 180; i++) {
+    const seed = Math.imul(i, 2654435761) >>> 0;
+    const play = (team) => startMatch(team, london, { rng: createSeededRng(seed) }).firstHalf;
+    const x = play(low), y = play(high);
+    assert.deepEqual(x.awayBoxScore, y.awayBoxScore);
+    for (let j = 0; j < x.homeBoxScore.length; j++) {
+      const one = x.homeBoxScore[j].shooting, two = y.homeBoxScore[j].shooting;
+      assert.deepEqual(one.zones, two.zones);
+      assert.equal(one.ft[1], two.ft[1]);
+      lowMakes += one.ft[0]; highMakes += two.ft[0]; attempts += one.ft[1];
+    }
+  }
+  assert.ok(attempts > 700);
+  assert.ok((highMakes - lowMakes) / attempts > .25);
+  if (process.env.PRINT_SHOOTING_PROOF) console.log({ zone: 'FT', attempts, lowMakes, highMakes });
+});
+
+test('old engine-3 paused match resumes byte-for-byte against the original build', () => {
+  const neutral = (team) => ({ ...team, roster: team.roster.map((p) => ({ ...p, skills: { ...p.skills, ...neutralShootingRatings } })) });
+  const stream = createSeededRng(2026);
+  let calls = 0;
+  const initial = startMatch(neutral(bristol), neutral(london), { rng: () => { calls++; return stream(); } });
+  assert.deepEqual([calls, initial.firstHalf.homeScore, initial.firstHalf.awayScore], [801, 63, 59]);
+  const savedV3 = JSON.parse(JSON.stringify({ ...initial, engineVersion: 3, home: { ...initial.home, team: bristol } }));
+  const rng = createSeededRng(2026);
+  for (let i = 0; i < calls; i++) rng();
+  const finished = finishMatch(savedV3, rng);
+  assert.equal(createHash('sha256').update(JSON.stringify(finished)).digest('hex'),
+    '25e23c52c28749013bc892422613ecc1021ffb9fb1436e80b2faed4f2e384b0b');
 });

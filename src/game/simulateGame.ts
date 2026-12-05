@@ -1,5 +1,5 @@
 import { mergeShotLines, type ShotLine } from './playerSkills';
-import { playPossessionPeriod } from './possessionEngine';
+import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
 import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
@@ -63,7 +63,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
-  engineVersion?: 2 | 3; // Omitted in existing paused fixtures; finish those using their original rules.
+  engineVersion?: 2 | PossessionEngineVersion; // Omitted in existing paused fixtures; finish those using their original rules.
   home: MatchSide;
   away: MatchSide;
   firstHalf: MatchPeriod;
@@ -86,7 +86,7 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     preparation: options.awayPreparation,
   };
   const firstHalf = playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random);
-  return { engineVersion: 3, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel };
+  return { engineVersion: LATEST_POSSESSION_ENGINE, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel };
 }
 
 export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?: PaceAdjustment): SimulatedGameResult {
@@ -97,8 +97,8 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const away = change('away');
   const { firstHalf, matchupLabel } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
-  const nextPeriod = (period: 'second' | 'overtime') => match.engineVersion === 3
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime')
+  const nextPeriod = (period: 'second' | 'overtime') => match.engineVersion === 3 || match.engineVersion === 4
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', match.engineVersion)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   let homeScore = firstHalf.homeScore + secondHalf.homeScore;

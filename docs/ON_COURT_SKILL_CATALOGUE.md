@@ -7,13 +7,13 @@ A Manager Mode design reference. **Live** means the rating listed is wired into 
 | Rating | Status | What it should affect |
 | --- | --- | --- |
 | Rim finishing | Live | Converting field-goal attempts at the rim. |
-| Short paint touch | Planned | Floaters, hooks and other non-rim paint shots. |
+| Short paint touch | Live | Floaters, hooks and other non-rim paint shots. |
 | Contact finishing | Planned | How much a legal contest/contact hurts an otherwise identical rim attempt; not a separate foul-drawing boost. |
 | Post scoring | Planned | Creating or improving a back-to-the-basket look before the release; location still determines the base shot skill. |
-| Mid-range | Planned | Making field goals outside the paint and inside the arc. |
+| Mid-range | Live | Making field goals outside the paint and inside the arc. |
 | Corner three | Live | Making corner threes; no boost to other threes. |
 | Above-the-break three | Live | Making non-corner threes. |
-| Free throws | Planned | Converting a free throw once awarded; not how often one is awarded. |
+| Free throws | Live | Converting a free throw once awarded; not how often one is awarded. |
 | Catch-and-shoot footwork | Planned | Getting set after a pass and preserving shot quality before the closeout. No bonus to an already-set shot. |
 | Pull-up control | Planned | Reducing the shot-quality penalty when shooting off the dribble. |
 | Drawing fouls | Planned | Converting a legal attacking opportunity into a foul when the defender commits illegal contact; separate from finishing and FT accuracy. |
@@ -73,7 +73,7 @@ A Manager Mode design reference. **Live** means the rating listed is wired into 
 
 ## Order to implement and prove
 
-1. **Finish the shooting map:** add short paint touch, mid-range and free throws. The prototype records all three outcomes but does not yet give players individual ratings for those actions. Use neutral defaults for legacy players so adding the fields alone does not buff them. Keep older pending matches on their saved engine.
+1. **Implemented: finish the shooting map.** Short paint touch, mid-range and free throws now change conversion on their own attempts. New stock profiles vary by player. Existing players without these ratings get neutral values; in-progress version 3 and older games finish on their original engine.
 2. **Give defence real match-ups:** separate help, screen navigation and foul discipline after modelling the corresponding opportunities. Start with on-ball defender and rim helper, then add individual fouls, steals and blocks where the event really occurred.
 3. **Add physical and decision skills with real game context:** acceleration with drives, speed in transition, strength with legal contact, and stamina once line-up stints actually track workload. Show the ratings on player and scouting screens only after their mechanics are working.
 

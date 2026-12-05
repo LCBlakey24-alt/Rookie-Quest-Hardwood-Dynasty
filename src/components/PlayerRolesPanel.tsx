@@ -3,6 +3,12 @@ import { offensiveRoles, playerSkills, resolvedRole, skillLabels, type Offensive
 import type { TacticalSettings } from '../game/tactics';
 import type { Team } from '../types/basketball';
 
+const comparisonGroups = [
+  { title: 'Shooting and finishing', keys: ['finish', 'paint', 'mid', 'corner', 'above', 'freeThrow'] },
+  { title: 'Handle and passing', keys: ['handle', 'pass'] },
+  { title: 'Defence and rebounding', keys: ['perimeter', 'protect', 'offensiveBoard', 'defensiveBoard'] },
+] satisfies { title: string; keys: Skill[] }[];
+
 export function PlayerRolesPanel({ team, clubs, tactics, onChange }: {
   team: Team; clubs: Team[]; tactics: TacticalSettings; onChange: (value: TacticalSettings) => void;
 }) {
@@ -15,7 +21,7 @@ export function PlayerRolesPanel({ team, clubs, tactics, onChange }: {
   const one = playerSkills(first.player);
   const two = playerSkills(second.player);
   return (
-    <article className="panel" aria-label="Player ratings and roles">
+    <article className="panel player-rating-panel" aria-label="Player ratings and roles">
       <h3>Player ratings and roles</h3>
       <p>Compare two players across the league. These are ability ratings out of 99, not match percentages.</p>
       <div className="option-row">
@@ -26,10 +32,19 @@ export function PlayerRolesPanel({ team, clubs, tactics, onChange }: {
           {clubs.map((club) => <optgroup label={club.name} key={club.id}>{club.roster.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.overall} OVR</option>)}</optgroup>)}
         </select></label>
       </div>
-      <p><strong>{first.player.name}</strong> ({first.player.overall} OVR) vs <strong>{second.player.name}</strong> ({second.player.overall} OVR)</p>
-      <ul aria-label="Attribute comparison">
-        {(Object.keys(skillLabels) as Skill[]).map((key) => <li key={key}>{skillLabels[key]}: {one[key]} vs {two[key]}</li>)}
-      </ul>
+      <table className="player-rating-table" aria-label="Attribute comparison">
+        <thead><tr>
+          <th scope="col">Rating · out of 99</th>
+          <th scope="col"><strong>{first.player.name}</strong><small>{first.club.shortName} · {first.player.position} · {first.player.overall} OVR</small></th>
+          <th scope="col"><strong>{second.player.name}</strong><small>{second.club.shortName} · {second.player.position} · {second.player.overall} OVR</small></th>
+        </tr></thead>
+        {comparisonGroups.map((group) => <tbody key={group.title}>
+          <tr className="player-rating-group"><th scope="rowgroup" colSpan={3}>{group.title}</th></tr>
+          {group.keys.map((key) => (
+            <tr key={key}><th scope="row">{skillLabels[key]}</th><td className={one[key] > two[key] ? 'rating-leader' : ''}>{one[key]}</td><td className={two[key] > one[key] ? 'rating-leader' : ''}>{two[key]}</td></tr>
+          ))}
+        </tbody>)}
+      </table>
       <details>
         <summary>Set offensive roles for {team.name}</summary>
         <p>Corner Spacer looks for corner threes. Lead Creator handles more possessions. Roll Big looks to finish at the rim. Auto uses each player’s profile.</p>

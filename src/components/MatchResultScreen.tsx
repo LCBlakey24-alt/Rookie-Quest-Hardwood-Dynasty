@@ -112,24 +112,28 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
       )}
 
       {[...homeBoxScore, ...awayBoxScore].some((row) => row.shooting) && (
-        <article className="panel" aria-label="Shot zones and ball handling">
-          <h3>Shot zones and ball handling</h3>
-          <p>Each zone shows makes/attempts. Ball-handler chances can include a second chance after an offensive rebound.</p>
-          {([[homeTeam, homeBoxScore], [awayTeam, awayBoxScore]] as const).map(([team, rows]) => {
-            const club = team;
-            return (
-              <details key={club.id} open={club.id === selectedTeamId}>
-                <summary>{club.name}</summary>
-                <ul>{rows.map((row) => row.shooting && (
-                  <li key={row.playerId}>
-                    <strong>{row.playerName}:</strong>{' '}
-                    {shotZones.map((zone) => `${zoneLabels[zone]} ${row.shooting!.zones[zone].join('/')}`).join(' · ')}
-                    {' · '}FT {row.shooting.ft.join('/')} · Turnovers {row.shooting.turnovers}/{row.shooting.used} chances · OREB {row.shooting.oreb}
-                  </li>
-                ))}</ul>
-              </details>
-            );
-          })}
+        <article className="panel player-shot-panel" aria-label="Shot zones and ball handling">
+          <h3>Player shooting and ball handling</h3>
+          <p className="muted">Actual makes/attempts, not ability ratings. Turnovers are shown per recorded ball-handling chance.</p>
+          {([[homeTeam, homeBoxScore], [awayTeam, awayBoxScore]] as const).map(([club, rows]) => (
+            <details key={club.id} open={club.id === selectedTeamId}>
+              <summary>{club.name}</summary>
+              <div className="player-shot-table-wrap" role="region" aria-label={`${club.name} shooting table`} tabIndex={0}>
+                <table className="player-shot-table" aria-label={`${club.name} makes and attempts`}>
+                  <thead><tr><th scope="col">Player</th><th scope="col">MIN</th><th scope="col">PTS</th>
+                    {shotZones.map((zone) => <th scope="col" key={zone}>{zone === 'paint' ? 'Short paint' : zoneLabels[zone]}</th>)}
+                    <th scope="col">Free throws</th><th scope="col">Turnovers</th><th scope="col">OREB</th>
+                  </tr></thead>
+                  <tbody>{rows.flatMap((row) => row.shooting ? (
+                    <tr key={row.playerId}><th scope="row">{row.playerName}</th><td>{row.minutes}</td><td>{row.points}</td>
+                      {shotZones.map((zone) => <td key={zone}>{row.shooting!.zones[zone].join('/')}</td>)}
+                      <td>{row.shooting.ft.join('/')}</td><td>{row.shooting.turnovers}/{row.shooting.used}</td><td>{row.shooting.oreb}</td>
+                    </tr>
+                  ) : [])}</tbody>
+                </table>
+              </div>
+            </details>
+          ))}
         </article>
       )}
 

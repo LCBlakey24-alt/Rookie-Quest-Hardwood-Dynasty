@@ -1,4 +1,4 @@
-import { newShotLine, playerSkills, resolvedRole, shotZones, type ShotLine, type ShotZone } from './playerSkills';
+import { newShotLine, playerSkills, resolvedRole, shotZones, type PlayerSkills, type ShotLine, type ShotZone } from './playerSkills';
 import type { PreparationEdge } from './managerRoutine';
 import type { PlayerBoxScore, MatchPeriod } from './simulateGame';
 import type { TacticalSettings } from './tactics';
@@ -50,7 +50,24 @@ function selectZone(shooter: Active, court: Court, rng: Rng): ShotZone {
   return weighted(shotZones, (zone) => base[zone], rng);
 }
 
-function attempt(off: Court, def: Court, homeEdge: number, rng: Rng) {
+export type PossessionEngineVersion = 3 | 4;
+export const LATEST_POSSESSION_ENGINE: PossessionEngineVersion = 4;
+
+export function shotRating(skill: PlayerSkills, zone: ShotZone, version: PossessionEngineVersion) {
+  switch (zone) {
+    case 'rim': return skill.finish;
+    case 'paint': return version === 4 ? skill.paint : 72;
+    case 'mid': return version === 4 ? skill.mid : 72;
+    case 'corner': return skill.corner;
+    case 'above': return skill.above;
+  }
+}
+
+export function freeThrowChance(skill: PlayerSkills, version: PossessionEngineVersion) {
+  return version === 4 ? clamp(.76 + (skill.freeThrow - 76) * .009, .35, .96) : .76;
+}
+
+function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion) {
   const handler = weighted(off.players, (p) => p.line.minutes * (p.role === 'Lead Creator' ? 3.6 : p.role === 'Roll Big' ? 0.55 : 1), rng);
   const perimeter = weighted(def.players, (p) => p.line.minutes * (['PG','SG','SF'].includes(p.position) ? 1.6 : .6), rng);
   const pressure = def.tactics.defensiveStyle === 'Press' ? .050 : def.tactics.defensiveStyle === 'Zone' ? -.015 : 0;
@@ -67,7 +84,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng) {
   const defender = close ? weighted(def.players, (p) => p.line.minutes * (['PF','C'].includes(p.position) ? 3 : 1), rng) : perimeter;
   if (rng() < (close ? .10 : .036)) {
     // Two-shot bonus/foul abstraction. There are no live rebound chances on these trips yet.
-    const chance = .76;
+    const chance = freeThrowChance(shooter.skills, version);
     for (let i = 0; i < 2; i++) {
       shooter.line.shooting.ft[1]++;
       if (rng() < chance) { shooter.line.shooting.ft[0]++; shooter.line.points++; }
@@ -75,7 +92,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng) {
     return false;
   }
 
-  const rating = zone === 'rim' ? shooter.skills.finish : zone === 'corner' ? shooter.skills.corner : zone === 'above' ? shooter.skills.above : 72;
+  const rating = shotRating(shooter.skills, zone, version);
   const contest = close ? defender.skills.protect : defender.skills.perimeter;
   const expected = { rim: .61, paint: .45, mid: .43, corner: .40, above: .364 };
   const assistedQuality = shooter !== handler ? (handler.skills.pass - 72) * .0018 : 0;
@@ -91,9 +108,9 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng) {
   return false;
 }
 
-function possession(off: Court, def: Court, advantage: number, rng: Rng) {
+function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion) {
   for (let i = 0; i < 3; i++) {
-    if (!attempt(off, def, advantage, rng)) return;
+    if (!attempt(off, def, advantage, rng, version)) return;
     const offensive = weighted(off.players, (p) => p.line.minutes * p.skills.offensiveBoard ** 2, rng);
     const defensive = weighted(def.players, (p) => p.line.minutes * p.skills.defensiveBoard ** 2, rng);
     const crash = off.tactics.reboundingFocus === 'Crash Boards' ? .055 : off.tactics.reboundingFocus === 'Get Back' ? -.045 : 0;
@@ -103,15 +120,15 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng) {
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false): MatchPeriod {
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE): MatchPeriod {
   const h = buildSide(home);
   const a = buildSide(away);
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      possession(h, a, .016, rng);
-      possession(a, h, 0, rng);
+      possession(h, a, .016, rng, version);
+      possession(a, h, 0, rng, version);
     }
   }
 

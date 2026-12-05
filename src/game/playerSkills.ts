@@ -1,7 +1,8 @@
 import type { Player } from '../types/basketball';
 
 export const skillLabels = {
-  finish: 'Rim finishing', corner: 'Corner three', above: 'Above-the-break three', handle: 'Ball handling',
+  finish: 'Rim finishing', paint: 'Short paint touch', mid: 'Mid-range', corner: 'Corner three',
+  above: 'Above-the-break three', freeThrow: 'Free throws', handle: 'Ball handling',
   pass: 'Passing', perimeter: 'Perimeter defence', protect: 'Rim protection',
   offensiveBoard: 'Offensive rebounding', defensiveBoard: 'Defensive rebounding',
 } as const;
@@ -35,12 +36,39 @@ const authored: Record<string, Partial<PlayerSkills>> = {
   'newcastle-1': { corner: 66, above: 80, handle: 86, pass: 87, perimeter: 68 }, // Finn Gallagher, 76 OVR
 };
 
+export const neutralShootingRatings = { paint: 72, mid: 72, freeThrow: 76 } as const;
+
+export function seedShootingRatings(player: Player): Player {
+  const base = 72 + (player.overall - 72) * .57;
+  const style = player.archetype;
+  const shooter = ['Sharpshooter', 'Stretch Big'].includes(style);
+  const guard = player.position === 'PG' || player.position === 'SG';
+  const clamp = (value: number) => Math.max(40, Math.min(95, Math.round(value)));
+  const variation = (label: string) => (playerHash(player.id, label) % 11) - 5;
+  const profile = {
+    paint: clamp(base + (['Slasher', 'Playmaking Big'].includes(style) ? 8 : 0) + variation('paint')),
+    mid: clamp(base + (shooter ? 8 : guard ? 3 : player.position === 'C' ? -8 : 0) + variation('mid')),
+    freeThrow: clamp(base + (shooter ? 11 : guard ? 7 : player.position === 'C' ? -8 : 2) + variation('freeThrow')),
+  };
+  const authoredShooting = player.id === 'bristol-2' ? { paint: 68, mid: 83, freeThrow: 88 }
+    : player.id === 'newcastle-1' ? { paint: 81, mid: 78, freeThrow: 82 }
+    : profile;
+  return { ...player, skills: { ...authoredShooting, ...player.skills } };
+}
+
+function playerHash(id: string, key: string) {
+  let hash = 0;
+  for (const ch of `${id}:${key}`) hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return hash >>> 0;
+}
+
 export function playerSkills(player: Player): PlayerSkills {
   const big = ['C', 'PF'].includes(player.position);
   const guard = ['PG', 'SG'].includes(player.position);
   const matches = (...archetypes: string[]) => archetypes.includes(player.archetype);
   const base = player.overall;
   const map: PlayerSkills = {
+    ...neutralShootingRatings,
     finish: base + (big ? 6 : 0) + (matches('Slasher','Rim Protector') ? 10 : 0),
     corner: base + (matches('Sharpshooter','Stretch Big') ? 10 : big ? -15 : -2),
     above: base + (matches('Sharpshooter','Stretch Big','Floor General') ? 5 : big ? -18 : -3),
@@ -52,10 +80,9 @@ export function playerSkills(player: Player): PlayerSkills {
     defensiveBoard: base + (big ? 8 : -10) + (matches('Glass Cleaner') ? 9 : 0),
   };
   for (const key of Object.keys(map) as Skill[]) {
-    let hash = 0;
-    for (const ch of `${player.id}:${key}`) hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
-    const value = player.skills?.[key] ?? authored[player.id]?.[key] ?? (map[key] + (hash >>> 0) % 9 - 4);
-    map[key] = Number.isFinite(value) ? Math.max(25, Math.min(99, value)) : base;
+    const neutral = key === 'paint' || key === 'mid' || key === 'freeThrow' ? neutralShootingRatings[key] : undefined;
+    const value = player.skills?.[key] ?? authored[player.id]?.[key] ?? neutral ?? (map[key] + playerHash(player.id, key) % 9 - 4);
+    map[key] = Number.isFinite(value) ? Math.max(25, Math.min(99, value)) : neutral ?? base;
   }
   return map;
 }
