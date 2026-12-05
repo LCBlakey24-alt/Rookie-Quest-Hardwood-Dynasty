@@ -1,0 +1,102 @@
+.match-day-skip {
+  position: fixed;
+  top: .75rem;
+  left: .75rem;
+  z-index: 30;
+  transform: translateY(-200%);
+  background: #101b2a;
+  color: #fff;
+  padding: .7rem 1rem;
+}
+.match-day-skip:focus-visible { transform: none; }
+
+.panel.match-day-panel {
+  border: 1px solid color-mix(in srgb, var(--team-primary) 57%, #37465b);
+  border-left: .24rem solid var(--team-primary);
+  background: linear-gradient(106deg, #132033, #0c1522 62%);
+  padding: 1rem 1.2rem;
+  margin: 0 0 .75rem;
+  scroll-margin-top: 1rem;
+}
+.match-day-header p { margin: .4rem 0; }
+.match-day-panel h3 {
+  font-size: clamp(1.3rem, 2.5vw, 2.15rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .6em;
+  row-gap: .15em;
+}
+.match-day-versus { color: #c0ccd9; font-size: .59em; text-transform: uppercase; }
+.match-day-notice { margin: .25rem 0; color: #c5d7e9; }
+.match-day-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .6rem; margin: .9rem 0 .55rem; }
+.match-day-actions button { width: auto; min-height: 2.7rem; margin: 0; font-size: .95rem; padding: .55rem .95rem; }
+.match-day-panel .primary-action { border: 1px solid #ffcf9c; background: #ffb260; color: #142133; font-weight: 800; }
+.match-day-panel .primary-action:not(:disabled):hover { background: #ffc483; color: #142133; }
+.match-day-panel .secondary-action { background: #1c2c40; color: #f1f6fa; border: 1px solid #4c6177; }
+.match-day-shortcuts { margin-top: .65rem; padding: .6rem 0 .1rem; border-top: 1px solid #33485e; }
+.match-day-shortcuts summary { cursor: pointer; width: fit-content; font-size: .88rem; font-weight: 700; color: #cfdeeb; }
+.match-day-shortcuts[open] > .option-row { margin-top: .55rem; }
+.match-day-offer { border-left: 2px solid #ffb260; padding-left: .65rem; color: #ffe3c4; }
+
+:where(.match-day-panel, .halftime-screen) :is(button, select, summary):focus-visible,
+.match-day-panel:focus-visible, .match-day-skip:focus-visible {
+  outline: 3px solid #f9e487;
+  outline-offset: 3px;
+}
+@media (min-width: 981px) {
+  :root:has(body.density-tv) { font-size: 20px; }
+  body.density-tv:not(.sidebar-is-collapsed) .app-shell { grid-template-columns: 286px minmax(0, 1fr); }
+  body.density-tv:not(.sidebar-is-collapsed) .sidebar-collapse-toggle { left: 260px; }
+  body.density-tv .content-area { padding: 1rem 1.25rem; }
+  body.density-tv .nav-item { font-size: .87rem; min-height: 2rem; }
+  body.density-tv .match-day-panel { padding: 1.1rem 1.35rem; }
+  body.density-tv .match-day-panel .eyebrow { font-size: .76rem; }
+  body.density-tv .match-day-panel .muted { font-size: .9rem; color: #c5d7e9; }
+  body.density-tv .match-day-actions button { min-height: 3rem; font-size: 1.1rem; }
+  body.density-tv .halftime-screen .option-row { margin: 1rem 0; }
+  body.density-tv .halftime-screen button { min-height: 2.6rem; font-size: 1rem; }
+  body.density-tv :is(button, a, summary, select, input):focus-visible { outline: 3px solid #f9e487; outline-offset: 3px; }
+}
+
+.halftime-screen .panel {
+  background: #101b2c;
+  border: 1px solid #384e66;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+.halftime-scoreboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+  margin: .85rem 0;
+}
+.halftime-score {
+  display: grid;
+  gap: .3rem;
+  background: #16253a;
+  border: 1px solid #354b64;
+  padding: .75rem;
+}
+.halftime-score strong { line-height: 1; font-size: clamp(2.1rem, 5vw, 3.5rem); font-variant-numeric: tabular-nums; }
+.halftime-score small { color: #bdcede; }
+.halftime-screen .primary-action { color: #142133; background: #ffb260; border: 1px solid #ffcf9c; }
+.halftime-screen .primary-action:not(:disabled):hover { color: #142133; background: #ffc483; }
+
+/* Keep the important legacy prototype resets off the two match-day surfaces only. */
+.panel.match-day-panel { background: linear-gradient(106deg, #132033, #0c1522 62%) !important; }
+.match-day-panel .primary-action,
+.halftime-screen .primary-action { background: #ffb260 !important; color: #142133 !important; }
+.match-day-panel .primary-action:not(:disabled):hover,
+.halftime-screen .primary-action:not(:disabled):hover { background: #ffc483 !important; }
+.match-day-panel .secondary-action { background: #1c2c40 !important; color: #f1f6fa !important; }
+.halftime-screen .panel { background: #101b2c !important; }
+@media (min-width: 981px) {
+  body.density-tv :is(.match-day-shortcuts, [aria-label="Manager routine"]) select {
+    font: inherit;
+    color: #f1f6fa;
+    background: #1c2c40;
+    border: 1px solid #4c6177;
+    margin: .25rem .35rem;
+    padding: .25rem;
+  }
+}

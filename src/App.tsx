@@ -48,7 +48,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 import { createEmptyCareerHistory } from './types/careerSave';
 
 type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Board & Finance' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
-type DisplayDensity = 'Normal' | 'Compact' | 'Ultra';
+type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
 const SIM_KEY_EVENT_HINTS: Record<SimKeyEvent, string> = {
@@ -108,7 +108,7 @@ export function App() {
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = window.localStorage.getItem('hoop-dynasty-display-density');
-    return saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' ? saved : 'Compact';
+    return saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV' ? saved : 'Compact';
   });
   const [focusMode, setFocusMode] = useState<FocusMode>(() => {
     if (typeof window === 'undefined') return 'My Team';
@@ -125,6 +125,16 @@ export function App() {
     initialSave?.rngCalls ?? 0,
   );
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const halftimeActionRef = useRef<HTMLButtonElement | null>(null);
+  const isAtHalfTime = Boolean(pendingMatch);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeView, isAtHalfTime]);
+
+  useEffect(() => {
+    if (isAtHalfTime && displayDensity === 'TV' && !isSimulating) halftimeActionRef.current?.focus();
+  }, [isAtHalfTime, displayDensity, isSimulating]);
 
   const selectedTeam = selectedTeamState.id === selectedTeamId ? selectedTeamState : getTeam(selectedTeamId);
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
@@ -135,7 +145,7 @@ export function App() {
   const hasSave = Boolean(initialSave) || results.length > 0 || playoffResults.length > 0;
 
   useEffect(() => {
-    document.body.classList.remove('density-normal', 'density-compact', 'density-ultra');
+    document.body.classList.remove('density-normal', 'density-compact', 'density-ultra', 'density-tv');
     document.body.classList.add(`density-${displayDensity.toLowerCase()}`);
     window.localStorage.setItem('hoop-dynasty-display-density', displayDensity);
   }, [displayDensity]);
@@ -672,17 +682,22 @@ export function App() {
     const homeLeader = leader(firstHalf.homeBoxScore);
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
-      <main className="content-area" style={{ maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+      <main className="content-area halftime-screen" style={{ maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
         <article className="panel" aria-labelledby="half-time-heading">
           <p className="eyebrow">{pendingMatch.playoff ? 'Playoffs' : 'Regular season'}</p>
           <h1 id="half-time-heading">Half-time</h1>
-          <p><strong>{home.team.name} {firstHalf.homeScore}–{firstHalf.awayScore} {away.team.name}</strong></p>
-          {homeLeader && <p>{home.team.shortName} scoring leader: {homeLeader.playerName}, {homeLeader.points} pts</p>}
-          {awayLeader && <p>{away.team.shortName} scoring leader: {awayLeader.playerName}, {awayLeader.points} pts</p>}
+          <div className="halftime-scoreboard" aria-label="Half-time score">
+            {([[home.team, firstHalf.homeScore, homeLeader], [away.team, firstHalf.awayScore, awayLeader]] as const).map(([club, score, leader]) => (
+              <div className="halftime-score" key={club.id}>
+                <span>{club.name}</span><strong>{score}</strong>
+                {leader && <small>{leader.playerName} leads · {leader.points} pts</small>}
+              </div>
+            ))}
+          </div>
           <p><strong>Current pace:</strong> {mySide.tactics.pace}. A change applies to the rest of this game only.</p>
           <p className="muted">Faster pace tends to raise scoring for both teams. Slower pace reduces it. Your first-half stats and regular tactics won’t change.</p>
           <div className="option-row">
-            <button className="primary-action" disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
+            <button ref={halftimeActionRef} className="primary-action" disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
             {tacticOptions.pace.filter((pace) => pace !== mySide.tactics.pace).map((pace) => (
               <button key={pace} className="secondary-action" disabled={isSimulating} onClick={() => handleFinishPending(pace)}>Switch to {pace}</button>
             ))}
@@ -695,6 +710,7 @@ export function App() {
 
   return (
     <main className="app-shell">
+      {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day">Skip to match day</a>}
       <input ref={importInputRef} type="file" accept="application/json" style={{ display: 'none' }} onChange={handleImportSave} />
       <aside className="sidebar">
         <div className="brand-lockup">
@@ -703,17 +719,19 @@ export function App() {
           </div>
           <div>
             <p className="eyebrow">Prototype 0.1</p>
-            <h1>Hoop Dynasty</h1>
+            <h1>Hardwood Dynasty</h1>
           </div>
         </div>
 
         <div className="density-switcher panel">
           <p className="eyebrow">Display</p>
           <div className="option-row">
-            {(['Normal', 'Compact', 'Ultra'] as const).map((mode) => (
+            {(['Normal', 'Compact', 'Ultra', 'TV'] as const).map((mode) => (
               <button
                 className={displayDensity === mode ? 'option-button active' : 'option-button'}
                 key={mode}
+                aria-pressed={displayDensity === mode}
+                title={mode === 'TV' ? 'Larger text and controls for a big screen' : undefined}
                 onClick={() => setDisplayDensity(mode)}
               >
                 {mode}
@@ -758,6 +776,8 @@ export function App() {
               <button
                 className={isActive ? 'nav-item active' : 'nav-item'}
                 disabled={!item.enabled}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
                 key={item.label}
                 onClick={() => item.enabled && setActiveView(item.label as ActiveView)}
               >
@@ -794,6 +814,34 @@ export function App() {
             />
           </div>
         </header>
+
+        {activeView === 'Dashboard' && (
+          <MatchDayPanel
+            currentRound={currentRound}
+            remainingRegularGames={outstanding.length}
+            championName={champion?.standing.teamName ?? null}
+            openPlayoffs={() => setActiveView('Playoffs')}
+            openSummary={() => setActiveView('Summary')}
+            finishSeason={handleSimulateSeasonEnd}
+            handleSimulateCurrentRound={handleSimulateCurrentRound}
+            handleSimulateNextFixture={handleSimulateToNextMyGame}
+            handlePlayToHalftime={() => handlePlayToHalftime()}
+            handleSimulateRestOfSeason={handleSimulateRestOfSeason}
+            handleSimulateToKeyEvent={handleSimulateToKeyEvent}
+            isSimulating={isSimulating}
+            nextAwayTeam={nextAwayTeam}
+            nextFixture={nextFixture}
+            nextHomeTeam={nextHomeTeam}
+            nextMatchupLabel={nextMatchupLabel}
+            nextMatchupOdds={nextMatchupOdds}
+            tactics={tactics}
+            simKeyEvent={simKeyEvent}
+            simNotice={simNotice}
+            setSimKeyEvent={setSimKeyEvent}
+            selectedTeamId={selectedTeam.id} totalRounds={totalRounds}
+            hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
+          />
+        )}
 
         {activeView === 'Dashboard' && (
           <article className="panel" aria-label="Manager routine">
@@ -844,37 +892,15 @@ export function App() {
             )}
           </article>
         )}
-        {activeView === 'Dashboard' && hasRivalBids && <article className="panel">
-          <h3>Rival offers on the table</h3>
-          <p>Unanswered offers can turn into rival signings when you advance to the next fixture.</p>
-          <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Review Rival Offers</button>
-        </article>}
         {activeView === 'Dashboard' && (
           <DashboardView
             boardConfidence={boardConfidence}
-            currentRound={currentRound}
-            remainingRegularGames={outstanding.length}
-            championName={champion?.standing.teamName ?? null}
-            openPlayoffs={() => setActiveView('Playoffs')}
-            openSummary={() => setActiveView('Summary')}
-            finishSeason={handleSimulateSeasonEnd}
             diagnostics={diagnostics}
             developmentReady={developmentReady}
             handleResetSeason={handleResetSeason}
             handleExportSave={handleExportSave}
             handleOpenImportSave={() => importInputRef.current?.click()}
-            handleSimulateCurrentRound={handleSimulateCurrentRound}
-            handleSimulateNextFixture={handleSimulateToNextMyGame}
-            handlePlayToHalftime={() => handlePlayToHalftime()}
-            handleSimulateRestOfSeason={handleSimulateRestOfSeason}
-            handleSimulateToKeyEvent={handleSimulateToKeyEvent}
-            isSimulating={isSimulating}
             latestResult={latestResult}
-            nextAwayTeam={nextAwayTeam}
-            nextFixture={nextFixture}
-            nextHomeTeam={nextHomeTeam}
-            nextMatchupLabel={nextMatchupLabel}
-            nextMatchupOdds={nextMatchupOdds}
             results={results}
             savedAt={savedAt}
             backupMeta={backupMeta}
@@ -882,15 +908,11 @@ export function App() {
             tiredCount={tiredCount}
             injuredCount={injuredCount}
             standings={standings}
-            tactics={tactics}
             topPlayers={topPlayers}
             managerTasks={managerTasks}
             seasonObjective={seasonObjective}
             objectiveProgress={objectiveProgress}
             userGameResult={userGameResult}
-            simKeyEvent={simKeyEvent}
-            simNotice={simNotice}
-            setSimKeyEvent={setSimKeyEvent}
             userStanding={userStanding}
             userWonLatestGame={userWonLatestGame}
           />
@@ -1018,14 +1040,6 @@ function mergeTeamState(teamList: Team[], managedTeam: Team) {
   return teamList.map((team) => (team.id === managedTeam.id ? managedTeam : team));
 }
 
-function TeamMini({ name, colour }: { name: string; colour: string }) {
-  return (
-    <div className="team-mini" style={{ borderColor: colour }}>
-      <span>{name}</span>
-    </div>
-  );
-}
-
 function ScoreBlock({ team, score, colour }: { team: string; score: number; colour: string }) {
   return (
     <div className="score-block" style={{ borderColor: colour }}>
@@ -1035,31 +1049,103 @@ function ScoreBlock({ team, score, colour }: { team: string; score: number; colo
   );
 }
 
-type DashboardViewProps = {
-  boardConfidence: number;
+type MatchDayPanelProps = {
   currentRound: number;
-  developmentReady: number;
-  diagnostics: ReturnType<typeof calculateSimulationDiagnostics>;
-  handleResetSeason: () => void;
-  handleExportSave: () => void;
-  handleOpenImportSave: () => void;
+  remainingRegularGames: number;
+  championName: string | null;
+  openPlayoffs: () => void;
+  openSummary: () => void;
+  finishSeason: () => void;
   handleSimulateCurrentRound: () => void;
   handleSimulateNextFixture: () => void;
   handlePlayToHalftime: () => void;
   handleSimulateRestOfSeason: () => void;
   handleSimulateToKeyEvent: () => void;
   isSimulating: boolean;
-  latestResult: SimulatedGameResult | null;
   nextAwayTeam: Team | null;
   nextFixture: Fixture | undefined;
   nextHomeTeam: Team | null;
   nextMatchupLabel: string | null;
   nextMatchupOdds: string | null;
-  remainingRegularGames: number;
-  championName: string | null;
-  openPlayoffs: () => void;
-  openSummary: () => void;
-  finishSeason: () => void;
+  tactics: TacticalSettings;
+  simKeyEvent: SimKeyEvent;
+  simNotice: string | null;
+  setSimKeyEvent: (event: SimKeyEvent) => void;
+  selectedTeamId: string;
+  totalRounds: number;
+  hasRivalBids: boolean;
+  openFreeAgents: () => void;
+};
+
+function MatchDayPanel({
+  currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
+  handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleSimulateRestOfSeason,
+  handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
+  nextMatchupOdds, tactics, simKeyEvent, simNotice, setSimKeyEvent,
+  selectedTeamId, totalRounds, hasRivalBids, openFreeAgents,
+}: MatchDayPanelProps) {
+  return (
+    <article id="match-day" className="panel match-day-panel" aria-labelledby="match-day-label" tabIndex={-1}>
+      <p id="match-day-label" className="eyebrow">Match day</p>
+      {simNotice && <p className="match-day-notice" role="status">{simNotice}</p>}
+      {nextFixture && nextHomeTeam && nextAwayTeam ? (
+        <>
+          <div className="match-day-header">
+            <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · BSBL regular season</p>
+            <h3><span>{nextHomeTeam.name}</span><span className="match-day-versus">vs</span><span>{nextAwayTeam.name}</span></h3>
+            <div className="tactics-summary-row">
+              <span>{tactics.pace} pace</span><span>{tactics.offensiveFocus}</span><span>{tactics.defensiveStyle}</span>
+            </div>
+          </div>
+          {hasRivalBids && <p className="match-day-offer">
+            Unanswered rival offers can close at tip-off. <button type="button" className="option-button" onClick={openFreeAgents}>Review Rival Offers</button>
+          </p>}
+          <div className="match-day-actions">
+            <button className="primary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Play My Next Game</button>
+            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
+          </div>
+          <details className="match-day-shortcuts">
+            <summary>Simulation shortcuts</summary>
+            <div className="option-row">
+              <label>Simulate to <select aria-label="Select simulation target" value={simKeyEvent} onChange={(event) => setSimKeyEvent(event.target.value as SimKeyEvent)}>
+                {(['Next My Game', 'Playoffs Start', 'Season End'] as const).map((option) => <option key={option}>{option}</option>)}
+              </select></label>
+              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToKeyEvent}>Simulate To Key Event</button>
+            </div>
+            <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>
+            <div className="option-row">
+              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateCurrentRound}>Simulate Round {currentRound}</button>
+              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Regular Season</button>
+            </div>
+            {nextMatchupOdds && <p className="muted">{nextMatchupLabel ? `${nextMatchupLabel} · ` : ''}{nextMatchupOdds} · Rotation estimate, not calibrated to the match engine.</p>}
+          </details>
+        </>
+      ) : (
+        <>
+          <h3>{championName ? 'Season complete' : remainingRegularGames ? 'Your regular-season games are complete' : 'Regular season complete'}</h3>
+          {hasRivalBids && <button className="option-button" onClick={openFreeAgents}>Review Rival Offers</button>}
+          {remainingRegularGames > 0 ? (
+            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Remaining League Games</button>
+          ) : championName ? (
+            <><p>{championName} won the BSBL.</p><button className="primary-action" onClick={openSummary}>Open Season Summary</button></>
+          ) : (
+            <><button className="primary-action" onClick={openPlayoffs}>Open Playoffs</button>
+              <button className="secondary-action" disabled={isSimulating} onClick={finishSeason}>Simulate To Season End</button></>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+type DashboardViewProps = {
+  boardConfidence: number;
+  developmentReady: number;
+  diagnostics: ReturnType<typeof calculateSimulationDiagnostics>;
+  handleResetSeason: () => void;
+  handleExportSave: () => void;
+  handleOpenImportSave: () => void;
+  latestResult: SimulatedGameResult | null;
   results: SimulatedGameResult[];
   savedAt: string | null;
   backupMeta: { savedAt: string; teamId: string } | null;
@@ -1067,44 +1153,23 @@ type DashboardViewProps = {
   tiredCount: number;
   injuredCount: number;
   standings: ReturnType<typeof calculateStandings>;
-  tactics: TacticalSettings;
   topPlayers: Team['roster'];
   managerTasks: string[];
   seasonObjective: { title: string; targetRank: number; summary: string };
   objectiveProgress: number;
   userGameResult: SimulatedGameResult | null;
-  simKeyEvent: SimKeyEvent;
-  simNotice: string | null;
-  setSimKeyEvent: (event: SimKeyEvent) => void;
   userStanding: ReturnType<typeof calculateStandings>[number] | undefined;
   userWonLatestGame: boolean;
 };
 
 function DashboardView({
   boardConfidence,
-  currentRound,
   developmentReady,
   diagnostics,
   handleResetSeason,
   handleExportSave,
   handleOpenImportSave,
-  handleSimulateCurrentRound,
-  handleSimulateNextFixture,
-  handlePlayToHalftime,
-  handleSimulateRestOfSeason,
-  handleSimulateToKeyEvent,
-  isSimulating,
   latestResult,
-  nextAwayTeam,
-  nextFixture,
-  nextHomeTeam,
-  nextMatchupLabel,
-  nextMatchupOdds,
-  remainingRegularGames,
-  championName,
-  openPlayoffs,
-  openSummary,
-  finishSeason,
   results,
   savedAt,
   backupMeta,
@@ -1112,15 +1177,11 @@ function DashboardView({
   tiredCount,
   injuredCount,
   standings,
-  tactics,
   topPlayers,
   managerTasks,
   seasonObjective,
   objectiveProgress,
   userGameResult,
-  simKeyEvent,
-  simNotice,
-  setSimKeyEvent,
   userStanding,
   userWonLatestGame,
 }: DashboardViewProps) {
@@ -1136,58 +1197,6 @@ function DashboardView({
 
   return (
     <section className="dashboard-grid">
-      <article className="panel next-game-panel">
-        <p className="eyebrow">Next Fixture</p>
-        {simNotice && <span className="chip">{simNotice}</span>}
-        {nextFixture && nextHomeTeam && nextAwayTeam ? (
-          <>
-            <div className="matchup-row">
-              <TeamMini name={nextHomeTeam.shortName} colour={nextHomeTeam.primaryColor} />
-              <span className="versus">VS</span>
-              <TeamMini name={nextAwayTeam.shortName} colour={nextAwayTeam.primaryColor} />
-            </div>
-            <h3>{nextHomeTeam.name} vs {nextAwayTeam.name}</h3>
-            <p className="muted">Round {nextFixture.round} of {totalRounds} · BSBL Regular Season</p>
-            <div className="tactics-summary-row">
-              <span>{nextMatchupLabel ?? 'Hidden matchup'}</span>
-              {nextMatchupOdds && <span title="Lineup estimate using planned rotations and tactics; not calibrated to the possession engine">{nextMatchupOdds}</span>}
-              <span>{tactics.pace}</span>
-              <span>{tactics.offensiveFocus}</span>
-              <span>{tactics.defensiveStyle}</span>
-            </div>
-            <button className="primary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Play My Next Game</button>
-            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
-            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateCurrentRound}>Simulate Round {currentRound}</button>
-            <div className="option-row">
-              <select
-                aria-label="Select simulation target"
-                value={simKeyEvent}
-                onChange={(event) => setSimKeyEvent(event.target.value as SimKeyEvent)}
-              >
-                {(['Next My Game', 'Playoffs Start', 'Season End'] as const).map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
-              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToKeyEvent}>Simulate To Key Event</button>
-            </div>
-            <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>
-            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Regular Season</button>
-          </>
-        ) : (
-          <>
-            <h3>{championName ? 'Season complete' : remainingRegularGames ? 'Your regular-season games are complete' : 'Regular season complete'}</h3>
-            {remainingRegularGames > 0 ? (
-              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Remaining League Games</button>
-            ) : championName ? (
-              <><p>{championName} won the BSBL.</p><button className="primary-action" onClick={openSummary}>Open Season Summary</button></>
-            ) : (
-              <><button className="primary-action" onClick={openPlayoffs}>Open Playoffs</button>
-                <button className="secondary-action" disabled={isSimulating} onClick={finishSeason}>Simulate To Season End</button></>
-            )}
-          </>
-        )}
-      </article>
-
       <article className="panel stat-panel">
         <p className="eyebrow">Current Record</p>
         <strong>{userStanding?.wins ?? 0}-{userStanding?.losses ?? 0}</strong>

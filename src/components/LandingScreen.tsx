@@ -56,7 +56,7 @@ export function LandingScreen({ hasSave, selectedTeamName, onContinue, onNewFran
     return (
       <section className="landing-screen intro-screen">
         <article className="panel intro-cinematic">
-          <p className="eyebrow intro-kicker">Rookie Quest Game presents</p>
+          <p className="eyebrow intro-kicker">Rookie Quest Games presents</p>
           <div className="intro-logo-mark" aria-hidden>RQ</div>
           <h1>Hardwood Dynasty</h1>
           <p className="landing-copy">A management journey from prospect projects to championship banners.</p>
@@ -79,8 +79,8 @@ export function LandingScreen({ hasSave, selectedTeamName, onContinue, onNewFran
     <section className="landing-screen">
       <article className="landing-splash panel">
         <div className="landing-logo-mark">HD</div>
-        <p className="eyebrow">Hoop Dynasty Manager</p>
-        <h1>Midnight Court</h1>
+        <p className="eyebrow">Rookie Quest Games</p>
+        <h1>Hardwood Dynasty</h1>
         <p className="landing-copy">A basketball management world built for long-term legacy saves.</p>
         <button className="primary-action" onClick={hasSave ? onContinue : onNewFranchise}>
           {hasSave ? 'Start / Continue' : 'Start Game'}
@@ -88,7 +88,7 @@ export function LandingScreen({ hasSave, selectedTeamName, onContinue, onNewFran
       </article>
 
       <article className="landing-hero panel">
-        <p className="eyebrow">Hoop Dynasty Manager</p>
+        <p className="eyebrow">Rookie Quest Games</p>
         <h2>Build a basketball dynasty from the bench, the boardroom and the box score.</h2>
         <p className="landing-copy">
           Take charge of a fictional British basketball club, manage tactics, develop players, survive the season and chase the BSBL title.

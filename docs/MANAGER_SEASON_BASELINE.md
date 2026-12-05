@@ -57,3 +57,9 @@ Departing players ask for their previous annual wage for this first pass. Existi
 Some players who leave a club attract a rival bid. The rival assesses its depth at the player’s position and has a limited recruiting allowance and one active signing slot. Seed free agents without a departure record are still available for a direct signing. The two offers from your club use the same annual wage: planned bench minutes (8) or a rotation role (18). The player weighs playing time, pay and a small club-reputation pull. The outcome is immediate. Passing or starting the next fixture without answering can let a rival sign the player. The Dashboard links to outstanding bids and the market records who signed.
 
 The signed player is added to the rival’s official rotation and appears in league and playoff simulations. Rollover returns a rival recruit whose deal expired to the market; rival clubs' original lineup and contracts do not otherwise turn over yet. An agreed playing-time offer sets the rotation plan, not a guaranteed match total: minutes can change with the line-up, injuries and regulation balancing. Both rival signings and decisions persist in local saves and file imports.
+
+## Desktop-first display direction
+
+The Dashboard starts with Match day: next opponent, home or away, Play My Next Game and Quick Sim. Round and full-season shortcuts remain in the “Simulation shortcuts” expander. Existing rival-offer warnings now sit before the action that could close those offers. The game and its launcher consistently use Hardwood Dynasty.
+
+Choose **Display → TV** for larger text and visible keyboard focus on wide screens. Tab and Enter work in the browser, with a first-tab shortcut to Match day and focus on Keep Plan at half-time in TV mode. This is a desktop browser display mode, not a Steam release, console version or controller implementation. Mobile-specific navigation and rotation work stays deferred.
