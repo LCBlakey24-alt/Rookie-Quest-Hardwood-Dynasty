@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Manchester Titans crest</title>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" fill="#1A2840" stroke="#79ADF9" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#E2F0FF" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#E2F0FF" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#79ADF9" d="m64 29 28 15 8 21-14 24-22 11-22-11-14-24 8-21Z"/>
+ <path fill="#2E4791" d="m47 50 17-10 17 10 2 14-9 2-3 24-7 5-7-5-3-24-9-2Z"/>
+ <path fill="#E2F0FF" d="M34 61l27 1-7 12-14 2Zm60 0-27 1 7 12 14 2ZM60 38l4-7 4 7v17h-8Z"/>
+ <path stroke="#E2F0FF" stroke-width="4" stroke-linecap="round" d="m56 83 8 5 8-5"/></g>
+</svg>

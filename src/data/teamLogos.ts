@@ -4,18 +4,27 @@ export type TeamLogoEntry = {
   path: string;
 };
 
-export const teamLogoEntries: TeamLogoEntry[] = [
-  { teamId: 'birmingham-blaze', fileName: 'birmingham-blazers.png', path: '/team-logos/birmingham-blazers.png' },
-  { teamId: 'brighton-waves', fileName: 'brighton-waves.png', path: '/team-logos/brighton-waves.png' },
-  { teamId: 'bristol-breakers', fileName: 'bristol-breakers.png', path: '/team-logos/bristol-breakers.png' },
-  { teamId: 'leeds-lightning', fileName: 'leeds-lightning.png', path: '/team-logos/leeds-lightning.png' },
-  { teamId: 'leicester-foxes', fileName: 'leicester-foxes.png', path: '/team-logos/leicester-foxes.png' },
-  { teamId: 'london-lionsgate', fileName: 'london-lionsgate.png.png', path: '/team-logos/london-lionsgate.png.png' },
-  { teamId: 'manchester-titans', fileName: 'manchester-titans.png', path: '/team-logos/manchester-titans.png' },
-  { teamId: 'newcastle-knights', fileName: 'newcastle-knights.png', path: '/team-logos/newcastle-knights.png' },
-  { teamId: 'nottingham-outlaws', fileName: 'nottingham-outlaws.png', path: '/team-logos/nottingham-outlaws.png' },
-  { teamId: 'sheffield-steel', fileName: 'sheffield-steel.png', path: '/team-logos/sheffield-steel.png' },
-];
+// Stock clubs all have an original vector crest; uploaded club images still take priority.
+const stockCrestIds = [
+  'birmingham-blaze',
+  'brighton-waves',
+  'bristol-breakers',
+  'cardiff-dragons',
+  'glasgow-giants',
+  'leeds-lightning',
+  'leicester-foxes',
+  'london-lionsgate',
+  'manchester-titans',
+  'newcastle-knights',
+  'nottingham-outlaws',
+  'sheffield-steel',
+] as const;
+
+export const teamLogoEntries: TeamLogoEntry[] = stockCrestIds.map((teamId) => ({
+  teamId,
+  fileName: `${teamId}.svg`,
+  path: `${import.meta.env.BASE_URL}team-crests/${teamId}.svg`,
+}));
 
 export const teamLogos = Object.fromEntries(
   teamLogoEntries.map((entry) => [entry.teamId, entry.path]),

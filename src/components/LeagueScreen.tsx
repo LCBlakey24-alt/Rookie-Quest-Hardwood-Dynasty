@@ -1,15 +1,17 @@
 import { TeamLogo } from './TeamLogo';
-import type { Standing } from '../types/basketball';
+import type { Standing, Team } from '../types/basketball';
 
 type LeagueScreenProps = {
   focusMode: 'My Team' | 'League';
   gamesPlayed: number;
   standings: Standing[];
+  teams: Team[];
   totalGames: number;
   userTeamId: string;
 };
 
-export function LeagueScreen({ focusMode, gamesPlayed, standings, totalGames, userTeamId }: LeagueScreenProps) {
+export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGames, userTeamId }: LeagueScreenProps) {
+  const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userRank = userStanding ? standings.indexOf(userStanding) + 1 : 0;
   const playoffTeams = standings.slice(0, 8);
@@ -100,7 +102,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, totalGames, us
               <div className={standing.teamId === userTeamId ? 'standings-table-row user-team' : 'standings-table-row'} key={standing.teamId}>
                 <span className="standings-rank">{rank}</span>
                 <div className="standings-team-cell">
-                  <TeamLogo teamId={standing.teamId} teamName={standing.teamName} size={34} className="team-table-logo" />
+                  <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={34} className="team-table-logo" />
                   <div>
                     <strong>{standing.teamName}</strong>
                     <span>{standing.nation} · {getTableStatus(rank, standings.length)}</span>
@@ -128,7 +130,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, totalGames, us
             </div>
             <span className="chip">In</span>
           </div>
-          <MiniTeamList standings={playoffTeams} />
+          <MiniTeamList logoSources={logoSources} standings={playoffTeams} />
         </article>
 
         <article className="panel league-mini-panel">
@@ -139,7 +141,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, totalGames, us
             </div>
             <span className="chip">Out</span>
           </div>
-          <MiniTeamList standings={chasingTeams} startRank={9} />
+          <MiniTeamList logoSources={logoSources} standings={chasingTeams} startRank={9} />
         </article>
         </section>
       </>}
@@ -164,17 +166,18 @@ function SummaryCard({ label, value, helper }: SummaryCardProps) {
 }
 
 type MiniTeamListProps = {
+  logoSources: Map<string, string | undefined>;
   standings: Standing[];
   startRank?: number;
 };
 
-function MiniTeamList({ standings, startRank = 1 }: MiniTeamListProps) {
+function MiniTeamList({ logoSources, standings, startRank = 1 }: MiniTeamListProps) {
   return (
     <div className="league-mini-list">
       {standings.map((standing, index) => (
         <div className="league-mini-row" key={standing.teamId}>
           <span>{startRank + index}</span>
-          <TeamLogo teamId={standing.teamId} teamName={standing.teamName} size={26} className="team-mini-logo" />
+          <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={26} className="team-mini-logo" />
           <strong>{standing.shortName}</strong>
           <em>{standing.wins}-{standing.losses}</em>
         </div>

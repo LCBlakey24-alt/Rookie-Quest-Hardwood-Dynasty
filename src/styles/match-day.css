@@ -100,3 +100,14 @@
     padding: .25rem;
   }
 }
+
+.match-day-club {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  min-width: 0;
+}
+.match-day-panel h3 { align-items: center; }
+@media (max-width: 980px) {
+  .match-day-panel .match-day-club img { max-width: 38px; max-height: 38px; }
+}

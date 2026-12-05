@@ -1,3 +1,4 @@
+import { TeamLogo } from './TeamLogo';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
 import { useEffect, useMemo, useState } from 'react';
@@ -337,7 +338,7 @@ type ResultTeamProps = {
 function ResultTeam({ align = 'left', score, team }: ResultTeamProps) {
   return (
     <div className={align === 'right' ? 'result-team right' : 'result-team'}>
-      <span className="result-team-badge" style={{ borderColor: team.primaryColor }}>{team.shortName}</span>
+      <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={58} decorative />
       <div>
         <strong>{team.name}</strong>
         <span>{team.city}</span>

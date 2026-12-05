@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Bristol Breakers crest</title>
+  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" fill="#111C32" stroke="#FF8E3C" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#FFE4BC" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#FFE4BC" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#FF8E3C" d="M35 74c6-20 17-35 36-38 12-2 25 6 26 19-9-7-20-8-26-2-7 7-2 16 10 17 7 1 13-1 19-6l-4 17c-11 10-24 13-39 9-8-2-16-5-29-3Z"/>
+ <path d="M29 87c12-7 24-6 38 0 10 4 19 3 29-2" fill="none" stroke="#FFE4BC" stroke-width="5" stroke-linecap="round"/>
+ <path fill="#FFE4BC" d="M56 48c10-10 21-11 31-5-12-1-20 3-24 9Z"/>
+ <circle cx="44" cy="58" r="3" fill="#FFE4BC"/></g>
+</svg>

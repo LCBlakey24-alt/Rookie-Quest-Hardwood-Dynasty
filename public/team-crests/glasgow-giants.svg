@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Glasgow Giants crest</title>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" fill="#162B2C" stroke="#64D388" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#E3F8C7" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#E3F8C7" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#64D388" d="m36 35 12 9h32l12-9 6 21-8 14-5 22-21 10-21-10-5-22-8-14Z"/>
+ <path fill="#297357" d="m46 54 18-8 18 8 5 13-8 16-15 11-15-11-8-16Z"/>
+ <path fill="#E3F8C7" d="m43 61 16 3-5 7-10-5m41-5-16 3 5 7 10-5M54 77h20l-4 8H58Z"/>
+ <path fill="#E3F8C7" d="M59 40l5-12 5 12Z"/>
+ <path fill="#64D388" d="m60 70 4-5 4 5-4 4Z"/></g>
+</svg>

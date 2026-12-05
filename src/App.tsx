@@ -689,7 +689,11 @@ export function App() {
           <div className="halftime-scoreboard" aria-label="Half-time score">
             {([[home.team, firstHalf.homeScore, homeLeader], [away.team, firstHalf.awayScore, awayLeader]] as const).map(([club, score, leader]) => (
               <div className="halftime-score" key={club.id}>
-                <span>{club.name}</span><strong>{score}</strong>
+                <div className="match-day-club">
+                  <TeamLogo teamId={club.id} teamName={club.name} logoSrc={club.logoUrl ?? club.miniLogoUrl} size={44} decorative />
+                  <span>{club.name}</span>
+                </div>
+                <strong>{score}</strong>
                 {leader && <small>{leader.playerName} leads · {leader.points} pts</small>}
               </div>
             ))}
@@ -984,6 +988,7 @@ export function App() {
         )}
         {activeView === 'League' && (
           <LeagueScreen
+            teams={effectiveTeams}
             gamesPlayed={results.length}
             standings={standings}
             totalGames={seasonFixtures.length}
@@ -1092,7 +1097,11 @@ function MatchDayPanel({
         <>
           <div className="match-day-header">
             <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · BSBL regular season</p>
-            <h3><span>{nextHomeTeam.name}</span><span className="match-day-versus">vs</span><span>{nextAwayTeam.name}</span></h3>
+            <h3>
+              <span className="match-day-club"><TeamLogo teamId={nextHomeTeam.id} teamName={nextHomeTeam.name} logoSrc={nextHomeTeam.logoUrl ?? nextHomeTeam.miniLogoUrl} size={52} decorative />{nextHomeTeam.name}</span>
+              <span className="match-day-versus">vs</span>
+              <span className="match-day-club"><TeamLogo teamId={nextAwayTeam.id} teamName={nextAwayTeam.name} logoSrc={nextAwayTeam.logoUrl ?? nextAwayTeam.miniLogoUrl} size={52} decorative />{nextAwayTeam.name}</span>
+            </h3>
             <div className="tactics-summary-row">
               <span>{tactics.pace} pace</span><span>{tactics.offensiveFocus}</span><span>{tactics.defensiveStyle}</span>
             </div>

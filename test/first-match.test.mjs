@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
+const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { createDefaultRotation, resolveGameRotation } = await server.ssrLoadModule('/src/game/rotation.ts');
 const { calculateWinProbability } = await server.ssrLoadModule('/src/game/winProbability.ts');
@@ -663,4 +665,17 @@ test('unanswered offers settle once and off-season rival signings only appear in
   // In a real new season the managed slot no longer has the player; omit the old stock roster here too.
   const effective = teams.map((club) => club.id === managed.id ? managed : club);
   assert.equal(applyRivalRosters(effective, passed.history, 3, managed.id).some((club) => club.id !== managed.id && club.roster.some((p) => p.id === entry.player.id)), true);
+});
+
+test('every stock club resolves to a unique, local, scalable crest', async () => {
+  const paths = teams.map((team) => getTeamLogoPath(team.id));
+  assert.equal(new Set(paths).size, teams.length);
+  assert.equal(getTeamLogoPath('unknown-club'), null);
+  await Promise.all(teams.map(async (team, i) => {
+    assert.equal(paths[i], `/team-crests/${team.id}.svg`);
+    const svg = await readFile(new URL(`../public${paths[i]}`, import.meta.url), 'utf-8');
+    assert.ok(svg.includes(`<title>${team.name} crest</title>`));
+    assert.match(svg, /viewBox="0 0 128 128"/);
+    assert.doesNotMatch(svg, /<script|<image|<foreignObject/);
+  }));
 });
