@@ -6,6 +6,10 @@ import { createServer } from 'vite';
 
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
+const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
+  await server.ssrLoadModule('/src/game/staffDepartment.ts');
+const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfiles, staffRoles } =
+  await server.ssrLoadModule('/src/game/staffRatings.ts');
 
 const { shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
@@ -793,8 +797,6 @@ test('taking permanent control clears only that job’s temporary choices, and o
 });
 
 
-const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
-  await server.ssrLoadModule('/src/game/staffDepartment.ts');
 
 test('every club can hire a specialist, with real limits against duplicate, unaffordable and unknown hires', () => {
   assert.equal(staffCandidates.length, 10);
@@ -844,4 +846,46 @@ test('advisers cannot be assigned outside their expertise and released coaches r
   assert.match(staffBriefForTeam(departmentMembers(reduced).at(-1), bristol), /corner.*above the break/);
   const old = normaliseRoutine({ ...defaultRoutine, department: { hires: ['bad-id'], training: 'bad-id' } });
   assert.deepEqual(old, defaultRoutine);
+});
+
+
+test('all staff have the same visible rating keys; every role weights a valid subset to 100', () => {
+  const keys = staffRatingGroups.flatMap(({ skills }) => Object.keys(skills)).sort();
+  assert.equal(keys.length, 15);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(staffRoles.length, 13);
+  for (const role of staffRoles) {
+    assert.equal(Object.values(staffRoleProfiles[role].weights).reduce((a, b) => a + b, 0), 100);
+    assert.ok(Object.keys(staffRoleProfiles[role].weights).every((key) => keys.includes(key)));
+  }
+  for (const member of [...departmentMembers(), ...staffCandidates]) {
+    const ratings = staffRatings(member);
+    assert.deepEqual(Object.keys(ratings).sort(), keys);
+    assert.ok(Object.values(ratings).every((value) => Number.isInteger(value) && value >= 0 && value <= 100));
+    assert.ok(staffRoles.every((role) => roleFit(member, role).score >= 0 && roleFit(member, role).score <= 100));
+  }
+});
+
+test('lower listed wage and higher fit can still mean lower interest; a title cannot change role fit', () => {
+  const physio = staffCandidates.find(({ id }) => id === 'staff-elin-morgan');
+  const scout = staffCandidates.find(({ id }) => id === 'staff-malik-barnes');
+  assert.ok(physio.salary < scout.salary);
+  assert.equal(roleFit(physio, 'Physio').score, 87);
+  assert.equal(roleFit(physio, 'Recruitment Scout').score, 81);
+  assert.equal(roleFit(scout, 'Recruitment Scout').score, 73);
+  assert.equal(roleInterest(physio, 'Recruitment Scout').level, 'Likely to decline');
+  assert.equal(roleInterest(scout, 'Recruitment Scout').level, 'Preferred role');
+  const sameSkillsDifferentTitle = { ...physio, role: 'Recruitment Scout' };
+  assert.deepEqual(roleFit(physio, 'Recruitment Scout'), roleFit(sameSkillsDifferentTitle, 'Recruitment Scout'));
+  assert.equal(roleInterest(sameSkillsDifferentTitle, 'Recruitment Scout').level, 'Preferred role');
+});
+
+test('raising medical ability improves physio fit, not recruitment fit or willingness', () => {
+  const elin = staffCandidates.find(({ id }) => id === 'staff-elin-morgan');
+  const betterMedical = { ...elin, medical: 99 };
+  assert.ok(roleFit(betterMedical, 'Physio').score > roleFit(elin, 'Physio').score);
+  assert.equal(roleFit(betterMedical, 'Recruitment Scout').score, roleFit(elin, 'Recruitment Scout').score);
+  assert.deepEqual(roleInterest(betterMedical, 'Recruitment Scout'), roleInterest(elin, 'Recruitment Scout'));
+  const izzy = staffCandidates.find(({ id }) => id === 'staff-izzy-hughes');
+  assert.equal(roleInterest(izzy, 'Recruitment Scout').level, 'Open to discussion');
 });

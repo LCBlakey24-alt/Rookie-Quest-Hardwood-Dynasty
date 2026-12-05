@@ -164,3 +164,33 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+.staff-rating-card h4 {
+  margin: 0 0 0.45rem;
+}
+
+.staff-rating-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.65rem 0 0;
+}
+
+.staff-rating-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding-bottom: 0.35rem;
+}
+
+.staff-rating-list dd {
+  margin: 0;
+  color: #f8fafc;
+  font-weight: 750;
+  text-align: right;
+}
+
+.staff-ratings-panel summary {
+  cursor: pointer;
+  padding: 0.4rem 0;
+}

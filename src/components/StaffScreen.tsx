@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
   calculateStaffBudget,
   calculateUsedStaffBudget,
@@ -41,7 +42,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
           <h3>{team.name} backroom team</h3>
           <p className="muted">Review your staff, delegate practice and lineups, and make the final call.</p>
         </div>
-        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span> <a href="#staff-market" className="secondary-action">Browse staff market</a></div>
+        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span> <a href="#staff-ratings" className="secondary-action">Staff ratings &amp; role fit</a> <a href="#staff-market" className="secondary-action">Browse staff market</a></div>
       </div>
 
       <section className="roster-summary-grid">
@@ -51,6 +52,8 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
       </section>
 
       {children}
+
+      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id))} />
 
       <article className="panel staff-panel">
         <div className="panel-header">
@@ -183,6 +186,7 @@ function StaffCard({ member, summary, brief, duties, children }: {
       {duties.length > 0 && <p className="muted">Assigned: {duties.join(' · ')}</p>}
       {summary && <p>{summary}</p>}
       {children}
+
     </div>
   );
 }

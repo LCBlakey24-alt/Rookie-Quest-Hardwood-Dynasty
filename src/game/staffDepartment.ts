@@ -39,7 +39,7 @@ export const staffCandidates: Candidate[] = [
     { medical: 78, development: 75, evaluation: 68 },
     { department: 'Performance', description: 'Calls for recovery sooner when players are carrying fatigue.', duties: ['training'], policy: 'recovery' }),
   candidate('staff-elin-morgan', 'Elin Morgan', 'Physio', 18000, 'Conservative',
-    { medical: 90, evaluation: 70 },
+    { medical: 90, evaluation: 82, scouting: 84, analytics: 77 },
     { department: 'Performance', description: 'Reports injuries and fatigue. Does not clear players or alter recovery time.', duties: [] }),
   candidate('staff-lucia-costa', 'Lucia Costa', 'International Scout', 21000, 'Data Driven',
     { scouting: 87, evaluation: 73, analytics: 76 },
