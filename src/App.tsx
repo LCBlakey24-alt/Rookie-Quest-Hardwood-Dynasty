@@ -26,9 +26,8 @@ import { signFreeAgent } from './game/freeAgents';
 import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } from './game/localSave';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
-import { applyTrainingFocus } from './game/training';
 import { getChampion } from './game/playoffs';
-import { advancePreparationDay, defaultRoutine, MATCH_DAY, prepareForMatch, resolveLineup, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
+import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
 import { createDefaultRotation, normaliseRotation } from './game/rotation';
 import { generateSeed } from './game/rng';
@@ -188,18 +187,19 @@ export function App() {
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
   const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus) : null;
   const preparedTeam = preparedForOdds?.team ?? selectedTeam;
-  const preparedFocus = resolveTraining(preparedTeam, routine, trainingFocus);
-  const trainedTeam = applyTrainingFocus(preparedTeam, preparedFocus);
   const previewLineup = resolveLineup(preparedTeam, rotation, routine);
+  const preparationEdge = getPreparationEdge(preparedForOdds?.routine.completed ?? []);
   const nextMatchup = nextHomeTeam && nextAwayTeam
     ? calculateWinProbability(
-      nextHomeTeam.id === selectedTeam.id ? trainedTeam : nextHomeTeam,
-      nextAwayTeam.id === selectedTeam.id ? trainedTeam : nextAwayTeam,
+      nextHomeTeam.id === selectedTeam.id ? preparedTeam : nextHomeTeam,
+      nextAwayTeam.id === selectedTeam.id ? preparedTeam : nextAwayTeam,
       {
         homeTactics: nextHomeTeam.id === selectedTeam.id ? tactics : defaultTactics,
         awayTactics: nextAwayTeam.id === selectedTeam.id ? tactics : defaultTactics,
         homeRotation: nextHomeTeam.id === selectedTeam.id ? previewLineup : null,
         awayRotation: nextAwayTeam.id === selectedTeam.id ? previewLineup : null,
+        homePreparation: nextHomeTeam.id === selectedTeam.id ? preparationEdge : undefined,
+        awayPreparation: nextAwayTeam.id === selectedTeam.id ? preparationEdge : undefined,
       },
     ) : null;
   const nextMatchupLabel = nextMatchup?.matchupLabel ?? null;
@@ -422,26 +422,31 @@ export function App() {
       const awayIsUser = fixture.awayTeamId === selectedTeam.id;
       const managed = homeIsUser || awayIsUser;
       const prepared = managed ? prepareForMatch(state.managedTeam, state.routine, trainingFocus) : null;
-      const focus = prepared ? resolveTraining(prepared.team, prepared.routine, trainingFocus) : trainingFocus;
+      const practice = prepared?.routine.completed ?? [];
+      const focus = practice.at(-1)?.focus ?? 'Balanced';
+      const edge = getPreparationEdge(practice);
       const lineup = prepared ? resolveLineup(prepared.team, rotation, prepared.routine) : null;
-      const trained = prepared ? applyTrainingFocus(prepared.team, focus) : state.managedTeam;
-      batchResults.push(simulateGame(
-        homeIsUser ? trained : getTeam(fixture.homeTeamId),
-        awayIsUser ? trained : getTeam(fixture.awayTeamId),
+      const gameTeam = prepared?.team ?? state.managedTeam;
+      const result = simulateGame(
+        homeIsUser ? gameTeam : getTeam(fixture.homeTeamId),
+        awayIsUser ? gameTeam : getTeam(fixture.awayTeamId),
         {
           homeTactics: homeIsUser ? tactics : defaultTactics,
           awayTactics: awayIsUser ? tactics : defaultTactics,
           homeRotation: homeIsUser ? lineup : null,
           awayRotation: awayIsUser ? lineup : null,
+          homePreparation: homeIsUser ? edge : undefined,
+          awayPreparation: awayIsUser ? edge : undefined,
           rng: simulationRng,
         },
-      ));
+      );
+      batchResults.push(prepared ? { ...result, managerPreparation: practice } : result);
       if (prepared && lineup) {
         const condition = applyPostGameCondition(prepared.team, lineup, focus);
         const development = applyPostGameDevelopment(condition.team, lineup);
         state = {
           managedTeam: development.team,
-          routine: { ...prepared.routine, day: 0 },
+          routine: beginNextWeek(prepared.routine),
           conditionReport: condition.changes,
           developmentReport: development.changes,
         };
@@ -662,7 +667,31 @@ export function App() {
                 <option value="manager">Manager</option><option value="staff">Assistant coach</option>
               </select></label>
             </div>
-            <p>Weekly focus: {resolveTraining(selectedTeam, routine, trainingFocus)}</p>
+            <p>Weekly default: {FOCUS_LABELS[trainingFocus]}. Your session choices repeat until changed.</p>
+            {preparationDue && (
+              <fieldset>
+                <legend>Practice plan</legend>
+                {PRACTICE_SLOTS.map(({ slot, day, label }) => {
+                  const done = routine.completed.find((entry) => entry.slot === slot);
+                  if (routine.day > day) {
+                    return <p key={slot}><strong>{label} complete:</strong> {done ? describePractice(done) : 'No session details were recorded in this older save.'}</p>;
+                  }
+                  if (routine.training === 'staff') {
+                    return <p key={slot}><strong>{label}:</strong> Training coach currently recommends {FOCUS_LABELS[resolveTraining(selectedTeam, routine, trainingFocus, slot)]}.</p>;
+                  }
+                  return (
+                    <label key={slot}>{label} practice <select value={routine.planned[slot] ?? ''}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setRoutine((current) => planPractice(current, slot, isFocus(value) ? value : null));
+                      }}>
+                      <option value="">Use weekly default</option>
+                      {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) => <option value={focus} key={focus}>{FOCUS_LABELS[focus]}</option>)}
+                    </select></label>
+                  );
+                })}
+              </fieldset>
+            )}
             {preparationDue && (
               <>
                 <p>Preparation: {nextFixture ? `Week ${nextFixture.round}` : 'Postseason'} · {WEEK_DAYS[routine.day]} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>

@@ -19,7 +19,7 @@ export function applyPostGameCondition(
     const formChange = getFormChange(minutes, previousFatigue, trainingFocus, updatedExistingInjury);
     const moraleChange = getMoraleChange(player, minutes, updatedExistingInjury);
     const nextFatigue = clamp(previousFatigue + fatigueChange, 0, 99);
-    const createdInjury = updatedExistingInjury ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus);
+    const createdInjury = updatedExistingInjury || minutes === 0 ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus);
     const nextInjury = createdInjury ?? updatedExistingInjury;
     const nextForm = clamp(player.form + formChange + (createdInjury ? -2 : 0), 40, 99);
     const nextMorale = clamp(player.morale + moraleChange + (createdInjury ? -1 : 0), 40, 99);

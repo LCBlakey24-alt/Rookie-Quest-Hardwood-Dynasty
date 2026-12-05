@@ -3,21 +3,76 @@ import type { TrainingFocus } from '../components/TrainingScreen';
 import type { RotationPlan, Team } from '../types/basketball';
 
 export type DecisionOwner = 'manager' | 'staff';
-export type ManagerRoutine = { day: number; training: DecisionOwner; lineup: DecisionOwner };
+export type PracticeSlot = 'tuesday' | 'thursday';
+export type PracticeEffect = {
+  slot: PracticeSlot;
+  focus: TrainingFocus;
+  owner: DecisionOwner;
+  form: number;
+  morale: number;
+  fatigue: number;
+};
+export type PreparationEdge = { attack: number; defence: number };
+export type ManagerRoutine = {
+  day: number;
+  training: DecisionOwner;
+  lineup: DecisionOwner;
+  planned: Record<PracticeSlot, TrainingFocus | null>;
+  completed: PracticeEffect[];
+};
 export const MATCH_DAY = 6;
 export const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
-export const defaultRoutine: ManagerRoutine = { day: 0, training: 'manager', lineup: 'manager' };
+export const PRACTICE_SLOTS = [
+  { slot: 'tuesday', day: 1, label: 'Tuesday' },
+  { slot: 'thursday', day: 3, label: 'Thursday' },
+] as const;
+export const FOCUS_LABELS: Record<TrainingFocus, string> = {
+  Balanced: 'Balanced', Offense: 'Attack', Defense: 'Defence', Conditioning: 'Recovery',
+};
+export const defaultRoutine: ManagerRoutine = {
+  day: 0, training: 'manager', lineup: 'manager',
+  planned: { tuesday: null, thursday: null }, completed: [],
+};
 
 export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): ManagerRoutine {
+  const day = typeof value?.day === 'number' && Number.isInteger(value.day) ? Math.max(0, Math.min(MATCH_DAY, value.day)) : 0;
+  const completed: PracticeEffect[] = [];
+  if (Array.isArray(value?.completed)) {
+    for (const entry of PRACTICE_SLOTS) {
+      if (entry.day >= day) continue;
+      const outcome = value.completed.find((item) => item?.slot === entry.slot && isFocus(item.focus)
+        && (item.owner === 'manager' || item.owner === 'staff')
+        && [item.form, item.morale, item.fatigue].every((delta) => typeof delta === 'number' && Number.isFinite(delta)));
+      if (outcome) completed.push(outcome);
+    }
+  }
+  const tuesday = value?.planned?.tuesday;
+  const thursday = value?.planned?.thursday;
   return {
-    day: typeof value?.day === 'number' && Number.isInteger(value.day) ? Math.max(0, Math.min(MATCH_DAY, value.day)) : 0,
+    day,
     training: value?.training === 'staff' ? 'staff' : 'manager',
     lineup: value?.lineup === 'staff' ? 'staff' : 'manager',
+    planned: { tuesday: isFocus(tuesday) ? tuesday : null, thursday: isFocus(thursday) ? thursday : null },
+    completed,
   };
 }
 
-export function resolveTraining(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus): TrainingFocus {
-  if (routine.training === 'manager') return manualFocus;
+export function isFocus(value: unknown): value is TrainingFocus {
+  return typeof value === 'string' && Object.hasOwn(FOCUS_LABELS, value);
+}
+
+export function planPractice(routine: ManagerRoutine, slot: PracticeSlot, focus: TrainingFocus | null): ManagerRoutine {
+  const entry = PRACTICE_SLOTS.find((item) => item.slot === slot);
+  if (!entry || routine.training !== 'manager' || routine.day > entry.day) return routine;
+  return { ...routine, planned: { ...routine.planned, [slot]: focus } };
+}
+
+export function beginNextWeek(routine: ManagerRoutine): ManagerRoutine {
+  return { ...routine, day: 0, completed: [] };
+}
+
+export function resolveTraining(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, slot?: PracticeSlot): TrainingFocus {
+  if (routine.training === 'manager') return (slot && routine.planned[slot]) || manualFocus;
   const needRecovery = team.roster.some((player) => player.injury)
     || team.roster.filter((player) => (player.fatigue ?? 0) >= 45).length >= 2;
   return needRecovery ? 'Conditioning' : 'Balanced';
@@ -33,7 +88,9 @@ export function resolveLineup(team: Team, planned: RotationPlan, routine: Manage
         - (player.injury?.severity === 'Major' ? 40 : player.injury?.severity === 'Minor' ? 20 : player.injury ? 8 : 0),
     })),
   };
-  const available = evaluated.roster.filter((player) => player.injury?.severity !== 'Major');
+  const healthy = evaluated.roster.filter((player) => !player.injury);
+  // Five available players can cover 200 minutes and let injured players actually recover.
+  const available = healthy.length >= 5 ? healthy : evaluated.roster.filter((player) => player.injury?.severity !== 'Major');
   if (available.length < 5) return createDefaultRotation(evaluated);
   const rotation = createDefaultRotation({ ...evaluated, roster: available });
   const byPlayer = new Map(rotation.map((entry) => [entry.playerId, entry]));
@@ -42,18 +99,43 @@ export function resolveLineup(team: Team, planned: RotationPlan, routine: Manage
   }));
 }
 
+const sessionChange: Record<TrainingFocus, Pick<PracticeEffect, 'form' | 'morale' | 'fatigue'>> = {
+  Balanced: { form: 1, morale: 1, fatigue: 1 },
+  Offense: { form: 2, morale: 0, fatigue: 2 },
+  Defense: { form: 1, morale: 1, fatigue: 2 },
+  Conditioning: { form: 0, morale: 0, fatigue: -5 },
+};
+
 export function advancePreparationDay(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus) {
   if (routine.day >= MATCH_DAY) return { team, routine };
-  const practice = routine.day === 1 || routine.day === 3;
-  const focus = resolveTraining(team, routine, manualFocus);
-  const recovery = practice ? (focus === 'Conditioning' ? 2 : 0) : 2;
-  return {
-    team: recovery === 0 ? team : {
-      ...team,
-      roster: team.roster.map((player) => ({ ...player, fatigue: Math.max(0, (player.fatigue ?? 0) - recovery) })),
-    },
-    routine: { ...routine, day: routine.day + 1 },
+  const entry = PRACTICE_SLOTS.find(({ day }) => day === routine.day);
+  const nextRoutine = { ...routine, day: routine.day + 1 };
+  if (!entry) {
+    return {
+      team: { ...team, roster: team.roster.map((player) => ({ ...player, fatigue: Math.max(0, (player.fatigue ?? 0) - 2) })) },
+      routine: nextRoutine,
+    };
+  }
+  if (routine.completed.some(({ slot }) => slot === entry.slot)) return { team, routine: nextRoutine };
+  const focus = resolveTraining(team, routine, manualFocus, entry.slot);
+  const change = sessionChange[focus];
+  const total = { form: 0, morale: 0, fatigue: 0 };
+  const roster = team.roster.map((player) => {
+    if (player.injury && focus !== 'Conditioning') return player;
+    const form = Math.min(99, player.form + change.form);
+    const morale = Math.min(99, player.morale + change.morale);
+    const fatigue = Math.max(0, Math.min(99, (player.fatigue ?? 0) + change.fatigue));
+    total.form += form - player.form;
+    total.morale += morale - player.morale;
+    total.fatigue += fatigue - (player.fatigue ?? 0);
+    return { ...player, form, morale, fatigue };
+  });
+  const average = (value: number) => Math.round(10 * value / (roster.length || 1)) / 10;
+  const outcome = {
+    slot: entry.slot, focus, owner: routine.training,
+    form: average(total.form), morale: average(total.morale), fatigue: average(total.fatigue),
   };
+  return { team: { ...team, roster }, routine: { ...nextRoutine, completed: [...routine.completed, outcome] } };
 }
 
 export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus) {
@@ -62,4 +144,18 @@ export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus
     prepared = advancePreparationDay(prepared.team, prepared.routine, manualFocus);
   }
   return prepared;
+}
+
+export function getPreparationEdge(completed: PracticeEffect[]): PreparationEdge {
+  return {
+    attack: completed.filter(({ focus }) => focus === 'Offense').length * 0.75,
+    defence: completed.filter(({ focus }) => focus === 'Defense').length * 0.75,
+  };
+}
+
+export function describePractice(effect: PracticeEffect) {
+  const signed = (value: number) => value > 0 ? `+${value}` : String(value);
+  const coach = effect.owner === 'staff' ? 'Training coach' : 'Manager';
+  const boost = effect.focus === 'Offense' ? ' · Small attacking edge' : effect.focus === 'Defense' ? ' · Small defensive edge' : '';
+  return `${coach} · ${FOCUS_LABELS[effect.focus]} · Squad average: form ${signed(effect.form)}, morale ${signed(effect.morale)}, fatigue ${signed(effect.fatigue)}${boost}`;
 }

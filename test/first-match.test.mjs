@@ -25,7 +25,8 @@ const { seasonFixtures } = await server.ssrLoadModule('/src/data/fixtures.ts');
 const { calculateStandings } = await server.ssrLoadModule('/src/game/calculateStandings.ts');
 const { getChampion } = await server.ssrLoadModule('/src/game/playoffs.ts');
 const { remainingFixtures, nextPlayoffStage } = await server.ssrLoadModule('/src/game/seasonProgress.ts');
-const { advancePreparationDay, defaultRoutine, MATCH_DAY, prepareForMatch, resolveLineup, resolveTraining } = await server.ssrLoadModule('/src/game/managerRoutine.ts');
+const { advancePreparationDay, beginNextWeek, defaultRoutine, getPreparationEdge, MATCH_DAY, normaliseRoutine, planPractice, prepareForMatch, resolveLineup, resolveTraining } = await server.ssrLoadModule('/src/game/managerRoutine.ts');
+const { applyPostGameCondition } = await server.ssrLoadModule('/src/game/playerCondition.ts');
 const { suggestClub, createPlaceholderCrest } = await server.ssrLoadModule('/src/game/clubIdentity.ts');
 
 test('every stock rotation totals 200 and keeps five starters', () => {
@@ -147,4 +148,58 @@ test('generated clubs have a stable short code, colours and safe placeholder cre
   const crest = createPlaceholderCrest(club.shortName, club.primaryColor, club.secondaryColor);
   assert.match(decodeURIComponent(crest), /<svg .*<path .*<text /);
   assert.ok(decodeURIComponent(crest).includes(`>${club.shortName}</text>`));
+});
+
+test('Tuesday is saved once, then changing Thursday survives reload and matches skipping', () => {
+  const tired = { ...bristol, roster: bristol.roster.map((player) => ({ ...player, fatigue: 40 })) };
+  const tuesday = planPractice(defaultRoutine, 'tuesday', 'Offense');
+  const monday = advancePreparationDay(tired, tuesday, 'Balanced');
+  const wednesday = advancePreparationDay(monday.team, monday.routine, 'Balanced');
+  const saved = JSON.parse(JSON.stringify(wednesday));
+  const reloaded = normaliseRoutine(saved.routine);
+  const report = reloaded.completed[0];
+  assert.deepEqual(report, { slot: 'tuesday', focus: 'Offense', owner: 'manager', fatigue: 2, form: 2, morale: 0 });
+  assert.deepEqual(planPractice(reloaded, 'tuesday', 'Defense'), reloaded);
+  const later = planPractice(reloaded, 'thursday', 'Conditioning');
+  const resumed = prepareForMatch(saved.team, later, 'Defense');
+  const skipped = prepareForMatch(tired, planPractice(tuesday, 'thursday', 'Conditioning'), 'Defense');
+  assert.deepEqual(resumed, skipped);
+  assert.deepEqual(resumed.routine.completed[0], report);
+  assert.equal(resumed.routine.completed[1].fatigue, -5);
+  assert.deepEqual(getPreparationEdge(resumed.routine.completed), { attack: 0.75, defence: 0 });
+  const opts = (state) => ({ homeRotation: resolveLineup(state.team, plan, state.routine),
+    homePreparation: getPreparationEdge(state.routine.completed), rng: createSeededRng(22) });
+  assert.deepEqual(simulateGame(resumed.team, london, opts(resumed)), simulateGame(skipped.team, london, opts(skipped)));
+  const next = beginNextWeek(later);
+  assert.equal(next.day, 0);
+  assert.deepEqual(next.completed, []);
+  assert.deepEqual(next.planned, later.planned);
+});
+
+test('migrating a save already at Thursday never replays Tuesday', () => {
+  const legacy = normaliseRoutine({ day: 3, training: 'manager', lineup: 'staff' });
+  const prepared = prepareForMatch(bristol, legacy, 'Defense');
+  assert.deepEqual(prepared.routine.completed.map(({ slot, focus }) => [slot, focus]), [['thursday', 'Defense']]);
+  assert.deepEqual(getPreparationEdge(prepared.routine.completed), { attack: 0, defence: 0.75 });
+});
+
+test('delegated minor injury recovers through two games with the original manual plan intact', () => {
+  const injuredId = 'bristol-1';
+  let club = { ...bristol, roster: bristol.roster.map((player) => player.id === injuredId
+    ? { ...player, fatigue: 40, injury: { severity: 'Minor', type: 'Sore knee', gamesRemaining: 2 } } : player) };
+  const delegated = { ...defaultRoutine, training: 'staff', lineup: 'staff' };
+  const planned = createDefaultRotation(club);
+  const original = structuredClone(planned);
+  for (const remaining of [1, 0]) {
+    const prepared = prepareForMatch(club, delegated, 'Offense');
+    assert.ok(prepared.routine.completed.every(({ focus, owner }) => focus === 'Conditioning' && owner === 'staff'));
+    const actual = resolveLineup(prepared.team, planned, delegated);
+    assert.equal(total(actual, 'minutes'), 200);
+    assert.equal(actual.filter(({ isStarter }) => isStarter).length, 5);
+    assert.equal(actual.find(({ playerId }) => playerId === injuredId).minutes, 0);
+    club = applyPostGameCondition(prepared.team, actual, 'Conditioning').team;
+    assert.equal(club.roster.find(({ id }) => id === injuredId).injury?.gamesRemaining ?? 0, remaining);
+  }
+  assert.deepEqual(planned, original);
+  assert.ok(resolveLineup(club, planned, delegated).find(({ playerId }) => playerId === injuredId).minutes > 0);
 });

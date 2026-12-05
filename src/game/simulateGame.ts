@@ -1,3 +1,4 @@
+import type { PracticeEffect, PreparationEdge } from './managerRoutine';
 import { defaultTactics, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
 import { resolveGameRotation, rotationAverage } from './rotation';
@@ -27,6 +28,7 @@ export type SimulatedGameResult = {
   topPerformers: PlayerBoxScore[];
   summary: string;
   playByPlay?: string[];
+  managerPreparation?: PracticeEffect[];
 };
 
 type SimulateGameOptions = {
@@ -34,6 +36,8 @@ type SimulateGameOptions = {
   awayTactics?: TacticalSettings;
   homeRotation?: RotationPlan | null;
   awayRotation?: RotationPlan | null;
+  homePreparation?: PreparationEdge;
+  awayPreparation?: PreparationEdge;
   rng?: () => number;
 };
 
@@ -45,7 +49,9 @@ export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGa
   const awayModifier = getTacticalModifier(awayTactics);
   const homeRotation = resolveGameRotation(homeTeam, options.homeRotation);
   const awayRotation = resolveGameRotation(awayTeam, options.awayRotation);
-  const winProbability = calculateWinProbability(homeTeam, awayTeam, { homeTactics, awayTactics, homeRotation, awayRotation });
+  const winProbability = calculateWinProbability(homeTeam, awayTeam, { homeTactics, awayTactics, homeRotation, awayRotation, homePreparation: options.homePreparation, awayPreparation: options.awayPreparation });
+  homeModifier.scoreBonus += (options.homePreparation?.attack ?? 0) - (options.awayPreparation?.defence ?? 0);
+  awayModifier.scoreBonus += (options.awayPreparation?.attack ?? 0) - (options.homePreparation?.defence ?? 0);
   const homeWins = rng() <= winProbability.homeWinProbability;
   const winnerTeamId = homeWins ? homeTeam.id : awayTeam.id;
   const homeStrength = calculateTeamStrength(homeTeam, homeRotation) + 3 + homeModifier.strengthBonus;

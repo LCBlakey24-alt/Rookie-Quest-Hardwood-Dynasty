@@ -27,21 +27,21 @@ const focusOptions: FocusOption[] = [
   {
     focus: 'Offense',
     summary: 'Higher scoring form, but less recovery emphasis.',
-    impact: 'Best for scoring rhythm and attacking confidence.',
+    impact: 'Improves form and gives a small attacking edge, with extra fatigue.',
     bestUsedWhen: 'You need more shot creation or your next matchup favours pace and scoring.',
     risk: 'Can leave tired players under-managed if fatigue is already high.',
   },
   {
     focus: 'Defense',
     summary: 'Better defensive readiness and rebounding discipline.',
-    impact: 'Best for structure, stops and physical control.',
+    impact: 'Gives a defensive edge, with a small boost to form and morale.',
     bestUsedWhen: 'You are conceding too much or facing stronger opposition.',
     risk: 'May not solve poor scoring or low offensive form by itself.',
   },
   {
     focus: 'Conditioning',
     summary: 'Improves consistency and recovery for late-season stretches.',
-    impact: 'Best for fatigue control and availability.',
+    impact: 'Lowers fatigue instead of adding a match preparation edge.',
     bestUsedWhen: 'Players are tired, injured, or the fixture load is building.',
     risk: 'Short-term performance boost is less direct than offense or defense.',
   },
@@ -59,7 +59,7 @@ export function TrainingScreen({ team, trainingFocus, onTrainingFocusChange }: T
         <div>
           <p className="eyebrow">Training</p>
           <h3>{team.name} weekly training plan</h3>
-          <p className="muted">Set a focus that applies a subtle simulation modifier to your team each game.</p>
+          <p className="muted">Set the weekly default for unassigned practice sessions. Pick a different focus for either session from the Club routine on the dashboard.</p>
         </div>
         <span className="chip">{trainingFocus}</span>
       </div>

@@ -1,3 +1,4 @@
+import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
 import { useEffect, useMemo, useState } from 'react';
 import type { PlayerBoxScore, SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, Team } from '../types/basketball';
@@ -132,6 +133,10 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
             <ResultNote title="Result read" body={`${winner.name} beat ${loser.name} by ${margin}. ${getResultTypeHelper(margin)}`} />
             <ResultNote title="Player spotlight" body={topPerformer ? `${topPerformer.playerName} led the game with ${topPerformer.points} points, ${topPerformer.rebounds} rebounds and ${topPerformer.assists} assists.` : 'No standout performer was recorded.'} />
             <ResultNote title="Box score" body="Full player scoring, minutes, rebounding and assist totals are stored for newly simulated games." />
+            {Array.isArray(latestResult.managerPreparation) && PRACTICE_SLOTS.map(({ slot, label }) => {
+              const session = latestResult.managerPreparation?.find((entry) => entry?.slot === slot);
+              return session && <ResultNote title={`${label} practice`} key={slot} body={describePractice(session)} />;
+            })}
           </div>
         </article>
 

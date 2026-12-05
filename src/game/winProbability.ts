@@ -1,3 +1,4 @@
+import type { PreparationEdge } from './managerRoutine';
 import { defaultTactics, type TacticalSettings } from './tactics';
 import { resolveGameRotation, rotationAverage } from './rotation';
 import type { RotationPlan, Team } from '../types/basketball';
@@ -13,6 +14,8 @@ type WinProbabilityOptions = {
   awayTactics?: TacticalSettings;
   homeRotation?: RotationPlan | null;
   awayRotation?: RotationPlan | null;
+  homePreparation?: PreparationEdge;
+  awayPreparation?: PreparationEdge;
 };
 
 const MIN_WIN_CHANCE = 0.05;
@@ -29,7 +32,8 @@ export function calculateWinProbability(
   const awayRotation = resolveGameRotation(awayTeam, options.awayRotation);
   const homeStrength = calculateBaseStrength(homeTeam, homeRotation) + 3 + calculateTacticalFit(homeTeam, homeTactics, awayTactics);
   const awayStrength = calculateBaseStrength(awayTeam, awayRotation) + calculateTacticalFit(awayTeam, awayTactics, homeTactics);
-  const strengthDifference = homeStrength - awayStrength;
+  const prepStrength = (edge?: PreparationEdge) => (edge?.attack ?? 0) + (edge?.defence ?? 0);
+  const strengthDifference = homeStrength + prepStrength(options.homePreparation) - awayStrength - prepStrength(options.awayPreparation);
   const rawHomeProbability = 1 / (1 + Math.exp(-strengthDifference / 10));
   const homeWinProbability = clamp(rawHomeProbability, MIN_WIN_CHANCE, MAX_WIN_CHANCE);
   const awayWinProbability = 1 - homeWinProbability;

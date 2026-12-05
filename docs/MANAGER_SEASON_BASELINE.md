@@ -13,3 +13,10 @@ The aim is to prove the club-management loop before graphics or animation work. 
 1. Let the manager assign specific sessions on the preparation calendar and record their effect in the match report.
 2. Turn staff roles into actual hires with quality, pay and named responsibilities, starting with training and lineups; add scouting and squad administration once those work.
 3. Add staged match decisions and a visible text match timeline; then build offseason and next-season continuity. Graphics and animations come after the basic decisions and outcomes are reliable.
+
+## Coaching week follow-up
+
+- In Club routine, choose Tuesday and Thursday practice independently. An unassigned manager slot uses the Training screen's weekly default. The two choices repeat next week unless changed.
+- Attack and Defence each trade some extra fatigue for a focused match advantage; Balanced trades less fatigue for a small form and morale boost; Recovery lowers fatigue. Injured players skip active drills. Once a session runs, its actual outcome stays in the match report even if the remaining plan changes.
+- When Training is delegated, the coach chooses each session based on the current squad. A delegated assistant rests injured players when at least five healthy players can cover regulation minutes. With fewer than five fit players, the emergency lineup can still use injured players. Neither job rewrites the manually saved plan.
+- Match shortcuts use the same saved calendar as day-by-day play. No second practice is applied at tip-off. Older saves keep their current day and run only the still-pending sessions.
