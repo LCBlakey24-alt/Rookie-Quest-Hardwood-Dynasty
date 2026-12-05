@@ -6,16 +6,17 @@ import type { Player, Team } from '../types/basketball';
 type FreeAgentsScreenProps = {
   signedFreeAgentIds: string[];
   team: Team;
+  nextSeason?: number;
   onSignFreeAgent: (player: Player) => void;
 };
 
-export function FreeAgentsScreen({ signedFreeAgentIds, team, onSignFreeAgent }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ signedFreeAgentIds, team, nextSeason, onSignFreeAgent }: FreeAgentsScreenProps) {
   const availableFreeAgents = freeAgents
     .filter((player) => !signedFreeAgentIds.includes(player.id))
-    .sort((a, b) => getMarketScore(b, team) - getMarketScore(a, team));
+    .sort((a, b) => getMarketScore(b, team, Boolean(nextSeason)) - getMarketScore(a, team, Boolean(nextSeason)));
   const bestOverall = [...availableFreeAgents].sort((a, b) => b.overall - a.overall)[0];
   const bestProspect = [...availableFreeAgents].sort((a, b) => b.potential - a.potential)[0];
-  const approvedCount = availableFreeAgents.filter((player) => canSignFreeAgent(player, team).approved).length;
+  const approvedCount = availableFreeAgents.filter((player) => canSignFreeAgent(player, team, Boolean(nextSeason)).approved).length;
   const interestedCount = availableFreeAgents.filter((player) => getFreeAgentInterest(player, team) !== 'Unlikely').length;
   const openRosterSpots = Math.max(0, 14 - team.roster.length);
 
@@ -25,7 +26,7 @@ export function FreeAgentsScreen({ signedFreeAgentIds, team, onSignFreeAgent }: 
         <div>
           <p className="eyebrow">Free Agents</p>
           <h3>Available players</h3>
-          <p className="muted">Scout unsigned players, compare fit and add depth to your squad.</p>
+          <p className="muted">{nextSeason ? `Deals start in Season ${nextSeason}. Approval uses your projected roster and wages.` : 'Scout unsigned players, compare fit and add depth to your squad.'}</p>
         </div>
         <span className="chip">{availableFreeAgents.length} available · {approvedCount} approved</span>
       </div>
@@ -55,7 +56,7 @@ export function FreeAgentsScreen({ signedFreeAgentIds, team, onSignFreeAgent }: 
 
         <div className="box-score-list full-box-score-list">
           {availableFreeAgents.map((player) => (
-            <FreeAgentRow key={player.id} player={player} team={team} onSignFreeAgent={onSignFreeAgent} />
+            <FreeAgentRow key={player.id} player={player} team={team} offseason={Boolean(nextSeason)} onSignFreeAgent={onSignFreeAgent} />
           ))}
           {availableFreeAgents.length === 0 && (
             <div className="box-score-row">
@@ -71,9 +72,9 @@ export function FreeAgentsScreen({ signedFreeAgentIds, team, onSignFreeAgent }: 
   );
 }
 
-function FreeAgentRow({ player, team, onSignFreeAgent }: { player: Player; team: Team; onSignFreeAgent: (player: Player) => void }) {
+function FreeAgentRow({ player, team, offseason, onSignFreeAgent }: { player: Player; team: Team; offseason: boolean; onSignFreeAgent: (player: Player) => void }) {
   const contract = createFreeAgentContract(player, team);
-  const approval = canSignFreeAgent(player, team);
+  const approval = canSignFreeAgent(player, team, offseason);
   const interest = getFreeAgentInterest(player, team);
   const fit = getFreeAgentFitLabel(player, team);
 
@@ -114,8 +115,8 @@ function StatBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-function getMarketScore(player: Player, team: Team) {
-  const approval = canSignFreeAgent(player, team);
+function getMarketScore(player: Player, team: Team, offseason: boolean) {
+  const approval = canSignFreeAgent(player, team, offseason);
   const interest = getFreeAgentInterest(player, team);
   const fit = getFreeAgentFitLabel(player, team);
   const approvalScore = approval.approved ? 100 : -100;

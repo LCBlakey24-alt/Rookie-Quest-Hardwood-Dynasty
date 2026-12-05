@@ -50,6 +50,7 @@ export type Player = {
   injury?: PlayerInjury | null;
   developmentProgress?: number;
   contract?: PlayerContract;
+  nextSeasonContract?: PlayerContract;
 };
 
 export type Team = {

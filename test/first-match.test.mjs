@@ -36,6 +36,11 @@ const { createEmptyCareerHistory } = await server.ssrLoadModule('/src/types/care
 const { aggregateSeasonPlayers } = await server.ssrLoadModule('/src/game/seasonPlayerStats.ts');
 const { newShotLine } = await server.ssrLoadModule('/src/game/playerSkills.ts');
 
+const { projectOffseasonRoster, signOffseasonFreeAgent } = await server.ssrLoadModule('/src/game/contractOffseason.ts');
+const { getPlayerContract, renewPlayerContract } = await server.ssrLoadModule('/src/game/contracts.ts');
+const { canSignFreeAgent } = await server.ssrLoadModule('/src/game/freeAgents.ts');
+const { freeAgents } = await server.ssrLoadModule('/src/data/freeAgents.ts');
+
 test('every stock rotation totals 200 and keeps five starters', () => {
   for (const team of teams) {
     const rotation = createDefaultRotation(team);
@@ -304,7 +309,8 @@ test('offseason only advances once after a completed bracket and preserves the c
   const next = startNextSeason(input);
   assert.equal(next.season, 2);
   assert.equal(next.team.name, team.name);
-  assert.deepEqual(next.team.roster, team.roster.map((p) => ({ ...p, fatigue: 0 })));
+  assert.deepEqual(next.team.roster.map(({ contract, ...p }) => p), team.roster.map(({ contract, ...p }) => ({ ...p, fatigue: 0 })));
+  assert.ok(next.team.roster.every((p) => p.contract.yearsRemaining === 1 && p.contract.annualWage === 50000));
   assert.deepEqual(next.routine, { ...routine, day: 0, completed: [] });
   assert.equal(next.history.champions[0].championTeamId, playoffResults.at(-1).winnerTeamId);
   assert.equal(next.history.resultArchive[0].regularSeasonResults.length, 132);
@@ -315,7 +321,12 @@ test('offseason only advances once after a completed bracket and preserves the c
   assert.equal(next.history.managerRecord.regularSeasonWins + next.history.managerRecord.regularSeasonLosses, 22);
   assert.equal(next.history.managerRecord.seasonsCompleted, 1);
   assert.equal(startNextSeason({ ...input, history: next.history }), null);
-  const third = startNextSeason({ ...input, season: 2, history: next.history });
+  assert.equal(startNextSeason({ ...input, season: 2, team: next.team, history: next.history }), null);
+  const renewed = next.team.roster.slice(0, 8).reduce((club, p) => renewPlayerContract(club, p.id), next.team);
+  const third = startNextSeason({ ...input, team: renewed, season: 2, history: next.history });
+  assert.equal(third.team.roster.length, 8);
+  assert.equal(third.departedPlayerNames.length, 2);
+  assert.equal(third.team.roster[0].contract.yearsRemaining, 2);
   assert.deepEqual(third.history.champions.map((row) => row.seasonNumber), [1, 2]);
   assert.equal(third.history.managerRecord.seasonsCompleted, 2);
   assert.equal(third.history.managerRecord.regularSeasonWins + third.history.managerRecord.regularSeasonLosses, 44);
@@ -424,4 +435,50 @@ test('season player record sums weighted denominators and distinguishes legacy s
   assert.deepEqual(row.shooting.zones.corner, [2, 10]);
   assert.deepEqual([row.games, row.trackedGames, row.minutes, row.assists, row.shooting.turnovers, row.shooting.used], [3, 2, 75, 3, 2, 10]);
   assert.equal(aggregateSeasonPlayers([home(player)], teamId)[0].shooting, undefined);
+});
+
+
+test('implicit contracts count down, expired players leave, and next-season deals are not decremented', () => {
+  const veteran = bristol.roster.find((p) => p.name === 'Ruben Scott');
+  const original = projectOffseasonRoster(bristol);
+  assert.ok(original.departing.some((p) => p.id === veteran.id));
+  assert.equal(original.team.roster.find((p) => p.id === 'bristol-2').contract.yearsRemaining, 1);
+  const renewed = renewPlayerContract(bristol, veteran.id);
+  assert.equal(renewPlayerContract(renewed, veteran.id), renewed);
+  assert.equal(getPlayerContract(renewed.roster.find((p) => p.id === veteran.id), renewed).yearsRemaining, 1);
+  const extended = projectOffseasonRoster(renewed).team.roster.find((p) => p.id === veteran.id);
+  assert.equal(extended.contract.yearsRemaining, 1);
+  assert.equal(extended.nextSeasonContract, undefined);
+  assert.equal(renewPlayerContract(bristol, 'bristol-2'), bristol);
+});
+
+test('offseason market evaluates the smaller next-season roster and starts a full new term', () => {
+  const deal = (yearsRemaining) => ({ annualWage: 42000, yearsRemaining, status: 'Secure' });
+  const rebuilding = { ...bristol, roster: bristol.roster.map((p, i) => ({ ...p, contract: deal(i < 7 ? 2 : 1) })) };
+  const plan = projectOffseasonRoster(rebuilding);
+  assert.equal(plan.shortage, 1);
+  assert.equal(plan.departing.length, 3);
+  const agent = freeAgents.find((candidate) => signOffseasonFreeAgent(rebuilding, candidate) !== rebuilding);
+  assert.ok(agent);
+  const signed = signOffseasonFreeAgent(rebuilding, agent);
+  const queued = signed.roster.find((p) => p.id === agent.id);
+  assert.equal(queued.contract.annualWage, 0);
+  assert.ok(queued.nextSeasonContract.yearsRemaining > 0);
+  assert.equal(signOffseasonFreeAgent(signed, agent), signed);
+  const ready = projectOffseasonRoster(signed);
+  assert.equal(ready.shortage, 0);
+  assert.deepEqual(ready.team.roster.find((p) => p.id === agent.id).contract, queued.nextSeasonContract);
+});
+
+
+test('emergency cover can fill the offseason minimum without opening the normal wage cap', () => {
+  const projected = { ...bristol, roster: bristol.roster.slice(0, 7).map((p) => ({
+    ...p, contract: { annualWage: 160000, yearsRemaining: 1, status: 'Secure' },
+  })) };
+  const prospect = freeAgents.find((p) => p.id === 'fa-6');
+  const expensive = freeAgents.find((p) => p.id === 'fa-1');
+  assert.equal(canSignFreeAgent(prospect, projected).approved, false);
+  assert.equal(canSignFreeAgent(prospect, projected, true).approved, true);
+  assert.equal(canSignFreeAgent(expensive, projected, true).approved, false);
+  assert.equal(canSignFreeAgent(prospect, { ...projected, roster: [...projected.roster, bristol.roster[8]] }, true).approved, false);
 });

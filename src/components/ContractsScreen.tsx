@@ -143,19 +143,20 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children 
   const renewedContract = createRenewedContract(player, team);
   const releaseApproval = canReleasePlayer(team, player.id);
   const risk = getContractRiskLabel(player, team);
-  const canRenew = contract.yearsRemaining <= 1;
+  const canRenew = !player.nextSeasonContract && contract.yearsRemaining <= 1;
 
   return (
     <div className="box-score-row">
       <div>
         <strong>{player.name}</strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
-        {canRenew && <span>Renewal offer: {formatMoney(renewedContract.annualWage)} / {renewedContract.yearsRemaining} year{renewedContract.yearsRemaining === 1 ? '' : 's'}</span>}
+        {player.nextSeasonContract && <span>Agreed for next season: {formatMoney(player.nextSeasonContract.annualWage)} / {player.nextSeasonContract.yearsRemaining} {player.nextSeasonContract.yearsRemaining === 1 ? 'year' : 'years'}</span>}
+        {canRenew && <span>Renewal offer for next season: {formatMoney(renewedContract.annualWage)} / {renewedContract.yearsRemaining} year{renewedContract.yearsRemaining === 1 ? '' : 's'}</span>}
         {children}
         <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {releaseApproval.reason}</span>
       </div>
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
-      <StatBlock label="YRS" value={contract.yearsRemaining.toString()} />
+      <StatBlock label="YRS" value={contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
       <StatBlock label="RISK" value={risk} />
       {canRenew && (
         <button className="option-button active" onClick={() => onRenewContract(player.id)}>

@@ -1,4 +1,5 @@
 import type { Standing, Team } from '../types/basketball';
+import { projectOffseasonRoster } from './contractOffseason';
 import { archiveCompletedSeason } from './careerRollover';
 import type { CareerHistory } from '../types/careerSave';
 import { beginNextWeek, type ManagerRoutine } from './managerRoutine';
@@ -24,6 +25,8 @@ export function startNextSeason(input: SeasonFinish) {
   const final = createFinalMatchup(standings, playoffResults);
   const clubStanding = standings.find((row) => row.teamId === team.id);
   if (!champion || !final || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
+  const projection = projectOffseasonRoster(team);
+  if (projection.shortage > 0) return null;
   const runnerUp = final.homeSeed.standing.teamId === champion.standing.teamId ? final.awaySeed : final.homeSeed;
   return {
     season: season + 1,
@@ -39,8 +42,8 @@ export function startNextSeason(input: SeasonFinish) {
       playoffResults,
       selectedTeamId: team.id,
     }),
-    // Offseason rest rolls off accumulated fatigue; contracts and outstanding injuries do not change yet.
-    team: { ...team, roster: team.roster.map((player) => ({ ...player, fatigue: 0 })) },
+    team: projection.team,
+    departedPlayerNames: projection.departing.map((player) => player.name),
     routine: beginNextWeek(routine),
   };
 }

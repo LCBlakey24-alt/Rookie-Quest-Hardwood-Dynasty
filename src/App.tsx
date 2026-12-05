@@ -23,7 +23,8 @@ import { teams } from './data/teams';
 import { calculateStandings } from './game/calculateStandings';
 import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
-import { releasePlayer, renewPlayerContract } from './game/contracts';
+import { formatMoney, MIN_ROSTER_SIZE, releasePlayer, renewPlayerContract } from './game/contracts';
+import { projectOffseasonRoster, signOffseasonFreeAgent } from './game/contractOffseason';
 import { signFreeAgent } from './game/freeAgents';
 import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
@@ -159,6 +160,7 @@ export function App() {
   const currentRound = outstanding[0]?.round ?? totalRounds;
   const currentRoundFixtures = getFixturesForRound(currentRound);
   const champion = outstanding.length === 0 ? getChampion(standings, playoffResults) : null;
+  const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   useEffect(() => {
     const save = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
@@ -363,7 +365,7 @@ export function App() {
   }
 
   function handleSignFreeAgent(player: Player) {
-    setSelectedTeamState((currentTeam) => signFreeAgent(currentTeam, player));
+    setSelectedTeamState((currentTeam) => champion ? signOffseasonFreeAgent(currentTeam, player) : signFreeAgent(currentTeam, player));
   }
 
   function handleChangePlayerPosition(playerId: string, position: Player['position']) {
@@ -596,11 +598,13 @@ export function App() {
       matchInProgress: Boolean(pendingMatch),
     });
     if (!next) return;
-    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?`)) return;
+    const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
+    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
       setCareerHistory(next.history);
       setSelectedTeamState(next.team);
+      setRotationPlan(normaliseRotation(next.team, rotation));
       setRoutine(next.routine);
       setResults([]);
       setPlayoffResults([]);
@@ -890,7 +894,10 @@ export function App() {
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract}
         />}
-        {activeView === 'Free Agents' && <FreeAgentsScreen signedFreeAgentIds={signedFreeAgentIds} team={selectedTeam} onSignFreeAgent={handleSignFreeAgent} />}
+        {activeView === 'Free Agents' && <FreeAgentsScreen
+          signedFreeAgentIds={signedFreeAgentIds} team={offseasonRoster?.team ?? selectedTeam}
+          nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
+        />}
         {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}
         {activeView === 'Tactics' && (
           <>
@@ -952,12 +959,16 @@ export function App() {
         {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} onTrainingFocusChange={setTrainingFocus} />}
         {activeView === 'Summary' && (
           <>
-            {champion && <article className="panel" aria-label="Offseason">
+            {offseasonRoster && <article className="panel" aria-label="Offseason">
               <p className="eyebrow">Season {currentSeason} complete</p>
               <h3>Offseason</h3>
-              <p>The squad rests and keeps its progress. Your club, rotation, tactics and staff instructions carry over. Season {currentSeason}’s standings and scores go into Past seasons.</p>
+              <p>Expiring deals end when you start the next season. Extensions and offseason signings begin then at their full term.</p>
+              <p><strong>Next season:</strong> {offseasonRoster.team.roster.length} contracted players · {formatMoney(offseasonRoster.projectedWages)} annual wages.</p>
+              {offseasonRoster.departing.length > 0 && <p><strong>Leaving without a renewal:</strong> {offseasonRoster.departing.map((player) => player.name).join(', ')}.</p>}
+              {offseasonRoster.shortage > 0 && <p role="status">Renew or sign {offseasonRoster.shortage} more {offseasonRoster.shortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
               <button className="secondary-action" onClick={() => setActiveView('Contracts')}>Review Contracts</button>
-              <button className="primary-action" disabled={isSimulating} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
+              <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Find Free Agents</button>
+              <button className="primary-action" disabled={isSimulating || offseasonRoster.shortage > 0} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
             </article>}
             <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />
             <SeasonSummaryScreen

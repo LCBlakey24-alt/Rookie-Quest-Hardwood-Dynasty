@@ -1,5 +1,7 @@
 import type { Player, PlayerContract, Team } from '../types/basketball';
 
+export const MIN_ROSTER_SIZE = 8;
+
 export function getPlayerContract(player: Player, team: Team): PlayerContract {
   if (player.contract) return player.contract;
 
@@ -17,12 +19,13 @@ export function getTeamAnnualWages(team: Team) {
 }
 
 export function getExpiringPlayers(team: Team) {
-  return team.roster.filter((player) => getPlayerContract(player, team).yearsRemaining <= 1);
+  return team.roster.filter((player) => !player.nextSeasonContract && getPlayerContract(player, team).yearsRemaining <= 1);
 }
 
 export function getContractRiskLabel(player: Player, team: Team) {
   const contract = getPlayerContract(player, team);
 
+  if (player.nextSeasonContract) return 'Agreed';
   if (contract.yearsRemaining <= 1 && player.overall >= 76) return 'High risk';
   if (contract.yearsRemaining <= 1) return 'Expiring';
   if (contract.annualWage > player.overall * 1900) return 'Expensive';
@@ -50,18 +53,19 @@ export function createRenewedContract(player: Player, team: Team): PlayerContrac
 }
 
 export function renewPlayerContract(team: Team, playerId: string): Team {
+  const player = team.roster.find((row) => row.id === playerId);
+  if (!player || player.nextSeasonContract || getPlayerContract(player, team).yearsRemaining > 1) return team;
+  const nextSeasonContract = createRenewedContract(player, team);
   return {
     ...team,
-    roster: team.roster.map((player) => (
-      player.id === playerId
-        ? { ...player, contract: createRenewedContract(player, team), morale: Math.min(99, player.morale + 2) }
-        : player
-    )),
+    roster: team.roster.map((row) => row.id === playerId
+      ? { ...row, nextSeasonContract, morale: Math.min(99, row.morale + 2) }
+      : row),
   };
 }
 
 export function releasePlayer(team: Team, playerId: string): Team {
-  if (team.roster.length <= 8) return team;
+  if (!canReleasePlayer(team, playerId).approved) return team;
 
   return {
     ...team,
@@ -72,7 +76,8 @@ export function releasePlayer(team: Team, playerId: string): Team {
 export function canReleasePlayer(team: Team, playerId: string) {
   const player = team.roster.find((candidate) => candidate.id === playerId);
   if (!player) return { approved: false, reason: 'Player not found' };
-  if (team.roster.length <= 8) return { approved: false, reason: 'Minimum roster size reached' };
+  if (player.nextSeasonContract) return { approved: false, reason: 'Next-season deal agreed' };
+  if (team.roster.length <= MIN_ROSTER_SIZE) return { approved: false, reason: 'Minimum roster size reached' };
   if (player.role === 'Starter' && player.overall >= 76) return { approved: false, reason: 'Board blocks releasing key starter' };
   return { approved: true, reason: 'Release approved' };
 }
