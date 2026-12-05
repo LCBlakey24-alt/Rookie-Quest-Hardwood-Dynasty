@@ -2,7 +2,7 @@ import type { SeasonPlayerRow } from '../game/seasonPlayerStats';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { TacticalSettings } from '../game/tactics';
-import type { PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Standing, Team } from './basketball';
+import type { Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Standing, Team } from './basketball';
 
 export type CareerPhase = 'Preseason' | 'Regular Season' | 'Playoffs' | 'Offseason';
 
@@ -42,7 +42,14 @@ export type ManagerCareerRecord = {
   bestRegularSeasonFinish?: number;
 };
 
+export type FreeAgentEntry = {
+  player: Player;
+  departure?: { club: string; kind: 'Released' | 'Expired'; annualWage: number };
+};
+
 export type CareerHistory = {
+  freeAgentMarket?: FreeAgentEntry[];
+  replacementWageLimit?: number;
   champions: SeasonChampionRecord[];
   standingsArchive: SeasonStandingArchive[];
   resultArchive: SeasonResultArchive[];

@@ -482,3 +482,112 @@ test('emergency cover can fill the offseason minimum without opening the normal 
   assert.equal(canSignFreeAgent(expensive, projected, true).approved, false);
   assert.equal(canSignFreeAgent(prospect, { ...projected, roster: [...projected.roster, bristol.roster[8]] }, true).approved, false);
 });
+
+const { availableMarket, releaseToMarket, signFromMarket, rollMarketForward, replacementWageLimit } =
+  await server.ssrLoadModule('/src/game/freeAgentMarket.ts');
+const { createFreeAgentContract } = await server.ssrLoadModule('/src/game/freeAgents.ts');
+const { getTeamAnnualWages, lockRosterContracts } = await server.ssrLoadModule('/src/game/contracts.ts');
+
+test('stock Bristol can let Ruben expire, then bring him back without losing his completed season', () => {
+  const veteran = bristol.roster.find((p) => p.name === 'Ruben Scott');
+  const rng = createSeededRng(22);
+  const play = ({ homeTeamId, awayTeamId }) => simulateGame(get(homeTeamId), get(awayTeamId), { rng });
+  const regularResults = seasonFixtures.map(play);
+  const standings = calculateStandings(teams, regularResults);
+  const playoffResults = [];
+  for (let i = 0; i < 3; i++) playoffResults.push(...nextPlayoffStage(standings, playoffResults).map(play));
+  const history = createEmptyCareerHistory();
+  assert.ok(!availableMarket(history, bristol).some(({ player }) => player.id === veteran.id));
+  const next = startNextSeason({ season: 1, history, team: bristol, routine: defaultRoutine, standings, regularResults, playoffResults,
+    remainingRegularGames: 0, matchInProgress: false });
+  const entry = availableMarket(next.history, next.team).find(({ player }) => player.id === veteran.id);
+  assert.equal(entry.departure.kind, 'Expired');
+  assert.equal(entry.departure.club, bristol.name);
+  assert.equal(entry.player.contract, undefined);
+  assert.equal(entry.player.id, veteran.id);
+  assert.equal(next.team.roster.length, 9);
+  assert.equal(signFromMarket(next.team, next.history, 'fa-1', false), null);
+  const signed = signFromMarket(next.team, next.history, veteran.id, false);
+  const returned = signed.team.roster.find((p) => p.id === veteran.id);
+  assert.equal(returned.contract.yearsRemaining, 1);
+  assert.equal(getTeamAnnualWages(signed.team), getTeamAnnualWages(bristol));
+  assert.equal(returned.morale, veteran.morale);
+  assert.ok(!availableMarket(signed.history, signed.team).some(({ player }) => player.id === veteran.id));
+  assert.equal(signFromMarket(signed.team, signed.history, veteran.id, false), null);
+  assert.equal(signed.history.resultArchive, next.history.resultArchive);
+  assert.ok(next.history.resultArchive[0].managedClubPlayers.league.some((row) => row.playerId === veteran.id && row.minutes > 0));
+});
+
+test('release preserves a developed former seed instead of resurrecting the original and allows only one copy', () => {
+  const seed = freeAgents.find((candidate) => candidate.id === 'fa-6');
+  const developed = { ...seed, overall: 69, developmentProgress: 56, skills: { handle: 82 },
+    contract: { annualWage: 65000, yearsRemaining: 1, status: 'Expiring' } };
+  const team = { ...bristol, roster: [...bristol.roster, developed] };
+  const legacy = createEmptyCareerHistory();
+  assert.ok(!availableMarket(legacy, team).some(({ player }) => player.id === developed.id));
+  const history = { ...legacy, replacementWageLimit: getTeamAnnualWages(team) };
+  const released = releaseToMarket(team, history, developed.id);
+  assert.ok(released);
+  assert.equal(releaseToMarket(released.team, released.history, developed.id), null);
+  assert.equal(releaseToMarket(team, history, 'bristol-1'), null);
+  const entries = availableMarket(released.history, released.team).filter(({ player }) => player.id === developed.id);
+  assert.equal(entries.length, 1);
+  assert.deepEqual(entries[0].departure, { kind: 'Released', club: team.name, annualWage: 65000 });
+  assert.equal(entries[0].player.nextSeasonContract, undefined);
+  assert.deepEqual(entries[0].player.skills, { handle: 82 });
+  assert.equal(entries[0].player.overall, 69);
+  assert.equal(entries[0].player.developmentProgress, 56);
+  const reopened = JSON.parse(JSON.stringify(released.history));
+  const returned = signFromMarket(released.team, reopened, developed.id, false);
+  assert.equal(returned.team.roster.find((p) => p.id === developed.id).overall, 69);
+  assert.equal(returned.team.roster.find((p) => p.id === developed.id).contract.annualWage, 65000);
+  assert.equal(availableMarket(returned.history, returned.team).filter(({ player }) => player.id === developed.id).length, 0);
+});
+
+test('replacement allowance cannot ratchet up after a high-wage renewal or fund a zero-wage deal', () => {
+  const baseline = replacementWageLimit(createEmptyCareerHistory(), bristol);
+  const history = { ...createEmptyCareerHistory(), replacementWageLimit: baseline };
+  const highWageTeam = { ...bristol, roster: bristol.roster.map((p) => ({
+    ...p, contract: { annualWage: 200000, yearsRemaining: 2, status: 'Secure' },
+  })) };
+  const next = rollMarketForward(history, bristol, highWageTeam, []);
+  assert.equal(next.replacementWageLimit, baseline);
+  assert.equal(signFromMarket(highWageTeam, next, 'fa-6', false), null);
+  const zero = { ...freeAgents[0], contract: { annualWage: 0, yearsRemaining: 0, status: 'Expiring' } };
+  assert.ok(createFreeAgentContract(zero, bristol, 0).annualWage > 0);
+});
+
+test('an off-season market signing removes the listing, survives save import and starts on opening day', () => {
+  const prospect = freeAgents.find((p) => p.id === 'fa-6');
+  const team = { ...bristol, roster: bristol.roster.map((p, i) => ({
+    ...p, contract: { annualWage: 140000, yearsRemaining: i < 7 ? 2 : 1, status: 'Secure' },
+  })) };
+  const history = createEmptyCareerHistory();
+  const signed = signFromMarket(team, history, prospect.id, true);
+  assert.ok(signed);
+  assert.ok(!availableMarket(signed.history, signed.team).some(({ player }) => player.id === prospect.id));
+  const keyValues = new Map();
+  globalThis.window = { localStorage: { setItem: (k, v) => keyValues.set(k, v), getItem: (k) => keyValues.get(k) } };
+  try {
+    const imported = importLocalSeasonSave(JSON.stringify({
+      version: 11, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: signed.team, careerHistory: signed.history,
+    }));
+    assert.equal(imported.selectedTeamState.roster.find((p) => p.id === prospect.id).contract.annualWage, 0);
+    assert.deepEqual(imported.careerHistory.freeAgentMarket, signed.history.freeAgentMarket);
+    const projected = projectOffseasonRoster(imported.selectedTeamState);
+    assert.equal(projected.shortage, 0);
+    assert.ok(projected.team.roster.find((p) => p.id === prospect.id).contract.annualWage > 0);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('player development cannot increase wages on a signed contract', () => {
+  const opening = lockRosterContracts(bristol);
+  const developed = { ...opening, roster: opening.roster.map((p) => ({ ...p, overall: p.overall + 3 })) };
+  assert.equal(getTeamAnnualWages(developed), getTeamAnnualWages(bristol));
+  const afterExpiry = projectOffseasonRoster(developed).team;
+  const expired = opening.roster.find((p) => p.name === 'Ruben Scott');
+  assert.equal(getTeamAnnualWages(afterExpiry) + expired.contract.annualWage, getTeamAnnualWages(opening));
+  assert.equal(lockRosterContracts(opening), opening);
+});

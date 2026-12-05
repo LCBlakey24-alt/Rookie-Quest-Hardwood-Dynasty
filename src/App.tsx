@@ -23,9 +23,9 @@ import { teams } from './data/teams';
 import { calculateStandings } from './game/calculateStandings';
 import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
-import { formatMoney, MIN_ROSTER_SIZE, releasePlayer, renewPlayerContract } from './game/contracts';
-import { projectOffseasonRoster, signOffseasonFreeAgent } from './game/contractOffseason';
-import { signFreeAgent } from './game/freeAgents';
+import { formatMoney, getTeamAnnualWages, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
+import { projectOffseasonRoster } from './game/contractOffseason';
+import { availableMarket, establishMarketBaseline, releaseToMarket, replacementWageLimit, signFromMarket } from './game/freeAgentMarket';
 import { clearLocalSeasonSave, exportLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
@@ -79,16 +79,16 @@ const DEFAULT_TEAM_ID = 'bristol-breakers';
 const totalRounds = Math.max(...seasonFixtures.map((fixture) => fixture.round));
 const initialSave = typeof window === 'undefined' ? null : loadLocalSeasonSave();
 const initialTeamId = initialSave?.selectedTeamId ?? DEFAULT_TEAM_ID;
-const initialSelectedTeam = initialSave?.selectedTeamState?.id === initialTeamId
+const initialSelectedTeam = lockRosterContracts(initialSave?.selectedTeamState?.id === initialTeamId
   ? initialSave.selectedTeamState
-  : getTeam(initialTeamId);
+  : getTeam(initialTeamId));
 const initialRotation = normaliseRotation(initialSelectedTeam, initialSave?.rotationPlan ?? createDefaultRotation(initialSelectedTeam));
 
 export function App() {
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
   const [results, setResults] = useState<SimulatedGameResult[]>(initialSave?.results ?? []);
   const [currentSeason, setCurrentSeason] = useState(initialSave?.currentSeason ?? 1);
-  const [careerHistory, setCareerHistory] = useState(() => initialSave?.careerHistory ?? createEmptyCareerHistory());
+  const [careerHistory, setCareerHistory] = useState(() => establishMarketBaseline(initialSave?.careerHistory ?? createEmptyCareerHistory(), initialSelectedTeam));
   const [playoffResults, setPlayoffResults] = useState<SimulatedGameResult[]>(initialSave?.playoffResults ?? []);
   const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
   const [selectedTeamState, setSelectedTeamState] = useState<Team>(initialSelectedTeam);
@@ -128,7 +128,6 @@ export function App() {
   const selectedTeam = selectedTeamState.id === selectedTeamId ? selectedTeamState : getTeam(selectedTeamId);
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
   const effectiveTeams = mergeTeamState(teams, selectedTeam);
-  const signedFreeAgentIds = selectedTeam.roster.filter((player) => player.id.startsWith('fa-')).map((player) => player.id);
   const topPlayers = [...selectedTeam.roster]
     .sort((a, b) => b.overall - a.overall)
     .slice(0, 3);
@@ -237,7 +236,7 @@ export function App() {
   }, [results, playoffResults, simNotice]);
 
   function resetManagedState(teamId = selectedTeamId) {
-    const freshTeam = getTeam(teamId);
+    const freshTeam = lockRosterContracts(getTeam(teamId));
     setSelectedTeamState(freshTeam);
     setRotationPlan(createDefaultRotation(freshTeam));
     setLatestConditionReport([]);
@@ -310,12 +309,12 @@ export function App() {
       }
       const nextSeed = result.rngSeed > 0 ? result.rngSeed : generateSeed();
       setCurrentSeason(result.currentSeason);
-      setCareerHistory(result.careerHistory);
       setPendingMatch(result.pendingMatch);
       setResults(result.results);
       setPlayoffResults(result.playoffResults);
       setSelectedTeamId(result.selectedTeamId);
-      const importedTeam = result.selectedTeamState?.id === result.selectedTeamId ? result.selectedTeamState : getTeam(result.selectedTeamId);
+      const importedTeam = lockRosterContracts(result.selectedTeamState?.id === result.selectedTeamId ? result.selectedTeamState : getTeam(result.selectedTeamId));
+      setCareerHistory(establishMarketBaseline(result.careerHistory, importedTeam));
       setSelectedTeamState(importedTeam);
       setRotationPlan(normaliseRotation(importedTeam, result.rotationPlan ?? createDefaultRotation(importedTeam)));
       setLatestConditionReport(result.latestConditionReport);
@@ -335,7 +334,7 @@ export function App() {
 
   function handleSelectTeam(teamId: string) {
     if ((results.length || playoffResults.length || pendingMatch || currentSeason > 1) && !window.confirm('Change clubs and start a new season? This replaces the current save.')) return;
-    const freshTeam = getTeam(teamId);
+    const freshTeam = lockRosterContracts(getTeam(teamId));
     setSelectedTeamId(teamId);
     setSelectedTeamState(freshTeam);
     setRotationPlan(createDefaultRotation(freshTeam));
@@ -357,15 +356,23 @@ export function App() {
   }
 
   function handleRenewContract(playerId: string) {
-    setSelectedTeamState((currentTeam) => renewPlayerContract(currentTeam, playerId));
+    if (!pendingMatch) setSelectedTeamState((currentTeam) => renewPlayerContract(currentTeam, playerId));
   }
 
   function handleReleasePlayer(playerId: string) {
-    setSelectedTeamState((currentTeam) => releasePlayer(currentTeam, playerId));
+    if (pendingMatch) return;
+    const transfer = releaseToMarket(selectedTeam, careerHistory, playerId);
+    if (!transfer) return;
+    setSelectedTeamState(transfer.team);
+    setCareerHistory(transfer.history);
   }
 
-  function handleSignFreeAgent(player: Player) {
-    setSelectedTeamState((currentTeam) => champion ? signOffseasonFreeAgent(currentTeam, player) : signFreeAgent(currentTeam, player));
+  function handleSignFreeAgent(playerId: string) {
+    if (pendingMatch) return;
+    const transfer = signFromMarket(selectedTeam, careerHistory, playerId, Boolean(champion));
+    if (!transfer) return;
+    setSelectedTeamState(transfer.team);
+    setCareerHistory(transfer.history);
   }
 
   function handleChangePlayerPosition(playerId: string, position: Player['position']) {
@@ -391,7 +398,7 @@ export function App() {
     const baseTeam = getTeam(input.baseTeamId);
     const tierReputation = input.tier === 'Top' ? 82 : input.tier === 'Mid' ? 72 : 62;
     const overallDelta = input.tier === 'Top' ? 4 : input.tier === 'Mid' ? 0 : -4;
-    const customTeam: Team = {
+    const customTeam = lockRosterContracts({
       ...baseTeam,
       id: baseTeam.id,
       name: input.name,
@@ -410,12 +417,12 @@ export function App() {
         overall: Math.max(55, Math.min(92, player.overall + overallDelta)),
         potential: Math.max(player.overall + overallDelta + 2, Math.min(95, player.potential + overallDelta)),
       })),
-    };
+    });
     setSelectedTeamId(baseTeam.id);
     setSelectedTeamState(customTeam);
     setRotationPlan(createDefaultRotation(customTeam));
     setCurrentSeason(1);
-    setCareerHistory(createEmptyCareerHistory());
+    setCareerHistory({ ...createEmptyCareerHistory(), replacementWageLimit: getTeamAnnualWages(customTeam) });
     setPendingMatch(null);
     setResults([]);
     setPlayoffResults([]);
@@ -470,7 +477,7 @@ export function App() {
     const { team, rotation: lineup } = match[side];
     const practice = preparedRoutine.completed;
     const focus = practice.at(-1)?.focus ?? 'Balanced';
-    const condition = applyPostGameCondition(team, lineup, focus);
+    const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
       result: { ...result, managerPreparation: practice },
@@ -892,10 +899,11 @@ export function App() {
         {activeView === 'Contracts' && <ContractsScreen
           team={selectedTeam} season={currentSeason} leagueResults={results} playoffResults={playoffResults}
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
-          onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract}
+          onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}
         />}
         {activeView === 'Free Agents' && <FreeAgentsScreen
-          signedFreeAgentIds={signedFreeAgentIds} team={offseasonRoster?.team ?? selectedTeam}
+          market={availableMarket(careerHistory, selectedTeam)} team={offseasonRoster?.team ?? selectedTeam}
+          wageLimit={replacementWageLimit(careerHistory, selectedTeam)} history={careerHistory.resultArchive} matchInProgress={Boolean(pendingMatch)}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
         />}
         {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}

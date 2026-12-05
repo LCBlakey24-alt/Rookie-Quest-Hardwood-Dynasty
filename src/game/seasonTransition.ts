@@ -1,5 +1,6 @@
 import type { Standing, Team } from '../types/basketball';
 import { projectOffseasonRoster } from './contractOffseason';
+import { rollMarketForward } from './freeAgentMarket';
 import { archiveCompletedSeason } from './careerRollover';
 import type { CareerHistory } from '../types/careerSave';
 import { beginNextWeek, type ManagerRoutine } from './managerRoutine';
@@ -30,7 +31,7 @@ export function startNextSeason(input: SeasonFinish) {
   const runnerUp = final.homeSeed.standing.teamId === champion.standing.teamId ? final.awaySeed : final.homeSeed;
   return {
     season: season + 1,
-    history: archiveCompletedSeason({
+    history: rollMarketForward(archiveCompletedSeason({
       currentSeason: season,
       history,
       championRecord: {
@@ -41,7 +42,7 @@ export function startNextSeason(input: SeasonFinish) {
       regularSeasonResults: regularResults,
       playoffResults,
       selectedTeamId: team.id,
-    }),
+    }), team, projection.team, projection.departing),
     team: projection.team,
     departedPlayerNames: projection.departing.map((player) => player.name),
     routine: beginNextWeek(routine),

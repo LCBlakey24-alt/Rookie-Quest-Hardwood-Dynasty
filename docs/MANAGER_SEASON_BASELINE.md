@@ -10,7 +10,7 @@ The aim is to prove the club-management loop before graphics or animation work. 
 - **Save:** existing saves default to manager-led preparation. The current day, both responsibilities, results, managed squad and simulation state persist. A completed season remains available in the summary after reload.
 
 ## Next depth to add, after this plays reliably
-1. Extend the offseason with player ageing and a market for released and expired players.
+1. Extend the offseason with player ageing and competing bids from rival clubs.
 2. Turn staff roles into actual hires with quality, pay and named responsibilities, starting with training and lineups; add scouting and squad administration once those work.
 3. Expand text match decisions only after the existing loop plays reliably. Graphics and animations still come later.
 
@@ -30,7 +30,7 @@ The aim is to prove the club-management loop before graphics or animation work. 
 
 ## Basic offseason and next season
 
-After a champion has been crowned, open **Summary → Offseason → Start Season 2** (or the next season number). The same club, player development, surviving rotation, tactics and training responsibilities carry over. Squad changes follow the offseason contract decisions below. Offseason rest clears accumulated fatigue. Outstanding injuries and player ages stay unchanged. Retirements and a dynamic market are separate future work.
+After a champion has been crowned, open **Summary → Offseason → Start Season 2** (or the next season number). The same club, player development, surviving rotation, tactics and training responsibilities carry over. Squad changes follow the offseason contract decisions below. Offseason rest clears accumulated fatigue. Outstanding injuries and player ages stay unchanged. Retirements and rival roster turnover are separate future work.
 
 The next season starts with fresh standings and the same league format. **Summary → Past seasons** keeps the final table, champion and runner-up, all fixture scores and the manager’s cumulative record. The archive keeps scorelines and compact season totals for the managed club's players rather than individual game reports. Version 10 files include the year and history. Season 1 and in-progress match saves from earlier builds remain readable.
 
@@ -44,4 +44,10 @@ Stats are aggregated from finished box scores. Percentages use summed makes and 
 
 Deals in force lose one year only when the managed club starts its next season. Players with no term left leave the club and still have their historical stats. A renewal is available in the last year and commits a new deal that starts in the following season at its full term. Existing one-year offers to veterans therefore protect the entire following season. Agreeing a renewal twice does not improve morale or change the term.
 
-**Summary → Offseason** shows projected squad, wages and named departures. Starting the next season is blocked below eight contracted players. **Review Contracts** or **Find Free Agents** lets the manager cover gaps first. Offseason free-agent offers use the projected squad and payroll and begin with their full term on opening day. The board can exceed its regular wage budget only for a willing, low-cost player (at most £75k annual wage) while the projected offseason squad is below eight. This phase uses the existing stock free-agent market. Players leaving are not automatically added to that market, and rival clubs do not cycle contracts yet.
+**Summary → Offseason** shows projected squad, wages and named departures. Starting the next season is blocked below eight contracted players. **Review Contracts** or **Find Free Agents** lets the manager cover gaps first. Offseason free-agent offers use the projected squad and payroll and begin with their full term on opening day. The board can exceed its regular wage budget only for a willing, low-cost player (at most £75k annual wage) while the projected offseason squad is below eight. 
+
+## Free-agent market
+
+**Free Agents** keeps a career's market, seeded with unsigned players. Release a player in **Contracts** and they appear in that market immediately. A player whose contract runs out joins the pool only when the manager confirms the season rollover. They keep their identity, position, ratings and development. Expand **past performance** on the market row to see recorded seasons for your club. A successful signing removes the entry and keeps the same player ID; a blocked offer changes neither record. Signings and releases wait until a match is finished.
+
+Departing players ask for their previous annual wage for this first pass. Existing wages are fixed for the signed term rather than recalculated when a player develops. The board can accept replacement wages up to its fixed allowance without deliberately increasing it as new deals are signed; a club with a lower payroll at rollover can have its replacement allowance reduced. The normal board approval and low-cost emergency rule still apply. The market, allowance and completed stats persist through browser saves and file imports. Older saves start from the seed pool minus players already signed; departed players from before this feature cannot be reconstructed. Rival bids and player ageing are not part of this pass.

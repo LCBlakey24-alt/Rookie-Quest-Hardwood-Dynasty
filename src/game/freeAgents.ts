@@ -4,28 +4,31 @@ import type { Player, Team } from '../types/basketball';
 const MAX_RECOMMENDED_ROSTER_SIZE = 14;
 const MAX_EMERGENCY_COVER_WAGE = 75000;
 
-export function createFreeAgentContract(player: Player, team: Team) {
+export type SigningRules = { replacementWageLimit?: number; lastWage?: number };
+
+export function createFreeAgentContract(player: Player, team: Team, lastWage?: number) {
   const marketContract = getPlayerContract(player, team);
+  const priorWage = lastWage && lastWage > 0 ? lastWage : undefined;
+  const baselineWage = marketContract.annualWage > 0 ? marketContract.annualWage
+    : getPlayerContract({ ...player, contract: undefined }, team).annualWage;
   const yearsRemaining = player.age >= 32 ? 1 : player.role === 'Prospect' ? 2 : 1;
   const marketPremium = player.overall >= 72 ? 1.08 : player.potential - player.overall >= 10 ? 1.06 : 1;
 
   return {
     ...marketContract,
-    annualWage: Math.round((marketContract.annualWage * marketPremium) / 1000) * 1000,
+    annualWage: priorWage ?? Math.round((baselineWage * marketPremium) / 1000) * 1000,
     yearsRemaining,
     status: player.role === 'Prospect' ? 'Youth Deal' as const : 'Secure' as const,
   };
 }
 
-export function signFreeAgent(team: Team, player: Player, offseason = false): Team {
-  if (!canSignFreeAgent(player, team, offseason).approved) return team;
+export function signFreeAgent(team: Team, player: Player, offseason = false, rules: SigningRules = {}): Team {
+  if (!canSignFreeAgent(player, team, offseason, rules).approved) return team;
   if (team.roster.some((candidate) => candidate.id === player.id)) return team;
 
   const signedPlayer: Player = {
     ...player,
-    contract: createFreeAgentContract(player, team),
-    morale: Math.min(99, player.morale + 4),
-    form: Math.max(50, player.form),
+    contract: createFreeAgentContract(player, team, rules.lastWage),
   };
 
   return {
@@ -34,33 +37,35 @@ export function signFreeAgent(team: Team, player: Player, offseason = false): Te
   };
 }
 
-export function canSignFreeAgent(player: Player, team: Team, offseason = false) {
-  const contract = createFreeAgentContract(player, team);
+export function canSignFreeAgent(player: Player, team: Team, offseason = false, rules: SigningRules = {}) {
+  const contract = createFreeAgentContract(player, team, rules.lastWage);
   const currentWages = getTeamAnnualWages(team);
   const wageBudget = getSuggestedWageBudget(team);
   const projectedWages = currentWages + contract.annualWage;
-  const overBudgetPercent = Math.round((projectedWages / wageBudget) * 100);
+  const standardLimit = Math.floor(wageBudget * 1.08);
+  const wageLimit = Math.max(standardLimit, rules.replacementWageLimit ?? 0);
+  const figures = { projectedWages, wageBudget, wageLimit };
 
   if (team.roster.some((candidate) => candidate.id === player.id)) {
-    return { approved: false, reason: 'Already signed', projectedWages, wageBudget };
+    return { approved: false, reason: 'Already signed', ...figures };
   }
 
   if (team.roster.length >= MAX_RECOMMENDED_ROSTER_SIZE) {
-    return { approved: false, reason: 'Roster full', projectedWages, wageBudget };
+    return { approved: false, reason: 'Roster full', ...figures };
   }
 
   if (getFreeAgentInterest(player, team) === 'Unlikely') {
-    return { approved: false, reason: 'Player not interested', projectedWages, wageBudget };
+    return { approved: false, reason: 'Player not interested', ...figures };
   }
 
-  if (projectedWages > wageBudget * 1.08) {
+  if (projectedWages > wageLimit) {
     if (offseason && team.roster.length < MIN_ROSTER_SIZE && contract.annualWage <= MAX_EMERGENCY_COVER_WAGE) {
-      return { approved: true, reason: 'Board exception: low-cost cover for the league minimum', projectedWages, wageBudget };
+      return { approved: true, reason: 'Board exception: low-cost cover for the league minimum', ...figures };
     }
-    return { approved: false, reason: `Board blocks wage spend at ${overBudgetPercent}% of budget`, projectedWages, wageBudget };
+    return { approved: false, reason: 'Board blocks wages above the signing limit', ...figures };
   }
 
-  return { approved: true, reason: projectedWages > wageBudget ? 'Board approval: tight but allowed' : 'Board approval granted', projectedWages, wageBudget };
+  return { approved: true, reason: projectedWages > standardLimit ? 'Board approval: replaces existing wage spend' : 'Board approval granted', ...figures };
 }
 
 export function getSuggestedWageBudget(team: Team) {

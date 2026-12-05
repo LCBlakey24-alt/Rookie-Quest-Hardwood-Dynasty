@@ -94,6 +94,7 @@ export function archiveCompletedSeason(input: {
   const currentFinish = selectedStanding ? input.standings.findIndex((standing) => standing.teamId === input.selectedTeamId) + 1 : undefined;
 
   return {
+    ...input.history,
     champions: input.championRecord
       ? [...input.history.champions.filter((record) => record.seasonNumber !== input.currentSeason), input.championRecord]
       : input.history.champions,

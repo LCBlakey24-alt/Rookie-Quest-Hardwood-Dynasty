@@ -1,6 +1,6 @@
 import type { Player, Team } from '../types/basketball';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
-import { signFreeAgent } from './freeAgents';
+import { signFreeAgent, type SigningRules } from './freeAgents';
 
 export function projectOffseasonRoster(team: Team) {
   const departing: Player[] = [];
@@ -22,10 +22,10 @@ export function projectOffseasonRoster(team: Team) {
   return { team: nextTeam, departing, shortage: Math.max(0, MIN_ROSTER_SIZE - roster.length), projectedWages: getTeamAnnualWages(nextTeam) };
 }
 
-export function signOffseasonFreeAgent(team: Team, player: Player) {
+export function signOffseasonFreeAgent(team: Team, player: Player, rules?: SigningRules) {
   if (team.roster.some((existing) => existing.id === player.id)) return team;
   // Judge approval using next season's roster and wages, not players whose deals are ending.
-  const signed = signFreeAgent(projectOffseasonRoster(team).team, player, true).roster.find((candidate) => candidate.id === player.id);
+  const signed = signFreeAgent(projectOffseasonRoster(team).team, player, true, rules).roster.find((candidate) => candidate.id === player.id);
   if (!signed?.contract) return team;
   return {
     ...team,

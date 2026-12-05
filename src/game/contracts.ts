@@ -14,6 +14,13 @@ export function getPlayerContract(player: Player, team: Team): PlayerContract {
   };
 }
 
+/** A player's rating can improve without renegotiating the wage they already signed for. */
+export function lockRosterContracts(team: Team): Team {
+  if (team.roster.every((player) => Boolean(player.contract))) return team;
+  return { ...team, roster: team.roster.map((player) => player.contract
+    ? player : { ...player, contract: getPlayerContract(player, team) }) };
+}
+
 export function getTeamAnnualWages(team: Team) {
   return team.roster.reduce((total, player) => total + getPlayerContract(player, team).annualWage, 0);
 }

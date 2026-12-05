@@ -13,11 +13,12 @@ type ContractsScreenProps = {
   leagueResults: SimulatedGameResult[];
   playoffResults: SimulatedGameResult[];
   previousSeason?: SeasonResultArchive;
+  matchInProgress: boolean;
   onReleasePlayer: (playerId: string) => void;
   onRenewContract: (playerId: string) => void;
 };
 
-export function ContractsScreen({ team, season, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract }: ContractsScreenProps) {
+export function ContractsScreen({ team, season, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract, matchInProgress }: ContractsScreenProps) {
   const [league, playoffs] = useMemo(() => [leagueResults, playoffResults].map((results) =>
     new Map(aggregateSeasonPlayers(results, team.id).map((row) => [row.playerId, row]))),
     [leagueResults, playoffResults, team.id]);
@@ -108,7 +109,7 @@ export function ContractsScreen({ team, season, leagueResults, playoffResults, p
 
         <div className="box-score-list full-box-score-list">
           {sortedRoster.map((player) => (
-            <ContractRow onReleasePlayer={onReleasePlayer} onRenewContract={onRenewContract} player={player} team={team} key={player.id}>
+            <ContractRow matchInProgress={matchInProgress} onReleasePlayer={onReleasePlayer} onRenewContract={onRenewContract} player={player} team={team} key={player.id}>
               <details>
                 <summary>{player.name} season performance</summary>
                 <p><strong>Season {season} league:</strong> <SeasonStatLine row={league.get(player.id)} /></p>
@@ -138,7 +139,7 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
   );
 }
 
-function ContractRow({ onReleasePlayer, onRenewContract, player, team, children }: { children: ReactNode; onReleasePlayer: (playerId: string) => void; onRenewContract: (playerId: string) => void; player: Player; team: Team }) {
+function ContractRow({ onReleasePlayer, onRenewContract, player, team, children, matchInProgress }: { children: ReactNode; matchInProgress: boolean; onReleasePlayer: (playerId: string) => void; onRenewContract: (playerId: string) => void; player: Player; team: Team }) {
   const contract = getPlayerContract(player, team);
   const renewedContract = createRenewedContract(player, team);
   const releaseApproval = canReleasePlayer(team, player.id);
@@ -153,17 +154,17 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children 
         {player.nextSeasonContract && <span>Agreed for next season: {formatMoney(player.nextSeasonContract.annualWage)} / {player.nextSeasonContract.yearsRemaining} {player.nextSeasonContract.yearsRemaining === 1 ? 'year' : 'years'}</span>}
         {canRenew && <span>Renewal offer for next season: {formatMoney(renewedContract.annualWage)} / {renewedContract.yearsRemaining} year{renewedContract.yearsRemaining === 1 ? '' : 's'}</span>}
         {children}
-        <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {releaseApproval.reason}</span>
+        <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {matchInProgress ? 'Finish the match before releasing players' : releaseApproval.reason}</span>
       </div>
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label="YRS" value={contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
       <StatBlock label="RISK" value={risk} />
       {canRenew && (
-        <button className="option-button active" onClick={() => onRenewContract(player.id)}>
+        <button className="option-button active" disabled={matchInProgress} onClick={() => onRenewContract(player.id)}>
           Renew
         </button>
       )}
-      <button className="option-button" disabled={!releaseApproval.approved} onClick={() => onReleasePlayer(player.id)}>
+      <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
         Release
       </button>
     </div>

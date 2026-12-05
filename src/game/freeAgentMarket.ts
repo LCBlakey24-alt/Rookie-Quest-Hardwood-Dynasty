@@ -1,0 +1,81 @@
+import { freeAgents } from '../data/freeAgents';
+import { teams } from '../data/teams';
+import type { Player, Team } from '../types/basketball';
+import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
+import { getPlayerContract, getTeamAnnualWages, releasePlayer } from './contracts';
+import { signOffseasonFreeAgent } from './contractOffseason';
+import { signFreeAgent } from './freeAgents';
+
+export function availableMarket(history: CareerHistory, team: Team): FreeAgentEntry[] {
+  const saved = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
+  const seen = new Set(team.roster.map((player) => player.id));
+  return saved.filter((entry) => {
+    const player = entry?.player;
+    if (typeof player?.id !== 'string' || !player.id || typeof player.name !== 'string' ||
+      !Number.isFinite(player.overall) || !Number.isFinite(player.potential) || !Number.isFinite(player.age) ||
+      !Number.isFinite(player.form) || !Number.isFinite(player.morale) || seen.has(player.id)) return false;
+    seen.add(player.id);
+    return true;
+  });
+}
+
+export function replacementWageLimit(history: CareerHistory, team: Team) {
+  const limit = history.replacementWageLimit;
+  if (typeof limit === 'number' && Number.isFinite(limit) && limit >= 0) return limit;
+  // Old saves predate recorded opening payroll. Use the stock club as a fixed legacy baseline, not today's roster.
+  const stock = teams.find((club) => club.id === team.id);
+  return stock ? getTeamAnnualWages(stock) : 0;
+}
+
+export function establishMarketBaseline(history: CareerHistory, team: Team): CareerHistory {
+  // A legacy save may already have negotiated salaries; record its commitments just once.
+  const limit = history.replacementWageLimit;
+  if (typeof limit === 'number' && Number.isFinite(limit) && limit >= 0) return history;
+  return { ...history, replacementWageLimit: Math.max(getTeamAnnualWages(team), replacementWageLimit(history, team)) };
+}
+
+function recordDepartures(market: FreeAgentEntry[], players: Player[], team: Team, kind: 'Released' | 'Expired') {
+  const pool = new Map(market.map((entry) => [entry.player.id, entry]));
+  for (const player of players) {
+    const unsigned = { ...player, contract: undefined, nextSeasonContract: undefined };
+    pool.set(player.id, {
+      player: unsigned,
+      departure: { club: team.name, kind, annualWage: getPlayerContract(player, team).annualWage },
+    });
+  }
+  return Array.from(pool.values());
+}
+
+export function releaseToMarket(team: Team, history: CareerHistory, playerId: string) {
+  const player = team.roster.find((row) => row.id === playerId);
+  if (!player) return null;
+  const next = releasePlayer(team, playerId);
+  if (next === team) return null;
+  return {
+    team: next,
+    history: { ...history,
+      freeAgentMarket: recordDepartures(availableMarket(history, team), [player], team, 'Released'),
+      replacementWageLimit: replacementWageLimit(history, team),
+    },
+  };
+}
+
+export function signFromMarket(team: Team, history: CareerHistory, playerId: string, offseason: boolean) {
+  const pool = availableMarket(history, team);
+  const entry = pool.find(({ player }) => player.id === playerId);
+  if (!entry) return null;
+  const limit = replacementWageLimit(history, team);
+  const rules = { replacementWageLimit: limit, lastWage: entry.departure?.annualWage };
+  const next = offseason ? signOffseasonFreeAgent(team, entry.player, rules) : signFreeAgent(team, entry.player, false, rules);
+  if (next === team) return null;
+  return { team: next, history: { ...history, freeAgentMarket: pool.filter(({ player }) => player.id !== playerId), replacementWageLimit: limit } };
+}
+
+export function rollMarketForward(history: CareerHistory, team: Team, next: Team, departing: Player[]) {
+  return {
+    ...history,
+    freeAgentMarket: recordDepartures(availableMarket(history, team), departing, team, 'Expired'),
+    // Existing commitments can be replaced, but approved emergency or renewal spend cannot grow the allowance.
+    replacementWageLimit: Math.min(replacementWageLimit(history, team), Math.max(getTeamAnnualWages(team), getTeamAnnualWages(next))),
+  };
+}

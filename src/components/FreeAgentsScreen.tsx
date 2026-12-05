@@ -1,23 +1,32 @@
-import { freeAgents } from '../data/freeAgents';
+import { SeasonStatLine } from './SeasonStatLine';
 import { canSignFreeAgent, createFreeAgentContract, getFreeAgentFitLabel, getFreeAgentInterest } from '../game/freeAgents';
 import { formatMoney } from '../game/contracts';
-import type { Player, Team } from '../types/basketball';
+import type { Team } from '../types/basketball';
+import type { FreeAgentEntry, SeasonResultArchive } from '../types/careerSave';
 
 type FreeAgentsScreenProps = {
-  signedFreeAgentIds: string[];
+  market: FreeAgentEntry[];
   team: Team;
+  wageLimit: number;
+  history: SeasonResultArchive[];
+  matchInProgress: boolean;
   nextSeason?: number;
-  onSignFreeAgent: (player: Player) => void;
+  onSignFreeAgent: (playerId: string) => void;
 };
 
-export function FreeAgentsScreen({ signedFreeAgentIds, team, nextSeason, onSignFreeAgent }: FreeAgentsScreenProps) {
-  const availableFreeAgents = freeAgents
-    .filter((player) => !signedFreeAgentIds.includes(player.id))
-    .sort((a, b) => getMarketScore(b, team, Boolean(nextSeason)) - getMarketScore(a, team, Boolean(nextSeason)));
-  const bestOverall = [...availableFreeAgents].sort((a, b) => b.overall - a.overall)[0];
-  const bestProspect = [...availableFreeAgents].sort((a, b) => b.potential - a.potential)[0];
-  const approvedCount = availableFreeAgents.filter((player) => canSignFreeAgent(player, team, Boolean(nextSeason)).approved).length;
-  const interestedCount = availableFreeAgents.filter((player) => getFreeAgentInterest(player, team) !== 'Unlikely').length;
+const offerRules = (entry: FreeAgentEntry, wageLimit: number) => ({
+  lastWage: entry.departure?.annualWage, replacementWageLimit: wageLimit,
+});
+const exactWage = (value: number) => `£${value.toLocaleString('en-GB')}`;
+
+export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent }: FreeAgentsScreenProps) {
+  const offseason = Boolean(nextSeason);
+  const availableFreeAgents = [...market]
+    .sort((a, b) => getMarketScore(b, team, offseason, wageLimit) - getMarketScore(a, team, offseason, wageLimit));
+  const bestOverall = [...market].sort((a, b) => b.player.overall - a.player.overall)[0]?.player;
+  const bestProspect = [...market].sort((a, b) => b.player.potential - a.player.potential)[0]?.player;
+  const approvedCount = matchInProgress ? 0 : market.filter((entry) => canSignFreeAgent(entry.player, team, offseason, offerRules(entry, wageLimit)).approved).length;
+  const interestedCount = market.filter(({ player }) => getFreeAgentInterest(player, team) !== 'Unlikely').length;
   const openRosterSpots = Math.max(0, 14 - team.roster.length);
 
   return (
@@ -51,12 +60,14 @@ export function FreeAgentsScreen({ signedFreeAgentIds, team, nextSeason, onSignF
           <div className="assistant-note">
             <strong>Market sorting</strong>
             <span>Players are ranked by board approval, interest, team fit, OVR and potential upside.</span>
+            {matchInProgress && <span>Finish the match before signing players.</span>}
           </div>
         </div>
 
         <div className="box-score-list full-box-score-list">
-          {availableFreeAgents.map((player) => (
-            <FreeAgentRow key={player.id} player={player} team={team} offseason={Boolean(nextSeason)} onSignFreeAgent={onSignFreeAgent} />
+          {availableFreeAgents.map((entry) => (
+            <FreeAgentRow key={entry.player.id} entry={entry} team={team} offseason={offseason} wageLimit={wageLimit}
+              history={history} matchInProgress={matchInProgress} onSignFreeAgent={onSignFreeAgent} />
           ))}
           {availableFreeAgents.length === 0 && (
             <div className="box-score-row">
@@ -72,9 +83,18 @@ export function FreeAgentsScreen({ signedFreeAgentIds, team, nextSeason, onSignF
   );
 }
 
-function FreeAgentRow({ player, team, offseason, onSignFreeAgent }: { player: Player; team: Team; offseason: boolean; onSignFreeAgent: (player: Player) => void }) {
-  const contract = createFreeAgentContract(player, team);
-  const approval = canSignFreeAgent(player, team, offseason);
+function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgress, onSignFreeAgent }:
+  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason'> & { entry: FreeAgentEntry; offseason: boolean }) {
+  const { player, departure } = entry;
+  const rules = offerRules(entry, wageLimit);
+  const contract = createFreeAgentContract(player, team, rules.lastWage);
+  const approval = canSignFreeAgent(player, team, offseason, rules);
+  const canSign = approval.approved && !matchInProgress;
+  const previousSeasons = history.flatMap((season) => {
+    const league = season.managedClubPlayers?.league.find((row) => row.playerId === player.id);
+    const playoffs = season.managedClubPlayers?.playoffs.find((row) => row.playerId === player.id);
+    return league || playoffs ? [{ seasonNumber: season.seasonNumber, league, playoffs }] : [];
+  }).reverse();
   const interest = getFreeAgentInterest(player, team);
   const fit = getFreeAgentFitLabel(player, team);
 
@@ -83,14 +103,25 @@ function FreeAgentRow({ player, team, offseason, onSignFreeAgent }: { player: Pl
       <div>
         <strong>{player.name}</strong>
         <span>{player.age} · {player.position} · {player.archetype} · {fit}</span>
-        <span>{approval.reason} · Projected wages: {formatMoney(approval.projectedWages)} / {formatMoney(approval.wageBudget)}</span>
+        {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
+        <span>{approval.reason} · Projected wages: {exactWage(approval.projectedWages)} · Signing limit: {exactWage(approval.wageLimit)}</span>
+        {previousSeasons.length > 0 && <details>
+          <summary>{player.name} past performance</summary>
+          {previousSeasons.map(({ seasonNumber, league, playoffs }) => (
+            <div key={seasonNumber}>
+              {league && <p><strong>Season {seasonNumber} league:</strong> <SeasonStatLine row={league} /></p>}
+              {playoffs && <p><strong>Season {seasonNumber} playoffs:</strong> <SeasonStatLine row={playoffs} /></p>}
+            </div>
+          ))}
+        </details>}
       </div>
       <StatBlock label="OVR" value={player.overall.toString()} />
       <StatBlock label="POT" value={player.potential.toString()} />
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label="INT" value={interest} />
-      <button className={approval.approved ? 'option-button active' : 'option-button'} disabled={!approval.approved} onClick={() => onSignFreeAgent(player)}>
-        {approval.approved ? 'Sign' : 'Blocked'}
+      <button className={canSign ? 'option-button active' : 'option-button'} disabled={!canSign}
+        aria-label={canSign ? `Sign ${player.name}` : `Signing blocked: ${player.name}`} onClick={() => onSignFreeAgent(player.id)}>
+        {canSign ? 'Sign' : 'Blocked'}
       </button>
     </div>
   );
@@ -115,8 +146,9 @@ function StatBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-function getMarketScore(player: Player, team: Team, offseason: boolean) {
-  const approval = canSignFreeAgent(player, team, offseason);
+function getMarketScore(entry: FreeAgentEntry, team: Team, offseason: boolean, wageLimit: number) {
+  const { player } = entry;
+  const approval = canSignFreeAgent(player, team, offseason, offerRules(entry, wageLimit));
   const interest = getFreeAgentInterest(player, team);
   const fit = getFreeAgentFitLabel(player, team);
   const approvalScore = approval.approved ? 100 : -100;
