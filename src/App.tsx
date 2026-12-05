@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
+import { StaffControlPanel } from './components/StaffControlPanel';
+import { StaffScreen } from './components/StaffScreen';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
@@ -33,7 +35,7 @@ import { applyPostGameDevelopment } from './game/playerDevelopment';
 import { startNextSeason } from './game/seasonTransition';
 import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, expireRivalContracts, getRivalBid, type MarketChoice } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
-import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
+import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
 import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from './game/rotation';
 import { generateSeed } from './game/rng';
@@ -47,7 +49,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 
 import { createEmptyCareerHistory } from './types/careerSave';
 
-type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Board & Finance' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
+type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -66,6 +68,7 @@ const navItems = [
   { label: 'Contracts', icon: ScrollText, enabled: true },
   { label: 'Free Agents', icon: UserPlus, enabled: true },
   { label: 'Board & Finance', icon: Banknote, enabled: true },
+  { label: 'Staff', icon: Users, enabled: true },
   { label: 'Tactics', icon: Shield, enabled: true },
   { label: 'Schedule', icon: CalendarDays, enabled: true },
   { label: 'Results', icon: ClipboardList, enabled: true },
@@ -852,17 +855,19 @@ export function App() {
             <h3>Club routine</h3>
             <p>Training and lineups can be handled by you or your staff. Match shortcuts run any remaining preparation automatically.</p>
             <div className="option-row">
-              <button className="secondary-action" onClick={() => setRoutine({ ...routine, training: 'staff', lineup: 'staff' })}>Quick management</button>
-              <button className="secondary-action" onClick={() => setRoutine({ ...routine, training: 'manager', lineup: 'manager' })}>Hands-on management</button>
+              <button className="secondary-action" onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'staff', lineup: 'staff' }))}>Quick management</button>
+              <button className="secondary-action" onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'manager', lineup: 'manager' }))}>Hands-on management</button>
+              <button className="secondary-action" onClick={() => setActiveView('Staff')}>Review staff plans</button>
             </div>
             <div className="option-row">
-              <label>Training lead <select value={routine.training} onChange={(e) => setRoutine({ ...routine, training: e.target.value === 'staff' ? 'staff' : 'manager' })}>
+              <label>Training lead <select value={routine.training} onChange={(e) => setRoutine(setDecisionOwners(routine, { training: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
                 <option value="manager">Manager</option><option value="staff">Training coach</option>
               </select></label>
-              <label>Lineup lead <select value={routine.lineup} onChange={(e) => setRoutine({ ...routine, lineup: e.target.value === 'staff' ? 'staff' : 'manager' })}>
+              <label>Lineup lead <select value={routine.lineup} onChange={(e) => setRoutine(setDecisionOwners(routine, { lineup: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
                 <option value="manager">Manager</option><option value="staff">Assistant coach</option>
               </select></label>
             </div>
+            {routine.overrides?.lineup && <p>Your rotation will be used for the next game only.</p>}
             <p>Weekly default: {FOCUS_LABELS[trainingFocus]}. Your session choices repeat until changed.</p>
             {preparationDue && (
               <fieldset>
@@ -873,7 +878,7 @@ export function App() {
                     return <p key={slot}><strong>{label} complete:</strong> {done ? describePractice(done) : 'No session details were recorded in this older save.'}</p>;
                   }
                   if (routine.training === 'staff') {
-                    return <p key={slot}><strong>{label}:</strong> Training coach currently recommends {FOCUS_LABELS[resolveTraining(selectedTeam, routine, trainingFocus, slot)]}.</p>;
+                    return <p key={slot}><strong>{label}:</strong> {routine.overrides?.practice?.[slot] ? 'Your one-off choice' : 'Training coach currently recommends'}: {FOCUS_LABELS[resolveTraining(selectedTeam, routine, trainingFocus, slot)]}.</p>;
                   }
                   return (
                     <label key={slot}>{label} practice <select value={routine.planned[slot] ?? ''}
@@ -953,6 +958,13 @@ export function App() {
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
         />}
         {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}
+        {activeView === 'Staff' && (
+          <StaffScreen team={selectedTeam}>
+            <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
+              trainingFocus={trainingFocus} preparationDue={preparationDue} onChange={setRoutine}
+              openTactics={() => setActiveView('Tactics')} />
+          </StaffScreen>
+        )}
         {activeView === 'Tactics' && (
           <>
           <PlayerRolesPanel team={selectedTeam} clubs={effectiveTeams} tactics={tactics} onChange={setTactics} />

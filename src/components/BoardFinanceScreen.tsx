@@ -2,7 +2,6 @@ import { formatMoney, getTeamAnnualWages } from '../game/contracts';
 import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
 import { CareerStatusPanel } from './CareerStatusPanel';
-import { StaffScreen } from './StaffScreen';
 
 type BoardFinanceScreenProps = {
   boardConfidence: number;
@@ -136,7 +135,6 @@ export function BoardFinanceScreen({ boardConfidence, careerState, selectedTeam,
         </article>
       </section>
 
-      <StaffScreen team={selectedTeam} />
     </section>
   );
 }

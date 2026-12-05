@@ -30,7 +30,7 @@ const { seasonFixtures } = await server.ssrLoadModule('/src/data/fixtures.ts');
 const { calculateStandings } = await server.ssrLoadModule('/src/game/calculateStandings.ts');
 const { getChampion } = await server.ssrLoadModule('/src/game/playoffs.ts');
 const { remainingFixtures, nextPlayoffStage } = await server.ssrLoadModule('/src/game/seasonProgress.ts');
-const { advancePreparationDay, beginNextWeek, defaultRoutine, getPreparationEdge, MATCH_DAY, normaliseRoutine, planPractice, prepareForMatch, resolveLineup, resolveTraining } = await server.ssrLoadModule('/src/game/managerRoutine.ts');
+const { advancePreparationDay, beginNextWeek, defaultRoutine, getPreparationEdge, MATCH_DAY, normaliseRoutine, overrideLineup, overridePractice, planPractice, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners } = await server.ssrLoadModule('/src/game/managerRoutine.ts');
 const { applyPostGameCondition } = await server.ssrLoadModule('/src/game/playerCondition.ts');
 const { suggestClub, createPlaceholderCrest } = await server.ssrLoadModule('/src/game/clubIdentity.ts');
 
@@ -748,4 +748,46 @@ test('old engine-3 paused match resumes byte-for-byte against the original build
   const finished = finishMatch(savedV3, rng);
   assert.equal(createHash('sha256').update(JSON.stringify(finished)).digest('hex'),
     '25e23c52c28749013bc892422613ecc1021ffb9fb1436e80b2faed4f2e384b0b');
+});
+
+
+test('a one-off practice override survives reload, records manager ownership, and leaves staff in charge of Thursday and future weeks', () => {
+  const recurring = planPractice(defaultRoutine, 'tuesday', 'Defense');
+  const delegated = setDecisionOwners(recurring, { training: 'staff' });
+  const override = overridePractice(delegated, 'tuesday', 'Offense');
+  const restored = normaliseRoutine(JSON.parse(JSON.stringify(override)));
+  assert.deepEqual(restored, override);
+  const prepared = prepareForMatch(bristol, restored, 'Balanced');
+  assert.deepEqual(prepared, prepareForMatch(bristol, override, 'Balanced'));
+  assert.deepEqual(prepared.routine.completed.map(({ slot, focus, owner }) => [slot, focus, owner]), [
+    ['tuesday', 'Offense', 'manager'], ['thursday', 'Balanced', 'staff'],
+  ]);
+  assert.equal(prepared.routine.overrides, undefined);
+  assert.deepEqual(overridePractice(prepared.routine, 'tuesday', 'Defense'), prepared.routine);
+  const next = beginNextWeek(prepared.routine);
+  assert.equal(resolveTraining(bristol, next, 'Balanced', 'tuesday'), 'Balanced');
+  assert.equal(resolveTraining(bristol, setDecisionOwners(next, { training: 'manager' }), 'Balanced', 'tuesday'), 'Defense');
+});
+
+test('a one-game lineup override uses the saved manual plan without altering it or permanently reclaiming delegation', () => {
+  const delegated = setDecisionOwners(defaultRoutine, { lineup: 'staff' });
+  const savedManual = structuredClone(swapped);
+  const override = overrideLineup(delegated, true);
+  const restored = normaliseRoutine(JSON.parse(JSON.stringify(override)));
+  assert.deepEqual(restored, override);
+  assert.deepEqual(resolveLineup(bristol, swapped, restored), resolveGameRotation(bristol, swapped));
+  assert.notDeepEqual(resolveLineup(bristol, swapped, restored), resolveLineup(bristol, swapped, delegated));
+  assert.deepEqual(overrideLineup(restored, false), delegated);
+  assert.deepEqual(beginNextWeek(restored), delegated);
+  assert.deepEqual(swapped, savedManual);
+});
+
+test('taking permanent control clears only that job’s temporary choices, and old routines still restore', () => {
+  const both = setDecisionOwners(defaultRoutine, { lineup: 'staff', training: 'staff' });
+  const choices = overrideLineup(overridePractice(both, 'thursday', 'Defense'), true);
+  assert.deepEqual(setDecisionOwners(choices, { lineup: 'manager' }).overrides, { practice: { thursday: 'Defense' } });
+  assert.deepEqual(setDecisionOwners(choices, { training: 'manager' }).overrides, { lineup: true });
+  assert.deepEqual(normaliseRoutine({ ...choices, day: MATCH_DAY, overrides: { lineup: 'yes', practice: { thursday: 'Defense' } } }),
+    { ...both, day: MATCH_DAY });
+  assert.deepEqual(normaliseRoutine(defaultRoutine), defaultRoutine);
 });

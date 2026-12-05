@@ -1,31 +1,21 @@
+import type { ReactNode } from 'react';
 import {
   calculateStaffBudget,
   calculateUsedStaffBudget,
-  canHireStaffMember,
-  createDelegatedStaffReport,
   createStaffOpinion,
   getStaffTaskQuality,
   starterStaffPool,
   type StaffMember,
-  type StaffTask,
 } from '../game/staffManagement';
 import type { Team } from '../types/basketball';
 
 type StaffScreenProps = {
   team: Team;
   staff?: StaffMember[];
+  children: ReactNode;
 };
 
-const defaultDelegationTasks: StaffTask[] = [
-  'Rotation Advice',
-  'Player Evaluation',
-  'Training Plans',
-  'Injury Management',
-  'Contract Recommendations',
-  'Opponent Preview',
-];
-
-export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps) {
+export function StaffScreen({ team, staff = starterStaffPool, children }: StaffScreenProps) {
   const budget = calculateStaffBudget(team);
   const usedBudget = calculateUsedStaffBudget(staff);
   const budgetRemaining = Math.max(0, budget.annualBudget - usedBudget);
@@ -34,8 +24,6 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
   const developmentPlayer = [...team.roster].sort((a, b) => b.potential - b.overall - (a.potential - a.overall))[0];
   const staffOpinions = leadPlayer ? staff.slice(0, 3).map((member) => createStaffOpinion(leadPlayer, member)) : [];
   const developmentOpinions = developmentPlayer ? staff.slice(0, 2).map((member) => createStaffOpinion(developmentPlayer, member)) : [];
-  const delegatedReports = defaultDelegationTasks.map((task) => createDelegatedStaffReport(task, staff, team));
-  const hirePreview = starterStaffPool.map((candidate) => ({ candidate, hireCheck: canHireStaffMember(staff, candidate, budget) }));
 
   return (
     <section className="staff-screen">
@@ -43,64 +31,18 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
         <div>
           <p className="eyebrow">Club Staff</p>
           <h3>{team.name} backroom team</h3>
-          <p className="muted">Hire specialists, delegate jobs and decide whose advice you trust.</p>
+          <p className="muted">Review your staff, delegate practice and lineups, and make the final call.</p>
         </div>
         <span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span>
       </div>
 
       <section className="roster-summary-grid">
-        <SummaryCard label="Staff Budget" value={`£${budget.annualBudget.toLocaleString()}`} helper="Annual board allowance" />
+        <SummaryCard label="Staff Budget" value={`£${budget.annualBudget.toLocaleString()}`} helper="Indicative board allowance" />
         <SummaryCard label="Used Budget" value={`£${usedBudget.toLocaleString()}`} helper={`£${budgetRemaining.toLocaleString()} remaining`} />
-        <SummaryCard label="Open Slots" value={staffSlotsRemaining.toString()} helper="Hiring capacity" />
-        <SummaryCard label="Delegated Tasks" value={delegatedReports.filter((report) => report.assignedStaff).length.toString()} helper="Handled by staff" />
+        <SummaryCard label="Open Slots" value={staffSlotsRemaining.toString()} helper="Indicative hiring capacity" />
       </section>
 
-      <section className="result-grid">
-        <article className="panel staff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Delegation Board</p>
-              <h3>Who is handling what?</h3>
-            </div>
-            <span className="chip">Manager workload</span>
-          </div>
-          <div className="staff-delegation-list">
-            {delegatedReports.map((report) => (
-              <div className="staff-delegation-row" key={report.task}>
-                <div>
-                  <strong>{report.task}</strong>
-                  <span>{report.summary}</span>
-                </div>
-                <em>{report.quality}%</em>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="panel staff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Staff View</p>
-              <h3>Player opinions are biased</h3>
-            </div>
-            <span className="chip">Trust level matters</span>
-          </div>
-          <div className="assistant-notes">
-            <div className="assistant-note">
-              <strong>Opinion quality</strong>
-              <span>A staff member with poor evaluation can misread current ability or potential.</span>
-            </div>
-            <div className="assistant-note">
-              <strong>Personality bias</strong>
-              <span>Youth-focused staff overvalue prospects. Win-now staff prefer proven starters.</span>
-            </div>
-            <div className="assistant-note">
-              <strong>Budget trade-off</strong>
-              <span>Small clubs cannot hire every specialist. Choose what you want to delegate.</span>
-            </div>
-          </div>
-        </article>
-      </section>
+      {children}
 
       <article className="panel staff-panel">
         <div className="panel-header">
@@ -149,27 +91,7 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
         </article>
       </section>
 
-      <article className="panel staff-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Hiring Market Preview</p>
-            <h3>Can the club afford more help?</h3>
-          </div>
-          <span className="chip">Budget gate</span>
-        </div>
-        <div className="staff-hire-grid">
-          {hirePreview.map(({ candidate, hireCheck }) => (
-            <div className="staff-hire-card" key={candidate.id}>
-              <div>
-                <strong>{candidate.name}</strong>
-                <span>{candidate.role} · £{candidate.salary.toLocaleString()}/yr</span>
-              </div>
-              <em className={hireCheck.canHire ? 'positive' : 'warning'}>{hireCheck.canHire ? 'Affordable' : 'Blocked'}</em>
-              <span className="muted">Remaining after hire: £{hireCheck.remainingBudget.toLocaleString()} · {hireCheck.remainingSlots} slot{hireCheck.remainingSlots === 1 ? '' : 's'}</span>
-            </div>
-          ))}
-        </div>
-      </article>
+      <p className="muted">Hiring, contract decisions and scouting assignments are not automated in this build.</p>
     </section>
   );
 }
@@ -201,8 +123,11 @@ function StaffCard({ member }: { member: StaffMember }) {
         <SkillPill label="Dev" value={member.development} />
         <SkillPill label="Tact" value={member.tacticalKnowledge} />
         <SkillPill label="Scout" value={member.scouting} />
+        <SkillPill label="Medical" value={member.medical} />
+        <SkillPill label="Analytics" value={member.analytics} />
+        <SkillPill label="Negotiation" value={member.negotiation} />
       </div>
-      <span className="muted">Best task: {bestTask ?? 'Unassigned'}</span>
+      <span className="muted">Strongest speciality: {bestTask ?? 'Unassigned'}</span>
     </div>
   );
 }

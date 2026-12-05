@@ -19,6 +19,7 @@ export type ManagerRoutine = {
   lineup: DecisionOwner;
   planned: Record<PracticeSlot, TrainingFocus | null>;
   completed: PracticeEffect[];
+  overrides?: { practice?: Partial<Record<PracticeSlot, TrainingFocus>>; lineup?: true };
 };
 export const MATCH_DAY = 6;
 export const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
@@ -48,12 +49,21 @@ export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): Manage
   }
   const tuesday = value?.planned?.tuesday;
   const thursday = value?.planned?.thursday;
+  const overrides: NonNullable<ManagerRoutine['overrides']> = {};
+  if (value?.training === 'staff') {
+    for (const entry of PRACTICE_SLOTS) {
+      const focus = value.overrides?.practice?.[entry.slot];
+      if (day <= entry.day && isFocus(focus)) overrides.practice = { ...overrides.practice, [entry.slot]: focus };
+    }
+  }
+  if (value?.lineup === 'staff' && value.overrides?.lineup === true) overrides.lineup = true;
   return {
     day,
     training: value?.training === 'staff' ? 'staff' : 'manager',
     lineup: value?.lineup === 'staff' ? 'staff' : 'manager',
     planned: { tuesday: isFocus(tuesday) ? tuesday : null, thursday: isFocus(thursday) ? thursday : null },
     completed,
+    ...(Object.keys(overrides).length ? { overrides } : {}),
   };
 }
 
@@ -67,19 +77,56 @@ export function planPractice(routine: ManagerRoutine, slot: PracticeSlot, focus:
   return { ...routine, planned: { ...routine.planned, [slot]: focus } };
 }
 
+export function setDecisionOwners(routine: ManagerRoutine, owners: Partial<Pick<ManagerRoutine, 'training' | 'lineup'>>) {
+  return withOverrides({ ...routine, ...owners }, {
+    practice: (owners.training ?? routine.training) === 'staff' ? routine.overrides?.practice : undefined,
+    lineup: (owners.lineup ?? routine.lineup) === 'staff' ? routine.overrides?.lineup : undefined,
+  });
+}
+
+function withOverrides(routine: ManagerRoutine, { practice, lineup }: NonNullable<ManagerRoutine['overrides']>): ManagerRoutine {
+  const next = { ...routine };
+  delete next.overrides;
+  const hasPractice = practice && Object.keys(practice).length > 0;
+  if (hasPractice || lineup) next.overrides = { ...(hasPractice ? { practice } : {}), ...(lineup ? { lineup } : {}) };
+  return next;
+}
+
+export function overridePractice(routine: ManagerRoutine, slot: PracticeSlot, focus: TrainingFocus | null): ManagerRoutine {
+  if (routine.training !== 'staff' || !PRACTICE_SLOTS.some((entry) => entry.slot === slot && routine.day <= entry.day)) return routine;
+  const practice = { ...routine.overrides?.practice };
+  if (focus) practice[slot] = focus;
+  else delete practice[slot];
+  return withOverrides(routine, { ...routine.overrides, practice });
+}
+
+export function overrideLineup(routine: ManagerRoutine, useManagerPlan: boolean): ManagerRoutine {
+  if (routine.lineup !== 'staff') return routine;
+  return withOverrides(routine, { ...routine.overrides, lineup: useManagerPlan ? true : undefined });
+}
+
 export function beginNextWeek(routine: ManagerRoutine): ManagerRoutine {
-  return { ...routine, day: 0, completed: [] };
+  return withOverrides({ ...routine, day: 0, completed: [] }, {});
 }
 
 export function resolveTraining(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, slot?: PracticeSlot): TrainingFocus {
   if (routine.training === 'manager') return (slot && routine.planned[slot]) || manualFocus;
+  if (slot && routine.overrides?.practice?.[slot]) return routine.overrides.practice[slot]!;
+  return recommendTraining(team);
+}
+
+export function recommendTraining(team: Team): TrainingFocus {
   const needRecovery = team.roster.some((player) => player.injury)
     || team.roster.filter((player) => (player.fatigue ?? 0) >= 45).length >= 2;
   return needRecovery ? 'Conditioning' : 'Balanced';
 }
 
 export function resolveLineup(team: Team, planned: RotationPlan, routine: ManagerRoutine): RotationPlan {
-  if (routine.lineup === 'manager') return resolveGameRotation(team, planned);
+  if (routine.lineup === 'manager' || routine.overrides?.lineup) return resolveGameRotation(team, planned);
+  return recommendLineup(team);
+}
+
+export function recommendLineup(team: Team): RotationPlan {
   const evaluated = {
     ...team,
     roster: team.roster.map((player) => ({
@@ -132,10 +179,15 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
   });
   const average = (value: number) => Math.round(10 * value / (roster.length || 1)) / 10;
   const outcome = {
-    slot: entry.slot, focus, owner: routine.training,
+    slot: entry.slot, focus, owner: routine.overrides?.practice?.[entry.slot] ? 'manager' as const : routine.training,
     form: average(total.form), morale: average(total.morale), fatigue: average(total.fatigue),
   };
-  return { team: { ...team, roster }, routine: { ...nextRoutine, completed: [...routine.completed, outcome] } };
+  const consumed = { ...routine.overrides?.practice };
+  delete consumed[entry.slot];
+  return { team: { ...team, roster }, routine: withOverrides(
+    { ...nextRoutine, completed: [...routine.completed, outcome] },
+    { ...routine.overrides, practice: consumed },
+  ) };
 }
 
 export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus) {
