@@ -179,11 +179,17 @@ export function App() {
     : seasonFixtures;
   const nextHomeTeam = nextFixture ? getTeam(nextFixture.homeTeamId, effectiveTeams) : null;
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
-  const nextMatchupLabel = nextHomeTeam && nextAwayTeam
+  const nextMatchup = nextHomeTeam && nextAwayTeam
     ? calculateWinProbability(nextHomeTeam, nextAwayTeam, {
       homeTactics: nextHomeTeam.id === selectedTeam.id ? tactics : defaultTactics,
       awayTactics: nextAwayTeam.id === selectedTeam.id ? tactics : defaultTactics,
-    }).matchupLabel
+      homeRotation: nextHomeTeam.id === selectedTeam.id ? rotation : null,
+      awayRotation: nextAwayTeam.id === selectedTeam.id ? rotation : null,
+    })
+    : null;
+  const nextMatchupLabel = nextMatchup?.matchupLabel ?? null;
+  const nextMatchupOdds = nextMatchup && nextHomeTeam && nextAwayTeam
+    ? `Win odds: ${nextHomeTeam.shortName} ${(nextMatchup.homeWinProbability * 100).toFixed(1)}% · ${nextAwayTeam.shortName} ${(nextMatchup.awayWinProbability * 100).toFixed(1)}%`
     : null;
 
   useEffect(() => {
@@ -703,6 +709,7 @@ export function App() {
             nextFixture={nextFixture}
             nextHomeTeam={nextHomeTeam}
             nextMatchupLabel={nextMatchupLabel}
+            nextMatchupOdds={nextMatchupOdds}
             results={results}
             savedAt={savedAt}
             backupMeta={backupMeta}
@@ -853,6 +860,7 @@ type DashboardViewProps = {
   nextFixture: Fixture | undefined;
   nextHomeTeam: Team | null;
   nextMatchupLabel: string | null;
+  nextMatchupOdds: string | null;
   results: SimulatedGameResult[];
   savedAt: string | null;
   backupMeta: { savedAt: string; teamId: string } | null;
@@ -892,6 +900,7 @@ function DashboardView({
   nextFixture,
   nextHomeTeam,
   nextMatchupLabel,
+  nextMatchupOdds,
   results,
   savedAt,
   backupMeta,
@@ -937,6 +946,7 @@ function DashboardView({
             <p className="muted">Round {nextFixture.round} of {totalRounds} · BSBL Regular Season</p>
             <div className="tactics-summary-row">
               <span>{nextMatchupLabel ?? 'Hidden matchup'}</span>
+              {nextMatchupOdds && <span title="Simulation estimate using planned rotations and tactics">{nextMatchupOdds}</span>}
               <span>{tactics.pace}</span>
               <span>{tactics.offensiveFocus}</span>
               <span>{tactics.defensiveStyle}</span>

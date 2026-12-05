@@ -238,16 +238,22 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   );
 }
 
+function getLineupPoints(boxScore: PlayerBoxScore[]) {
+  if (boxScore.length === 0 || boxScore.some((player) => typeof player.isStarter !== 'boolean')) return null;
+  return boxScore.reduce((total, player) => {
+    total[player.isStarter ? 'starters' : 'bench'] += player.points;
+    return total;
+  }, { starters: 0, bench: 0 });
+}
+
 function getExpandedFactors(
   homeBoxScore: PlayerBoxScore[],
   awayBoxScore: PlayerBoxScore[],
   homeShortName: string,
   awayShortName: string,
 ) {
-  const homeBenchPoints = homeBoxScore.filter((player) => player.minutes < 24).reduce((sum, player) => sum + player.points, 0);
-  const awayBenchPoints = awayBoxScore.filter((player) => player.minutes < 24).reduce((sum, player) => sum + player.points, 0);
-  const homeStarterPoints = homeBoxScore.filter((player) => player.minutes >= 24).reduce((sum, player) => sum + player.points, 0);
-  const awayStarterPoints = awayBoxScore.filter((player) => player.minutes >= 24).reduce((sum, player) => sum + player.points, 0);
+  const homeLineup = getLineupPoints(homeBoxScore);
+  const awayLineup = getLineupPoints(awayBoxScore);
   const homeAssistTotal = homeBoxScore.reduce((sum, player) => sum + player.assists, 0);
   const awayAssistTotal = awayBoxScore.reduce((sum, player) => sum + player.assists, 0);
   const homeReboundTotal = homeBoxScore.reduce((sum, player) => sum + player.rebounds, 0);
@@ -256,7 +262,9 @@ function getExpandedFactors(
   return [
     {
       title: 'Bench Impact',
-      body: `${homeShortName} bench ${homeBenchPoints} pts vs ${awayShortName} bench ${awayBenchPoints} pts. Starter scoring: ${homeStarterPoints}-${awayStarterPoints}.`,
+      body: homeLineup && awayLineup
+        ? `${homeShortName} bench ${homeLineup.bench} pts vs ${awayShortName} bench ${awayLineup.bench} pts. Starter scoring: ${homeLineup.starters}-${awayLineup.starters}.`
+        : 'Starting lineups were not stored for this older result.',
     },
     {
       title: 'Ball Movement',
@@ -388,7 +396,7 @@ function BoxScoreRow({ player }: BoxScoreRowProps) {
     <div className="box-score-row">
       <div>
         <strong>{player.playerName}</strong>
-        <span>{player.teamName}</span>
+        <span>{player.teamName}{typeof player.isStarter === 'boolean' ? (player.isStarter ? ' · Starter' : ' · Bench') : ''}</span>
       </div>
       <StatBlock label="MIN" value={player.minutes ?? 0} />
       <StatBlock label="PTS" value={player.points} />
@@ -455,8 +463,8 @@ function getMatchFactors(homeBoxScore: PlayerBoxScore[], awayBoxScore: PlayerBox
   const awayRebounds = awayBoxScore.reduce((sum, player) => sum + player.rebounds, 0);
   const homeAssists = homeBoxScore.reduce((sum, player) => sum + player.assists, 0);
   const awayAssists = awayBoxScore.reduce((sum, player) => sum + player.assists, 0);
-  const homeBenchPoints = homeBoxScore.slice(5).reduce((sum, player) => sum + player.points, 0);
-  const awayBenchPoints = awayBoxScore.slice(5).reduce((sum, player) => sum + player.points, 0);
+  const homeLineup = getLineupPoints(homeBoxScore);
+  const awayLineup = getLineupPoints(awayBoxScore);
   const sideLabel = userSide === 'home' ? 'your team' : userSide === 'away' ? 'your team (away)' : 'the selected side';
 
   return [
@@ -470,7 +478,11 @@ function getMatchFactors(homeBoxScore: PlayerBoxScore[], awayBoxScore: PlayerBox
     },
     {
       title: 'Bench Impact',
-      body: `${homeBenchPoints >= awayBenchPoints ? 'Home bench' : 'Away bench'} outscored the other second unit ${homeBenchPoints}-${awayBenchPoints}. Monitor this for ${sideLabel}.`,
+      body: !homeLineup || !awayLineup
+        ? 'Starting lineups were not stored for this older result.'
+        : homeLineup.bench === awayLineup.bench
+          ? `The benches tied on ${homeLineup.bench} points.`
+          : `${homeLineup.bench > awayLineup.bench ? 'Home bench' : 'Away bench'} outscored the other second unit. Home–away bench points: ${homeLineup.bench}–${awayLineup.bench}. Monitor this for ${sideLabel}.`,
     },
   ];
 }

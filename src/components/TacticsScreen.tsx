@@ -115,7 +115,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
             <p className="eyebrow">Rotation Manager</p>
             <h3>Minutes and starters</h3>
           </div>
-          <span className={Math.abs(totalMinutes - TARGET_TEAM_MINUTES) <= 8 ? 'chip' : 'chip warning'}>{totalMinutes}/{TARGET_TEAM_MINUTES} minutes</span>
+          <span className={totalMinutes === TARGET_TEAM_MINUTES ? 'chip' : 'chip warning'}>{totalMinutes}/{TARGET_TEAM_MINUTES} minutes</span>
         </div>
 
         {warnings.length > 0 && (

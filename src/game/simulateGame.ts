@@ -1,6 +1,6 @@
 import { defaultTactics, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
-import { getRotationEntry, normaliseRotation } from './rotation';
+import { resolveGameRotation, rotationAverage } from './rotation';
 import type { Player, RotationPlan, Team } from '../types/basketball';
 
 export type PlayerBoxScore = {
@@ -9,6 +9,7 @@ export type PlayerBoxScore = {
   teamId: string;
   teamName: string;
   minutes: number;
+  isStarter?: boolean; // Saved games from earlier builds do not have this field.
   points: number;
   rebounds: number;
   assists: number;
@@ -42,9 +43,9 @@ export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGa
   const awayTactics = options.awayTactics ?? defaultTactics;
   const homeModifier = getTacticalModifier(homeTactics);
   const awayModifier = getTacticalModifier(awayTactics);
-  const homeRotation = options.homeRotation ? normaliseRotation(homeTeam, options.homeRotation) : null;
-  const awayRotation = options.awayRotation ? normaliseRotation(awayTeam, options.awayRotation) : null;
-  const winProbability = calculateWinProbability(homeTeam, awayTeam, { homeTactics, awayTactics });
+  const homeRotation = resolveGameRotation(homeTeam, options.homeRotation);
+  const awayRotation = resolveGameRotation(awayTeam, options.awayRotation);
+  const winProbability = calculateWinProbability(homeTeam, awayTeam, { homeTactics, awayTactics, homeRotation, awayRotation });
   const homeWins = rng() <= winProbability.homeWinProbability;
   const winnerTeamId = homeWins ? homeTeam.id : awayTeam.id;
   const homeStrength = calculateTeamStrength(homeTeam, homeRotation) + 3 + homeModifier.strengthBonus;
@@ -184,17 +185,12 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   return modifier;
 }
 
-function calculateTeamStrength(team: Team, rotation: RotationPlan | null = null) {
-  const activePlayers = rotation
-    ? team.roster.filter((player) => (getRotationEntry(rotation, player.id)?.minutes ?? 0) > 0)
-    : team.roster;
-  const rosterAverage = average(activePlayers.map((player) => getEffectiveOverall(player)));
-  const moraleAverage = average(activePlayers.map((player) => player.morale));
-  const formAverage = average(activePlayers.map((player) => player.form));
-  const fatigueAverage = average(activePlayers.map((player) => player.fatigue ?? 0));
-  const fatiguePenalty = fatigueAverage * 0.08;
-
-  return rosterAverage * 0.68 + moraleAverage * 0.14 + formAverage * 0.14 + team.reputation * 0.08 - fatiguePenalty;
+function calculateTeamStrength(team: Team, rotation: RotationPlan) {
+  const overall = rotationAverage(team, rotation, getEffectiveOverall);
+  const morale = rotationAverage(team, rotation, (player) => player.morale);
+  const form = rotationAverage(team, rotation, (player) => player.form);
+  const fatigue = rotationAverage(team, rotation, (player) => player.fatigue ?? 0);
+  return overall * 0.68 + morale * 0.14 + form * 0.14 + team.reputation * 0.08 - fatigue * 0.08;
 }
 
 type ScorelineInput = {
@@ -262,24 +258,23 @@ function createTeamBoxScore(
   modifier: TacticalModifier,
   tactics: TacticalSettings,
   rng: () => number,
-  rotation: RotationPlan | null,
+  rotation: RotationPlan,
 ): PlayerBoxScore[] {
-  const normalisedRotation = rotation ? normaliseRotation(team, rotation) : null;
+  const entries = new Map(rotation.map((entry) => [entry.playerId, entry]));
   const usageWeights = team.roster.map((player) => {
-    const minutes = normalisedRotation ? getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0 : getDefaultMinutes(player);
+    const minutes = entries.get(player.id)?.minutes ?? 0;
     const starBoost = tactics.usageFocus === 'Star Player' && player.overall >= getTeamBestOverall(team) ? modifier.starUsageBonus : 0;
     const guardBoost = ['PG', 'SG'].includes(player.position) ? modifier.guardUsageBonus : 0;
     const bigBoost = ['PF', 'C'].includes(player.position) ? modifier.bigUsageBonus : 0;
     const fatiguePenalty = (player.fatigue ?? 0) * 0.12;
 
-    return Math.max(0, minutes * (getEffectiveOverall(player) + player.form * 0.25 + starBoost + guardBoost + bigBoost - fatiguePenalty + randomBetween(-8, 8, rng)));
+    return minutes * Math.max(1, getEffectiveOverall(player) + player.form * 0.25 + starBoost + guardBoost + bigBoost - fatiguePenalty + randomBetween(-8, 8, rng));
   });
-  const totalWeight = usageWeights.reduce((total, weight) => total + weight, 0) || 1;
+  const pointsByPlayer = splitTeamPoints(teamScore, usageWeights);
 
   return team.roster.map((player, index) => {
-    const minutes = normalisedRotation ? getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0 : getDefaultMinutes(player);
-    const share = usageWeights[index] / totalWeight;
-    const points = minutes <= 0 ? 0 : Math.max(0, Math.round(teamScore * share + randomBetween(-3, 5, rng)));
+    const minutes = entries.get(player.id)?.minutes ?? 0;
+    const points = pointsByPlayer[index];
     const injuryMultiplier = player.injury ? 0.86 : 1;
 
     return {
@@ -288,6 +283,7 @@ function createTeamBoxScore(
       teamId: team.id,
       teamName: team.name,
       minutes,
+      isStarter: entries.get(player.id)?.isStarter ?? false,
       points,
       rebounds: minutes <= 0 ? 0 : Math.max(0, Math.round((createRebounds(player, rng) + modifier.reboundBonus) * minutes / 28 * injuryMultiplier)),
       assists: minutes <= 0 ? 0 : Math.max(0, Math.round((createAssists(player, rng) + modifier.assistBonus) * minutes / 28 * injuryMultiplier)),
@@ -295,11 +291,17 @@ function createTeamBoxScore(
   }).filter((player) => player.minutes > 0 || player.points > 0);
 }
 
-function getDefaultMinutes(player: Player) {
-  if (player.role === 'Starter') return 30;
-  if (player.role === 'Rotation') return 18;
-  if (player.role === 'Depth') return 7;
-  return 4;
+function splitTeamPoints(teamScore: number, weights: number[]) {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total === 0) return weights.map(() => 0);
+  const shares = weights.map((weight) => teamScore * weight / total);
+  const points = shares.map(Math.floor);
+  const unassigned = teamScore - points.reduce((sum, value) => sum + value, 0);
+  const order = shares.map((share, index) => ({ index, remainder: share - points[index] }))
+    .filter(({ index }) => weights[index] > 0)
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (const { index } of order.slice(0, unassigned)) points[index]++;
+  return points;
 }
 
 function getEffectiveOverall(player: Player) {
@@ -349,11 +351,7 @@ function createSummary(homeTeam: Team, awayTeam: Team, homeScore: number, awaySc
   return `${winner.name} found enough separation after half-time to beat ${loser.name}.${tacticalNote}`;
 }
 
-function average(values: number[]) {
-  if (values.length === 0) return 0;
 
-  return values.reduce((total, value) => total + value, 0) / values.length;
-}
 
 function randomBetween(min: number, max: number, rng: () => number) {
   return Math.floor(rng() * (max - min + 1)) + min;
