@@ -1,5 +1,7 @@
+import type { PreparationEdge } from './managerRoutine';
 import { defaultTactics, type TacticalSettings } from './tactics';
-import type { Team } from '../types/basketball';
+import { resolveGameRotation, rotationAverage } from './rotation';
+import type { RotationPlan, Team } from '../types/basketball';
 
 export type WinProbabilityBreakdown = {
   homeWinProbability: number;
@@ -8,8 +10,13 @@ export type WinProbabilityBreakdown = {
 };
 
 type WinProbabilityOptions = {
+  legacyFullRosterFit?: boolean; // Preserve the continuation of a match saved before rotation-aware tactical fit.
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
+  homeRotation?: RotationPlan | null;
+  awayRotation?: RotationPlan | null;
+  homePreparation?: PreparationEdge;
+  awayPreparation?: PreparationEdge;
 };
 
 const MIN_WIN_CHANCE = 0.05;
@@ -22,9 +29,12 @@ export function calculateWinProbability(
 ): WinProbabilityBreakdown {
   const homeTactics = options.homeTactics ?? defaultTactics;
   const awayTactics = options.awayTactics ?? defaultTactics;
-  const homeStrength = calculateBaseStrength(homeTeam) + 3 + calculateTacticalFit(homeTeam, homeTactics, awayTactics);
-  const awayStrength = calculateBaseStrength(awayTeam) + calculateTacticalFit(awayTeam, awayTactics, homeTactics);
-  const strengthDifference = homeStrength - awayStrength;
+  const homeRotation = resolveGameRotation(homeTeam, options.homeRotation);
+  const awayRotation = resolveGameRotation(awayTeam, options.awayRotation);
+  const homeStrength = calculateBaseStrength(homeTeam, homeRotation) + 3 + calculateTacticalFit(tacticalRoster(homeTeam, homeRotation, options.legacyFullRosterFit), homeTactics, awayTactics);
+  const awayStrength = calculateBaseStrength(awayTeam, awayRotation) + calculateTacticalFit(tacticalRoster(awayTeam, awayRotation, options.legacyFullRosterFit), awayTactics, homeTactics);
+  const prepStrength = (edge?: PreparationEdge) => (edge?.attack ?? 0) + (edge?.defence ?? 0);
+  const strengthDifference = homeStrength + prepStrength(options.homePreparation) - awayStrength - prepStrength(options.awayPreparation);
   const rawHomeProbability = 1 / (1 + Math.exp(-strengthDifference / 10));
   const homeWinProbability = clamp(rawHomeProbability, MIN_WIN_CHANCE, MAX_WIN_CHANCE);
   const awayWinProbability = 1 - homeWinProbability;
@@ -36,24 +46,23 @@ export function calculateWinProbability(
   };
 }
 
-function calculateBaseStrength(team: Team) {
-  const rosterAverage = average(team.roster.map((player) => player.overall));
-  const moraleAverage = average(team.roster.map((player) => player.morale));
-  const formAverage = average(team.roster.map((player) => player.form));
-  const starterAverage = average(team.roster.filter((player) => player.role === 'Starter').map((player) => player.overall));
-  const rotationAverage = average(team.roster.filter((player) => player.role === 'Rotation').map((player) => player.overall));
-
-  return rosterAverage * 0.42
-    + starterAverage * 0.24
-    + rotationAverage * 0.12
-    + moraleAverage * 0.1
-    + formAverage * 0.08
-    + team.reputation * 0.04;
+function calculateBaseStrength(team: Team, rotation: RotationPlan) {
+  const overall = rotationAverage(team, rotation, (player) => player.overall);
+  const starterOverall = rotationAverage(team, rotation, (player) => player.overall, true) || overall;
+  const morale = rotationAverage(team, rotation, (player) => player.morale);
+  const form = rotationAverage(team, rotation, (player) => player.form);
+  return overall * 0.58 + starterOverall * 0.20 + morale * 0.10 + form * 0.08 + team.reputation * 0.04;
 }
 
-function calculateTacticalFit(team: Team, ownTactics: TacticalSettings, opponentTactics: TacticalSettings) {
+function tacticalRoster(team: Team, rotation: RotationPlan, legacy?: boolean) {
+  if (legacy) return team.roster;
+  const activeIds = new Set(rotation.filter(({ minutes }) => minutes > 0).map(({ playerId }) => playerId));
+  return team.roster.filter(({ id }) => activeIds.has(id));
+}
+
+function calculateTacticalFit(roster: Team['roster'], ownTactics: TacticalSettings, opponentTactics: TacticalSettings) {
   let modifier = 0;
-  const archetypes = team.roster.map((player) => player.archetype);
+  const archetypes = roster.map((player) => player.archetype);
 
   if (ownTactics.pace === 'Fast') {
     modifier += countFits(archetypes, ['Slasher', 'Two-Way Wing', 'Floor General']) * 0.35;
@@ -91,18 +100,18 @@ function calculateTacticalFit(team: Team, ownTactics: TacticalSettings, opponent
   }
 
   if (ownTactics.usageFocus === 'Star Player') {
-    const star = Math.max(...team.roster.map((player) => player.overall));
+    const star = Math.max(...roster.map((player) => player.overall));
     if (star >= 80) modifier += 1.5;
     if (opponentTactics.defensiveStyle === 'Zone') modifier -= 0.75;
   }
 
   if (ownTactics.usageFocus === 'Guards') {
-    modifier += countPositions(team, ['PG', 'SG'], 74) * 0.4;
+    modifier += countPositions(roster, ['PG', 'SG'], 74) * 0.4;
     if (opponentTactics.defensiveStyle === 'Press') modifier -= 0.75;
   }
 
   if (ownTactics.usageFocus === 'Bigs') {
-    modifier += countPositions(team, ['PF', 'C'], 74) * 0.4;
+    modifier += countPositions(roster, ['PF', 'C'], 74) * 0.4;
     if (opponentTactics.defensiveStyle === 'Zone') modifier -= 0.75;
   }
 
@@ -113,8 +122,8 @@ function countFits(archetypes: string[], fits: string[]) {
   return archetypes.filter((archetype) => fits.includes(archetype)).length;
 }
 
-function countPositions(team: Team, positions: string[], minimumOverall: number) {
-  return team.roster.filter((player) => positions.includes(player.position) && player.overall >= minimumOverall).length;
+function countPositions(roster: Team['roster'], positions: string[], minimumOverall: number) {
+  return roster.filter((player) => positions.includes(player.position) && player.overall >= minimumOverall).length;
 }
 
 function getMatchupLabel(homeWinProbability: number) {
@@ -123,12 +132,6 @@ function getMatchupLabel(homeWinProbability: number) {
   if (homeWinProbability >= 0.42) return 'Even matchup';
   if (homeWinProbability >= 0.28) return 'Risky matchup';
   return 'Major underdog';
-}
-
-function average(values: number[]) {
-  if (values.length === 0) return 0;
-
-  return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
 function clamp(value: number, min: number, max: number) {

@@ -15,6 +15,9 @@ import './styles/offseason-screen.css';
 import './styles/career-rollover-preview.css';
 import './styles/career-status-panel.css';
 import './styles/no-glow.css';
+import './styles/match-day.css';
+import './styles/shooting-stats.css';
+import './styles/live-coaching.css';
 
 initialiseSidebarToggle();
 

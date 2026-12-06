@@ -6,7 +6,14 @@ export type StaffRole =
   | 'Development Coach'
   | 'Physio'
   | 'General Manager'
-  | 'Data Analyst';
+  | 'Data Analyst'
+  | 'Offensive Coordinator'
+  | 'Defensive Coordinator'
+  | 'Strength & Conditioning Coach'
+  | 'Shooting Coach'
+  | 'International Scout'
+  | 'Recruitment Scout'
+  | 'Contracts Specialist';
 
 export type StaffTask =
   | 'Rotation Advice'
@@ -133,8 +140,10 @@ export const starterStaffPool: StaffMember[] = [
 export function calculateStaffBudget(team: Team): StaffBudget {
   const reputationMultiplier = team.reputation >= 80 ? 1.45 : team.reputation >= 70 ? 1.15 : team.reputation >= 62 ? 0.95 : 0.75;
   const titleMultiplier = Math.min(1.25, 1 + team.championships * 0.025);
-  const annualBudget = Math.round(160000 * reputationMultiplier * titleMultiplier);
-  const maxStaffSlots = team.reputation >= 80 ? 7 : team.reputation >= 70 ? 6 : team.reputation >= 62 ? 5 : 4;
+  // Even a small club can choose one affordable specialist alongside its starting staff.
+  const minimumAllowance = calculateUsedStaffBudget(starterStaffPool) + 22000;
+  const annualBudget = Math.max(minimumAllowance, Math.round(160000 * reputationMultiplier * titleMultiplier));
+  const maxStaffSlots = team.reputation >= 80 ? 7 : team.reputation >= 70 ? 6 : 5;
 
   return {
     annualBudget,

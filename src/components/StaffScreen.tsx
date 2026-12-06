@@ -1,31 +1,33 @@
+import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
+import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
+import { useState, type ReactNode } from 'react';
+import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
   calculateStaffBudget,
   calculateUsedStaffBudget,
   canHireStaffMember,
-  createDelegatedStaffReport,
   createStaffOpinion,
   getStaffTaskQuality,
-  starterStaffPool,
   type StaffMember,
-  type StaffTask,
 } from '../game/staffManagement';
+import { departmentMembers, dutyLead, hireStaff, releaseStaff, staffBriefForTeam, candidatesForDepartment } from '../game/staffDepartment';
+import type { ManagerRoutine } from '../game/managerRoutine';
 import type { Team } from '../types/basketball';
 
 type StaffScreenProps = {
   team: Team;
-  staff?: StaffMember[];
+  routine: ManagerRoutine;
+  onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
+  children: ReactNode;
 };
 
-const defaultDelegationTasks: StaffTask[] = [
-  'Rotation Advice',
-  'Player Evaluation',
-  'Training Plans',
-  'Injury Management',
-  'Contract Recommendations',
-  'Opponent Preview',
-];
-
-export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps) {
+export function StaffScreen({ team, routine, onChange, children }: StaffScreenProps) {
+  const [filter, setFilter] = useState('All departments');
+  const [releaseId, setReleaseId] = useState<string | null>(null);
+  const staff = departmentMembers(routine.department);
+  const staffCandidates = candidatesForDepartment(routine.department);
+  const available = staffCandidates.filter(({ id, department }) =>
+    !routine.department?.hires.includes(id) && (filter === 'All departments' || filter === department));
   const budget = calculateStaffBudget(team);
   const usedBudget = calculateUsedStaffBudget(staff);
   const budgetRemaining = Math.max(0, budget.annualBudget - usedBudget);
@@ -34,8 +36,6 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
   const developmentPlayer = [...team.roster].sort((a, b) => b.potential - b.overall - (a.potential - a.overall))[0];
   const staffOpinions = leadPlayer ? staff.slice(0, 3).map((member) => createStaffOpinion(leadPlayer, member)) : [];
   const developmentOpinions = developmentPlayer ? staff.slice(0, 2).map((member) => createStaffOpinion(developmentPlayer, member)) : [];
-  const delegatedReports = defaultDelegationTasks.map((task) => createDelegatedStaffReport(task, staff, team));
-  const hirePreview = starterStaffPool.map((candidate) => ({ candidate, hireCheck: canHireStaffMember(staff, candidate, budget) }));
 
   return (
     <section className="staff-screen">
@@ -43,64 +43,20 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
         <div>
           <p className="eyebrow">Club Staff</p>
           <h3>{team.name} backroom team</h3>
-          <p className="muted">Hire specialists, delegate jobs and decide whose advice you trust.</p>
+          <p className="muted">Review your staff, delegate practice and lineups, and make the final call.</p>
         </div>
-        <span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span>
+        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span> <a href="#staff-ratings" className="secondary-action">Staff ratings &amp; role fit</a> <a href="#staff-market" className="secondary-action">Browse staff market</a></div>
       </div>
 
       <section className="roster-summary-grid">
-        <SummaryCard label="Staff Budget" value={`£${budget.annualBudget.toLocaleString()}`} helper="Annual board allowance" />
-        <SummaryCard label="Used Budget" value={`£${usedBudget.toLocaleString()}`} helper={`£${budgetRemaining.toLocaleString()} remaining`} />
-        <SummaryCard label="Open Slots" value={staffSlotsRemaining.toString()} helper="Hiring capacity" />
-        <SummaryCard label="Delegated Tasks" value={delegatedReports.filter((report) => report.assignedStaff).length.toString()} helper="Handled by staff" />
+        <SummaryCard label="Staff Budget" value={`£${budget.annualBudget.toLocaleString()}`} helper="Separate hiring allowance" />
+        <SummaryCard label="Used Budget" value={`£${usedBudget.toLocaleString()}`} helper={usedBudget > budget.annualBudget ? `£${(usedBudget - budget.annualBudget).toLocaleString()} over allowance` : `£${budgetRemaining.toLocaleString()} remaining`} />
+        <SummaryCard label="Open Slots" value={staffSlotsRemaining.toString()} helper="Available staff posts" />
       </section>
 
-      <section className="result-grid">
-        <article className="panel staff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Delegation Board</p>
-              <h3>Who is handling what?</h3>
-            </div>
-            <span className="chip">Manager workload</span>
-          </div>
-          <div className="staff-delegation-list">
-            {delegatedReports.map((report) => (
-              <div className="staff-delegation-row" key={report.task}>
-                <div>
-                  <strong>{report.task}</strong>
-                  <span>{report.summary}</span>
-                </div>
-                <em>{report.quality}%</em>
-              </div>
-            ))}
-          </div>
-        </article>
+      {children}
 
-        <article className="panel staff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Staff View</p>
-              <h3>Player opinions are biased</h3>
-            </div>
-            <span className="chip">Trust level matters</span>
-          </div>
-          <div className="assistant-notes">
-            <div className="assistant-note">
-              <strong>Opinion quality</strong>
-              <span>A staff member with poor evaluation can misread current ability or potential.</span>
-            </div>
-            <div className="assistant-note">
-              <strong>Personality bias</strong>
-              <span>Youth-focused staff overvalue prospects. Win-now staff prefer proven starters.</span>
-            </div>
-            <div className="assistant-note">
-              <strong>Budget trade-off</strong>
-              <span>Small clubs cannot hire every specialist. Choose what you want to delegate.</span>
-            </div>
-          </div>
-        </article>
-      </section>
+      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id))} />
 
       <article className="panel staff-panel">
         <div className="panel-header">
@@ -111,9 +67,28 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
           <span className="chip">£{usedBudget.toLocaleString()} wage cost</span>
         </div>
         <div className="staff-card-grid">
-          {staff.map((member) => (
-            <StaffCard member={member} key={member.id} />
-          ))}
+          {staff.map((member) => {
+            const hire = staffCandidates.find(({ id }) => id === member.id);
+            const duties = (['training', 'lineup'] as const).filter((duty) => dutyLead(routine.department, duty).member.id === member.id);
+            const scout = (member.role === 'Head Scout' || member.role === 'International Scout' || member.role === 'Recruitment Scout')
+              && (member.personality === 'Win Now' ? leadPlayer : developmentPlayer);
+            const report = staffBriefForTeam(member, team) ?? (scout ? createStaffOpinion(scout, member).summary : undefined);
+            return <StaffCard member={member} key={member.id} summary={report} brief={hire?.description}
+              duties={[
+                ...duties.map((duty) => duty === 'training' ? 'Practice adviser' : 'Lineup adviser'),
+                ...(resolveReportLead(routine.department, routine.reportLeadId)?.id === member.id ? ['Post-game report lead'] : []),
+              ]}>
+              {hire && (releaseId === member.id ? <>
+                <p className="muted">Release this hire? Practice or lineup duties return to the starter staff. Recurring match reviews stop if this person writes them.</p>
+                <button className="secondary-action" onClick={() => {
+                  onChange((current) => ({ ...current, department: releaseStaff(current.department, member.id),
+                    ...(current.reportLeadId === member.id ? { reportLeadId: undefined } : {}) }));
+                  setReleaseId(null);
+                }}>Confirm release {member.name}</button>
+                <button className="secondary-action" onClick={() => setReleaseId(null)}>Cancel release</button>
+              </> : <button className="secondary-action" onClick={() => setReleaseId(member.id)}>Release {member.name}</button>)}
+            </StaffCard>;
+          })}
         </div>
       </article>
 
@@ -149,26 +124,37 @@ export function StaffScreen({ team, staff = starterStaffPool }: StaffScreenProps
         </article>
       </section>
 
-      <article className="panel staff-panel">
+      <article id="staff-market" className="panel staff-panel">
         <div className="panel-header">
-          <div>
-            <p className="eyebrow">Hiring Market Preview</p>
-            <h3>Can the club afford more help?</h3>
-          </div>
-          <span className="chip">Budget gate</span>
+          <div><p className="eyebrow">Recruitment</p><h3>Staff market</h3></div>
+          <label>Department <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+            {['All departments', 'Coaching', 'Scouting', 'Performance', 'Front office'].map((name) =>
+              <option key={name} value={name}>{name}</option>)}
+          </select></label>
         </div>
+        <p className="muted">Hire within the staff allowance and available posts. Hire decisions are always yours. New coaches can be assigned above. Advisory roles report only, and staff costs do not yet debit club cash.</p>
         <div className="staff-hire-grid">
-          {hirePreview.map(({ candidate, hireCheck }) => (
-            <div className="staff-hire-card" key={candidate.id}>
-              <div>
-                <strong>{candidate.name}</strong>
-                <span>{candidate.role} · £{candidate.salary.toLocaleString()}/yr</span>
-              </div>
-              <em className={hireCheck.canHire ? 'positive' : 'warning'}>{hireCheck.canHire ? 'Affordable' : 'Blocked'}</em>
-              <span className="muted">Remaining after hire: £{hireCheck.remainingBudget.toLocaleString()} · {hireCheck.remainingSlots} slot{hireCheck.remainingSlots === 1 ? '' : 's'}</span>
-            </div>
-          ))}
+          {available.map((candidate) => {
+            const allowed = canHireStaffMember(staff, candidate, budget);
+            return <div className="staff-hire-card" key={candidate.id}>
+              <div><strong>{candidate.name}</strong><span>{candidate.role} · {candidate.personality}</span></div>
+              <span>{candidate.description}</span>
+              {'formerPlayerId' in candidate && typeof candidate.formerPlayerId === 'string' && <span className="chip">Former player</span>}
+              <span className="muted">{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Advisory only'}</span>
+              <span>Match Review {reportStaffSnapshot(candidate).review}/100 · {staffReviewStyle(candidate.id)} · £{candidate.salary.toLocaleString()}/yr</span>
+              <details>
+                <summary>Review style trade-off</summary>
+                <p>{reviewStyles[staffReviewStyle(candidate.id)].strength} {reviewStyles[staffReviewStyle(candidate.id)].tradeoff}</p>
+              </details>
+              {!allowed.canHire && <span className="warning">{staffSlotsRemaining === 0 ? 'No open staff posts' : 'Over staff allowance'}</span>}
+              <button className="secondary-action" disabled={!allowed.canHire} onClick={() =>
+                onChange((current) => ({ ...current, department: hireStaff(team, current.department, candidate.id) }))}>
+                Hire {candidate.name}
+              </button>
+            </div>;
+          })}
         </div>
+        {!available.length && <p className="muted">No available candidates in this department.</p>}
       </article>
     </section>
   );
@@ -184,7 +170,10 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
   );
 }
 
-function StaffCard({ member }: { member: StaffMember }) {
+function StaffCard({ member, summary, brief, duties, children }: {
+  member: StaffMember; summary?: string; brief?: string; duties: string[]; children?: ReactNode;
+}) {
+  const style = staffReviewStyle(member.id);
   const bestTask = [...member.assignedTasks].sort((a, b) => getStaffTaskQuality(member, b) - getStaffTaskQuality(member, a))[0];
 
   return (
@@ -196,13 +185,26 @@ function StaffCard({ member }: { member: StaffMember }) {
         </div>
         <em>£{member.salary.toLocaleString()}</em>
       </div>
+      <details>
+        <summary>Review style: {style}</summary>
+        <p>{reviewStyles[style].strength} {reviewStyles[style].tradeoff}</p>
+      </details>
       <div className="staff-skill-strip">
+        <SkillPill label="Review" value={reportStaffSnapshot(member).review} />
         <SkillPill label="Eval" value={member.evaluation} />
         <SkillPill label="Dev" value={member.development} />
         <SkillPill label="Tact" value={member.tacticalKnowledge} />
         <SkillPill label="Scout" value={member.scouting} />
+        <SkillPill label="Medical" value={member.medical} />
+        <SkillPill label="Analytics" value={member.analytics} />
+        <SkillPill label="Negotiation" value={member.negotiation} />
       </div>
-      <span className="muted">Best task: {bestTask ?? 'Unassigned'}</span>
+      {brief && <p className="muted">{brief}</p>}
+      {bestTask && <p className="muted">Strongest speciality: {bestTask}</p>}
+      {duties.length > 0 && <p className="muted">Assigned: {duties.join(' · ')}</p>}
+      {summary && <p>{summary}</p>}
+      {children}
+
     </div>
   );
 }

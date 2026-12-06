@@ -7,6 +7,7 @@ type TeamLogoProps = {
   logoSrc?: string;
   size?: number;
   className?: string;
+  decorative?: boolean;
 };
 
 function getInitials(name: string) {
@@ -38,16 +39,18 @@ export function TeamLogo({
   logoSrc,
   size = 48,
   className = '',
+  decorative = false,
 }: TeamLogoProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
   const logoPath = logoSrc ?? (teamId ? getTeamLogoPath(teamId) : null);
   const initials = useMemo(() => getInitials(teamName), [teamName]);
   const fallbackBackground = useMemo(() => getFallbackGradient(teamId ?? teamName), [teamId, teamName]);
 
-  if (!logoPath || failed) {
+  if (!logoPath || failedPath === logoPath) {
     return (
       <div
-        aria-label={`${teamName} crest fallback`}
+        aria-label={decorative ? undefined : `${teamName} crest fallback`}
+        aria-hidden={decorative || undefined}
         className={className}
         title={`${teamName} crest`}
         style={{
@@ -77,10 +80,10 @@ export function TeamLogo({
   return (
     <img
       src={logoPath}
-      alt={`${teamName} crest`}
+      alt={decorative ? '' : `${teamName} crest`}
       title={`${teamName} crest`}
       className={className}
-      onError={() => setFailed(true)}
+      onError={() => setFailedPath(logoPath)}
       style={{
         width: size,
         height: size,

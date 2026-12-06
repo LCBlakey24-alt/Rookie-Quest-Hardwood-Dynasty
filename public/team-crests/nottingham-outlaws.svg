@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Nottingham Outlaws crest</title>
+  <path d="M64 10 114 47l-11 41-39 30-39-30L14 47Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M64 10 114 47l-11 41-39 30-39-30L14 47Z" fill="#172C28" stroke="#63C987" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 10 114 47l-11 41-39 30-39-30L14 47Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#F6CD71" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#F6CD71" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#63C987" d="m64 30 32 25 4 21-18 16-18 9-18-9-18-16 4-21Z"/>
+ <path fill="#2B634B" d="m64 45 24 16 5 14-13 12-16 7-16-7-13-12 5-14Z"/>
+ <path fill="#F6CD71" d="m40 61 20 3-4 9-15-6Zm48 0-20 3 4 9 15-6Z"/>
+ <path fill="#63C987" d="m48 78 16-6 16 6-16 13Z"/>
+ <path fill="#F6CD71" d="m64 33 7 10-7 5-7-5Z"/>
+ <path stroke="#F6CD71" stroke-width="4" stroke-linecap="round" d="m49 78 15 5 15-5"/></g>
+</svg>

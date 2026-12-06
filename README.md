@@ -1,10 +1,10 @@
-# Hoop Dynasty Manager
+# Hardwood Dynasty
 
 A fictional basketball management game prototype.
 
 ## Vision
 
-Hoop Dynasty Manager is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.
+Hardwood Dynasty is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.
 
 ## Early Direction
 
@@ -26,4 +26,6 @@ The first target is a small but working loop:
 6. Update the league table
 7. Progress through a season
 
-Working title: **Hoop Dynasty Manager**
+## Project roadmap
+
+[Current milestones](docs/ROADMAP.md) · [Global leagues and club growth](docs/GLOBAL_LEAGUES_AND_CLUB_GROWTH.md) · [Text-first Player Career](docs/PLAYER_CAREER.md)

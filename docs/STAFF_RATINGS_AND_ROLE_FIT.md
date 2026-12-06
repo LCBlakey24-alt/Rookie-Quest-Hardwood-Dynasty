@@ -1,0 +1,9 @@
+# Shared staff ratings and role fit
+
+Open **Staff → Staff ratings & role fit**. All four starter staff and ten market candidates use the same 15 ratings, grouped into coaching, scouting and analysis, and performance/front office. Ratings are independent of the work they currently do; new stock candidates explicitly author their additional attributes.
+
+Each of the 13 roles uses a weighted subset of those ratings. For example, Recruitment Scout weights identification (30%), judging current ability (30%), potential (20%), data analysis (10%) and network (10%). International Scout weights network much more. A strong chief at talent projection is not automatically an excellent international finder. The profile shows the weights and all role-fit scores, and the market comparison can rank candidates across departments by role fit or by listed wage.
+
+**Ability, career preference, and price are three different things.** Elin Morgan is primarily a physio with an 87 Physio fit. She grades 81 as a Recruitment Scout at a listed £18,000/year, versus Malik Barnes at 73 and £18,500/year. However, she is currently marked Likely to decline the switch. Malik prefers the job. Listed wages are for the current profession, not quotes for a new role. Career flexibility and department distance drive the simple interest estimate, never the fit grade.
+
+Implemented: stat sheet, role fit, comparison, indicative interest. Existing appointments, signed roles and delegation are unchanged. Future offer flow can add explicit job proposals, mutually agreed salary/term, role availability and workload, and counter-offer or refusal with explained reasons. A lower listed wage never guarantees a cheaper deal in a different job. An appointment should change the job they are employed to do, never retroactively edit their original skill attributes or professional background.

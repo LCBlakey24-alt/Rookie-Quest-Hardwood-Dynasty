@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Newcastle Knights crest</title>
+  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" fill="#14254A" stroke="#89A5EA" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#EAF0FF" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#EAF0FF" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#89A5EA" d="m42 51 10-15 21-6 20 14 9 18-13 9-8 19-19 10-20-12-6-16Z"/>
+ <path fill="#EAF0FF" d="m52 42 19-5 16 12 4 11-21 4-23-4Z"/>
+ <path fill="#324C99" d="m44 63 24 6 19-5-10 11-32-3Z"/>
+ <path fill="#324C99" d="M48 78h6v10h-6Zm10 3h6v12h-6Zm10-1h6v8l-6 4Z"/>
+ <path fill="#EAF0FF" d="m57 35 5-8 7 1-2 8Z"/></g>
+</svg>

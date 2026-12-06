@@ -1,6 +1,13 @@
-import { defaultTactics, type TacticalSettings } from './tactics';
+import { mergePlaybookReports, type PlaybookReport } from './playbookReport';
+import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact';
+import type { LiveReplay } from './liveCoaching';
+import type { PostgameLead } from './postgameStaff';
+import { mergeShotLines, type ShotLine } from './playerSkills';
+import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
+import type { PracticeEffect, PreparationEdge } from './managerRoutine';
+import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
-import { getRotationEntry, normaliseRotation } from './rotation';
+import { resolveGameRotation } from './rotation';
 import type { Player, RotationPlan, Team } from '../types/basketball';
 
 export type PlayerBoxScore = {
@@ -9,9 +16,11 @@ export type PlayerBoxScore = {
   teamId: string;
   teamName: string;
   minutes: number;
+  isStarter?: boolean; // Saved games from earlier builds do not have this field.
   points: number;
   rebounds: number;
   assists: number;
+  shooting?: ShotLine;
 };
 
 export type SimulatedGameResult = {
@@ -24,90 +33,238 @@ export type SimulatedGameResult = {
   homeBoxScore?: PlayerBoxScore[];
   awayBoxScore?: PlayerBoxScore[];
   topPerformers: PlayerBoxScore[];
+  playerImpact?: ImpactLedger;
+  playbookReport?: PlaybookReport;
   summary: string;
   playByPlay?: string[];
+  liveReplay?: LiveReplay;
+  managerPreparation?: PracticeEffect[];
+  // Captured from the prepared routine, so a later appointment does not rewrite this report.
+  postgameLead?: PostgameLead | null;
+  staffReviewRules?: 1; // Explicit recurring reviewer only.
+  requestedPostgameReviews?: PostgameLead[];
+  firstHalf?: MatchPeriod;
+  secondHalf?: MatchPeriod;
+  overtime?: MatchPeriod;
+  secondHalfPace?: { home: Pace; away: Pace };
 };
 
 type SimulateGameOptions = {
+  collectShotQuality?: boolean;
+  collectImpact?: boolean;
+  collectSpots?: boolean;
+  enablePlaybook?: boolean;
+  collectPlaybook?: boolean;
+  engineVersion?: PossessionEngineVersion;
+  tipOffOnly?: boolean;
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
   homeRotation?: RotationPlan | null;
   awayRotation?: RotationPlan | null;
+  homePreparation?: PreparationEdge;
+  awayPreparation?: PreparationEdge;
   rng?: () => number;
 };
 
-export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): SimulatedGameResult {
-  const homeTactics = options.homeTactics ?? defaultTactics;
-  const rng = options.rng ?? Math.random;
-  const awayTactics = options.awayTactics ?? defaultTactics;
-  const homeModifier = getTacticalModifier(homeTactics);
-  const awayModifier = getTacticalModifier(awayTactics);
-  const homeRotation = options.homeRotation ? normaliseRotation(homeTeam, options.homeRotation) : null;
-  const awayRotation = options.awayRotation ? normaliseRotation(awayTeam, options.awayRotation) : null;
-  const winProbability = calculateWinProbability(homeTeam, awayTeam, { homeTactics, awayTactics });
-  const homeWins = rng() <= winProbability.homeWinProbability;
-  const winnerTeamId = homeWins ? homeTeam.id : awayTeam.id;
-  const homeStrength = calculateTeamStrength(homeTeam, homeRotation) + 3 + homeModifier.strengthBonus;
-  const awayStrength = calculateTeamStrength(awayTeam, awayRotation) + awayModifier.strengthBonus;
-  const scores = createProbabilityAwareScoreline({
-    rng,
-    awayModifier,
-    awayStrength,
-    awayTeam,
-    homeModifier,
-    homeStrength,
-    homeTeam,
-    homeWins,
-  });
+export type MatchPeriod = {
+  homeScore: number;
+  awayScore: number;
+  homeBoxScore: PlayerBoxScore[];
+  awayBoxScore: PlayerBoxScore[];
+  impact?: ImpactLedger;
+  nextImpactLoss?: ImpactLoss;
+  playbook?: PlaybookReport;
+};
 
-  const homeBoxScore = createTeamBoxScore(homeTeam, scores.homeScore, homeModifier, homeTactics, rng, homeRotation);
-  const awayBoxScore = createTeamBoxScore(awayTeam, scores.awayScore, awayModifier, awayTactics, rng, awayRotation);
+type MatchSide = {
+  team: Team;
+  rotation: RotationPlan;
+  tactics: TacticalSettings;
+  preparation?: PreparationEdge;
+};
+
+export type MatchAtBreak = {
+  collectSpots?: true;
+  playbookEnabled?: true;
+  collectPlaybook?: true;
+  collectLivePair?: true;
+  collectImpact?: true; // A fixture that began before this telemetry remains untracked.
+  collectShotQuality?: false; // Omitted for managed fixtures and older saves.
+  engineVersion?: 2 | PossessionEngineVersion; // Omitted in existing paused fixtures; finish those using their original rules.
+  home: MatchSide;
+  away: MatchSide;
+  firstHalf: MatchPeriod;
+  matchupLabel: string;
+};
+
+type PaceAdjustment = { side: 'home' | 'away'; pace: Pace };
+
+export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): MatchAtBreak {
+  const home: MatchSide = {
+    team: homeTeam,
+    rotation: resolveGameRotation(homeTeam, options.homeRotation),
+    tactics: options.homeTactics ?? defaultTactics,
+    preparation: options.homePreparation,
+  };
+  const away: MatchSide = {
+    team: awayTeam,
+    rotation: resolveGameRotation(awayTeam, options.awayRotation),
+    tactics: options.awayTactics ?? defaultTactics,
+    preparation: options.awayPreparation,
+  };
+  const engineVersion = options.engineVersion ?? LATEST_POSSESSION_ENGINE;
+  const collectPlaybook = options.collectPlaybook === true && engineVersion === 5;
+  const collectSpots = options.collectSpots === true && engineVersion === 5;
+  const collectImpact = options.collectImpact === true && engineVersion === 5;
+  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook);
+  return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
+    ...(collectImpact ? { collectImpact: true } : {}),
+    ...(collectSpots ? { collectSpots: true } : {}),
+    ...(collectPlaybook ? { collectPlaybook: true } : {}),
+    ...(collectPlaybook && options.tipOffOnly && options.enablePlaybook ? { collectLivePair: true } : {}),
+    ...(options.enablePlaybook && engineVersion === 5 ? { playbookEnabled: true } : {}),
+    ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
+}
+
+export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?: PaceAdjustment): SimulatedGameResult {
+  const change = (side: 'home' | 'away') => adjustment?.side === side
+    ? { ...match[side], tactics: { ...match[side].tactics, pace: adjustment.pace } }
+    : match[side];
+  const home = change('home');
+  const away = change('away');
+  const { firstHalf } = match;
+  const legacyFullRosterFit = match.engineVersion === undefined;
+  const version = match.engineVersion;
+  const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook)
+    : playPeriod(home, away, rng, period, legacyFullRosterFit);
+  const secondHalf = nextPeriod('second');
+  const homeScore = firstHalf.homeScore + secondHalf.homeScore;
+  const awayScore = firstHalf.awayScore + secondHalf.awayScore;
+  // A tied regulation game gets one decisive five-minute prototype overtime.
+  const overtime = homeScore === awayScore ? nextPeriod('overtime') : undefined;
+  return assembleMatchResult(match, home, away, firstHalf, secondHalf, overtime);
+}
+
+export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: MatchSide, firstHalf: MatchPeriod, secondHalf: MatchPeriod, overtime?: MatchPeriod): SimulatedGameResult {
+  const { matchupLabel } = match;
+  let homeScore = firstHalf.homeScore + secondHalf.homeScore;
+  let awayScore = firstHalf.awayScore + secondHalf.awayScore;
+  homeScore += overtime?.homeScore ?? 0;
+  awayScore += overtime?.awayScore ?? 0;
+  const winnerTeamId = homeScore > awayScore ? home.team.id : away.team.id;
+  const homeBoxScore = combineBoxScores(firstHalf.homeBoxScore, secondHalf.homeBoxScore, overtime?.homeBoxScore ?? [], home.rotation);
+  const awayBoxScore = combineBoxScores(firstHalf.awayBoxScore, secondHalf.awayBoxScore, overtime?.awayBoxScore ?? [], away.rotation);
   const topPerformers = [...homeBoxScore, ...awayBoxScore]
     .sort((a, b) => b.points + b.rebounds + b.assists - (a.points + a.rebounds + a.assists))
     .slice(0, 5);
-
+  const firstHalfLeader = [...firstHalf.homeBoxScore, ...firstHalf.awayBoxScore].sort((a, b) => b.points - a.points)[0];
+  const impact = firstHalf.impact && secondHalf.impact && (!overtime || overtime.impact)
+    ? mergeImpact(firstHalf.impact, secondHalf.impact, overtime?.impact) : undefined;
+  const playbookReport = firstHalf.playbook && secondHalf.playbook && (!overtime || overtime.playbook)
+    ? mergePlaybookReports(firstHalf.playbook, secondHalf.playbook, overtime?.playbook) : undefined;
+  const scoreboard = (period: MatchPeriod) => {
+    const copy = { ...period };
+    delete copy.impact;
+    delete copy.nextImpactLoss;
+    delete copy.playbook;
+    return copy;
+  };
   return {
-    homeTeamId: homeTeam.id,
-    awayTeamId: awayTeam.id,
-    homeScore: scores.homeScore,
-    awayScore: scores.awayScore,
-    winnerTeamId,
-    matchupLabel: winProbability.matchupLabel,
-    homeBoxScore,
-    awayBoxScore,
-    topPerformers,
-    summary: createSummary(homeTeam, awayTeam, scores.homeScore, scores.awayScore, homeTactics, winProbability.matchupLabel),
-    playByPlay: createPlayByPlay(homeTeam, awayTeam, scores.homeScore, scores.awayScore, winnerTeamId, topPerformers),
+    homeTeamId: home.team.id, awayTeamId: away.team.id,
+    homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
+    ...(impact ? { playerImpact: impact } : {}),
+    ...(playbookReport ? { playbookReport } : {}),
+    firstHalf: firstHalf.impact || firstHalf.playbook ? scoreboard(firstHalf) : firstHalf,
+    secondHalf: secondHalf.impact || secondHalf.playbook ? scoreboard(secondHalf) : secondHalf,
+    ...(overtime ? { overtime: overtime.impact || overtime.playbook ? scoreboard(overtime) : overtime } : {}),
+    secondHalfPace: { home: home.tactics.pace, away: away.tactics.pace },
+    summary: createSummary(home.team, away.team, homeScore, awayScore),
+    playByPlay: [
+      `Tip-off: ${home.team.shortName} vs ${away.team.shortName}.`,
+      `Half-time: ${home.team.shortName} ${firstHalf.homeScore}–${firstHalf.awayScore} ${away.team.shortName}.`,
+      ...(firstHalfLeader ? [`First-half scoring leader: ${firstHalfLeader.playerName} (${firstHalfLeader.points} points).`] : []),
+      `Second half: ${secondHalf.homeScore}–${secondHalf.awayScore}. Pace: ${home.team.shortName} ${home.tactics.pace.toLowerCase()}, ${away.team.shortName} ${away.tactics.pace.toLowerCase()}.`,
+      ...(overtime ? [`Overtime: ${overtime.homeScore}–${overtime.awayScore}.`] : []),
+      `Final: ${home.team.shortName} ${homeScore}–${awayScore} ${away.team.shortName}.`,
+    ],
   };
 }
 
-function createPlayByPlay(
-  homeTeam: Team,
-  awayTeam: Team,
-  homeScore: number,
-  awayScore: number,
-  winnerTeamId: string,
-  topPerformers: PlayerBoxScore[],
-) {
-  const winnerName = winnerTeamId === homeTeam.id ? homeTeam.shortName : awayTeam.shortName;
-  const loserName = winnerTeamId === homeTeam.id ? awayTeam.shortName : homeTeam.shortName;
-  const star = topPerformers[0];
-  const margin = Math.abs(homeScore - awayScore);
+export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): SimulatedGameResult {
+  const rng = options.rng ?? Math.random;
+  return finishMatch(startMatch(homeTeam, awayTeam, { ...options, rng }), rng);
+}
 
-  return [
-    `Tip-off: ${homeTeam.shortName} vs ${awayTeam.shortName} underway.`,
-    `Q1: Fast start as both teams trade early runs.`,
-    `Q2: ${star?.playerName ?? 'A key starter'} sparks a momentum swing.`,
-    `Halftime: ${homeTeam.shortName} ${Math.round(homeScore * 0.48)} - ${Math.round(awayScore * 0.48)} ${awayTeam.shortName}.`,
-    `Q3: Defensive pressure rises and transition chances increase.`,
-    `Q4: ${winnerName} execute late possessions with composure.`,
-    `Final: ${winnerName} beat ${loserName} by ${margin}.`,
-  ];
+function getOdds(home: MatchSide, away: MatchSide, legacyFullRosterFit = false) {
+  return calculateWinProbability(home.team, away.team, {
+    legacyFullRosterFit,
+    homeTactics: home.tactics, awayTactics: away.tactics,
+    homeRotation: home.rotation, awayRotation: away.rotation,
+    homePreparation: home.preparation, awayPreparation: away.preparation,
+  });
+}
+
+function splitRotation(rotation: RotationPlan, period: 'first' | 'second' | 'overtime'): RotationPlan {
+  let odd = 0;
+  const closingFive = period === 'overtime'
+    ? new Set([...rotation].sort((a, b) => b.minutes - a.minutes).slice(0, 5).map((row) => row.playerId))
+    : null;
+  return rotation.map((row) => {
+    if (closingFive) return { ...row, minutes: closingFive.has(row.playerId) ? 5 : 0 };
+    const first = Math.floor(row.minutes / 2) + (row.minutes % 2 === 1 && odd++ % 2 === 0 ? 1 : 0);
+    return { ...row, minutes: period === 'first' ? first : row.minutes - first };
+  });
+}
+
+function periodSide(side: MatchSide, period: 'first' | 'second' | 'overtime'): MatchSide {
+  return { ...side, rotation: splitRotation(side.rotation, period) };
+}
+
+function playPeriod(home: MatchSide, away: MatchSide, rng: () => number, period: 'first' | 'second' | 'overtime', legacyFullRosterFit = false): MatchPeriod {
+  const h = getTacticalModifier(home.tactics);
+  const a = getTacticalModifier(away.tactics);
+  const pace = (p: Pace) => p === 'Fast' ? 7 : p === 'Slow' ? -5 : 0;
+  const tempo = (pace(home.tactics.pace) + pace(away.tactics.pace)) / 2;
+  const homeRead = getOdds(home, away, legacyFullRosterFit).homeWinProbability;
+  const edge = Math.log(homeRead / (1 - homeRead));
+  const seconds = period === 'overtime' ? 300 : 1200;
+  const share = seconds / 2400;
+  const noise = () => rng() + rng() + rng() + rng() - 2;
+  const span = (9 + (h.varianceBonus + a.varianceBonus) / 2) / 13;
+  const margin = (7.5 * edge * share + noise() * 14 * Math.sqrt(share) * span);
+  const homeBase = 84 + getPlayStyleScoreModifier(home.team.playStyle) + h.scoreBonus;
+  const awayBase = 84 + getPlayStyleScoreModifier(away.team.playStyle) + a.scoreBonus;
+  const centre = ((homeBase + awayBase) / 2 + tempo) * share + noise() * 6 * Math.sqrt(share);
+  let homeScore = Math.max(1, Math.round(centre + margin / 2));
+  let awayScore = Math.max(1, Math.round(centre - margin / 2));
+  if (period === 'overtime' && homeScore === awayScore) {
+    if (rng() < homeRead) homeScore += 2;
+    else awayScore += 2;
+  }
+  return {
+    homeScore, awayScore,
+    homeBoxScore: createTeamBoxScore(home.team, homeScore, h, home.tactics, rng, splitRotation(home.rotation, period), legacyFullRosterFit),
+    awayBoxScore: createTeamBoxScore(away.team, awayScore, a, away.tactics, rng, splitRotation(away.rotation, period), legacyFullRosterFit),
+  };
+}
+
+export function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore[], overtime: PlayerBoxScore[], rotation: RotationPlan) {
+  const rows = new Map<string, PlayerBoxScore>();
+  for (const row of [...first, ...second, ...overtime]) {
+    const prior = rows.get(row.playerId);
+    const shooting = mergeShotLines(prior?.shooting, row.shooting);
+    rows.set(row.playerId, prior ? {
+      ...prior, minutes: prior.minutes + row.minutes, points: prior.points + row.points,
+      rebounds: prior.rebounds + row.rebounds, assists: prior.assists + row.assists,
+      ...(shooting ? { shooting } : {}),
+    } : { ...row });
+  }
+  return rotation.flatMap(({ playerId }) => rows.get(playerId) ?? []);
 }
 
 type TacticalModifier = {
   scoreBonus: number;
-  strengthBonus: number;
   varianceBonus: number;
   assistBonus: number;
   reboundBonus: number;
@@ -119,7 +276,6 @@ type TacticalModifier = {
 function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   const modifier: TacticalModifier = {
     scoreBonus: 0,
-    strengthBonus: 0,
     varianceBonus: 0,
     assistBonus: 0,
     reboundBonus: 0,
@@ -129,14 +285,11 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   };
 
   if (tactics.pace === 'Fast') {
-    modifier.scoreBonus += 7;
     modifier.varianceBonus += 4;
   }
 
   if (tactics.pace === 'Slow') {
-    modifier.scoreBonus -= 5;
     modifier.varianceBonus -= 3;
-    modifier.strengthBonus += 1;
   }
 
   if (tactics.offensiveFocus === 'Three-Point Heavy') {
@@ -159,12 +312,10 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   if (tactics.defensiveStyle === 'Press') {
     modifier.scoreBonus += 3;
     modifier.varianceBonus += 4;
-    modifier.strengthBonus -= 1;
   }
 
   if (tactics.defensiveStyle === 'Zone') {
     modifier.scoreBonus -= 2;
-    modifier.strengthBonus += 1;
   }
 
   if (tactics.reboundingFocus === 'Crash Boards') {
@@ -174,7 +325,6 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
 
   if (tactics.reboundingFocus === 'Get Back') {
     modifier.reboundBonus -= 1;
-    modifier.strengthBonus += 1;
   }
 
   if (tactics.usageFocus === 'Star Player') modifier.starUsageBonus += 16;
@@ -182,64 +332,6 @@ function getTacticalModifier(tactics: TacticalSettings): TacticalModifier {
   if (tactics.usageFocus === 'Bigs') modifier.bigUsageBonus += 12;
 
   return modifier;
-}
-
-function calculateTeamStrength(team: Team, rotation: RotationPlan | null = null) {
-  const activePlayers = rotation
-    ? team.roster.filter((player) => (getRotationEntry(rotation, player.id)?.minutes ?? 0) > 0)
-    : team.roster;
-  const rosterAverage = average(activePlayers.map((player) => getEffectiveOverall(player)));
-  const moraleAverage = average(activePlayers.map((player) => player.morale));
-  const formAverage = average(activePlayers.map((player) => player.form));
-  const fatigueAverage = average(activePlayers.map((player) => player.fatigue ?? 0));
-  const fatiguePenalty = fatigueAverage * 0.08;
-
-  return rosterAverage * 0.68 + moraleAverage * 0.14 + formAverage * 0.14 + team.reputation * 0.08 - fatiguePenalty;
-}
-
-type ScorelineInput = {
-  awayModifier: TacticalModifier;
-  awayStrength: number;
-  awayTeam: Team;
-  homeModifier: TacticalModifier;
-  homeStrength: number;
-  homeTeam: Team;
-  homeWins: boolean;
-  rng: () => number;
-};
-
-function createProbabilityAwareScoreline({
-  awayModifier,
-  awayStrength,
-  awayTeam,
-  homeModifier,
-  homeStrength,
-  homeTeam,
-  homeWins,
-  rng,
-}: ScorelineInput) {
-  let homeScore = createScore(homeStrength, awayStrength, homeTeam.playStyle, homeModifier, rng);
-  let awayScore = createScore(awayStrength, homeStrength, awayTeam.playStyle, awayModifier, rng);
-
-  if (homeWins && homeScore <= awayScore) {
-    homeScore = awayScore + randomBetween(1, 9, rng);
-  }
-
-  if (!homeWins && awayScore <= homeScore) {
-    awayScore = homeScore + randomBetween(1, 9, rng);
-  }
-
-  return { homeScore, awayScore };
-}
-
-function createScore(ownStrength: number, opponentStrength: number, playStyle: string, modifier: TacticalModifier, rng: () => number) {
-  const styleBonus = getPlayStyleScoreModifier(playStyle);
-  const strengthGap = (ownStrength - opponentStrength) * 0.9;
-  const varianceRange = Math.max(3, 9 + modifier.varianceBonus);
-  const variance = randomBetween(-varianceRange, varianceRange + 1, rng);
-  const score = 84 + styleBonus + modifier.scoreBonus + strengthGap + variance;
-
-  return Math.max(62, Math.round(score));
 }
 
 function getPlayStyleScoreModifier(playStyle: string) {
@@ -262,24 +354,27 @@ function createTeamBoxScore(
   modifier: TacticalModifier,
   tactics: TacticalSettings,
   rng: () => number,
-  rotation: RotationPlan | null,
+  rotation: RotationPlan,
+  legacyFullRosterFit: boolean,
 ): PlayerBoxScore[] {
-  const normalisedRotation = rotation ? normaliseRotation(team, rotation) : null;
+  const entries = new Map(rotation.map((entry) => [entry.playerId, entry]));
+  const bestOverall = tactics.usageFocus === 'Star Player'
+    ? Math.max(...team.roster.filter((player) => legacyFullRosterFit || (entries.get(player.id)?.minutes ?? 0) > 0).map((player) => player.overall))
+    : Infinity;
   const usageWeights = team.roster.map((player) => {
-    const minutes = normalisedRotation ? getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0 : getDefaultMinutes(player);
-    const starBoost = tactics.usageFocus === 'Star Player' && player.overall >= getTeamBestOverall(team) ? modifier.starUsageBonus : 0;
+    const minutes = entries.get(player.id)?.minutes ?? 0;
+    const starBoost = tactics.usageFocus === 'Star Player' && player.overall >= bestOverall ? modifier.starUsageBonus : 0;
     const guardBoost = ['PG', 'SG'].includes(player.position) ? modifier.guardUsageBonus : 0;
     const bigBoost = ['PF', 'C'].includes(player.position) ? modifier.bigUsageBonus : 0;
     const fatiguePenalty = (player.fatigue ?? 0) * 0.12;
 
-    return Math.max(0, minutes * (getEffectiveOverall(player) + player.form * 0.25 + starBoost + guardBoost + bigBoost - fatiguePenalty + randomBetween(-8, 8, rng)));
+    return minutes * Math.max(1, getEffectiveOverall(player) + player.form * 0.25 + starBoost + guardBoost + bigBoost - fatiguePenalty + randomBetween(-8, 8, rng));
   });
-  const totalWeight = usageWeights.reduce((total, weight) => total + weight, 0) || 1;
+  const pointsByPlayer = splitTeamPoints(teamScore, usageWeights);
 
   return team.roster.map((player, index) => {
-    const minutes = normalisedRotation ? getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0 : getDefaultMinutes(player);
-    const share = usageWeights[index] / totalWeight;
-    const points = minutes <= 0 ? 0 : Math.max(0, Math.round(teamScore * share + randomBetween(-3, 5, rng)));
+    const minutes = entries.get(player.id)?.minutes ?? 0;
+    const points = pointsByPlayer[index];
     const injuryMultiplier = player.injury ? 0.86 : 1;
 
     return {
@@ -288,6 +383,7 @@ function createTeamBoxScore(
       teamId: team.id,
       teamName: team.name,
       minutes,
+      isStarter: entries.get(player.id)?.isStarter ?? false,
       points,
       rebounds: minutes <= 0 ? 0 : Math.max(0, Math.round((createRebounds(player, rng) + modifier.reboundBonus) * minutes / 28 * injuryMultiplier)),
       assists: minutes <= 0 ? 0 : Math.max(0, Math.round((createAssists(player, rng) + modifier.assistBonus) * minutes / 28 * injuryMultiplier)),
@@ -295,11 +391,17 @@ function createTeamBoxScore(
   }).filter((player) => player.minutes > 0 || player.points > 0);
 }
 
-function getDefaultMinutes(player: Player) {
-  if (player.role === 'Starter') return 30;
-  if (player.role === 'Rotation') return 18;
-  if (player.role === 'Depth') return 7;
-  return 4;
+function splitTeamPoints(teamScore: number, weights: number[]) {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total === 0) return weights.map(() => 0);
+  const shares = weights.map((weight) => teamScore * weight / total);
+  const points = shares.map(Math.floor);
+  const unassigned = teamScore - points.reduce((sum, value) => sum + value, 0);
+  const order = shares.map((share, index) => ({ index, remainder: share - points[index] }))
+    .filter(({ index }) => weights[index] > 0)
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (const { index } of order.slice(0, unassigned)) points[index]++;
+  return points;
 }
 
 function getEffectiveOverall(player: Player) {
@@ -312,10 +414,6 @@ function getEffectiveOverall(player: Player) {
         : 0;
 
   return Math.max(35, player.overall - injuryPenalty);
-}
-
-function getTeamBestOverall(team: Team) {
-  return Math.max(...team.roster.map((player) => player.overall));
 }
 
 function createRebounds(player: Player, rng: () => number) {
@@ -332,27 +430,10 @@ function createAssists(player: Player, rng: () => number) {
   return randomBetween(1, 4, rng);
 }
 
-function createSummary(homeTeam: Team, awayTeam: Team, homeScore: number, awayScore: number, homeTactics: TacticalSettings, matchupLabel: string) {
-  const winner = homeScore > awayScore ? homeTeam : awayTeam;
-  const loser = homeScore > awayScore ? awayTeam : homeTeam;
+function createSummary(home: Team, away: Team, homeScore: number, awayScore: number) {
+  const [winner, loser] = homeScore > awayScore ? [home, away] : [away, home];
   const margin = Math.abs(homeScore - awayScore);
-  const tacticalNote = ` Matchup read: ${matchupLabel}. ${homeTeam.shortName} used ${homeTactics.pace.toLowerCase()} pace with ${homeTactics.offensiveFocus.toLowerCase()} offence.`;
-
-  if (margin <= 3) {
-    return `${winner.name} edged out ${loser.name} in a tense late-game finish.${tacticalNote}`;
-  }
-
-  if (margin >= 18) {
-    return `${winner.name} controlled the game from early on and made a statement win.${tacticalNote}`;
-  }
-
-  return `${winner.name} found enough separation after half-time to beat ${loser.name}.${tacticalNote}`;
-}
-
-function average(values: number[]) {
-  if (values.length === 0) return 0;
-
-  return values.reduce((total, value) => total + value, 0) / values.length;
+  return `${winner.name} beat ${loser.name} by ${margin} ${margin === 1 ? 'point' : 'points'}.`;
 }
 
 function randomBetween(min: number, max: number, rng: () => number) {

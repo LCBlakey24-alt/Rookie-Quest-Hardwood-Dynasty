@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Birmingham Blaze crest</title>
+  <path d="M64 10 114 47l-11 41-39 30-39-30L14 47Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M64 10 114 47l-11 41-39 30-39-30L14 47Z" fill="#321628" stroke="#FF5C49" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 10 114 47l-11 41-39 30-39-30L14 47Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#FFDA8A" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#FFDA8A" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#FF5C49" d="M65 29c6 15 20 17 27 32 7 16-4 36-27 39-24 1-36-15-31-31 3-10 12-17 16-26 1 9 4 12 7 13 6-9 8-19 8-27Z"/>
+ <circle fill="#FFDA8A" cx="64" cy="77" r="19"/>
+ <path fill="none" stroke="#B83436" stroke-width="3.5" d="M45 77h38m-19-19v38m-13-33c8 8 8 20 0 28m26-28c-8 8-8 20 0 28"/>
+ <path fill="#FFDA8A" d="M29 61c0-10 5-17 13-22l-4 15Z"/></g>
+</svg>

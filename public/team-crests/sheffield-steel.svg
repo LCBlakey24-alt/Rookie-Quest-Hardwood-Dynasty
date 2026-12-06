@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Sheffield Steel crest</title>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" fill="#171F2B" stroke="#ACB7CA" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 10 111 36v56l-47 26-47-26V36Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#F1F5F9" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#F1F5F9" stroke-opacity=".10" stroke-width="3"/>
+  <g><path fill="#43556E" d="m34 62 30-25 30 25-30 29Z"/>
+ <path d="m32 76 32-25 32 25-32 25Z" fill="#ACB7CA"/>
+ <path d="m35 60 29-23 29 23-29 24Z" fill="#F1F5F9"/>
+ <path d="m44 60 20-15 20 15-20 16Z" fill="#ACB7CA"/>
+ <path d="m44 76 20 16 20-16" fill="none" stroke="#43556E" stroke-width="4" stroke-linecap="round"/>
+ <path stroke="#43556E" stroke-width="4" stroke-linecap="round" d="M59 60h10m-5-5v10"/></g>
+</svg>

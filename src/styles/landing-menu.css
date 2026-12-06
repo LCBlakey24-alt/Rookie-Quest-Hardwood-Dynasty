@@ -308,3 +308,43 @@
     transform: rotate(35deg) scale(0.92);
   }
 }
+
+.gm-title-screen {
+  box-sizing: border-box;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: clamp(1rem, 4.5vh, 3.3rem) clamp(1rem, 4vw, 3rem);
+  animation: none;
+}
+.gm-title-frame {
+  width: min(100%, 52rem);
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(1rem, 3.5vw, 2.35rem);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #0b1118;
+}
+.gm-title-brand h1 { margin: .35rem 0; font-size: clamp(2.1rem, 6vw, 4.3rem); line-height: 1; letter-spacing: -.045em; }
+.gm-title-brand p:not(.eyebrow), .gm-menu-pane p, .gm-menu-career p { color: #bdd0df; margin: .45rem 0; }
+.gm-title-menu { display: grid; gap: .6rem; max-width: 33rem; }
+.gm-menu-button {
+  background: #131d28; color: #f3f5f7; border: 1px solid #54667b; border-radius: 6px;
+  font: inherit; font-weight: 750; padding: .62em .9em; min-height: 2.5em; text-align: left; cursor: pointer;
+}
+.gm-menu-button:hover { border-color: #ff9a4d; }
+.gm-menu-primary { color: #0b1118; background: #ff9a4d; border-color: #ff9a4d; }
+.gm-title-screen :is(button, input, select, h2, h3):focus-visible { outline: 3px solid #ffdd9e; outline-offset: 3px; }
+.gm-menu-pane { display: grid; gap: .55rem; max-width: 44rem; }
+.gm-menu-pane :is(h2, h3) { margin: 0; }
+.gm-menu-pane > button { width: fit-content; }
+.gm-menu-pane label { display: grid; gap: .35rem; max-width: 100%; font-weight: 700; }
+.gm-menu-pane :is(select, input) { font: inherit; background: #131d28; color: #f3f5f7; border: 1px solid #54667b; border-radius: 6px; padding: .4em; max-width: 100%; }
+.gm-menu-career, .gm-menu-slot { padding: .6rem .85rem; border-left: 2px solid #63dbc7; background: #131d28; }
+.gm-menu-slot p { overflow-wrap: anywhere; }
+.gm-menu-actions { display: flex; flex-wrap: wrap; gap: .55rem; padding-block: .25rem; }
+.gm-menu-notice { margin: 0; font-weight: 700; }
+.gm-setup-page { width: min(96%, 90rem); margin: auto; padding: 1rem 0 2.2rem; }
+.gm-setup-bar { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.gm-setup-bar [role="alert"] { color: #ffadb4; }

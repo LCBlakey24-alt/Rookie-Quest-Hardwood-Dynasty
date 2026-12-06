@@ -1,3 +1,4 @@
+import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
 import type { SimulatedGameResult } from './simulateGame';
@@ -80,6 +81,7 @@ export function archiveCompletedSeason(input: {
   playoffResults: SimulatedGameResult[];
   selectedTeamId: string;
 }): CareerHistory {
+  if (input.history.standingsArchive.some((row) => row.seasonNumber === input.currentSeason)) return input.history;
   const selectedStanding = input.standings.find((standing) => standing.teamId === input.selectedTeamId);
   const regularSeasonWins = selectedStanding?.wins ?? 0;
   const regularSeasonLosses = selectedStanding?.losses ?? 0;
@@ -92,6 +94,7 @@ export function archiveCompletedSeason(input: {
   const currentFinish = selectedStanding ? input.standings.findIndex((standing) => standing.teamId === input.selectedTeamId) + 1 : undefined;
 
   return {
+    ...input.history,
     champions: input.championRecord
       ? [...input.history.champions.filter((record) => record.seasonNumber !== input.currentSeason), input.championRecord]
       : input.history.champions,
@@ -103,8 +106,12 @@ export function archiveCompletedSeason(input: {
       ...input.history.resultArchive.filter((archive) => archive.seasonNumber !== input.currentSeason),
       {
         seasonNumber: input.currentSeason,
-        regularSeasonResults: input.regularSeasonResults,
-        playoffResults: input.playoffResults,
+        regularSeasonResults: input.regularSeasonResults.map(archiveScore),
+        playoffResults: input.playoffResults.map(archiveScore),
+        managedClubPlayers: {
+          league: aggregateSeasonPlayers(input.regularSeasonResults, input.selectedTeamId),
+          playoffs: aggregateSeasonPlayers(input.playoffResults, input.selectedTeamId),
+        },
       },
     ],
     managerRecord: {
@@ -121,6 +128,10 @@ export function archiveCompletedSeason(input: {
         : previousBestFinish,
     },
   };
+}
+
+function archiveScore({ homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {
+  return { homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId };
 }
 
 function createChampionRecord(

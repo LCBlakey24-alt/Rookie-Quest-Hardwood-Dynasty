@@ -1,0 +1,100 @@
+import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
+import { freeAgents } from '../data/freeAgents';
+import { teams } from '../data/teams';
+import type { Player, Team } from '../types/basketball';
+import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
+import { getPlayerContract, getTeamAnnualWages, releasePlayer } from './contracts';
+import { signOffseasonFreeAgent } from './contractOffseason';
+import { signFreeAgent } from './freeAgents';
+
+export function availableMarket(history: CareerHistory, team: Team): FreeAgentEntry[] {
+  const saved = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
+  const seen = new Set([
+    ...team.roster.map((player) => player.id),
+    ...(Array.isArray(history.rivalSignings) ? history.rivalSignings.flatMap((deal) => deal?.player?.id ?? []) : []),
+  ]);
+  return saved.filter((entry) => {
+    const player = entry?.player;
+    if (typeof player?.id !== 'string' || !player.id || typeof player.name !== 'string' ||
+      !Number.isFinite(player.overall) || !Number.isFinite(player.potential) || !Number.isFinite(player.age) ||
+      !Number.isFinite(player.form) || !Number.isFinite(player.morale) || seen.has(player.id)) return false;
+    seen.add(player.id);
+    return true;
+  });
+}
+
+export function replacementWageLimit(history: CareerHistory, team: Team) {
+  const limit = history.replacementWageLimit;
+  if (typeof limit === 'number' && Number.isFinite(limit) && limit >= 0) return limit;
+  // Old saves predate recorded opening payroll. Use the stock club as a fixed legacy baseline, not today's roster.
+  const stock = teams.find((club) => club.id === team.id);
+  return stock ? getTeamAnnualWages(stock) : 0;
+}
+
+export function establishMarketBaseline(history: CareerHistory, team: Team): CareerHistory {
+  // A legacy save may already have negotiated salaries; record its commitments just once.
+  const limit = history.replacementWageLimit;
+  if (typeof limit === 'number' && Number.isFinite(limit) && limit >= 0) return history;
+  return { ...history, replacementWageLimit: Math.max(getTeamAnnualWages(team), replacementWageLimit(history, team)) };
+}
+
+function recordDepartures(market: FreeAgentEntry[], players: Player[], team: Team, kind: 'Released' | 'Expired') {
+  const pool = new Map(market.map((entry) => [entry.player.id, entry]));
+  for (const player of players) {
+    const unsigned = { ...player, contract: undefined, nextSeasonContract: undefined, plannedMinutes: undefined };
+    pool.set(player.id, {
+      player: unsigned,
+      departure: { club: team.name, clubId: team.id, kind, annualWage: getPlayerContract(player, team).annualWage },
+    });
+  }
+  return Array.from(pool.values());
+}
+
+export function releaseToMarket(team: Team, history: CareerHistory, playerId: string) {
+  const player = team.roster.find((row) => row.id === playerId);
+  if (!player) return null;
+  const next = releasePlayer(team, playerId);
+  if (next === team) return null;
+  return {
+    team: next,
+    history: { ...history,
+      freeAgentMarket: recordDepartures(availableMarket(history, team), [player], team, 'Released'),
+      replacementWageLimit: replacementWageLimit(history, team),
+    },
+  };
+}
+
+export function signFromMarket(team: Team, history: CareerHistory, playerId: string, offseason: boolean, plannedMinutes?: number) {
+  const pool = availableMarket(history, team);
+  const entry = pool.find(({ player }) => player.id === playerId);
+  if (!entry) return null;
+  const limit = replacementWageLimit(history, team);
+  const rules = { replacementWageLimit: limit, lastWage: entry.departure?.annualWage };
+  const candidate = plannedMinutes === undefined ? entry.player : { ...entry.player, plannedMinutes };
+  const next = offseason ? signOffseasonFreeAgent(team, candidate, rules) : signFreeAgent(team, candidate, false, rules);
+  if (next === team) return null;
+  return { team: next, history: { ...history, freeAgentMarket: pool.filter(({ player }) => player.id !== playerId), replacementWageLimit: limit } };
+}
+
+/** The same class is visible before signing or rolling over; accepted offers don't regenerate it. */
+export function prepareProspectMarket(history: CareerHistory, team: Team, nextSeason: number, seed: number): CareerHistory {
+  if ((history.prospectIntakeSeason ?? 0) >= nextSeason) return history;
+  const talentSeed = history.talentSeed ?? seed;
+  const market = availableMarket(history, team).filter(({ player }) => !playerRetiresThisOffseason(player));
+  return { ...history, talentSeed, prospectIntakeSeason: nextSeason, freeAgentMarket: [
+    ...market, ...generateProspectClass(nextSeason, talentSeed).map((player) => ({ player, intakeSeason: nextSeason })),
+  ] };
+}
+
+export function rollMarketForward(history: CareerHistory, team: Team, next: Team, departing: Player[], nextSeason?: number, retiring: Player[] = []) {
+  const retiredIds = new Set(retiring.map(({ id }) => id));
+  const pool = availableMarket(history, team).filter(({ player, intakeSeason }) => !retiredIds.has(player.id)
+    && (!nextSeason || (!playerRetiresThisOffseason(player) && (!intakeSeason || nextSeason - intakeSeason <= 3))));
+  const withDepartures = recordDepartures(pool, departing, team, 'Expired');
+  return {
+    ...history,
+    freeAgentMarket: nextSeason ? withDepartures.map((entry) => ({ ...entry, player: ageCareerPlayer(entry.player) })) : withDepartures,
+    // Existing commitments can be replaced, but approved emergency or renewal spend cannot grow the allowance.
+    replacementWageLimit: Math.min(replacementWageLimit(history, team), Math.max(getTeamAnnualWages(team), getTeamAnnualWages(next))),
+  };
+}

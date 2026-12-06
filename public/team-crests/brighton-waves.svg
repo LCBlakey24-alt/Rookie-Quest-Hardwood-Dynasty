@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Brighton Waves crest</title>
+  <path d="M64 12a52 52 0 1 1 0 104 52 52 0 1 1 0-104Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M64 12a52 52 0 1 1 0 104 52 52 0 1 1 0-104Z" fill="#122C41" stroke="#60E3CF" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 12a52 52 0 1 1 0 104 52 52 0 1 1 0-104Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#FF9BAD" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#FF9BAD" stroke-opacity=".10" stroke-width="3"/>
+  <g><circle cx="67" cy="53" r="18" fill="#FF9BAD"/>
+ <path fill="#60E3CF" d="M26 77c15-22 28-25 45-14 11 7 22 7 31-2l-4 15c-12 12-25 12-40 4-12-6-22-4-31 4Z"/>
+ <path fill="#218B94" d="M32 91c12-9 23-10 35-4 10 5 18 5 29-1-6 11-19 17-32 17-13 0-24-3-32-12Z"/>
+ <path fill="none" stroke="#60E3CF" stroke-width="4" stroke-linecap="round" d="M35 89c12-7 23-7 33-2 10 5 18 4 26 1"/></g>
+</svg>

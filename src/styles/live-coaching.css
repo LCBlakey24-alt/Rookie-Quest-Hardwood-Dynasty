@@ -1,0 +1,37 @@
+.live-coaching-page {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.live-coaching {
+  display: grid;
+  gap: .8rem;
+}
+.live-coaching h1, .live-coaching h2, .live-coaching p { margin-block: 0; }
+.live-coaching .halftime-score strong { font-variant-numeric: tabular-nums; }
+.live-coaching fieldset {
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: .45rem;
+}
+.live-coaching label {
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.live-coaching select {
+  max-width: 100%;
+  min-width: 0;
+  padding: .45em;
+  font: inherit;
+}
+.live-coaching section > label { justify-content: flex-start; margin: .4em 0; }
+.live-coaching .live-feed {
+  max-height: 11rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: .25rem .25rem .25rem 2rem;
+}
+.live-coaching .live-feed li { margin-block: .2em; }

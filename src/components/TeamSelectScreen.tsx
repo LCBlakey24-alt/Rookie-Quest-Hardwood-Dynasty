@@ -1,13 +1,15 @@
+import { prepareClubCrest } from '../game/clubCrestUpload';
+import { suggestClub } from '../game/clubIdentity';
+import { generateSeed } from '../game/rng';
 import { useEffect, useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { getTeamProfile } from '../data/teamProfiles';
-import { careerTracks } from '../data/careerPathways';
-import { leagueExpansionProfiles, type LeagueExpansionProfile } from '../data/worldBasketball';
 import type { Team } from '../types/basketball';
 
 type TeamSelectScreenProps = {
   selectedTeamId: string;
   teams: Team[];
+  replacesCareer?: boolean;
   onSelectTeam: (teamId: string) => void;
   onCreateCustomTeam: (input: {
     baseTeamId: string;
@@ -23,11 +25,7 @@ type TeamSelectScreenProps = {
   }) => void;
 };
 
-type ExpansionFilter = 'All' | LeagueExpansionProfile['status'];
-
-const MAX_LOGO_UPLOAD_BYTES = 2 * 1024 * 1024;
-
-export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam }: TeamSelectScreenProps) {
+export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam, replacesCareer }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -37,16 +35,13 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
   const [customTertiaryColor, setCustomTertiaryColor] = useState('#38bdf8');
   const [customLogoUrl, setCustomLogoUrl] = useState<string | undefined>(undefined);
   const [customMiniLogoUrl, setCustomMiniLogoUrl] = useState<string | undefined>(undefined);
-  const [expansionFilter, setExpansionFilter] = useState<ExpansionFilter>('All');
-  const [selectedLeaguePreview, setSelectedLeaguePreview] = useState(leagueExpansionProfiles[0]?.leagueId ?? 'bsbl');
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [preparingCrest, setPreparingCrest] = useState(false);
 
   const highestReputation = [...teams].sort((a, b) => b.reputation - a.reputation)[0];
   const mostHistoric = [...teams].sort((a, b) => b.championships - a.championships)[0];
   const bestRebuild = [...teams].sort((a, b) => a.reputation - b.reputation || a.championships - b.championships)[0];
   const selectedTeam = teams.find((team) => team.id === selectedTeamId) ?? teams[0];
-  const filteredLeagues = leagueExpansionProfiles.filter((league) => expansionFilter === 'All' ? true : league.status === expansionFilter);
-  const activeLeaguePreview = leagueExpansionProfiles.find((league) => league.leagueId === selectedLeaguePreview) ?? filteredLeagues[0] ?? leagueExpansionProfiles[0];
   const trimmedName = customName.trim();
   const trimmedCity = customCity.trim();
   const sanitizedShortName = customShortName.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -66,32 +61,19 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
     setUploadError(null);
   }, [selectedTeam]);
 
-  useEffect(() => {
-    if (!filteredLeagues.length) return;
-    const selectionIsVisible = filteredLeagues.some((league) => league.leagueId === selectedLeaguePreview);
 
-    if (!selectionIsVisible) {
-      setSelectedLeaguePreview(filteredLeagues[0].leagueId);
-    }
-  }, [filteredLeagues, selectedLeaguePreview]);
 
-  function handleUpload(file: File | null, setter: (value: string | undefined) => void) {
+  async function handleUpload(file: File | null, setter: (value: string | undefined) => void) {
     if (!file) return;
-
-    if (file.size > MAX_LOGO_UPLOAD_BYTES) {
-      setUploadError('Logo upload must be 2MB or smaller.');
-      return;
-    }
-
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Please upload an image file.');
-      return;
-    }
-
+    setPreparingCrest(true);
     setUploadError(null);
-    const reader = new FileReader();
-    reader.onload = () => setter(typeof reader.result === 'string' ? reader.result : undefined);
-    reader.readAsDataURL(file);
+    try {
+      setter(await prepareClubCrest(file));
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Logo upload failed.');
+    } finally {
+      setPreparingCrest(false);
+    }
   }
 
   if (!selectedTeam || !highestReputation || !mostHistoric || !bestRebuild) {
@@ -141,60 +123,6 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
         </div>
       </article>
 
-      <article className="panel result-detail-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Career Lab</p>
-            <h3>Playable progression targets</h3>
-          </div>
-          <span className="chip">Mode planning</span>
-        </div>
-        <div className="assistant-notes">
-          {careerTracks.map((track) => (
-            <div className="assistant-note" key={track.id}>
-              <strong>{track.title}</strong>
-              <span>{track.summary}</span>
-              <span>Next playable milestone: {track.stages[0]?.stage ?? track.entryStage}</span>
-            </div>
-          ))}
-        </div>
-      </article>
-
-      <article className="panel result-detail-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Global League Expansion</p>
-            <h3>Play beyond one country</h3>
-          </div>
-          <span className="chip">Road to world mode</span>
-        </div>
-        <div className="option-row" style={{ marginBottom: '0.75rem' }}>
-          {(['All', 'Playable', 'In Development', 'Planned'] as const).map((status) => (
-            <button
-              className={expansionFilter === status ? 'option-button active' : 'option-button'}
-              key={status}
-              onClick={() => setExpansionFilter(status)}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-        <div className="assistant-notes">
-          {filteredLeagues.map((league) => (
-            <button
-              className={selectedLeaguePreview === league.leagueId ? 'assistant-note option-button active' : 'assistant-note option-button'}
-              key={league.leagueId}
-              onClick={() => setSelectedLeaguePreview(league.leagueId)}
-              type="button"
-            >
-              <strong>{league.leagueName} · {league.country} · {league.status}</strong>
-              <span>{league.styleIdentity}</span>
-            </button>
-          ))}
-        </div>
-        {activeLeaguePreview && <LeaguePreviewCard league={activeLeaguePreview} />}
-      </article>
-
       <section className="team-select-grid">
         {teams.map((team) => {
           const isSelected = selectedTeamId === team.id;
@@ -239,7 +167,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
               </div>
 
               <button className={isSelected ? 'primary-action' : 'secondary-action'} onClick={() => onSelectTeam(team.id)}>
-                {isSelected ? 'Selected Team' : 'Select Team'}
+                {replacesCareer ? 'Replace save and take charge' : 'Take charge'}
               </button>
               {isSelected && (
                 <>
@@ -256,6 +184,18 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                   </div>
                   <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
                     <strong>Custom Club Setup</strong>
+                    <button className="secondary-action" disabled={preparingCrest} onClick={() => {
+                      const club = suggestClub(generateSeed());
+                      setCustomName(club.name);
+                      setCustomCity(club.city);
+                      setCustomShortName(club.shortName);
+                      setCustomPrimaryColor(club.primaryColor);
+                      setCustomSecondaryColor(club.secondaryColor);
+                      setCustomTertiaryColor(club.tertiaryColor);
+                      setCustomLogoUrl(undefined);
+                      setCustomMiniLogoUrl(undefined);
+                    }}>Generate Club Identity</button>
+                    <p className="muted">The new club takes over this league slot and gets a simple initials crest unless you add your own logo.</p>
                     <div className="option-row" style={{ marginTop: '0.5rem' }}>
                       <input value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder="Club name" />
                       <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" />
@@ -267,14 +207,15 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       <label className="muted">Tertiary <input type="color" value={customTertiaryColor} onChange={(event) => setCustomTertiaryColor(event.target.value)} /></label>
                     </div>
                     <div className="option-row" style={{ marginTop: '0.5rem' }}>
-                      <label className="muted">Main Logo <input type="file" accept="image/*" onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
-                      <label className="muted">Mini Logo <input type="file" accept="image/*" onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
+                      <label className="muted">Main Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
+                      <label className="muted">Mini Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
                     </div>
+                    {preparingCrest && <span role="status">Preparing crest for the career save…</span>}
                     {uploadError && <span className="warning">{uploadError}</span>}
                   </div>
                   <button
                     className="secondary-action"
-                    disabled={!trimmedName || !trimmedCity || !isValidShortName}
+                    disabled={preparingCrest || !trimmedName || !trimmedCity || !isValidShortName}
                     onClick={() => onCreateCustomTeam({
                       baseTeamId: team.id,
                       name: trimmedName || `${team.city} Custom`,
@@ -288,7 +229,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       miniLogoUrl: customMiniLogoUrl,
                     })}
                   >
-                    Create Custom Club From This Slot
+                    {replacesCareer ? 'Replace save and create custom club' : 'Create custom club'}
                   </button>
                 </>
               )}
@@ -315,19 +256,6 @@ function GuideNote({ body, title }: { body: string; title: string }) {
     <div className="assistant-note">
       <strong>{title}</strong>
       <span>{body}</span>
-    </div>
-  );
-}
-
-function LeaguePreviewCard({ league }: { league: LeagueExpansionProfile }) {
-  return (
-    <div className="assistant-notes" style={{ marginTop: '0.75rem' }}>
-      <div className="assistant-note">
-        <strong>{league.leagueName} deep preview</strong>
-        <span>{league.styleIdentity}</span>
-        <span>{league.signingModel}</span>
-        <span>{league.talentPipeline}</span>
-      </div>
     </div>
   );
 }

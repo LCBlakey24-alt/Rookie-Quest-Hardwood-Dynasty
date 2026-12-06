@@ -1,7 +1,9 @@
+import type { FirstWeekChoice } from '../game/firstWeek';
+import type { SeasonPlayerRow } from '../game/seasonPlayerStats';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { TacticalSettings } from '../game/tactics';
-import type { PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Standing, Team } from './basketball';
+import type { Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Standing, Team } from './basketball';
 
 export type CareerPhase = 'Preseason' | 'Regular Season' | 'Playoffs' | 'Offseason';
 
@@ -21,10 +23,14 @@ export type SeasonStandingArchive = {
   standings: Standing[];
 };
 
+// Keep the historical scoreboard, not large replay, practice and box-score payloads.
+export type ArchivedGame = Pick<SimulatedGameResult, 'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'>;
+
 export type SeasonResultArchive = {
   seasonNumber: number;
-  regularSeasonResults: SimulatedGameResult[];
-  playoffResults: SimulatedGameResult[];
+  regularSeasonResults: ArchivedGame[];
+  playoffResults: ArchivedGame[];
+  managedClubPlayers?: { league: SeasonPlayerRow[]; playoffs: SeasonPlayerRow[] };
 };
 
 export type ManagerCareerRecord = {
@@ -37,7 +43,38 @@ export type ManagerCareerRecord = {
   bestRegularSeasonFinish?: number;
 };
 
+export type FreeAgentEntry = {
+  player: Player;
+  intakeSeason?: number;
+  departure?: { club: string; clubId?: string; kind: 'Released' | 'Expired'; annualWage: number };
+};
+
+export type RivalSigning = {
+  teamId: string;
+  player: Player;
+  startsIn: number;
+  endsAfter: number;
+};
+
+export type MarketDecision = {
+  playerId: string;
+  playerName: string;
+  teamName: string;
+  season: number;
+  annualWage: number;
+  minutes: number;
+  reason: 'Preferred rotation' | 'Preferred club' | 'No counter-offer';
+};
+
 export type CareerHistory = {
+  firstWeek?: FirstWeekChoice;
+  rivalSignings?: RivalSigning[];
+  prospectIntakeSeason?: number;
+  talentSeed?: number;
+  retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];
+  marketDecisions?: MarketDecision[];
+  freeAgentMarket?: FreeAgentEntry[];
+  replacementWageLimit?: number;
   champions: SeasonChampionRecord[];
   standingsArchive: SeasonStandingArchive[];
   resultArchive: SeasonResultArchive[];

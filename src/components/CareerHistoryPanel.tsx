@@ -1,0 +1,66 @@
+import { SeasonStatLine } from './SeasonStatLine';
+import type { ArchivedGame, CareerHistory } from '../types/careerSave';
+
+export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory; teamId: string }) {
+  const record = history.managerRecord;
+  if (!history.champions.length) return null;
+
+  return (
+    <article className="panel season-summary-panel">
+      <p className="eyebrow">Franchise history</p>
+      <h3>Past seasons</h3>
+      <p>{record.seasonsCompleted} archived · {record.regularSeasonWins}–{record.regularSeasonLosses} league · {record.playoffWins}–{record.playoffLosses} playoffs · {record.championships} {record.championships === 1 ? 'title' : 'titles'}</p>
+      {[...history.champions].reverse().map((champion) => {
+        const table = history.standingsArchive.find((entry) => entry.seasonNumber === champion.seasonNumber)?.standings ?? [];
+        const games = history.resultArchive.find((entry) => entry.seasonNumber === champion.seasonNumber);
+        const position = table.findIndex((row) => row.teamId === teamId);
+        const club = table[position];
+        const name = (id: string) => table.find(({ teamId: rowId }) => rowId === id)?.teamName ?? id;
+        const showScores = (list: ArchivedGame[]) => list.map((game) => (
+          <li key={`${game.homeTeamId}-${game.awayTeamId}`}>
+            {name(game.homeTeamId)} {game.homeScore}–{game.awayScore} {name(game.awayTeamId)}
+          </li>
+        ));
+        return (
+          <details key={champion.seasonNumber}>
+            <summary>Season {champion.seasonNumber} · {club ? `${club.wins}–${club.losses}, placed ${position + 1} · ` : ''}Champion: {champion.championTeamName}</summary>
+            {history.retiredPlayers?.filter(({ season }) => season === champion.seasonNumber).map((entry) => <p key={entry.playerId}>
+              <strong>{entry.name}</strong> retired at {entry.age}.{entry.staffRole ? ` Entered the staff market as a ${entry.staffRole}.` : ''}
+            </p>)}
+            {champion.runnerUpTeamName && <p>Runner-up: {champion.runnerUpTeamName}</p>}
+            <details>
+              <summary>Final standings</summary>
+              <ol>{table.map((row) => <li key={row.teamId}>{row.teamName}: {row.wins}–{row.losses}</li>)}</ol>
+            </details>
+            {games?.managedClubPlayers ? (
+              <details>
+                <summary>Squad performance</summary>
+                {(['league', 'playoffs'] as const).map((stage) => {
+                  const managed = games.managedClubPlayers?.[stage].filter((row) => row.teamId === teamId) ?? [];
+                  return <section key={stage} aria-label={stage === 'league' ? 'Archived league performance' : 'Archived playoff performance'}>
+                    <h4>{stage === 'league' ? 'League' : 'Playoffs'}</h4>
+                    {managed.length
+                      ? <ul>{managed.map((row) => <li key={row.playerId}><strong>{row.playerName}:</strong> <SeasonStatLine row={row} /></li>)}</ul>
+                      : <p>No player minutes were recorded for this stage.</p>}
+                  </section>;
+                })}
+              </details>
+            ) : <p>This season was archived before individual stats were saved.</p>}
+            {games && (
+              <>
+                <details>
+                  <summary>Regular-season scores ({games.regularSeasonResults.length})</summary>
+                  <ul>{showScores(games.regularSeasonResults)}</ul>
+                </details>
+                <details>
+                  <summary>Playoff scores ({games.playoffResults.length})</summary>
+                  <ul>{showScores(games.playoffResults)}</ul>
+                </details>
+              </>
+            )}
+          </details>
+        );
+      })}
+    </article>
+  );
+}

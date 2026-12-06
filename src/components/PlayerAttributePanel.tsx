@@ -1,3 +1,4 @@
+import { staffAptitude } from '../game/careerPipeline';
 import { derivePlayerRatingBreakdown, type AthleticRatingKey, type DefensiveRatingKey, type MentalRatingKey, type OffensiveRatingKey } from '../game/playerRatingBreakdown';
 import type { Player } from '../types/basketball';
 
@@ -50,6 +51,7 @@ const mentalLabels: Record<MentalRatingKey, string> = {
 
 export function PlayerAttributePanel({ player }: PlayerAttributePanelProps) {
   const breakdown = derivePlayerRatingBreakdown(player);
+  const backroom = player.age >= 30 ? staffAptitude(player) : null;
 
   return (
     <article className="panel player-attribute-panel">
@@ -68,6 +70,7 @@ export function PlayerAttributePanel({ player }: PlayerAttributePanelProps) {
         <AttributeScore label="Mentality" value={breakdown.mentality.overall} />
       </div>
 
+      {backroom && <p className="muted"><strong>Potential after playing:</strong> Coaching {backroom.teaching} · Scouting {backroom.spottingTalent}. A strong fit can lead to a staff role after retirement.</p>}
       <div className="attribute-breakdown-grid">
         <RatingGroup title="Offense" overall={breakdown.offense.overall} ratings={breakdown.offense.ratings} labels={offensiveLabels} />
         <RatingGroup title="Defense" overall={breakdown.defense.overall} ratings={breakdown.defense.ratings} labels={defensiveLabels} />

@@ -2,6 +2,7 @@ import type { Player, Position, RotationPlan, Team } from '../types/basketball';
 
 export const TARGET_TEAM_MINUTES = 200;
 export const STARTER_COUNT = 5;
+export const MAX_REGULATION_MINUTES = 40;
 
 const starterMinutesByPosition: Record<Position, number> = {
   PG: 32,
@@ -23,11 +24,11 @@ export function createDefaultRotation(team: Team): RotationPlan {
   const starterIds = new Set(starters.map((player) => player.id));
   let benchOrder = 1;
 
-  return team.roster.map((player) => {
+  const rotation = team.roster.map((player) => {
     const isStarter = starterIds.has(player.id);
     const minutes = isStarter
       ? starterMinutesByPosition[player.position]
-      : roleFallbackMinutes[player.role];
+      : player.plannedMinutes ?? roleFallbackMinutes[player.role];
 
     return {
       playerId: player.id,
@@ -36,6 +37,7 @@ export function createDefaultRotation(team: Team): RotationPlan {
       benchOrder: isStarter ? 0 : benchOrder++,
     };
   });
+  return balanceGameMinutes(rotation);
 }
 
 export function normaliseRotation(team: Team, rotation?: RotationPlan | null): RotationPlan {
@@ -125,7 +127,7 @@ export function getRotationWarnings(team: Team, rotation: RotationPlan): string[
   const warnings: string[] = [];
 
   if (starters.length !== STARTER_COUNT) warnings.push(`You need exactly ${STARTER_COUNT} starters.`);
-  if (Math.abs(totalMinutes - TARGET_TEAM_MINUTES) > 8) warnings.push(`Expected minutes should be close to ${TARGET_TEAM_MINUTES}. Current total: ${totalMinutes}.`);
+  if (totalMinutes !== TARGET_TEAM_MINUTES) warnings.push(`Planned minutes total ${totalMinutes}. Match minutes are balanced to ${TARGET_TEAM_MINUTES} at tip-off.`);
   if (!starterPlayers.some((player) => player.position === 'PG')) warnings.push('Starting five has no point guard.');
   if (!starterPlayers.some((player) => player.position === 'C')) warnings.push('Starting five has no centre.');
   if (entries.some((entry) => entry.minutes > 38)) warnings.push('One or more players are above 38 minutes and may fatigue quickly.');
@@ -136,6 +138,49 @@ export function getRotationWarnings(team: Team, rotation: RotationPlan): string[
 
 export function getTotalRotationMinutes(rotation: RotationPlan) {
   return rotation.reduce((total, entry) => total + entry.minutes, 0);
+}
+
+/** Fit a planned rotation to a regulation game without changing the saved plan. */
+export function resolveGameRotation(team: Team, rotation?: RotationPlan | null): RotationPlan {
+  const planned = normaliseRotation(team, rotation);
+  return balanceGameMinutes(planned.some(({ minutes }) => minutes > 0) ? planned : createDefaultRotation(team));
+}
+
+function balanceGameMinutes(rotation: RotationPlan): RotationPlan {
+  const total = getTotalRotationMinutes(rotation);
+  const target = Math.min(TARGET_TEAM_MINUTES, rotation.length * MAX_REGULATION_MINUTES);
+  if ((total === target && rotation.every(({ minutes }) => minutes <= MAX_REGULATION_MINUTES)) || total === 0) return rotation;
+
+  const quotas = rotation.map(({ minutes }) => minutes * target / total);
+  const balanced = quotas.map((quota) => Math.min(MAX_REGULATION_MINUTES, Math.floor(quota)));
+  let remaining = target - balanced.reduce((sum, minutes) => sum + minutes, 0);
+  while (remaining > 0) {
+    let best = -1;
+    for (let index = 0; index < rotation.length; index++) {
+      if (balanced[index] === MAX_REGULATION_MINUTES) continue;
+      if (best === -1
+        || (rotation[index].minutes > 0 && rotation[best].minutes === 0)
+        || ((rotation[index].minutes > 0) === (rotation[best].minutes > 0)
+          && quotas[index] - balanced[index] > quotas[best] - balanced[best])) best = index;
+    }
+    balanced[best]++;
+    remaining--;
+  }
+  return rotation.map((entry, index) => ({ ...entry, minutes: balanced[index] }));
+}
+
+/** Minutes-weighted values for the players who actually take the floor. */
+export function rotationAverage(team: Team, rotation: RotationPlan, read: (player: Player) => number, startersOnly = false) {
+  const entries = new Map(rotation.map((entry) => [entry.playerId, entry]));
+  let total = 0;
+  let weighted = 0;
+  for (const player of team.roster) {
+    const entry = entries.get(player.id);
+    if (!entry || (startersOnly && !entry.isStarter)) continue;
+    total += entry.minutes;
+    weighted += entry.minutes * read(player);
+  }
+  return total > 0 ? weighted / total : 0;
 }
 
 function chooseDefaultStarters(players: Player[]) {
@@ -214,5 +259,5 @@ function getPlayer(team: Team, playerId: string) {
 function clampMinutes(minutes: number) {
   if (!Number.isFinite(minutes)) return 0;
 
-  return Math.max(0, Math.min(48, Math.round(minutes)));
+  return Math.max(0, Math.min(MAX_REGULATION_MINUTES, Math.round(minutes)));
 }

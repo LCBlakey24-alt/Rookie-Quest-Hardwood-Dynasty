@@ -1,3 +1,4 @@
+import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useMemo, useState } from 'react';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, PlayerDevelopmentChange, Standing, Team } from '../types/basketball';
@@ -65,7 +66,7 @@ export function InboxScreen({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const state = window.localStorage.getItem(inboxStorageKey);
+    const state = readLocalPreference(inboxStorageKey);
     if (!state) return;
     try {
       const parsed = JSON.parse(state) as { readIds?: string[]; pinnedIds?: string[]; snoozedIds?: string[] };
@@ -79,7 +80,7 @@ export function InboxScreen({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem(inboxStorageKey, JSON.stringify({ readIds, pinnedIds, snoozedIds }));
+    writeLocalPreference(inboxStorageKey, JSON.stringify({ readIds, pinnedIds, snoozedIds }));
   }, [inboxStorageKey, readIds, pinnedIds, snoozedIds]);
 
   useEffect(() => {
