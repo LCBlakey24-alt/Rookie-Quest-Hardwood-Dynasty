@@ -14,7 +14,9 @@ export const NABL_RULES = { id: 'nabl-pro-v1', regulationQuarters: 4, quarterMin
 export const IBL_RULES = { id: 'ibl-fiba-v1', gamesPerClub: 34, qualifiers: 8, clubCount: 18 } as const;
 export const ECL_RULES = { id: 'ecl-fiba-v1', gamesPerClub: 38, qualifiers: 10, clubCount: 20 } as const;
 export type EuropeRulesId = typeof IBL_RULES.id | typeof ECL_RULES.id;
-export type CompetitionRulesId = typeof BSBL_RULES.id | typeof NABL_RULES.id | EuropeRulesId | NationalRulesId;
+export const COLLEGE_RULES = { id: 'usa-college-v1', periods: 2, periodMinutes: 20 } as const;
+export const isCollegeRules = (id: unknown): id is typeof COLLEGE_RULES.id => id === COLLEGE_RULES.id;
+export type CompetitionRulesId = typeof COLLEGE_RULES.id | typeof BSBL_RULES.id | typeof NABL_RULES.id | EuropeRulesId | NationalRulesId;
 export const isEuropeRules = (id: unknown): id is EuropeRulesId => id === IBL_RULES.id || id === ECL_RULES.id;
 export const usesIdentifiedFixtures = (id: unknown) => isNABLRules(id) || isEuropeRules(id) || nationalKeyForRules(id) !== undefined;
 export const hasPlayIn = (id: unknown) => {
@@ -26,8 +28,9 @@ export const isVersionedFixture = (id?: string) => fixturePrefixes.has(id?.split
 export const isBSBLRules = (value: unknown): value is typeof BSBL_RULES.id => value === BSBL_RULES.id;
 
 export const isNABLRules = (value: unknown): value is typeof NABL_RULES.id => value === NABL_RULES.id;
-export const usesCompetitionClock = (value: unknown): value is CompetitionRulesId => isBSBLRules(value) || usesIdentifiedFixtures(value);
-export const quarterLength = (value: unknown) => isNABLRules(value) ? NABL_RULES.quarterMinutes : BSBL_RULES.quarterMinutes;
+export const usesCompetitionClock = (value: unknown): value is CompetitionRulesId => isBSBLRules(value) || usesIdentifiedFixtures(value) || isCollegeRules(value);
+export const quarterLength = (value: unknown) => isCollegeRules(value) ? COLLEGE_RULES.periodMinutes : isNABLRules(value) ? NABL_RULES.quarterMinutes : BSBL_RULES.quarterMinutes;
+export const regulationPeriods = (value: unknown) => isCollegeRules(value) ? COLLEGE_RULES.periods : BSBL_RULES.regulationQuarters;
 
 export function seededDrawKey(seed: string | number, label: string) {
   let hash = 2166136261;

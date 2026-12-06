@@ -1,4 +1,4 @@
-import { BSBL_RULES, usesCompetitionClock, quarterLength, seededDrawKey, type CompetitionRulesId } from './competitionRules';
+import { BSBL_RULES, usesCompetitionClock, quarterLength, regulationPeriods, seededDrawKey, type CompetitionRulesId } from './competitionRules';
 import { createSeededRng } from './rng';
 import { mergePlaybookReports, type PlaybookReport } from './playbookReport';
 import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact';
@@ -160,12 +160,13 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
   if (!useQuickClock) return match;
   let clock = startLiveCoaching(match, 'home');
-  for (let tick = 0; tick < quarterLength(match.competitionRulesId) * 2; tick++) clock = tickLiveCoaching(match, clock, rng, true);
+  for (let tick = 0; tick < quarterLength(match.competitionRulesId) * regulationPeriods(match.competitionRulesId) / 2; tick++) clock = tickLiveCoaching(match, clock, rng, true);
   return { ...match, quickClock: clock, firstHalf: mergeLivePeriods(match, clock.periods) };
 }
 
 function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => number) {
-  const regulation = BSBL_RULES.regulationQuarters * quarterLength(match.competitionRulesId);
+  const periods = regulationPeriods(match.competitionRulesId);
+  const regulation = periods * quarterLength(match.competitionRulesId);
   const maxMinutes = regulation + 32 * BSBL_RULES.overtimeMinutes;
   let state = { ...clock, tactics: match.home.tactics };
   let fallback: (() => number) | undefined;
@@ -178,9 +179,9 @@ function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => n
     time = liveTime(state);
   }
   if (!time.finished) throw new Error('The fixture could not produce a valid overtime result. Check that both teams have a playable roster.');
-  const overtime = state.periods.slice(BSBL_RULES.regulationQuarters);
+  const overtime = state.periods.slice(periods);
   return {
-    ...assembleMatchResult(match, match.home, match.away, match.firstHalf, mergeLivePeriods(match, state.periods.slice(2, 4)),
+    ...assembleMatchResult(match, match.home, match.away, match.firstHalf, mergeLivePeriods(match, state.periods.slice(periods / 2, periods)),
       overtime.length ? mergeLivePeriods(match, overtime) : undefined, overtime),
     quarterScores: quarterScores(state),
     teamFouls: state.teamFouls,

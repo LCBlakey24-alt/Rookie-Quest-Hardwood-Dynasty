@@ -1,3 +1,4 @@
+import { collegeWinner } from './collegeCompetition';
 import { nationalKeyForRules } from '../data/nationalFormats';
 import { nationalPostseason } from './nationalPostseason';
 import { europePostseason } from './europePostseason';
@@ -44,7 +45,12 @@ export function startNextSeason(input: SeasonFinish) {
   if (!champion || !runnerUp || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
   const projection = projectOffseasonRoster(team);
   if (projection.shortage > 0) return null;
-  const { offseasonCamp, ...settledHistory } = history;
+  const { offseasonCamp, collegeBasketball, ...settledHistory } = history;
+  const collegeFinal = collegeBasketball?.season === season && Array.isArray(collegeBasketball.games)
+    ? collegeBasketball.games.find((game) => game.id === 'col-nat-2-0') : undefined;
+  if (collegeFinal && collegeBasketball) {
+    settledHistory.lastCollegeBasketball = { season, championId: collegeWinner(collegeFinal), watched: collegeBasketball.watch.length };
+  }
   const plan = offseasonCamp?.season === season ? offseasonCamp : undefined;
   const consolidated = { ...settledHistory, developmentFund: { season, balance: budgetForCamp(settledHistory, season) } };
   const camp = plan ? completeDevelopmentCamp({ team, returning: projection.team,

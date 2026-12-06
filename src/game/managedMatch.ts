@@ -1,4 +1,4 @@
-import { isVersionedFixture, quarterLength } from './competitionRules';
+import { isVersionedFixture, quarterLength, regulationPeriods } from './competitionRules';
 import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
 import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
@@ -29,7 +29,8 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
     if (value.live || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
       clock.manualFive !== null || !validLiveCoaching(clock, value.match, home.team.id)) return null;
     const time = liveTime(clock);
-    if (time.index !== 1 || time.total !== quarterLength(value.match.competitionRulesId) * 2 ||
+    const halfway = regulationPeriods(value.match.competitionRulesId) / 2;
+    if (time.index !== halfway - 1 || time.total !== quarterLength(value.match.competitionRulesId) * halfway ||
       time.home !== firstHalf.homeScore || time.away !== firstHalf.awayScore) return null;
   }
   if (value.live && !validLiveCoaching(value.live, value.match, selectedTeamId)) return null;

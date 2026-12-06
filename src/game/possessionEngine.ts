@@ -1,4 +1,4 @@
-import { callDefensiveFoul, personalFoulLimit, playerFoulCount, type PersonalFoulWindow } from './liveTeamFouls';
+import { callDefensiveFoul, collegeBonus, personalFoulLimit, playerFoulCount, type PersonalFoulWindow } from './liveTeamFouls';
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
 import { physicalCourtEffects, physicalProfile } from './physicalProfile';
 import { recordPlayTrip, type PlaybookReport } from './playbookReport';
@@ -16,8 +16,8 @@ type Side = { team: Team; rotation: RotationPlan; tactics: TacticalSettings; pre
 type Rng = () => number;
 type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
 type FoulWindow = { home: number; away: number };
-type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
-type MatchWindow = { possessionsPerSide: number; neutralVenue?: true; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
+type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean };
+type MatchWindow = { possessionsPerSide: number; neutralVenue?: true; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -153,15 +153,19 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   if (whistled) {
     // Legacy matches retain their original two-shot abstraction. Live BSBL distinguishes
     // off-ball/drive contact from contact on a missed shot; the throw-in keeps possession.
-    let attempts = 2;
+    let attempts = 2, oneAndOne = false;
     let taker = shooter;
     if (foul) {
       const inAct = rng() < .55;
-      const call = callDefensiveFoul(foul.counts[foul.end], inAct ? (zone === 'corner' || zone === 'above' ? 3 : 2) : null, foul.penalty?.(foul.end));
+      const shot = inAct ? (zone === 'corner' || zone === 'above' ? 3 : 2) : null;
+      const before = foul.counts[foul.end];
+      const college = foul.collegeFouls ? collegeBonus(before, shot) : undefined;
+      const call = callDefensiveFoul(before, shot, college ? college.attempts > 0 : foul.penalty?.(foul.end));
       foul.counts[foul.end] = call.teamFouls;
-      attempts = call.attempts;
+      attempts = college?.attempts ?? call.attempts;
+      oneAndOne = college?.oneAndOne ?? false;
       if (!inAct) taker = handler;
-      const label = call.penalty === 'bonus' ? 'Bonus: two free throws.'
+      const label = oneAndOne ? 'Bonus: one-and-one free throws.' : call.penalty === 'bonus' ? 'Bonus: two free throws.'
         : call.penalty === 'shooting' ? `Shooting foul: ${attempts} free throws.` : 'Throw-in; the offence keeps the ball.';
       const personal = foul.personal;
       const id = defender.line.playerId;
@@ -181,12 +185,15 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     if (attempts) {
       const chance = freeThrowChance(taker.skills, version);
       const before = taker.line.points;
+      let taken = 0;
       for (let i = 0; i < attempts; i++) {
+        taken++;
         taker.line.shooting.ft[1]++;
         if (rng() < chance) { taker.line.shooting.ft[0]++; taker.line.points++; }
+        else if (oneAndOne && i === 0) break;
       }
       if (evidence) evidence.points = taker.line.points - before;
-      observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${taker.line.points - before}/${attempts} free throws.`, { teamId: taker.line.teamId, points: taker.line.points - before });
+      observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${taker.line.points - before}/${taken} free throws.`, { teamId: taker.line.teamId, points: taker.line.points - before });
       return false;
     }
   }
@@ -286,7 +293,7 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
       points: 0,
       ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
     } : undefined;
-    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, penalty: window.penalty } : undefined);
+    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty } : undefined);
     if (trip) collector?.record(side, trip);
     if (playbook && trip?.play) recordPlayTrip(playbook[side], plan.call,
       trip.points, trip.loss?.kind === 'turnover', trip.play, plan.pairAvailable);

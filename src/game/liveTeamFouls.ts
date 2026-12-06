@@ -47,3 +47,9 @@ export function validPersonalFouls(fouls: LivePersonalFouls, players: Record<End
       .every(([id, count]) => players[end].has(id) && Number.isInteger(count) && count > 0 && count <= limit);
   });
 }
+
+
+export function collegeBonus(teamFoulsBefore:number, shot:2|3|null) {
+  if(shot!==null)return { attempts:shot, oneAndOne:false };
+  return { attempts: teamFoulsBefore>=6?2:0, oneAndOne:teamFoulsBefore>=6&&teamFoulsBefore<9 };
+}
