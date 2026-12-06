@@ -91,3 +91,14 @@
 }
 .gm-phone-dock button[aria-current] { color: #edf5ff; border-color: #47709f; background: #233c5b; }
 .gm-phone-home { margin: .12rem auto .37rem; width: 4rem; height: .19rem; border-radius: 1rem; background: #9ba9ba; }
+
+.gm-text-filters { display: flex; flex-wrap: wrap; gap: .28rem; margin: .38rem 0 .5rem; }
+.gm-text-filters button {
+  padding: .31rem .43rem; background: #142438; border: 1px solid #4d6481; border-radius: .55rem;
+  color: #dbebff; cursor: pointer; font: 700 .67rem/1.2 system-ui, sans-serif;
+}
+.gm-text-filters button[aria-pressed="true"] { color: #fff7ea; background: #493818; border-color: #d8b46b; }
+.gm-text-filters button span { margin-inline-start: .19rem; font-variant-numeric: tabular-nums; }
+.gm-phone-row-badges { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: .19rem; }
+.gm-phone-pill-action, .gm-phone-quick strong.gm-phone-action-count { background: #f3d496; color: #281b06; }
+.gm-phone-quick strong.gm-phone-action-count { padding: .16rem .28rem; border-radius: .32rem; white-space: nowrap; }

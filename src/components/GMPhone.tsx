@@ -7,6 +7,7 @@ import { PlayerPortrait } from './PlayerPortrait';
 
 type Person = { id: string; name: string; role: string; player?: Player };
 type PhoneView = Channel | 'Contacts';
+type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }] as const;
 
@@ -17,6 +18,7 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
   const [view, setView] = useState<PhoneView>('Email');
   const [emailId, setEmailId] = useState<string | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [textFilter, setTextFilter] = useState<TextFilter>('All');
   const [contactFilter, setContactFilter] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -43,6 +45,23 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
   };
   const currentPerson = chatId ? personFor(chatId) : undefined;
   const thread = chatId ? [...(chats.get(chatId) ?? [])].reverse() : [];
+  const textRows = [...chats].map(([id, items]) => {
+    const latest = items[0];
+    const reply = replyFor(latest);
+    const state = reply ? replyState(reply, clock) : null;
+    const unreadCount = items.reduce((n, message) => n + unreadIds(message).length, 0);
+    const needsReply = items.some((m) => m.options && !m.archived && !replyFor(m));
+    const awaiting = items.some((m) => { const sent = replyFor(m); return sent && replyState(sent, clock) === 'waiting'; });
+    const preview = state === 'arrived' ? reply?.followUp?.body ?? latest.subject : latest.subject;
+    return { id, person: personFor(id), unreadCount, needsReply, awaiting, preview };
+  }).sort((a, b) => Number(b.needsReply) - Number(a.needsReply) || Number(b.unreadCount > 0) - Number(a.unreadCount > 0));
+  const actionCount = textRows.filter((row) => row.needsReply).length;
+  const filters: { label: TextFilter; count: number }[] = [
+    { label: 'All', count: textRows.length },
+    { label: 'Unread', count: textRows.filter((row) => row.unreadCount > 0).length },
+    { label: 'Needs reply', count: actionCount },
+  ];
+  const shownTexts = textRows.filter((row) => textFilter === 'All' || (textFilter === 'Unread' ? row.unreadCount > 0 : row.needsReply));
   const total = unread('Email') + unread('Texts');
   const navKey = view === 'Texts' && chatId ? chatId : currentEmail?.id ?? view;
   const switchView = (next: PhoneView) => { setView(next); setEmailId(null); setChatId(null); };
@@ -61,18 +80,21 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
     trigger.current = button;
     switchView(kind);
     setContactFilter('');
+    setTextFilter(kind === 'Texts' && actionCount > 0 && !unread('Texts') ? 'Needs reply' : 'All');
     dialog.current?.showModal();
     title.current?.focus();
   }
 
   return <div className="gm-phone">
-    <span className="gm-sr-only" role="status">GM phone: {unread('Email')} unread emails, {unread('Texts')} unread texts.</span>
+    <span className="gm-sr-only" role="status">GM phone: {unread('Email')} unread emails, {unread('Texts')} unread texts, {actionCount} conversations need a reply.</span>
     {apps.slice(0, 2).map(({ name, Icon }) => {
       const channel = name as Channel, count = unread(channel);
+      const needsReply = channel === 'Texts' ? actionCount : 0;
       return <button type="button" className="gm-phone-quick" key={name}
-        aria-label={name + (count ? `, ${count} unread` : '')} aria-haspopup="dialog"
+        aria-label={name + (count ? `, ${count} unread` : '') + (needsReply ? `, ${needsReply} to reply` : '')} aria-haspopup="dialog"
         onClick={(event) => open(channel, event.currentTarget)}>
         <Icon size={17} aria-hidden="true" /><span>{name}</span>{count > 0 && <strong aria-hidden="true">{count}</strong>}
+        {needsReply > 0 && <strong className="gm-phone-action-count" aria-hidden="true">{needsReply} to reply</strong>}
       </button>;
     })}
     <dialog aria-labelledby="gm-phone-title" className="gm-phone-dialog" ref={dialog} onClose={() => trigger.current?.focus()}>
@@ -139,34 +161,39 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
                 </> : message.options && !message.archived ? <div className="gm-chat-choices" role="group" aria-label="Choose your reply">
                   <span>Reply to {message.sender.split(' ')[0]}</span>
                   {(Object.keys(message.options) as Reply[]).map((choice) => <button key={choice} type="button"
-                    onClick={() => { onReply(message, choice); requestAnimationFrame(() => chatEnd.current?.scrollIntoView({ block: 'nearest' })); }}>
+                    onClick={() => { onReply(message, choice); requestAnimationFrame(() => {
+                      chatEnd.current?.focus({ preventScroll: true });
+                      chatEnd.current?.scrollIntoView({ block: 'nearest' });
+                    }); }}>
                     {message.options?.[choice]}
                   </button>)}
                 </div> : <p className="gm-chat-meta">Archived conversation</p>}
               </section>;
             })}
-            <span ref={chatEnd} />
+            <span ref={chatEnd} tabIndex={-1} aria-label="End of conversation" />
           </> : <>
             <h3>Texts</h3>
-            {chats.size > 0 ? <ul className="gm-phone-rows">{[...chats].map(([id, items]) => {
-              const person = personFor(id);
-              const latest = items[0];
-              const reply = replyFor(latest);
-              const state = reply ? replyState(reply, clock) : null;
-              const count = items.reduce((n, message) => n + unreadIds(message).length, 0);
-              const needsReply = items.some((m) => m.options && !m.archived && !replyFor(m));
-              return <li key={id}><button type="button" onClick={() => selectChat(id)}>
+            <div className="gm-text-filters" role="group" aria-label="Filter conversations">
+              {filters.map(({ label, count }) => <button key={label} type="button" aria-pressed={textFilter === label}
+                onClick={() => setTextFilter(label)}>{label} <span>{count}</span></button>)}
+            </div>
+            {shownTexts.length > 0 ? <ul className="gm-phone-rows">{shownTexts.map(({ id, person, preview, unreadCount, needsReply, awaiting }) => (
+              <li key={id}><button type="button" onClick={() => selectChat(id)}>
                 <PhoneAvatar person={person} team={team} />
-                <span><strong>{person.name}</strong><small>{state === 'waiting' ? 'Awaiting reply' : state === 'arrived'
-                  ? reply?.followUp?.body : latest.subject}</small></span>
-                {count > 0 ? <span className="gm-phone-pill">{count} new</span> : needsReply && <span className="gm-phone-pill">Reply needed</span>}
-              </button></li>;
-            })}</ul> : <p className="gm-phone-muted">No texts yet. Browse Contacts to see who’s at the club.</p>}
+                <span><strong>{person.name}</strong><small>{preview}</small></span>
+                <span className="gm-phone-row-badges">
+                  {unreadCount > 0 && <span className="gm-phone-pill">{unreadCount} new</span>}
+                  {needsReply ? <span className="gm-phone-pill gm-phone-pill-action">Reply needed</span>
+                    : awaiting && <span className="gm-phone-pill">Awaiting reply</span>}
+                </span>
+              </button></li>
+            ))}</ul> : <p className="gm-phone-muted" role="status">{textFilter === 'Unread' ? 'No unread texts.'
+              : textFilter === 'Needs reply' ? 'No conversations need a reply.' : 'No texts yet. Browse Contacts to see who’s at the club.'}</p>}
           </>}
         </div>
         <nav className="gm-phone-dock" aria-label="Phone apps">
           {apps.map(({ name, Icon }) => <button key={name} type="button" aria-current={view === name ? 'page' : undefined}
-            onClick={() => switchView(name)}>
+            onClick={() => { if (name === 'Texts') setTextFilter('All'); switchView(name); }}>
             <Icon size={19} aria-hidden="true" /><span>{name}</span>
           </button>)}
         </nav>
