@@ -1,3 +1,5 @@
+import { getSeasonObjective } from './game/clubOffer';
+import { ClubOfferScreen } from './components/ClubOfferScreen';
 import { coachPlayProfile } from './game/playbook';
 import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
@@ -99,6 +101,8 @@ export function App() {
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [offerTeam, setOfferTeam] = useState<Team | null>(null);
+  const [returnClubId, setReturnClubId] = useState<string | null>(null);
   const skipCareerWrite = useRef(false);
   const [results, setResults] = useState<SimulatedGameResult[]>(initialSave?.results ?? []);
   const [currentSeason, setCurrentSeason] = useState(initialSave?.currentSeason ?? 1);
@@ -297,6 +301,8 @@ export function App() {
   function beginClubSetup() {
     // No mutation to the active career until the GM confirms by taking a club.
     setSetupError(null);
+    setOfferTeam(null);
+    setReturnClubId(null);
     setActiveView('Team Select');
   }
 
@@ -355,7 +361,7 @@ export function App() {
     return undefined;
   }
 
-  function confirmNewClub(team: Team) {
+  function confirmNewClub(team: Team, openingRoutine: ManagerRoutine) {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: establishMarketBaseline(createEmptyCareerHistory(), team),
@@ -363,7 +369,7 @@ export function App() {
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
       tactics: defaultTactics, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
-      managerRoutine: defaultRoutine, pendingMatch: null,
+      managerRoutine: openingRoutine, pendingMatch: null,
     };
     const stored = replaceLocalCareer(fresh);
     if (!stored.ok) {
@@ -374,7 +380,8 @@ export function App() {
   }
 
   function handleSelectTeam(teamId: string) {
-    confirmNewClub(lockRosterContracts(getTeam(teamId)));
+    setSetupError(null);
+    setOfferTeam(lockRosterContracts(getTeam(teamId)));
   }
 
   function handleRenewContract(playerId: string) {
@@ -442,7 +449,8 @@ export function App() {
         potential: Math.max(player.overall + overallDelta + 2, Math.min(95, player.potential + overallDelta)),
       })),
     });
-    confirmNewClub(customTeam);
+    setSetupError(null);
+    setOfferTeam(customTeam);
   }
 
   function handleAdvanceDay() {
@@ -722,11 +730,14 @@ export function App() {
     <main className="gm-setup-page">
       <div className="gm-setup-bar">
         <button className="secondary-action" onClick={() => openMainMenu()}>Back to main menu</button>
-        {hasCareer && <p className="muted">Your current career is untouched until you take charge of a club.</p>}
+        {hasCareer && <p className="muted">Your current career is untouched until you accept a job.</p>}
         {setupError && <p role="alert">{setupError}</p>}
       </div>
-      <TeamSelectScreen selectedTeamId={DEFAULT_TEAM_ID} teams={teams} onSelectTeam={handleSelectTeam}
-        onCreateCustomTeam={handleCreateCustomTeam} replacesCareer={hasCareer} />
+      {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} replacesCareer={hasCareer}
+        accept={(openingRoutine) => confirmNewClub(offerTeam, openingRoutine)}
+        back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> :
+        <TeamSelectScreen selectedTeamId={DEFAULT_TEAM_ID} teams={teams} onSelectTeam={handleSelectTeam}
+          onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} />}
     </main>
   );
 
@@ -1460,16 +1471,6 @@ function getOrdinalPosition(position: number) {
         : 'th';
 
   return `${position}${suffix}`;
-}
-
-function getSeasonObjective(reputation: number) {
-  if (reputation >= 82) {
-    return { title: 'Title Push', targetRank: 2, summary: 'Board expects a top-2 finish and deep playoff run.' };
-  }
-  if (reputation >= 74) {
-    return { title: 'Playoff Lock', targetRank: 4, summary: 'Board expects a stable playoff seed and positive momentum.' };
-  }
-  return { title: 'Build Year', targetRank: 6, summary: 'Board expects competitive progress and squad development.' };
 }
 
 function getObjectiveProgress(
