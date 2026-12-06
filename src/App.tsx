@@ -75,7 +75,7 @@ import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
 import { calculateSimulationDiagnostics } from './game/simulationDiagnostics';
 import { useSimulationRng } from './game/useSimulationRng';
-import { finishMatch, startMatch, type MatchAtBreak, type SimulatedGameResult } from './game/simulateGame';
+import { compactFixtureResult, finishMatch, startMatch, type MatchAtBreak, type SimulatedGameResult } from './game/simulateGame';
 import { defaultTactics, tacticOptions, type Pace, type TacticalSettings } from './game/tactics';
 import { calculateWinProbability } from './game/winProbability';
 import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from './types/basketball';
@@ -150,6 +150,7 @@ export function App() {
   const [trainingFocus, setTrainingFocus] = useState<TrainingFocus>(initialSave?.trainingFocus ?? 'Balanced');
   const [simNotice, setSimNotice] = useState<string | null>(null);
   const [simKeyEvent, setSimKeyEvent] = useState<SimKeyEvent>('Next My Game');
+  const [nablProgress, setNablProgress] = useState<string | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
   const [pendingMatch, setPendingMatch] = useState<PendingMatch | null>(initialSave?.pendingMatch ?? null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
@@ -606,7 +607,8 @@ export function App() {
     for (const fixture of fixtures) {
       const { match, preparedRoutine } = startFixture(fixture, state);
       const settled = settleFixture(match, preparedRoutine, state);
-      batchResults.push(isNabl ? { ...settled.result, fixtureId: fixture.id } : settled.result);
+      const result = isNabl && !preparedRoutine ? compactFixtureResult(settled.result) : settled.result;
+      batchResults.push(isNabl ? { ...result, fixtureId: fixture.id } : result);
       state = settled.state;
     }
     return { batchResults, state };
@@ -695,7 +697,8 @@ export function App() {
     if (simulationLock.current || pendingMatch) return;
     simulationLock.current = true;
     setIsSimulating(true);
-    setSimNotice('Simulating NABL fixtures…');
+    setNablProgress(fixtures.length ? `NABL regular season: 0 of ${fixtures.length} fixtures` : 'NABL postseason');
+    setSimNotice(null);
     let state = createBatchState();
     const regular = [...results];
     const postseason = [...playoffResults];
@@ -706,8 +709,10 @@ export function App() {
         const batch = simulateFixturesBatch(fixtures.slice(i, i + 24), state);
         regular.push(...batch.batchResults);
         state = batch.state;
+        if ((i / 24) % 4 === 0) setNablProgress(`NABL regular season: ${i + batch.batchResults.length} of ${fixtures.length} fixtures`);
       }
       if (includePlayoffs) {
+        setNablProgress('NABL postseason');
         const tables = nablTables(calculateStandings(state.clubs, regular), regular);
         for (let i = 0; i < 30; i++) {
           const stage = nablPostseason(tables, postseason, regular).next;
@@ -726,6 +731,7 @@ export function App() {
       setResults(regular);
       setPlayoffResults(postseason);
       commitBatchState(state);
+      setNablProgress(null);
       simulationLock.current = false;
       setIsSimulating(false);
     }
@@ -934,8 +940,9 @@ export function App() {
 
   return (
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
-      {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
-      <aside className="sidebar">
+      {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
+      {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
+      <aside className="sidebar" inert={Boolean(nablProgress)}>
         <div className="gm-sidebar-controls">
           <GMDashboardSettings display={displayDensity} focus={focusMode} motion={motionMode}
             onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
@@ -978,7 +985,7 @@ export function App() {
         </article>
       </aside>
 
-      <section className="content-area" ref={dashboardContent}>
+      <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
         <header className="hero-card gm-club-header">
           <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name}
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={42} decorative />

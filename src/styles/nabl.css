@@ -12,3 +12,14 @@
 .nabl-table thead th { background: rgba(148,163,184,0.13); }
 .nabl-table td:nth-child(4), .nabl-table td:nth-child(5), .nabl-table td:nth-child(6) { font-variant-numeric: tabular-nums; }
 .nabl-table tr[aria-current="true"] { background: rgba(96,165,250,0.19); }
+.nabl-sim-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.65rem;
+  background: rgba(9,13,23,0.88);
+}
+.nabl-sim-overlay strong { font-size: 1.5rem; }

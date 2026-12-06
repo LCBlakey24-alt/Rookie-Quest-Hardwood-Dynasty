@@ -34,7 +34,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   useEffect(() => {
     setFeedIndex(0);
     setAutoFeed(true);
-  }, [latestResult?.homeTeamId, latestResult?.awayTeamId, latestResult?.homeScore, latestResult?.awayScore]);
+  }, [latestResult?.fixtureId, latestResult?.homeTeamId, latestResult?.awayTeamId, latestResult?.homeScore, latestResult?.awayScore]);
 
   const feedLines = latestResult?.playByPlay ?? [];
   const replay = latestLiveResult?.liveReplay;
@@ -209,7 +209,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
       <ConditionReportPanel conditionReport={latestConditionReport} />
 
       {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= 4
-        ? <CompletedLiveReplay key={`${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
+        ? <CompletedLiveReplay key={latestLiveResult.fixtureId ?? `${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
         : <article className="panel result-detail-panel">
         <div className="panel-header">
           <div>

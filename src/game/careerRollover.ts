@@ -161,8 +161,8 @@ function archiveOtherStints(results: SimulatedGameResult[], managedId: string, t
   return [...stints.values()].flatMap((club) => [...club.values()]);
 }
 
-function archiveScore({ homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {
-  return { homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId };
+function archiveScore({ fixtureId, homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {
+  return { ...(fixtureId ? { fixtureId } : {}), homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId };
 }
 
 function createChampionRecord(

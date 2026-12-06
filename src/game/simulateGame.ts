@@ -182,6 +182,18 @@ function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => n
   };
 }
 
+/** League-wide box scores stay available; avoid storing duplicate split boxes in uncoached games. */
+export function compactFixtureResult(game: SimulatedGameResult): SimulatedGameResult {
+  const split = (period: MatchPeriod): MatchPeriod => ({
+    homeScore: period.homeScore, awayScore: period.awayScore, homeBoxScore: [], awayBoxScore: [],
+  });
+  return { ...game,
+    ...(game.firstHalf ? { firstHalf: split(game.firstHalf) } : {}),
+    ...(game.secondHalf ? { secondHalf: split(game.secondHalf) } : {}),
+    ...(game.overtime ? { overtime: split(game.overtime) } : {}),
+  };
+}
+
 export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?: PaceAdjustment): SimulatedGameResult {
   const change = (side: 'home' | 'away') => adjustment?.side === side
     ? { ...match[side], tactics: { ...match[side].tactics, pace: adjustment.pace } }

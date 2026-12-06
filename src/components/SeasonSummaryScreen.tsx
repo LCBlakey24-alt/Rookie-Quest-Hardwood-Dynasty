@@ -168,7 +168,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         </div>
         <div className="season-result-list">
           {playoffResults.map((result) => (
-            <div className="season-result-row" key={`${result.homeTeamId}-${result.awayTeamId}`}>
+            <div className="season-result-row" key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`}>
               <strong>{result.homeScore} - {result.awayScore}</strong>
               <span>{result.summary}</span>
             </div>

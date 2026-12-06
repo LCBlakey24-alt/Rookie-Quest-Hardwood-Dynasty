@@ -9,7 +9,7 @@ const mod = (name) => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { nablTeams, nablConferences, getNablClub, createNablSchedule } = await vite.ssrLoadModule('/src/data/nabl.ts');
 const { nablTables, nablPostseason } = await mod('nablPostseason');
 const { NABL_RULES } = await mod('competitionRules');
-const { startMatch, finishMatch } = await mod('simulateGame');
+const { startMatch, finishMatch, compactFixtureResult } = await mod('simulateGame');
 const { defaultTactics } = await mod('tactics');
 const { createSeededRng } = await mod('rng');
 const { calculateStandings } = await mod('calculateStandings');
@@ -89,6 +89,12 @@ test('all NABL clubs play under the same 48-minute rules in live and quick simul
     while (!liveTime(live).finished && liveTime(live).total < 100) live = tickLiveCoaching(frozen, live, liveRng);
     assert.ok(validLiveCoaching(live, frozen, home.id));
     const coached = finishLiveCoaching(frozen, live);
+    const compact = compactFixtureResult(quick);
+    assert.deepEqual(compact.homeBoxScore, quick.homeBoxScore);
+    assert.deepEqual(compact.teamFouls, quick.teamFouls);
+    assert.ok(compact.firstHalf.homeBoxScore.length === 0);
+    assert.equal(compact.firstHalf.homeScore, quick.firstHalf.homeScore);
+    assert.ok(JSON.stringify(compact).length < JSON.stringify(quick).length * .6);
     for (const field of ['homeScore', 'awayScore', 'teamFouls', 'quarterScores']) assert.deepEqual(quick[field], coached[field], home.id);
     for (const box of [quick.homeBoxScore, quick.awayBoxScore]) {
       assert.equal(box.reduce((sum, row) => sum + row.minutes, 0), 5 * liveTime(live).total);
