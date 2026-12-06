@@ -25,8 +25,9 @@ const score = (g, winnerTeamId = g.homeTeamId) => ({ fixtureId: g.id, homeTeamId
 const formats = [['IBL', 18, 34, 306], ['ECL', 20, 38, 380]];
 
 test('both European leagues have full balanced double round robins, unique club IDs and stable season-specific fixtures', () => {
-  assert.equal(allStockClubs.length, 80);
-  assert.equal(new Set(allStockClubs.map((t) => t.id)).size, 80);
+  const original = ['BSBL','NABL','IBL','ECL'].flatMap((key) => competitions[key].teams);
+  assert.equal(original.length, 80);
+  assert.equal(new Set(original.map((t) => t.id)).size, 80);
   const players = allStockClubs.flatMap((t) => t.roster.map((p) => p.id));
   assert.equal(new Set(players).size, players.length);
   for (const [key, count, games, total] of formats) {

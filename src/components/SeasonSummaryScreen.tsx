@@ -10,7 +10,7 @@ type SeasonSummaryScreenProps = {
   totalGames: number;
   userTeamId: string;
   teams: Team[];
-  bracket?: { league: string; playIn: boolean; champion: PlayoffSeed | null; qualified: boolean };
+  bracket?: { league: string; cutoff: number; field?: Standing[]; playIn: boolean; champion: PlayoffSeed | null; qualified: boolean };
 };
 
 export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams, bracket }: SeasonSummaryScreenProps) {
@@ -22,7 +22,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userPosition = userStanding && userStanding.played > 0 ? standings.findIndex((standing) => standing.teamId === userTeamId) + 1 : null;
   const topFour = standings.slice(0, 4);
-  const playoffCut = standings.slice(0, bracket?.playIn ? 10 : 8);
+  const playoffCut = bracket?.field ?? standings.slice(0, bracket?.cutoff ?? 8);
   const userTeam = teams.find((team) => team.id === userTeamId);
   const championTeam = teams.find((team) => team.id === champion?.standing.teamId);
   const seasonVerdict = getSeasonVerdict(Boolean(champion), bracket ? bracket.qualified : Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
@@ -153,7 +153,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           <div className="panel-header">
             <div>
               <p className="eyebrow">{bracket?.playIn ? 'Postseason cut' : 'Playoff Field'}</p>
-              <h3>{bracket?.playIn ? (league === 'NABL' ? 'Conference top ten' : 'Top ten') : 'Top eight'}</h3>
+              <h3>{bracket?.field ? 'Division qualifiers and wildcards' : league === 'NABL' ? 'Conference top ten' : `Top ${bracket?.cutoff ?? 8}`}</h3>
             </div>
             <span className="chip">Qualified</span>
           </div>

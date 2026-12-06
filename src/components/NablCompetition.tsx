@@ -49,7 +49,7 @@ export function NablPlayoffs({ post, ready, gamesLeft, user, simulate, play, liv
             {s.home.standing.teamName} ({s.home.seed}) {s.wins[0]}–{s.wins[1]} {s.away.standing.teamName} ({s.away.seed})
             {(s.bestOf ?? 0) > 1 && ` · Best of ${s.bestOf}`}
             {s.neutral && ' · Neutral court'}
-            {s.winner ? ` · ${s.winner.standing.shortName} ${round === 'IBL Finals' || round === 'NABL Finals' || round === 'Final Four · Championship' ? 'wins' : 'advance'}` : next && !s.neutral ? ` · Next host: ${(next.homeTeamId === s.home.standing.teamId ? s.home : s.away).standing.shortName}` : ''}
+            {s.winner ? ` · ${s.winner.standing.shortName} ${s.id === 'final' || s.id === 'finals' ? 'wins' : 'advance'}` : next && !s.neutral ? ` · Next host: ${(next.homeTeamId === s.home.standing.teamId ? s.home : s.away).standing.shortName}` : ''}
           </li>;
         })}</ul>
       </article>)}

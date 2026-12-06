@@ -1,3 +1,5 @@
+import { nationalKeyForRules } from '../data/nationalFormats';
+import { nationalPostseason } from './nationalPostseason';
 import { europePostseason } from './europePostseason';
 import { nablPostseason, nablTables } from './nablPostseason';
 import { BSBL_RULES, isEuropeRules, isNABLRules, usesCompetitionClock } from './competitionRules';
@@ -32,8 +34,9 @@ export function startNextSeason(input: SeasonFinish) {
   const { season, history, team, routine, standings, regularResults, playoffResults } = input;
   if (input.remainingRegularGames !== 0 || input.matchInProgress) return null;
   const rules = history.competitionRulesId;
+  const nationalKey = nationalKeyForRules(rules);
   const post = isNABLRules(rules) ? nablPostseason(nablTables(standings, regularResults), playoffResults, regularResults)
-    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : null;
+    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
   const champion = post ? post.champion : getChampion(standings, playoffResults);
   const final = post ? null : createFinalMatchup(standings, playoffResults);
   const runnerUp = post ? post.runnerUp : final && (final.homeSeed.standing.teamId === champion?.standing.teamId ? final.awaySeed : final.homeSeed);

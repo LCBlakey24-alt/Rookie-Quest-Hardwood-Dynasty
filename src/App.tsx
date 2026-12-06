@@ -49,9 +49,12 @@ import { TacticsScreen } from './components/TacticsScreen';
 import { TeamSelectScreen } from './components/TeamSelectScreen';
 import { TeamLogo } from './components/TeamLogo';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
-import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, leagueKeys, type LeagueKey } from './data/competitions';
+import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, leagueGroups, type LeagueKey } from './data/competitions';
 import { getNablClub } from './data/nabl';
 import { europePostseason } from './game/europePostseason';
+import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
+import { nationalPlayoffField, nationalPostseason } from './game/nationalPostseason';
+import { NationalLeague } from './components/NationalLeague';
 import { EuropeLeague } from './components/EuropeLeague';
 import { nablPostseason, nablTables } from './game/nablPostseason';
 import { NablLeague, NablPlayoffs } from './components/NablCompetition';
@@ -189,10 +192,12 @@ export function App() {
   const rules = careerHistory.competitionRulesId;
   const leagueName = leagueForRules(rules);
   const isNabl = leagueName === 'NABL';
+  const nationalKey = nationalKeyForRules(rules);
   const playInEnabled = hasPlayIn(rules);
   const modernFixtures = usesIdentifiedFixtures(rules);
   const teams = competitions[leagueName].teams;
-  const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason), [leagueName, currentSeason]);
+  const previousStandings = leagueName === 'CPL' ? careerHistory.standingsArchive.find((row) => row.seasonNumber === currentSeason - 1)?.standings : undefined;
+  const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId)), [leagueName, currentSeason, previousStandings]);
   const totalRounds = seasonFixtures.at(-1)!.round;
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
   const effectiveTeams = applyRivalRosters(mergeTeamState(teams, selectedTeam), careerHistory, currentSeason, selectedTeam.id);
@@ -220,7 +225,7 @@ export function App() {
     .reverse()
     .find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const usesBSBLRules = isBSBLRules(careerHistory.competitionRulesId);
-  const finalTable = usesBSBLRules || isEuropeRules(rules) ? { drawSeed: `${rngSeed}:${currentSeason}` } : undefined;
+  const finalTable = usesBSBLRules || isEuropeRules(rules) || nationalKey ? { drawSeed: `${rngSeed}:${currentSeason}` } : undefined;
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
@@ -229,7 +234,7 @@ export function App() {
   const currentRoundFixtures = seasonFixtures.filter((fixture) => fixture.round === currentRound);
   const conferenceTables = isNabl ? nablTables(standings, results) : null;
   const post = conferenceTables ? nablPostseason(conferenceTables, playoffResults, results)
-    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : null;
+    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
   const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
   const champion = outstanding.length === 0 ? (post ? post.champion : getChampion(standings, playoffResults)) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
@@ -722,7 +727,7 @@ export function App() {
         const tables = isNabl ? nablTables(table, regular) : null;
         for (let i = 0; i < 30; i++) {
           const stage = tables ? nablPostseason(tables, postseason, regular).next
-            : isEuropeRules(rules) ? europePostseason(rules, table, postseason).next : [];
+            : isEuropeRules(rules) ? europePostseason(rules, table, postseason).next : nationalKey ? nationalPostseason(nationalKey, table, postseason).next : [];
           if (!stage.length) break;
           await yieldFrame();
           const batch = simulateFixturesBatch(stage, state);
@@ -870,9 +875,11 @@ export function App() {
         accept={(openingRoutine) => confirmNewClub(offerTeam, openingRoutine)}
         back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
       <div hidden={Boolean(offerTeam)}>
-        <div className="gm-setup-bar" aria-label="Choose a league">
-          {leagueKeys.map((key) => <button key={key} className="secondary-action" aria-pressed={setupLeague === key}
-            onClick={() => { setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false); }}>{key} · {competitions[key].region}</button>)}
+        <div className="league-chooser" aria-label="Choose a league">
+          {leagueGroups.map(({zone, keys}) => <fieldset key={zone}><legend>{zone}</legend>
+            {keys.map((key) => <button key={key} className="secondary-action" aria-pressed={setupLeague === key}
+              onClick={() => { setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false); }}>{key} · {competitions[key].region}</button>)}
+          </fieldset>)}
         </div>
         <TeamSelectScreen key={setupLeague} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
           teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
@@ -1282,6 +1289,7 @@ export function App() {
           />
         )}
         {activeView === 'League' && (conferenceTables ? <NablLeague tables={conferenceTables} completed={results.length} user={selectedTeam.id} />
+          : nationalKey ? <NationalLeague league={nationalKey} table={standings} completed={results.length} total={seasonFixtures.length} managed={selectedTeam.id} />
           : leagueName === 'IBL' || leagueName === 'ECL' ? <EuropeLeague name={leagueName} table={standings} gamesPlayed={results.length}
             total={seasonFixtures.length} user={selectedTeam.id} /> : (
           <LeagueScreen
@@ -1354,7 +1362,7 @@ export function App() {
               teams={effectiveTeams}
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
-              bracket={post ? { league: leagueName, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
+              bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey) : playInEnabled ? 10 : 8, field: nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>
         )}
