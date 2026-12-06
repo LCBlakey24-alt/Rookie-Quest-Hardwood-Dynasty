@@ -21,6 +21,7 @@ const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfile
 
 const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
 const { mergePlaybookReports, playbookRead, livePairRead } = await server.ssrLoadModule("/src/game/playbookReport.ts");
+const { clubTheme, contrast } = await server.ssrLoadModule("/src/game/clubTheme.ts");
 const { clubOffer, getSeasonObjective, startingManagement } = await server.ssrLoadModule("/src/game/clubOffer.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
@@ -2021,4 +2022,27 @@ test('opening management choices survive save and drive staff practice, without 
   assert.equal(prepared.routine.completed.length, 2);
   assert.ok(prepared.routine.completed.every((session) => session.owner === 'staff'));
   assert.equal(resolveReportLead(practice.department, practice.reportLeadId), null);
+});
+
+test('all 12 stock clubs use unique headline faces and readable accents without changing their crest colours', () => {
+  const seen = new Set();
+  for (const club of teams) {
+    const theme = clubTheme(club);
+    assert.equal(theme.primary, club.primaryColor);
+    assert.equal(theme.secondary, club.secondaryColor);
+    assert.ok(contrast(theme.accent, '#273140') >= 4.5);
+    assert.ok(contrast(theme.accent, theme.ink) >= 4.5);
+    seen.add(theme.family);
+  }
+  assert.equal(seen.size, 12);
+});
+
+test('custom clubs keep their chosen colours while very dark colours get a readable UI tint', () => {
+  const custom = { ...bristol, name: 'Lincoln Lightning', primaryColor: '#01010a', secondaryColor: '#64ffff' };
+  const theme = clubTheme(custom);
+  assert.equal(theme.primary, '#01010a');
+  assert.equal(theme.secondary, '#64ffff');
+  assert.notEqual(theme.accent, theme.primary);
+  assert.ok(contrast(theme.accent, '#273140') >= 4.5);
+  assert.equal(clubTheme({ ...bristol, id: 'unknown', primaryColor: 'not-a-colour' }).family, 'system-ui');
 });

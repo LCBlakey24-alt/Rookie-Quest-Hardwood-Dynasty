@@ -1,0 +1,130 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/club-fonts/barlow-condensed.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cinzel";
+  src: url("/club-fonts/cinzel.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Teko";
+  src: url("/club-fonts/teko.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("/club-fonts/oswald.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roboto Slab";
+  src: url("/club-fonts/roboto-slab.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("/club-fonts/rajdhani.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("/club-fonts/chakra-petch.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Black Ops One";
+  src: url("/club-fonts/black-ops-one.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saira Condensed";
+  src: url("/club-fonts/saira-condensed.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Righteous";
+  src: url("/club-fonts/righteous.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Anton";
+  src: url("/club-fonts/anton.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo Black";
+  src: url("/club-fonts/archivo-black.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Accent and headline branding stay within a managed club or its offer preview. */
+.club-branded :is(.club-identity-heading, .club-identity-title, .screen-heading h3, .gm-profile h2) {
+  font-family: var(--club-heading-font);
+  font-weight: var(--club-heading-weight);
+  letter-spacing: var(--club-heading-tracking);
+  text-transform: var(--club-heading-case);
+  line-height: 1.12;
+}
+.club-branded .club-identity-heading {
+  font-size: clamp(1.55rem, 3.3vw, 2.55rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.club-branded .club-identity-title { overflow-wrap: anywhere; }
+.club-branded .hero-card, .club-branded .gm-job-heading {
+  background: linear-gradient(105deg,
+    color-mix(in srgb, var(--club-primary) 18%, var(--club-ink)),
+    color-mix(in srgb, var(--club-secondary) 10%, var(--club-ink)) 72%) !important;
+  border: 1px solid color-mix(in srgb, var(--club-accent) 35%, #334155) !important;
+  border-inline-start: .28rem solid var(--club-accent) !important;
+  padding: .8rem 1rem;
+}
+.club-branded .hero-card::before { display: none; }
+.club-branded .sidebar {
+  background: linear-gradient(175deg, color-mix(in srgb, var(--club-primary) 11%, var(--club-ink)), var(--club-ink) 50%) !important;
+}
+.club-branded .club-eyebrow, .club-branded .nav-item.active {
+  color: var(--club-accent) !important;
+}
+.club-branded .nav-item.active {
+  background-color: color-mix(in srgb, var(--club-accent) 9%, var(--club-ink));
+  border: 1px solid color-mix(in srgb, var(--club-accent) 55%, #334155);
+}
+.club-branded .primary-action:not(.danger-action) {
+  color: var(--club-accent) !important;
+  background: var(--club-ink) !important;
+  border: 1px solid var(--club-accent) !important;
+}
+.club-branded .gm-profile { --gm-orange: var(--club-accent); }
+.club-branded .gm-profile-hero { border-inline-start-color: var(--club-accent); }
+.club-branded .option-button.active {
+  color: var(--club-accent) !important;
+  background-color: color-mix(in srgb, var(--club-accent) 9%, var(--club-ink)) !important;
+}
+.club-branded .roster-profile-link { text-decoration-color: var(--club-accent); }
