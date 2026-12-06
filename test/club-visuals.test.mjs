@@ -64,3 +64,39 @@ test('stock wordmarks match the club and every home/away pairing meets the desig
   assert.deepEqual(portraitTexture(p), portraitTexture(ageCareerPlayer(p)));
   assert.equal(clubStrip({ ...teams[0], name: 'Custom team', shortName: 'ABC' }, 'home').wordmark, 'ABC');
 });
+
+test('extreme custom palettes keep dark surfaces and readable accents without changing picked kit colours', async () => {
+  const { clubTheme, contrast, blend } = await server.ssrLoadModule('/src/game/clubTheme.ts');
+  const selections = ['#ffffff', '#000000', '#fff795', '#15959e', '#ff186b', '#672c82', '#565977', '#f7941e'];
+  for (const base of selections) for (const primaryColor of selections) for (const secondaryColor of selections) {
+    const team = { ...teams[0], primaryColor, secondaryColor, brand: { base, font: 'london-lionsgate' } };
+    const t = clubTheme(team);
+    assert.equal(t.family, 'Cinzel');
+    assert.equal(t.rawBase, base);
+    assert.equal(t.primary, primaryColor);
+    assert.equal(clubStrip(team, 'home').body, primaryColor);
+    assert.ok(contrast('#f3f5f7', t.canvas) >= 12);
+    for (const surface of [t.ink, t.slate, t.heroPrimary, t.heroSecondary, blend(t.ink,t.accent,.09)]) {
+      assert.ok(contrast(t.accent,surface)>=4.5, JSON.stringify({ base, primaryColor, secondaryColor, surface, accent:t.accent }));
+    }
+  }
+});
+
+test('kit lettering, colour picks and separate strips survive save with contrast fallback and optional outline', () => {
+  const team = { ...teams[0], name: 'Moonlight Ravens', primaryColor: '#fcf3b7', brand: { base: '#fff7aa', font: 'newcastle-knights' },
+    kit: { pattern: 'bolt', awayPattern: 'tide', away: '#17172c', homeText: 'RAVENS', awayText: 'Moonlight', homeNumber: '#f9efb1',
+      awayNumber: '#f8e982', outline: null } };
+  const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
+  const saved = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw))).selectedTeamState;
+  assert.deepEqual(saved.brand, team.brand);
+  assert.deepEqual(saved.kit, team.kit);
+  const home = clubStrip(saved, 'home'), away = clubStrip(saved, 'away');
+  assert.equal(home.numberAdjusted, true);
+  assert.equal(away.number, '#f8e982');
+  assert.equal(away.outline, 'none');
+  assert.equal(home.wordmark, 'RAVENS');
+  assert.equal(away.wordmark, 'Moonlight');
+  assert.equal(away.pattern, 'tide');
+  const customOutline = { ...saved, kit: { ...saved.kit, outline: '#ffffff' } };
+  assert.equal(clubStrip(customOutline, 'home').outline, '#ffffff');
+});

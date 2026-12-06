@@ -19,7 +19,7 @@ export const kitMotifs: Record<KitPattern, string> = {
 
 export function ClubKits({ team }: { team: KitTeam }) {
   const id = useId();
-  const typeface = clubTypeface(team.id);
+  const typeface = clubTypeface(team.id, team.brand);
   const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight };
   const [view, setView] = useState<'front' | 'back'>('front');
   return <div className="club-kit-studio">
@@ -62,8 +62,9 @@ export function ClubKits({ team }: { team: KitTeam }) {
             <text x="50" y={view === 'front' ? 41 : 32} className="kit-lettering kit-wordmark" style={letterStyle}
               fontSize={textSize} textLength={word.length >= 8 ? 70 : undefined} lengthAdjust="spacingAndGlyphs"
               textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2.5" paintOrder="stroke">{word}</text>
-            <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering" style={letterStyle} fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
-              fill={k.text} stroke={k.body} strokeWidth="3" paintOrder="stroke">24</text>
+            {k.numberUnderlay && <rect x="28" y={view === 'front' ? 46 : 39} width="44" height={view === 'front' ? 25 : 31} rx="3" fill={k.body}/>}
+            <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering kit-number" style={letterStyle} fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
+              fill={k.number} stroke={k.outline} strokeWidth="2.7" paintOrder="stroke">24</text>
             <path data-kit-garment="shorts" d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1.7" />
             <g clipPath={`url(#${clip}-shorts)`}>
               <path d="M13 89 9 143m78-54 4 54" stroke={k.motif} strokeWidth="8" fill="none"/>

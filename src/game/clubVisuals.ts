@@ -1,4 +1,4 @@
-import { contrast } from './clubTheme';
+import { blend, contrast } from './clubTheme';
 import type { Player, Team } from '../types/basketball';
 
 export const kitPatterns = {
@@ -7,7 +7,11 @@ export const kitPatterns = {
   fox: 'Shoulder yoke', tide: 'Wave', dragon: 'Rising diagonal', glacier: 'Central stripe',
 } as const;
 export type KitPattern = keyof typeof kitPatterns;
-export type ClubKit = { pattern: KitPattern; away: string };
+export type ClubKit = {
+  pattern: KitPattern; away: string; awayPattern?: KitPattern;
+  homeText?: string; awayText?: string; homeNumber?: string; awayNumber?: string;
+  outline?: string | null;
+};
 export type PlayerAppearance = { version: 1; seed: number };
 
 const stockPatterns: Record<string, KitPattern> = {
@@ -67,13 +71,23 @@ const color = (value: unknown, fallback: string) =>
   typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 const bestOn = (body: string, light: string, dark: string) => contrast(body, dark) >= contrast(body, light) ? dark : light;
 const visibleOn = (body: string) => bestOn(body, '#ffffff', '#030405');
-export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit'>;
+export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'>;
+const kitText = (value: unknown) => typeof value === 'string'
+  ? value.replace(/[^\p{L}\p{N}&' .-]/gu, '').trim().slice(0, 18) : '';
+const optionalColour = (value: unknown) => color(value, '');
 export function normalizeClubKit(value: ClubKit | undefined, teamId: string, homeColor: string): ClubKit {
   const home = color(homeColor, '#0b1020');
   const fallbackAway = bestOn(home, '#f3f6fc', '#101827');
   return {
     pattern: value && Object.hasOwn(kitPatterns, value.pattern) ? value.pattern : stockPatterns[teamId] ?? 'crown',
     away: color(value?.away, fallbackAway),
+    ...(value?.awayPattern && Object.hasOwn(kitPatterns, value.awayPattern) ? { awayPattern: value.awayPattern } : {}),
+    ...(kitText(value?.homeText) ? { homeText: kitText(value?.homeText) } : {}),
+    ...(kitText(value?.awayText) ? { awayText: kitText(value?.awayText) } : {}),
+    ...(optionalColour(value?.homeNumber) ? { homeNumber: optionalColour(value?.homeNumber) } : {}),
+    ...(optionalColour(value?.awayNumber) ? { awayNumber: optionalColour(value?.awayNumber) } : {}),
+    ...(value?.outline === null ? { outline: null } : optionalColour(value?.outline) ? { outline: optionalColour(value?.outline) } : {}),
+
   };
 }
 export function clubStrip(team: KitTeam, side: 'home' | 'away') {
@@ -83,12 +97,22 @@ export function clubStrip(team: KitTeam, side: 'home' | 'away') {
   const motif = color(side === 'home' ? team.secondaryColor : home, visibleOn(body));
   const ink = visibleOn(body);
   const trim = color(team.tertiaryColor, color(team.secondaryColor, ink));
+  const usedMotif = contrast(motif, body) < 1.7 ? ink : motif;
+  const printedMotif = blend(body, usedMotif, .53);
+  const requestedNumber = side === 'home' ? kit.homeNumber : kit.awayNumber;
+  const numberAdjusted = Boolean(requestedNumber && contrast(requestedNumber, body) < 4.5);
+  const number = requestedNumber && !numberAdjusted ? requestedNumber : ink;
+  // The default stroke is a fabric-coloured keyline over the team pattern.
+  const outline = kit.outline === null ? 'none' : kit.outline && contrast(kit.outline, number) >= 2 ? kit.outline : body;
+  const numberUnderlay = outline === 'none' && contrast(number, printedMotif) < 4.5;
+  const overrideWord = side === 'home' ? kit.homeText : kit.awayText;
   const words = stockWords[team.id];
   const stock = words && team.name === `${words[1]} ${words[0]}`;
   return {
-    pattern: kit.pattern, body, motif: contrast(motif, body) < 1.7 ? ink : motif,
+    pattern: side === 'home' ? kit.pattern : kit.awayPattern ?? kit.pattern, body, motif: usedMotif,
     trim: contrast(trim, body) < 2 ? ink : trim, text: ink,
-    wordmark: stock ? (side === 'home' ? words[0] : words[1]) : team.shortName,
+    wordmark: overrideWord || (stock ? (side === 'home' ? words[0] : words[1]) : team.shortName),
+    number, outline, numberAdjusted, numberUnderlay, outlineAdjusted: Boolean(kit.outline && outline !== kit.outline),
   };
 
 }

@@ -18,3 +18,9 @@ The same portrait appears as a small roster thumbnail and a larger profile heads
 - Future custom editor scope: separately editable home and away body/pattern/trim, a constrained club-font picker, fitted front/back text and clash feedback, all previewed before saving. No new controls are added in the stock art review.
 
 The preview uses a longer shorts silhouette with a lower hem and matching full-length side panels. The display frame grows with the garment, rather than shrinking the shirt to fit. This applies to both kit sides and the custom-kit preview.
+
+## Custom club palette and lettering
+
+Base is the colour of large GM surfaces. Primary is the raw home shirt colour and the source of the active GM accent. Secondary supplies the home motif and a header tint; tertiary supplies kit piping. The GM theme preserves the chosen colours but derives a dark canvas and a readable accent when needed. A pale base does not turn the whole application white. Body text, warning colours and stat formatting stay neutral.
+
+The club font comes from the twelve packaged headline families and applies to headings, the jersey wordmark and the jersey digits. The editor previews the GM theme and the kit immediately. The home and away fronts can use different patterns and chest text, and the digits can have different colours. Number outlines support Auto, None and Custom colour. An unreadable number or outline is adjusted in the rendered kit and flagged in preview; the actual choice remains in the save. Low home/away contrast displays a warning rather than blocking the edit. Returning from the club offer keeps the draft in the editor; only accepting creates or replaces a career.

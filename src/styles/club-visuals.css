@@ -67,3 +67,20 @@
 .club-kit-studio { width: min(100%, 19rem); }
 .club-kit-studio .club-kits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .club-kit-studio .club-kits figure { min-width: 0; }
+
+.club-editor-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .5rem .7rem;
+  margin-bottom: .6rem;
+}
+.club-editor-controls label { display: grid; gap: .24rem; min-width: 0; }
+.club-editor-controls label > :is(input:not([type="color"]),select) { width: 100%; min-width: 0; }
+.club-editor-controls .club-editor-colour { grid-template-columns: auto 1fr; align-items: center; }
+.club-editor-colour > span { grid-column: 1 / -1; }
+.club-editor-colour code { font-size: .8em; color: #d2dfee; }
+.gm-palette-preview { background: var(--club-canvas); padding: .45rem; }
+.gm-palette-preview .hero-card { margin: 0 0 .35rem; }
+.gm-palette-preview .club-identity-heading { margin: 0; font-size: clamp(1.3rem, 3vw, 1.9rem); }
+.gm-palette-preview-body { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem; }
+.gm-palette-preview-body :is(.nav-item,.primary-action) { width: auto; margin: 0; padding: .3rem .55rem; cursor: default; }

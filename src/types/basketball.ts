@@ -1,3 +1,4 @@
+import type { ClubBrand } from '../game/clubTheme';
 import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
 
@@ -66,6 +67,7 @@ export type Team = {
   secondaryColor: string;
   tertiaryColor?: string;
   kit?: ClubKit;
+  brand?: ClubBrand;
   logoUrl?: string;
   miniLogoUrl?: string;
   identity: string;

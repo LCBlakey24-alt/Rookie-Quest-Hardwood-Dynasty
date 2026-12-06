@@ -1,5 +1,6 @@
-import { ClubKits } from './ClubKits';
-import { kitPatterns, normalizeClubKit, type KitPattern } from '../game/clubVisuals';
+import { ClubBrandEditor } from './ClubBrandEditor';
+import { normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
+import { normalizeClubKit, type ClubKit } from '../game/clubVisuals';
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
@@ -12,6 +13,7 @@ type TeamSelectScreenProps = {
   selectedTeamId: string;
   teams: Team[];
   returnFocusClubId?: string | null;
+  returnToCustom?: boolean;
   onSelectTeam: (teamId: string) => void;
   onCreateCustomTeam: (input: {
     baseTeamId: string;
@@ -25,10 +27,11 @@ type TeamSelectScreenProps = {
     logoUrl?: string;
     miniLogoUrl?: string;
     kit: NonNullable<Team['kit']>;
+    brand: NonNullable<Team['brand']>;
   }) => void;
 };
 
-export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam, returnFocusClubId }: TeamSelectScreenProps) {
+export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -36,16 +39,17 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
   const [customPrimaryColor, setCustomPrimaryColor] = useState('#f97316');
   const [customSecondaryColor, setCustomSecondaryColor] = useState('#0b1020');
   const [customTertiaryColor, setCustomTertiaryColor] = useState('#38bdf8');
-  const [customPattern, setCustomPattern] = useState<KitPattern>('breakwater');
-  const [customAwayColor, setCustomAwayColor] = useState('#f2f4f7');
+  const [customKit, setCustomKit] = useState<ClubKit>({ pattern: 'breakwater', away: '#f2f4f7' });
+  const [customBrand, setCustomBrand] = useState<ClubBrand>(() => normalizeClubBrand());
   const [customLogoUrl, setCustomLogoUrl] = useState<string | undefined>(undefined);
   const [customMiniLogoUrl, setCustomMiniLogoUrl] = useState<string | undefined>(undefined);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preparingCrest, setPreparingCrest] = useState(false);
+  const customOfferButton = useRef<HTMLButtonElement | null>(null);
   const clubButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   useLayoutEffect(() => {
-    if (returnFocusClubId) clubButtons.current[returnFocusClubId]?.focus();
-  }, [returnFocusClubId]);
+    if (returnFocusClubId) (returnToCustom ? customOfferButton.current : clubButtons.current[returnFocusClubId])?.focus();
+  }, [returnFocusClubId, returnToCustom]);
 
   const highestReputation = [...teams].sort((a, b) => b.reputation - a.reputation)[0];
   const mostHistoric = [...teams].sort((a, b) => b.championships - a.championships)[0];
@@ -66,8 +70,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
     setCustomSecondaryColor(selectedTeam.secondaryColor);
     setCustomTertiaryColor(selectedTeam.tertiaryColor ?? '#38bdf8');
     const kit = normalizeClubKit(selectedTeam.kit, selectedTeam.id, selectedTeam.primaryColor);
-    setCustomPattern(kit.pattern);
-    setCustomAwayColor(kit.away);
+    setCustomKit(kit);
+    setCustomBrand(normalizeClubBrand(selectedTeam.brand));
     setCustomLogoUrl(selectedTeam.logoUrl);
     setCustomMiniLogoUrl(selectedTeam.miniLogoUrl);
     setUploadError(null);
@@ -206,7 +210,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       setCustomPrimaryColor(club.primaryColor);
                       setCustomSecondaryColor(club.secondaryColor);
                       setCustomTertiaryColor(club.tertiaryColor);
-                      setCustomAwayColor(normalizeClubKit(undefined, '', club.primaryColor).away);
+                      setCustomKit((kit) => ({ ...kit, away: normalizeClubKit(undefined, '', club.primaryColor).away }));
                       setCustomLogoUrl(undefined);
                       setCustomMiniLogoUrl(undefined);
                     }}>Generate Club Identity</button>
@@ -216,23 +220,13 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" />
                       <input value={customShortName} onChange={(event) => setCustomShortName(event.target.value.toUpperCase().slice(0, 3))} placeholder="3-letter code" />
                     </div>
-                    <div className="option-row" style={{ marginTop: '0.5rem' }}>
-                      <label className="muted">Primary <input type="color" value={customPrimaryColor} onChange={(event) => setCustomPrimaryColor(event.target.value)} /></label>
-                      <label className="muted">Secondary <input type="color" value={customSecondaryColor} onChange={(event) => setCustomSecondaryColor(event.target.value)} /></label>
-                      <label className="muted">Tertiary <input type="color" value={customTertiaryColor} onChange={(event) => setCustomTertiaryColor(event.target.value)} /></label>
-                    </div>
-                    <fieldset className="custom-kit-editor">
-                      <legend>Kit design</legend>
-                      <div className="option-row">
-                        <label>Kit pattern <select value={customPattern} onChange={(event) => setCustomPattern(event.target.value as KitPattern)}>
-                          {(Object.entries(kitPatterns) as [KitPattern, string][]).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                        </select></label>
-                        <label>Away kit colour <input type="color" value={customAwayColor} onChange={(event) => setCustomAwayColor(event.target.value)} /></label>
-                      </div>
-                      <ClubKits team={{ id: team.id, name: 'Custom club', shortName: sanitizedShortName || team.shortName,
-                        primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
-                        kit: { pattern: customPattern, away: customAwayColor } }} />
-                    </fieldset>
+                    <ClubBrandEditor team={{ id: team.id, name: trimmedName || 'Custom club', shortName: sanitizedShortName || team.shortName,
+                      primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
+                      kit: customKit, brand: customBrand }}
+                      onColour={(key, colour) => ({
+                        primaryColor: setCustomPrimaryColor, secondaryColor: setCustomSecondaryColor, tertiaryColor: setCustomTertiaryColor,
+                      })[key](colour)}
+                      onBrand={setCustomBrand} onKit={setCustomKit} />
                     <div className="option-row" style={{ marginTop: '0.5rem' }}>
                       <label className="muted">Main Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
                       <label className="muted">Mini Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
@@ -242,6 +236,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                   </div>
                   <button
                     className="secondary-action"
+                    ref={customOfferButton}
                     disabled={preparingCrest || !trimmedName || !trimmedCity || !isValidShortName}
                     onClick={() => onCreateCustomTeam({
                       baseTeamId: team.id,
@@ -254,7 +249,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       tertiaryColor: customTertiaryColor,
                       logoUrl: customLogoUrl,
                       miniLogoUrl: customMiniLogoUrl,
-                      kit: { pattern: customPattern, away: customAwayColor },
+                      kit: customKit,
+                      brand: customBrand,
                     })}
                   >
                     Review custom club offer

@@ -2,7 +2,7 @@ import { ClubKits } from './components/ClubKits';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
-import { clubThemeProperties } from './game/clubTheme';
+import { clubThemeProperties, normalizeClubBrand } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
 import { coachPlayProfile } from './game/playbook';
@@ -107,6 +107,7 @@ export function App() {
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
   const [setupError, setSetupError] = useState<string | null>(null);
   const [offerTeam, setOfferTeam] = useState<Team | null>(null);
+  const [returnToCustom, setReturnToCustom] = useState(false);
   const [returnClubId, setReturnClubId] = useState<string | null>(null);
   const skipCareerWrite = useRef(false);
   const [results, setResults] = useState<SimulatedGameResult[]>(initialSave?.results ?? []);
@@ -397,6 +398,7 @@ export function App() {
   }
 
   function handleSelectTeam(teamId: string) {
+    setReturnClubId(null);
     setSetupError(null);
     setOfferTeam(lockRosterContracts(getTeam(teamId)));
   }
@@ -443,6 +445,7 @@ export function App() {
     logoUrl?: string;
     miniLogoUrl?: string;
     kit: NonNullable<Team['kit']>;
+    brand: NonNullable<Team['brand']>;
   }) {
     const baseTeam = getTeam(input.baseTeamId);
     const tierReputation = input.tier === 'Top' ? 82 : input.tier === 'Mid' ? 72 : 62;
@@ -459,6 +462,7 @@ export function App() {
       logoUrl: input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
       miniLogoUrl: input.miniLogoUrl,
       kit: normalizeClubKit(input.kit, baseTeam.id, input.primaryColor),
+      brand: normalizeClubBrand(input.brand),
       reputation: tierReputation,
       identity: `${input.tier} tier expansion club`,
       legacyStory: `${input.name} are a newly-controlled custom franchise slot.`,
@@ -468,6 +472,7 @@ export function App() {
         potential: Math.max(player.overall + overallDelta + 2, Math.min(95, player.potential + overallDelta)),
       })),
     });
+    setReturnClubId(null);
     setSetupError(null);
     setOfferTeam(customTeam);
   }
@@ -754,9 +759,11 @@ export function App() {
       </div>
       {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} replacesCareer={hasCareer}
         accept={(openingRoutine) => confirmNewClub(offerTeam, openingRoutine)}
-        back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> :
+        back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
+      <div hidden={Boolean(offerTeam)}>
         <TeamSelectScreen selectedTeamId={DEFAULT_TEAM_ID} teams={teams} onSelectTeam={handleSelectTeam}
-          onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} />}
+          onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
+      </div>
     </main>
   );
 
@@ -814,7 +821,7 @@ export function App() {
   }
 
   return (
-    <main className="app-shell club-branded" style={clubThemeProperties(selectedTeam)}>
+    <main className="app-shell club-branded" style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day">Skip to match day</a>}
       <aside className="sidebar">
         <div className="brand-lockup">

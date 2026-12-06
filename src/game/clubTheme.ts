@@ -18,12 +18,17 @@ export const clubHeadlines = {
   'glasgow-giants': font('Archivo Black', 400, '-.035em'),
 } as const satisfies Record<string, ReturnType<typeof font>>;
 
+export type ClubFont = keyof typeof clubHeadlines;
+export type ClubBrand = { base: string; font?: ClubFont };
+export const clubFontChoices = Object.entries(clubHeadlines).map(([value, {family}]) => ({ value: value as ClubFont, family }));
+type ClubColours = Pick<Team, 'id' | 'primaryColor' | 'secondaryColor' | 'brand'>;
+
 const neutral = font('system-ui', 800, '-.02em');
 const ink = '#0b1118';
 const slate = '#131d28';
 const accentSurface = '#273140'; // Upper bound for the dark surfaces that carry coloured text.
 const chalk = '#f3f5f7';
-const getHex = (colour: string, fallback: string) => /^#[\da-f]{6}$/i.test(colour) ? colour : fallback;
+const getHex = (colour: unknown, fallback: string) => typeof colour === 'string' && /^#[\da-f]{6}$/i.test(colour) ? colour : fallback;
 
 function channels(colour: string) {
   return [1, 3, 5].map((offset) => parseInt(colour.slice(offset, offset + 2), 16));
@@ -38,31 +43,54 @@ export function contrast(a: string, b: string) {
   const [lighter, darker] = [brightness(a), brightness(b)].sort((a, b) => b - a);
   return (lighter + .05) / (darker + .05);
 }
-function blend(a: string, b: string, amount: number) {
+export function blend(a: string, b: string, amount: number) {
   const toward = channels(b);
   return '#' + channels(a).map((n, i) => Math.round(n + (toward[i] - n) * amount).toString(16).padStart(2, '0')).join('');
 }
 
-export function clubTypeface(teamId: string) {
-  return Object.hasOwn(clubHeadlines, teamId) ? clubHeadlines[teamId as keyof typeof clubHeadlines] : neutral;
+export function normalizeClubBrand(brand?: ClubBrand): ClubBrand {
+  const selected = brand?.font;
+  return { base: getHex(brand?.base, ink), ...(selected && Object.hasOwn(clubHeadlines, selected) ? { font: selected } : {}) };
+}
+export function clubTypeface(teamId: string, brand?: ClubBrand) {
+  const key = normalizeClubBrand(brand).font ?? teamId;
+  return Object.hasOwn(clubHeadlines, key) ? clubHeadlines[key as ClubFont] : neutral;
 }
 
-export function clubTheme(team: Team) {
-  const display = clubTypeface(team.id);
+export function clubTheme(team: ClubColours) {
+  const display = clubTypeface(team.id, team.brand);
+  // Preserve the explicit club colours separately from their interface versions.
   const primary = getHex(team.primaryColor, '#f97316');
   const secondary = getHex(team.secondaryColor, slate);
-  // Retain the badge colours exactly. Lighten only the interactive accent when necessary.
+  const rawBase = normalizeClubBrand(team.brand).base;
+  let canvas = team.brand ? rawBase : '#050505';
+  if (team.brand) for (let step = 1; step <= 20 && contrast(chalk, canvas) < 12; step++) {
+    canvas = blend(rawBase, '#080a10', step / 20);
+  }
+  const surface = team.brand ? blend(canvas, '#56657d', .14) : ink;
+  const panel = team.brand ? blend(canvas, '#56657d', .19) : slate;
+  const heroPrimary = blend(surface, primary, .18);
+  const heroSecondary = blend(surface, secondary, .10);
+  const navSurface = blend(surface, accentSurface, .16);
   let accent = primary;
-  for (let step = 1; step <= 20 && contrast(accent, accentSurface) < 4.5; step++) {
+  const backgrounds = [accentSurface, heroPrimary, heroSecondary, surface, panel, navSurface];
+  const activeNav = (accentColour: string) => blend(surface, accentColour, .09);
+  for (let step = 1; step <= 20 && [...backgrounds, activeNav(accent)].some((bg) => contrast(accent, bg) < 4.5); step++) {
     accent = blend(primary, chalk, step / 20);
   }
-  return { ...display, primary, secondary, accent, ink, slate };
+  return {
+    ...display, primary, secondary, accent, ink: surface, slate: panel, canvas, rawBase,
+    heroPrimary, heroSecondary, baseAdjusted: Boolean(team.brand && rawBase !== canvas), accentAdjusted: accent !== primary,
+  };
 }
 
-export function clubThemeProperties(team: Team): CSSProperties {
+export function clubThemeProperties(team: ClubColours): CSSProperties {
   const theme = clubTheme(team);
   return {
     '--club-ink': theme.ink,
+    '--club-canvas': theme.canvas,
+    '--club-hero-primary': theme.heroPrimary,
+    '--club-hero-secondary': theme.heroSecondary,
     '--club-slate': theme.slate,
     '--club-primary': theme.primary,
     '--club-secondary': theme.secondary,
