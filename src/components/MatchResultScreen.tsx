@@ -1,5 +1,6 @@
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
+import { PlaybookReportPanel } from './PlaybookReportPanel';
 import { TeamLogo } from './TeamLogo';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
@@ -103,6 +104,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
       <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam}
         awayTeam={awayTeam} openTactics={openTactics} />
+      <PlaybookReportPanel game={latestResult} teamId={selectedTeamId} openTactics={openTactics} />
 
       {latestResult.firstHalf && latestResult.secondHalf && (
         <article className="panel" aria-label="Score by period">

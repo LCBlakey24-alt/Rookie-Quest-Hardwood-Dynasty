@@ -1,3 +1,4 @@
+import type { PlayTrip } from './playbookReport';
 import type { SimulatedGameResult } from './simulateGame';
 
 type End = 'home' | 'away';
@@ -6,7 +7,7 @@ export type ImpactLoss = { side: End; playerId: string; kind: LossKind };
 // Compact and sparse: only players credited or charged appear. Player points and minutes are in the box score.
 type ImpactRow = [playerId: string, pointsFromAssists: number, replyPointsAfterTurnovers: number, replyPointsAfterMisses: number];
 export type ImpactLedger = { home: ImpactRow[]; away: ImpactRow[] };
-export type TripEvidence = { points: number; assister?: string; loss?: Omit<ImpactLoss, 'side'> };
+export type TripEvidence = { points: number; play?: PlayTrip; assister?: string; loss?: Omit<ImpactLoss, 'side'> };
 
 const emptyLedger = (): ImpactLedger => ({ home: [], away: [] });
 

@@ -519,6 +519,7 @@ export function App() {
         collectImpact: Boolean(prepared),
         collectSpots: Boolean(prepared),
         enablePlaybook: Boolean(prepared),
+        collectPlaybook: Boolean(prepared),
         tipOffOnly,
         rng: simulationRng,
       },

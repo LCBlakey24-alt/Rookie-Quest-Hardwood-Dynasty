@@ -1,3 +1,4 @@
+import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
 import { playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
@@ -82,8 +83,10 @@ const paceWeight = { Slow: -5, Balanced: 0, Fast: 5 };
 
 function addBox(match: MatchAtBreak, current: LiveQuarter, part: MatchPeriod) {
   const impact = mergeImpact(current.impact, part.impact);
+  const playbook = mergePlaybookReports(current.playbook, part.playbook);
   return {
     ...(impact ? { impact } : {}),
+    ...(playbook ? { playbook } : {}),
     ...(part.nextImpactLoss ? { nextImpactLoss: part.nextImpactLoss } : {}),
     minutes: current.minutes + 1,
     homeScore: current.homeScore + part.homeScore, awayScore: current.awayScore + part.awayScore,
@@ -133,7 +136,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     possessionsPerSide, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
-  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots);
+  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook);
   periods[index] = addBox(match, periods[index], part);
   if (!liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,

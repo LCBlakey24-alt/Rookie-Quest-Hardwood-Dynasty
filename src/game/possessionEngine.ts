@@ -1,3 +1,4 @@
+import { recordPlayTrip, type PlaybookReport } from './playbookReport';
 import { playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
 import type { SetPlay } from './tactics';
 import { impactCollector, type ImpactLoss, type TripEvidence } from './playerImpact';
@@ -142,6 +143,11 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   const playEdge = playExecutionEdge(play, off.prep?.playCoach, handler.role, shooter.role, shooter.position, zone, shooter !== handler);
   const chance = clamp(expected[zone] + (rating - 72) * .0044 - (contest - 72) * .0025
     + shooter.sharpness + verticalEdge + assistedQuality + prep + homeEdge + playEdge + (def.tactics.defensiveStyle === 'Zone' ? (close ? -.018 : .012) : 0), .14, .84);
+  if (evidence?.play) {
+    evidence.play.fieldGoals++;
+    if (playZoneWeight(play, zone) > 1) evidence.play.targetShots++;
+    if (playEdge > 0) evidence.play.coachFitShots++;
+  }
   const shots = shooter.line.shooting.zones[zone];
   shots[1]++;
   // Observe the same probability used by the roll; don't add or move any RNG calls.
@@ -187,20 +193,27 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false): MatchPeriod {
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false): MatchPeriod {
   const h = buildSide(home, version, trackSpots);
   const a = buildSide(away, version, trackSpots);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
+  const playbook: PlaybookReport | undefined = trackPlaybook && version === 5 ? { home: {}, away: {} } : undefined;
+  const runTrip = (side: 'home' | 'away', offence: Court, defence: Court, advantage: number) => {
+    const trip: TripEvidence | undefined = collector || playbook ? {
+      points: 0,
+      ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
+    } : undefined;
+    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip);
+    if (trip) collector?.record(side, trip);
+    if (playbook && trip?.play) recordPlayTrip(playbook[side], playbookCall(offence.tactics.setPlay) ?? 'No set play',
+      trip.points, trip.loss?.kind === 'turnover', trip.play);
+  };
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      const homeTrip = collector ? { points: 0 } : undefined;
-      possession(h, a, .016, rng, version, collectShotQuality, window?.observe, homeTrip);
-      if (homeTrip) collector?.record('home', homeTrip);
-      const awayTrip = collector ? { points: 0 } : undefined;
-      possession(a, h, 0, rng, version, collectShotQuality, window?.observe, awayTrip);
-      if (awayTrip) collector?.record('away', awayTrip);
+      runTrip('home', h, a, .016);
+      runTrip('away', a, h, 0);
     }
   }
 
@@ -217,5 +230,6 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
     }
   }
   return { homeScore: score(h), awayScore: score(a), homeBoxScore: h.players.map(p => p.line), awayBoxScore: a.players.map(p => p.line),
+    ...(playbook ? { playbook } : {}),
     ...(collector ? { impact: collector.ledger, ...(window && collector.pending ? { nextImpactLoss: collector.pending } : {}) } : {}) };
 }

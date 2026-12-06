@@ -7,3 +7,9 @@ From **Tactics → Featured set play**, select Corner Kickout, High Pick-and-Rol
 - **Early Outlet:** uses a Lead Creator and looks to outlet to a guard or wing for a rim look or above-the-break three.
 
 The appointed lineup coach’s style is separate from GM control or delegation. The coach’s details are captured when the match starts. Their preferred play helps only when the correct passer and a different suitable receiver connect for an intended shot. Tactical knowledge determines the size of this adjustment. Other outcomes and player ratings get no general bonus. The Tactics preview checks planned minutes and health; it is not a guarantee that both players share the floor. Coach Live uses the actual current five. Scripting individual routes, named defensive matchups, and learning a play through repetitions are future features.
+
+## Postgame report
+
+Results → **What each set produced** groups possessions by the active plan, including no set play. It shows total possessions, points, points per possession, turnovers, field-goal attempts in the plan's target areas, and attempts that actually received a matching coach/role execution edge. The setting biases play and does not guarantee a scripted route, so these rows do not imply every possession executed the named action.
+
+Offensive rebounds extend the same possession. Free throws contribute points but not field-goal attempts. The synthetic overtime deciding basket is reported separately when present. A live plan change starts a new bucket at the next possession window. Old results and fixtures that were already underway before this report remain untracked. A small sample is labelled rather than used to rank plays. The report is observational and does not affect RNG, tactical settings or saved career archives.

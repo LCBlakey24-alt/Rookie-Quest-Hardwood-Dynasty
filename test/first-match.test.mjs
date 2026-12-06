@@ -17,6 +17,7 @@ const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfile
   await server.ssrLoadModule('/src/game/staffRatings.ts');
 
 const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
+const { mergePlaybookReports, playbookRead } = await server.ssrLoadModule("/src/game/playbookReport.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
 const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
@@ -1709,4 +1710,71 @@ test('a live set play applies from the next tick and exact spots persist in its 
     const chart = shotChartData(row.shooting);
     assert.equal(chart.covered, chart.broadAttempts);
   }
+});
+
+test('playbook tracking reconciles possession outcomes without touching match results or RNG', () => {
+  let overtime = 0;
+  for (let seed = 0; seed <= 24; seed++) {
+    const run = (collectPlaybook) => {
+      const gameRng = seed ? createSeededRng(seed) : () => .5;
+      let calls = 0;
+      const match = startMatch(bristol, seed ? london : { ...bristol, id: london.id }, {
+        collectPlaybook, collectSpots: true, collectImpact: true,
+        ...(seed ? { homeTactics: { pace: 'Fast', offensiveFocus: 'Transition', defensiveStyle: 'Man-to-Man',
+          reboundingFocus: 'Balanced', usageFocus: 'Balanced', setPlay: 'Corner Kickout' } } : { awayPreparation: { attack: 3, defence: 0 } }),
+        rng: () => { calls++; return gameRng(); },
+      });
+      const result = finishMatch(JSON.parse(JSON.stringify(match)), () => { calls++; return gameRng(); });
+      return { result, calls };
+    };
+    const { result, calls } = run(true);
+    const { playbookReport, ...before } = result;
+    assert.deepEqual({ result: before, calls }, run(false));
+    if (result.overtime) overtime++;
+    for (const side of ['home', 'away']) {
+      const row = playbookReport[side][seed && side === 'home' ? 'Corner Kickout' : 'No set play'];
+      assert.ok(row.possessions > 0);
+      assert.ok(row.coachFitShots <= row.targetShots && row.targetShots <= row.fieldGoals);
+      const points = result[side + 'Score'];
+      const box = result[side + 'BoxScore'];
+      const attempts = box.reduce((sum, player) => sum + Object.values(player.shooting.zones)
+        .reduce((count, [, shots]) => count + shots, 0), 0);
+      assert.equal(row.turnovers, box.reduce((sum, player) => sum + player.shooting.turnovers, 0));
+      assert.ok([0, 2].includes(points - row.points));
+      assert.equal(attempts - row.fieldGoals, (points - row.points) / 2);
+      if (seed && side === 'home') assert.equal(row.targetShots, box.reduce((sum, player) => sum + player.shooting.zones.corner[1], 0));
+    }
+  }
+  assert.ok(overtime);
+});
+
+test('live playbook keeps switches and cumulative rows through reload and never rewrites prior minutes', () => {
+  const match = startMatch(bristol, london, { tipOffOnly: true, enablePlaybook: true, collectPlaybook: true });
+  const rng = createSeededRng(23);
+  let live = tickLiveCoaching(match, startLiveCoaching(match, 'home'), rng);
+  const opening = structuredClone(live.periods[0].playbook.home['No set play']);
+  live = { ...live, tactics: { ...live.tactics, setPlay: 'Corner Kickout' } };
+  live = tickLiveCoaching(match, live, rng);
+  const c = structuredClone(live.periods[0].playbook.home['Corner Kickout']);
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+    pendingMatch: { fixtureId: 'fixture-1', playoff: false, match, preparedRoutine: defaultRoutine, live } }));
+  assert.deepEqual(save.pendingMatch.live.periods[0].playbook, live.periods[0].playbook);
+  live = { ...save.pendingMatch.live, tactics: { ...save.pendingMatch.live.tactics, setPlay: 'High Pick-and-Roll' } };
+  while (!liveTime(live).finished) live = tickLiveCoaching(match, live, rng);
+  const result = finishLiveCoaching(match, live);
+  assert.deepEqual(result.playbookReport.home['No set play'], opening);
+  assert.deepEqual(result.playbookReport.home['Corner Kickout'], c);
+  assert.ok(result.playbookReport.home['High Pick-and-Roll'].possessions > 12);
+  assert.equal(Object.values(result.playbookReport.home).reduce((sum, row) => sum + row.points, 0), result.homeScore);
+  assert.equal(Object.values(result.playbookReport.away).reduce((sum, row) => sum + row.points, 0), result.awayScore);
+});
+
+test('the play report declines to recommend off a small sample and describes a specific large-sample issue', () => {
+  const row = { possessions: 10, points: 20, turnovers: 4, fieldGoals: 8, targetShots: 2, coachFitShots: 2 };
+  const one = { home: { 'Corner Kickout': row }, away: {} };
+  assert.match(playbookRead(one.home), /Small sample/);
+  const combined = mergePlaybookReports(one, one);
+  assert.equal(combined.home['Corner Kickout'].possessions, 20);
+  assert.equal(one.home['Corner Kickout'].possessions, 10);
+  assert.match(playbookRead(combined.home), /review the handler.*8 of 20/);
 });
