@@ -12,6 +12,7 @@ const { startMatch, finishMatch, simulateGame } = await mod('simulateGame');
 const { startLiveCoaching, tickLiveCoaching, liveTime, finishLiveCoaching, validLiveCoaching, eligibleLivePlayers, selectLiveFive, setLiveFive } = await mod('liveCoaching');
 const { profileGameLog, profileSeasonLine } = await mod('playerProfile');
 const { playerImpact } = await mod('playerImpact');
+const { restorePendingMatch } = await mod('managedMatch');
 const { getPlayoffSeeds } = await mod('playoffs');
 const { createSeededRng } = await mod('rng');
 const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
@@ -44,7 +45,8 @@ test('a completely tied final table has a reproducible draw irrespective of inpu
 
 test('two tied overtimes trigger a third full period, with all player points and minutes reconciled', () => {
   const rng = createSeededRng(6);
-  const match = startMatch(teams[0], teams[1], { rng, competitionRulesId: BSBL_RULES.id });
+  // Emulate the previously released draft's saved BSBL half before the shared Quick Sim clock.
+  const match = { ...startMatch(teams[0], teams[1], { rng }), competitionRulesId: BSBL_RULES.id };
   const result = finishMatch(JSON.parse(JSON.stringify(match)), rng);
   assert.equal(result.competitionRulesId, BSBL_RULES.id);
   assert.equal(result.firstHalf.homeScore + result.secondHalf.homeScore, result.firstHalf.awayScore + result.secondHalf.awayScore);
@@ -174,7 +176,7 @@ test('the fifth personal foul replaces the player in the same minute without cha
   assert.equal(validLiveCoaching({ ...restored, manualFive: five }, match, teams[0].id), false);
 });
 
-test('live foul totals reach the final box score and are isolated from the next game and Quick Sim', () => {
+test('live foul totals reach the final box score without carrying into another fixture or legacy Quick Sim', () => {
   const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
   const rng = createSeededRng(1);
   let live = startLiveCoaching(match, 'home');
@@ -188,7 +190,7 @@ test('live foul totals reach the final box score and are isolated from the next 
   }
   const next = startLiveCoaching(match, 'home');
   assert.deepEqual(next.personalFouls, { home: {}, away: {} });
-  const quick = simulateGame(teams[0], teams[1], { competitionRulesId: BSBL_RULES.id, rng: createSeededRng(1) });
+  const quick = simulateGame(teams[0], teams[1], { rng: createSeededRng(1) });
   assert.ok(quick.homeBoxScore.every((row) => row.personalFouls === undefined));
 });
 
@@ -218,4 +220,53 @@ test('a last-minute reserve keeps their appearance and rebound even with zero wh
   const season = profileSeasonLine(row.playerId, teams[0].id, 1, 1, 'league', [result], []);
   assert.deepEqual([season.games, season.minutes, season.rebounds, season.trackedGames], [1, 0, 1, 1]);
   assert.equal(playerImpact([result], teams[0].id, row.playerId).appearances, 1);
+});
+
+test('unchanged Quick Sim and Coach Live use the same rotations, fouls and game outcome', () => {
+  const options = { competitionRulesId: BSBL_RULES.id, collectImpact: true, collectSpots: true, enablePlaybook: true, collectPlaybook: true };
+  for (const seed of [1, 77, 231]) {
+    const quick = simulateGame(teams[0], teams[1], { ...options, rng: createSeededRng(seed) });
+    const liveRng = createSeededRng(seed);
+    const match = startMatch(teams[0], teams[1], { ...options, tipOffOnly: true });
+    let state = startLiveCoaching(match, 'away');
+    while (!liveTime(state).finished && liveTime(state).total < 100) state = tickLiveCoaching(match, state, liveRng);
+    const live = finishLiveCoaching(match, state);
+    assert.ok(live);
+    for (const key of ['homeScore','awayScore','homeBoxScore','awayBoxScore','quarterScores','teamFouls','overtimePeriods','playerImpact','playbookReport']) {
+      assert.deepEqual(quick[key], live[key], key);
+    }
+    assert.equal(quick.liveReplay, undefined);
+    for (const side of ['home', 'away']) {
+      const rows = quick[side + 'BoxScore'];
+      assert.equal(rows.reduce((sum, row) => sum + row.personalFouls, 0), quick.teamFouls[side].reduce((a,b) => a+b,0));
+      assert.equal(rows.reduce((sum, row) => sum + row.points, 0), quick[side + 'Score']);
+      assert.equal(rows.reduce((sum, row) => sum + row.minutes, 0), 200 + 25 * (quick.overtimePeriods?.length ?? 0));
+    }
+  }
+});
+
+test('Quick Sim restores a saved half with fouls, and a pace change leaves the first-half evidence intact', () => {
+  const rng = createSeededRng(1);
+  const match = startMatch(teams[0], teams[1], { rng, competitionRulesId: BSBL_RULES.id });
+  assert.equal(liveTime(match.quickClock).total, 20);
+  assert.deepEqual(match.quickClock.feed, []);
+  assert.equal(match.quickClock.lastMinute, undefined);
+  assert.ok(Object.keys(match.quickClock.personalFouls.home).length > 0);
+  const snapshot = { fixtureId: 'opener', playoff: false, match, preparedRoutine: { completed: [] } };
+  const copy = JSON.parse(JSON.stringify(snapshot));
+  assert.ok(restorePendingMatch(copy, teams[0].id, []));
+  assert.equal(restorePendingMatch({ ...copy, match: { ...copy.match, quickClock: { ...copy.match.quickClock, periods: [] } } }, teams[0].id, []), null);
+  const resumed = finishMatch(copy.match, rng, { side: 'away', pace: 'Slow' });
+  assert.equal(resumed.secondHalfPace.away, 'Slow');
+  assert.deepEqual(resumed.firstHalf, match.firstHalf);
+  assert.deepEqual(resumed.teamFouls.home.slice(0, 2), match.quickClock.teamFouls.home.slice(0, 2));
+  assert.deepEqual(resumed.teamFouls.away.slice(0, 2), match.quickClock.teamFouls.away.slice(0, 2));
+});
+
+test('new BSBL Quick Sim uses real overtime even when the injected RNG is pathological', () => {
+  const result = simulateGame(teams[0], teams[1], { rng: () => .99, competitionRulesId: BSBL_RULES.id, collectShotQuality: false });
+  assert.ok(result.overtimePeriods.length > 8);
+  assert.equal(result.quarterScores.length, 4);
+  assert.notEqual(result.homeScore, result.awayScore);
+  assert.equal(result.awayBoxScore.reduce((a,r) => a+r.points, 0), result.awayScore);
 });

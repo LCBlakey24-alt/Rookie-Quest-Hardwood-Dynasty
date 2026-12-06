@@ -1,4 +1,5 @@
-import { validLiveCoaching, type LiveCoaching } from './liveCoaching';
+import { BSBL_RULES } from './competitionRules';
+import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
 import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
 
@@ -23,6 +24,14 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
     && rows.reduce((sum, row) => sum + row.points, 0) === score;
   if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
   if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;
+  const clock = value.match.quickClock;
+  if (clock !== undefined) {
+    if (value.live || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
+      clock.manualFive !== null || !validLiveCoaching(clock, value.match, home.team.id)) return null;
+    const time = liveTime(clock);
+    if (time.index !== 1 || time.total !== BSBL_RULES.quarterMinutes * 2 ||
+      time.home !== firstHalf.homeScore || time.away !== firstHalf.awayScore) return null;
+  }
   if (value.live && !validLiveCoaching(value.live, value.match, selectedTeamId)) return null;
   return value;
 }

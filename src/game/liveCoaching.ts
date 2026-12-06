@@ -114,7 +114,7 @@ export function previewLiveAdjustment(match: MatchAtBreak, live: LiveCoaching) {
     live.adjustment, side.preparation?.playCoach?.preferredPlay);
 }
 
-export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: () => number): LiveCoaching {
+export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: () => number, silent = false): LiveCoaching {
   const time = liveTime(state);
   if (time.finished) return state;
   const periods = [...state.periods];
@@ -143,21 +143,23 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const mark = `${livePeriodLabel(index)} · ${(index < BSBL_RULES.regulationQuarters ? BSBL_RULES.quarterMinutes : BSBL_RULES.overtimeMinutes) - periods[index].minutes}:00`;
   const events: MinuteEvent[] = [];
   const appliedPlan = { five: state.sides === 'home' ? homeFive : awayFive, manual: state.manualFive !== null, tactics: state.tactics };
-  const prior = state.appliedPlan;
-  const own = match[state.sides];
-  const oldTactics = prior?.tactics ?? own.tactics;
-  const oldFive = prior?.five ?? (time.total ? appliedPlan.five : selectLiveFive(match, { ...state, manualFive: null }, state.sides));
-  const players = (ids: string[]) => ids.map((id) => own.team.roster.find((p) => p.id === id)?.name ?? id).join(', ');
-  const out = oldFive.filter((id) => !appliedPlan.five.includes(id));
-  const entering = appliedPlan.five.filter((id) => !oldFive.includes(id));
-  if (appliedPlan.manual && entering.length) events.push({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` });
-  if (Boolean(prior?.manual) !== appliedPlan.manual) events.push({ line: `${mark} · Coaching change: ${appliedPlan.manual ? 'manual lineup' : 'automatic rotation'} takes over.` });
-  const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play' } as const;
-  for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
-    if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key] ?? 'No set play'}.` });
-  }
-  if ((adjustment.attack > (state.adjustment?.attack ?? 0)) || (adjustment.defence > (state.adjustment?.defence ?? 0))) {
-    events.push({ line: `${mark} · Coaching change: the team is adjusting to unfamiliar instructions.` });
+  if (!silent) {
+    const prior = state.appliedPlan;
+    const own = match[state.sides];
+    const oldTactics = prior?.tactics ?? own.tactics;
+    const oldFive = prior?.five ?? (time.total ? appliedPlan.five : selectLiveFive(match, { ...state, manualFive: null }, state.sides));
+    const players = (ids: string[]) => ids.map((id) => own.team.roster.find((p) => p.id === id)?.name ?? id).join(', ');
+    const out = oldFive.filter((id) => !appliedPlan.five.includes(id));
+    const entering = appliedPlan.five.filter((id) => !oldFive.includes(id));
+    if (appliedPlan.manual && entering.length) events.push({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` });
+    if (Boolean(prior?.manual) !== appliedPlan.manual) events.push({ line: `${mark} · Coaching change: ${appliedPlan.manual ? 'manual lineup' : 'automatic rotation'} takes over.` });
+    const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play' } as const;
+    for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
+      if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key] ?? 'No set play'}.` });
+    }
+    if ((adjustment.attack > (state.adjustment?.attack ?? 0)) || (adjustment.defence > (state.adjustment?.defence ?? 0))) {
+      events.push({ line: `${mark} · Coaching change: the team is adjusting to unfamiliar instructions.` });
+    }
   }
   // One match-clock minute pulsed at a time. No future possession is rolled before this call.
   const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
@@ -170,13 +172,13 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     benchOrder: { home: liveRotationOrder(match, state, 'home'), away: liveRotationOrder(match, state, 'away') },
     finalFive: { home: homeFive, away: awayFive },
   } : undefined;
-  const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, true, {
-    possessionsPerSide, fouls: foulWindow, personal, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
+  const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, match.collectShotQuality !== false, {
+    possessionsPerSide, fouls: foulWindow, personal, trackOnCourtPair: match.collectLivePair, observe: silent ? undefined : (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
   }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
   periods[index] = addBox(match, periods[index], part);
-  if (!liveTime({ ...state, periods }).remaining) events.push({
+  if (!silent && !liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,
   });
   const teamFouls = beforeFouls && foulWindow ? { home: [...beforeFouls.home], away: [...beforeFouls.away] } satisfies LiveTeamFouls : undefined;
@@ -187,19 +189,29 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const finalFive = personal?.finalFive[state.sides];
   const manualFive = state.manualFive && finalFive ? (finalFive.length === 5 ? finalFive : null) : state.manualFive;
   const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
-  return { ...state, manualFive, ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
-    feed: [...state.feed, ...events.map(({ line }) => line)] };
+  return { ...state, manualFive, ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
+    ...(silent ? {} : { lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)] }) };
 }
+
+export function mergeLivePeriods(match: MatchAtBreak, periods: LiveQuarter[]): MatchPeriod {
+  const { minutes: _minutes, nextImpactLoss: _nextImpactLoss, ...merged } = periods.reduce((total, p) => addBox(match, total, p), blank());
+  void _minutes; void _nextImpactLoss;
+  return merged;
+}
+
+export const quarterScores = (live: LiveCoaching) => live.periods.slice(0, BSBL_RULES.regulationQuarters)
+  .map(({ homeScore, awayScore }) => ({ homeScore, awayScore }));
 
 export function finishLiveCoaching(match: MatchAtBreak, live: LiveCoaching) {
   if (!liveTime(live).finished) return null;
-  const merge = (periods: LiveQuarter[]) => periods.reduce((total, p) => addBox(match, total, p), blank());
+  const merge = (periods: LiveQuarter[]) => mergeLivePeriods(match, periods);
   const result = assembleMatchResult(match, match.home, match.away, merge(live.periods.slice(0, 2)),
     merge(live.periods.slice(2, 4)), live.periods.length > 4 ? merge(live.periods.slice(4)) : undefined,
     isBSBLRules(match.competitionRulesId) ? live.periods.slice(4) : undefined);
   return {
     ...result,
     secondHalfPace: undefined,
+    ...(live.teamFouls ? { teamFouls: live.teamFouls, quarterScores: quarterScores(live) } : {}),
     liveReplay: { periods: live.periods.length, lines: live.feed },
     playByPlay: [...live.periods.map((p, i) => `${livePeriodLabel(i)} scoring · ${p.homeScore}–${p.awayScore}`),
       `Final · ${result.homeScore}–${result.awayScore}`],

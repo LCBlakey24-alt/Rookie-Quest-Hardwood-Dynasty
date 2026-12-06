@@ -17,7 +17,7 @@ type Rng = () => number;
 type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
 type FoulWindow = { home: number; away: number };
 type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow };
-type MatchWindow = { possessionsPerSide: number; observe: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow };
+type MatchWindow = { possessionsPerSide: number; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;

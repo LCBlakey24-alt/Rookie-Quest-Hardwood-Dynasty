@@ -81,6 +81,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   const resultType = getResultType(margin);
   const sortedPerformers = [...latestResult.topPerformers].sort((a, b) => b.points - a.points);
   const topPerformer = sortedPerformers[0];
+  const teamFouls = latestResult.teamFouls;
   const homeBoxScore = latestResult.homeBoxScore ?? latestResult.topPerformers.filter((player) => player.teamId === homeTeam.id);
   const awayBoxScore = latestResult.awayBoxScore ?? latestResult.topPerformers.filter((player) => player.teamId === awayTeam.id);
 
@@ -116,6 +117,11 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
       {latestResult.firstHalf && latestResult.secondHalf && (
         <article className="panel" aria-label="Score by period">
           <h3>Score by period</h3>
+          {latestResult.quarterScores && <p aria-label="Regulation quarter scores">{latestResult.quarterScores.map((period, index) =>
+            `Q${index + 1}: ${period.homeScore}–${period.awayScore}`).join(' · ')}</p>}
+          {teamFouls && <p aria-label="Team fouls by period">Team fouls ({homeTeam.shortName}–{awayTeam.shortName}):{' '}
+            {teamFouls.home.map((count, index) =>
+              `Q${index + 1}${index === 3 && latestResult.overtime ? ' + OT' : ''}: ${count}–${teamFouls.away[index]}`).join(' · ')}</p>}
           <p>Half-time: {latestResult.firstHalf.homeScore}–{latestResult.firstHalf.awayScore}</p>
           <p>Second half: {latestResult.secondHalf.homeScore}–{latestResult.secondHalf.awayScore}
             {latestResult.secondHalfPace && (

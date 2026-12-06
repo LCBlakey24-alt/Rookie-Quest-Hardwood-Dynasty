@@ -562,7 +562,7 @@ export function App() {
     if (!preparedRoutine) return { result, state };
     const { team, rotation: plan } = match[side];
     const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
-    const lineup = liveResult ? plan.map((row) => ({
+    const lineup = liveResult || match.quickClock ? plan.map((row) => ({
       ...row, minutes: Math.min(40, played?.find((p) => p.playerId === row.playerId)?.minutes ?? 0),
       isStarter: played?.some((p) => p.playerId === row.playerId && p.isStarter) ?? false,
     })) : plan;

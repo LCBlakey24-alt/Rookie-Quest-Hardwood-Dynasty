@@ -2,7 +2,8 @@ import { BSBL_RULES, isBSBLRules, seededDrawKey, type CompetitionRulesId } from 
 import { createSeededRng } from './rng';
 import { mergePlaybookReports, type PlaybookReport } from './playbookReport';
 import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact';
-import type { LiveReplay } from './liveCoaching';
+import { liveTime, mergeLivePeriods, quarterScores, startLiveCoaching, tickLiveCoaching, type LiveCoaching, type LiveReplay } from './liveCoaching';
+import type { LiveTeamFouls } from './liveTeamFouls';
 import type { PostgameLead } from './postgameStaff';
 import { mergeShotLines, type ShotLine } from './playerSkills';
 import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
@@ -51,6 +52,8 @@ export type SimulatedGameResult = {
   secondHalf?: MatchPeriod;
   overtime?: MatchPeriod;
   overtimePeriods?: { homeScore: number; awayScore: number }[];
+  quarterScores?: { homeScore: number; awayScore: number }[];
+  teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
   secondHalfPace?: { home: Pace; away: Pace };
 };
@@ -93,6 +96,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  quickClock?: LiveCoaching; // Only newly started BSBL Quick Sim fixtures use the shared clock.
   competitionRulesId?: CompetitionRulesId;
   collectSpots?: true;
   rimFinishes?: true; // Older paused fixtures finish without adding new finish-selection rolls.
@@ -132,8 +136,12 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const rareHands = engineVersion === 5;
   const physicalMatchups = engineVersion === 5 && options.physicalMatchups !== false;
   const rimFinishes = physicalMatchups && options.rimFinishes !== false;
-  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
-  return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
+  const useQuickClock = engineVersion === 5 && !options.tipOffOnly && isBSBLRules(options.competitionRulesId);
+  const rng = options.rng ?? Math.random;
+  const firstHalf = options.tipOffOnly || useQuickClock ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }
+    : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), rng, false, engineVersion,
+      options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
+  const match: MatchAtBreak = { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
     ...(isBSBLRules(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(rareHands ? { rareHands: true } : {}),
@@ -141,9 +149,36 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ...(rimFinishes ? { rimFinishes: true } : {}),
     ...(collectSpots ? { collectSpots: true } : {}),
     ...(collectPlaybook ? { collectPlaybook: true } : {}),
-    ...(collectPlaybook && options.tipOffOnly && options.enablePlaybook ? { collectLivePair: true } : {}),
+    ...(collectPlaybook && (options.tipOffOnly || useQuickClock) && options.enablePlaybook ? { collectLivePair: true } : {}),
     ...(options.enablePlaybook && engineVersion === 5 ? { playbookEnabled: true } : {}),
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
+  if (!useQuickClock) return match;
+  let clock = startLiveCoaching(match, 'home');
+  for (let tick = 0; tick < BSBL_RULES.quarterMinutes * 2; tick++) clock = tickLiveCoaching(match, clock, rng, true);
+  return { ...match, quickClock: clock, firstHalf: mergeLivePeriods(match, clock.periods) };
+}
+
+function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => number) {
+  const regulation = BSBL_RULES.regulationQuarters * BSBL_RULES.quarterMinutes;
+  const maxMinutes = regulation + 32 * BSBL_RULES.overtimeMinutes;
+  let state = { ...clock, tactics: match.home.tactics };
+  let fallback: (() => number) | undefined;
+  let time = liveTime(state);
+  while (!time.finished && time.total < maxMinutes) {
+    if (!fallback && time.total >= regulation + 8 * BSBL_RULES.overtimeMinutes) {
+      fallback = createSeededRng(seededDrawKey(match.matchupLabel, `${time.home}:${time.away}:quick-overtime`));
+    }
+    state = tickLiveCoaching(match, state, fallback ?? rng, true);
+    time = liveTime(state);
+  }
+  if (!time.finished) throw new Error('The fixture could not produce a valid overtime result. Check that both teams have a playable roster.');
+  const overtime = state.periods.slice(BSBL_RULES.regulationQuarters);
+  return {
+    ...assembleMatchResult(match, match.home, match.away, match.firstHalf, mergeLivePeriods(match, state.periods.slice(2, 4)),
+      overtime.length ? mergeLivePeriods(match, overtime) : undefined, overtime),
+    quarterScores: quarterScores(state),
+    teamFouls: state.teamFouls,
+  };
 }
 
 export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?: PaceAdjustment): SimulatedGameResult {
@@ -152,6 +187,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
     : match[side];
   const home = change('home');
   const away = change('away');
+  if (match.quickClock) return finishQuickClock({ ...match, home, away }, match.quickClock, rng);
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
