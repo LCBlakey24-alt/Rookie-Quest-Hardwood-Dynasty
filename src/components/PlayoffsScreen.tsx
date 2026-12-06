@@ -12,6 +12,7 @@ import type { Standing } from '../types/basketball';
 type PlayoffsScreenProps = {
   gamesPlayed: number;
   onPlayMyGame?: () => void;
+  onCoachLive?: () => void;
   onSimulateFinal: () => void;
   onSimulateQuarterFinals: () => void;
   onSimulateSemiFinals: () => void;
@@ -24,6 +25,7 @@ type PlayoffsScreenProps = {
 export function PlayoffsScreen({
   gamesPlayed,
   onPlayMyGame,
+  onCoachLive,
   onSimulateFinal,
   onSimulateQuarterFinals,
   onSimulateSemiFinals,
@@ -142,6 +144,7 @@ export function PlayoffsScreen({
         </article>
       </section>
 
+      {onCoachLive && <button className="primary-action playoff-action" onClick={onCoachLive}>Coach Playoff Game Live</button>}
       {onPlayMyGame && <button className="primary-action playoff-action" onClick={onPlayMyGame}>Play My Playoff Game</button>}
 
       {!quarterFinalsComplete && (

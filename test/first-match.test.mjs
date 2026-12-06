@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
+const { finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching, selectLiveFive, liveTime } = await server.ssrLoadModule('/src/game/liveCoaching.ts');
 const { resolveReportLead, reportStaffSnapshot } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
 const { analyseMatch, buildStaffMatchNotes } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
 const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
@@ -1137,4 +1138,66 @@ test('shot coverage survives a paused save while old first halves still give the
     assert.equal(report.details.them.expectedThrees !== null, collectShotQuality);
     if (!collectShotQuality) assert.equal(buildStaffMatchNotes(result, report).shotQuality, null);
   }
+});
+
+test('live quarters have real future-only coaching changes and correct scores/minutes', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    let calls = 0;
+    const rng = createSeededRng(seed);
+    const draw = () => { calls++; return rng(); };
+    const match = startMatch(bristol, london, { tipOffOnly: true, rng: draw });
+    let live = startLiveCoaching(match, 'home');
+    assert.equal(calls, 0);
+    assert.equal(liveTime(live).remaining, 10);
+    assert.equal(finishLiveCoaching(match, live), null);
+    for (let i = 0; i < 10; i++) live = tickLiveCoaching(match, live, draw);
+    assert.equal(liveTime(live).remaining, 0);
+    assert.equal(live.periods.length, 1);
+    const q1 = structuredClone(live.periods[0]);
+    const preview = selectLiveFive(match, live, 'home');
+    const substitute = bristol.roster.find((p) => !preview.includes(p.id));
+    const five = [substitute.id, ...preview.slice(1)];
+    assert.equal(setLiveFive(match, live, Array(5).fill(substitute.id)), live);
+    live = setLiveFive(match, live, five);
+    live = { ...live, tactics: { ...live.tactics, defensiveStyle: 'Press' } };
+    live = tickLiveCoaching(match, live, draw);
+    assert.deepEqual(live.periods[0], q1);
+    assert.deepEqual(new Set(live.periods[1].homeBoxScore.map((row) => row.playerId)), new Set(five));
+    assert.equal(liveTime(live).remaining, 9);
+    assert.ok(live.feed.some((line) => line.startsWith('Q2 · 10:00')));
+    let steps = 0;
+    while (!liveTime(live).finished && steps++ < 80) live = tickLiveCoaching(match, live, draw);
+    const result = finishLiveCoaching(match, live);
+    assert.ok(result);
+    assert.notEqual(result.homeScore, result.awayScore);
+    const time = liveTime(live);
+    assert.ok(live.periods.length >= 4);
+    assert.ok(time.total >= 40);
+    for (const side of ['home', 'away']) {
+      const rows = result[side + 'BoxScore'];
+      assert.equal(total(rows, 'minutes'), time.total * 5);
+      assert.equal(total(rows, 'points'), result[side + 'Score']);
+      assert.equal(rows.filter((row) => row.isStarter).length, 5);
+    }
+    assert.ok(analyseMatch(result, bristol.id).details.them.expectedThrees > 0);
+  }
+});
+
+test('live coaching resumes mid-quarter with exact RNG and keeps manual changes local', () => {
+  const match = startMatch(bristol, london, { tipOffOnly: true });
+  const seed = 23;
+  const rng = createSeededRng(seed);
+  let calls = 0, live = startLiveCoaching(match, 'home');
+  const draw = () => { calls++; return rng(); };
+  for (let i = 0; i < 14; i++) live = tickLiveCoaching(match, live, draw);
+  live = setLiveFive(match, { ...live, tactics: { ...live.tactics, pace: 'Slow' } }, selectLiveFive(match, live, 'home'));
+  const data = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: match.home.tactics, results: [],
+    rngSeed: seed, rngCalls: calls,
+    pendingMatch: { fixtureId: 'fixture', playoff: false, preparedRoutine: defaultRoutine, match, live } }));
+  const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(data));
+  assert.deepEqual(resumed.pendingMatch.live, live);
+  assert.notEqual(resumed.tactics.pace, resumed.pendingMatch.live.tactics.pace);
+  const reRng = createSeededRng(resumed.rngSeed);
+  for (let i = 0; i < resumed.rngCalls; i++) reRng();
+  assert.deepEqual(tickLiveCoaching(resumed.pendingMatch.match, resumed.pendingMatch.live, reRng), tickLiveCoaching(match, live, draw));
 });

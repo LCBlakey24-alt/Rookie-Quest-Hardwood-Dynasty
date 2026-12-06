@@ -1,0 +1,134 @@
+import { playPossessionPeriod } from './possessionEngine';
+import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
+import type { TacticalSettings } from './tactics';
+
+type End = 'home' | 'away';
+type Side = MatchAtBreak[End];
+export type LiveQuarter = MatchPeriod & { minutes: number };
+export type LiveCoaching = {
+  sides: End;
+  periods: LiveQuarter[];
+  tactics: TacticalSettings;
+  manualFive: string[] | null;
+  starters: Record<End, string[]>;
+  feed: string[];
+};
+
+const blank = (): LiveQuarter => ({ homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [], minutes: 0 });
+const box = (side: End) => side === 'home' ? 'homeBoxScore' : 'awayBoxScore';
+const permitted = (side: Side) => {
+  const healthy = side.team.roster.filter((p) => !p.injury);
+  return healthy.length >= 5 ? healthy : side.team.roster;
+};
+
+export function liveTime(live: LiveCoaching) {
+  const index = live.periods.length - 1;
+  const minutes = live.periods[index].minutes;
+  const remaining = (index < 4 ? 10 : 5) - minutes;
+  const total = live.periods.reduce((sum, p) => sum + p.minutes, 0);
+  const home = live.periods.reduce((score, p) => score + p.homeScore, 0);
+  const away = live.periods.reduce((score, p) => score + p.awayScore, 0);
+  return { index, remaining, total, home, away, finished: !remaining && index >= 3 && home !== away };
+}
+
+export const livePeriodLabel = (i: number) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`;
+
+export function eligibleLivePlayers(match: MatchAtBreak, live: LiveCoaching) {
+  return permitted(match[live.sides]);
+}
+
+export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End) {
+  if (end === live.sides && live.manualFive) return live.manualFive;
+  const side = match[end];
+  const ids = new Set(permitted(side).map((p) => p.id));
+  const played = new Map<string, number>();
+  for (const period of live.periods) for (const row of period[box(end)]) played.set(row.playerId, (played.get(row.playerId) ?? 0) + row.minutes);
+  const { total } = liveTime(live);
+  const priority = (entry: Side['rotation'][number]) =>
+    (entry.minutes / 40) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0);
+  return side.rotation.filter(({ playerId }) => ids.has(playerId)).sort((a, b) => priority(b) - priority(a)).slice(0, 5).map((p) => p.playerId);
+}
+
+export function startLiveCoaching(match: MatchAtBreak, sides: End): LiveCoaching {
+  return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [] };
+}
+
+export function setLiveFive(match: MatchAtBreak, live: LiveCoaching, five: string[] | null): LiveCoaching {
+  if (liveTime(live).finished) return live;
+  if (five && (five.length !== 5 || new Set(five).size !== 5 || !five.every((id) => eligibleLivePlayers(match, live).some((p) => p.id === id)))) return live;
+  return { ...live, manualFive: five };
+}
+
+const paceWeight = { Slow: -5, Balanced: 0, Fast: 5 };
+
+function addBox(match: MatchAtBreak, current: LiveQuarter, part: MatchPeriod) {
+  return {
+    minutes: current.minutes + 1,
+    homeScore: current.homeScore + part.homeScore, awayScore: current.awayScore + part.awayScore,
+    homeBoxScore: combineBoxScores(current.homeBoxScore, part.homeBoxScore, [], match.home.rotation),
+    awayBoxScore: combineBoxScores(current.awayBoxScore, part.awayBoxScore, [], match.away.rotation),
+  };
+}
+
+export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: () => number): LiveCoaching {
+  const time = liveTime(state);
+  if (time.finished) return state;
+  const periods = [...state.periods];
+  if (!time.remaining) periods.push(blank());
+  const index = periods.length - 1;
+  const homeFive = selectLiveFive(match, state, 'home');
+  const awayFive = selectLiveFive(match, state, 'away');
+  const starters = time.total ? state.starters : { home: homeFive, away: awayFive };
+  const useSide = (end: End, five: string[]): Side => ({
+    ...match[end],
+    tactics: end === state.sides ? state.tactics : match[end].tactics,
+    rotation: match[end].rotation.map((p) => ({
+      ...p, minutes: Number(five.includes(p.playerId)), isStarter: starters[end].includes(p.playerId),
+    })),
+  });
+  const home = useSide('home', homeFive);
+  const away = useSide('away', awayFive);
+  const mark = `${livePeriodLabel(index)} · ${(index < 4 ? 10 : 5) - periods[index].minutes}:00`;
+  const lines: string[] = [];
+  // One match-clock minute pulsed at a time. No future possession is rolled before this call.
+  const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
+    - Number(rng() < -(paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20);
+  const part = playPossessionPeriod(home, away, rng, false, 4, true, {
+    possessionsPerSide, observe: (event) => lines.push(`${mark} · ${event}`),
+  });
+  periods[index] = addBox(match, periods[index], part);
+  if (!liveTime({ ...state, periods }).remaining) lines.push(
+    `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`);
+  return { ...state, starters, periods, feed: [...state.feed, ...lines] };
+}
+
+export function finishLiveCoaching(match: MatchAtBreak, live: LiveCoaching) {
+  if (!liveTime(live).finished) return null;
+  const merge = (periods: LiveQuarter[]) => periods.reduce((total, p) => addBox(match, total, p), blank());
+  const result = assembleMatchResult(match, match.home, match.away, merge(live.periods.slice(0, 2)),
+    merge(live.periods.slice(2, 4)), live.periods.length > 4 ? merge(live.periods.slice(4)) : undefined);
+  return {
+    ...result,
+    secondHalfPace: undefined,
+    playByPlay: [...live.periods.map((p, i) => `${livePeriodLabel(i)} scoring · ${p.homeScore}–${p.awayScore}`),
+      `Final · ${result.homeScore}–${result.awayScore}`],
+  };
+}
+
+export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selected: string) {
+  if (!['home', 'away'].includes(live.sides) || match[live.sides].team.id !== selected ||
+    !Array.isArray(live.periods) || !live.periods.length || !Array.isArray(live.feed) ||
+    !live.feed.every((line) => typeof line === 'string') ||
+    !Array.isArray(live.starters?.home) || !Array.isArray(live.starters?.away) ||
+    !live.tactics || !Object.hasOwn(paceWeight, live.tactics.pace)) return false;
+  if (live.manualFive !== null && (!Array.isArray(live.manualFive) || live.manualFive.length !== 5 ||
+    new Set(live.manualFive).size !== 5 || !live.manualFive.every((id) => permitted(match[live.sides]).some((p) => p.id === id)))) return false;
+  return live.periods.every((p, i) => {
+    const limit = i < 4 ? 10 : 5;
+    return p && Number.isInteger(p.minutes) && p.minutes >= 0 && p.minutes <= limit &&
+      (i === live.periods.length - 1 || p.minutes === limit) &&
+      [p.homeBoxScore, p.awayBoxScore].every((rows) => Array.isArray(rows) && rows.every((r) => r && Number.isInteger(r.points) && Number.isInteger(r.minutes))) &&
+      p.homeBoxScore.reduce((s, r) => s + r.points, 0) === p.homeScore &&
+      p.awayBoxScore.reduce((s, r) => s + r.points, 0) === p.awayScore;
+  });
+}

@@ -6,6 +6,8 @@ import type { RotationPlan, Team } from '../types/basketball';
 
 type Side = { team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge };
 type Rng = () => number;
+type PlayObserver = (text: string) => void;
+type MatchWindow = { possessionsPerSide: number; observe: PlayObserver };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
@@ -67,13 +69,17 @@ export function freeThrowChance(skill: PlayerSkills, version: PossessionEngineVe
   return version === 4 ? clamp(.76 + (skill.freeThrow - 76) * .009, .35, .96) : .76;
 }
 
-function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean) {
+function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver) {
   const handler = weighted(off.players, (p) => p.line.minutes * (p.role === 'Lead Creator' ? 3.6 : p.role === 'Roll Big' ? 0.55 : 1), rng);
   const perimeter = weighted(def.players, (p) => p.line.minutes * (['PG','SG','SF'].includes(p.position) ? 1.6 : .6), rng);
   const pressure = def.tactics.defensiveStyle === 'Press' ? .050 : def.tactics.defensiveStyle === 'Zone' ? -.015 : 0;
   const lossRate = clamp(.125 + (perimeter.skills.perimeter - handler.skills.handle) * .0029 + pressure - handler.sharpness, .04, .34);
   handler.line.shooting.used++;
-  if (rng() < lossRate) { handler.line.shooting.turnovers++; return false; }
+  if (rng() < lossRate) {
+    handler.line.shooting.turnovers++;
+    observe?.(`${handler.line.playerName} (${handler.line.teamName}) turns it over.`);
+    return false;
+  }
 
   const shooter = weighted(off.players, (p) => p.line.minutes *
     (p === off.star ? 1.36 : 1) * (p === handler ? 1.25 : 1) *
@@ -85,10 +91,12 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   if (rng() < (close ? .10 : .036)) {
     // Two-shot bonus/foul abstraction. There are no live rebound chances on these trips yet.
     const chance = freeThrowChance(shooter.skills, version);
+    const before = shooter.line.points;
     for (let i = 0; i < 2; i++) {
       shooter.line.shooting.ft[1]++;
       if (rng() < chance) { shooter.line.shooting.ft[0]++; shooter.line.points++; }
     }
+    observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) makes ${shooter.line.points - before}/2 free throws.`);
     return false;
   }
 
@@ -103,34 +111,45 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   shots[1]++;
   // Observe the same probability used by the roll; don't add or move any RNG calls.
   if (collectShotQuality && version === 4) recordShotQuality(shooter.line.shooting, zone, chance);
-  if (rng() >= chance) return true;
+  if (rng() >= chance) {
+    observe?.(`${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`);
+    return true;
+  }
   shots[0]++;
-  shooter.line.points += zone === 'corner' || zone === 'above' ? 3 : 2;
+  const points = zone === 'corner' || zone === 'above' ? 3 : 2;
+  shooter.line.points += points;
+  observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}.`);
   if (shooter !== handler && rng() < clamp(.67 + (handler.skills.pass - 72) * .008, .3, .9)) handler.line.assists++;
   return false;
 }
 
-function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean) {
+function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver) {
   for (let i = 0; i < 3; i++) {
-    if (!attempt(off, def, advantage, rng, version, collectShotQuality)) return;
+    if (!attempt(off, def, advantage, rng, version, collectShotQuality, observe)) return;
     const offensive = weighted(off.players, (p) => p.line.minutes * p.skills.offensiveBoard ** 2, rng);
     const defensive = weighted(def.players, (p) => p.line.minutes * p.skills.defensiveBoard ** 2, rng);
     const crash = off.tactics.reboundingFocus === 'Crash Boards' ? .055 : off.tactics.reboundingFocus === 'Get Back' ? -.045 : 0;
     const chance = clamp(.235 + (offensive.skills.offensiveBoard - defensive.skills.defensiveBoard) * .004 + crash, .07, .45);
-    if (i < 2 && rng() < chance) { offensive.line.shooting.oreb++; offensive.line.rebounds++; }
-    else { defensive.line.rebounds++; return; }
+    if (i < 2 && rng() < chance) {
+      offensive.line.shooting.oreb++; offensive.line.rebounds++;
+      observe?.(`${offensive.line.playerName} grabs the offensive rebound.`);
+    } else {
+      defensive.line.rebounds++;
+      observe?.(`${defensive.line.playerName} takes the defensive rebound.`);
+      return;
+    }
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true): MatchPeriod {
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow): MatchPeriod {
   const h = buildSide(home);
   const a = buildSide(away);
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
-  const n = Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
+  const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      possession(h, a, .016, rng, version, collectShotQuality);
-      possession(a, h, 0, rng, version, collectShotQuality);
+      possession(h, a, .016, rng, version, collectShotQuality, window?.observe);
+      possession(a, h, 0, rng, version, collectShotQuality, window?.observe);
     }
   }
 

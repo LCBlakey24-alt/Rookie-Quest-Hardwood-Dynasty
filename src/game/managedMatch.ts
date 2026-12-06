@@ -1,3 +1,4 @@
+import { validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
 import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
 
@@ -6,6 +7,7 @@ export type PendingMatch = {
   playoff: boolean;
   match: MatchAtBreak;
   preparedRoutine: ManagerRoutine;
+  live?: LiveCoaching;
 };
 
 export function restorePendingMatch(value: PendingMatch | null | undefined, selectedTeamId: string, completed: SimulatedGameResult[]) {
@@ -21,5 +23,6 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
     && rows.reduce((sum, row) => sum + row.points, 0) === score;
   if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
   if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;
+  if (value.live && !validLiveCoaching(value.live, value.match, selectedTeamId)) return null;
   return value;
 }

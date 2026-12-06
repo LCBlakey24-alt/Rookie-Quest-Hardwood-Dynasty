@@ -1,3 +1,5 @@
+import { LiveCoachingScreen } from './components/LiveCoachingScreen';
+import { finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -481,7 +483,7 @@ export function App() {
     };
   }
 
-  function startFixture(fixture: Fixture, state: ReturnType<typeof createBatchState>) {
+  function startFixture(fixture: Fixture, state: ReturnType<typeof createBatchState>, tipOffOnly = false) {
     const homeIsUser = fixture.homeTeamId === selectedTeam.id;
     const awayIsUser = fixture.awayTeamId === selectedTeam.id;
     const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus) : null;
@@ -498,17 +500,23 @@ export function App() {
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
         collectShotQuality: Boolean(prepared),
+        tipOffOnly,
         rng: simulationRng,
       },
     );
     return { match, preparedRoutine: prepared?.routine ?? null };
   }
 
-  function settleFixture(match: MatchAtBreak, preparedRoutine: ManagerRoutine | null, state: ReturnType<typeof createBatchState>, pace?: Pace) {
+  function settleFixture(match: MatchAtBreak, preparedRoutine: ManagerRoutine | null, state: ReturnType<typeof createBatchState>, pace?: Pace, liveResult?: SimulatedGameResult) {
     const side = match.home.team.id === selectedTeam.id ? 'home' : 'away';
-    const result = finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
+    const result = liveResult ?? finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
     if (!preparedRoutine) return { result, state };
-    const { team, rotation: lineup } = match[side];
+    const { team, rotation: plan } = match[side];
+    const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
+    const lineup = liveResult ? plan.map((row) => ({
+      ...row, minutes: Math.min(40, played?.find((p) => p.playerId === row.playerId)?.minutes ?? 0),
+      isStarter: played?.some((p) => p.playerId === row.playerId && p.isStarter) ?? false,
+    })) : plan;
     const practice = preparedRoutine.completed;
     const focus = practice.at(-1)?.focus ?? 'Balanced';
     const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus);
@@ -537,20 +545,37 @@ export function App() {
     return { batchResults, state };
   }
 
-  function handlePlayToHalftime(playoff = false) {
+  function handlePlayToHalftime(playoff = false, live = false) {
     const fixtures = playoff ? nextPlayoffStage(standings, playoffResults) : outstanding;
     const index = fixtures.findIndex(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id));
     if (index < 0 || pendingMatch || (playoff && outstanding.length > 0)) return;
     runSimAction(() => {
       const { batchResults, state } = simulateFixturesBatch(fixtures.slice(0, index), createBatchState());
       const fixture = fixtures[index];
-      const { match, preparedRoutine } = startFixture(fixture, state);
+      const { match, preparedRoutine } = startFixture(fixture, state, live);
       if (!preparedRoutine) return;
       if (batchResults.length) {
         if (playoff) setPlayoffResults([...playoffResults, ...batchResults]);
         else setResults([...results, ...batchResults]);
       }
-      setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine });
+      setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine,
+        ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
+    });
+  }
+
+  function handleLiveTick() {
+    if (!pendingMatch?.live) return;
+    runSimAction(() => {
+      const { match, playoff, preparedRoutine } = pendingMatch;
+      const live = tickLiveCoaching(match, pendingMatch.live!, simulationRng);
+      const result = finishLiveCoaching(match, live);
+      if (!result) { setPendingMatch({ ...pendingMatch, live }); return; }
+      const settled = settleFixture(match, preparedRoutine, createBatchState(false), undefined, result);
+      if (playoff) setPlayoffResults([...playoffResults, settled.result]);
+      else setResults([...results, settled.result]);
+      commitBatchState(settled.state);
+      setPendingMatch(null);
+      setActiveView('Results');
     });
   }
 
@@ -695,6 +720,17 @@ export function App() {
         onNewFranchise={handleStartNewFranchise}
       />
     );
+  }
+
+  if (pendingMatch?.live) {
+    const { match, live } = pendingMatch;
+    return <main className="content-area halftime-screen live-coaching-page">
+      {saveStatus}
+      <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick}
+        onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
+        onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
+        exportSave={handleExportSave} />
+    </main>;
   }
 
   if (pendingMatch) {
@@ -854,6 +890,7 @@ export function App() {
             handleSimulateCurrentRound={handleSimulateCurrentRound}
             handleSimulateNextFixture={handleSimulateToNextMyGame}
             handlePlayToHalftime={() => handlePlayToHalftime()}
+            handleLiveCoaching={() => handlePlayToHalftime(false, true)}
             handleSimulateRestOfSeason={handleSimulateRestOfSeason}
             handleSimulateToKeyEvent={handleSimulateToKeyEvent}
             isSimulating={isSimulating}
@@ -1037,6 +1074,9 @@ export function App() {
             onPlayMyGame={outstanding.length === 0 && nextPlayoffStage(standings, playoffResults)
               .some(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id))
               ? () => handlePlayToHalftime(true) : undefined}
+            onCoachLive={outstanding.length === 0 && nextPlayoffStage(standings, playoffResults)
+              .some(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id))
+              ? () => handlePlayToHalftime(true, true) : undefined}
             onSimulateQuarterFinals={handleSimulatePlayoffStage}
             onSimulateSemiFinals={handleSimulatePlayoffStage}
             playoffResults={playoffResults}
@@ -1098,6 +1138,7 @@ type MatchDayPanelProps = {
   handleSimulateCurrentRound: () => void;
   handleSimulateNextFixture: () => void;
   handlePlayToHalftime: () => void;
+  handleLiveCoaching: () => void;
   handleSimulateRestOfSeason: () => void;
   handleSimulateToKeyEvent: () => void;
   isSimulating: boolean;
@@ -1118,7 +1159,7 @@ type MatchDayPanelProps = {
 
 function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
-  handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleSimulateRestOfSeason,
+  handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
   nextMatchupOdds, tactics, simKeyEvent, simNotice, setSimKeyEvent,
   selectedTeamId, totalRounds, hasRivalBids, openFreeAgents,
@@ -1144,7 +1185,8 @@ function MatchDayPanel({
             Unanswered rival offers can close at tip-off. <button type="button" className="option-button" onClick={openFreeAgents}>Review Rival Offers</button>
           </p>}
           <div className="match-day-actions">
-            <button className="primary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Play My Next Game</button>
+            <button className="primary-action" disabled={isSimulating} onClick={handleLiveCoaching}>Coach Live</button>
+            <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Play My Next Game</button>
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
           </div>
           <details className="match-day-shortcuts">
