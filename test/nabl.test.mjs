@@ -146,3 +146,41 @@ test('Play-In transfers seeds and best-of-seven brackets stop after four wins; s
   assert.equal(transition.history.competitionRulesId, NABL_RULES.id);
   assert.equal(transition.history.champions[0].championTeamId, post.champion.standing.teamId);
 });
+
+test('Play-In appearances stay separate after reloading and archiving both an elimination and a qualifier', async () => {
+  const { isNablPlayIn } = await mod('competitionRules');
+  const { archiveCompletedSeason } = await mod('careerRollover');
+  const { profileSeasonLine } = await mod('playerProfile');
+  const { decodeLocalSeasonSave, encodeLocalSeasonSave, SAVE_VERSION } = await mod('localSave');
+  const team = nablTeams[0], rival = nablTeams[1], player = team.roster[0];
+  const result = (fixtureId, points, won) => ({ ...score({ id: fixtureId, homeTeamId: team.id,
+    awayTeamId: rival.id }, won ? team.id : rival.id), homeBoxScore: [{
+    playerId: player.id, playerName: player.name, teamId: team.id, teamName: team.name, minutes: 20, points, rebounds: 3, assists: 2,
+  }] });
+  const history = { ...createEmptyCareerHistory(), competitionRulesId: NABL_RULES.id };
+  const playInLoss = result('nabl-post-0-910-1', 24, false);
+  const playInWin = result('nabl-post-0-78-1', 24, true);
+  const firstRound = result('nabl-post-0-r1-2-1', 14, false);
+  for (const [input, advances] of [[[playInLoss], false], [[playInWin, firstRound], true]]) {
+    const loaded = decodeLocalSeasonSave(encodeLocalSeasonSave({ version: SAVE_VERSION, selectedTeamId: team.id,
+      team, tactics: defaultTactics, results: [], playoffResults: input, careerHistory: history, currentSeason: 1 }));
+    const playIn = loaded.playoffResults.filter(isNablPlayIn);
+    const playoffs = loaded.playoffResults.filter((game) => !isNablPlayIn(game));
+    assert.equal(profileSeasonLine(player.id, team.id, 1, 1, 'playIn', playIn, []).points, 24);
+    const liveLine = profileSeasonLine(player.id, team.id, 1, 1, 'playoffs', playoffs, []);
+    assert.equal(liveLine?.points, advances ? 14 : undefined);
+    const archive = archiveCompletedSeason({ currentSeason: 1, history, championRecord: null,
+      standings: calculateStandings(nablTeams, []), regularSeasonResults: [], playoffResults: loaded.playoffResults, selectedTeamId: team.id });
+    const reloaded = decodeLocalSeasonSave(encodeLocalSeasonSave({ version: SAVE_VERSION, selectedTeamId: team.id,
+      tactics: defaultTactics, results: [], playoffResults: [], careerHistory: archive, currentSeason: 2 }));
+    assert.equal(reloaded.careerHistory.managerRecord.playoffWins, 0);
+    assert.equal(reloaded.careerHistory.managerRecord.playoffLosses, advances ? 1 : 0);
+    assert.equal(reloaded.careerHistory.managerRecord.playInWins, advances ? 1 : 0);
+    assert.equal(reloaded.careerHistory.managerRecord.playInLosses, advances ? 0 : 1);
+    const saved = reloaded.careerHistory.resultArchive;
+    assert.equal(saved[0].playInResults[0].fixtureId, input[0].fixtureId);
+    assert.equal(saved[0].playoffResults.length, advances ? 1 : 0);
+    assert.equal(profileSeasonLine(player.id, team.id, 1, 2, 'playIn', [], saved).points, 24);
+    assert.equal(profileSeasonLine(player.id, team.id, 1, 2, 'playoffs', [], saved)?.points, advances ? 14 : undefined);
+  }
+});

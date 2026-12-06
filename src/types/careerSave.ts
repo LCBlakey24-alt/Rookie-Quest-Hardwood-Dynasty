@@ -41,8 +41,9 @@ export type SeasonResultArchive = {
   seasonNumber: number;
   regularSeasonResults: ArchivedGame[];
   playoffResults: ArchivedGame[];
-  managedClubPlayers?: { league: SeasonPlayerRow[]; playoffs: SeasonPlayerRow[] };
-  otherTradeStints?: { league: ArchivedPlayerStint[]; playoffs: ArchivedPlayerStint[] };
+  playInResults?: ArchivedGame[];
+  managedClubPlayers?: { league: SeasonPlayerRow[]; playoffs: SeasonPlayerRow[]; playIn?: SeasonPlayerRow[] };
+  otherTradeStints?: { league: ArchivedPlayerStint[]; playoffs: ArchivedPlayerStint[]; playIn?: ArchivedPlayerStint[] };
 };
 
 export type ManagerCareerRecord = {
@@ -50,6 +51,8 @@ export type ManagerCareerRecord = {
   regularSeasonWins: number;
   regularSeasonLosses: number;
   playoffWins: number;
+  playInWins?: number;
+  playInLosses?: number;
   playoffLosses: number;
   championships: number;
   bestRegularSeasonFinish?: number;

@@ -22,3 +22,8 @@ export function seededDrawKey(seed: string | number, label: string) {
   hash ^= hash >>> 16;
   return hash >>> 0;
 }
+
+
+/** Fixture keys persist across save/reload, distinct from display labels. */
+export const isNablPlayIn = ({ fixtureId }: { fixtureId?: string }) =>
+  /^nabl-post-[01]-(78|910|8)-1$/.test(fixtureId ?? '');

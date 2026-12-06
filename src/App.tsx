@@ -1,4 +1,4 @@
-import { BSBL_RULES, NABL_RULES, isBSBLRules, isNABLRules, quarterLength } from './game/competitionRules';
+import { BSBL_RULES, NABL_RULES, isBSBLRules, isNABLRules, isNablPlayIn, quarterLength } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TradeCentre } from './components/TradeCentre';
@@ -1152,7 +1152,9 @@ export function App() {
 
         {activeView === 'Roster' && <RosterScreen
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
-          profileData={{ season: currentSeason, leagueResults: results, playoffResults, archive: careerHistory.resultArchive,
+          profileData={{ season: currentSeason, leagueResults: results,
+            playoffResults: isNabl ? playoffResults.filter((game) => !isNablPlayIn(game)) : playoffResults,
+            playInResults: isNabl ? playoffResults.filter(isNablPlayIn) : undefined, archive: careerHistory.resultArchive,
             teamNames: new Map(effectiveTeams.map((team) => [team.id, team.name])), rotation, playerRoles: tactics.playerRoles,
             openTactics: () => setActiveView('Tactics') }}
         />}
@@ -1343,7 +1345,7 @@ export function App() {
               teams={effectiveTeams}
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
-              nabl={post ? { champion: post.champion, qualified: post.series.some((series) => [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
+              nabl={post ? { champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>
         )}

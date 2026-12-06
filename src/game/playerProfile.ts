@@ -4,7 +4,7 @@ import type { SeasonResultArchive } from '../types/careerSave';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import type { SimulatedGameResult } from './simulateGame';
 
-export type Competition = 'league' | 'playoffs';
+export type Competition = 'league' | 'playIn' | 'playoffs';
 
 export function profileGameLog(results: SimulatedGameResult[], team: Team, playerId: string, teamNames: ReadonlyMap<string, string>) {
   return results.flatMap((game, index) => {

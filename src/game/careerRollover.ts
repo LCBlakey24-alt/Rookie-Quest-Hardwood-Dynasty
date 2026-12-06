@@ -1,5 +1,5 @@
 import { appearedInBoxScore } from './boxScoreAppearance';
-import { isBSBLRules } from './competitionRules';
+import { isNABLRules, isNablPlayIn, usesCompetitionClock } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
@@ -87,8 +87,14 @@ export function archiveCompletedSeason(input: {
   const selectedStanding = input.standings.find((standing) => standing.teamId === input.selectedTeamId);
   const regularSeasonWins = selectedStanding?.wins ?? 0;
   const regularSeasonLosses = selectedStanding?.losses ?? 0;
-  const playoffWins = input.playoffResults.filter((result) => result.winnerTeamId === input.selectedTeamId).length;
-  const playoffLosses = input.playoffResults.filter((result) => (
+  const isNabl = isNABLRules(input.history.competitionRulesId);
+  const playIn = isNabl ? input.playoffResults.filter(isNablPlayIn) : [];
+  const playoffs = isNabl ? input.playoffResults.filter((game) => !isNablPlayIn(game)) : input.playoffResults;
+  const playInWins = playIn.filter((game) => game.winnerTeamId === input.selectedTeamId).length;
+  const playInLosses = playIn.filter((game) => (game.homeTeamId === input.selectedTeamId || game.awayTeamId === input.selectedTeamId)
+    && game.winnerTeamId !== input.selectedTeamId).length;
+  const playoffWins = playoffs.filter((result) => result.winnerTeamId === input.selectedTeamId).length;
+  const playoffLosses = playoffs.filter((result) => (
     result.homeTeamId === input.selectedTeamId || result.awayTeamId === input.selectedTeamId
   ) && result.winnerTeamId !== input.selectedTeamId).length;
   const wonChampionship = input.championRecord?.championTeamId === input.selectedTeamId;
@@ -99,7 +105,8 @@ export function archiveCompletedSeason(input: {
   const tradedIds = new Set(trades.flatMap(({ outgoingId, incomingId }) => [outgoingId, incomingId]));
   const otherTradeStints = tradedIds.size ? {
     league: archiveOtherStints(input.regularSeasonResults, input.selectedTeamId, tradedIds),
-    playoffs: archiveOtherStints(input.playoffResults, input.selectedTeamId, tradedIds),
+    playoffs: archiveOtherStints(playoffs, input.selectedTeamId, tradedIds),
+    ...(isNabl ? { playIn: archiveOtherStints(playIn, input.selectedTeamId, tradedIds) } : {}),
   } : undefined;
 
   return {
@@ -115,13 +122,15 @@ export function archiveCompletedSeason(input: {
       ...input.history.resultArchive.filter((archive) => archive.seasonNumber !== input.currentSeason),
       {
         seasonNumber: input.currentSeason,
-        ...(isBSBLRules(input.history.competitionRulesId) ? { competitionRulesId: input.history.competitionRulesId } : {}),
+        ...(usesCompetitionClock(input.history.competitionRulesId) ? { competitionRulesId: input.history.competitionRulesId } : {}),
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
-        playoffResults: input.playoffResults.map(archiveScore),
+        playoffResults: playoffs.map(archiveScore),
+        ...(isNabl ? { playInResults: playIn.map(archiveScore) } : {}),
         ...(otherTradeStints ? { otherTradeStints } : {}),
         managedClubPlayers: {
           league: aggregateSeasonPlayers(input.regularSeasonResults, input.selectedTeamId),
-          playoffs: aggregateSeasonPlayers(input.playoffResults, input.selectedTeamId),
+          playoffs: aggregateSeasonPlayers(playoffs, input.selectedTeamId),
+          ...(isNabl ? { playIn: aggregateSeasonPlayers(playIn, input.selectedTeamId) } : {}),
         },
       },
     ],
@@ -129,6 +138,10 @@ export function archiveCompletedSeason(input: {
       seasonsCompleted: input.history.managerRecord.seasonsCompleted + 1,
       regularSeasonWins: input.history.managerRecord.regularSeasonWins + regularSeasonWins,
       regularSeasonLosses: input.history.managerRecord.regularSeasonLosses + regularSeasonLosses,
+      ...(isNabl ? {
+        playInWins: (input.history.managerRecord.playInWins ?? 0) + playInWins,
+        playInLosses: (input.history.managerRecord.playInLosses ?? 0) + playInLosses,
+      } : {}),
       playoffWins: input.history.managerRecord.playoffWins + playoffWins,
       playoffLosses: input.history.managerRecord.playoffLosses + playoffLosses,
       championships: input.history.managerRecord.championships + (wonChampionship ? 1 : 0),

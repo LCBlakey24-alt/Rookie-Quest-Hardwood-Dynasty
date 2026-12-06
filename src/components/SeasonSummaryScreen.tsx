@@ -1,3 +1,4 @@
+import { isNablPlayIn } from '../game/competitionRules';
 import { getChampion, type PlayoffSeed } from '../game/playoffs';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
@@ -14,6 +15,8 @@ type SeasonSummaryScreenProps = {
 
 export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams, nabl }: SeasonSummaryScreenProps) {
   const league = nabl ? 'NABL' : 'BSBL';
+  const playoffGames = nabl ? playoffResults.filter((game) => !isNablPlayIn(game)).length : playoffResults.length;
+  const playInGames = playoffResults.length - playoffGames;
   const champion = nabl ? nabl.champion : getChampion(standings, playoffResults);
   const regularSeasonComplete = gamesPlayed >= totalGames;
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
@@ -39,7 +42,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
 
         <section className="season-summary-grid">
           <SummaryCard label="Regular Season" value={regularSeasonComplete ? 'Complete' : 'In Progress'} helper={`${gamesPlayed}/${totalGames} games played`} />
-          <SummaryCard label="Playoff Games" value={playoffResults.length.toString()} helper="Postseason games played" />
+          <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={nabl ? `${playInGames} separate Play-In games` : 'Postseason games played'} />
           <SummaryCard label="Champion" value="TBD" helper="Final winner required" />
           <SummaryCard label="Your Finish" value={userPosition ? ordinal(userPosition) : '—'} helper={userPosition && userStanding ? `${userStanding.wins}-${userStanding.losses}` : 'No games played'} />
         </section>
@@ -54,7 +57,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           </div>
           <div className="assistant-notes">
             <SeasonNote title="Regular season" body={regularSeasonComplete ? 'Complete. Playoffs are ready or underway.' : `${totalGames - gamesPlayed} regular-season games remain.`} />
-            <SeasonNote title="Playoffs" body={playoffResults.length ? `${playoffResults.length} playoff games have been played.` : 'No playoff games played yet.'} />
+            <SeasonNote title="Playoffs" body={playoffResults.length ? `${playoffGames} playoff games have been played.${playInGames ? ` ${playInGames} Play-In games recorded separately.` : ''}` : 'No playoff games played yet.'} />
             <SeasonNote title="Full summary" body="Crown a champion to unlock the final season verdict and legacy recap." />
           </div>
         </article>
@@ -83,7 +86,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         <SummaryCard label="Season Verdict" value={seasonVerdict} helper={getSeasonVerdictHelper(seasonVerdict)} />
         <SummaryCard label="Your Record" value={userStanding ? `${userStanding.wins}-${userStanding.losses}` : '—'} helper={userPosition ? `${ordinal(userPosition)} in regular season` : 'No finish recorded'} />
         <SummaryCard label="Champion Seed" value={champion.seed.toString()} helper={champion.standing.shortName} />
-        <SummaryCard label="Playoff Games" value={playoffResults.length.toString()} helper="Postseason games completed" />
+        <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={nabl ? `${playInGames} separate Play-In games` : 'Postseason games completed'} />
       </section>
 
       <section className="season-summary-panels">
@@ -162,7 +165,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         <div className="panel-header">
           <div>
             <p className="eyebrow">Postseason</p>
-            <h3>Playoff results</h3>
+            <h3>{nabl ? 'Play-In and playoff results' : 'Playoff results'}</h3>
           </div>
           <span className="chip">{playoffResults.length} games</span>
         </div>
@@ -170,7 +173,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           {playoffResults.map((result) => (
             <div className="season-result-row" key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`}>
               <strong>{result.homeScore} - {result.awayScore}</strong>
-              <span>{result.summary}</span>
+              <span>{isNablPlayIn(result) ? 'Play-In · ' : ''}{result.summary}</span>
             </div>
           ))}
         </div>

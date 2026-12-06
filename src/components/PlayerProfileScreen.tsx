@@ -17,6 +17,7 @@ export type ProfileData = {
   season: number;
   leagueResults: SimulatedGameResult[];
   playoffResults: SimulatedGameResult[];
+  playInResults?: SimulatedGameResult[];
   archive: SeasonResultArchive[];
   teamNames: ReadonlyMap<string, string>;
   rotation: RotationEntry[];
@@ -43,7 +44,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
     heading.current?.focus({ preventScroll: true });
   }, []);
 
-  const competitionResults = competition === 'league' ? data.leagueResults : data.playoffResults;
+  const competitionResults = competition === 'league' ? data.leagueResults : competition === 'playIn' ? data.playInResults ?? [] : data.playoffResults;
   const seasonLine = section === 'Stats'
     ? profileSeasonLine(player.id, team.id, statSeason, data.season, competition, competitionResults, data.archive)
     : undefined;
@@ -53,7 +54,8 @@ export function PlayerProfileScreen({ data, team, player, back }: {
   const appearances = section === 'Game Log'
     ? profileGameLog(competitionResults, team, player.id, data.teamNames) : [];
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
-  const latest = latestPlayoff ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
+  const latestPlayIn = !latestPlayoff && data.playInResults ? profileGameLog(data.playInResults, team, player.id, data.teamNames)[0] : undefined;
+  const latest = latestPlayoff ?? latestPlayIn ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
   const ratings = playerSkills(player);
   const hand = handSkills(player, ratings.handle);
   const contract = getPlayerContract(player, team);
@@ -108,7 +110,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
                   <strong>Threes:</strong> {latest.line.shooting.zones.corner[0]}/{latest.line.shooting.zones.corner[1]} corner · {latest.line.shooting.zones.above[0]}/{latest.line.shooting.zones.above[1]} above the break
                 </p>}
                 <button type="button" className="gm-profile-button" onClick={() => {
-                  const group = latestPlayoff ? 'playoffs' : 'league';
+                  const group = latestPlayoff ? 'playoffs' : latestPlayIn ? 'playIn' : 'league';
                   setCompetition(group);
                   setExpandedAppearance(`${group}:${latest.key}`);
                   jumpTo('Game Log');
@@ -146,6 +148,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         </select></label>}
         <label>Competition <select value={competition} onChange={(event) => setCompetition(event.target.value as Competition)}>
           <option value="league">Regular season</option>
+          {data.playInResults && <option value="playIn">Play-In</option>}
           <option value="playoffs">Playoffs</option>
         </select></label>
       </div>}
