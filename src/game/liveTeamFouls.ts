@@ -10,11 +10,11 @@ export function newTeamFouls(): LiveTeamFouls {
 
 export const teamFoulBucket = (period: number) => Math.min(period, BSBL_RULES.regulationQuarters - 1);
 
-export function callDefensiveFoul(teamFoulsBefore: number, shot: 2 | 3 | null) {
+export function callDefensiveFoul(teamFoulsBefore: number, shot: 2 | 3 | null, inPenalty = teamFoulsBefore >= teamFoulLimit) {
   return {
     teamFouls: teamFoulsBefore + 1,
-    penalty: shot !== null ? 'shooting' : teamFoulsBefore >= teamFoulLimit ? 'bonus' : 'throw-in',
-    attempts: shot ?? (teamFoulsBefore >= teamFoulLimit ? 2 : 0),
+    penalty: shot !== null ? 'shooting' : inPenalty ? 'bonus' : 'throw-in',
+    attempts: shot ?? (inPenalty ? 2 : 0),
   } as const;
 }
 
@@ -28,6 +28,7 @@ export const personalFoulLimit = 5;
 export type LivePersonalFouls = Record<End, Record<string, number>>;
 export type PersonalFoulWindow = {
   counts: LivePersonalFouls;
+  limit?: number;
   benchOrder: Record<End, string[]>;
   finalFive: Record<End, string[]>;
 };
@@ -39,10 +40,10 @@ export function playerFoulCount(fouls: LivePersonalFouls | undefined, side: End,
   return counts && Object.hasOwn(counts, id) ? counts[id] : 0;
 }
 
-export function validPersonalFouls(fouls: LivePersonalFouls, players: Record<End, Set<string>>) {
+export function validPersonalFouls(fouls: LivePersonalFouls, players: Record<End, Set<string>>, limit = personalFoulLimit) {
   return !!fouls && (['home', 'away'] as const).every((end) => {
     const side = fouls[end];
     return !!side && typeof side === 'object' && !Array.isArray(side) && Object.entries(side)
-      .every(([id, count]) => players[end].has(id) && Number.isInteger(count) && count > 0 && count <= personalFoulLimit);
+      .every(([id, count]) => players[end].has(id) && Number.isInteger(count) && count > 0 && count <= limit);
   });
 }

@@ -7,8 +7,14 @@ export const BSBL_RULES = {
   tradeThroughRound: 16,
   playoffQualifiers: 8,
 } as const;
-export type CompetitionRulesId = typeof BSBL_RULES.id;
-export const isBSBLRules = (value: unknown): value is CompetitionRulesId => value === BSBL_RULES.id;
+export const NABL_RULES = { id: 'nabl-pro-v1', regulationQuarters: 4, quarterMinutes: 12,
+  overtimeMinutes: 5, personalFoulLimit: 6, gamesPerClub: 82 } as const;
+export type CompetitionRulesId = typeof BSBL_RULES.id | typeof NABL_RULES.id;
+export const isBSBLRules = (value: unknown): value is typeof BSBL_RULES.id => value === BSBL_RULES.id;
+
+export const isNABLRules = (value: unknown): value is typeof NABL_RULES.id => value === NABL_RULES.id;
+export const usesCompetitionClock = (value: unknown): value is CompetitionRulesId => isBSBLRules(value) || isNABLRules(value);
+export const quarterLength = (value: unknown) => isNABLRules(value) ? NABL_RULES.quarterMinutes : BSBL_RULES.quarterMinutes;
 
 export function seededDrawKey(seed: string | number, label: string) {
   let hash = 2166136261;

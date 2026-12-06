@@ -16,8 +16,8 @@ type Side = { team: Team; rotation: RotationPlan; tactics: TacticalSettings; pre
 type Rng = () => number;
 type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
 type FoulWindow = { home: number; away: number };
-type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow };
-type MatchWindow = { possessionsPerSide: number; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow };
+type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
+type MatchWindow = { possessionsPerSide: number; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -157,7 +157,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     let taker = shooter;
     if (foul) {
       const inAct = rng() < .55;
-      const call = callDefensiveFoul(foul.counts[foul.end], inAct ? (zone === 'corner' || zone === 'above' ? 3 : 2) : null);
+      const call = callDefensiveFoul(foul.counts[foul.end], inAct ? (zone === 'corner' || zone === 'above' ? 3 : 2) : null, foul.penalty?.(foul.end));
       foul.counts[foul.end] = call.teamFouls;
       attempts = call.attempts;
       if (!inAct) taker = handler;
@@ -171,7 +171,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
         defender.line.personalFouls = (defender.line.personalFouls ?? 0) + 1;
       }
       observe?.(`${defender.line.teamName} defensive foul · team foul ${call.teamFouls}. ${label}${count === undefined ? '' : ` ${defender.line.playerName}: personal foul ${count}.`}`);
-      if (count === personalFoulLimit) {
+      if (count === (personal?.limit ?? personalFoulLimit)) {
         const replacement = excludePlayer(def, defender, observe);
         if (replacement) defender = replacement;
         else if (def.players.length) defender = def.players[0];
@@ -286,7 +286,7 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
       points: 0,
       ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
     } : undefined;
-    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal } : undefined);
+    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, penalty: window.penalty } : undefined);
     if (trip) collector?.record(side, trip);
     if (playbook && trip?.play) recordPlayTrip(playbook[side], plan.call,
       trip.points, trip.loss?.kind === 'turnover', trip.play, plan.pairAvailable);

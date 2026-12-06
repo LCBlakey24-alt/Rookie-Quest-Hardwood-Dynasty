@@ -12,6 +12,7 @@ import type { Team } from '../types/basketball';
 type TeamSelectScreenProps = {
   selectedTeamId: string;
   teams: Team[];
+  leagueName?: string;
   returnFocusClubId?: string | null;
   returnToCustom?: boolean;
   onSelectTeam: (teamId: string) => void;
@@ -31,7 +32,7 @@ type TeamSelectScreenProps = {
   }) => void;
 };
 
-export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
+export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -111,7 +112,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
       <div className="screen-heading">
         <div>
           <p className="eyebrow">New Save Setup</p>
-          <h3>Choose your BSBL team</h3>
+          <h3>Choose your {leagueName} team</h3>
           <p className="muted">Pick a club with its own arena, culture, rivalries and basketball identity.</p>
         </div>
         <span className="chip">{teams.length} clubs</span>

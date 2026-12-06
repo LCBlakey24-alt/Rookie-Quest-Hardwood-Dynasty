@@ -1,8 +1,8 @@
-import { personalFoulLimit, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
+import { playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useState } from 'react';
-import { eligibleLivePlayers, livePeriodLabel, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { eligibleLivePlayers, foulOutAt, livePeriodLabel, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
@@ -87,16 +87,17 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
         <div className="halftime-score" key={name}><span>{name}</span><strong>{score}</strong></div>)}
     </div>
     {teamFouls && !animating && <div className="tactics-summary-row" aria-label="Team fouls and bonus">
-      <span>{time.index >= 4 ? 'Q4 + overtime' : livePeriodLabel(time.index)} team fouls</span>
+      <span>{time.index >= 4 && !live.rules ? 'Q4 + overtime' : livePeriodLabel(time.index)} team fouls</span>
       {(['home', 'away'] as const).map((side) => {
-        const count = teamFouls[side][foulBucket];
-        return <span key={side}>{match[side].team.name}: {count}{count >= teamFoulLimit ? ' · Opponent in bonus' : ''}</span>;
+        const count = live.rules ? (live.nablPenalty?.counts[side] ?? 0) : teamFouls[side][foulBucket];
+        const inBonus = live.rules ? count >= (time.index < 4 ? 4 : 3) || (time.remaining <= 2 && (live.nablPenalty?.late[side] ?? 0) >= 1) : count >= teamFoulLimit;
+        return <span key={side}>{match[side].team.name}: {count}{inBonus ? ' · Opponent in bonus' : ''}</span>;
       })}
     </div>}
     {live.personalFouls && !animating && <div className="tactics-summary-row" role="group" aria-label="Personal fouls">
       {personalCounts.length ? personalCounts.map(({ player, team, count }) =>
-        <span key={player.id}>{player.name} ({team}): {count} PF{count === personalFoulLimit ? ' · Fouled out'
-          : count === personalFoulLimit - 1 ? ' · One from fouling out' : ''}</span>) : <span>No personal fouls yet</span>}
+        <span key={player.id}>{player.name} ({team}): {count} PF{count === foulOutAt(live) ? ' · Fouled out'
+          : count === foulOutAt(live) - 1 ? ' · One from fouling out' : ''}</span>) : <span>No personal fouls yet</span>}
     </div>}
     <div className="tactics-summary-row" aria-label="Quarter scoring">
       {live.periods.map((p, i) => <span key={i}>{livePeriodLabel(i)}: {p.homeScore - (i === time.index ? time.home - displayed.home : 0)}–{p.awayScore - (i === time.index ? time.away - displayed.away : 0)}</span>)}

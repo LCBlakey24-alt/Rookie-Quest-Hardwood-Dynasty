@@ -3,6 +3,7 @@ import type { Player, Position, RotationPlan, Team } from '../types/basketball';
 export const TARGET_TEAM_MINUTES = 200;
 export const STARTER_COUNT = 5;
 export const MAX_REGULATION_MINUTES = 40;
+export const regulationRotationMinutes = (team: Pick<Team, 'id'>) => team.id.startsWith('nabl-') ? 48 : MAX_REGULATION_MINUTES;
 
 const starterMinutesByPosition: Record<Position, number> = {
   PG: 32,
@@ -37,7 +38,7 @@ export function createDefaultRotation(team: Team): RotationPlan {
       benchOrder: isStarter ? 0 : benchOrder++,
     };
   });
-  return balanceGameMinutes(rotation);
+  return balanceGameMinutes(rotation, regulationRotationMinutes(team));
 }
 
 export function normaliseRotation(team: Team, rotation?: RotationPlan | null): RotationPlan {
@@ -57,7 +58,7 @@ export function normaliseRotation(team: Team, rotation?: RotationPlan | null): R
     return {
       playerId: player.id,
       isStarter,
-      minutes: clampMinutes(existing?.minutes ?? fallbackEntry.minutes),
+      minutes: clampMinutes(existing?.minutes ?? fallbackEntry.minutes, regulationRotationMinutes(team)),
       benchOrder: isStarter ? 0 : existing?.benchOrder ?? benchOrder++,
     };
   });
@@ -98,7 +99,7 @@ export function updateRotationStarter(team: Team, rotation: RotationPlan, player
 
 export function updateRotationMinutes(team: Team, rotation: RotationPlan, playerId: string, minutes: number): RotationPlan {
   return normaliseRotation(team, rotation).map((entry) => (
-    entry.playerId === playerId ? { ...entry, minutes: clampMinutes(minutes) } : entry
+    entry.playerId === playerId ? { ...entry, minutes: clampMinutes(minutes, regulationRotationMinutes(team)) } : entry
   ));
 }
 
@@ -127,7 +128,8 @@ export function getRotationWarnings(team: Team, rotation: RotationPlan): string[
   const warnings: string[] = [];
 
   if (starters.length !== STARTER_COUNT) warnings.push(`You need exactly ${STARTER_COUNT} starters.`);
-  if (totalMinutes !== TARGET_TEAM_MINUTES) warnings.push(`Planned minutes total ${totalMinutes}. Match minutes are balanced to ${TARGET_TEAM_MINUTES} at tip-off.`);
+  const target = regulationRotationMinutes(team) * STARTER_COUNT;
+  if (totalMinutes !== target) warnings.push(`Planned minutes total ${totalMinutes}. Match minutes are balanced to ${target} at tip-off.`);
   if (!starterPlayers.some((player) => player.position === 'PG')) warnings.push('Starting five has no point guard.');
   if (!starterPlayers.some((player) => player.position === 'C')) warnings.push('Starting five has no centre.');
   if (entries.some((entry) => entry.minutes > 38)) warnings.push('One or more players are above 38 minutes and may fatigue quickly.');
@@ -143,21 +145,21 @@ export function getTotalRotationMinutes(rotation: RotationPlan) {
 /** Fit a planned rotation to a regulation game without changing the saved plan. */
 export function resolveGameRotation(team: Team, rotation?: RotationPlan | null): RotationPlan {
   const planned = normaliseRotation(team, rotation);
-  return balanceGameMinutes(planned.some(({ minutes }) => minutes > 0) ? planned : createDefaultRotation(team));
+  return balanceGameMinutes(planned.some(({ minutes }) => minutes > 0) ? planned : createDefaultRotation(team), regulationRotationMinutes(team));
 }
 
-function balanceGameMinutes(rotation: RotationPlan): RotationPlan {
+function balanceGameMinutes(rotation: RotationPlan, limit: number): RotationPlan {
   const total = getTotalRotationMinutes(rotation);
-  const target = Math.min(TARGET_TEAM_MINUTES, rotation.length * MAX_REGULATION_MINUTES);
-  if ((total === target && rotation.every(({ minutes }) => minutes <= MAX_REGULATION_MINUTES)) || total === 0) return rotation;
+  const target = Math.min(STARTER_COUNT * limit, rotation.length * limit);
+  if ((total === target && rotation.every(({ minutes }) => minutes <= limit)) || total === 0) return rotation;
 
   const quotas = rotation.map(({ minutes }) => minutes * target / total);
-  const balanced = quotas.map((quota) => Math.min(MAX_REGULATION_MINUTES, Math.floor(quota)));
+  const balanced = quotas.map((quota) => Math.min(limit, Math.floor(quota)));
   let remaining = target - balanced.reduce((sum, minutes) => sum + minutes, 0);
   while (remaining > 0) {
     let best = -1;
     for (let index = 0; index < rotation.length; index++) {
-      if (balanced[index] === MAX_REGULATION_MINUTES) continue;
+      if (balanced[index] === limit) continue;
       if (best === -1
         || (rotation[index].minutes > 0 && rotation[best].minutes === 0)
         || ((rotation[index].minutes > 0) === (rotation[best].minutes > 0)
@@ -209,7 +211,7 @@ function isCompatibleRotation(team: Team, rotation: RotationPlan) {
   if (rotation.some((entry) => !playerIds.has(entry.playerId))) return false;
   if (team.roster.some((player) => !rotationIds.has(player.id))) return false;
   if (rotation.filter((entry) => entry.isStarter).length !== STARTER_COUNT) return false;
-  if (rotation.some((entry) => entry.minutes !== clampMinutes(entry.minutes))) return false;
+  if (rotation.some((entry) => entry.minutes !== clampMinutes(entry.minutes, regulationRotationMinutes(team)))) return false;
 
   return true;
 }
@@ -256,8 +258,8 @@ function getPlayer(team: Team, playerId: string) {
   return player;
 }
 
-function clampMinutes(minutes: number) {
+function clampMinutes(minutes: number, limit: number) {
   if (!Number.isFinite(minutes)) return 0;
 
-  return Math.max(0, Math.min(MAX_REGULATION_MINUTES, Math.round(minutes)));
+  return Math.max(0, Math.min(limit, Math.round(minutes)));
 }

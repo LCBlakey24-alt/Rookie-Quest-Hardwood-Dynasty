@@ -2,12 +2,16 @@ import { createFinalMatchup, createQuarterFinalMatchups, createSemiFinalMatchups
 import type { SimulatedGameResult } from './simulateGame';
 import type { Fixture, Standing } from '../types/basketball';
 
-export function coversFixture(result: SimulatedGameResult, fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) {
+export function coversFixture(result: SimulatedGameResult, fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'> & { id?: string }) {
+  if (result.fixtureId && fixture.id) return result.fixtureId === fixture.id;
+  if (fixture.id?.startsWith('nabl-')) return false;
   return result.homeTeamId === fixture.homeTeamId && result.awayTeamId === fixture.awayTeamId;
 }
 
 export function remainingFixtures(fixtures: Fixture[], results: SimulatedGameResult[]) {
-  return fixtures.filter((fixture) => !results.some((result) => coversFixture(result, fixture)));
+  const ids = new Set(results.flatMap((result) => result.fixtureId ? [result.fixtureId] : []));
+  const legacy = results.filter((result) => !result.fixtureId);
+  return fixtures.filter((fixture) => !ids.has(fixture.id) && !legacy.some((result) => coversFixture(result, fixture)));
 }
 
 export function nextPlayoffStage(standings: Standing[], results: SimulatedGameResult[]): Fixture[] {

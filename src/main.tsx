@@ -21,6 +21,7 @@ import './styles/live-coaching.css';
 import './styles/club-theme.css';
 import './styles/club-calendar.css';
 import './styles/gm-phone.css';
+import './styles/nabl.css';
 
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

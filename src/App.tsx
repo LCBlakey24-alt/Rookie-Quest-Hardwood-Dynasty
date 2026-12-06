@@ -1,4 +1,4 @@
-import { BSBL_RULES, isBSBLRules } from './game/competitionRules';
+import { BSBL_RULES, NABL_RULES, isBSBLRules, isNABLRules, quarterLength } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TradeCentre } from './components/TradeCentre';
@@ -49,8 +49,11 @@ import { TacticsScreen } from './components/TacticsScreen';
 import { TeamSelectScreen } from './components/TeamSelectScreen';
 import { TeamLogo } from './components/TeamLogo';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
-import { getFixturesForRound, seasonFixtures } from './data/fixtures';
-import { teams } from './data/teams';
+import { seasonFixtures as britishFixtures } from './data/fixtures';
+import { createNablSchedule, getNablClub, nablTeams } from './data/nabl';
+import { nablPostseason, nablTables } from './game/nablPostseason';
+import { NablLeague, NablPlayoffs } from './components/NablCompetition';
+import { teams as britishTeams } from './data/teams';
 import { calculateStandings } from './game/calculateStandings';
 import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
@@ -66,7 +69,7 @@ import { OffseasonDevelopment } from './components/OffseasonDevelopment';
 import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, getRivalBid, type MarketChoice } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
 import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planIndividualTraining, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
-import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
+import { coversFixture, nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
 import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from './game/rotation';
 import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
@@ -111,7 +114,7 @@ const navItems = [
 ] as const;
 
 const DEFAULT_TEAM_ID = 'bristol-breakers';
-const totalRounds = Math.max(...seasonFixtures.map((fixture) => fixture.round));
+const allStockClubs = [...britishTeams, ...nablTeams];
 const initialSave = typeof window === 'undefined' ? null : loadLocalSeasonSave();
 const initialTeamId = initialSave?.selectedTeamId ?? DEFAULT_TEAM_ID;
 const initialSelectedTeam = lockRosterContracts(initialSave?.selectedTeamState?.id === initialTeamId
@@ -123,6 +126,7 @@ export function App() {
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
+  const [setupLeague, setSetupLeague] = useState<'BSBL' | 'NABL'>('BSBL');
   const [setupError, setSetupError] = useState<string | null>(null);
   const [offerTeam, setOfferTeam] = useState<Team | null>(null);
   const [returnToCustom, setReturnToCustom] = useState(false);
@@ -181,6 +185,11 @@ export function App() {
   }, [isAtHalfTime, displayDensity, isSimulating]);
 
   const selectedTeam = selectedTeamState.id === selectedTeamId ? selectedTeamState : getTeam(selectedTeamId);
+  const isNabl = isNABLRules(careerHistory.competitionRulesId);
+  const leagueName = isNabl ? 'NABL' : 'BSBL';
+  const teams = isNabl ? nablTeams : britishTeams;
+  const seasonFixtures = useMemo(() => isNabl ? createNablSchedule(currentSeason) : britishFixtures, [isNabl, currentSeason]);
+  const totalRounds = seasonFixtures.at(-1)!.round;
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
   const effectiveTeams = applyRivalRosters(mergeTeamState(teams, selectedTeam), careerHistory, currentSeason, selectedTeam.id);
   const topPlayers = [...selectedTeam.roster]
@@ -213,8 +222,11 @@ export function App() {
   const outstanding = remainingFixtures(seasonFixtures, results);
   const nextFixture = outstanding.find((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id);
   const currentRound = outstanding[0]?.round ?? totalRounds;
-  const currentRoundFixtures = getFixturesForRound(currentRound);
-  const champion = outstanding.length === 0 ? getChampion(standings, playoffResults) : null;
+  const currentRoundFixtures = seasonFixtures.filter((fixture) => fixture.round === currentRound);
+  const conferenceTables = isNabl ? nablTables(standings, results) : null;
+  const post = conferenceTables ? nablPostseason(conferenceTables, playoffResults, results) : null;
+  const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
+  const champion = outstanding.length === 0 ? (post ? post.champion : getChampion(standings, playoffResults)) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
   const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
   const market = availableMarket(marketHistory, selectedTeam);
@@ -245,7 +257,7 @@ export function App() {
     round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating };
   const messages = gmMessages(careerHistory, selectedTeam, phoneClock);
   const nextPlayoffFixture = outstanding.length === 0 && !champion
-    ? nextPlayoffStage(standings, playoffResults).find(involvesClub) : undefined;
+    ? pendingPlayoffs.find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
   const contractContext = { team: selectedTeam, clubs: teams, history: marketHistory, clock: phoneClock,
     offseason: Boolean(champion), blocked: Boolean(pendingMatch) || isSimulating || (!champion && !preparationDue) };
@@ -282,7 +294,8 @@ export function App() {
     boardConfidence < 55 ? 'Board pressure increasing — prioritise results' : null,
   ].filter(Boolean) as string[];
   const seasonObjective = getSeasonObjective(selectedTeam.reputation);
-  const objectiveProgress = getObjectiveProgress(standings, selectedTeam.id, seasonObjective.targetRank);
+  const goalStandings = conferenceTables?.[getNablClub(selectedTeam.id)?.conference ?? 'East'] ?? standings;
+  const objectiveProgress = getObjectiveProgress(goalStandings, selectedTeam.id, seasonObjective.targetRank);
   const scheduleFixtures = focusMode === 'My Team'
     ? seasonFixtures.filter((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id)
     : seasonFixtures;
@@ -294,7 +307,7 @@ export function App() {
   const weekChoice = firstFixture && careerHistory.firstWeek?.fixtureId === firstFixture.id ? careerHistory.firstWeek : undefined;
   const firstWeekOnDashboard = firstFixture && nextFixture?.id === firstFixture.id && weekChoice?.choice !== 'skip';
   const firstWeekResult = firstFixture && weekChoice && weekChoice.choice !== 'skip' && !weekChoice.reviewed ? results.find(
-    (result) => result.homeTeamId === firstFixture.homeTeamId && result.awayTeamId === firstFixture.awayTeamId,
+    (result) => coversFixture(result, firstFixture),
   ) : undefined;
   const normalPreview = resolveLineup(preparedTeam, rotation, routine);
   const previewLineup = nextFixture
@@ -339,6 +352,7 @@ export function App() {
   }, [results, playoffResults, simNotice]);
 
   function openMainMenu(page: TitlePage = 'title') {
+    if (simulationLock.current) return;
     setTitlePage(page);
     setActiveView('Landing');
   }
@@ -350,6 +364,8 @@ export function App() {
 
   function beginClubSetup() {
     // No mutation to the active career until the GM confirms by taking a club.
+    if (simulationLock.current) return;
+    setSetupLeague(isNabl ? 'NABL' : 'BSBL');
     setSetupError(null);
     setOfferTeam(null);
     setReturnClubId(null);
@@ -400,7 +416,7 @@ export function App() {
   }
 
   function loadFromMenu(save: LocalSeasonSave, source: 'current' | 'backup' | 'file') {
-    if (!teams.some((team) => team.id === save.selectedTeamId)) return 'This career uses an unknown club slot. Nothing was replaced.';
+    if (!(isNABLRules(save.careerHistory.competitionRulesId) ? nablTeams : britishTeams).some((team) => team.id === save.selectedTeamId)) return 'This career uses an unknown club slot. Nothing was replaced.';
     if (source === 'current') {
       applyCareer(save, encodeLocalSeasonSave(save));
       return undefined;
@@ -414,7 +430,7 @@ export function App() {
   function confirmNewClub(team: Team, openingRoutine: ManagerRoutine) {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
-      careerHistory: establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: BSBL_RULES.id }, team),
+      careerHistory: establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: getNablClub(team.id) ? NABL_RULES.id : BSBL_RULES.id }, team),
       rngSeed: generateSeed() || 1, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
@@ -563,7 +579,7 @@ export function App() {
     const { team, rotation: plan } = match[side];
     const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
     const lineup = liveResult || match.quickClock ? plan.map((row) => ({
-      ...row, minutes: Math.min(40, played?.find((p) => p.playerId === row.playerId)?.minutes ?? 0),
+      ...row, minutes: Math.min(4 * quarterLength(match.competitionRulesId), played?.find((p) => p.playerId === row.playerId)?.minutes ?? 0),
       isStarter: played?.some((p) => p.playerId === row.playerId && p.isStarter) ?? false,
     })) : plan;
     const practice = preparedRoutine.completed;
@@ -590,14 +606,14 @@ export function App() {
     for (const fixture of fixtures) {
       const { match, preparedRoutine } = startFixture(fixture, state);
       const settled = settleFixture(match, preparedRoutine, state);
-      batchResults.push(settled.result);
+      batchResults.push(isNabl ? { ...settled.result, fixtureId: fixture.id } : settled.result);
       state = settled.state;
     }
     return { batchResults, state };
   }
 
   function handlePlayToHalftime(playoff = false, live = false) {
-    const fixtures = playoff ? nextPlayoffStage(standings, playoffResults) : outstanding;
+    const fixtures = playoff ? pendingPlayoffs : outstanding;
     const index = fixtures.findIndex(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id));
     if (index < 0 || pendingMatch || (playoff && outstanding.length > 0)) return;
     runSimAction(() => {
@@ -629,6 +645,7 @@ export function App() {
     if (!result) return;
     runSimAction(() => {
       const settled = settleFixture(match, preparedRoutine, createBatchState(false), undefined, result);
+      if (isNabl) settled.result.fixtureId = pendingMatch.fixtureId;
       const previousRegular = results.map(discardOlderLiveReplay);
       const previousPlayoffs = playoffResults.map(discardOlderLiveReplay);
       setResults(playoff ? previousRegular : [...previousRegular, settled.result]);
@@ -644,6 +661,7 @@ export function App() {
     runSimAction(() => {
       const { match, preparedRoutine, playoff } = pendingMatch;
       const settled = settleFixture(match, preparedRoutine, createBatchState(false), pace);
+      if (isNabl) settled.result.fixtureId = pendingMatch.fixtureId;
       if (playoff) setPlayoffResults([...playoffResults, settled.result]);
       else setResults([...results, settled.result]);
       commitBatchState(settled.state);
@@ -673,8 +691,49 @@ export function App() {
     }
   }
 
+  async function advanceNablSeason(fixtures: Fixture[], includePlayoffs: boolean, notice: string) {
+    if (simulationLock.current || pendingMatch) return;
+    simulationLock.current = true;
+    setIsSimulating(true);
+    setSimNotice('Simulating NABL fixtures…');
+    let state = createBatchState();
+    const regular = [...results];
+    const postseason = [...playoffResults];
+    const yieldFrame = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      for (let i = 0; i < fixtures.length; i += 24) {
+        await yieldFrame();
+        const batch = simulateFixturesBatch(fixtures.slice(i, i + 24), state);
+        regular.push(...batch.batchResults);
+        state = batch.state;
+      }
+      if (includePlayoffs) {
+        const tables = nablTables(calculateStandings(state.clubs, regular), regular);
+        for (let i = 0; i < 30; i++) {
+          const stage = nablPostseason(tables, postseason, regular).next;
+          if (!stage.length) break;
+          await yieldFrame();
+          const batch = simulateFixturesBatch(stage, state);
+          postseason.push(...batch.batchResults);
+          state = batch.state;
+        }
+      }
+      setSimNotice(notice);
+      if (includePlayoffs) setActiveView('Summary');
+    } catch (error) {
+      setSimNotice(error instanceof Error ? error.message : 'Simulation interrupted.');
+    } finally {
+      setResults(regular);
+      setPlayoffResults(postseason);
+      commitBatchState(state);
+      simulationLock.current = false;
+      setIsSimulating(false);
+    }
+  }
+
   function playRegular(fixtures: Fixture[], notice: string) {
     if (fixtures.length === 0) return;
+    if (isNabl && fixtures.length > 24) { void advanceNablSeason(fixtures, false, notice); return; }
     runSimAction(() => {
       const batch = simulateFixturesBatch(fixtures, createBatchState());
       setResults([...results, ...batch.batchResults]);
@@ -698,6 +757,7 @@ export function App() {
 
   function handleSimulateSeasonEnd() {
     if (champion) return;
+    if (isNabl) { void advanceNablSeason(outstanding, true, 'NABL season complete.'); return; }
     runSimAction(() => {
       const regular = simulateFixturesBatch(outstanding, createBatchState());
       const finalResults = [...results, ...regular.batchResults];
@@ -755,7 +815,7 @@ export function App() {
 
   function handleSimulatePlayoffStage() {
     if (outstanding.length > 0) return;
-    const stage = nextPlayoffStage(standings, playoffResults);
+    const stage = pendingPlayoffs;
     if (!stage.length) return;
     runSimAction(() => {
       const batch = simulateFixturesBatch(stage, createBatchState());
@@ -797,7 +857,12 @@ export function App() {
         accept={(openingRoutine) => confirmNewClub(offerTeam, openingRoutine)}
         back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
       <div hidden={Boolean(offerTeam)}>
-        <TeamSelectScreen selectedTeamId={DEFAULT_TEAM_ID} teams={teams} onSelectTeam={handleSelectTeam}
+        <div className="gm-setup-bar" aria-label="Choose a league">
+          <button className="secondary-action" aria-pressed={setupLeague === 'BSBL'} onClick={() => { setSetupLeague('BSBL'); setReturnClubId(null); setReturnToCustom(false); }}>BSBL · Great Britain</button>
+          <button className="secondary-action" aria-pressed={setupLeague === 'NABL'} onClick={() => { setSetupLeague('NABL'); setReturnClubId(null); setReturnToCustom(false); }}>NABL · US &amp; Canada</button>
+        </div>
+        <TeamSelectScreen key={setupLeague} leagueName={setupLeague} selectedTeamId={setupLeague === 'BSBL' ? DEFAULT_TEAM_ID : nablTeams[0].id}
+          teams={setupLeague === 'NABL' ? nablTeams : britishTeams} onSelectTeam={handleSelectTeam}
           onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
       </div>
     </main>
@@ -919,7 +984,7 @@ export function App() {
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={42} decorative />
           <div className="gm-club-title">
             <h2 className="club-identity-heading">{selectedTeam.name}</h2>
-            <p>British Super Basketball League · {selectedTeam.nation}</p>
+            <p>{isNabl ? `North American Basketball League · ${getNablClub(selectedTeam.id)?.conference}` : 'British Super Basketball League'} · {selectedTeam.nation}</p>
           </div>
           {userStanding && <dl className="gm-club-record">
             <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
@@ -964,7 +1029,7 @@ export function App() {
             simKeyEvent={simKeyEvent}
             simNotice={simNotice}
             setSimKeyEvent={setSimKeyEvent}
-            selectedTeamId={selectedTeam.id} totalRounds={totalRounds}
+            selectedTeamId={selectedTeam.id} totalRounds={totalRounds} leagueName={leagueName}
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
         )}
@@ -1121,7 +1186,8 @@ export function App() {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Trade Centre' && <TradeCentre context={tradeContext}
+        {activeView === 'Trade Centre' && isNabl && <article className="panel"><h3>NABL Trade Centre</h3><p>NABL trade rules and draft picks are not part of this build. Free agents and contract offers are available.</p></article>}
+        {activeView === 'Trade Centre' && !isNabl && <TradeCentre context={tradeContext}
           onOffer={(terms) => {
             if (simulationLock.current) return;
             const next = submitClubTrade(tradeContext, terms);
@@ -1199,7 +1265,7 @@ export function App() {
             openTactics={() => setActiveView('Tactics')}
           />
         )}
-        {activeView === 'League' && (
+        {activeView === 'League' && (conferenceTables ? <NablLeague tables={conferenceTables} completed={results.length} user={selectedTeam.id} /> : (
           <LeagueScreen
             teams={effectiveTeams}
             gamesPlayed={results.length}
@@ -1210,8 +1276,11 @@ export function App() {
             rollover={careerHistory.rivalRollover}
             usesBSBLRules={usesBSBLRules}
           />
-        )}
-        {activeView === 'Playoffs' && (
+        ))}
+        {activeView === 'Playoffs' && (post ? <NablPlayoffs post={post}
+          ready={outstanding.length === 0} gamesLeft={outstanding.length} user={selectedTeam.id}
+          simulate={handleSimulatePlayoffStage} play={() => handlePlayToHalftime(true)}
+          live={() => handlePlayToHalftime(true, true)} /> : (
           <PlayoffsScreen
             gamesPlayed={results.length}
             onSimulateFinal={handleSimulatePlayoffStage}
@@ -1228,7 +1297,7 @@ export function App() {
             totalGames={seasonFixtures.length}
             userTeamId={selectedTeam.id}
           />
-        )}
+        ))}
         {activeView === 'Training' && <>
           <MedicalRoom team={selectedTeam} department={routine.department} history={careerHistory} season={currentSeason}
             onAction={(playerId, staffId, action) => {
@@ -1263,10 +1332,11 @@ export function App() {
             <SeasonSummaryScreen
               gamesPlayed={results.length}
               playoffResults={playoffResults}
-              standings={standings}
+              standings={goalStandings}
               teams={effectiveTeams}
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
+              nabl={post ? { champion: post.champion, qualified: post.series.some((series) => [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>
         )}
@@ -1314,6 +1384,7 @@ type MatchDayPanelProps = {
   setSimKeyEvent: (event: SimKeyEvent) => void;
   selectedTeamId: string;
   totalRounds: number;
+  leagueName: string;
   hasRivalBids: boolean;
   openFreeAgents: () => void;
 };
@@ -1334,7 +1405,7 @@ function MatchDayPanel({
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
   nextMatchupOdds, tactics, simKeyEvent, simNotice, setSimKeyEvent,
-  selectedTeamId, totalRounds, hasRivalBids, openFreeAgents,
+  selectedTeamId, totalRounds, leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
     <article id="match-day" className="panel match-day-panel" aria-labelledby="match-day-label" tabIndex={-1}>
@@ -1343,7 +1414,7 @@ function MatchDayPanel({
       {nextFixture && nextHomeTeam && nextAwayTeam ? (
         <>
           <div className="match-day-header">
-            <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · BSBL regular season</p>
+            <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · {leagueName} regular season</p>
             <h2>
               <span className="match-day-club"><TeamLogo teamId={nextHomeTeam.id} teamName={nextHomeTeam.name} logoSrc={nextHomeTeam.logoUrl ?? nextHomeTeam.miniLogoUrl} size={52} decorative />{nextHomeTeam.name}</span>
               <span className="match-day-versus">vs</span>
@@ -1387,7 +1458,7 @@ function MatchDayPanel({
           {remainingRegularGames > 0 ? (
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Remaining League Games</button>
           ) : championName ? (
-            <><p>{championName} won the BSBL.</p><button className="primary-action" onClick={openSummary}>Open Season Summary</button></>
+            <><p>{championName} won the {leagueName}.</p><button className="primary-action" onClick={openSummary}>Open Season Summary</button></>
           ) : (
             <><button className="primary-action" onClick={openPlayoffs}>Open Playoffs</button>
               <button className="secondary-action" disabled={isSimulating} onClick={finishSeason}>Simulate To Season End</button></>
@@ -1444,7 +1515,7 @@ function DashboardView({
   userStanding,
   userWonLatestGame,
 }: DashboardViewProps) {
-  const backupTeam = backupMeta ? teams.find((team) => team.id === backupMeta.teamId) : null;
+  const backupTeam = backupMeta ? allStockClubs.find((team) => team.id === backupMeta.teamId) : null;
   const backupAgeHours = backupMeta ? Math.max(0, Math.round((Date.now() - new Date(backupMeta.savedAt).getTime()) / (1000 * 60 * 60))) : null;
   const backupFreshness = backupAgeHours === null
     ? null
@@ -1574,7 +1645,7 @@ function DashboardView({
   );
 }
 
-function getTeam(teamId: string, teamList: Team[] = teams): Team {
+function getTeam(teamId: string, teamList: Team[] = allStockClubs): Team {
   const team = teamList.find((candidate) => candidate.id === teamId);
 
   if (!team) {

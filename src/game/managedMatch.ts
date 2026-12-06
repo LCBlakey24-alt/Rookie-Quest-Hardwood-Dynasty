@@ -1,4 +1,4 @@
-import { BSBL_RULES } from './competitionRules';
+import { quarterLength } from './competitionRules';
 import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
 import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
@@ -18,7 +18,7 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
   if (![home, away].every((side) => typeof side.team?.id === 'string' && Array.isArray(side.team?.roster)
     && Array.isArray(side.rotation) && ['Slow', 'Balanced', 'Fast'].includes(side.tactics?.pace))) return null;
   if (![home.team.id, away.team.id].includes(selectedTeamId)) return null;
-  if (completed.some((game) => game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
+  if (completed.some((game) => game.fixtureId ? game.fixtureId === value.fixtureId : !value.fixtureId.startsWith('nabl-') && game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
   const validBox = (score: number, rows: MatchAtBreak['firstHalf']['homeBoxScore']) =>
     Number.isInteger(score) && score >= 0 && Array.isArray(rows) && rows.every((row) => row && Number.isInteger(row.points))
     && rows.reduce((sum, row) => sum + row.points, 0) === score;
@@ -29,7 +29,7 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
     if (value.live || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
       clock.manualFive !== null || !validLiveCoaching(clock, value.match, home.team.id)) return null;
     const time = liveTime(clock);
-    if (time.index !== 1 || time.total !== BSBL_RULES.quarterMinutes * 2 ||
+    if (time.index !== 1 || time.total !== quarterLength(value.match.competitionRulesId) * 2 ||
       time.home !== firstHalf.homeScore || time.away !== firstHalf.awayScore) return null;
   }
   if (value.live && !validLiveCoaching(value.live, value.match, selectedTeamId)) return null;

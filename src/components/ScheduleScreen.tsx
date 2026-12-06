@@ -1,3 +1,4 @@
+import { coversFixture } from '../game/seasonProgress';
 import { TeamLogo } from './TeamLogo';
 import type { Fixture, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -10,11 +11,12 @@ type ScheduleScreenProps = {
   selectedTeamId: string;
   teams: Team[];
   totalRounds: number;
+  leagueName?: string;
 };
 
-export function ScheduleScreen({ currentRound, fixtures, focusMode, results, selectedTeamId, teams, totalRounds }: ScheduleScreenProps) {
+export function ScheduleScreen({ currentRound, fixtures, focusMode, results, selectedTeamId, teams, totalRounds, leagueName = 'BSBL' }: ScheduleScreenProps) {
   const groupedFixtures = groupFixturesByRound(fixtures);
-  const playedCount = results.length;
+  const playedCount = focusMode === 'My Team' ? results.filter((g) => [g.homeTeamId, g.awayTeamId].includes(selectedTeamId)).length : results.length;
   const nextFixture = fixtures.find((fixture) => !findResultForFixture(fixture, results));
   const latestResult = focusMode === 'My Team'
     ? [...results].reverse().find((result) => result.homeTeamId === selectedTeamId || result.awayTeamId === selectedTeamId) ?? null
@@ -27,7 +29,7 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Season Schedule</p>
-          <h3>{focusMode === 'My Team' ? 'My team schedule' : 'BSBL regular season'}</h3>
+          <h3>{focusMode === 'My Team' ? 'My team schedule' : `${leagueName} regular season`}</h3>
           <p className="muted">{focusMode === 'My Team' ? 'Track only your team fixtures, results and next game prep.' : 'Track every regular season fixture, simulated result and upcoming round.'}</p>
         </div>
         <span className="chip">{playedCount}/{fixtures.length} games played</span>
@@ -210,7 +212,7 @@ function countPlayedFixtures(fixtures: Fixture[], results: SimulatedGameResult[]
 }
 
 function findResultForFixture(fixture: Fixture, results: SimulatedGameResult[]) {
-  return results.find((result) => result.homeTeamId === fixture.homeTeamId && result.awayTeamId === fixture.awayTeamId);
+  return results.find((result) => coversFixture(result, fixture));
 }
 
 function findTeam(teamId: string, teams: Team[]) {

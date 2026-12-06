@@ -27,8 +27,8 @@ export const leagueExpansionProfiles: LeagueExpansionProfile[] = [
   {
     leagueId: 'nabl',
     leagueName: 'NABL',
-    country: 'United States',
-    status: 'In Development',
+    country: 'United States and Canada',
+    status: 'Playable',
     palette: { primary: '#1d4ed8', secondary: '#111827', tertiary: '#ef4444' },
     styleIdentity: 'High-athletic ceiling, star-led systems and elite depth.',
     signingModel: 'Draft-first acquisition with cap-style roster constraints.',

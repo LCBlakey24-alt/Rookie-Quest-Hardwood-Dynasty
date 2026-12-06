@@ -1,4 +1,4 @@
-import { BSBL_RULES, isBSBLRules, seededDrawKey, type CompetitionRulesId } from './competitionRules';
+import { BSBL_RULES, usesCompetitionClock, quarterLength, seededDrawKey, type CompetitionRulesId } from './competitionRules';
 import { createSeededRng } from './rng';
 import { mergePlaybookReports, type PlaybookReport } from './playbookReport';
 import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact';
@@ -29,6 +29,7 @@ export type PlayerBoxScore = {
 };
 
 export type SimulatedGameResult = {
+  fixtureId?: string;
   homeTeamId: string;
   awayTeamId: string;
   homeScore: number;
@@ -136,13 +137,13 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const rareHands = engineVersion === 5;
   const physicalMatchups = engineVersion === 5 && options.physicalMatchups !== false;
   const rimFinishes = physicalMatchups && options.rimFinishes !== false;
-  const useQuickClock = engineVersion === 5 && !options.tipOffOnly && isBSBLRules(options.competitionRulesId);
+  const useQuickClock = engineVersion === 5 && !options.tipOffOnly && usesCompetitionClock(options.competitionRulesId);
   const rng = options.rng ?? Math.random;
   const firstHalf = options.tipOffOnly || useQuickClock ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }
     : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), rng, false, engineVersion,
       options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
   const match: MatchAtBreak = { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
-    ...(isBSBLRules(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
+    ...(usesCompetitionClock(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(rareHands ? { rareHands: true } : {}),
     ...(physicalMatchups ? { physicalMatchups: true } : {}),
@@ -154,12 +155,12 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
   if (!useQuickClock) return match;
   let clock = startLiveCoaching(match, 'home');
-  for (let tick = 0; tick < BSBL_RULES.quarterMinutes * 2; tick++) clock = tickLiveCoaching(match, clock, rng, true);
+  for (let tick = 0; tick < quarterLength(match.competitionRulesId) * 2; tick++) clock = tickLiveCoaching(match, clock, rng, true);
   return { ...match, quickClock: clock, firstHalf: mergeLivePeriods(match, clock.periods) };
 }
 
 function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => number) {
-  const regulation = BSBL_RULES.regulationQuarters * BSBL_RULES.quarterMinutes;
+  const regulation = BSBL_RULES.regulationQuarters * quarterLength(match.competitionRulesId);
   const maxMinutes = regulation + 32 * BSBL_RULES.overtimeMinutes;
   let state = { ...clock, tactics: match.home.tactics };
   let fallback: (() => number) | undefined;
@@ -191,7 +192,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
-  const repeatedOvertime = isBSBLRules(match.competitionRulesId) && (version === 3 || version === 4 || version === 5);
+  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && (version === 3 || version === 4 || version === 5);
   const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5
     ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), draw, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
@@ -248,7 +249,7 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
   return {
     homeTeamId: home.team.id, awayTeamId: away.team.id,
     homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
-    ...(isBSBLRules(match.competitionRulesId) ? { competitionRulesId: match.competitionRulesId } : {}),
+    ...(usesCompetitionClock(match.competitionRulesId) ? { competitionRulesId: match.competitionRulesId } : {}),
     ...(overtimeParts?.length ? { overtimePeriods: overtimeParts.map(({ homeScore, awayScore }) => ({ homeScore, awayScore })) } : {}),
     ...(impact ? { playerImpact: impact } : {}),
     ...(playbookReport ? { playbookReport } : {}),

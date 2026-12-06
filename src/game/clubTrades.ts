@@ -1,4 +1,4 @@
-import { BSBL_RULES } from './competitionRules';
+import { BSBL_RULES, isNABLRules } from './competitionRules';
 import type { CareerHistory } from '../types/careerSave';
 import type { Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
@@ -20,8 +20,8 @@ export type ClubTradeOffer = TradeTerms & {
 export type CompletedClubTrade = TradeTerms & { season: number; round: number; rivalName: string; outgoingName: string; incomingName: string };
 export type TradeContext = { team: Team; clubs: Team[]; history: CareerHistory; clock: GMClock; round?: number; busy?: boolean };
 
-export function tradeWindowOpen({ round, busy }: TradeContext) {
-  return !busy && typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= starterTradeRules.throughRound;
+export function tradeWindowOpen({ round, busy, history }: TradeContext) {
+  return !isNABLRules(history.competitionRulesId) && !busy && typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= starterTradeRules.throughRound;
 }
 
 function swap(from: Team, out: Player, other: Team, incoming: Player): Team {

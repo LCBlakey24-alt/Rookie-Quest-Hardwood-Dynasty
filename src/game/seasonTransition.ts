@@ -1,4 +1,5 @@
-import { BSBL_RULES } from './competitionRules';
+import { nablPostseason, nablTables } from './nablPostseason';
+import { BSBL_RULES, isNABLRules } from './competitionRules';
 import type { Standing, Team } from '../types/basketball';
 import { rollRivalClubsForward } from './rivalRollover';
 import { completeDevelopmentCamp, budgetForCamp } from './developmentCamps';
@@ -29,10 +30,13 @@ type SeasonFinish = {
 export function startNextSeason(input: SeasonFinish) {
   const { season, history, team, routine, standings, regularResults, playoffResults } = input;
   if (input.remainingRegularGames !== 0 || input.matchInProgress) return null;
-  const champion = getChampion(standings, playoffResults);
-  const final = createFinalMatchup(standings, playoffResults);
+  const isNabl = isNABLRules(history.competitionRulesId);
+  const post = isNabl ? nablPostseason(nablTables(standings, regularResults), playoffResults, regularResults) : null;
+  const champion = post ? post.champion : getChampion(standings, playoffResults);
+  const final = post ? null : createFinalMatchup(standings, playoffResults);
+  const runnerUp = post ? post.runnerUp : final && (final.homeSeed.standing.teamId === champion?.standing.teamId ? final.awaySeed : final.homeSeed);
   const clubStanding = standings.find((row) => row.teamId === team.id);
-  if (!champion || !final || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
+  if (!champion || !runnerUp || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
   const projection = projectOffseasonRoster(team);
   if (projection.shortage > 0) return null;
   const { offseasonCamp, ...settledHistory } = history;
@@ -49,7 +53,6 @@ export function startNextSeason(input: SeasonFinish) {
     playerId: player.id, name: player.name, age: player.age, season,
     staffRole: staff.alumni.find(({ formerPlayerId }) => formerPlayerId === player.id)?.role,
   }));
-  const runnerUp = final.homeSeed.standing.teamId === champion.standing.teamId ? final.awaySeed : final.homeSeed;
   const nextHistory = rollMarketForward(archiveCompletedSeason({
     currentSeason: season,
     history: { ...market, ...(retiringThisYear.length ? { retiredPlayers: [...(market.retiredPlayers ?? []), ...retiringThisYear] } : {}) },
@@ -65,7 +68,7 @@ export function startNextSeason(input: SeasonFinish) {
   return {
     season: season + 1,
     history: { ...(input.clubs ? rollRivalClubsForward(nextHistory, input.clubs, returning, season + 1) : nextHistory),
-      competitionRulesId: BSBL_RULES.id },
+      competitionRulesId: isNabl ? history.competitionRulesId : BSBL_RULES.id },
     team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),

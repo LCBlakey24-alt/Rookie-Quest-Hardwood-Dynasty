@@ -1,4 +1,4 @@
-import { getChampion } from '../game/playoffs';
+import { getChampion, type PlayoffSeed } from '../game/playoffs';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
 
@@ -9,18 +9,20 @@ type SeasonSummaryScreenProps = {
   totalGames: number;
   userTeamId: string;
   teams: Team[];
+  nabl?: { champion: PlayoffSeed | null; qualified: boolean };
 };
 
-export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams }: SeasonSummaryScreenProps) {
-  const champion = getChampion(standings, playoffResults);
+export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams, nabl }: SeasonSummaryScreenProps) {
+  const league = nabl ? 'NABL' : 'BSBL';
+  const champion = nabl ? nabl.champion : getChampion(standings, playoffResults);
   const regularSeasonComplete = gamesPlayed >= totalGames;
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userPosition = userStanding && userStanding.played > 0 ? standings.findIndex((standing) => standing.teamId === userTeamId) + 1 : null;
   const topFour = standings.slice(0, 4);
-  const playoffCut = standings.slice(0, 8);
+  const playoffCut = standings.slice(0, nabl ? 10 : 8);
   const userTeam = teams.find((team) => team.id === userTeamId);
   const championTeam = teams.find((team) => team.id === champion?.standing.teamId);
-  const seasonVerdict = getSeasonVerdict(Boolean(champion), Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
+  const seasonVerdict = getSeasonVerdict(Boolean(champion), nabl ? nabl.qualified : Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
   const awards = getSeasonAwards(teams, champion?.standing.teamId);
 
   if (!champion) {
@@ -65,14 +67,14 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Season Summary</p>
-          <h3>{champion.standing.teamName} win the BSBL</h3>
+          <h3>{champion.standing.teamName} win the {league}</h3>
           <p className="muted">The season loop is complete: regular season, playoffs and champion.</p>
         </div>
         <span className="chip">{seasonVerdict}</span>
       </div>
 
       <article className="panel champion-panel season-champion-panel">
-        <p className="eyebrow">BSBL Champion</p>
+        <p className="eyebrow">{league} Champion</p>
         <h3>{champion.standing.teamName}</h3>
         <p className="muted">Seed {champion.seed} completed the postseason and lifted the title.</p>
       </article>
@@ -110,7 +112,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
             <span className="chip">Narrative</span>
           </div>
           <div className="assistant-notes">
-            <SeasonNote title="Champion" body={`${champion.standing.teamName} ended the year as BSBL champions from seed ${champion.seed}.`} />
+            <SeasonNote title="Champion" body={`${champion.standing.teamName} ended the year as ${league} champions from seed ${champion.seed}.`} />
             <SeasonNote title="Your club" body={userStanding && userPosition ? `${userTeam?.name ?? 'Your team'} finished ${ordinal(userPosition)} with a ${userStanding.wins}-${userStanding.losses} record and ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Your club did not record a final table position.'} />
             <SeasonNote title="Offseason focus" body={getOffseasonAdvice(seasonVerdict)} />
           </div>
@@ -127,7 +129,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           <div className="assistant-notes">
             <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${userTeam.championships} historical titles since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
             <SeasonNote title="Champion context" body={championTeam ? `${championTeam.shortName} now stand on ${championTeam.championships} all-time titles in the historical record.` : 'Champion data unavailable.'} />
-            <SeasonNote title="Club icons" body={userTeam ? userTeam.historicPlayers.join(' · ') : 'Build your own legacy.'} />
+            <SeasonNote title="Club icons" body={userTeam?.historicPlayers.length ? userTeam.historicPlayers.join(' · ') : 'No club icons listed.'} />
           </div>
         </article>
       </section>
@@ -147,8 +149,8 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         <article className="panel season-summary-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Playoff Field</p>
-              <h3>Top eight</h3>
+              <p className="eyebrow">{nabl ? 'Postseason cut' : 'Playoff Field'}</p>
+              <h3>{nabl ? 'Conference top ten' : 'Top eight'}</h3>
             </div>
             <span className="chip">Qualified</span>
           </div>

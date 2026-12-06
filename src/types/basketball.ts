@@ -4,7 +4,7 @@ import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
 import type { CampResult } from '../game/developmentCamps';
 
-export type Nation = 'England' | 'Wales' | 'Scotland';
+export type Nation = 'England' | 'Wales' | 'Scotland' | 'United States' | 'Canada';
 
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 
