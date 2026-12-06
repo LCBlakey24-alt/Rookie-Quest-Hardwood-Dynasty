@@ -8,6 +8,7 @@ import type { Player, RotationEntry, Team } from '../types/basketball';
 import type { SeasonResultArchive } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
 import { ProfileAttributes } from './ProfileAttributes';
+import { PlayerImpactCard } from './PlayerImpactCard';
 import '../styles/player-profile.css';
 
 export type ProfileData = {
@@ -138,6 +139,9 @@ export function PlayerProfileScreen({ data, team, player, back }: {
           <option value="playoffs">Playoffs</option>
         </select></label>
       </div>}
+      {section === 'Stats' && statSeason === data.season && (
+        <PlayerImpactCard results={competitionResults} teamId={team.id} playerId={player.id} openTactics={data.openTactics} />
+      )}
       {section === 'Stats' && <article className="gm-profile-card">
         <h3>Season production</h3>
         {seasonLine ? <>

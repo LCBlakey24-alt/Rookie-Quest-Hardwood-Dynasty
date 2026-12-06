@@ -16,6 +16,7 @@ const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staff
 const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfiles, staffRoles } =
   await server.ssrLoadModule('/src/game/staffRatings.ts');
 
+const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
@@ -1526,4 +1527,100 @@ test('the compact GM sheet shows 25 unique ratings from the existing engine and 
   assert.deepEqual(roleKeys('All ratings', 'Lead Creator'), []);
   assert.ok(roleKeys('Lead Creator', 'Corner Spacer').includes('leftHandle'));
   assert.ok(!roleKeys('Lead Creator', 'Corner Spacer').includes('corner'));
+});
+
+test('impact adds actual assisted points and resolves a loss once, on the next opposing trip', () => {
+  const first = impactCollector();
+  first.record('home', { points: 3, assister: 'h1' });
+  first.record('away', { points: 0, loss: { playerId: 'a4', kind: 'miss' } });
+  const next = impactCollector(JSON.parse(JSON.stringify(first.pending)));
+  next.record('home', { points: 2, assister: 'h1' });
+  next.record('away', { points: 0, loss: { playerId: 'a3', kind: 'turnover' } });
+  next.record('home', { points: 0 });
+  next.record('away', { points: 2 }); // The zero-point reply closed a3's loss.
+  next.record('home', { points: 0, loss: { playerId: 'h2', kind: 'turnover' } });
+  next.record('away', { points: 3, assister: 'a2' });
+  next.record('home', { points: 2 }); // No cost for a miss the offence recovered before this make.
+  next.record('away', { points: 3 });
+  assert.deepEqual(mergeImpact(first.ledger, next.ledger), {
+    home: [['h1', 5, 0, 0], ['h2', 0, 3, 0]],
+    away: [['a4', 0, 0, 2], ['a2', 3, 0, 0]],
+  });
+});
+
+test('managed impact is pure evidence across Quick Sim, half-time saves and overtime', () => {
+  let overtimeSeen = false;
+  for (let seed = 0; seed <= 35; seed++) {
+    const make = (collectImpact) => {
+      let calls = 0;
+      const stream = seed ? createSeededRng(seed) : () => .5;
+      const rng = () => { calls++; return stream(); };
+      const opponent = seed ? london : { ...bristol, id: london.id };
+      const half = startMatch(bristol, opponent, { collectImpact, rng, ...(seed ? {} : { awayPreparation: { attack: 3, defence: 0 } }) });
+      const restored = JSON.parse(JSON.stringify(half));
+      const result = finishMatch(restored, rng);
+      return { result, calls };
+    };
+    const { result, calls } = make(true);
+    const { playerImpact: impact, ...untouched } = result;
+    assert.deepEqual({ result: untouched, calls }, make(false));
+    overtimeSeen ||= Boolean(result.overtime);
+    for (const side of ['home', 'away']) {
+      const box = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
+      const otherScore = side === 'home' ? result.awayScore : result.homeScore;
+      let costs = 0;
+      for (const line of box) {
+        const [, fromAssists, turnovers, misses] = impact[side].find(([id]) => id === line.playerId) ?? [null, 0, 0, 0];
+        assert.ok(fromAssists >= line.assists * 2 && fromAssists <= line.assists * 3);
+        assert.ok(turnovers <= 3 * line.shooting.turnovers);
+        costs += turnovers + misses;
+      }
+      assert.ok(costs <= otherScore);
+    }
+  }
+  assert.ok(overtimeSeen);
+});
+
+test('player impact reports mixed coverage without calling old games zero', () => {
+  const rng = () => createSeededRng(43);
+  const plain = simulateGame(bristol, london, { rng: rng() });
+  const tracked = simulateGame(bristol, london, { rng: rng(), collectImpact: true });
+  const id = tracked.homeBoxScore[0].playerId;
+  const prior = playerImpact([plain], bristol.id, id);
+  const result = playerImpact([tracked, plain], bristol.id, id);
+  assert.deepEqual([prior.appearances, prior.tracked], [1, 0]);
+  assert.deepEqual([result.appearances, result.tracked], [2, 1]);
+  const box = tracked.homeBoxScore[0];
+  assert.equal(result.points, box.points);
+  assert.equal(result.minutes, box.minutes);
+  assert.equal(result.net, result.points + result.assisted - result.turnovers - result.misses);
+});
+
+test('live impact survives next-minute carry and reload without changing the simulation', () => {
+  const run = (collectImpact, restore) => {
+    const match = startMatch(bristol, london, { tipOffOnly: true, collectImpact });
+    const rng = createSeededRng(23);
+    let live = startLiveCoaching(match, 'home');
+    let carried = false;
+    while (!liveTime(live).finished) {
+      live = tickLiveCoaching(match, live, rng);
+      if (liveTime(live).remaining && live.periods.at(-1).nextImpactLoss) {
+        carried = true;
+        if (restore) {
+          const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+            pendingMatch: { fixtureId: 'fixture-1', playoff: false, match, preparedRoutine: defaultRoutine, live } }));
+          assert.ok(save.pendingMatch?.live);
+          live = save.pendingMatch.live;
+        }
+      }
+    }
+    return { completed: finishLiveCoaching(match, live), carried };
+  };
+  const direct = run(true, false);
+  const restored = run(true, true);
+  assert.deepEqual(restored, direct);
+  assert.equal(restored.carried, true);
+  const { playerImpact: impact, ...untracked } = direct.completed;
+  assert.deepEqual(untracked, run(false, false).completed);
+  assert.ok(impact.home.length && impact.away.length);
 });

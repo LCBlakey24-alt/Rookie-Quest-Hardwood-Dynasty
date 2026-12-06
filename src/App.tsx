@@ -514,6 +514,7 @@ export function App() {
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
         collectShotQuality: Boolean(prepared),
+        collectImpact: Boolean(prepared),
         tipOffOnly,
         rng: simulationRng,
       },

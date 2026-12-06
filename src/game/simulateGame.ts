@@ -1,3 +1,4 @@
+import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact';
 import type { LiveReplay } from './liveCoaching';
 import type { PostgameLead } from './postgameStaff';
 import { mergeShotLines, type ShotLine } from './playerSkills';
@@ -31,6 +32,7 @@ export type SimulatedGameResult = {
   homeBoxScore?: PlayerBoxScore[];
   awayBoxScore?: PlayerBoxScore[];
   topPerformers: PlayerBoxScore[];
+  playerImpact?: ImpactLedger;
   summary: string;
   playByPlay?: string[];
   liveReplay?: LiveReplay;
@@ -45,6 +47,7 @@ export type SimulatedGameResult = {
 
 type SimulateGameOptions = {
   collectShotQuality?: boolean;
+  collectImpact?: boolean;
   engineVersion?: PossessionEngineVersion;
   tipOffOnly?: boolean;
   homeTactics?: TacticalSettings;
@@ -61,6 +64,8 @@ export type MatchPeriod = {
   awayScore: number;
   homeBoxScore: PlayerBoxScore[];
   awayBoxScore: PlayerBoxScore[];
+  impact?: ImpactLedger;
+  nextImpactLoss?: ImpactLoss;
 };
 
 type MatchSide = {
@@ -71,6 +76,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  collectImpact?: true; // A fixture that began before this telemetry remains untracked.
   collectShotQuality?: false; // Omitted for managed fixtures and older saves.
   engineVersion?: 2 | PossessionEngineVersion; // Omitted in existing paused fixtures; finish those using their original rules.
   home: MatchSide;
@@ -95,8 +101,10 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     preparation: options.awayPreparation,
   };
   const engineVersion = options.engineVersion ?? LATEST_POSSESSION_ENGINE;
-  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false);
+  const collectImpact = options.collectImpact === true && engineVersion === 5;
+  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined);
   return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
+    ...(collectImpact ? { collectImpact: true } : {}),
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
 }
 
@@ -110,7 +118,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
   const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false)
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;
@@ -133,11 +141,21 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
     .sort((a, b) => b.points + b.rebounds + b.assists - (a.points + a.rebounds + a.assists))
     .slice(0, 5);
   const firstHalfLeader = [...firstHalf.homeBoxScore, ...firstHalf.awayBoxScore].sort((a, b) => b.points - a.points)[0];
+  const impact = firstHalf.impact && secondHalf.impact && (!overtime || overtime.impact)
+    ? mergeImpact(firstHalf.impact, secondHalf.impact, overtime?.impact) : undefined;
+  const scoreboard = (period: MatchPeriod) => {
+    const copy = { ...period };
+    delete copy.impact;
+    delete copy.nextImpactLoss;
+    return copy;
+  };
   return {
     homeTeamId: home.team.id, awayTeamId: away.team.id,
     homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
-    firstHalf, secondHalf,
-    ...(overtime ? { overtime } : {}),
+    ...(impact ? { playerImpact: impact } : {}),
+    firstHalf: firstHalf.impact ? scoreboard(firstHalf) : firstHalf,
+    secondHalf: secondHalf.impact ? scoreboard(secondHalf) : secondHalf,
+    ...(overtime ? { overtime: overtime.impact ? scoreboard(overtime) : overtime } : {}),
     secondHalfPace: { home: home.tactics.pace, away: away.tactics.pace },
     summary: createSummary(home.team, away.team, homeScore, awayScore),
     playByPlay: [

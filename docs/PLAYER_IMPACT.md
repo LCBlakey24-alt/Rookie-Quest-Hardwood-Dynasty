@@ -1,0 +1,9 @@
+# Player net scoring impact
+
+In a current-season player profile, open **Stats** and scroll to **Net scoring impact**. Choose Last appearance or Season to date. The existing competition selector separates league from playoffs. Old matches show unavailable, not zero. Season-to-date totals include tracked appearances only, with the denominator printed. Older archived seasons did not store this stat.
+
+**Net = direct player points + actual points from credited assists – opponent points on the next possession after their turnover – opponent points on the next possession after their missed field goal that ended possession.** A made three creates three assisted points. Misses recovered by an offensive rebound do not create costs. Missed free throws are not charged because the current engine does not model live rebounding for them. The opposing possession includes its own offensive rebounds and may end with made free throws; if it produces zero, there is no charge. Neither unresolved losses across a scoreboard period break nor the artificial quick-sim OT tiebreak basket generate reply points.
+
+This is neither traditional on-court plus-minus nor a stand-alone reliability or defensive grade. Effort, screening, non-assist passes and team defence are not separately attributed. The same basket can credit both scorer and passer at player level; never sum these rows to estimate team net points. Per-30 is optional context after 30 tracked minutes, not a skill rating.
+
+Only new managed fixtures opt in. The collector observes the existing possession events without using RNG. It saves just a compact ledger per result, not a possession log. A loss can resolve in the next simulation tick of the same live period after pause/resume, including when the player has just been substituted. No loss crosses a period break represented by the current engine: halftime/OT in Quick Sim; quarter and OT breaks in Coach Live. Archive size is unchanged.
