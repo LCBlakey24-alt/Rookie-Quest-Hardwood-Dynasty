@@ -22,6 +22,7 @@ export type PlayerBoxScore = {
   points: number;
   rebounds: number;
   assists: number;
+  personalFouls?: number;
   shooting?: ShotLine;
 };
 
@@ -297,6 +298,8 @@ export function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore
     rows.set(row.playerId, prior ? {
       ...prior, minutes: prior.minutes + row.minutes, points: prior.points + row.points,
       rebounds: prior.rebounds + row.rebounds, assists: prior.assists + row.assists,
+      ...(prior.personalFouls !== undefined || row.personalFouls !== undefined
+        ? { personalFouls: (prior.personalFouls ?? 0) + (row.personalFouls ?? 0) } : {}),
       ...(shooting ? { shooting } : {}),
     } : { ...row });
   }

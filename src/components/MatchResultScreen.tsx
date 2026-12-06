@@ -393,7 +393,7 @@ function BoxScoreRow({ player }: BoxScoreRowProps) {
     <div className="box-score-row">
       <div>
         <strong>{player.playerName}</strong>
-        <span>{player.teamName}{typeof player.isStarter === 'boolean' ? (player.isStarter ? ' · Starter' : ' · Bench') : ''}</span>
+        <span>{player.teamName}{typeof player.isStarter === 'boolean' ? (player.isStarter ? ' · Starter' : ' · Bench') : ''}{player.personalFouls !== undefined ? ` · ${player.personalFouls} PF` : ''}</span>
       </div>
       <StatBlock label="MIN" value={player.minutes ?? 0} />
       <StatBlock label="PTS" value={player.points} />

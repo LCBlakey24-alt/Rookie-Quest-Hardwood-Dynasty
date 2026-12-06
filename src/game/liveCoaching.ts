@@ -1,4 +1,4 @@
-import { newTeamFouls, teamFoulBucket, validTeamFouls, type LiveTeamFouls } from './liveTeamFouls';
+import { newPersonalFouls, newTeamFouls, personalFoulLimit, playerFoulCount, teamFoulBucket, validPersonalFouls, validTeamFouls, type LivePersonalFouls, type LiveTeamFouls, type PersonalFoulWindow } from './liveTeamFouls';
 import { BSBL_RULES, isBSBLRules } from './competitionRules';
 import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
 import { mergePlaybookReports } from './playbookReport';
@@ -35,6 +35,7 @@ export type LiveCoaching = {
   feed: string[];
   lastMinute?: LiveMinute;
   teamFouls?: LiveTeamFouls;
+  personalFouls?: LivePersonalFouls;
   adjustment?: PlanAdjustment;
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
 };
@@ -59,11 +60,10 @@ export function liveTime(live: LiveCoaching) {
 export const livePeriodLabel = (i: number) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`;
 
 export function eligibleLivePlayers(match: MatchAtBreak, live: LiveCoaching) {
-  return permitted(match[live.sides]);
+  return permitted(match[live.sides]).filter((p) => playerFoulCount(live.personalFouls, live.sides, p.id) < personalFoulLimit);
 }
 
-export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End) {
-  if (end === live.sides && live.manualFive) return live.manualFive;
+function liveRotationOrder(match: MatchAtBreak, live: LiveCoaching, end: End) {
   const side = match[end];
   const ids = new Set(permitted(side).map((p) => p.id));
   const played = new Map<string, number>();
@@ -71,12 +71,18 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
   const { total } = liveTime(live);
   const priority = (entry: Side['rotation'][number]) =>
     (entry.minutes / 40) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0);
-  return side.rotation.filter(({ playerId }) => ids.has(playerId)).sort((a, b) => priority(b) - priority(a)).slice(0, 5).map((p) => p.playerId);
+  return side.rotation.filter(({ playerId }) => ids.has(playerId) && playerFoulCount(live.personalFouls, end, playerId) < personalFoulLimit)
+    .sort((a, b) => priority(b) - priority(a)).map((p) => p.playerId);
+}
+
+export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End) {
+  if (end === live.sides && live.manualFive) return live.manualFive;
+  return liveRotationOrder(match, live, end).slice(0, 5);
 }
 
 export function startLiveCoaching(match: MatchAtBreak, sides: End): LiveCoaching {
   return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment,
-    ...(isBSBLRules(match.competitionRulesId) ? { teamFouls: newTeamFouls() } : {}) };
+    ...(isBSBLRules(match.competitionRulesId) ? { teamFouls: newTeamFouls(), personalFouls: newPersonalFouls() } : {}) };
 }
 
 export function setLiveFive(match: MatchAtBreak, live: LiveCoaching, five: string[] | null): LiveCoaching {
@@ -159,8 +165,13 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const bucket = teamFoulBucket(index);
   const beforeFouls = state.teamFouls;
   const foulWindow = beforeFouls && { home: beforeFouls.home[bucket], away: beforeFouls.away[bucket] };
+  const personal: PersonalFoulWindow | undefined = beforeFouls && state.personalFouls ? {
+    counts: { home: { ...state.personalFouls.home }, away: { ...state.personalFouls.away } },
+    benchOrder: { home: liveRotationOrder(match, state, 'home'), away: liveRotationOrder(match, state, 'away') },
+    finalFive: { home: homeFive, away: awayFive },
+  } : undefined;
   const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, true, {
-    possessionsPerSide, fouls: foulWindow, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
+    possessionsPerSide, fouls: foulWindow, personal, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
   }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
@@ -173,7 +184,10 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     teamFouls.home[bucket] = foulWindow.home;
     teamFouls.away[bucket] = foulWindow.away;
   }
-  return { ...state, ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
+  const finalFive = personal?.finalFive[state.sides];
+  const manualFive = state.manualFive && finalFive ? (finalFive.length === 5 ? finalFive : null) : state.manualFive;
+  const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
+  return { ...state, manualFive, ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
     feed: [...state.feed, ...events.map(({ line }) => line)] };
 }
 
@@ -200,6 +214,9 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     !live.tactics || !Object.hasOwn(paceWeight, live.tactics.pace)) return false;
   if (live.teamFouls !== undefined && (!isBSBLRules(match.competitionRulesId) ||
     !validTeamFouls(live.teamFouls, live.periods.length - 1))) return false;
+  if (live.personalFouls !== undefined && (!live.teamFouls || !validPersonalFouls(live.personalFouls, {
+    home: new Set(match.home.team.roster.map((p) => p.id)), away: new Set(match.away.team.roster.map((p) => p.id)),
+  }))) return false;
   if (live.lastMinute && (!Array.isArray(live.lastMinute.events) || !Number.isFinite(live.lastMinute.fromHome) ||
     !Number.isFinite(live.lastMinute.fromAway) || !live.lastMinute.events.every((event) => event && typeof event.line === 'string'
       && (event.side === undefined || ['home', 'away'].includes(event.side))
@@ -208,12 +225,13 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     ![live.adjustment.attack, live.adjustment.defence].every((n) => Number.isInteger(n) && n >= 0 && n <= maxAdjustment))) return false;
   if (live.appliedPlan && (!Array.isArray(live.appliedPlan.five) || !live.appliedPlan.tactics || typeof live.appliedPlan.manual !== 'boolean')) return false;
   if (live.manualFive !== null && (!Array.isArray(live.manualFive) || live.manualFive.length !== 5 ||
-    new Set(live.manualFive).size !== 5 || !live.manualFive.every((id) => permitted(match[live.sides]).some((p) => p.id === id)))) return false;
+    new Set(live.manualFive).size !== 5 || !live.manualFive.every((id) => eligibleLivePlayers(match, live).some((p) => p.id === id)))) return false;
   return live.periods.every((p, i) => {
     const limit = i < BSBL_RULES.regulationQuarters ? BSBL_RULES.quarterMinutes : BSBL_RULES.overtimeMinutes;
     return p && Number.isInteger(p.minutes) && p.minutes >= 0 && p.minutes <= limit &&
       (i === live.periods.length - 1 || p.minutes === limit) &&
-      [p.homeBoxScore, p.awayBoxScore].every((rows) => Array.isArray(rows) && rows.every((r) => r && Number.isInteger(r.points) && Number.isInteger(r.minutes))) &&
+      [p.homeBoxScore, p.awayBoxScore].every((rows) => Array.isArray(rows) && rows.every((r) => r && Number.isInteger(r.points) && Number.isInteger(r.minutes) && (r.personalFouls === undefined ||
+        (Number.isInteger(r.personalFouls) && r.personalFouls >= 0 && r.personalFouls <= personalFoulLimit)))) &&
       p.homeBoxScore.reduce((s, r) => s + r.points, 0) === p.homeScore &&
       p.awayBoxScore.reduce((s, r) => s + r.points, 0) === p.awayScore;
   });

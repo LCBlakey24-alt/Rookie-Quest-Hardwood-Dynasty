@@ -1,4 +1,4 @@
-import { teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
+import { personalFoulLimit, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useState } from 'react';
@@ -29,6 +29,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const five = selectLiveFive(match, live, live.sides);
   const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   const candidates = eligibleLivePlayers(match, live);
+  const personalCounts = (['home', 'away'] as const).flatMap((end) => match[end].team.roster.map((player) =>
+    ({ player, team: match[end].team.shortName, count: playerFoulCount(live.personalFouls, end, player.id) })))
+    .filter(({ count }) => count > 0).sort((a, b) => b.count - a.count);
   const shown = periodView < 0 ? time.index : periodView;
   const batch = live.lastMinute;
   const length = batch?.events.length ?? 0;
@@ -90,6 +93,11 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
         return <span key={side}>{match[side].team.name}: {count}{count >= teamFoulLimit ? ' · Opponent in bonus' : ''}</span>;
       })}
     </div>}
+    {live.personalFouls && !animating && <div className="tactics-summary-row" role="group" aria-label="Personal fouls">
+      {personalCounts.length ? personalCounts.map(({ player, team, count }) =>
+        <span key={player.id}>{player.name} ({team}): {count} PF{count === personalFoulLimit ? ' · Fouled out'
+          : count === personalFoulLimit - 1 ? ' · One from fouling out' : ''}</span>) : <span>No personal fouls yet</span>}
+    </div>}
     <div className="tactics-summary-row" aria-label="Quarter scoring">
       {live.periods.map((p, i) => <span key={i}>{livePeriodLabel(i)}: {p.homeScore - (i === time.index ? time.home - displayed.home : 0)}–{p.awayScore - (i === time.index ? time.away - displayed.away : 0)}</span>)}
     </div>
@@ -108,7 +116,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
         {five.map((id, i) => <label key={i}>Slot {i + 1} <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
           {candidates.filter((p) => p.id === id || !five.includes(p.id)).map((p) =>
-            <option key={p.id} value={p.id}>{p.name} · {p.position}{p.injury ? ' · Injured' : ''}</option>)}
+            <option key={p.id} value={p.id}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}</option>)}
         </select></label>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>

@@ -6,9 +6,10 @@ const vite = await createServer({ configFile: false, appType: 'custom', optimize
 after(() => vite.close());
 const mod = (name) => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { BSBL_RULES } = await mod('competitionRules');
+const { callDefensiveFoul, teamFoulBucket } = await mod('liveTeamFouls');
 const { calculateStandings } = await mod('calculateStandings');
 const { startMatch, finishMatch, simulateGame } = await mod('simulateGame');
-const { startLiveCoaching, tickLiveCoaching, liveTime } = await mod('liveCoaching');
+const { startLiveCoaching, tickLiveCoaching, liveTime, finishLiveCoaching, validLiveCoaching, eligibleLivePlayers, selectLiveFive, setLiveFive } = await mod('liveCoaching');
 const { getPlayoffSeeds } = await mod('playoffs');
 const { createSeededRng } = await mod('rng');
 const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
@@ -68,8 +69,6 @@ test('Coach Live enters another five-minute overtime when the previous one ended
   assert.ok(next.lastMinute.events.every(({ line }) => line.startsWith('OT2 · 5:00')));
 });
 
-const { callDefensiveFoul, teamFoulBucket } = await mod('liveTeamFouls');
-const { finishLiveCoaching, validLiveCoaching } = await mod('liveCoaching');
 
 test('the fourth defensive team foul puts the opponent in the bonus, not on the line yet', () => {
   assert.deepEqual(callDefensiveFoul(3, null), { teamFouls: 4, penalty: 'throw-in', attempts: 0 });
@@ -118,7 +117,14 @@ test('existing paused games retain legacy behaviour and overtime adds to the Q4 
   const state = startLiveCoaching(match, 'home');
   const legacy = { ...state };
   delete legacy.teamFouls;
+  delete legacy.personalFouls;
   const old = tickLiveCoaching(match, legacy, createSeededRng(1));
+  const teamOnly = { ...state };
+  delete teamOnly.personalFouls;
+  const compatible = tickLiveCoaching(match, teamOnly, createSeededRng(1));
+  assert.equal(compatible.personalFouls, undefined);
+  assert.ok(compatible.teamFouls);
+  assert.ok(validLiveCoaching(compatible, match, teams[0].id));
   assert.equal(old.teamFouls, undefined);
   assert.ok(validLiveCoaching(old, match, teams[0].id));
   state.periods = [10,10,10,10,5].map((minutes) => ({ homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [], minutes }));
@@ -130,4 +136,56 @@ test('existing paused games retain legacy behaviour and overtime adds to the Q4 
     assert.ok(next.teamFouls[side][3] >= state.teamFouls[side][3]);
   }
   assert.equal(validLiveCoaching({ ...next, teamFouls: { home: [0,0,0,-1], away: [0,0,0,0] } }, match, teams[0].id), false);
+});
+
+
+test('the fifth personal foul replaces the player in the same minute without changing the other manual slots', () => {
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  let live = startLiveCoaching(match, 'home');
+  const five = selectLiveFive(match, live, 'home');
+  live = setLiveFive(match, live, five);
+  live.personalFouls.home[five[0]] = 4;
+  live.teamFouls.home[0] = 4;
+  const next = tickLiveCoaching(match, live, createSeededRng(6));
+  const out = five[0];
+  const replacement = next.manualFive[0];
+  assert.equal(live.personalFouls.home[out], 4);
+  assert.equal(next.personalFouls.home[out], 5);
+  assert.equal(next.teamFouls.home[0], 5);
+  assert.notEqual(replacement, out);
+  assert.deepEqual(next.manualFive.slice(1), five.slice(1));
+  assert.ok(next.feed.some((line) => line.includes('Kai Mercer fouls out. Archie Voss replaces them.')));
+  const quarter = next.periods[0].homeBoxScore;
+  assert.equal(quarter.find((row) => row.playerId === out).personalFouls, 1);
+  assert.ok(quarter.some((row) => row.playerId === replacement), 'substitution was recorded inside this minute');
+  assert.equal(quarter.reduce((total, row) => total + row.minutes, 0), 5);
+  const restored = JSON.parse(JSON.stringify(next));
+  assert.ok(validLiveCoaching(restored, match, teams[0].id));
+  assert.ok(!eligibleLivePlayers(match, restored).some((p) => p.id === out));
+  assert.equal(setLiveFive(match, restored, five), restored);
+  const auto = setLiveFive(match, restored, null);
+  assert.ok(!selectLiveFive(match, auto, 'home').includes(out));
+  const resumed = tickLiveCoaching(match, restored, createSeededRng(4));
+  assert.deepEqual(resumed.periods[0].homeBoxScore.find((row) => row.playerId === out), quarter.find((row) => row.playerId === out));
+  assert.equal(resumed.personalFouls.home[out], 5);
+  assert.equal(validLiveCoaching({ ...restored, personalFouls: { home: { [out]: 6 }, away: {} } }, match, teams[0].id), false);
+  assert.equal(validLiveCoaching({ ...restored, manualFive: five }, match, teams[0].id), false);
+});
+
+test('live foul totals reach the final box score and are isolated from the next game and Quick Sim', () => {
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  const rng = createSeededRng(1);
+  let live = startLiveCoaching(match, 'home');
+  while (!liveTime(live).finished && liveTime(live).total < 100) live = tickLiveCoaching(match, live, rng);
+  const result = finishLiveCoaching(match, live);
+  assert.ok(result);
+  for (const side of ['home', 'away']) {
+    const rows = result[side + 'BoxScore'];
+    for (const row of rows) assert.equal(row.personalFouls, live.personalFouls[side][row.playerId] ?? 0);
+    assert.equal(rows.reduce((sum, row) => sum + row.personalFouls, 0), live.teamFouls[side].reduce((sum, n) => sum + n, 0));
+  }
+  const next = startLiveCoaching(match, 'home');
+  assert.deepEqual(next.personalFouls, { home: {}, away: {} });
+  const quick = simulateGame(teams[0], teams[1], { competitionRulesId: BSBL_RULES.id, rng: createSeededRng(1) });
+  assert.ok(quick.homeBoxScore.every((row) => row.personalFouls === undefined));
 });

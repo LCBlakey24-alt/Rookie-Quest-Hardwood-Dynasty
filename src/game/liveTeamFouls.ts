@@ -23,3 +23,26 @@ export function validTeamFouls(value: LiveTeamFouls, latestPeriod: number) {
     && counts.length === BSBL_RULES.regulationQuarters
     && [...counts].every((count, i) => Number.isSafeInteger(count) && count >= 0 && (i <= teamFoulBucket(latestPeriod) || count === 0)));
 }
+
+export const personalFoulLimit = 5;
+export type LivePersonalFouls = Record<End, Record<string, number>>;
+export type PersonalFoulWindow = {
+  counts: LivePersonalFouls;
+  benchOrder: Record<End, string[]>;
+  finalFive: Record<End, string[]>;
+};
+
+export const newPersonalFouls = (): LivePersonalFouls => ({ home: {}, away: {} });
+
+export function playerFoulCount(fouls: LivePersonalFouls | undefined, side: End, id: string) {
+  const counts = fouls?.[side];
+  return counts && Object.hasOwn(counts, id) ? counts[id] : 0;
+}
+
+export function validPersonalFouls(fouls: LivePersonalFouls, players: Record<End, Set<string>>) {
+  return !!fouls && (['home', 'away'] as const).every((end) => {
+    const side = fouls[end];
+    return !!side && typeof side === 'object' && !Array.isArray(side) && Object.entries(side)
+      .every(([id, count]) => players[end].has(id) && Number.isInteger(count) && count > 0 && count <= personalFoulLimit);
+  });
+}
