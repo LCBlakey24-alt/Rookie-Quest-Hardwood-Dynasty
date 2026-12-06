@@ -497,6 +497,7 @@ export function App() {
         awayRotation: awayIsUser ? lineup : null,
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
+        collectShotQuality: Boolean(prepared),
         rng: simulationRng,
       },
     );

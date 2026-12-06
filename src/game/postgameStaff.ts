@@ -34,7 +34,7 @@ export function resolveReportLead(department: StaffDepartment | undefined, id?: 
 
 export function describeReportSkills(staff: PostgameLead) {
   const capabilities = [
-    ...(staff.analysis >= REPORT_SKILL_CUTOFF.analysis ? ['statistical interpretation'] : []),
+    ...(staff.analysis >= REPORT_SKILL_CUTOFF.analysis ? ['statistical interpretation and shot quality'] : []),
     ...(staff.planning >= REPORT_SKILL_CUTOFF.planning ? ['tactical advice'] : []),
     ...(staff.communication >= REPORT_SKILL_CUTOFF.communication ? ['clear follow-up checks'] : []),
   ];

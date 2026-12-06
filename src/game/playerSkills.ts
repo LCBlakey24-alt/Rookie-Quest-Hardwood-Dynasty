@@ -15,15 +15,40 @@ export type ShotZone = typeof shotZones[number];
 export const zoneLabels: Record<ShotZone, string> = {
   rim: 'Rim', paint: 'Non-rim paint', mid: 'Mid-range', corner: 'Corner three', above: 'Above-the-break three',
 };
-export type ShotLine = { zones: Record<ShotZone, [number, number]>; ft: [number, number]; used: number; turnovers: number; oreb: number };
+type ShotQuality = { expectedMakes: number; coveredAttempts: number };
+export type ShotLine = { quality?: Partial<Record<ShotZone, ShotQuality>>; zones: Record<ShotZone, [number, number]>; ft: [number, number]; used: number; turnovers: number; oreb: number };
 
 export function newShotLine(): ShotLine {
   return { zones: { rim: [0, 0], paint: [0, 0], mid: [0, 0], corner: [0, 0], above: [0, 0] }, ft: [0, 0], used: 0, turnovers: 0, oreb: 0 };
 }
+export function recordShotQuality(line: ShotLine, zone: ShotZone, chance: number) {
+  const quality = line.quality ??= {};
+  const previous = quality[zone];
+  quality[zone] = { expectedMakes: (previous?.expectedMakes ?? 0) + chance, coveredAttempts: (previous?.coveredAttempts ?? 0) + 1 };
+}
+
+// Coverage and makes travel independently: an old first half or an artificial OT basket
+// can have actual attempts with no corresponding model probability.
+export function readShotQuality(line: ShotLine, zone: ShotZone): ShotQuality | undefined {
+  const value = line.quality?.[zone];
+  if (!value || !Number.isInteger(value.coveredAttempts) || value.coveredAttempts <= 0
+    || value.coveredAttempts > line.zones[zone][1]
+    || !Number.isFinite(value.expectedMakes) || value.expectedMakes <= 0 || value.expectedMakes >= value.coveredAttempts) return undefined;
+  return value;
+}
+
 export function mergeShotLines(a: ShotLine | undefined, b: ShotLine | undefined) {
   if (!a || !b) return a ?? b;
   const merged = newShotLine();
-  for (const z of shotZones) merged.zones[z] = [a.zones[z][0] + b.zones[z][0], a.zones[z][1] + b.zones[z][1]];
+  for (const z of shotZones) {
+    merged.zones[z] = [a.zones[z][0] + b.zones[z][0], a.zones[z][1] + b.zones[z][1]];
+    const x = readShotQuality(a, z);
+    const y = readShotQuality(b, z);
+    if (x || y) (merged.quality ??= {})[z] = {
+      expectedMakes: (x?.expectedMakes ?? 0) + (y?.expectedMakes ?? 0),
+      coveredAttempts: (x?.coveredAttempts ?? 0) + (y?.coveredAttempts ?? 0),
+    };
+  }
   merged.ft = [a.ft[0] + b.ft[0], a.ft[1] + b.ft[1]];
   merged.used = a.used + b.used;
   merged.turnovers = a.turnovers + b.turnovers;

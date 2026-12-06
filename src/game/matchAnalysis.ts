@@ -1,5 +1,5 @@
 import { REPORT_SKILL_CUTOFF } from './postgameStaff';
-import { shotZones, type ShotZone } from './playerSkills';
+import { readShotQuality, shotZones, type ShotZone } from './playerSkills';
 import type { PlayerBoxScore, SimulatedGameResult } from './simulateGame';
 
 type Pair = [made: number, attempted: number];
@@ -8,6 +8,7 @@ type Totals = {
   zones: Record<ShotZone, Pair>;
   two: Pair;
   three: Pair;
+  expectedThrees: number | null;
   inside: Pair;
   free: Pair;
   turnovers: number;
@@ -23,6 +24,8 @@ function teamTotals(rows: PlayerBoxScore[] | undefined, score: number): Totals |
   if (!rows?.length || rows.some((row) => !row.shooting || !row.shooting.zones || !Array.isArray(row.shooting.ft))) return null;
   const zones = Object.fromEntries(shotZones.map((zone) => [zone, empty()])) as Totals['zones'];
   let free = empty();
+  let expectedThrees = 0;
+  let hasThreeCoverage = true;
   let turnovers = 0, chances = 0, offensiveRebounds = 0, defensiveRebounds = 0;
   const valid = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0;
   const validPair = (pair: Pair) => Array.isArray(pair) && pair.length === 2 && pair.every(valid) && pair[0] <= pair[1];
@@ -34,6 +37,11 @@ function teamTotals(rows: PlayerBoxScore[] | undefined, score: number): Totals |
     if (fieldPoints + shooting.ft[0] !== points) return null;
 
     for (const zone of shotZones) zones[zone] = combine(zones[zone], shooting.zones[zone]);
+    for (const zone of ['corner', 'above'] as const) {
+      const quality = readShotQuality(shooting, zone);
+      if ((quality?.coveredAttempts ?? 0) !== shooting.zones[zone][1]) hasThreeCoverage = false;
+      expectedThrees += quality?.expectedMakes ?? 0;
+    }
     free = combine(free, shooting.ft);
     turnovers += shooting.turnovers;
     chances += shooting.used;
@@ -44,7 +52,7 @@ function teamTotals(rows: PlayerBoxScore[] | undefined, score: number): Totals |
   const two = combine(inside, zones.mid);
   const three = combine(zones.corner, zones.above);
   if (two[0] * 2 + three[0] * 3 + free[0] !== score) return null;
-  return { zones, two, three, inside, free, turnovers, chances, offensiveRebounds, defensiveRebounds };
+  return { zones, two, three, expectedThrees: hasThreeCoverage && three[1] ? expectedThrees : null, inside, free, turnovers, chances, offensiveRebounds, defensiveRebounds };
 }
 
 export function describePeriodSwing(game: SimulatedGameResult, side: Side) {
@@ -64,7 +72,42 @@ export function describePeriodSwing(game: SimulatedGameResult, side: Side) {
   return `${start} ${firstFor}–${firstAgainst} at half-time, then ${since} the second half ${secondFor}–${secondAgainst}.${ot ? ' The game was decided in overtime.' : ''}`;
 }
 
-type Adjustment = { title: string; reason: string; test: string; link: boolean };
+type Adjustment = { title: string; reason: string; test: string; link: boolean; kind?: 'perimeter' | 'watch' };
+function readOpponentShotQuality(them: Totals | undefined) {
+  if (!them || them.expectedThrees === null) return null;
+  const [made, attempts] = them.three;
+  if (attempts < 16) return null;
+  const expected = them.expectedThrees;
+  const expectedRate = expected / attempts;
+  const gap = made - expected;
+  const kind = expectedRate >= .45 ? 'strong-looks' :
+    expectedRate <= .40 && gap >= 3 && gap / attempts >= .12 ? 'outshot-model' : 'unclear';
+  const actualVsExpected = `They made ${made}/${attempts} threes. Based on those attempts, the match model expected ${expected.toFixed(1)} makes (${Math.round(expectedRate * 100)}%).`;
+  const reading = kind === 'strong-looks' ? 'The model rated those chances highly. Check if it repeats; one game doesn’t tell you why.' :
+    kind === 'outshot-model' ? 'They converted well above that estimate. Watch for a repeat before changing your rotation.' :
+      'This game alone doesn’t point to a clear perimeter change.';
+  return { kind, text: `${actualVsExpected} ${reading}` };
+}
+
+function refinePerimeterAdvice(next: Adjustment | null, quality: ReturnType<typeof readOpponentShotQuality>): Adjustment | null {
+  // Keep stronger independent findings (handling, boards or paint).
+  if (!next || !quality || !next.kind) return next;
+  if (quality.kind === 'strong-looks') return {
+    kind: 'perimeter',
+    title: 'Test more minutes for a perimeter defender',
+    reason: 'The model rated the opponent’s three-point chances highly, even before seeing which shots went in.',
+    test: 'In Tactics, try one rotation change. Compare expected three-point accuracy over the next few games.',
+    link: true,
+  };
+  if (quality.kind === 'outshot-model') return {
+    kind: 'watch',
+    title: 'Watch their shot quality before changing the plan',
+    reason: 'They made several more threes than the model expected from their chances.',
+    test: 'Keep the rotation steady and compare the next few opponents’ expected and actual three-point accuracy.',
+    link: false,
+  };
+  return next;
+}
 const rate = (count: number, opportunities: number) => opportunities ? count / opportunities : 0;
 
 function nextAdjustment(us: Totals, them: Totals): Adjustment {
@@ -91,6 +134,7 @@ function nextAdjustment(us: Totals, them: Totals): Adjustment {
   if (us.three[1] >= 10 && them.three[1] >= 12 && them.three[0] - us.three[0] >= 3
     && rate(...them.three) - rate(...us.three) >= 0.12) {
     return {
+      kind: 'perimeter',
       title: 'Try more minutes for a perimeter defender',
       reason: `They went ${them.three.join('/')} from three; you went ${us.three.join('/')}. That gap matters, but one game cannot tell you whether it was defence or hot shooting.`,
       test: 'Compare Perimeter Defence in Tactics. Try one rotation change and watch opponents’ three-point attempts and accuracy over the next few games.',
@@ -107,6 +151,7 @@ function nextAdjustment(us: Totals, them: Totals): Adjustment {
     };
   }
   return {
+    kind: 'watch',
     title: 'Look for a pattern before changing the plan',
     reason: 'This game alone doesn’t flag a clear handling, rebounding or defensive problem at the current thresholds.',
     test: 'Pick one measure in this report and compare it after the next game, rather than changing several settings at once.',
@@ -146,14 +191,16 @@ export function buildStaffMatchNotes(game: SimulatedGameResult, report: ReturnTy
   const staff = game.postgameLead;
   const historical = staff === undefined;
   const lead = staff && [staff.analysis, staff.planning, staff.communication].every(Number.isFinite) ? staff : null;
-  if (!report.managed) return { lead: null, historical, interpretation: null, adjustment: null, followUp: null };
-  const adjustment = historical || (lead && lead.planning >= REPORT_SKILL_CUTOFF.planning) ? report.next : null;
+  if (!report.managed) return { lead: null, historical, interpretation: null, shotQuality: null, adjustment: null, followUp: null };
+  const canAnalyse = lead && lead.analysis >= REPORT_SKILL_CUTOFF.analysis;
+  const quality = canAnalyse ? readOpponentShotQuality(report.details?.them) : null;
+  const adjustment = historical || (lead && lead.planning >= REPORT_SKILL_CUTOFF.planning)
+    ? refinePerimeterAdvice(report.next, quality) : null;
   const followUp = adjustment?.link && lead && lead.communication >= REPORT_SKILL_CUTOFF.communication
     ? 'Keep the rest of the plan steady. Review the same number over the next few games before making the change permanent.'
     : null;
-  const interpretation = lead && lead.analysis >= REPORT_SKILL_CUTOFF.analysis
-    ? interpretShotGap(report.details?.leading) : null;
-  return { lead, historical, interpretation, adjustment, followUp };
+  const interpretation = canAnalyse ? interpretShotGap(report.details?.leading) : null;
+  return { lead, historical, interpretation, shotQuality: quality?.text ?? null, adjustment, followUp };
 }
 
 type LeadingRow = NonNullable<NonNullable<ReturnType<typeof analyseMatch>['details']>['leading']>;

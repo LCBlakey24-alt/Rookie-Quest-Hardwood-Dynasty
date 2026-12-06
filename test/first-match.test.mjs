@@ -749,7 +749,8 @@ test('old engine-3 paused match resumes byte-for-byte against the original build
   let calls = 0;
   const initial = startMatch(neutral(bristol), neutral(london), { rng: () => { calls++; return stream(); } });
   assert.deepEqual([calls, initial.firstHalf.homeScore, initial.firstHalf.awayScore], [801, 63, 59]);
-  const savedV3 = JSON.parse(JSON.stringify({ ...initial, engineVersion: 3, home: { ...initial.home, team: bristol } }));
+  const savedV3 = JSON.parse(JSON.stringify({ ...initial, engineVersion: 3, home: { ...initial.home, team: bristol } },
+    (key, value) => key === 'quality' ? undefined : value));
   const rng = createSeededRng(2026);
   for (let i = 0; i < calls; i++) rng();
   const finished = finishMatch(savedV3, rng);
@@ -1063,4 +1064,77 @@ test('a completed report keeps its historical author when the next report lead i
   }));
   assert.equal(data.managerRoutine.reportLeadId, null);
   assert.equal(data.results[0].postgameLead.name, 'Mara Owen');
+});
+
+test('same 12 of 24 threes can warrant watching or testing a change, depending on expected makes', () => {
+  const match = (expected, coverage = 12, attempts = 12) => reportFixture({
+    zones: { corner: [2, 12], above: [3, 12] },
+  }, {
+    zones: { corner: [6, attempts], above: [6, attempts] },
+    quality: { corner: { expectedMakes: expected / 2, coveredAttempts: coverage },
+      above: { expectedMakes: expected / 2, coveredAttempts: coverage } },
+  });
+  const capable = { id: 'test', name: 'Test lead', analysis: 80, planning: 80, communication: 80 };
+  const report = (fixture, staff = capable) => buildStaffMatchNotes({ ...fixture, postgameLead: staff }, analyseMatch(fixture, bristol.id));
+  const hot = match(8);
+  const strong = match(11);
+  assert.deepEqual(analyseMatch(hot, bristol.id).details.scoring, analyseMatch(strong, bristol.id).details.scoring);
+  assert.match(report(hot).shotQuality, /12\/24 threes.*8\.0 makes.*well above/);
+  assert.equal(report(hot).adjustment.link, false);
+  assert.match(report(strong).shotQuality, /12\/24 threes.*11\.0 makes.*rated those chances highly/);
+  assert.match(report(strong).adjustment.title, /perimeter defender/);
+  assert.equal(report(strong).adjustment.link, true);
+  assert.equal(report(hot, null).shotQuality, null);
+  assert.equal(report(hot, { ...capable, analysis: 71 }).shotQuality, null);
+  assert.equal(report(strong, { ...capable, planning: 74 }).adjustment, null);
+  assert.equal(report(match(8, 11)).shotQuality, null);
+  assert.equal(report(match(8, 7, 7)).shotQuality, null);
+  assert.equal(report(match(30)).shotQuality, null);
+});
+
+test('new shot evidence does not change RNG, any of 80 complete match results, or overtime', () => {
+  const stripQuality = (key, value) => key === 'quality' ? undefined : value;
+  let calls = 0, overtimes = 0;
+  const games = Array.from({ length: 80 }, (_, i) => {
+    const rng = createSeededRng(i + 1);
+    const match = simulateGame(bristol, london, { rng: () => { calls++; return rng(); } });
+    const standard = simulateGame(bristol, london, { collectShotQuality: false, rng: createSeededRng(i + 1) });
+    assert.equal(JSON.stringify(match, stripQuality), JSON.stringify(standard));
+    if (match.overtime) overtimes++;
+    for (const row of [...match.homeBoxScore, ...match.awayBoxScore]) {
+      for (const zone of ['paint', 'mid', 'corner', 'above']) {
+        assert.equal(row.shooting.quality?.[zone]?.coveredAttempts ?? 0, row.shooting.zones[zone][1]);
+      }
+    }
+    return match;
+  });
+  assert.deepEqual([calls, overtimes], [129846, 2]);
+  assert.equal(createHash('sha256').update(JSON.stringify(games, stripQuality)).digest('hex'),
+    'b4b69ae8cc5cd87c53b0950738d2987081795cef8606515dd1b75c8fe5a614a4');
+});
+
+test('shot coverage survives a paused save while old first halves still give the standard report', () => {
+  const seed = 23;
+  const lead = { id: 'test', name: 'Test lead', analysis: 80, planning: 80, communication: 80 };
+  const direct = simulateGame(bristol, london, { rng: createSeededRng(seed) });
+  for (const collectShotQuality of [true, false]) {
+    const rng = createSeededRng(seed);
+    let calls = 0;
+    const watched = () => { calls++; return rng(); };
+    const match = startMatch(bristol, london, { rng: watched, collectShotQuality });
+    if (!collectShotQuality) delete match.collectShotQuality; // paused in a pre-feature engine-4 save
+    const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+      rngSeed: seed, rngCalls: calls, pendingMatch: { fixtureId: 'fixture', playoff: false, preparedRoutine: defaultRoutine, match } }));
+    const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(save));
+    assert.deepEqual(resumed.pendingMatch.match, JSON.parse(JSON.stringify(match)));
+    const fresh = createSeededRng(resumed.rngSeed);
+    for (let i = 0; i < resumed.rngCalls; i++) fresh();
+    const result = { ...finishMatch(resumed.pendingMatch.match, fresh), postgameLead: lead };
+    assert.deepEqual([result.homeScore, result.awayScore], [direct.homeScore, direct.awayScore]);
+    const report = analyseMatch(result, bristol.id);
+    const completed = decodeLocalSeasonSave(encodeLocalSeasonSave({ ...resumed, pendingMatch: null, results: [result] }));
+    assert.deepEqual(completed.results[0].awayBoxScore, result.awayBoxScore);
+    assert.equal(report.details.them.expectedThrees !== null, collectShotQuality);
+    if (!collectShotQuality) assert.equal(buildStaffMatchNotes(result, report).shotQuality, null);
+  }
 });

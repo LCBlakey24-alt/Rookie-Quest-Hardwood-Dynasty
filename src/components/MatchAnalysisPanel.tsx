@@ -63,7 +63,8 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam, o
           <p className="eyebrow">Report prepared by</p>
           <strong>{notes.lead?.name ?? (notes.historical ? 'Standard match report · staff not recorded' : 'No staff lead · box score only')}</strong>
           {notes.interpretation && <p><strong>Data read:</strong> {notes.interpretation}</p>}
-          {notes.lead && !next && !notes.interpretation && <p className="muted">No further conclusion from this match’s evidence.</p>}
+          {notes.shotQuality && <p><strong>Opponent shot quality:</strong> {notes.shotQuality}</p>}
+          {notes.lead && !next && !notes.interpretation && !notes.shotQuality && <p className="muted">No further conclusion from this match’s evidence.</p>}
         </div>}
         {next && <div className="analysis-adjustment">
           <p className="eyebrow">Try next game</p>
