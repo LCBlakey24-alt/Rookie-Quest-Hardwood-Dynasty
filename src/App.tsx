@@ -1,3 +1,4 @@
+import { clubThemeProperties } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
 import { coachPlayProfile } from './game/playbook';
@@ -743,7 +744,7 @@ export function App() {
 
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
-    return <main className="content-area halftime-screen live-coaching-page">
+    return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
@@ -760,7 +761,7 @@ export function App() {
     const homeLeader = leader(firstHalf.homeBoxScore);
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
-      <main className="content-area halftime-screen" style={{ maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+      <main className="content-area halftime-screen club-branded" style={{ ...clubThemeProperties(selectedTeam), maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
         <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
         {saveStatus}
         <article className="panel" aria-labelledby="half-time-heading">
@@ -793,7 +794,7 @@ export function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell club-branded" style={clubThemeProperties(selectedTeam)}>
       {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day">Skip to match day</a>}
       <aside className="sidebar">
         <div className="brand-lockup">
@@ -886,8 +887,8 @@ export function App() {
         {saveStatus}
         <header className="hero-card">
           <div>
-            <p className="eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
-            <h2>{selectedTeam.name}</h2>
+            <p className="eyebrow club-eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
+            <h2 className="club-identity-heading">{selectedTeam.name}</h2>
             <p className="hero-copy">{selectedTeam.identity}. Built for {selectedTeam.playStyle.toLowerCase()} basketball.</p>
           </div>
           <div className="team-badge" style={{ borderColor: selectedTeam.primaryColor }}>
