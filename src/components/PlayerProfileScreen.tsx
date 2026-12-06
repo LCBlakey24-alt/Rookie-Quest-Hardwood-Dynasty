@@ -1,14 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { courtBands, detailedSkills, detailGroups, handSkills, preferredHandShare, spotRatings } from '../game/courtSkills';
 import { formatMoney, getPlayerContract } from '../game/contracts';
-import { derivePlayerRatingBreakdown } from '../game/playerRatingBreakdown';
-import { playerSkills, resolvedRole, shotZones, skillLabels, zoneLabels, type OffensiveRole, type ShotLine, type Skill } from '../game/playerSkills';
+import { playerSkills, resolvedRole, shotZones, zoneLabels, type OffensiveRole, type ShotLine } from '../game/playerSkills';
 import { profileGameLog, profileSeasonLine, type Competition } from '../game/playerProfile';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, RotationEntry, Team } from '../types/basketball';
 import type { SeasonResultArchive } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
+import { ProfileAttributes } from './ProfileAttributes';
 import '../styles/player-profile.css';
 
 export type ProfileData = {
@@ -23,12 +22,6 @@ export type ProfileData = {
 };
 
 const sections = ['Overview', 'Attributes', 'Stats', 'Game Log'] as const;
-const skillGroups: { title: string; keys: Skill[] }[] = [
-  { title: 'Shooting & finishing', keys: ['finish', 'paint', 'mid', 'corner', 'above', 'freeThrow'] },
-  { title: 'Ball skills', keys: ['handle', 'pass'] },
-  { title: 'Defence & rebounding', keys: ['perimeter', 'protect', 'offensiveBoard', 'defensiveBoard'] },
-];
-
 export function PlayerProfileScreen({ data, team, player, back }: {
   data: ProfileData; team: Team; player: Player; back: () => void;
 }) {
@@ -55,14 +48,10 @@ export function PlayerProfileScreen({ data, team, player, back }: {
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
   const latest = latestPlayoff ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
   const ratings = playerSkills(player);
-  const spots = section === 'Attributes' ? spotRatings(player, ratings) : undefined;
-  const detail = section === 'Attributes' ? detailedSkills(player, ratings) : undefined;
-  const handle = handSkills(player, ratings.handle);
   const contract = getPlayerContract(player, team);
   const slot = data.rotation.find((entry) => entry.playerId === player.id);
   const role = resolvedRole(player, data.playerRoles?.[player.id]);
   const fitness = player.injury ? `${player.injury.severity}: ${player.injury.type}` : (player.fatigue ?? 0) >= 65 ? 'Tired' : 'Available';
-  const estimates = section === 'Attributes' ? derivePlayerRatingBreakdown(player) : undefined;
 
   return (
     <section className="gm-profile" aria-label="GM player profile">
@@ -137,54 +126,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
           </div>
         </>
       )}
-      {section === 'Attributes' && <>
-        <p className="gm-profile-note"><strong>Match-engine ratings, out of 100.</strong> These are skill ratings, not shooting percentages. Form, fatigue, injuries and tactics can affect what happens in a game.</p>
-        {spots && <article className="gm-profile-card gm-court-profile">
-          <p className="gm-profile-kicker">Shot location ratings</p>
-          <h3>Where they score</h3>
-          <p>Left and right are from the attacker's view. In new games, stronger spots are used more often within each shot area.</p>
-          <div className="gm-court-bands">
-            {courtBands.map((band) => <section key={band.label} className="gm-court-band">
-              <h4>{band.label}</h4>
-              {band.spots.map((spot) => <Rating key={spot.id} label={spot.label} value={spots[spot.id]} />)}
-            </section>)}
-          </div>
-        </article>}
-        <article className="gm-profile-card">
-          <p className="gm-profile-kicker">Ball security</p>
-          <h3>Dribbling by hand</h3>
-          <div className="gm-profile-fit">
-            <Rating label="Left-hand dribbling" value={handle.left} />
-            <Rating label="Right-hand dribbling" value={handle.right} />
-          </div>
-          <p><strong>{handle.dominant === 'left' ? 'Left' : 'Right'}-hand dominant</strong> · {Math.abs(handle.left - handle.right)}-point gap · {Math.round(100 * preferredHandShare(handle))}% preferred-hand tendency before pressure</p>
-          <p>{Math.abs(handle.left - handle.right) >= 16
-            ? 'Looks for the stronger hand. A good press can steer them the other way and create turnovers.'
-            : 'Uses both hands more readily. The smaller gap makes them harder to steer under pressure.'}</p>
-        </article>
-        <div className="gm-profile-grid gm-profile-attributes">
-          {skillGroups.map((group) => <article className="gm-profile-card" key={group.title}>
-            <h3>{group.title}</h3>
-            {group.keys.map((key) => <Rating label={skillLabels[key]} value={ratings[key]} key={key} />)}
-          </article>)}
-        </div>
-        {detail && <div className="gm-profile-grid gm-profile-attributes">
-          {detailGroups.map((group) => <article className="gm-profile-card" key={group.label}>
-            <h3>{group.label}</h3>
-            {(Object.keys(group.ratings) as (keyof typeof group.ratings)[]).map((key) =>
-              <Rating key={key} label={group.ratings[key]} value={detail[key]} />)}
-          </article>)}
-        </div>}
-        {estimates && <details className="gm-profile-card">
-          <summary>Additional scouting estimates</summary>
-          <p>Inferred from the player profile. These are not separate match-engine inputs.</p>
-          <Metrics items={[
-            ['Composure', estimates.mentality.ratings.composure], ['Leadership', estimates.mentality.ratings.leadership],
-            ['Work rate', estimates.mentality.ratings.workRate], ['Consistency', estimates.mentality.ratings.consistency],
-            ['Coachability', estimates.mentality.ratings.coachability],
-          ]} />
-        </details>}
-      </>}
+      {section === 'Attributes' && <ProfileAttributes player={player} ratings={ratings} currentRole={role} />}
       {(section === 'Stats' || section === 'Game Log') && <div className="gm-profile-filters">
         {section === 'Stats' && <label>Season <select value={statSeason} onChange={(event) => setStatSeason(Number(event.target.value))}>
           <option value={data.season}>Season {data.season} (current)</option>

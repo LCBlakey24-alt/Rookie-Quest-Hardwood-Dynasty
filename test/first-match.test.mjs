@@ -16,6 +16,7 @@ const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staff
 const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfiles, staffRoles } =
   await server.ssrLoadModule('/src/game/staffRatings.ts');
 
+const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
@@ -1504,4 +1505,25 @@ test('pressing in engine 5 produces forced-hand turnovers without changing old e
   assert.equal(normal.forcedHands, 0);
   assert.ok(press.forcedHands > 0 && press.blocks > 0 && press.steals > 0);
   assert.deepEqual(old, { forcedHands: 0, blocks: 0, steals: 0 });
+});
+
+test('the compact GM sheet shows 25 unique ratings from the existing engine and no duplicate rollups', () => {
+  const keys = profileAttributeGroups.flatMap(({ keys }) => keys);
+  assert.deepEqual(profileAttributeGroups.map(({ keys }) => keys.length), [6, 5, 8, 6]);
+  assert.equal(new Set(keys).size, 25);
+  assert.ok(!keys.includes('handle') && !keys.includes('pass'));
+  const dante = bristol.roster.find(({ id }) => id === 'bristol-2');
+  const base = playerSkills(dante);
+  const detail = detailedSkills(dante, base);
+  const displayed = coreProfileRatings(dante, base);
+  for (const key of keys) {
+    assert.ok(profileAttributeLabels[key]);
+    assert.equal(displayed[key], key === 'leftHandle' ? 46 : key === 'rightHandle' ? 72 : base[key] ?? detail[key]);
+  }
+  for (const lens of ratingLenses) assert.ok(roleKeys(lens, 'Corner Spacer').every((key) => keys.includes(key)));
+  assert.deepEqual(roleKeys('Current role', 'Corner Spacer'), roleKeys('Corner Spacer', 'Automatic'));
+  assert.deepEqual(roleKeys('Current role', 'Automatic'), []);
+  assert.deepEqual(roleKeys('All ratings', 'Lead Creator'), []);
+  assert.ok(roleKeys('Lead Creator', 'Corner Spacer').includes('leftHandle'));
+  assert.ok(!roleKeys('Lead Creator', 'Corner Spacer').includes('corner'));
 });
