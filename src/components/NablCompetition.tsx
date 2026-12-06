@@ -1,5 +1,6 @@
+import type { SeriesPostseason } from '../game/europePostseason';
 import { getNablClub, nablConferences } from '../data/nabl';
-import type { nablPostseason, nablTables } from '../game/nablPostseason';
+import type { nablTables } from '../game/nablPostseason';
 
 export function NablLeague({ tables, completed, user }: {
   tables: ReturnType<typeof nablTables>; completed: number; user: string;
@@ -26,15 +27,15 @@ export function NablLeague({ tables, completed, user }: {
   </section>;
 }
 
-export function NablPlayoffs({ post, ready, gamesLeft, user, simulate, play, live }: {
-  post: ReturnType<typeof nablPostseason>; ready: boolean; gamesLeft: number; user: string;
+export function NablPlayoffs({ post, ready, gamesLeft, user, simulate, play, live, league = 'NABL', playIn = true }: {
+  post: SeriesPostseason; league?: string; playIn?: boolean; ready: boolean; gamesLeft: number; user: string;
   simulate: () => void; play: () => void; live: () => void;
 }) {
   const own = post.next.some((g) => g.homeTeamId === user || g.awayTeamId === user);
   return <section className="playoffs-screen">
-    <div className="screen-heading"><div><p className="eyebrow">NABL postseason</p>
-      <h3>{!ready ? 'Play-In and playoffs' : post.champion ? `${post.champion.standing.teamName} win the NABL` : post.round}</h3></div></div>
-    {!ready ? <p>{gamesLeft} regular-season fixtures remain. Play-In matchups are set after the regular season.</p> : <>
+    <div className="screen-heading"><div><p className="eyebrow">{league} postseason</p>
+      <h3>{!ready ? (playIn ? 'Play-In and playoffs' : 'Playoffs') : post.champion ? `${post.champion.standing.teamName} win the ${league}` : post.round}</h3></div></div>
+    {!ready ? <p>{gamesLeft} regular-season fixtures remain. {playIn ? 'Play-In' : 'Playoff'} matchups are set after the regular season.</p> : <>
       {post.next.length > 0 && <article className="panel">
         <button className="primary-action" onClick={simulate}>Simulate next playoff games</button>{' '}
         {own && <><button className="secondary-action" onClick={play}>Play my game to half-time</button>{' '}
@@ -43,10 +44,12 @@ export function NablPlayoffs({ post, ready, gamesLeft, user, simulate, play, liv
       {[...new Set(post.series.map((s) => s.label))].reverse().map((round) => <article className="panel" key={round}>
         <h3>{round}</h3>
         <ul>{post.series.filter((s) => s.label === round).map((s) => {
-          const next = post.next.find((g) => g.id.startsWith(`nabl-post-${s.id}-`));
+          const next = post.next.find((g) => g.id.startsWith(`${league.toLowerCase()}-post-${s.id}-`));
           return <li key={s.id}>
             {s.home.standing.teamName} ({s.home.seed}) {s.wins[0]}–{s.wins[1]} {s.away.standing.teamName} ({s.away.seed})
-            {s.winner ? ` · ${s.winner.standing.shortName} advance` : next ? ` · Next host: ${(next.homeTeamId === s.home.standing.teamId ? s.home : s.away).standing.shortName}` : ''}
+            {(s.bestOf ?? 0) > 1 && ` · Best of ${s.bestOf}`}
+            {s.neutral && ' · Neutral court'}
+            {s.winner ? ` · ${s.winner.standing.shortName} ${round === 'IBL Finals' || round === 'NABL Finals' || round === 'Final Four · Championship' ? 'wins' : 'advance'}` : next && !s.neutral ? ` · Next host: ${(next.homeTeamId === s.home.standing.teamId ? s.home : s.away).standing.shortName}` : ''}
           </li>;
         })}</ul>
       </article>)}

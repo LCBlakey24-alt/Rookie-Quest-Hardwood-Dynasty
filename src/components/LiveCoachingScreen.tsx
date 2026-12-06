@@ -72,6 +72,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   return <article className="panel live-coaching" aria-labelledby="live-game-title">
     <p className="eyebrow">Live coaching</p>
     <h1 id="live-game-title">{time.finished && !animating ? 'Full time' : warning && !animating ? (time.index === 1 ? 'Half-time' : `End of ${livePeriodLabel(time.index)}`) : livePeriodLabel(time.index)}</h1>
+    {match.neutralVenue && <p className="muted">Neutral court · Neither club has home advantage.</p>}
     <div className="live-clock-controls">
       <p className="muted">{displayMatchClock(time.remaining, animating ? revealed : length, length)} on the game clock · {animating ? 'Showing plays' : time.finished ? 'Final score' : playing ? 'Playing' : 'Paused'}</p>
       <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {

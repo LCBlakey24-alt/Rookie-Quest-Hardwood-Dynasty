@@ -1,5 +1,5 @@
 import { appearedInBoxScore } from './boxScoreAppearance';
-import { isNABLRules, isNablPlayIn, usesCompetitionClock } from './competitionRules';
+import { hasPlayIn, isPlayInGame, usesCompetitionClock } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
@@ -87,9 +87,9 @@ export function archiveCompletedSeason(input: {
   const selectedStanding = input.standings.find((standing) => standing.teamId === input.selectedTeamId);
   const regularSeasonWins = selectedStanding?.wins ?? 0;
   const regularSeasonLosses = selectedStanding?.losses ?? 0;
-  const isNabl = isNABLRules(input.history.competitionRulesId);
-  const playIn = isNabl ? input.playoffResults.filter(isNablPlayIn) : [];
-  const playoffs = isNabl ? input.playoffResults.filter((game) => !isNablPlayIn(game)) : input.playoffResults;
+  const playInEnabled = hasPlayIn(input.history.competitionRulesId);
+  const playIn = playInEnabled ? input.playoffResults.filter(isPlayInGame) : [];
+  const playoffs = playInEnabled ? input.playoffResults.filter((game) => !isPlayInGame(game)) : input.playoffResults;
   const playInWins = playIn.filter((game) => game.winnerTeamId === input.selectedTeamId).length;
   const playInLosses = playIn.filter((game) => (game.homeTeamId === input.selectedTeamId || game.awayTeamId === input.selectedTeamId)
     && game.winnerTeamId !== input.selectedTeamId).length;
@@ -106,7 +106,7 @@ export function archiveCompletedSeason(input: {
   const otherTradeStints = tradedIds.size ? {
     league: archiveOtherStints(input.regularSeasonResults, input.selectedTeamId, tradedIds),
     playoffs: archiveOtherStints(playoffs, input.selectedTeamId, tradedIds),
-    ...(isNabl ? { playIn: archiveOtherStints(playIn, input.selectedTeamId, tradedIds) } : {}),
+    ...(playInEnabled ? { playIn: archiveOtherStints(playIn, input.selectedTeamId, tradedIds) } : {}),
   } : undefined;
 
   return {
@@ -125,12 +125,12 @@ export function archiveCompletedSeason(input: {
         ...(usesCompetitionClock(input.history.competitionRulesId) ? { competitionRulesId: input.history.competitionRulesId } : {}),
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
         playoffResults: playoffs.map(archiveScore),
-        ...(isNabl ? { playInResults: playIn.map(archiveScore) } : {}),
+        ...(playInEnabled ? { playInResults: playIn.map(archiveScore) } : {}),
         ...(otherTradeStints ? { otherTradeStints } : {}),
         managedClubPlayers: {
           league: aggregateSeasonPlayers(input.regularSeasonResults, input.selectedTeamId),
           playoffs: aggregateSeasonPlayers(playoffs, input.selectedTeamId),
-          ...(isNabl ? { playIn: aggregateSeasonPlayers(playIn, input.selectedTeamId) } : {}),
+          ...(playInEnabled ? { playIn: aggregateSeasonPlayers(playIn, input.selectedTeamId) } : {}),
         },
       },
     ],
@@ -138,7 +138,7 @@ export function archiveCompletedSeason(input: {
       seasonsCompleted: input.history.managerRecord.seasonsCompleted + 1,
       regularSeasonWins: input.history.managerRecord.regularSeasonWins + regularSeasonWins,
       regularSeasonLosses: input.history.managerRecord.regularSeasonLosses + regularSeasonLosses,
-      ...(isNabl ? {
+      ...(playInEnabled ? {
         playInWins: (input.history.managerRecord.playInWins ?? 0) + playInWins,
         playInLosses: (input.history.managerRecord.playInLosses ?? 0) + playInLosses,
       } : {}),
@@ -174,8 +174,8 @@ function archiveOtherStints(results: SimulatedGameResult[], managedId: string, t
   return [...stints.values()].flatMap((club) => [...club.values()]);
 }
 
-function archiveScore({ fixtureId, homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {
-  return { ...(fixtureId ? { fixtureId } : {}), homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId };
+function archiveScore({ fixtureId, neutralVenue, homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {
+  return { ...(fixtureId ? { fixtureId } : {}), ...(neutralVenue ? { neutralVenue } : {}), homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId };
 }
 
 function createChampionRecord(

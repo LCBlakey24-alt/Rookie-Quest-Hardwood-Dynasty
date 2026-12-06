@@ -1,5 +1,6 @@
+import { europePostseason } from './europePostseason';
 import { nablPostseason, nablTables } from './nablPostseason';
-import { BSBL_RULES, isNABLRules } from './competitionRules';
+import { BSBL_RULES, isEuropeRules, isNABLRules, usesCompetitionClock } from './competitionRules';
 import type { Standing, Team } from '../types/basketball';
 import { rollRivalClubsForward } from './rivalRollover';
 import { completeDevelopmentCamp, budgetForCamp } from './developmentCamps';
@@ -30,8 +31,9 @@ type SeasonFinish = {
 export function startNextSeason(input: SeasonFinish) {
   const { season, history, team, routine, standings, regularResults, playoffResults } = input;
   if (input.remainingRegularGames !== 0 || input.matchInProgress) return null;
-  const isNabl = isNABLRules(history.competitionRulesId);
-  const post = isNabl ? nablPostseason(nablTables(standings, regularResults), playoffResults, regularResults) : null;
+  const rules = history.competitionRulesId;
+  const post = isNABLRules(rules) ? nablPostseason(nablTables(standings, regularResults), playoffResults, regularResults)
+    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : null;
   const champion = post ? post.champion : getChampion(standings, playoffResults);
   const final = post ? null : createFinalMatchup(standings, playoffResults);
   const runnerUp = post ? post.runnerUp : final && (final.homeSeed.standing.teamId === champion?.standing.teamId ? final.awaySeed : final.homeSeed);
@@ -68,7 +70,7 @@ export function startNextSeason(input: SeasonFinish) {
   return {
     season: season + 1,
     history: { ...(input.clubs ? rollRivalClubsForward(nextHistory, input.clubs, returning, season + 1) : nextHistory),
-      competitionRulesId: isNabl ? history.competitionRulesId : BSBL_RULES.id },
+      competitionRulesId: usesCompetitionClock(rules) ? rules : BSBL_RULES.id },
     team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),

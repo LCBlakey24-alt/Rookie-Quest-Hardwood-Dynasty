@@ -32,7 +32,7 @@ export type SeasonStandingArchive = {
 };
 
 // Keep the historical scoreboard, not large replay, practice and box-score payloads.
-export type ArchivedGame = Pick<SimulatedGameResult, 'fixtureId' | 'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'>;
+export type ArchivedGame = Pick<SimulatedGameResult, 'fixtureId' | 'neutralVenue' | 'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'>;
 
 export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 'games' | 'minutes' | 'points' | 'rebounds' | 'assists'> & { clubName: string };
 

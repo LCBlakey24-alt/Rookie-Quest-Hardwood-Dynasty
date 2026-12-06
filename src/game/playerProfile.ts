@@ -20,7 +20,7 @@ export function profileGameLog(results: SimulatedGameResult[], team: Team, playe
     return [{
       key: index,
       opponent: opponentBox?.[0]?.teamName ?? teamNames.get(opponentId) ?? opponentId,
-      venue: home ? 'Home' : 'Away',
+      venue: game.neutralVenue ? 'Neutral' : home ? 'Home' : 'Away',
       ...(clubId !== team.id ? { clubName: line.teamName || (teamNames.get(clubId) ?? clubId) } : {}),
       won: game.winnerTeamId === clubId,
       clubScore: home ? game.homeScore : game.awayScore,

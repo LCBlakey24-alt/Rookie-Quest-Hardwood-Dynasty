@@ -18,7 +18,7 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
         const name = (id: string) => table.find(({ teamId: rowId }) => rowId === id)?.teamName ?? id;
         const showScores = (list: ArchivedGame[]) => list.map((game, i) => (
           <li key={game.fixtureId ?? `${game.homeTeamId}-${game.awayTeamId}-${i}`}>
-            {name(game.homeTeamId)} {game.homeScore}–{game.awayScore} {name(game.awayTeamId)}
+            {name(game.homeTeamId)} {game.homeScore}–{game.awayScore} {name(game.awayTeamId)}{game.neutralVenue && ' · Neutral court'}
           </li>
         ));
         return (

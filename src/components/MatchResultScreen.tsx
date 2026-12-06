@@ -108,6 +108,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         </div>
       </article>
 
+      {latestResult.neutralVenue && <p className="muted">Neutral court · No home advantage</p>}
       <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam}
         awayTeam={awayTeam} />
       <StaffMatchReviews game={latestResult} teamId={selectedTeamId} department={reportDepartment}

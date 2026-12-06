@@ -185,7 +185,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     finalFive: { home: homeFive, away: awayFive },
   } : undefined;
   const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, match.collectShotQuality !== false, {
-    possessionsPerSide, fouls: foulWindow, personal,
+    possessionsPerSide, neutralVenue: match.neutralVenue, fouls: foulWindow, personal,
     penalty: penalty ? (side) => {
       const due = penalty.counts[side] >= (index < 4 ? 4 : 3) || (inLastTwo && penalty.late[side] >= 1);
       penalty.counts[side]++;

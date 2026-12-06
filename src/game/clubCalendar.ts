@@ -2,7 +2,7 @@ import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
 import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './managerRoutine';
 
-type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId'>;
+type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'>;
 type CalendarInput = {
   season: number;
   phase: 'Regular Season' | 'Playoffs' | 'Offseason';
@@ -31,7 +31,7 @@ export function buildClubCalendar({ season, phase, routine, trainingFocus, team,
     const opponent = scheduled && clubs.find((club) => club.id === (home ? scheduled.awayTeamId : scheduled.homeTeamId));
     const kind = !scheduled ? 'pending' : day === MATCH_DAY ? 'fixture' : slot ? 'practice' : 'recovery';
     const label = kind === 'pending' ? 'To be confirmed'
-      : kind === 'fixture' ? `${home ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}`
+      : kind === 'fixture' ? `${home || scheduled?.neutralVenue ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}${scheduled?.neutralVenue ? ' · Neutral' : ''}`
       : slot ? `${FOCUS_LABELS[resolveTraining(team, plan, trainingFocus, slot)]} practice` : 'Recovery';
     return { weekday: WEEK_DAYS[day], today: index === 0, kind, label };
   }) : [];

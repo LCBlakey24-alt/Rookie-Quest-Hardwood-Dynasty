@@ -17,7 +17,7 @@ type Rng = () => number;
 type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
 type FoulWindow = { home: number; away: number };
 type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
-type MatchWindow = { possessionsPerSide: number; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
+type MatchWindow = { possessionsPerSide: number; neutralVenue?: true; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; penalty?: (side: keyof FoulWindow) => boolean };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -293,7 +293,7 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
   };
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      runTrip('home', h, a, .016, window?.personal ? configured(h) : hPlan);
+      runTrip('home', h, a, window?.neutralVenue ? 0 : .016, window?.personal ? configured(h) : hPlan);
       if (a.players.length && h.players.length) runTrip('away', a, h, 0, window?.personal ? configured(a) : aPlan);
     }
   }

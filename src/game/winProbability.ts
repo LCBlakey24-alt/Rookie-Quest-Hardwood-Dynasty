@@ -10,6 +10,7 @@ export type WinProbabilityBreakdown = {
 };
 
 type WinProbabilityOptions = {
+  neutralVenue?: boolean;
   legacyFullRosterFit?: boolean; // Preserve the continuation of a match saved before rotation-aware tactical fit.
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
@@ -31,7 +32,7 @@ export function calculateWinProbability(
   const awayTactics = options.awayTactics ?? defaultTactics;
   const homeRotation = resolveGameRotation(homeTeam, options.homeRotation);
   const awayRotation = resolveGameRotation(awayTeam, options.awayRotation);
-  const homeStrength = calculateBaseStrength(homeTeam, homeRotation) + 3 + calculateTacticalFit(tacticalRoster(homeTeam, homeRotation, options.legacyFullRosterFit), homeTactics, awayTactics);
+  const homeStrength = calculateBaseStrength(homeTeam, homeRotation) + (options.neutralVenue ? 0 : 3) + calculateTacticalFit(tacticalRoster(homeTeam, homeRotation, options.legacyFullRosterFit), homeTactics, awayTactics);
   const awayStrength = calculateBaseStrength(awayTeam, awayRotation) + calculateTacticalFit(tacticalRoster(awayTeam, awayRotation, options.legacyFullRosterFit), awayTactics, homeTactics);
   const prepStrength = (edge?: PreparationEdge) => (edge?.attack ?? 0) + (edge?.defence ?? 0);
   const strengthDifference = homeStrength + prepStrength(options.homePreparation) - awayStrength - prepStrength(options.awayPreparation);

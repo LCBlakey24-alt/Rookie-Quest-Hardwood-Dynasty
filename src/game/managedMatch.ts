@@ -1,4 +1,4 @@
-import { quarterLength } from './competitionRules';
+import { isVersionedFixture, quarterLength } from './competitionRules';
 import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
 import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
@@ -18,7 +18,7 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
   if (![home, away].every((side) => typeof side.team?.id === 'string' && Array.isArray(side.team?.roster)
     && Array.isArray(side.rotation) && ['Slow', 'Balanced', 'Fast'].includes(side.tactics?.pace))) return null;
   if (![home.team.id, away.team.id].includes(selectedTeamId)) return null;
-  if (completed.some((game) => game.fixtureId ? game.fixtureId === value.fixtureId : !value.fixtureId.startsWith('nabl-') && game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
+  if (completed.some((game) => game.fixtureId ? game.fixtureId === value.fixtureId : !isVersionedFixture(value.fixtureId) && game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
   const validBox = (score: number, rows: MatchAtBreak['firstHalf']['homeBoxScore']) =>
     Number.isInteger(score) && score >= 0 && Array.isArray(rows) && rows.every((row) => row && Number.isInteger(row.points))
     && rows.reduce((sum, row) => sum + row.points, 0) === score;

@@ -9,11 +9,18 @@ export const BSBL_RULES = {
 } as const;
 export const NABL_RULES = { id: 'nabl-pro-v1', regulationQuarters: 4, quarterMinutes: 12,
   overtimeMinutes: 5, personalFoulLimit: 6, gamesPerClub: 82 } as const;
-export type CompetitionRulesId = typeof BSBL_RULES.id | typeof NABL_RULES.id;
+export const IBL_RULES = { id: 'ibl-fiba-v1', gamesPerClub: 34, qualifiers: 8, clubCount: 18 } as const;
+export const ECL_RULES = { id: 'ecl-fiba-v1', gamesPerClub: 38, qualifiers: 10, clubCount: 20 } as const;
+export type EuropeRulesId = typeof IBL_RULES.id | typeof ECL_RULES.id;
+export type CompetitionRulesId = typeof BSBL_RULES.id | typeof NABL_RULES.id | EuropeRulesId;
+export const isEuropeRules = (id: unknown): id is EuropeRulesId => id === IBL_RULES.id || id === ECL_RULES.id;
+export const usesIdentifiedFixtures = (id: unknown) => isNABLRules(id) || isEuropeRules(id);
+export const hasPlayIn = (id: unknown) => isNABLRules(id) || id === ECL_RULES.id;
+export const isVersionedFixture = (id?: string) => /^(nabl|ibl|ecl)-/.test(id ?? '');
 export const isBSBLRules = (value: unknown): value is typeof BSBL_RULES.id => value === BSBL_RULES.id;
 
 export const isNABLRules = (value: unknown): value is typeof NABL_RULES.id => value === NABL_RULES.id;
-export const usesCompetitionClock = (value: unknown): value is CompetitionRulesId => isBSBLRules(value) || isNABLRules(value);
+export const usesCompetitionClock = (value: unknown): value is CompetitionRulesId => isBSBLRules(value) || isNABLRules(value) || isEuropeRules(value);
 export const quarterLength = (value: unknown) => isNABLRules(value) ? NABL_RULES.quarterMinutes : BSBL_RULES.quarterMinutes;
 
 export function seededDrawKey(seed: string | number, label: string) {
@@ -25,5 +32,7 @@ export function seededDrawKey(seed: string | number, label: string) {
 
 
 /** Fixture keys persist across save/reload, distinct from display labels. */
-export const isNablPlayIn = ({ fixtureId }: { fixtureId?: string }) =>
-  /^nabl-post-[01]-(78|910|8)-1$/.test(fixtureId ?? '');
+export const isPlayInGame = ({ fixtureId }: { fixtureId?: string }) =>
+  /^(?:nabl-post-[01]|ecl-post)-(78|910|8)-1$/.test(fixtureId ?? '');
+
+export const isNablPlayIn = isPlayInGame; // Kept for existing callers; both Play-In formats now share the check.

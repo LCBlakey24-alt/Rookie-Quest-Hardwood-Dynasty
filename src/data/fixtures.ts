@@ -7,14 +7,14 @@ export function getFixturesForRound(round: number) {
   return seasonFixtures.filter((fixture) => fixture.round === round);
 }
 
-function createSeasonFixtures(teamIds: string[]): Fixture[] {
-  const firstHalf = createSingleRoundRobin(teamIds, 1, false);
-  const secondHalf = createSingleRoundRobin(teamIds, teamIds.length, true);
+export function createSeasonFixtures(teamIds: string[], prefix = ''): Fixture[] {
+  const firstHalf = createSingleRoundRobin(teamIds, 1, false, prefix);
+  const secondHalf = createSingleRoundRobin(teamIds, teamIds.length, true, prefix);
 
   return [...firstHalf, ...secondHalf];
 }
 
-function createSingleRoundRobin(teamIds: string[], startingRound: number, reverseHomeAway: boolean): Fixture[] {
+function createSingleRoundRobin(teamIds: string[], startingRound: number, reverseHomeAway: boolean, prefix: string): Fixture[] {
   const rounds = teamIds.length - 1;
   const gamesPerRound = teamIds.length / 2;
   let rotation = [...teamIds];
@@ -31,7 +31,7 @@ function createSingleRoundRobin(teamIds: string[], startingRound: number, revers
       const awayTeamId = reverseHomeAway !== swapForBalance ? leftTeam : rightTeam;
 
       fixtures.push({
-        id: `round-${round}-game-${gameIndex + 1}`,
+        id: `${prefix}round-${round}-game-${gameIndex + 1}`,
         round,
         homeTeamId,
         awayTeamId,

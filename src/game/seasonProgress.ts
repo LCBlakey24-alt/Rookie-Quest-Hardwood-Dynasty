@@ -1,10 +1,11 @@
+import { isVersionedFixture } from './competitionRules';
 import { createFinalMatchup, createQuarterFinalMatchups, createSemiFinalMatchups } from './playoffs';
 import type { SimulatedGameResult } from './simulateGame';
 import type { Fixture, Standing } from '../types/basketball';
 
 export function coversFixture(result: SimulatedGameResult, fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'> & { id?: string }) {
   if (result.fixtureId && fixture.id) return result.fixtureId === fixture.id;
-  if (fixture.id?.startsWith('nabl-')) return false;
+  if (isVersionedFixture(fixture.id)) return false;
   return result.homeTeamId === fixture.homeTeamId && result.awayTeamId === fixture.awayTeamId;
 }
 

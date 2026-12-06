@@ -1,4 +1,4 @@
-import { isNablPlayIn } from '../game/competitionRules';
+import { isPlayInGame } from '../game/competitionRules';
 import { getChampion, type PlayoffSeed } from '../game/playoffs';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
@@ -10,22 +10,22 @@ type SeasonSummaryScreenProps = {
   totalGames: number;
   userTeamId: string;
   teams: Team[];
-  nabl?: { champion: PlayoffSeed | null; qualified: boolean };
+  bracket?: { league: string; playIn: boolean; champion: PlayoffSeed | null; qualified: boolean };
 };
 
-export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams, nabl }: SeasonSummaryScreenProps) {
-  const league = nabl ? 'NABL' : 'BSBL';
-  const playoffGames = nabl ? playoffResults.filter((game) => !isNablPlayIn(game)).length : playoffResults.length;
+export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams, bracket }: SeasonSummaryScreenProps) {
+  const league = bracket?.league ?? 'BSBL';
+  const playoffGames = bracket?.playIn ? playoffResults.filter((game) => !isPlayInGame(game)).length : playoffResults.length;
   const playInGames = playoffResults.length - playoffGames;
-  const champion = nabl ? nabl.champion : getChampion(standings, playoffResults);
+  const champion = bracket ? bracket.champion : getChampion(standings, playoffResults);
   const regularSeasonComplete = gamesPlayed >= totalGames;
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userPosition = userStanding && userStanding.played > 0 ? standings.findIndex((standing) => standing.teamId === userTeamId) + 1 : null;
   const topFour = standings.slice(0, 4);
-  const playoffCut = standings.slice(0, nabl ? 10 : 8);
+  const playoffCut = standings.slice(0, bracket?.playIn ? 10 : 8);
   const userTeam = teams.find((team) => team.id === userTeamId);
   const championTeam = teams.find((team) => team.id === champion?.standing.teamId);
-  const seasonVerdict = getSeasonVerdict(Boolean(champion), nabl ? nabl.qualified : Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
+  const seasonVerdict = getSeasonVerdict(Boolean(champion), bracket ? bracket.qualified : Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
   const awards = getSeasonAwards(teams, champion?.standing.teamId);
 
   if (!champion) {
@@ -42,7 +42,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
 
         <section className="season-summary-grid">
           <SummaryCard label="Regular Season" value={regularSeasonComplete ? 'Complete' : 'In Progress'} helper={`${gamesPlayed}/${totalGames} games played`} />
-          <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={nabl ? `${playInGames} separate Play-In games` : 'Postseason games played'} />
+          <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={bracket?.playIn ? `${playInGames} separate Play-In games` : 'Postseason games played'} />
           <SummaryCard label="Champion" value="TBD" helper="Final winner required" />
           <SummaryCard label="Your Finish" value={userPosition ? ordinal(userPosition) : '—'} helper={userPosition && userStanding ? `${userStanding.wins}-${userStanding.losses}` : 'No games played'} />
         </section>
@@ -86,7 +86,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         <SummaryCard label="Season Verdict" value={seasonVerdict} helper={getSeasonVerdictHelper(seasonVerdict)} />
         <SummaryCard label="Your Record" value={userStanding ? `${userStanding.wins}-${userStanding.losses}` : '—'} helper={userPosition ? `${ordinal(userPosition)} in regular season` : 'No finish recorded'} />
         <SummaryCard label="Champion Seed" value={champion.seed.toString()} helper={champion.standing.shortName} />
-        <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={nabl ? `${playInGames} separate Play-In games` : 'Postseason games completed'} />
+        <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={bracket?.playIn ? `${playInGames} separate Play-In games` : 'Postseason games completed'} />
       </section>
 
       <section className="season-summary-panels">
@@ -152,8 +152,8 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         <article className="panel season-summary-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">{nabl ? 'Postseason cut' : 'Playoff Field'}</p>
-              <h3>{nabl ? 'Conference top ten' : 'Top eight'}</h3>
+              <p className="eyebrow">{bracket?.playIn ? 'Postseason cut' : 'Playoff Field'}</p>
+              <h3>{bracket?.playIn ? (league === 'NABL' ? 'Conference top ten' : 'Top ten') : 'Top eight'}</h3>
             </div>
             <span className="chip">Qualified</span>
           </div>
@@ -165,7 +165,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
         <div className="panel-header">
           <div>
             <p className="eyebrow">Postseason</p>
-            <h3>{nabl ? 'Play-In and playoff results' : 'Playoff results'}</h3>
+            <h3>{bracket?.playIn ? 'Play-In and playoff results' : 'Playoff results'}</h3>
           </div>
           <span className="chip">{playoffResults.length} games</span>
         </div>
@@ -173,7 +173,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           {playoffResults.map((result) => (
             <div className="season-result-row" key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`}>
               <strong>{result.homeScore} - {result.awayScore}</strong>
-              <span>{isNablPlayIn(result) ? 'Play-In · ' : ''}{result.summary}</span>
+              <span>{isPlayInGame(result) ? 'Play-In · ' : ''}{result.summary}</span>
             </div>
           ))}
         </div>

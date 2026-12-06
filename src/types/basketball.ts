@@ -4,7 +4,7 @@ import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
 import type { CampResult } from '../game/developmentCamps';
 
-export type Nation = 'England' | 'Wales' | 'Scotland' | 'United States' | 'Canada';
+export type Nation = 'England' | 'Wales' | 'Scotland' | 'United States' | 'Canada' | 'Spain' | 'Andorra' | 'Portugal' | 'France' | 'Monaco' | 'Germany' | 'Italy' | 'Greece' | 'Türkiye' | 'Serbia' | 'Slovenia' | 'Lithuania' | 'Latvia' | 'Croatia' | 'Czechia' | 'Romania' | 'Belgium';
 
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 
@@ -94,6 +94,7 @@ export type Team = {
 };
 
 export type Fixture = {
+  neutralVenue?: true;
   id: string;
   round: number;
   homeTeamId: string;

@@ -30,6 +30,7 @@ export type PlayerBoxScore = {
 
 export type SimulatedGameResult = {
   fixtureId?: string;
+  neutralVenue?: true;
   homeTeamId: string;
   awayTeamId: string;
   homeScore: number;
@@ -60,6 +61,7 @@ export type SimulatedGameResult = {
 };
 
 type SimulateGameOptions = {
+  neutralVenue?: true;
   competitionRulesId?: CompetitionRulesId;
   collectShotQuality?: boolean;
   collectImpact?: boolean;
@@ -97,6 +99,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  neutralVenue?: true;
   quickClock?: LiveCoaching; // Only newly started BSBL Quick Sim fixtures use the shared clock.
   competitionRulesId?: CompetitionRulesId;
   collectSpots?: true;
@@ -142,7 +145,9 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const firstHalf = options.tipOffOnly || useQuickClock ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }
     : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), rng, false, engineVersion,
       options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
-  const match: MatchAtBreak = { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
+  const match: MatchAtBreak = { engineVersion, home, away, firstHalf,
+    matchupLabel: getOdds(home, away, false, options.neutralVenue).matchupLabel,
+    ...(options.neutralVenue ? { neutralVenue: true } : {}),
     ...(usesCompetitionClock(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(rareHands ? { rareHands: true } : {}),
@@ -260,6 +265,7 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
   };
   return {
     homeTeamId: home.team.id, awayTeamId: away.team.id,
+    ...(match.neutralVenue ? { neutralVenue: true } : {}),
     homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
     ...(usesCompetitionClock(match.competitionRulesId) ? { competitionRulesId: match.competitionRulesId } : {}),
     ...(overtimeParts?.length ? { overtimePeriods: overtimeParts.map(({ homeScore, awayScore }) => ({ homeScore, awayScore })) } : {}),
@@ -287,9 +293,9 @@ export function simulateGame(homeTeam: Team, awayTeam: Team, options: SimulateGa
   return finishMatch(startMatch(homeTeam, awayTeam, { ...options, rng }), rng);
 }
 
-function getOdds(home: MatchSide, away: MatchSide, legacyFullRosterFit = false) {
+function getOdds(home: MatchSide, away: MatchSide, legacyFullRosterFit = false, neutral = false) {
   return calculateWinProbability(home.team, away.team, {
-    legacyFullRosterFit,
+    legacyFullRosterFit, neutralVenue: neutral,
     homeTactics: home.tactics, awayTactics: away.tactics,
     homeRotation: home.rotation, awayRotation: away.rotation,
     homePreparation: home.preparation, awayPreparation: away.preparation,
