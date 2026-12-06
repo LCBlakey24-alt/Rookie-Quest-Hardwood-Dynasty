@@ -52,13 +52,12 @@ export function FirstWeekReview({ team, game, decision, openTactics, finish }: {
   const planned = team.roster.find(({ id }) => id === decision.move?.playerId);
   return <article className="panel" aria-labelledby="opener-review">
     <p className="eyebrow">First week · post-game</p>
-    <h3 id="opener-review">What did your first decision show?</h3>
+    <h3 id="opener-review">Your opener by numbers</h3>
     <p>{team.name} {ours > theirs ? 'won' : 'lost'} {ours}–{theirs}.</p>
     {decision.choice === 'prospect' ? <p>{player
       ? `${player.playerName} played ${player.minutes} minutes and scored ${player.points} points.${donor ? ` ${donor.playerName} played ${donor.minutes} minutes.` : ''}`
-      : `${planned?.name ?? 'The prospect'} did not have a recorded box-score line. Review availability and your substitutions before trying again.`}</p>
+      : `${planned?.name ?? 'The prospect'} did not have a recorded box-score line.`}</p>
       : starters.length > 0 && <p><strong>Actual starters:</strong> {starters.join(', ')}.</p>}
-    <p className="muted">Pick one comparison for game two: whether your bench minutes give you the scoring or stops you wanted. One result doesn’t prove what caused it.</p>
     <div className="option-row">
       <button className="primary-action" onClick={openTactics}>Review the Rotation</button>
       <button className="secondary-action" onClick={finish}>Finish First Week</button>

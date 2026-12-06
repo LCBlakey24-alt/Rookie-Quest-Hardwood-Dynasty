@@ -1,4 +1,5 @@
-import { REPORT_SKILL_CUTOFF } from './postgameStaff';
+import { REPORT_SKILL_CUTOFF, type PostgameLead } from './postgameStaff';
+import { livePairRead, playbookRead } from './playbookReport';
 import { readShotQuality, shotZones, type ShotZone } from './playerSkills';
 import type { PlayerBoxScore, SimulatedGameResult } from './simulateGame';
 
@@ -187,20 +188,52 @@ export function analyseMatch(game: SimulatedGameResult, selectedTeamId: string) 
 }
 
 /** Staff add commentary to a completed result; the underlying analysis is identical for every lead. */
-export function buildStaffMatchNotes(game: SimulatedGameResult, report: ReturnType<typeof analyseMatch>) {
-  const staff = game.postgameLead;
+export function buildStaffMatchNotes(game: SimulatedGameResult, report: ReturnType<typeof analyseMatch>, staff: PostgameLead | null | undefined = game.postgameLead) {
   const historical = staff === undefined;
   const lead = staff && [staff.analysis, staff.planning, staff.communication].every(Number.isFinite) ? staff : null;
-  if (!report.managed) return { lead: null, historical, interpretation: null, shotQuality: null, adjustment: null, followUp: null };
+  if (!report.managed || !lead) return { lead: null, historical, interpretation: null, shotQuality: null,
+    adjustment: null, followUp: null, personalRead: null, playbook: null };
+  const personalRead = imperfectRead(game, report, lead);
+  if (personalRead) return { lead, historical, interpretation: null, shotQuality: null, adjustment: null, followUp: null, personalRead, playbook: null };
   const canAnalyse = lead && lead.analysis >= REPORT_SKILL_CUTOFF.analysis;
   const quality = canAnalyse ? readOpponentShotQuality(report.details?.them) : null;
-  const adjustment = historical || (lead && lead.planning >= REPORT_SKILL_CUTOFF.planning)
+  const adjustment = lead.planning >= REPORT_SKILL_CUTOFF.planning
     ? refinePerimeterAdvice(report.next, quality) : null;
   const followUp = adjustment?.link && lead && lead.communication >= REPORT_SKILL_CUTOFF.communication
     ? 'Keep the rest of the plan steady. Review the same number over the next few games before making the change permanent.'
     : null;
   const interpretation = canAnalyse ? interpretShotGap(report.details?.leading) : null;
-  return { lead, historical, interpretation, shotQuality: quality?.text ?? null, adjustment, followUp };
+  const playRows = lead.analysis >= REPORT_SKILL_CUTOFF.analysis && lead.planning >= 70
+    ? game.playbookReport?.[game.homeTeamId === report.teamId ? 'home' : 'away'] : undefined;
+  const namedRows = playRows ? Object.entries(playRows).filter(([call, row]) => call !== 'No set play' && row.possessions >= 12) : [];
+  const pairRow = namedRows.find(([, row]) => row.livePair && row.livePair.tracked >= 12);
+  const playbook = playRows && namedRows.length ? pairRow?.[1].livePair
+    ? `${pairRow[0]}: ${livePairRead(pairRow[1].livePair)}` : playbookRead(playRows) : null;
+  const basic = !interpretation && !quality?.text && !adjustment && !playbook
+    ? report.details ? 'I don’t have a firm tactical conclusion from this one. I’d watch the next game before changing the plan.'
+      : 'There isn’t enough recorded detail for me to say what changed the game.' : null;
+  return { lead, historical, interpretation, shotQuality: quality?.text ?? null, adjustment, followUp, playbook, personalRead: basic };
+}
+
+function imperfectRead(game: SimulatedGameResult, report: ReturnType<typeof analyseMatch>, staff: PostgameLead) {
+  const skill = staff.review ?? Math.round((staff.analysis + staff.planning) / 2);
+  if (skill >= 69 || !report.details) return null;
+  // Same staff, same fixture, same imperfect observation. No changes to the game RNG or facts.
+  const seed = `${staff.id}:${game.homeTeamId}:${game.homeScore}:${game.awayTeamId}:${game.awayScore}`;
+  let hash = 2166136261;
+  for (const c of seed) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  const roll = (hash >>> 0) % 100;
+  if (roll >= Math.min(80, (69 - skill) * 4)) return null;
+  const players = game.homeTeamId === report.teamId ? game.homeBoxScore : game.awayBoxScore;
+  // A weaker reviewer may anchor on the most visible shooter, even if that player was efficient
+  // or the actual recorded issue was handling or defence. Do not invent events or numbers.
+  const visible = (players ?? []).filter((player) => player.minutes >= 12 && player.shooting)
+    .map((player) => ({
+      player, attempts: shotZones.reduce((sum, zone) => sum + (player.shooting?.zones[zone][1] ?? 0), 0),
+    })).sort((a, b) => b.attempts - a.attempts);
+  const chosen = visible[0];
+  if (chosen && chosen.attempts >= 5) return `My first suspicion is ${chosen.player.playerName}’s shot selection. I’d start by reviewing their looks before changing the rotation.`;
+  return 'I had the impression our shot selection was the bigger issue than ball security. I’d start by watching the shot choices again.';
 }
 
 type LeadingRow = NonNullable<NonNullable<ReturnType<typeof analyseMatch>['details']>['leading']>;

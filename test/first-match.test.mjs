@@ -9,7 +9,7 @@ after(() => server.close());
 
 const { lineupForOpeningChoice, openingFixture, openingDecisionRead, suggestedProspectMove } = await server.ssrLoadModule('/src/game/firstWeek.ts');
 const { discardOlderLiveReplay, revealedScore, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching, selectLiveFive, liveTime } = await server.ssrLoadModule('/src/game/liveCoaching.ts');
-const { resolveReportLead, reportStaffSnapshot } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
+const { resolveReportLead, reportStaffSnapshot, savedMatchReviewers, requestMatchReview } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
 const { analyseMatch, buildStaffMatchNotes } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
 const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
   await server.ssrLoadModule('/src/game/staffDepartment.ts');
@@ -1032,9 +1032,10 @@ test('older, partial and non-reconciling box scores get no invented shot breakdo
 
 test('staff report lead is selected by employment and skills, not title, and persists in a routine', () => {
   const hired = hireStaff(bristol, undefined, 'staff-elin-morgan');
-  assert.equal(resolveReportLead(undefined).name, 'Mara Owen');
+  assert.equal(resolveReportLead(undefined), null);
+  assert.equal(resolveReportLead(undefined, 'staff-mara-owen').name, 'Mara Owen');
   assert.equal(resolveReportLead(hired, null), null);
-  assert.equal(resolveReportLead(undefined, 'staff-elin-morgan').name, 'Mara Owen');
+  assert.equal(resolveReportLead(undefined, 'staff-elin-morgan'), null);
   const routine = { ...defaultRoutine, department: hired, reportLeadId: 'staff-elin-morgan' };
   const restored = normaliseRoutine(JSON.parse(JSON.stringify(routine)));
   assert.deepEqual(restored, routine);
@@ -1046,7 +1047,7 @@ test('staff report lead is selected by employment and skills, not title, and per
 
 test('same result gives different staff notes without changing the scoring, and no lead still gets full facts', () => {
   const match = reportFixture({ zones: { corner: [1, 13], above: [1, 13] } });
-  const mara = resolveReportLead(undefined);
+  const mara = resolveReportLead(undefined, 'staff-mara-owen');
   const finn = reportStaffSnapshot(staffCandidates.find(({ id }) => id === 'staff-finn-murray'));
   const coachResult = { ...match, postgameLead: mara };
   const analystResult = { ...match, postgameLead: finn };
@@ -1069,7 +1070,7 @@ test('same result gives different staff notes without changing the scoring, and 
 });
 
 test('a completed report keeps its historical author when the next report lead is changed', () => {
-  const result = { ...reportFixture(), postgameLead: resolveReportLead(undefined) };
+  const result = { ...reportFixture(), postgameLead: resolveReportLead(undefined, 'staff-mara-owen'), staffReviewRules: 1 };
   const changed = { ...defaultRoutine, reportLeadId: null };
   const data = decodeLocalSeasonSave(JSON.stringify({
     version: 12, results: [result], tactics: {}, selectedTeamId: bristol.id, managerRoutine: changed,
@@ -1845,4 +1846,53 @@ test('playbook merge does not invent lineup coverage for old possession rows', (
   const combined = mergePlaybookReports(a, b);
   assert.equal(combined.home['Corner Kickout'].possessions, 20);
   assert.deepEqual(combined.home['Corner Kickout'].livePair, b.home['Corner Kickout'].livePair);
+});
+
+test('the game never displays an automatic opinion for an unassigned or legacy match', () => {
+  const game = reportFixture({ zones: { corner: [1, 13], above: [1, 13] } });
+  const mara = resolveReportLead(undefined, 'staff-mara-owen');
+  const facts = analyseMatch(game, bristol.id);
+  assert.ok(facts.details);
+  const unassigned = buildStaffMatchNotes(game, facts);
+  assert.equal(unassigned.adjustment, null);
+  assert.equal(unassigned.playbook, null);
+  assert.deepEqual(savedMatchReviewers({ ...game, postgameLead: mara }), []);
+  assert.deepEqual(savedMatchReviewers({ ...game, staffReviewRules: 1, postgameLead: null }), []);
+  assert.deepEqual(savedMatchReviewers({ ...game, staffReviewRules: 1, postgameLead: mara }), [{ staff: mara, source: 'Assigned' }]);
+});
+
+test('one-off reports come only from employed staff, persist separately and do not duplicate', () => {
+  const game = { ...reportFixture(), staffReviewRules: 1, postgameLead: resolveReportLead(undefined, 'staff-mara-owen') };
+  const wanted = ['staff-tommy-kaur', 'staff-elin-morgan', 'staff-tommy-kaur', 'staff-mara-owen'];
+  const asked = requestMatchReview(game, bristol.id, undefined, wanted);
+  const authors = savedMatchReviewers(asked);
+  assert.deepEqual(authors.map(({ staff, source }) => [staff.name, source]), [['Mara Owen', 'Assigned'], ['Tommy Kaur', 'Requested']]);
+  assert.deepEqual(analyseMatch(asked, bristol.id), analyseMatch(game, bristol.id));
+  assert.equal(requestMatchReview(asked, bristol.id, undefined, wanted), asked);
+  assert.equal(requestMatchReview(game, 'outside-league', undefined, wanted), game);
+  const data = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, results: [asked], tactics: {},
+    managerRoutine: { ...defaultRoutine, reportLeadId: null } }));
+  assert.equal(data.managerRoutine.reportLeadId, null);
+  assert.deepEqual(savedMatchReviewers(data.results[0]), authors);
+});
+
+test('lower Match Review judgement can suspect the wrong thing without inventing facts or changing the named staff read on reload', () => {
+  const physio = resolveReportLead(undefined, 'staff-tommy-kaur');
+  const coach = resolveReportLead(undefined, 'staff-mara-owen');
+  assert.ok(physio.review < coach.review);
+  const findings = [];
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const game = reportFixture({ zones: { corner: [attempt, 13], above: [1, 13] }, turnovers: 15, used: 40 },
+      { turnovers: 4, used: 40 });
+    const facts = analyseMatch(game, bristol.id);
+    const weak = buildStaffMatchNotes(game, facts, physio);
+    const stronger = buildStaffMatchNotes(game, facts, coach);
+    assert.deepEqual(weak, buildStaffMatchNotes(JSON.parse(JSON.stringify(game)), facts, physio));
+    if (/my first suspicion|I had the impression/i.test(weak.personalRead ?? '')) {
+      findings.push(weak);
+      assert.equal(weak.adjustment, null);
+      assert.match(stronger.adjustment.title, /steadier Lead Creator/);
+    }
+  }
+  assert.ok(findings.length > 0);
 });

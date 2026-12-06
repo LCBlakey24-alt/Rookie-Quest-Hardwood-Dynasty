@@ -1,8 +1,7 @@
 import { departmentMembers, type StaffDepartment } from './staffDepartment';
 import { staffRatings } from './staffRatings';
 import type { StaffMember } from './staffManagement';
-
-export const DEFAULT_REPORT_LEAD = 'staff-mara-owen';
+import type { SimulatedGameResult } from './simulateGame';
 
 export type PostgameLead = {
   id: string;
@@ -10,13 +9,16 @@ export type PostgameLead = {
   analysis: number;
   planning: number;
   communication: number;
+  review?: number; // Older snapshots predate match-review judgement.
 };
 
 export const REPORT_SKILL_CUTOFF = { analysis: 72, planning: 75, communication: 75 } as const;
 
 export function reportStaffSnapshot(staff: StaffMember): PostgameLead {
   const ratings = staffRatings(staff);
-  return { id: staff.id, name: staff.name, analysis: ratings.analytics, planning: ratings.tacticalKnowledge, communication: ratings.communication };
+  const review = Math.round(.4 * ratings.analytics + .35 * ratings.evaluation + .25 * ratings.tacticalKnowledge);
+  return { id: staff.id, name: staff.name, analysis: ratings.analytics, planning: ratings.tacticalKnowledge,
+    communication: ratings.communication, review };
 }
 
 export function normaliseReportLead(department: StaffDepartment | undefined, id: unknown) {
@@ -27,8 +29,8 @@ export function normaliseReportLead(department: StaffDepartment | undefined, id:
 
 export function resolveReportLead(department: StaffDepartment | undefined, id?: string | null): PostgameLead | null {
   const selected = normaliseReportLead(department, id);
-  if (selected === null) return null;
-  const staff = departmentMembers(department).find((member) => member.id === (selected ?? DEFAULT_REPORT_LEAD));
+  if (!selected) return null;
+  const staff = departmentMembers(department).find((member) => member.id === selected);
   return staff ? reportStaffSnapshot(staff) : null;
 }
 
@@ -39,4 +41,20 @@ export function describeReportSkills(staff: PostgameLead) {
     ...(staff.communication >= REPORT_SKILL_CUTOFF.communication ? ['clear follow-up checks'] : []),
   ];
   return capabilities.length ? capabilities.join(' · ') : 'Basic notes';
+}
+
+export function savedMatchReviewers(game: SimulatedGameResult) {
+  const recurring = game.staffReviewRules === 1 && game.postgameLead
+    ? [{ staff: game.postgameLead, source: 'Assigned' as const }] : [];
+  return [...recurring, ...(game.requestedPostgameReviews ?? [])
+    .filter((staff) => !recurring.some((entry) => entry.staff.id === staff.id))
+    .map((staff) => ({ staff, source: 'Requested' as const }))];
+}
+
+export function requestMatchReview(game: SimulatedGameResult, teamId: string, department: StaffDepartment | undefined, staffIds: string[]) {
+  if (game.homeTeamId !== teamId && game.awayTeamId !== teamId) return game;
+  const reviewed = new Set(savedMatchReviewers(game).map(({ staff }) => staff.id));
+  const requested = new Set(staffIds);
+  const added = departmentMembers(department).filter(({ id }) => requested.has(id) && !reviewed.has(id)).map(reportStaffSnapshot);
+  return added.length ? { ...game, requestedPostgameReviews: [...(game.requestedPostgameReviews ?? []), ...added] } : game;
 }

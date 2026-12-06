@@ -1,4 +1,4 @@
-import { livePairRead, playbookRead, playOrder } from '../game/playbookReport';
+import { playOrder } from '../game/playbookReport';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import '../styles/shooting-stats.css';
 
@@ -17,7 +17,7 @@ export function PlaybookReportPanel({ game, teamId, openTactics }: { game: Simul
   const unassigned = score - entries.reduce((sum, row) => sum + row.points, 0);
   return (
     <article className="panel player-shot-panel" aria-label="Postgame playbook report">
-      <p className="eyebrow">Tactical review</p>
+      <p className="eyebrow">Playbook statistics</p>
       <h3>What each set produced</h3>
       {!evidence ? <p className="muted">Playbook possessions were not tracked for this game. New managed games record them.</p> : <>
         <p className="muted">Possessions are grouped by the active plan. Offensive rebounds extend the same possession. Target shots are counted whether they went in or not.</p>
@@ -46,10 +46,8 @@ export function PlaybookReportPanel({ game, teamId, openTactics }: { game: Simul
             <p><strong>{call}:</strong> pair available on <strong>{livePair.available} of {livePair.tracked} possessions</strong>.
               {livePair.fieldGoals > 0 ? ` With the pair on court, ${livePair.targetShots} of ${livePair.fieldGoals} attempts came from the target area.`
                 : livePair.available > 0 ? ' No field-goal attempts with the pair on court.' : ''}</p>
-            <p className="muted">{livePairRead(livePair)}</p>
           </div>] : [])}
         </section>}
-        <p><strong>GM read:</strong> {playbookRead(evidence)}</p>
         <button type="button" className="secondary-action" onClick={openTactics}>Review playbook and rotation</button>
       </>}
     </article>

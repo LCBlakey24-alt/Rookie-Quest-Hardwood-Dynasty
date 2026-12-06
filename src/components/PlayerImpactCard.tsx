@@ -12,11 +12,6 @@ export function PlayerImpactCard({ results, teamId, playerId, openTactics }: {
     return box?.some((row) => row.teamId === teamId && row.playerId === playerId && row.minutes > 0);
   });
   const data = playerImpact(range === 'Last appearance' ? latest ? [latest] : [] : results, teamId, playerId);
-  const tacticalRead = data.turnovers > data.misses
-    ? 'More reply points followed turnovers. Review who handles the ball under pressure.'
-    : data.misses > data.turnovers
-      ? 'More reply points followed missed shots. Review shot selection and who gets back on defence.'
-      : 'Compare several games before changing a player’s role; this doesn’t measure their whole game.';
   const signed = (value: number, digits = 0) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
   return (
     <article className="gm-profile-card gm-impact" aria-label="Net scoring impact">
@@ -52,13 +47,11 @@ export function PlayerImpactCard({ results, teamId, playerId, openTactics }: {
             {' · '}{((data.points + data.assisted) / data.tracked).toFixed(1)} points scored or assisted per game
             {' · '}{((data.turnovers + data.misses) / data.tracked).toFixed(1)} reply points per game.
           </p>}
-          <p className="gm-impact-read"><strong>GM read:</strong> {tacticalRead}</p>
           <button type="button" className="gm-profile-button" onClick={openTactics}>Review tactics &amp; rotation</button>
         </>
       )}
       <details>
-        <summary>How this can help your lineup</summary>
-        <p>Compare players in similar roles over several games. If reply points mostly follow turnovers, try shifting ball-handling duties. If they follow misses, check shot selection and who gets back on defence.</p>
+        <summary>How this is calculated</summary>
         <p>Only points on the opponent’s next possession count, and a missed field goal isn’t charged if your team recovers it. Assisted baskets are credited to the scorer and passer, so don’t add the team’s player totals together. This isn’t on-court plus-minus or a defensive grade.</p>
       </details>
     </article>

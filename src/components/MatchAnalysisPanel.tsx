@@ -1,4 +1,4 @@
-import { analyseMatch, buildStaffMatchNotes } from '../game/matchAnalysis';
+import { analyseMatch } from '../game/matchAnalysis';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -7,28 +7,22 @@ const signed = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${-v
 const shooting = ([made, attempted]: readonly [number, number]) =>
   attempted ? `${made}/${attempted} · ${Math.round(100 * made / attempted)}%` : '0 attempts';
 
-export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam, openTactics }: {
-  game: SimulatedGameResult; selectedTeamId: string; homeTeam: Team; awayTeam: Team; openTactics: () => void;
+export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam }: {
+  game: SimulatedGameResult; selectedTeamId: string; homeTeam: Team; awayTeam: Team;
 }) {
   const report = analyseMatch(game, selectedTeamId);
   const team = report.teamId === homeTeam.id ? homeTeam : awayTeam;
   const opponent = report.oppositionId === awayTeam.id ? awayTeam : homeTeam;
   const { details } = report;
-  const notes = buildStaffMatchNotes(game, report);
-  const next = notes.adjustment;
-  const leading = details?.leading;
   return (
     <article className="panel match-analysis-panel" aria-labelledby="match-analysis-heading">
       <div className="panel-header">
         <div>
           <p className="eyebrow">Post-game breakdown</p>
-          <h3 id="match-analysis-heading">Where the margin came from</h3>
+          <h3 id="match-analysis-heading">Scoring breakdown</h3>
         </div>
         <span className="chip">{team.shortName} {report.margin >= 0 ? 'won' : 'lost'} by {Math.abs(report.margin)}</span>
       </div>
-      {leading && <p className="analysis-headline">
-        <strong>{leading.label}</strong> were the biggest scoring {leading.margin > 0 ? 'edge' : 'deficit'} for {team.name}: {leading.ourPoints}–{leading.theirPoints} points ({signed(leading.margin)}).
-      </p>}
       {report.period && <p className="muted">{team.name}: {report.period}</p>}
       {details ? <>
         <div className="player-shot-table-wrap" role="region" aria-label="Scoring margin breakdown" tabIndex={0}>
@@ -59,20 +53,6 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam, o
             </table>
           </div>
         </details>
-        {report.managed && <div className="analysis-staff">
-          <p className="eyebrow">Report prepared by</p>
-          <strong>{notes.lead?.name ?? (notes.historical ? 'Standard match report · staff not recorded' : 'No staff lead · box score only')}</strong>
-          {notes.interpretation && <p><strong>Data read:</strong> {notes.interpretation}</p>}
-          {notes.shotQuality && <p><strong>Opponent shot quality:</strong> {notes.shotQuality}</p>}
-          {notes.lead && !next && !notes.interpretation && !notes.shotQuality && <p className="muted">No further conclusion from this match’s evidence.</p>}
-        </div>}
-        {next && <div className="analysis-adjustment">
-          <p className="eyebrow">Try next game</p>
-          <h4>{next.title}</h4>
-          <p>{next.reason} {next.test}</p>
-          {notes.followUp && <p className="muted"><strong>How to test it:</strong> {notes.followUp}</p>}
-          {next.link && <button className="secondary-action" onClick={openTactics}>Review Tactics</button>}
-        </div>}
         <p className="muted analysis-caveat">These stats explain where the score separated, not which tactic caused it. Nothing changes automatically.</p>
       </> : <p className="muted">This result doesn’t have a complete set of shot and possession records. The final score stands, but there isn’t enough evidence for a scoring breakdown or tactical advice.</p>}
     </article>

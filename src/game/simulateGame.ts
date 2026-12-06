@@ -41,6 +41,8 @@ export type SimulatedGameResult = {
   managerPreparation?: PracticeEffect[];
   // Captured from the prepared routine, so a later appointment does not rewrite this report.
   postgameLead?: PostgameLead | null;
+  staffReviewRules?: 1; // Explicit recurring reviewer only.
+  requestedPostgameReviews?: PostgameLead[];
   firstHalf?: MatchPeriod;
   secondHalf?: MatchPeriod;
   overtime?: MatchPeriod;

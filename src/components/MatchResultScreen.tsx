@@ -1,5 +1,7 @@
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
+import { StaffMatchReviews } from './StaffMatchReviews';
+import type { StaffDepartment } from '../game/staffDepartment';
 import { PlaybookReportPanel } from './PlaybookReportPanel';
 import { TeamLogo } from './TeamLogo';
 import { shotZones, zoneLabels } from '../game/playerSkills';
@@ -17,9 +19,12 @@ type MatchResultScreenProps = {
   selectedTeamId: string;
   teams: Team[];
   openTactics: () => void;
+  openStaff: () => void;
+  reportDepartment?: StaffDepartment;
+  requestReview: (game: SimulatedGameResult, staffIds: string[]) => void;
 };
 
-export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics }: MatchResultScreenProps) {
+export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(true);
@@ -103,7 +108,9 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
       </article>
 
       <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam}
-        awayTeam={awayTeam} openTactics={openTactics} />
+        awayTeam={awayTeam} />
+      <StaffMatchReviews game={latestResult} teamId={selectedTeamId} department={reportDepartment}
+        request={(staffIds) => requestReview(latestResult, staffIds)} openTactics={openTactics} openStaff={openStaff} />
       <PlaybookReportPanel game={latestResult} teamId={selectedTeamId} openTactics={openTactics} />
 
       {latestResult.firstHalf && latestResult.secondHalf && (

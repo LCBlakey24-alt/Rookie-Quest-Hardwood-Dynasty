@@ -3,7 +3,7 @@ import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
-import { resolveReportLead } from './game/postgameStaff';
+import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
@@ -542,7 +542,7 @@ export function App() {
     const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
-      result: { ...result, managerPreparation: practice,
+      result: { ...result, managerPreparation: practice, staffReviewRules: 1 as const,
         postgameLead: resolveReportLead(preparedRoutine.department, preparedRoutine.reportLeadId) },
       state: {
         ...state,
@@ -1100,6 +1100,14 @@ export function App() {
         )}
         {activeView === 'Results' && (
           <MatchResultScreen
+            reportDepartment={routine.department}
+            openStaff={() => setActiveView('Staff')}
+            requestReview={(game, staffIds) => {
+              const replace = (matches: SimulatedGameResult[]) => matches.map((result) =>
+                result === game ? requestMatchReview(result, selectedTeam.id, routine.department, staffIds) : result);
+              if (playoffResults.includes(game)) setPlayoffResults(replace);
+              else setResults(replace);
+            }}
             latestLiveResult={[...results, ...playoffResults].reverse().find((game) => game.liveReplay) ?? null}
             latestConditionReport={latestConditionReport}
             latestResult={latestResult}

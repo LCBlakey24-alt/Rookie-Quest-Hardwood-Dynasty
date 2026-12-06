@@ -1,4 +1,4 @@
-import { resolveReportLead } from '../game/postgameStaff';
+import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
 import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
@@ -78,7 +78,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
                 ...(resolveReportLead(routine.department, routine.reportLeadId)?.id === member.id ? ['Post-game report lead'] : []),
               ]}>
               {hire && (releaseId === member.id ? <>
-                <p className="muted">Release this hire? If assigned, the original coach takes over their duty.</p>
+                <p className="muted">Release this hire? Practice or lineup duties return to the starter staff. Recurring match reviews stop if this person writes them.</p>
                 <button className="secondary-action" onClick={() => {
                   onChange((current) => ({ ...current, department: releaseStaff(current.department, member.id),
                     ...(current.reportLeadId === member.id ? { reportLeadId: undefined } : {}) }));
@@ -140,7 +140,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
               <span>{candidate.description}</span>
               {'formerPlayerId' in candidate && typeof candidate.formerPlayerId === 'string' && <span className="chip">Former player</span>}
               <span className="muted">{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Advisory only'}</span>
-              <span>£{candidate.salary.toLocaleString()}/yr</span>
+              <span>Match Review {reportStaffSnapshot(candidate).review}/100 · £{candidate.salary.toLocaleString()}/yr</span>
               {!allowed.canHire && <span className="warning">{staffSlotsRemaining === 0 ? 'No open staff posts' : 'Over staff allowance'}</span>}
               <button className="secondary-action" disabled={!allowed.canHire} onClick={() =>
                 onChange((current) => ({ ...current, department: hireStaff(team, current.department, candidate.id) }))}>
