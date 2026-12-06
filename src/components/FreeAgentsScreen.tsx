@@ -1,12 +1,16 @@
+import { useState } from 'react';
+import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
+import { filterRecruitmentMarket, shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
 import { SeasonStatLine } from './SeasonStatLine';
 import { canSignFreeAgent, createFreeAgentContract, getFreeAgentFitLabel, getFreeAgentInterest } from '../game/freeAgents';
 import { BENCH_OFFER_MINUTES, ROTATION_OFFER_MINUTES, type MarketChoice, type RivalBid } from '../game/rivalMarket';
 import { formatMoney } from '../game/contracts';
-import type { Team } from '../types/basketball';
+import type { Position, Team } from '../types/basketball';
 import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../types/careerSave';
 
 type FreeAgentsScreenProps = {
   market: FreeAgentEntry[];
+  recruitment: RecruitmentControls;
   team: Team;
   wageLimit: number;
   history: SeasonResultArchive[];
@@ -22,9 +26,16 @@ const offerRules = (entry: FreeAgentEntry, wageLimit: number) => ({
 });
 const exactWage = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
-export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent, bids, decisions }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent, bids, decisions, recruitment }: FreeAgentsScreenProps) {
+  const [query, setQuery] = useState('');
+  const [position, setPosition] = useState<Position | 'All'>('All');
+  const [shortlistedOnly, setShortlistedOnly] = useState(false);
+  const [signableOnly, setSignableOnly] = useState(false);
+  const shortlist = shortlistIds(recruitment.history);
   const offseason = Boolean(nextSeason);
-  const availableFreeAgents = [...market]
+  const availableFreeAgents = filterRecruitmentMarket(market, query, position)
+    .filter((entry) => (!shortlistedOnly || shortlist.includes(entry.player.id))
+      && (!signableOnly || (!matchInProgress && canSignFreeAgent(entry.player, team, offseason, offerRules(entry, wageLimit)).approved)))
     .sort((a, b) => getMarketScore(b, team, offseason, wageLimit) - getMarketScore(a, team, offseason, wageLimit));
   const bestOverall = [...market].sort((a, b) => b.player.overall - a.player.overall)[0]?.player;
   const bestProspect = [...market].sort((a, b) => b.player.potential - a.player.potential)[0]?.player;
@@ -40,7 +51,7 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
           <h3>Available players</h3>
           <p className="muted">{nextSeason ? `Deals start in Season ${nextSeason}. Approval uses your projected roster and wages.` : 'Scout unsigned players, compare fit and add depth to your squad.'}</p>
         </div>
-        <span className="chip">{availableFreeAgents.length} available · {approvedCount} approved</span>
+        <span className="chip">{market.length} available · {approvedCount} approved</span>
       </div>
 
       <section className="roster-summary-grid">
@@ -50,6 +61,7 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
         <SummaryCard label="Roster Space" value={openRosterSpots.toString()} helper="Suggested max squad: 14" />
       </section>
 
+      <RecruitmentCompare market={market} team={team} recruitment={recruitment} />
       {decisions.length > 0 && <article className="panel" aria-label="Recent market decisions">
         <h3>Recent market decisions</h3>
         <ul>
@@ -67,6 +79,15 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
           <span className="chip">Sorted by fit</span>
         </div>
 
+        <div className="option-row recruitment-market-search">
+          <label>Search free agents <input type="search" value={query} placeholder="Name, role or former club" onChange={(event) => setQuery(event.target.value)} /></label>
+          <label>Position <select value={position} onChange={(event) => setPosition(event.target.value as Position | 'All')}>
+            {['All', 'PG', 'SG', 'SF', 'PF', 'C'].map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+          <label><input type="checkbox" checked={shortlistedOnly} onChange={(event) => setShortlistedOnly(event.target.checked)} /> Shortlisted only</label>
+          <label><input type="checkbox" checked={signableOnly} onChange={(event) => setSignableOnly(event.target.checked)} /> Approved only</label>
+          <small role="status">{availableFreeAgents.length} shown</small>
+        </div>
         <div className="assistant-notes" style={{ marginBottom: '1rem' }}>
           <div className="assistant-note">
             <strong>Market sorting</strong>
@@ -79,13 +100,15 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
         <div className="box-score-list full-box-score-list">
           {availableFreeAgents.map((entry) => (
             <FreeAgentRow key={entry.player.id} entry={entry} team={team} offseason={offseason} wageLimit={wageLimit}
-              history={history} matchInProgress={matchInProgress} onSignFreeAgent={onSignFreeAgent} bid={bids[entry.player.id]} />
+              history={history} matchInProgress={matchInProgress} onSignFreeAgent={onSignFreeAgent} bid={bids[entry.player.id]}
+              shortlisted={shortlist.includes(entry.player.id)} shortlistFull={shortlist.length >= SHORTLIST_LIMIT}
+              onShortlist={() => recruitment.onShortlist(entry.player.id)} />
           ))}
           {availableFreeAgents.length === 0 && (
             <div className="box-score-row">
               <div>
-                <strong>Market empty</strong>
-                <span>All current free agents have been signed.</span>
+                <strong>{market.length ? 'No players match these filters' : 'Market empty'}</strong>
+                <span>{market.length ? 'Change the search or filters to see more players.' : 'No current free agents.'}</span>
               </div>
             </div>
           )}
@@ -95,8 +118,10 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
   );
 }
 
-function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgress, onSignFreeAgent, bid }:
-  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason' | 'bids' | 'decisions'> & { entry: FreeAgentEntry; offseason: boolean; bid?: RivalBid }) {
+function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgress, onSignFreeAgent, bid, shortlisted, shortlistFull, onShortlist }:
+  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason' | 'bids' | 'decisions' | 'recruitment'> & {
+    entry: FreeAgentEntry; offseason: boolean; bid?: RivalBid; shortlisted: boolean; shortlistFull: boolean; onShortlist: () => void;
+  }) {
   const { player, departure } = entry;
   const rules = offerRules(entry, wageLimit);
   const contract = createFreeAgentContract(player, team, rules.lastWage);
@@ -115,6 +140,10 @@ function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgr
       <div>
         <strong>{player.name}</strong>
         <span>{player.age} · {player.position} · {player.archetype} · {fit}</span>
+        <button type="button" className="option-button" disabled={!shortlisted && shortlistFull} aria-pressed={shortlisted}
+          aria-label={`${shortlisted ? 'Remove from shortlist' : 'Shortlist'} ${player.name}`} onClick={onShortlist}>
+          {shortlisted ? 'Shortlisted' : 'Shortlist'}
+        </button>
         {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
         <span>{approval.reason} · Projected wages: {exactWage(approval.projectedWages)} · Signing limit: {exactWage(approval.wageLimit)}</span>
         {bid && <p><strong>Rival offer: {bid.club.name}</strong> {formatMoney(bid.annualWage)}/year · {bid.minutes} planned min</p>}

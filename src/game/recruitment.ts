@@ -1,0 +1,78 @@
+import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
+import type { Position } from '../types/basketball';
+import { playerSkills, type Skill } from './playerSkills';
+import { departmentMembers, type StaffDepartment } from './staffDepartment';
+
+export const SHORTLIST_LIMIT = 8;
+export const scoutFocus = {
+  Spacing: ['corner', 'above', 'freeThrow'],
+  Creation: ['handle', 'pass', 'finish'],
+  Defence: ['perimeter', 'protect', 'defensiveBoard'],
+} as const satisfies Record<string, readonly Skill[]>;
+export type ScoutFocus = keyof typeof scoutFocus;
+export type ShortlistEntry = { id: string; name: string };
+export type ScoutReport = {
+  playerId: string; focus: ScoutFocus; author: string; season: number; gamesPlayed: number;
+  bands: { skill: Skill; low: number; high: number }[];
+};
+
+export function recruitmentScouts(department?: StaffDepartment) {
+  return departmentMembers(department).filter(({ role }) => ['Head Scout', 'International Scout', 'Recruitment Scout'].includes(role));
+}
+
+export function savedShortlist(history: CareerHistory): ShortlistEntry[] {
+  const rows = Array.isArray(history.recruitmentShortlist) ? history.recruitmentShortlist : [];
+  const valid = rows.filter((entry) => typeof entry?.id === 'string' && typeof entry.name === 'string');
+  return [...new Map(valid.map((entry) => [entry.id, entry])).values()].slice(0, SHORTLIST_LIMIT);
+}
+
+export function shortlistIds(history: CareerHistory) {
+  return savedShortlist(history).map(({ id }) => id);
+}
+
+export function toggleRecruitmentShortlist(history: CareerHistory, market: FreeAgentEntry[], id: string): CareerHistory {
+  const current = savedShortlist(history);
+  if (current.some((entry) => entry.id === id)) return { ...history, recruitmentShortlist: current.filter((entry) => entry.id !== id) };
+  const player = market.find((entry) => entry.player.id === id)?.player;
+  if (current.length >= SHORTLIST_LIMIT || !player) return history;
+  return { ...history, recruitmentShortlist: [...current, { id, name: player.name }] };
+}
+
+export function filterRecruitmentMarket(market: FreeAgentEntry[], query: string, position: Position | 'All') {
+  const term = query.trim().toLocaleLowerCase('en-GB');
+  return market.filter(({ player, departure }) =>
+    (position === 'All' || position === player.position)
+    && [player.name, player.archetype, player.position, departure?.club ?? ''].join(' ').toLocaleLowerCase('en-GB').includes(term));
+}
+
+export function getScoutReport(history: CareerHistory, playerId: string, focus: ScoutFocus) {
+  const reports = Array.isArray(history.recruitmentReports) ? history.recruitmentReports : [];
+  return reports.find((report) => report?.playerId === playerId && report.focus === focus && Array.isArray(report.bands));
+}
+
+function bias(key: string, width: number) {
+  let hash = 0;
+  for (const char of key) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return (hash % (width * 2 + 1)) - width;
+}
+
+export function requestRecruitmentReport(history: CareerHistory, args: {
+  market: FreeAgentEntry[]; playerId: string; scoutId: string; focus: ScoutFocus; department?: StaffDepartment; season: number; gamesPlayed: number;
+}): CareerHistory {
+  const player = args.market.find(({ player }) => player.id === args.playerId)?.player;
+  const scout = recruitmentScouts(args.department).find(({ id }) => id === args.scoutId);
+  if (!player || !scout || !shortlistIds(history).includes(player.id) || !Object.hasOwn(scoutFocus, args.focus)) return history;
+  const radius = Math.max(3, Math.round((100 - scout.scouting) / 3));
+  const drift = Math.max(1, Math.round((95 - scout.evaluation) / 10));
+  const bounds = (n: number) => Math.min(99, Math.max(25, n));
+  const skills = playerSkills(player);
+  const bands = scoutFocus[args.focus].map((skill) => {
+    const midpoint = skills[skill] + bias(`${player.id}:${scout.id}:${skill}`, drift);
+    return { skill, low: bounds(midpoint - radius), high: bounds(midpoint + radius) };
+  });
+  const report: ScoutReport = { playerId: player.id, focus: args.focus, author: scout.name,
+    season: args.season, gamesPlayed: args.gamesPlayed, bands };
+  const prior = Array.isArray(history.recruitmentReports) ? history.recruitmentReports : [];
+  return { ...history, recruitmentReports: [report, ...prior.filter((item) =>
+    item?.playerId !== player.id || item.focus !== args.focus)].slice(0, 24) };
+}

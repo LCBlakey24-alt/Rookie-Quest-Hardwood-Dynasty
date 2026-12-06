@@ -1,3 +1,4 @@
+import type { ScoutReport, ShortlistEntry } from '../game/recruitment';
 import type { FanConsultation, FanMove } from '../game/fanFeed';
 import type { MediaCase } from '../game/gmMedia';
 import type { GMCommunications } from '../game/gmCommunications';
@@ -81,6 +82,8 @@ export type CareerHistory = {
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;
   fanMoves?: FanMove[];
+  recruitmentShortlist?: ShortlistEntry[];
+  recruitmentReports?: ScoutReport[];
   medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };

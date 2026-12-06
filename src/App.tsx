@@ -1,3 +1,4 @@
+import { requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
 import { MedicalRoom } from './components/MedicalRoom';
 import { medicalAction } from './game/medicalRoom';
 import { FanConsultationPanel } from './components/GMFanFeed';
@@ -1075,6 +1076,12 @@ export function App() {
           bids={activeBids} decisions={careerHistory.marketDecisions ?? []}
           wageLimit={replacementWageLimit(careerHistory, selectedTeam)} history={careerHistory.resultArchive} matchInProgress={Boolean(pendingMatch)}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
+          recruitment={{ history: careerHistory, department: routine.department,
+            onShortlist: (id) => setCareerHistory((history) => toggleRecruitmentShortlist(history, market, id)),
+            onReport: (playerId, scoutId, focus) => setCareerHistory((history) => requestRecruitmentReport(history, {
+              playerId, scoutId, focus, market, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
+            })),
+          }}
         />}
         {activeView === 'Board & Finance' && <>
           <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
