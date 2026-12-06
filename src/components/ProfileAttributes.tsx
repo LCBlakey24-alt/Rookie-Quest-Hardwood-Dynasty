@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CourtDiagram, courtPositions } from './CourtDiagram';
 import { courtBands, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
 import { derivePlayerRatingBreakdown } from '../game/playerRatingBreakdown';
 import { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys, type RatingLens } from '../game/profileRatings';
@@ -79,13 +80,6 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
   );
 }
 
-const positions: Record<keyof SpotRatings, [number, number]> = {
-  rimLeft: [251, 93], rimCentre: [320, 57], rimRight: [389, 93],
-  paintLeftBlock: [220, 112], paintLeftLane: [265, 148], paintCentre: [320, 176], paintRightLane: [375, 148], paintRightBlock: [420, 112],
-  midLeftBaseline: [116, 64], midLeftElbow: [226, 225], midCentre: [320, 301], midRightElbow: [414, 225], midRightBaseline: [524, 64],
-  threeLeftCorner: [65, 59], threeLeftWing: [114, 269], threeTop: [320, 351], threeRightWing: [526, 269], threeRightCorner: [575, 59],
-};
-
 function CourtMap({ ratings, bandIndex, setBandIndex }: { ratings: SpotRatings; bandIndex: number; setBandIndex: (index: number) => void }) {
   const band = courtBands[bandIndex];
   return (
@@ -101,19 +95,15 @@ function CourtMap({ ratings, bandIndex, setBandIndex }: { ratings: SpotRatings; 
         </div>
       </div>
       <div className="gm-court-layout">
-        <svg className="gm-court-diagram" viewBox="0 0 640 410" aria-hidden="true">
-          <rect x="26" y="30" width="588" height="356" rx="3" className="gm-court-floor" />
-          <rect x="218" y="30" width="204" height="196" className="gm-court-paint" />
-          <path d="M85 30 V114 A235 235 0 0 0 555 114 V30 M258 226a62 62 0 0 0 124 0 M286 386a34 34 0 0 1 68 0 M296 59h48" className="gm-court-lines" />
-          <circle cx="320" cy="76" r="11" className="gm-court-lines" />
+        <CourtDiagram>
           {band.spots.map(({ id }) => {
-            const [x, y] = positions[id];
+            const [x, y] = courtPositions[id];
             return <g key={id} className="gm-court-marker">
               <circle cx={x} cy={y} r="22" />
               <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="central">{ratings[id]}</text>
             </g>;
           })}
-        </svg>
+        </CourtDiagram>
         <div className="gm-court-readout">
           <h4>{band.label}</h4>
           <dl className="gm-core-list">

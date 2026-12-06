@@ -34,7 +34,9 @@ export function aggregateSeasonPlayers(results: SimulatedGameResult[], teamId: s
       row.rebounds += player.rebounds;
       if (player.shooting) {
         row.trackedGames++;
-        row.shooting = mergeShotLines(row.shooting, player.shooting);
+        const zoneEvidence = { ...player.shooting };
+        delete zoneEvidence.spots; // Keep historical season archives compact; exact spots belong to game logs.
+        row.shooting = mergeShotLines(row.shooting, zoneEvidence);
       }
       rows.set(player.playerId, row);
     }

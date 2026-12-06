@@ -46,6 +46,12 @@ export function PlayerImpactCard({ results, teamId, playerId, openTactics }: {
               {data.minutes >= 30 ? <p>{signed(data.net * 30 / data.minutes, 1)} per 30 minutes</p> : <p>Per-30 shown after 30 tracked minutes</p>}
             </div>
           </div>
+          {range === 'Season to date' && <p>
+            <strong>{signed(data.net / data.tracked, 1)} per tracked game</strong>
+            {' · '}{data.positive} of {data.tracked} above zero
+            {' · '}{((data.points + data.assisted) / data.tracked).toFixed(1)} points scored or assisted per game
+            {' · '}{((data.turnovers + data.misses) / data.tracked).toFixed(1)} reply points per game.
+          </p>}
           <p className="gm-impact-read"><strong>GM read:</strong> {tacticalRead}</p>
           <button type="button" className="gm-profile-button" onClick={openTactics}>Review tactics &amp; rotation</button>
         </>

@@ -18,6 +18,7 @@ const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfile
 
 const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
+const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
 const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
@@ -51,7 +52,7 @@ const { createEmptyCareerHistory } = await server.ssrLoadModule('/src/types/care
 
 const { aggregateSeasonPlayers } = await server.ssrLoadModule('/src/game/seasonPlayerStats.ts');
 const { profileGameLog, profileSeasonLine } = await server.ssrLoadModule("/src/game/playerProfile.ts");
-const { newShotLine, playerSkills, neutralShootingRatings } = await server.ssrLoadModule('/src/game/playerSkills.ts');
+const { newShotLine, playerSkills, neutralShootingRatings, mergeShotLines, recordShotSpot } = await server.ssrLoadModule('/src/game/playerSkills.ts');
 
 const { projectOffseasonRoster, signOffseasonFreeAgent } = await server.ssrLoadModule('/src/game/contractOffseason.ts');
 const { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason, staffAptitude } = await server.ssrLoadModule('/src/game/careerPipeline.ts');
@@ -1623,4 +1624,89 @@ test('live impact survives next-minute carry and reload without changing the sim
   const { playerImpact: impact, ...untracked } = direct.completed;
   assert.deepEqual(untracked, run(false, false).completed);
   assert.ok(impact.home.length && impact.away.length);
+});
+
+test('exact spots reconcile with broad corners while historical or synthetic shots remain uncovered', () => {
+  const leftHalf = newShotLine(true);
+  const rightHalf = newShotLine(true);
+  const old = newShotLine();
+  for (let i = 0; i < 5; i++) recordShotSpot(leftHalf, 'threeLeftCorner', i < 2);
+  for (let i = 0; i < 6; i++) recordShotSpot(rightHalf, 'threeRightCorner', i < 3);
+  leftHalf.zones.corner = [2, 5]; rightHalf.zones.corner = [3, 6];
+  old.zones.corner = [1, 2];
+  const both = mergeShotLines(leftHalf, rightHalf);
+  assert.deepEqual(both.zones.corner, [5, 11]);
+  assert.deepEqual(both.spots, { threeLeftCorner: [2, 5], threeRightCorner: [3, 6] });
+  const mixed = shotChartData(mergeShotLines(old, both));
+  assert.equal(mixed.covered, 11);
+  assert.equal(mixed.broadAttempts, 13);
+  assert.equal(shotChartData(old), undefined);
+  assert.equal(shotChartData(newShotLine(true)).covered, 0);
+});
+
+test('exact shots track every real attempt including blocks without changing results or RNG', () => {
+  let sawBlock = false;
+  const bySpot = new Map(courtBands.flatMap((band) => [...band.spots]).map(({ id, zone }) => [id, zone]));
+  for (let seed = 1; seed <= 30; seed++) {
+    const match = startMatch(bristol, london, { tipOffOnly: true });
+    const run = (tracked) => {
+      let calls = 0;
+      const events = [];
+      const stream = createSeededRng(seed);
+      const result = playPossessionPeriod(match.home, match.away, () => { calls++; return stream(); }, false, 5, true,
+        { possessionsPerSide: 40, observe: (text) => events.push(text) }, undefined, tracked);
+      return { result, calls, events };
+    };
+    const tracked = run(true);
+    const old = run(false);
+    sawBlock ||= tracked.events.some((event) => event.includes(' blocks '));
+    for (const row of [...tracked.result.homeBoxScore, ...tracked.result.awayBoxScore]) {
+      for (const [zone, [makes, tries]] of Object.entries(row.shooting.zones)) {
+        const spots = Object.entries(row.shooting.spots).filter(([id]) => bySpot.get(id) === zone).map(([, counts]) => counts);
+        assert.equal(spots.reduce((sum, value) => sum + value[0], 0), makes);
+        assert.equal(spots.reduce((sum, value) => sum + value[1], 0), tries);
+      }
+      delete row.shooting.spots;
+    }
+    assert.deepEqual(tracked, old);
+  }
+  assert.ok(sawBlock);
+});
+
+test('featured plays measurably change shot distribution while no play stays unchanged', () => {
+  function rates(setPlay) {
+    let fga = 0, corner = 0, close = 0;
+    for (let seed = 1; seed <= 35; seed++) {
+      const match = simulateGame(bristol, london, { rng: createSeededRng(seed), enablePlaybook: true,
+        homeTactics: { pace: 'Balanced', offensiveFocus: 'Balanced', defensiveStyle: 'Man-to-Man',
+          reboundingFocus: 'Balanced', usageFocus: 'Balanced', ...(setPlay ? { setPlay } : {}) } });
+      for (const row of match.homeBoxScore) {
+        fga += Object.values(row.shooting.zones).reduce((sum, [, attempts]) => sum + attempts, 0);
+        corner += row.shooting.zones.corner[1];
+        close += row.shooting.zones.rim[1] + row.shooting.zones.paint[1];
+      }
+    }
+    return { corner: corner / fga, close: close / fga };
+  }
+  const neutral = rates();
+  assert.ok(rates('Corner Kickout').corner > neutral.corner + .10);
+  assert.ok(rates('High Pick-and-Roll').close > neutral.close + .10);
+});
+
+test('a live set play applies from the next tick and exact spots persist in its completed box', () => {
+  const match = startMatch(bristol, london, { tipOffOnly: true, enablePlaybook: true, collectSpots: true });
+  const rng = createSeededRng(609);
+  let live = tickLiveCoaching(match, startLiveCoaching(match, 'home'), rng);
+  const firstMinute = JSON.stringify(live.lastMinute);
+  live = { ...live, tactics: { ...live.tactics, setPlay: 'Corner Kickout' } };
+  assert.equal(JSON.stringify(live.lastMinute), firstMinute);
+  live = tickLiveCoaching(match, live, rng);
+  assert.ok(live.lastMinute.events.some(({ line }) => line.includes('Set play switched to Corner Kickout')));
+  while (!liveTime(live).finished) live = tickLiveCoaching(match, live, rng);
+  const finished = finishLiveCoaching(match, live);
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, results: [finished], selectedTeamId: bristol.id, tactics: {} }));
+  for (const side of ['home', 'away']) for (const row of save.results[0][side + 'BoxScore']) {
+    const chart = shotChartData(row.shooting);
+    assert.equal(chart.covered, chart.broadAttempts);
+  }
 });

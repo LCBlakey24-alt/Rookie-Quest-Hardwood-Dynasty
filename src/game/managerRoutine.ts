@@ -1,3 +1,4 @@
+import type { CoachPlayProfile } from './playbook';
 import { normaliseReportLead } from './postgameStaff';
 import { dutyLead, normaliseDepartment, type StaffDepartment } from './staffDepartment';
 import { playerSkills } from './playerSkills';
@@ -16,7 +17,7 @@ export type PracticeEffect = {
   morale: number;
   fatigue: number;
 };
-export type PreparationEdge = { attack: number; defence: number };
+export type PreparationEdge = { attack: number; defence: number; playCoach?: CoachPlayProfile };
 export type ManagerRoutine = {
   day: number;
   training: DecisionOwner;

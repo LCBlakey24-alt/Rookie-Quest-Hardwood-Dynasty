@@ -6,12 +6,16 @@ export type DefensiveStyle = 'Man-to-Man' | 'Zone' | 'Press';
 export type ReboundingFocus = 'Get Back' | 'Balanced' | 'Crash Boards';
 export type UsageFocus = 'Balanced' | 'Star Player' | 'Guards' | 'Bigs';
 
+export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet'] as const;
+export type SetPlay = typeof setPlays[number];
+
 export type TacticalSettings = {
   pace: Pace;
   offensiveFocus: OffensiveFocus;
   defensiveStyle: DefensiveStyle;
   reboundingFocus: ReboundingFocus;
   usageFocus: UsageFocus;
+  setPlay?: SetPlay;
   playerRoles?: Record<string, OffensiveRole>;
 };
 

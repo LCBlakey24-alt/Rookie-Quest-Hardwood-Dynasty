@@ -9,6 +9,7 @@ import type { SeasonResultArchive } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
 import { ProfileAttributes } from './ProfileAttributes';
 import { PlayerImpactCard } from './PlayerImpactCard';
+import { GameShotChart } from './GameShotChart';
 import '../styles/player-profile.css';
 
 export type ProfileData = {
@@ -28,6 +29,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
 }) {
   const [section, setSection] = useState<typeof sections[number]>('Overview');
   const [competition, setCompetition] = useState<Competition>('league');
+  const [expandedAppearance, setExpandedAppearance] = useState<string | null>(null);
   const [statSeason, setStatSeason] = useState(data.season);
   const heading = useRef<HTMLHeadingElement>(null);
   const sectionButtons = useRef<Partial<Record<typeof sections[number], HTMLButtonElement | null>>>({});
@@ -100,9 +102,11 @@ export function PlayerProfileScreen({ data, team, player, back }: {
                   <strong>Threes:</strong> {latest.line.shooting.zones.corner[0]}/{latest.line.shooting.zones.corner[1]} corner · {latest.line.shooting.zones.above[0]}/{latest.line.shooting.zones.above[1]} above the break
                 </p>}
                 <button type="button" className="gm-profile-button" onClick={() => {
-                  setCompetition(latestPlayoff ? 'playoffs' : 'league');
+                  const group = latestPlayoff ? 'playoffs' : 'league';
+                  setCompetition(group);
+                  setExpandedAppearance(`${group}:${latest.key}`);
                   jumpTo('Game Log');
-                }}>Open game log <ChevronRight size={17} aria-hidden="true" /></button>
+                }}>View last game <ChevronRight size={17} aria-hidden="true" /></button>
               </> : <p>No recorded appearances this season. Play a match to see minutes, points, rebounds and assists here.</p>}
             </article>
           </div>
@@ -159,12 +163,20 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         <p>Current season only, newest first. Open an appearance to see the shot breakdown.</p>
         {!appearances.length && <p>No box-score appearances recorded for this competition yet.</p>}
         {appearances.map(({ key, opponent, venue, won, clubScore, opponentScore, line }) => (
-          <details key={`${competition}:${key}`} className="gm-profile-game">
+          <details key={`${competition}:${key}`} className="gm-profile-game" open={expandedAppearance === `${competition}:${key}`}
+            onToggle={(event) => {
+              const id = `${competition}:${key}`;
+              const opened = event.currentTarget.open;
+              setExpandedAppearance((current) => opened ? id : current === id ? null : current);
+            }}>
             <summary>
               <strong>{venue} vs {opponent} · {won ? 'Win' : 'Loss'} {clubScore}–{opponentScore}</strong>
               <span>{line.minutes} min · {line.points} pts · {line.rebounds} reb · {line.assists} ast</span>
             </summary>
-            <Shooting title="Game shooting" shooting={line.shooting} />
+            {expandedAppearance === `${competition}:${key}` && <>
+              <GameShotChart shooting={line.shooting} />
+              <Shooting title="Game shooting" shooting={line.shooting} />
+            </>}
           </details>
         ))}
       </article>}

@@ -122,9 +122,9 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const entering = appliedPlan.five.filter((id) => !oldFive.includes(id));
   if (appliedPlan.manual && entering.length) events.push({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` });
   if (Boolean(prior?.manual) !== appliedPlan.manual) events.push({ line: `${mark} · Coaching change: ${appliedPlan.manual ? 'manual lineup' : 'automatic rotation'} takes over.` });
-  const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage' } as const;
+  const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play' } as const;
   for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
-    if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key]}.` });
+    if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key] ?? 'No set play'}.` });
   }
   // One match-clock minute pulsed at a time. No future possession is rolled before this call.
   const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
@@ -133,7 +133,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     possessionsPerSide, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
-  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined);
+  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots);
   periods[index] = addBox(match, periods[index], part);
   if (!liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,

@@ -1,3 +1,4 @@
+import type { CourtSpotId } from './courtSkills';
 import type { Player } from '../types/basketball';
 
 export const skillLabels = {
@@ -16,11 +17,18 @@ export const zoneLabels: Record<ShotZone, string> = {
   rim: 'Rim', paint: 'Non-rim paint', mid: 'Mid-range', corner: 'Corner three', above: 'Above-the-break three',
 };
 type ShotQuality = { expectedMakes: number; coveredAttempts: number };
-export type ShotLine = { quality?: Partial<Record<ShotZone, ShotQuality>>; zones: Record<ShotZone, [number, number]>; ft: [number, number]; used: number; turnovers: number; oreb: number };
+export type ShotSpots = Partial<Record<CourtSpotId, [number, number]>>;
+export type ShotLine = { spots?: ShotSpots; quality?: Partial<Record<ShotZone, ShotQuality>>; zones: Record<ShotZone, [number, number]>; ft: [number, number]; used: number; turnovers: number; oreb: number };
 
-export function newShotLine(): ShotLine {
-  return { zones: { rim: [0, 0], paint: [0, 0], mid: [0, 0], corner: [0, 0], above: [0, 0] }, ft: [0, 0], used: 0, turnovers: 0, oreb: 0 };
+export function newShotLine(trackSpots = false): ShotLine {
+  return { ...(trackSpots ? { spots: {} } : {}), zones: { rim: [0, 0], paint: [0, 0], mid: [0, 0], corner: [0, 0], above: [0, 0] }, ft: [0, 0], used: 0, turnovers: 0, oreb: 0 };
 }
+export function recordShotSpot(line: ShotLine, spot: CourtSpotId, made: boolean) {
+  if (!line.spots) return;
+  const previous = line.spots[spot] ?? [0, 0];
+  line.spots[spot] = [previous[0] + Number(made), previous[1] + 1];
+}
+
 export function recordShotQuality(line: ShotLine, zone: ShotZone, chance: number) {
   const quality = line.quality ??= {};
   const previous = quality[zone];
@@ -39,7 +47,15 @@ export function readShotQuality(line: ShotLine, zone: ShotZone): ShotQuality | u
 
 export function mergeShotLines(a: ShotLine | undefined, b: ShotLine | undefined) {
   if (!a || !b) return a ?? b;
-  const merged = newShotLine();
+  const merged = newShotLine(Boolean(a.spots || b.spots));
+  if (merged.spots) {
+    for (const source of [a.spots, b.spots]) {
+      for (const [key, value] of Object.entries(source ?? {}) as [CourtSpotId, [number, number]][]) {
+        const old = merged.spots[key] ?? [0, 0];
+        merged.spots[key] = [old[0] + value[0], old[1] + value[1]];
+      }
+    }
+  }
   for (const z of shotZones) {
     merged.zones[z] = [a.zones[z][0] + b.zones[z][0], a.zones[z][1] + b.zones[z][1]];
     const x = readShotQuality(a, z);

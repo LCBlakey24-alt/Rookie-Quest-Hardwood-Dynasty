@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { eligibleLivePlayers, livePeriodLabel, liveTime, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak } from '../game/simulateGame';
-import { tacticOptions, type TacticalSettings } from '../game/tactics';
+import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
+import { playbookCall, playNotes } from '../game/playbook';
 
 export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
@@ -15,6 +16,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const [periodView, setPeriodView] = useState(-1);
   const time = liveTime(live);
   const warning = !time.remaining;
+  const play = playbookCall(live.tactics.setPlay);
+  const coach = match[live.sides].preparation?.playCoach;
   const five = selectLiveFive(match, live, live.sides);
   const candidates = eligibleLivePlayers(match, live);
   const shown = periodView < 0 ? time.index : periodView;
@@ -96,6 +99,16 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
           {tacticOptions.offensiveFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Defence <select aria-label="Defence" value={live.tactics.defensiveStyle} onChange={(e) => onTactics({ ...live.tactics, defensiveStyle: e.target.value as TacticalSettings['defensiveStyle'] })}>
           {tacticOptions.defensiveStyle.map((x) => <option key={x}>{x}</option>)}</select></label>
+        {match.playbookEnabled && <label>Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
+          const setPlay = playbookCall(event.target.value);
+          const next = { ...live.tactics };
+          if (setPlay) next.setPlay = setPlay;
+          else delete next.setPlay;
+          onTactics(next);
+        }}>
+          <option value="">No set play</option>
+          {setPlays.map((name) => <option key={name}>{name}</option>)}
+        </select><span className="muted">{play ? playNotes[play].fit : coach ? `${coach.name} favours ${coach.preferredPlay}.` : 'Use your standard offence.'}</span></label>}
         <label>Rebounding <select aria-label="Rebounding" value={live.tactics.reboundingFocus} onChange={(e) => onTactics({ ...live.tactics, reboundingFocus: e.target.value as TacticalSettings['reboundingFocus'] })}>
           {tacticOptions.reboundingFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
       </fieldset>

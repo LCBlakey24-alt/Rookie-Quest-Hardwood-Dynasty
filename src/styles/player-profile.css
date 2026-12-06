@@ -235,3 +235,10 @@
   .gm-impact-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .gm-impact-read strong { color: var(--gm-text); }
+
+.gm-game-shot-chart { padding: .65rem 0 .2rem; display: grid; gap: .5rem; }
+.gm-game-shot-chart p { font-size: .89em; }
+.gm-shot-made, .gm-shot-missed { fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.gm-shot-made { stroke: var(--gm-teal); }
+.gm-shot-missed { stroke: #ff8791; }
+.gm-shot-cluster text { fill: var(--gm-text); font-size: 12px; }

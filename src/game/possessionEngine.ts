@@ -1,6 +1,8 @@
+import { playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
+import type { SetPlay } from './tactics';
 import { impactCollector, type ImpactLoss, type TripEvidence } from './playerImpact';
 import { chooseCourtSpot, detailedShotContest, detailedSkills, dribbleDecision, handSkills, passType, spotRatings } from './courtSkills';
-import { newShotLine, playerSkills, recordShotQuality, resolvedRole, shotZones, type PlayerSkills, type ShotLine, type ShotZone } from './playerSkills';
+import { newShotLine, playerSkills, recordShotQuality, recordShotSpot, resolvedRole, shotZones, type PlayerSkills, type ShotLine, type ShotZone } from './playerSkills';
 import type { PreparationEdge } from './managerRoutine';
 import type { PlayerBoxScore, MatchPeriod } from './simulateGame';
 import type { TacticalSettings } from './tactics';
@@ -15,14 +17,14 @@ type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function buildSide(side: Side, version: PossessionEngineVersion) {
+function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boolean) {
   const plans = new Map(side.rotation.map((r) => [r.playerId, r]));
   const players = side.team.roster.flatMap((p) => {
     const plan = plans.get(p.id);
     if (!plan || plan.minutes <= 0) return [];
     const line: PlayerBoxScore & { shooting: ShotLine } = {
       playerId: p.id, playerName: p.name, teamId: side.team.id, teamName: side.team.name,
-      minutes: plan.minutes, isStarter: plan.isStarter, points: 0, assists: 0, rebounds: 0, shooting: newShotLine(),
+      minutes: plan.minutes, isStarter: plan.isStarter, points: 0, assists: 0, rebounds: 0, shooting: newShotLine(version === 5 && trackSpots),
     };
     const injury = p.injury?.severity === 'Major' ? 9 : p.injury ? 4 : 0;
     const skills = playerSkills(p);
@@ -47,14 +49,14 @@ function weighted<T>(items: readonly T[], weight: (item: T) => number, rng: Rng)
   return items[items.length - 1];
 }
 
-function selectZone(shooter: Active, court: Court, rng: Rng): ShotZone {
+function selectZone(shooter: Active, court: Court, rng: Rng, play?: SetPlay): ShotZone {
   const base = { rim: 34, paint: 14, mid: 12, corner: 12, above: 28 };
   if (shooter.role === 'Corner Spacer') { base.corner += 38; base.rim -= 13; }
   if (shooter.role === 'Lead Creator') { base.above += 12; base.corner -= 7; }
   if (shooter.role === 'Roll Big') { base.rim += 32; base.corner -= 8; base.above -= 16; }
   if (court.tactics.offensiveFocus === 'Three-Point Heavy') { base.corner += 8; base.above += 11; }
   if (court.tactics.offensiveFocus === 'Inside' || court.tactics.offensiveFocus === 'Transition') base.rim += 10;
-  return weighted(shotZones, (zone) => base[zone], rng);
+  return weighted(shotZones, (zone) => base[zone] * playZoneWeight(play, zone), rng);
 }
 
 export type PossessionEngineVersion = 3 | 4 | 5;
@@ -75,7 +77,8 @@ export function freeThrowChance(skill: PlayerSkills, version: PossessionEngineVe
 }
 
 function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver, evidence?: TripEvidence) {
-  const handler = weighted(off.players, (p) => p.line.minutes * (p.role === 'Lead Creator' ? 3.6 : p.role === 'Roll Big' ? 0.55 : 1), rng);
+  const play = version === 5 ? playbookCall(off.tactics.setPlay) : undefined;
+  const handler = weighted(off.players, (p) => p.line.minutes * playHandlerWeight(play, p.role) * (p.role === 'Lead Creator' ? 3.6 : p.role === 'Roll Big' ? 0.55 : 1), rng);
   const perimeter = weighted(def.players, (p) => p.line.minutes * (['PG','SG','SF'].includes(p.position) ? 1.6 : .6), rng);
   const pressure = def.tactics.defensiveStyle === 'Press' ? .050 : def.tactics.defensiveStyle === 'Zone' ? -.015 : 0;
   const dribble = handler.detailed
@@ -103,12 +106,12 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     return false;
   }
 
-  const shooter = weighted(off.players, (p) => p.line.minutes *
+  const shooter = weighted(off.players, (p) => p.line.minutes * playShooterWeight(play, p.role, p.position) *
     (transition && p.detailed ? clamp(1 + (p.detailed.traits.speedOffBall + p.detailed.traits.acceleration - 144) * .006, .55, 1.45) : 1) *
     (p === off.star ? 1.36 : 1) * (p === handler ? 1.25 : 1) *
     (off.tactics.usageFocus === 'Guards' && ['PG','SG'].includes(p.position) ? 1.25 : 1) *
     (off.tactics.usageFocus === 'Bigs' && ['PF','C'].includes(p.position) ? 1.25 : 1), rng);
-  const zone = selectZone(shooter, off, rng);
+  const zone = selectZone(shooter, off, rng, play);
   const close = zone === 'rim' || zone === 'paint';
   const defender = close ? weighted(def.players, (p) => p.line.minutes * (['PF','C'].includes(p.position) ? 3 : 1), rng) : perimeter;
   if (rng() < (close ? .10 : .036)) {
@@ -129,20 +132,22 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   const shotDefence = defender.detailed?.traits;
   const contest = spot && shotDefence ? detailedShotContest(spot, shotDefence, defender.skills)
     : close ? defender.skills.protect : defender.skills.perimeter;
-  const pass = handlerTraits ? .45 * handler.skills.pass + .55 * handlerTraits[passType(zone, transition)]
+  const pass = handlerTraits ? .45 * handler.skills.pass + .55 * handlerTraits[passType(zone, transition || play === 'Early Outlet')]
     : handler.skills.pass;
   const verticalEdge = zone === 'rim' && shooter.detailed
     ? (shooter.detailed.traits.vertical - 72) * .00065 : 0;
   const expected = { rim: .61, paint: .45, mid: .43, corner: .40, above: .364 };
   const assistedQuality = shooter !== handler ? (pass - 72) * .0018 : 0;
   const prep = ((off.prep?.attack ?? 0) - (def.prep?.defence ?? 0)) * .008;
+  const playEdge = playExecutionEdge(play, off.prep?.playCoach, handler.role, shooter.role, shooter.position, zone, shooter !== handler);
   const chance = clamp(expected[zone] + (rating - 72) * .0044 - (contest - 72) * .0025
-    + shooter.sharpness + verticalEdge + assistedQuality + prep + homeEdge + (def.tactics.defensiveStyle === 'Zone' ? (close ? -.018 : .012) : 0), .14, .84);
+    + shooter.sharpness + verticalEdge + assistedQuality + prep + homeEdge + playEdge + (def.tactics.defensiveStyle === 'Zone' ? (close ? -.018 : .012) : 0), .14, .84);
   const shots = shooter.line.shooting.zones[zone];
   shots[1]++;
   // Observe the same probability used by the roll; don't add or move any RNG calls.
   if (collectShotQuality && version !== 3) recordShotQuality(shooter.line.shooting, zone, chance);
   const shotRoll = rng();
+  if (spot) recordShotSpot(shooter.line.shooting, spot.id, shotRoll < chance);
   if (shotRoll >= chance) {
     if (evidence) evidence.loss = { playerId: shooter.line.playerId, kind: 'miss' };
     const blocked = spot && close && shotDefence
@@ -182,9 +187,9 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions): MatchPeriod {
-  const h = buildSide(home, version);
-  const a = buildSide(away, version);
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false): MatchPeriod {
+  const h = buildSide(home, version, trackSpots);
+  const a = buildSide(away, version, trackSpots);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));

@@ -1,4 +1,5 @@
-import { tacticOptions, type TacticalSettings } from '../game/tactics';
+import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
+import { findPlayPair, playbookCall, playNotes, type CoachPlayProfile } from '../game/playbook';
 import {
   getRotationEntry,
   getRotationWarnings,
@@ -14,6 +15,7 @@ import type { Player, RotationPlan, Team } from '../types/basketball';
 
 type TacticsScreenProps = {
   team: Team;
+  playCoach?: CoachPlayProfile;
   tactics: TacticalSettings;
   rotationPlan: RotationPlan;
   onRotationChange: (nextRotation: RotationPlan) => void;
@@ -48,7 +50,7 @@ const tacticalGroups = [
   },
 ] as const;
 
-export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, onTacticsChange }: TacticsScreenProps) {
+export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, onTacticsChange, playCoach }: TacticsScreenProps) {
   const rotation = normaliseRotation(team, rotationPlan);
   const starters = getSortedRotationPlayers(team, rotation).filter((player) => getRotationEntry(rotation, player.id)?.isStarter);
   const rotationPlayers = getSortedRotationPlayers(team, rotation).filter((player) => !getRotationEntry(rotation, player.id)?.isStarter);
@@ -56,6 +58,8 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
   const interiorAnchor = starters.find((player) => player.position === 'C') ?? starters.at(-1);
   const warnings = getRotationWarnings(team, rotation);
   const totalMinutes = getTotalRotationMinutes(rotation);
+  const play = playbookCall(tactics.setPlay);
+  const pair = play && findPlayPair(play, team.roster, tactics, rotation);
 
   function handleStarterToggle(playerId: string, shouldStart: boolean) {
     onRotationChange(updateRotationStarter(team, rotation, playerId, shouldStart));
@@ -75,6 +79,31 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         </div>
         <span className="chip">{team.playStyle}</span>
       </div>
+
+      <article className="panel tactics-panel" aria-label="Set-play plan">
+        <div className="panel-header">
+          <div>
+            <p className="eyebrow">Offensive Playbook</p>
+            <h3>Featured set play</h3>
+          </div>
+        </div>
+        <label>Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
+          const setPlay = playbookCall(event.target.value);
+          const next = { ...tactics };
+          if (setPlay) next.setPlay = setPlay;
+          else delete next.setPlay;
+          onTacticsChange(next);
+        }}>
+          <option value="">No set play</option>
+          {setPlays.map((name) => <option key={name}>{name}</option>)}
+        </select></label>
+        <p className="muted">{play ? `${playNotes[play].description} Best fit: ${playNotes[play].fit}.`
+          : 'No set play leaves your normal offensive instructions in control.'}</p>
+        {playCoach && <p className="muted"><strong>{playCoach.name}</strong> · {playCoach.style} · favours {playCoach.preferredPlay}.</p>}
+        {play && <p className="muted">{pair ? `Planned rotation fit: ${pair.handler.name} → ${pair.receiver.name}. They must share the floor to link up in Coach Live.`
+          : 'No healthy handler-and-receiver fit in the planned rotation. The set still influences shot choices, but there is no matching combination shown.'}
+          {playCoach?.preferredPlay === play && pair ? ' Coach and player styles match for the intended shot.' : ''}</p>}
+      </article>
 
       <section className="tactics-grid">
         <article className="panel tactics-panel court-panel">

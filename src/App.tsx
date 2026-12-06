@@ -1,3 +1,4 @@
+import { coachPlayProfile } from './game/playbook';
 import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
@@ -500,7 +501,8 @@ export function App() {
     const homeIsUser = fixture.homeTeamId === selectedTeam.id;
     const awayIsUser = fixture.awayTeamId === selectedTeam.id;
     const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus) : null;
-    const edge = getPreparationEdge(prepared?.routine.completed ?? []);
+    const edge = { ...getPreparationEdge(prepared?.routine.completed ?? []),
+      ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const match = startMatch(
@@ -515,6 +517,8 @@ export function App() {
         awayPreparation: awayIsUser ? edge : undefined,
         collectShotQuality: Boolean(prepared),
         collectImpact: Boolean(prepared),
+        collectSpots: Boolean(prepared),
+        enablePlaybook: Boolean(prepared),
         tipOffOnly,
         rng: simulationRng,
       },
@@ -1071,6 +1075,7 @@ export function App() {
             team={selectedTeam}
             tactics={tactics}
             rotationPlan={rotation}
+            playCoach={coachPlayProfile(routine.department)}
             onRotationChange={setRotationPlan}
             onTacticsChange={setTactics}
           />

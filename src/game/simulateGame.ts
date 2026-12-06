@@ -48,6 +48,8 @@ export type SimulatedGameResult = {
 type SimulateGameOptions = {
   collectShotQuality?: boolean;
   collectImpact?: boolean;
+  collectSpots?: boolean;
+  enablePlaybook?: boolean;
   engineVersion?: PossessionEngineVersion;
   tipOffOnly?: boolean;
   homeTactics?: TacticalSettings;
@@ -76,6 +78,8 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  collectSpots?: true;
+  playbookEnabled?: true;
   collectImpact?: true; // A fixture that began before this telemetry remains untracked.
   collectShotQuality?: false; // Omitted for managed fixtures and older saves.
   engineVersion?: 2 | PossessionEngineVersion; // Omitted in existing paused fixtures; finish those using their original rules.
@@ -101,10 +105,13 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     preparation: options.awayPreparation,
   };
   const engineVersion = options.engineVersion ?? LATEST_POSSESSION_ENGINE;
+  const collectSpots = options.collectSpots === true && engineVersion === 5;
   const collectImpact = options.collectImpact === true && engineVersion === 5;
-  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined);
+  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots);
   return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
     ...(collectImpact ? { collectImpact: true } : {}),
+    ...(collectSpots ? { collectSpots: true } : {}),
+    ...(options.enablePlaybook && engineVersion === 5 ? { playbookEnabled: true } : {}),
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
 }
 
@@ -118,7 +125,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
   const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined)
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;

@@ -58,13 +58,14 @@ export function playerImpact(results: SimulatedGameResult[], teamId: string, pla
     const player = box?.find((row) => row.playerId === playerId && row.teamId === teamId && row.minutes > 0);
     return player ? [{ player, data: result.playerImpact?.[side] }] : [];
   });
-  const summary = { appearances: played.length, tracked: 0, minutes: 0, points: 0, assisted: 0, turnovers: 0, misses: 0, net: 0 };
+  const summary = { appearances: played.length, tracked: 0, positive: 0, minutes: 0, points: 0, assisted: 0, turnovers: 0, misses: 0, net: 0 };
   for (const { player, data } of played) {
     if (!Array.isArray(data)) continue;
     const stats = data.find((row) => Array.isArray(row) && row[0] === playerId);
     if (stats && (stats.length !== 4 || !stats.slice(1).every((n) => Number.isInteger(n) && Number(n) >= 0))) continue;
     const [, assisted, turnovers, misses] = stats ?? ['', 0, 0, 0];
     summary.tracked++;
+    if (player.points + assisted - turnovers - misses > 0) summary.positive++;
     summary.minutes += player.minutes;
     summary.points += player.points;
     summary.assisted += assisted;

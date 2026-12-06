@@ -33,14 +33,15 @@ export const courtBands = [
 type Spot = typeof courtBands[number]['spots'][number];
 type Hand = 'left' | 'right';
 export type HandSkills = { left: number; right: number; dominant: Hand };
-export type SpotRatings = Record<Spot['id'], number>;
-const allSpots: readonly Spot[] = [...courtBands[0].spots, ...courtBands[1].spots, ...courtBands[2].spots, ...courtBands[3].spots];
+export type CourtSpotId = Spot['id'];
+export type SpotRatings = Record<CourtSpotId, number>;
+export const courtSpots: readonly Spot[] = courtBands.flatMap((band) => [...band.spots]);
 const spotsByZone = {
-  rim: allSpots.filter((spot) => spot.zone === 'rim'),
-  paint: allSpots.filter((spot) => spot.zone === 'paint'),
-  mid: allSpots.filter((spot) => spot.zone === 'mid'),
-  corner: allSpots.filter((spot) => spot.zone === 'corner'),
-  above: allSpots.filter((spot) => spot.zone === 'above'),
+  rim: courtSpots.filter((spot) => spot.zone === 'rim'),
+  paint: courtSpots.filter((spot) => spot.zone === 'paint'),
+  mid: courtSpots.filter((spot) => spot.zone === 'mid'),
+  corner: courtSpots.filter((spot) => spot.zone === 'corner'),
+  above: courtSpots.filter((spot) => spot.zone === 'above'),
 };
 const zoneBase = { rim: 'finish', paint: 'paint', mid: 'mid', corner: 'corner', above: 'above' } as const;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
