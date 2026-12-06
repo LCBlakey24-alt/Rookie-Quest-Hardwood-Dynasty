@@ -1,3 +1,4 @@
+import { PlayerPortrait } from './PlayerPortrait';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
@@ -131,6 +132,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
           {filteredRoster.map((player) => (
             <RosterRow
               player={player}
+              team={team}
               key={player.id}
               results={results}
               onSelectPlayer={openProfile}
@@ -274,18 +276,19 @@ function SummaryCard({ label, value, helper }: SummaryCardProps) {
 
 type RosterRowProps = {
   player: Player;
+  team: Team;
   results: SimulatedGameResult[];
   onSelectPlayer: (playerId: string) => void;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
-function RosterRow({ player, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
+function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
   const stats = getPlayerAverages(player.id, results);
   return (
     <div className="roster-row">
       <div className="roster-player-cell">
-        <button type="button" className="roster-profile-link" data-profile-player={player.id} onClick={() => onSelectPlayer(player.id)}>{player.name}</button>
-        <span>{player.archetype} · {getPlayerStatusTag(player)} · {getPlayerRecommendation(player)}</span>
+        <button type="button" className="roster-profile-link" data-profile-player={player.id} onClick={() => onSelectPlayer(player.id)}><PlayerPortrait player={player} team={team} decorative />{player.name}</button>
+        <span>{player.archetype} · {getPlayerStatusTag(player)}</span>
       </div>
       <span className="position-pill">
         <select aria-label={`Position for ${player.name}`} value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>
@@ -316,19 +319,7 @@ function getPlayerAverages(playerId: string, results: SimulatedGameResult[]) {
   return { games, ppg: points / games, rpg: rebounds / games, apg: assists / games };
 }
 
-function getPlayerRecommendation(player: Player) {
-  if (player.injury) return 'LIMIT MINUTES';
-  if ((player.fatigue ?? 0) >= 75) return 'REST RISK';
-  if ((player.potential - player.overall) >= 10) return 'DEVELOPMENT PRIORITY';
-  if (player.role === 'Starter' && player.overall >= 75) return 'START NOW';
-  return 'STEADY ROLE';
-}
-
-type MeterProps = {
-  value: number;
-};
-
-function Meter({ value }: MeterProps) {
+function Meter({ value }: { value: number }) {
   return (
     <div className="meter-cell" aria-label={`${value} out of 100`}>
       <div className="meter-track">

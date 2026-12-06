@@ -15,3 +15,40 @@
 .custom-kit-editor legend { font-weight: 700; }
 .custom-kit-editor select { max-width: 100%; font: inherit; padding: .15rem; }
 .custom-kit-editor .club-kits { margin-top: .45rem; }
+
+/* Art-only polish: the same seed and club strip are used across all views. */
+.gm-profile-identity .player-portrait {
+  width: clamp(72px, 9vw, 98px);
+  height: auto;
+  aspect-ratio: 5 / 6;
+  box-shadow: 0 .4rem .85rem #0005;
+}
+.roster-player-cell .roster-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.roster-player-cell .player-portrait { width: 28px; height: 34px; border-color: #536579; }
+.density-tv .roster-player-cell .player-portrait { width: 33px; height: 40px; }
+.club-kit-studio { padding-block: .45rem .15rem; }
+.club-kit-perspective { display: flex; gap: .3rem; margin-bottom: .5rem; }
+.club-kit-perspective button[aria-pressed="true"] {
+  color: var(--club-accent, #ffab69);
+  border-color: var(--club-accent, #ffab69);
+}
+.club-kit-perspective button:focus-visible { outline: 2px solid #dfefff; outline-offset: 2px; }
+.club-kit-studio .club-kits { gap: .6rem; }
+.club-kit-studio .club-kits figure {
+  flex: 0 1 130px;
+  min-width: 90px;
+  padding: .55rem .35rem .42rem;
+  background: radial-gradient(ellipse at top, #33445d, #151d2a 85%);
+  border: 1px solid #43546b;
+}
+.club-kit-studio .club-kits svg { margin: 0 auto; max-width: 100%; filter: drop-shadow(0 2px 3px #0008); }
+.club-kit-studio .club-kits figcaption { display: grid; gap: .24rem; justify-items: center; color: #edf4ff; }
+.kit-lettering { font-family: var(--club-heading-font, system-ui), sans-serif; font-weight: var(--club-heading-weight, 900); }
+.kit-swatches { display: inline-flex; gap: .27rem; }
+.kit-swatches i { width: .5rem; height: .5rem; display: block; border: 1px solid #ffffff65; }
