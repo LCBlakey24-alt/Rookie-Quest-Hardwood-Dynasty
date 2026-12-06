@@ -85,6 +85,7 @@ type MatchSide = {
 
 export type MatchAtBreak = {
   collectSpots?: true;
+  rareHands?: true; // Match snapshot: older engine-5 saves retain their original hand model.
   playbookEnabled?: true;
   collectPlaybook?: true;
   collectLivePair?: true;
@@ -116,9 +117,11 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const collectPlaybook = options.collectPlaybook === true && engineVersion === 5;
   const collectSpots = options.collectSpots === true && engineVersion === 5;
   const collectImpact = options.collectImpact === true && engineVersion === 5;
-  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook);
+  const rareHands = engineVersion === 5;
+  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands);
   return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
     ...(collectImpact ? { collectImpact: true } : {}),
+    ...(rareHands ? { rareHands: true } : {}),
     ...(collectSpots ? { collectSpots: true } : {}),
     ...(collectPlaybook ? { collectPlaybook: true } : {}),
     ...(collectPlaybook && options.tipOffOnly && options.enablePlaybook ? { collectLivePair: true } : {}),
@@ -136,7 +139,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
   const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook)
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;

@@ -18,7 +18,7 @@ type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boolean) {
+function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean) {
   const plans = new Map(side.rotation.map((r) => [r.playerId, r]));
   const players = side.team.roster.flatMap((p) => {
     const plan = plans.get(p.id);
@@ -29,7 +29,7 @@ function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boo
     };
     const injury = p.injury?.severity === 'Major' ? 9 : p.injury ? 4 : 0;
     const skills = playerSkills(p);
-    const detailed = version === 5 ? { spots: spotRatings(p, skills), hands: handSkills(p, skills.handle), traits: detailedSkills(p, skills) } : undefined;
+    const detailed = version === 5 ? { spots: spotRatings(p, skills), hands: handSkills(p, skills.handle, rareHands), traits: detailedSkills(p, skills) } : undefined;
     return [{ line, skills, detailed, role: resolvedRole(p, side.tactics.playerRoles?.[p.id]),
       sharpness: (p.form - 70) * .001 - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
   });
@@ -193,9 +193,9 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false): MatchPeriod {
-  const h = buildSide(home, version, trackSpots);
-  const a = buildSide(away, version, trackSpots);
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true): MatchPeriod {
+  const h = buildSide(home, version, trackSpots, rareHands);
+  const a = buildSide(away, version, trackSpots, rareHands);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));

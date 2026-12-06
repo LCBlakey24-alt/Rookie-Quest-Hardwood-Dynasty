@@ -25,7 +25,7 @@ const { clubTheme, contrast } = await server.ssrLoadModule("/src/game/clubTheme.
 const { clubOffer, getSeasonObjective, startingManagement } = await server.ssrLoadModule("/src/game/clubOffer.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
-const { courtBands, spotRatings, handSkills, dribblingHandLabel, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
+const { courtBands, spotRatings, handSkills, hasAmbidextrousDribble, dribblingHandLabel, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
@@ -2060,4 +2060,35 @@ test('profile names both preferred hands and labels exact two-hand dribblers wit
   assert.equal(dribblingHandLabel(equal), 'Ambidextrous dribbler');
   assert.equal(preferredHandShare(equal), .5);
   assert.equal(dribbleDecision(equal, 95, 'Press', .5).predictabilityCost, 0);
+});
+
+test('true two-handed dribbling is authored for one stock player and about 1% of new prospects', () => {
+  const roster = teams.flatMap(({ roster }) => roster);
+  const profile = (player) => handSkills(player, playerSkills(player).handle);
+  assert.deepEqual(roster.filter((p) => profile(p).left === profile(p).right).map(({ id }) => id), ['newcastle-2']);
+  const trial = Array.from({ length: 1000 }, (_, season) => Array.from({ length: 10 }, (_, i) => `intake-${season + 1}-${i + 1}`)).flat();
+  assert.equal(trial.filter(hasAmbidextrousDribble).length, 103);
+  const formerlyEqual = roster.find((p) => p.id === 'manchester-9');
+  const original = handSkills(formerlyEqual, playerSkills(formerlyEqual).handle, false);
+  assert.equal(original.left, original.right);
+  assert.equal(Math.abs(profile(formerlyEqual).left - profile(formerlyEqual).right), 2);
+  assert.ok(profile(formerlyEqual).left >= 25 && profile(formerlyEqual).right >= 25);
+});
+
+test('new fixtures pin the rare-hands model and older paused v5 fixtures keep their old outcomes', () => {
+  const manchester = teams.find((team) => team.id.startsWith('manchester'));
+  const newcastle = teams.find((team) => team.id.startsWith('newcastle'));
+  const game = startMatch(manchester, newcastle, { rng: createSeededRng(422), collectSpots: true,
+    collectImpact: true, collectPlaybook: true, enablePlaybook: true });
+  assert.equal(JSON.parse(JSON.stringify(game)).rareHands, true);
+  // The pre-change fixture has the same first-half fingerprint; remove the new flag to represent its saved shape.
+  const digest = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
+  assert.equal(digest(game.firstHalf), 'ef5b71a37128b259213137c27ff596879726a9b7a30602c766071c691a605e25');
+  const restored = JSON.parse(JSON.stringify(game));
+  delete restored.rareHands;
+  assert.equal(digest(finishMatch(restored, createSeededRng(901))), 'fcc883c7eb5d067468e826e8c0eb5208f338c9487f2e41e2a323cc18637fb680');
+  const rng = createSeededRng(818);
+  let live = startLiveCoaching(restored, 'home');
+  for (let i = 0; i < 20; i++) live = tickLiveCoaching(restored, live, rng);
+  assert.equal(digest(live), '62d974eab872b297253afeeefc123c635d082165547c151af91f5a6a2954a459');
 });

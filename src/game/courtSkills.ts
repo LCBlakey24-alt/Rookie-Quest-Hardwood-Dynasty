@@ -76,11 +76,18 @@ export function chooseCourtSpot(zone: ShotZone, ratings: SpotRatings, roll: numb
   return spots[spots.length - 1];
 }
 
-export function handSkills(player: Player, overallHandle: number): HandSkills {
+export function hasAmbidextrousDribble(playerId: string) {
+  // One authored stock player. By design, about 1% of generated prospects inherit the trait.
+  return playerId === 'newcastle-2' || (/^intake-\d+-\d+$/.test(playerId)
+    && stableNumber(playerId, 'ambidextrous-dribble-v1') % 100 === 0);
+}
+
+export function handSkills(player: Player, overallHandle: number, rareHands = true): HandSkills {
   const dominant: Hand = player.id === 'bristol-2' ? 'right' : player.id === 'newcastle-1' ? 'left'
     : stableNumber(player.id, 'dominant-hand') % 9 === 0 ? 'left' : 'right';
-  const split = player.id === 'bristol-2' ? 13 : player.id === 'newcastle-1' ? 3
+  const oldSplit = player.id === 'bristol-2' ? 13 : player.id === 'newcastle-1' ? 3
     : stableNumber(player.id, 'dribble-gap') % 13;
+  const split = rareHands ? hasAmbidextrousDribble(player.id) ? 0 : Math.max(1, oldSplit) : oldSplit;
   const strong = clamp(overallHandle + split, 25, 99);
   const weak = clamp(overallHandle - split, 25, 99);
   return dominant === 'left' ? { left: strong, right: weak, dominant } : { left: weak, right: strong, dominant };

@@ -8,3 +8,7 @@ New fixtures use possession engine 5. The GM profile displays 33 additions beyon
 - **Three pass types.** The prototype uses short passes for non-transition perimeter plays, bounce passes into paint/rim and long passes for non-paint transition situations when the shooter differs from the handler. Type skill influences assisted look quality and assist chance. Play-by-play does not yet trace pass paths or count pass types.
 
 Details are deterministic from the player, core ratings, role traits and a per-player seed. Development of base skills flows through; each individual split isn't independently trainable yet. Mental estimates remain separate. No historical box score is rewritten. Existing paused Quick Sim or Coach Live fixtures keep their original engine. Coach Live names shot spots and calls some weak-hand turnovers, blocks and steals for new fixtures.
+
+### Rare two-handed dribblers
+
+There is one deliberately ambidextrous starter-roster player, Jordan Pierce. Approximately 1% of generated prospects get the same trait by a stable identity roll, not a match RNG draw. Everyone else retains a preferred hand and a usable opposite hand. A true two-handed dribbler uses both equally in the model and cannot be pushed onto a weaker dribbling hand, but can still lose the ball under pressure. There is no corresponding bonus to shooting, overall or handling rating. A paused fixture retains the hand model it started with.
