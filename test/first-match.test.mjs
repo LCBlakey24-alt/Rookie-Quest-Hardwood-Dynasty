@@ -25,7 +25,7 @@ const { clubTheme, contrast } = await server.ssrLoadModule("/src/game/clubTheme.
 const { clubOffer, getSeasonObjective, startingManagement } = await server.ssrLoadModule("/src/game/clubOffer.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
-const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
+const { courtBands, spotRatings, handSkills, dribblingHandLabel, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
@@ -2045,4 +2045,19 @@ test('custom clubs keep their chosen colours while very dark colours get a reada
   assert.notEqual(theme.accent, theme.primary);
   assert.ok(contrast(theme.accent, '#273140') >= 4.5);
   assert.equal(clubTheme({ ...bristol, id: 'unknown', primaryColor: 'not-a-colour' }).family, 'system-ui');
+});
+
+test('profile names both preferred hands and labels exact two-hand dribblers without changing match odds', () => {
+  for (const [id, label] of [['bristol-2', 'Right-hand dominant'], ['newcastle-1', 'Left-hand dominant']]) {
+    const player = teams.flatMap((club) => club.roster).find((player) => player.id === id);
+    const hands = handSkills(player, playerSkills(player).handle);
+    assert.equal(dribblingHandLabel(hands), label);
+    assert.ok(preferredHandShare(hands) > .5);
+  }
+  const equal = teams.flatMap((club) => club.roster).map((player) => handSkills(player, playerSkills(player).handle))
+    .find((hands) => hands.left === hands.right);
+  assert.ok(equal);
+  assert.equal(dribblingHandLabel(equal), 'Ambidextrous dribbler');
+  assert.equal(preferredHandShare(equal), .5);
+  assert.equal(dribbleDecision(equal, 95, 'Press', .5).predictabilityCost, 0);
 });

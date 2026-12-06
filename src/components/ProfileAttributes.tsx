@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { CourtDiagram, courtPositions } from './CourtDiagram';
-import { courtBands, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
-import { derivePlayerRatingBreakdown } from '../game/playerRatingBreakdown';
+import { courtBands, dribblingHandLabel, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
 import { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys, type RatingLens } from '../game/profileRatings';
 import type { OffensiveRole, PlayerSkills } from '../game/playerSkills';
 import type { Player } from '../types/basketball';
@@ -16,8 +15,7 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
   const core = coreProfileRatings(player, ratings);
   const relevant = roleKeys(lens, currentRole);
   const handGap = Math.abs(core.leftHandle - core.rightHandle);
-  const mental = derivePlayerRatingBreakdown(player).mentality.ratings;
-  const estimateLabels = { composure: 'Composure', leadership: 'Leadership', workRate: 'Work rate', consistency: 'Consistency', coachability: 'Coachability' };
+
 
   return (
     <>
@@ -59,19 +57,9 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
             ))}
           </div>
           <p className="gm-profile-note gm-hand-note">
-            <strong>{core.hand.dominant === 'left' ? 'Left' : 'Right'}-hand dominant</strong>
-            {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand tendency before pressure.
-            {handGap >= 16 ? ' A good press can steer them onto the weaker hand.' : ''}
+            <strong>{dribblingHandLabel(core.hand)}</strong>
+            {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand use before pressure.
           </p>
-          <details className="gm-profile-card gm-estimates">
-            <summary>Scouting estimates: mentality</summary>
-            <p>These estimates are not separate match-engine inputs.</p>
-            <dl className="gm-core-list">
-              {(Object.keys(mental) as (keyof typeof mental)[]).map((key) => <div className="gm-core-row" key={key}>
-                <dt>{estimateLabels[key]}</dt><dd>{mental[key]}</dd>
-              </div>)}
-            </dl>
-          </details>
         </>
       ) : (
         <CourtMap ratings={spotRatings(player, ratings)} bandIndex={bandIndex} setBandIndex={setBandIndex} />

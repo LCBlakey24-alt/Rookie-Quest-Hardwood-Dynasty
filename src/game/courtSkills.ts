@@ -86,6 +86,12 @@ export function handSkills(player: Player, overallHandle: number): HandSkills {
   return dominant === 'left' ? { left: strong, right: weak, dominant } : { left: weak, right: strong, dominant };
 }
 
+// This describes dribbling only; the engine does not track shooting-hand preference.
+export function dribblingHandLabel(skills: HandSkills) {
+  if (skills.left === skills.right) return 'Ambidextrous dribbler';
+  return skills.dominant === 'left' ? 'Left-hand dominant' : 'Right-hand dominant';
+}
+
 export function preferredHandShare(skills: HandSkills) {
   return clamp(.5 + Math.abs(skills.left - skills.right) * .015, .5, .9);
 }

@@ -168,7 +168,7 @@ export function recommendLineup(team: Team, department?: StaffDepartment): Rotat
   }));
 }
 
-const sessionChange: Record<TrainingFocus, Pick<PracticeEffect, 'form' | 'morale' | 'fatigue'>> = {
+export const PRACTICE_EFFECTS: Record<TrainingFocus, Pick<PracticeEffect, 'form' | 'morale' | 'fatigue'>> = {
   Balanced: { form: 1, morale: 1, fatigue: 1 },
   Offense: { form: 2, morale: 0, fatigue: 2 },
   Defense: { form: 1, morale: 1, fatigue: 2 },
@@ -187,7 +187,7 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
   }
   if (routine.completed.some(({ slot }) => slot === entry.slot)) return { team, routine: nextRoutine };
   const focus = resolveTraining(team, routine, manualFocus, entry.slot);
-  const change = sessionChange[focus];
+  const change = PRACTICE_EFFECTS[focus];
   const total = { form: 0, morale: 0, fatigue: 0 };
   const roster = team.roster.map((player) => {
     if (player.injury && focus !== 'Conditioning') return player;

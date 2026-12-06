@@ -104,3 +104,7 @@
     grid-template-columns: minmax(6rem, 1fr) minmax(4rem, 1fr) 2rem;
   }
 }
+
+.development-data { border-collapse: collapse; width: 100%; text-align: start; font-variant-numeric: tabular-nums; }
+.development-data :is(th, td) { text-align: start; border-bottom: 1px solid #364352; padding: .55rem .5rem; }
+.development-data thead { color: #c6d1df; }

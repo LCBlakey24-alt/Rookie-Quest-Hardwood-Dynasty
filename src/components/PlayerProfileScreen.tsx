@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { dribblingHandLabel, handSkills } from '../game/courtSkills';
 import { formatMoney, getPlayerContract } from '../game/contracts';
 import { playerSkills, resolvedRole, shotZones, zoneLabels, type OffensiveRole, type ShotLine } from '../game/playerSkills';
 import { profileGameLog, profileSeasonLine, type Competition } from '../game/playerProfile';
@@ -51,6 +52,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
   const latest = latestPlayoff ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
   const ratings = playerSkills(player);
+  const hand = handSkills(player, ratings.handle);
   const contract = getPlayerContract(player, team);
   const slot = data.rotation.find((entry) => entry.playerId === player.id);
   const role = resolvedRole(player, data.playerRoles?.[player.id]);
@@ -80,14 +82,14 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         <>
           <div className="gm-profile-grid gm-profile-overview">
             <article className="gm-profile-card">
-              <p className="gm-profile-kicker">Scouting report</p>
-              <h3>Court fit</h3>
+              <h3>Key ratings</h3>
               <div className="gm-profile-fit">
                 <Rating label="Corner three" value={ratings.corner} />
                 <Rating label="Above-the-break three" value={ratings.above} />
                 <Rating label="Ball handling" value={ratings.handle} />
                 <Rating label="Perimeter defence" value={ratings.perimeter} />
               </div>
+              <p className="gm-profile-game-shots"><strong>{dribblingHandLabel(hand)}</strong> · Left {hand.left} / Right {hand.right}</p>
               <button type="button" className="gm-profile-button" onClick={() => jumpTo('Attributes')}>Show all attributes <ChevronRight size={17} aria-hidden="true" /></button>
             </article>
             <article className="gm-profile-card">
