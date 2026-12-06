@@ -1,3 +1,4 @@
+import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
 
 export type Nation = 'England' | 'Wales' | 'Scotland';
@@ -52,6 +53,7 @@ export type Player = {
   contract?: PlayerContract;
   nextSeasonContract?: PlayerContract;
   plannedMinutes?: number;
+  appearance?: PlayerAppearance;
 };
 
 export type Team = {
@@ -63,6 +65,7 @@ export type Team = {
   primaryColor: string;
   secondaryColor: string;
   tertiaryColor?: string;
+  kit?: ClubKit;
   logoUrl?: string;
   miniLogoUrl?: string;
   identity: string;

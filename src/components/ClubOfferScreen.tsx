@@ -1,3 +1,4 @@
+import { ClubKits } from './ClubKits';
 import { clubThemeProperties } from '../game/clubTheme';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { clubOffer, managementPresets, startingManagement, type ManagementPreset } from '../game/clubOffer';
@@ -37,6 +38,7 @@ export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
           <p className="muted">{team.city}, {team.nation} · {team.playStyle} basketball</p>
         </div>
       </header>
+      <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={team} /></details>
       <div className="gm-job-grid">
         <article className="panel gm-job-card">
           <h2>Board and budget</h2>

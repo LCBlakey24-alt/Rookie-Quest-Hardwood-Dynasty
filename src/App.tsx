@@ -1,3 +1,5 @@
+import { ClubKits } from './components/ClubKits';
+import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
 import { clubThemeProperties } from './game/clubTheme';
@@ -440,6 +442,7 @@ export function App() {
     tertiaryColor: string;
     logoUrl?: string;
     miniLogoUrl?: string;
+    kit: NonNullable<Team['kit']>;
   }) {
     const baseTeam = getTeam(input.baseTeamId);
     const tierReputation = input.tier === 'Top' ? 82 : input.tier === 'Mid' ? 72 : 62;
@@ -455,6 +458,7 @@ export function App() {
       tertiaryColor: input.tertiaryColor,
       logoUrl: input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
       miniLogoUrl: input.miniLogoUrl,
+      kit: normalizeClubKit(input.kit, baseTeam.id, input.primaryColor),
       reputation: tierReputation,
       identity: `${input.tier} tier expansion club`,
       legacyStory: `${input.name} are a newly-controlled custom franchise slot.`,
@@ -919,6 +923,8 @@ export function App() {
             />
           </div>
         </header>
+
+        {activeView === 'Dashboard' && <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={selectedTeam} /></details>}
 
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
           <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}

@@ -1,0 +1,17 @@
+.player-portrait {
+  width: 68px;
+  height: 82px;
+  flex: 0 0 auto;
+  border: 1px solid var(--club-accent, #75879d);
+}
+.club-kits { display: flex; flex-wrap: wrap; gap: .85rem; }
+.club-kits figure { margin: 0; text-align: center; }
+.club-kits svg { display: block; }
+.club-kits figcaption { color: #c9d2e0; padding-top: .12rem; }
+.club-kit-preview { padding: .35rem .65rem; margin-block: .45rem; }
+.club-kit-preview summary { cursor: pointer; font-weight: 700; }
+.club-kit-preview[open] .club-kits { padding: .45rem 0; }
+.custom-kit-editor { border: 1px solid #445368; margin: .5rem 0 0; padding: .42rem .65rem; min-width: 0; }
+.custom-kit-editor legend { font-weight: 700; }
+.custom-kit-editor select { max-width: 100%; font: inherit; padding: .15rem; }
+.custom-kit-editor .club-kits { margin-top: .45rem; }

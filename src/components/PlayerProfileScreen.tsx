@@ -7,7 +7,7 @@ import { profileGameLog, profileSeasonLine, type Competition } from '../game/pla
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, RotationEntry, Team } from '../types/basketball';
 import type { SeasonResultArchive } from '../types/careerSave';
-import { TeamLogo } from './TeamLogo';
+import { PlayerPortrait } from './PlayerPortrait';
 import { ProfileAttributes } from './ProfileAttributes';
 import { PlayerImpactCard } from './PlayerImpactCard';
 import { GameShotChart } from './GameShotChart';
@@ -63,7 +63,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
       <button type="button" className="gm-profile-button gm-profile-back" onClick={back}><ArrowLeft size={18} aria-hidden="true" /> Back to roster</button>
       <header className="gm-profile-hero">
         <div className="gm-profile-identity">
-          <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={60} decorative />
+          <PlayerPortrait player={player} team={team} />
           <div>
             <p className="gm-profile-kicker">GM dossier · Season {data.season}</p>
             <h2 ref={heading} tabIndex={-1}>{player.name}</h2>

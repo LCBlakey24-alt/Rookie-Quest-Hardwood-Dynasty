@@ -1,0 +1,94 @@
+import { useId } from 'react';
+import type { Player } from '../types/basketball';
+import { clubStrip, portraitRecipe, type KitTeam } from '../game/clubVisuals';
+import { kitMotifs } from './ClubKits';
+
+const skin = [
+  ['#f2c9ac','#c98971'], ['#eab492','#b97558'], ['#d5a17a','#a4684f'], ['#c4865e','#88513c'],
+  ['#b3734d','#7b4533'], ['#a56345','#6d392d'], ['#965737','#613527'], ['#814732','#542b22'],
+  ['#693b2b','#47271f'], ['#573224','#3b211b'],
+] as const;
+const hairColor = ['#171622','#2d2221','#4d3126','#634631','#974d34','#b78a52','#ababa6'];
+const iris = ['#442c24','#886343','#516c68','#506779'];
+const faceShapes = [
+  'M34 47Q36 28 60 28T86 47L86 75Q83 88 71 99Q60 105 49 99Q36 89 33 75Z',
+  'M31 47Q34 27 60 27T89 47L87 83Q84 96 73 102H47Q35 97 33 83Z',
+  'M35 47Q35 28 60 28T85 47L85 73Q82 86 68 102Q60 106 52 102Q38 88 35 73Z',
+  'M30 49Q32 30 60 29Q89 30 90 49L87 80Q80 99 60 100Q39 99 33 80Z',
+  'M34 46Q37 24 60 25Q82 24 86 46L84 78Q78 94 67 103Q60 107 53 103Q41 94 36 78Z',
+];
+const hairStyles = [
+  '', // shaved
+  'M31 65V45Q34 27 59 25Q79 24 88 39L89 63 84 57 82 44Q66 36 40 46L36 62Z',
+  'M28 61V39Q31 24 45 24Q52 15 60 20Q66 15 73 21Q89 22 91 40V61L84 56 81 43 39 44 35 58Z',
+  'M29 62 27 39 33 28 43 26 49 16 55 25 65 14 68 24 79 17 81 27 92 28 89 63 83 56 81 40Q55 32 40 45L35 59Z',
+  'M28 65V42Q24 27 38 23Q38 15 50 17Q63 9 71 16Q83 11 86 23Q100 24 92 43L89 62 83 53 80 43Q64 44 54 37 39 45 35 63Z',
+  'M31 63V42Q34 24 55 23L59 38 41 47 36 62ZM62 38 60 23Q85 22 90 43V65L84 61 81 48Z',
+  'M28 65 27 40Q30 19 58 18Q79 16 92 35L91 65 84 58 85 43 76 34Q64 37 49 46L38 44 35 64Z',
+  'M30 65Q24 54 26 38Q22 26 33 24Q36 16 48 17Q54 9 64 15Q75 10 81 19Q95 17 97 38L91 66 85 59 83 44Q76 39 67 44Q60 37 51 44L39 43 36 62Z',
+  'M28 76V46Q27 25 52 24Q77 21 89 38L93 78 84 82 82 49Q67 46 55 33Q51 45 39 48L37 81Z M67 22Q63 10 77 9Q92 11 86 24Z',
+  'M30 65 27 44Q30 24 54 22Q79 19 90 38L92 69 85 77 83 44Q64 32 40 43L37 76Z',
+];
+const beardStyles = [
+  '',
+  'M44 79Q54 72 59 77Q65 73 76 79L75 82 60 80 45 82Z',
+  'M51 88Q60 90 69 88L70 97 60 102 50 96Z',
+  'M44 79Q54 72 60 77 66 73 76 79L74 82 61 80 45 82ZM52 88H68L72 95 60 103 48 95Z',
+  'M35 69 43 85 52 92H68L77 85 85 69 83 86Q74 103 60 105 46 103 37 86Z',
+  'M34 67 40 74 45 85 51 81 59 80 69 82 75 84 80 72 86 67 84 85Q78 109 60 112 42 108 36 85Z',
+  'M35 71 42 88 53 98H67L78 88 85 71 83 88 73 100 60 107 47 100 37 87Z',
+];
+const mouths = ['M51 86Q60 89 69 86','M50 87Q60 84 70 87','M52 87h16','M49 86Q60 92 71 86'];
+
+export function PlayerPortrait({ player, team }: { player: Player; team: KitTeam }) {
+  const id = useId();
+  const a = portraitRecipe(player);
+  const jersey = clubStrip(team, 'home');
+  const [light, shade] = skin[a.skin];
+  const hair = hairColor[a.hairColor];
+  const collar = 'M41 110Q60 129 79 110l22 8q16 5 19 20v6H0v-6q4-15 19-20Z';
+  const mouth = mouths[a.mouth];
+  const open = [3.6, 2.3, 4, 2.8][a.eyes];
+  return <svg viewBox="0 0 120 144" className="player-portrait" role="img" aria-label={`Portrait of ${player.name}`}
+    data-face-recipe={Object.values(a).join('-')} data-kit-body={jersey.body}>
+    <defs>
+      <linearGradient id={`${id}-sky`} x2="1" y2="1" gradientUnits="objectBoundingBox">
+        <stop stopColor="#33445e"/><stop offset="1" stopColor="#141c2b"/>
+      </linearGradient>
+      <linearGradient id={`${id}-skin`} x2="1" y2=".45" gradientUnits="objectBoundingBox">
+        <stop stopColor={light}/><stop offset=".56" stopColor={light}/><stop offset="1" stopColor={shade}/>
+      </linearGradient>
+      <clipPath id={`${id}-jersey`}><path d={collar}/></clipPath>
+    </defs>
+    <path d="M0 0h120v144H0Z" fill={`url(#${id}-sky)`}/>
+    <path d="M0 107 120 60M0 122 120 75M0 137 120 90" stroke="#ffffff" opacity=".1" strokeWidth="1"/>
+    <ellipse cx="60" cy="61" rx="44" ry="49" fill="#f0f7ff" opacity=".05"/>
+    <path d="M43 91v13q-5 8-12 11l29 16 29-16q-8-4-12-11V91Z" fill={shade}/>
+    <path d="M47 102q16 7 28-1v14q-13 14-28-1Z" fill={light} opacity=".53"/>
+    <path d={collar} fill={jersey.body}/>
+    <g clipPath={`url(#${id}-jersey)`}>
+      <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".64" transform="translate(-11 108) scale(1.42 .43)"/>
+      <path d="M18 118 29 144M103 118 92 144" stroke={jersey.trim} strokeWidth="4"/>
+      <text x="60" y="141" textAnchor="middle" fill={jersey.text} stroke={jersey.body} strokeWidth="2" paintOrder="stroke"
+        fontSize="9" fontWeight="900" fontFamily="system-ui,sans-serif">{team.shortName}</text>
+    </g>
+    <path d="M41 110Q60 129 79 110" stroke={jersey.trim} strokeWidth="3" fill="none"/>
+    <path d="M35 62Q24 57 27 70Q28 80 37 79M85 62Q96 57 93 70Q92 80 83 79" fill={shade} stroke={shade} strokeWidth="2"/>
+    <path d={faceShapes[a.face]} fill={`url(#${id}-skin)`} stroke={shade} strokeWidth="1.2"/>
+    <path d="M39 73q9 7 14 16l-13-4ZM79 71l-8 17 12-8Z" fill={shade} opacity=".35"/>
+    <path d="M41 47Q53 36 68 40" fill="none" stroke="#fff" opacity=".14" strokeWidth="2" strokeLinecap="round"/>
+    {hairStyles[a.hair] && <path d={hairStyles[a.hair]} fill={hair} stroke="#130e12" strokeOpacity=".42" strokeWidth="1.4"/>}
+    {a.hair>0 && a.hair!==5 && <path d="M36 40q15-14 40-10M43 34q13-11 33-8" stroke="#fff" opacity=".12" fill="none" strokeWidth="1.7" strokeLinecap="round"/>}
+    <path d={`M40 58q7 ${-a.brow-2} 15 -1M65 57q8 ${-a.brow-1} 14 1`} stroke={hair} strokeWidth="2.3" fill="none" strokeLinecap="round"/>
+    {[47.5,72.5].map((x) => <g key={x}>
+      <ellipse cx={x} cy="64" rx="6.4" ry={open} fill="#f8ece0"/>
+      <ellipse cx={x+(a.eyes%2 ? .6 : -.5)} cy="64" rx="2.7" ry="3" fill={iris[a.iris]}/>
+      <circle cx={x} cy="64" r="1.25" fill="#161520"/><circle cx={x+.8} cy="62.8" r=".6" fill="#fff"/>
+      <path d={`M${x-6.3} 64q6-6 12.6 0`} stroke={shade} strokeWidth="1" fill="none"/>
+    </g>)}
+    <path d={`M60 62q-1 7 ${-3-a.nose} 13q4 4 ${8+1.3*a.nose} 0`} stroke={shade} strokeWidth="1.6" strokeLinecap="round" fill="none"/>
+    {beardStyles[a.beard] && <path d={beardStyles[a.beard]} fill={hair} opacity={a.beard===4 ? '.62' : '.92'}/>}
+    <path d={mouth} stroke={a.beard>=5 ? light : shade} strokeWidth="1.5" strokeLinecap="round" fill="none"/>
+    <path d="M55 94q5 1 10 0" stroke={shade} strokeWidth="1.2" fill="none" opacity=".64"/>
+  </svg>;
+}

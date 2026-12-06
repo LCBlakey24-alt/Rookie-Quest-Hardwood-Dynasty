@@ -1,3 +1,4 @@
+import { makeAppearance } from './clubVisuals';
 import type { Player, Position } from '../types/basketball';
 import { playerSkills, seedShootingRatings } from './playerSkills';
 import { createSeededRng } from './rng';
@@ -46,8 +47,9 @@ export function generateProspectClass(season: number, seed: number): Player[] {
     const position = positions[index % positions.length];
     const overall = 56 + Math.floor(rng() * 12);
     const potential = overall + 5 + Math.floor(rng() * 14);
+    const id = `intake-${season}-${index + 1}`;
     return seedShootingRatings({
-      id: `intake-${season}-${index + 1}`, name: generatedPersonName(rng), age: 18 + Math.floor(rng() * 4),
+      id, appearance: makeAppearance(`${seed}:${id}`), name: generatedPersonName(rng), age: 18 + Math.floor(rng() * 4),
       position, role: 'Prospect',
       archetype: (['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Big', 'Rim Protector'] as const)[index % 5],
       overall, potential, morale: 70, form: 70, fatigue: 0,
