@@ -1,3 +1,5 @@
+import { FanConsultationPanel } from './components/GMFanFeed';
+import { recordFanMove, saveFanConsultation } from './game/fanFeed';
 import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
 import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
@@ -423,7 +425,7 @@ export function App() {
     const transfer = releaseToMarket(selectedTeam, careerHistory, playerId);
     if (!transfer) return;
     setSelectedTeamState(transfer.team);
-    setCareerHistory(transfer.history);
+    setCareerHistory(recordFanMove(transfer.history, selectedTeam, transfer.team, playerId, currentSeason));
   }
 
   function handleSignFreeAgent(playerId: string, choice?: MarketChoice) {
@@ -434,7 +436,7 @@ export function App() {
       setSelectedTeamState(transfer.team);
       if (typeof choice === 'number') setRotationPlan(updateRotationMinutes(transfer.team, rotation, playerId, choice));
     }
-    setCareerHistory(transfer.history);
+    setCareerHistory(recordFanMove(transfer.history, selectedTeam, transfer.team, playerId, currentSeason));
   }
 
   function handleChangePlayerPosition(playerId: string, position: Player['position']) {
@@ -900,7 +902,7 @@ export function App() {
           {userStanding && <dl className="gm-club-record">
             <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone messages={messages} history={careerHistory} team={selectedTeam}
+          <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={WEEK_DAYS[routine.day]}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
@@ -1068,7 +1070,11 @@ export function App() {
           wageLimit={replacementWageLimit(careerHistory, selectedTeam)} history={careerHistory.resultArchive} matchInProgress={Boolean(pendingMatch)}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
         />}
-        {activeView === 'Board & Finance' && <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />}
+        {activeView === 'Board & Finance' && <>
+          <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
+          <FanConsultationPanel history={careerHistory} season={currentSeason}
+            onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
+        </>}
         {activeView === 'Staff' && (
           <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
