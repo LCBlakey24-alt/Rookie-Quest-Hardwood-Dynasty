@@ -7,7 +7,8 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
-const { analyseMatch } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
+const { resolveReportLead, reportStaffSnapshot } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
+const { analyseMatch, buildStaffMatchNotes } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
 const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
   await server.ssrLoadModule('/src/game/staffDepartment.ts');
 const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfiles, staffRoles } =
@@ -1014,4 +1015,52 @@ test('older, partial and non-reconciling box scores get no invented shot breakdo
   assert.equal(analyseMatch({ ...match, awayBoxScore: undefined }, bristol.id).next, null);
   assert.equal(analyseMatch({ ...match, awayScore: match.awayScore + 3 }, bristol.id).details, null);
   assert.equal(analyseMatch({ ...match, firstHalf: { homeScore: 1, awayScore: 1 }, secondHalf: { homeScore: 10, awayScore: 10 } }, bristol.id).period, null);
+});
+
+test('staff report lead is selected by employment and skills, not title, and persists in a routine', () => {
+  const hired = hireStaff(bristol, undefined, 'staff-elin-morgan');
+  assert.equal(resolveReportLead(undefined).name, 'Mara Owen');
+  assert.equal(resolveReportLead(hired, null), null);
+  assert.equal(resolveReportLead(undefined, 'staff-elin-morgan').name, 'Mara Owen');
+  const routine = { ...defaultRoutine, department: hired, reportLeadId: 'staff-elin-morgan' };
+  const restored = normaliseRoutine(JSON.parse(JSON.stringify(routine)));
+  assert.deepEqual(restored, routine);
+  assert.equal(resolveReportLead(restored.department, restored.reportLeadId).analysis, 77);
+  assert.equal(beginNextWeek(restored).reportLeadId, 'staff-elin-morgan');
+  assert.equal(normaliseRoutine({ ...routine, department: releaseStaff(hired, routine.reportLeadId) }).reportLeadId, undefined);
+  assert.equal(normaliseRoutine({ ...routine, reportLeadId: null }).reportLeadId, null);
+});
+
+test('same result gives different staff notes without changing the scoring, and no lead still gets full facts', () => {
+  const match = reportFixture({ zones: { corner: [1, 13], above: [1, 13] } });
+  const mara = resolveReportLead(undefined);
+  const finn = reportStaffSnapshot(staffCandidates.find(({ id }) => id === 'staff-finn-murray'));
+  const coachResult = { ...match, postgameLead: mara };
+  const analystResult = { ...match, postgameLead: finn };
+  const onlyFacts = { ...match, postgameLead: null };
+  const sameStats = analyseMatch(coachResult, bristol.id);
+  assert.deepEqual(analyseMatch(analystResult, bristol.id), sameStats);
+  assert.deepEqual(analyseMatch(onlyFacts, bristol.id), sameStats);
+  const coachNotes = buildStaffMatchNotes(coachResult, sameStats);
+  assert.match(coachNotes.adjustment.title, /perimeter defender/);
+  assert.match(coachNotes.followUp, /next few games/);
+  assert.equal(coachNotes.interpretation, null);
+  const analyticalNotes = buildStaffMatchNotes(analystResult, sameStats);
+  assert.match(analyticalNotes.interpretation, /You took more shots, but they shot more accurately/);
+  assert.equal(analyticalNotes.adjustment, null);
+  assert.equal(buildStaffMatchNotes(onlyFacts, sameStats).interpretation, null);
+  assert.equal(buildStaffMatchNotes(onlyFacts, sameStats).adjustment, null);
+  assert.equal(buildStaffMatchNotes(match, sameStats).historical, true);
+  const legacy = { ...match, homeBoxScore: undefined, postgameLead: finn };
+  assert.equal(buildStaffMatchNotes(legacy, analyseMatch(legacy, bristol.id)).interpretation, null);
+});
+
+test('a completed report keeps its historical author when the next report lead is changed', () => {
+  const result = { ...reportFixture(), postgameLead: resolveReportLead(undefined) };
+  const changed = { ...defaultRoutine, reportLeadId: null };
+  const data = decodeLocalSeasonSave(JSON.stringify({
+    version: 12, results: [result], tactics: {}, selectedTeamId: bristol.id, managerRoutine: changed,
+  }));
+  assert.equal(data.managerRoutine.reportLeadId, null);
+  assert.equal(data.results[0].postgameLead.name, 'Mara Owen');
 });

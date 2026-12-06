@@ -1,3 +1,4 @@
+import { REPORT_SKILL_CUTOFF } from './postgameStaff';
 import { shotZones, type ShotZone } from './playerSkills';
 import type { PlayerBoxScore, SimulatedGameResult } from './simulateGame';
 
@@ -138,4 +139,40 @@ export function analyseMatch(game: SimulatedGameResult, selectedTeamId: string) 
   const sources = scoring.filter((row) => row.margin * direction > 0).sort((a, b) => Math.abs(b.margin) - Math.abs(a.margin));
   const leading = margin ? sources[0] ?? null : null;
   return { ...base, details: { us, them, scoring, leading }, next: managed ? nextAdjustment(us, them) : null };
+}
+
+/** Staff add commentary to a completed result; the underlying analysis is identical for every lead. */
+export function buildStaffMatchNotes(game: SimulatedGameResult, report: ReturnType<typeof analyseMatch>) {
+  const staff = game.postgameLead;
+  const historical = staff === undefined;
+  const lead = staff && [staff.analysis, staff.planning, staff.communication].every(Number.isFinite) ? staff : null;
+  if (!report.managed) return { lead: null, historical, interpretation: null, adjustment: null, followUp: null };
+  const adjustment = historical || (lead && lead.planning >= REPORT_SKILL_CUTOFF.planning) ? report.next : null;
+  const followUp = adjustment?.link && lead && lead.communication >= REPORT_SKILL_CUTOFF.communication
+    ? 'Keep the rest of the plan steady. Review the same number over the next few games before making the change permanent.'
+    : null;
+  const interpretation = lead && lead.analysis >= REPORT_SKILL_CUTOFF.analysis
+    ? interpretShotGap(report.details?.leading) : null;
+  return { lead, historical, interpretation, adjustment, followUp };
+}
+
+type LeadingRow = NonNullable<NonNullable<ReturnType<typeof analyseMatch>['details']>['leading']>;
+function interpretShotGap(leading: LeadingRow | null | undefined) {
+  if (!leading) return null;
+  const [made, attempts] = leading.ourShots;
+  const [opponentMade, opponentAttempts] = leading.theirShots;
+  const label = leading.label.toLowerCase();
+  const minimum = label === 'free throws' ? 5 : 8;
+  if (Math.min(attempts, opponentAttempts) < minimum) return null;
+  const yourRate = Math.round(rate(made, attempts) * 100);
+  const theirRate = Math.round(rate(opponentMade, opponentAttempts) * 100);
+  const volume = attempts - opponentAttempts;
+  const accuracy = yourRate - theirRate;
+  const sample = `On ${label}, you went ${made}/${attempts} (${yourRate}%) and they went ${opponentMade}/${opponentAttempts} (${theirRate}%).`;
+  if (!volume) return `${sample} Same number of attempts. The difference was conversion.`;
+  if (!accuracy) return `${sample} At almost the same accuracy, the number of attempts explains the difference.`;
+  if (Math.sign(volume) !== Math.sign(accuracy)) {
+    return `${sample} ${volume > 0 ? 'You took more shots' : 'They took more shots'}, but ${accuracy > 0 ? 'you shot more accurately' : 'they shot more accurately'}.`;
+  }
+  return `${sample} ${volume > 0 ? 'You' : 'They'} had both more attempts and better accuracy.`;
 }

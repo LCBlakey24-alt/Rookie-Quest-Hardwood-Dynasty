@@ -1,3 +1,4 @@
+import type { PostgameLead } from './postgameStaff';
 import { mergeShotLines, type ShotLine } from './playerSkills';
 import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
@@ -32,6 +33,8 @@ export type SimulatedGameResult = {
   summary: string;
   playByPlay?: string[];
   managerPreparation?: PracticeEffect[];
+  // Captured from the prepared routine, so a later appointment does not rewrite this report.
+  postgameLead?: PostgameLead | null;
   firstHalf?: MatchPeriod;
   secondHalf?: MatchPeriod;
   overtime?: MatchPeriod;

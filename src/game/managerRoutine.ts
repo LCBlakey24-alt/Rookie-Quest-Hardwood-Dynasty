@@ -1,3 +1,4 @@
+import { normaliseReportLead } from './postgameStaff';
 import { dutyLead, normaliseDepartment, type StaffDepartment } from './staffDepartment';
 import { playerSkills } from './playerSkills';
 import { createDefaultRotation, resolveGameRotation } from './rotation';
@@ -23,6 +24,7 @@ export type ManagerRoutine = {
   planned: Record<PracticeSlot, TrainingFocus | null>;
   completed: PracticeEffect[];
   department?: StaffDepartment;
+  reportLeadId?: string | null;
   overrides?: { practice?: Partial<Record<PracticeSlot, TrainingFocus>>; lineup?: true };
 };
 export const MATCH_DAY = 6;
@@ -62,6 +64,7 @@ export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): Manage
   }
   if (value?.lineup === 'staff' && value.overrides?.lineup === true) overrides.lineup = true;
   const department = normaliseDepartment(value?.department);
+  const reportLeadId = normaliseReportLead(department, value?.reportLeadId);
   return {
     day,
     training: value?.training === 'staff' ? 'staff' : 'manager',
@@ -69,6 +72,7 @@ export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): Manage
     planned: { tuesday: isFocus(tuesday) ? tuesday : null, thursday: isFocus(thursday) ? thursday : null },
     completed,
     ...(department ? { department } : {}),
+    ...(reportLeadId !== undefined ? { reportLeadId } : {}),
     ...(Object.keys(overrides).length ? { overrides } : {}),
   };
 }

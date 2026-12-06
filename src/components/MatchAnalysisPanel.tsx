@@ -1,4 +1,4 @@
-import { analyseMatch } from '../game/matchAnalysis';
+import { analyseMatch, buildStaffMatchNotes } from '../game/matchAnalysis';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -13,7 +13,9 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam, o
   const report = analyseMatch(game, selectedTeamId);
   const team = report.teamId === homeTeam.id ? homeTeam : awayTeam;
   const opponent = report.oppositionId === awayTeam.id ? awayTeam : homeTeam;
-  const { details, next } = report;
+  const { details } = report;
+  const notes = buildStaffMatchNotes(game, report);
+  const next = notes.adjustment;
   const leading = details?.leading;
   return (
     <article className="panel match-analysis-panel" aria-labelledby="match-analysis-heading">
@@ -57,10 +59,17 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam, o
             </table>
           </div>
         </details>
+        {report.managed && <div className="analysis-staff">
+          <p className="eyebrow">Report prepared by</p>
+          <strong>{notes.lead?.name ?? (notes.historical ? 'Standard match report · staff not recorded' : 'No staff lead · box score only')}</strong>
+          {notes.interpretation && <p><strong>Data read:</strong> {notes.interpretation}</p>}
+          {notes.lead && !next && !notes.interpretation && <p className="muted">No further conclusion from this match’s evidence.</p>}
+        </div>}
         {next && <div className="analysis-adjustment">
           <p className="eyebrow">Try next game</p>
           <h4>{next.title}</h4>
           <p>{next.reason} {next.test}</p>
+          {notes.followUp && <p className="muted"><strong>How to test it:</strong> {notes.followUp}</p>}
           {next.link && <button className="secondary-action" onClick={openTactics}>Review Tactics</button>}
         </div>}
         <p className="muted analysis-caveat">These stats explain where the score separated, not which tactic caused it. Nothing changes automatically.</p>

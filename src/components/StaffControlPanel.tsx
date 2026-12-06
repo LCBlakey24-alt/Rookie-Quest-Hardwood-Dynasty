@@ -1,4 +1,5 @@
-import { assignStaff, dutyLead, dutyOptions } from '../game/staffDepartment';
+import { describeReportSkills, resolveReportLead } from '../game/postgameStaff';
+import { assignStaff, departmentMembers, dutyLead, dutyOptions } from '../game/staffDepartment';
 import type { TrainingFocus } from './TrainingScreen';
 import type { RotationPlan, Team } from '../types/basketball';
 import {
@@ -21,6 +22,7 @@ type Props = {
 export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, onChange, openTactics }: Props) {
   const trainingLead = dutyLead(routine.department, 'training').member;
   const lineupLead = dutyLead(routine.department, 'lineup').member;
+  const reportLead = resolveReportLead(routine.department, routine.reportLeadId);
   const trainer = trainingLead.name.split(' ')[0];
   const coach = lineupLead.name.split(' ')[0];
   let forecastTeam = team;
@@ -84,6 +86,21 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
             </select>
           </label>;
         })}
+      </div>
+      <div className="staff-card staff-report-assignment">
+        <label>Post-game report lead <select value={reportLead?.id ?? ''}
+          onChange={(event) => {
+            const id = event.target.value;
+            onChange((current) => ({ ...current, reportLeadId: id || null }));
+          }}>
+          <option value="">No staff lead · box score only</option>
+          {departmentMembers(routine.department).map((member) => (
+            <option key={member.id} value={member.id}>{member.name} · {member.role}</option>
+          ))}
+        </select></label>
+        <p className="muted">{reportLead
+          ? `${describeReportSkills(reportLead)}. Data Analysis ${reportLead.analysis} · Game Planning ${reportLead.planning} · Communication ${reportLead.communication}.`
+          : 'You still see all recorded match facts. No staff recommendations are added.'}</p>
       </div>
       {!preparationDue ? <p className="muted">No upcoming club fixture. Weekly responsibilities will carry forward.</p> : <>
         <section aria-label="Practice decisions" className="staff-panel">

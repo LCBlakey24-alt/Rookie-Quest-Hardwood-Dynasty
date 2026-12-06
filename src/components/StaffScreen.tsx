@@ -1,3 +1,4 @@
+import { resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
 import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
@@ -71,11 +72,15 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
               && (member.personality === 'Win Now' ? leadPlayer : developmentPlayer);
             const report = staffBriefForTeam(member, team) ?? (scout ? createStaffOpinion(scout, member).summary : undefined);
             return <StaffCard member={member} key={member.id} summary={report} brief={hire?.description}
-              duties={duties.map((duty) => duty === 'training' ? 'Practice adviser' : 'Lineup adviser')}>
+              duties={[
+                ...duties.map((duty) => duty === 'training' ? 'Practice adviser' : 'Lineup adviser'),
+                ...(resolveReportLead(routine.department, routine.reportLeadId)?.id === member.id ? ['Post-game report lead'] : []),
+              ]}>
               {hire && (releaseId === member.id ? <>
                 <p className="muted">Release this hire? If assigned, the original coach takes over their duty.</p>
                 <button className="secondary-action" onClick={() => {
-                  onChange((current) => ({ ...current, department: releaseStaff(current.department, member.id) }));
+                  onChange((current) => ({ ...current, department: releaseStaff(current.department, member.id),
+                    ...(current.reportLeadId === member.id ? { reportLeadId: undefined } : {}) }));
                   setReleaseId(null);
                 }}>Confirm release {member.name}</button>
                 <button className="secondary-action" onClick={() => setReleaseId(null)}>Cancel release</button>

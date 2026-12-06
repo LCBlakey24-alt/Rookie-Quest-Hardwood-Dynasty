@@ -1,3 +1,4 @@
+import { resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
@@ -512,7 +513,8 @@ export function App() {
     const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
-      result: { ...result, managerPreparation: practice },
+      result: { ...result, managerPreparation: practice,
+        postgameLead: resolveReportLead(preparedRoutine.department, preparedRoutine.reportLeadId) },
       state: {
         ...state,
         managedTeam: development.team,
