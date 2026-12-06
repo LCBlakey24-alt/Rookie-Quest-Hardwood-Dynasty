@@ -1037,7 +1037,12 @@ export function App() {
         )}
 
         {activeView === 'Team Select' && <TeamSelectScreen selectedTeamId={selectedTeam.id} teams={effectiveTeams} onSelectTeam={handleSelectTeam} onCreateCustomTeam={handleCreateCustomTeam} />}
-        {activeView === 'Roster' && <RosterScreen team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition} />}
+        {activeView === 'Roster' && <RosterScreen
+          key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
+          profileData={{ season: currentSeason, leagueResults: results, playoffResults, archive: careerHistory.resultArchive,
+            teamNames: new Map(effectiveTeams.map((team) => [team.id, team.name])), rotation, playerRoles: tactics.playerRoles,
+            openTactics: () => setActiveView('Tactics') }}
+        />}
         {activeView === 'Development' && <DevelopmentScreen latestDevelopmentReport={latestDevelopmentReport} team={selectedTeam} />}
         {activeView === 'Contracts' && <ContractsScreen
           team={selectedTeam} season={currentSeason} leagueResults={results} playoffResults={playoffResults}

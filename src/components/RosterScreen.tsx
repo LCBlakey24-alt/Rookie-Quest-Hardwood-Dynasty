@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, PlayerRole, Team } from '../types/basketball';
-import { PlayerAttributePanel } from './PlayerAttributePanel';
+import { PlayerProfileScreen, type ProfileData } from './PlayerProfileScreen';
 
 type RosterScreenProps = {
   team: Team;
   results: SimulatedGameResult[];
+  profileData: ProfileData;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
@@ -20,10 +21,33 @@ const roleOrder: Record<PlayerRole, number> = {
 
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
-export function RosterScreen({ team, results, onChangePlayerPosition }: RosterScreenProps) {
+export function RosterScreen({ team, results, profileData, onChangePlayerPosition }: RosterScreenProps) {
   const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
   const [sortBy, setSortBy] = useState<'Role' | 'OVR' | 'POT' | 'Age' | 'PPG'>('Role');
-  const [selectedPlayerId, setSelectedPlayerId] = useState(team.roster[0]?.id ?? '');
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const rosterPane = useRef<HTMLElement>(null);
+  const returnTo = useRef<{ id: string; top: number; left: number; tableLeft: number } | null>(null);
+  const selectedPlayer = team.roster.find((player) => player.id === selectedPlayerId);
+  useLayoutEffect(() => {
+    if (selectedPlayer || !returnTo.current) return;
+    const { id, top, left, tableLeft } = returnTo.current;
+    returnTo.current = null;
+    const buttons = rosterPane.current?.querySelectorAll<HTMLButtonElement>('[data-profile-player]');
+    const origin = [...(buttons ?? [])].find((button) => button.dataset.profilePlayer === id);
+    const table = rosterPane.current?.querySelector('.roster-table');
+    if (table) table.scrollLeft = tableLeft;
+    origin?.focus({ preventScroll: true });
+    window.scrollTo(left, top);
+  }, [selectedPlayer]);
+
+  function openProfile(id: string) {
+    returnTo.current = {
+      id, top: window.scrollY, left: window.scrollX, tableLeft: rosterPane.current?.querySelector('.roster-table')?.scrollLeft ?? 0,
+    };
+    setSelectedPlayerId(id);
+  }
+  if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} back={() => setSelectedPlayerId(null)} />;
+
   const profile = getTeamProfile(team.id);
   const sortedRoster = [...team.roster].sort((a, b) => {
     if (sortBy === 'OVR') return b.overall - a.overall;
@@ -39,7 +63,6 @@ export function RosterScreen({ team, results, onChangePlayerPosition }: RosterSc
     if (filter === 'High Upside') return player.potential - player.overall >= 8;
     return true;
   });
-  const selectedPlayer = team.roster.find((player) => player.id === selectedPlayerId) ?? filteredRoster[0] ?? team.roster[0];
   const averageOverall = Math.round(average(team.roster.map((player) => player.overall)));
   const averagePotential = Math.round(average(team.roster.map((player) => player.potential)));
   const bestProspect = [...team.roster].sort((a, b) => b.potential - a.potential)[0];
@@ -51,7 +74,7 @@ export function RosterScreen({ team, results, onChangePlayerPosition }: RosterSc
   const attributeLeaders = featuredAttributes.map((attribute) => getAttributeLeader(team.roster, attribute));
 
   return (
-    <section className="roster-screen">
+    <section className="roster-screen" ref={rosterPane}>
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Roster Management</p>
@@ -67,6 +90,55 @@ export function RosterScreen({ team, results, onChangePlayerPosition }: RosterSc
         <SummaryCard label="Fitness Watch" value={(tiredPlayers.length + injuredPlayers.length).toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
         <SummaryCard label="Near Growth" value={readyToGrow.length.toString()} helper="75%+ development" />
       </section>
+
+      <article className="panel roster-panel">
+        <div className="panel-header">
+          <div>
+            <p className="eyebrow">Full Squad</p>
+            <h3>Current Rotation</h3>
+            <p className="muted">Open a player’s name for their GM profile.</p>
+          </div>
+          <span className="chip">{team.playStyle}</span>
+        </div>
+
+        <div className="roster-table">
+          <div className="option-row" style={{ marginBottom: '1rem' }}>
+            {(['All', 'Starters', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
+              <button className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
+                {option}
+              </button>
+            ))}
+          </div>
+          <div className="option-row" style={{ marginBottom: '1rem' }}>
+            {(['Role', 'OVR', 'POT', 'Age', 'PPG'] as const).map((option) => (
+              <button className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
+                Sort: {option}
+              </button>
+            ))}
+          </div>
+          <div className="roster-row roster-row-header">
+            <span>Player</span>
+            <span>Pos</span>
+            <span>Age</span>
+            <span>Role</span>
+            <span>OVR</span>
+            <span>POT</span>
+            <span>Development</span>
+            <span>Form</span>
+            <span title="Points / rebounds / assists per game">PTS / REB / AST</span>
+          </div>
+
+          {filteredRoster.map((player) => (
+            <RosterRow
+              player={player}
+              key={player.id}
+              results={results}
+              onSelectPlayer={openProfile}
+              onChangePlayerPosition={onChangePlayerPosition}
+            />
+          ))}
+        </div>
+      </article>
 
       <section className="result-grid">
         <article className="panel roster-panel">
@@ -131,8 +203,6 @@ export function RosterScreen({ team, results, onChangePlayerPosition }: RosterSc
         </div>
       </article>
 
-      {selectedPlayer && <PlayerAttributePanel player={selectedPlayer} />}
-
       <article className="panel roster-panel">
         <div className="panel-header">
           <div>
@@ -182,54 +252,6 @@ export function RosterScreen({ team, results, onChangePlayerPosition }: RosterSc
         </div>
       </article>
 
-      <article className="panel roster-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Full Squad</p>
-            <h3>Current Rotation</h3>
-          </div>
-          <span className="chip">{team.playStyle}</span>
-        </div>
-
-        <div className="roster-table">
-          <div className="option-row" style={{ marginBottom: '1rem' }}>
-            {(['All', 'Starters', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
-              <button className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
-                {option}
-              </button>
-            ))}
-          </div>
-          <div className="option-row" style={{ marginBottom: '1rem' }}>
-            {(['Role', 'OVR', 'POT', 'Age', 'PPG'] as const).map((option) => (
-              <button className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
-                Sort: {option}
-              </button>
-            ))}
-          </div>
-          <div className="roster-row roster-row-header">
-            <span>Player</span>
-            <span>Pos</span>
-            <span>Age</span>
-            <span>Role</span>
-            <span>OVR</span>
-            <span>POT</span>
-            <span>Development</span>
-            <span>Form</span>
-            <span>Stats</span>
-          </div>
-
-          {filteredRoster.map((player) => (
-            <RosterRow
-              player={player}
-              key={player.id}
-              results={results}
-              isSelected={player.id === selectedPlayer?.id}
-              onSelectPlayer={setSelectedPlayerId}
-              onChangePlayerPosition={onChangePlayerPosition}
-            />
-          ))}
-        </div>
-      </article>
     </section>
   );
 }
@@ -253,23 +275,20 @@ function SummaryCard({ label, value, helper }: SummaryCardProps) {
 type RosterRowProps = {
   player: Player;
   results: SimulatedGameResult[];
-  isSelected: boolean;
   onSelectPlayer: (playerId: string) => void;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
-function RosterRow({ player, results, isSelected, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
+function RosterRow({ player, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
   const stats = getPlayerAverages(player.id, results);
   return (
-    <div className={isSelected ? 'roster-row selected' : 'roster-row'} onClick={() => onSelectPlayer(player.id)} role="button" tabIndex={0} onKeyDown={(event) => {
-      if (event.key === 'Enter' || event.key === ' ') onSelectPlayer(player.id);
-    }}>
+    <div className="roster-row">
       <div className="roster-player-cell">
-        <strong>{player.name}</strong>
+        <button type="button" className="roster-profile-link" data-profile-player={player.id} onClick={() => onSelectPlayer(player.id)}>{player.name}</button>
         <span>{player.archetype} · {getPlayerStatusTag(player)} · {getPlayerRecommendation(player)}</span>
       </div>
-      <span className="position-pill" onClick={(event) => event.stopPropagation()}>
-        <select value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>
+      <span className="position-pill">
+        <select aria-label={`Position for ${player.name}`} value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>
           {(['PG', 'SG', 'SF', 'PF', 'C'] as const).map((position) => (
             <option key={position} value={position}>{position}</option>
           ))}
@@ -281,20 +300,20 @@ function RosterRow({ player, results, isSelected, onSelectPlayer, onChangePlayer
       <strong>{player.potential}</strong>
       <Meter value={player.developmentProgress ?? 0} />
       <Meter value={player.form} />
-      <span>{stats.ppg.toFixed(1)} / {stats.rpg.toFixed(1)} / {stats.apg.toFixed(1)}</span>
+      <span>{stats.games ? `${stats.ppg.toFixed(1)} / ${stats.rpg.toFixed(1)} / ${stats.apg.toFixed(1)}` : '—'}</span>
     </div>
   );
 }
 
 function getPlayerAverages(playerId: string, results: SimulatedGameResult[]) {
   const boxScores = results.flatMap((result) => [...(result.homeBoxScore ?? []), ...(result.awayBoxScore ?? [])])
-    .filter((player) => player.playerId === playerId);
+    .filter((player) => player.playerId === playerId && player.minutes > 0);
   const games = boxScores.length;
-  if (!games) return { ppg: 0, rpg: 0, apg: 0 };
+  if (!games) return { games, ppg: 0, rpg: 0, apg: 0 };
   const points = boxScores.reduce((total, entry) => total + entry.points, 0);
   const rebounds = boxScores.reduce((total, entry) => total + entry.rebounds, 0);
   const assists = boxScores.reduce((total, entry) => total + entry.assists, 0);
-  return { ppg: points / games, rpg: rebounds / games, apg: assists / games };
+  return { games, ppg: points / games, rpg: rebounds / games, apg: assists / games };
 }
 
 function getPlayerRecommendation(player: Player) {

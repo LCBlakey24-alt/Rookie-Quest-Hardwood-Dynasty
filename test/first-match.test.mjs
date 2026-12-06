@@ -47,6 +47,7 @@ const { startNextSeason } = await server.ssrLoadModule('/src/game/seasonTransiti
 const { createEmptyCareerHistory } = await server.ssrLoadModule('/src/types/careerSave.ts');
 
 const { aggregateSeasonPlayers } = await server.ssrLoadModule('/src/game/seasonPlayerStats.ts');
+const { profileGameLog, profileSeasonLine } = await server.ssrLoadModule("/src/game/playerProfile.ts");
 const { newShotLine, playerSkills, neutralShootingRatings } = await server.ssrLoadModule('/src/game/playerSkills.ts');
 
 const { projectOffseasonRoster, signOffseasonFreeAgent } = await server.ssrLoadModule('/src/game/contractOffseason.ts');
@@ -1371,4 +1372,42 @@ test('opener delegation and keeping your plan do not change the weekly decision 
   assert.deepEqual(lineupForOpeningChoice(bristol, userPlan, fixture.id, { fixtureId: fixture.id, choice: 'staff' }), baseline);
   assert.equal(lineupForOpeningChoice(bristol, baseline, fixture.id, { fixtureId: fixture.id, choice: 'skip' }), baseline);
   assert.equal(routine.lineup, 'staff');
+});
+
+test('GM profile sources current appearances from the correct completed box score', () => {
+  const dante = bristol.roster.find(({ id }) => id === 'bristol-2');
+  const current = simulateGame(london, bristol, { rng: createSeededRng(723) });
+  const lines = profileGameLog([current], bristol, dante.id, new Map([[london.id, london.name]]));
+  const expected = current.awayBoxScore.find(({ playerId }) => playerId === dante.id);
+  assert.equal(lines.length, 1);
+  assert.deepEqual(lines[0], { key: 0, opponent: london.name, venue: 'Away', won: current.winnerTeamId === bristol.id,
+    clubScore: current.awayScore, opponentScore: current.homeScore, line: expected });
+  const league = profileSeasonLine(dante.id, bristol.id, 2, 2, 'league', [current], []);
+  assert.equal(league.games, 1);
+  assert.equal(league.points, expected.points);
+  assert.equal(league.minutes, expected.minutes);
+  assert.deepEqual(league.shooting, expected.shooting);
+  assert.equal(profileSeasonLine(dante.id, bristol.id, 2, 2, 'playoffs', [], []), undefined);
+  assert.deepEqual(profileGameLog([{ ...current, awayBoxScore: undefined, topPerformers: [expected] }], bristol, dante.id, new Map()), []);
+  assert.deepEqual(profileGameLog([{ ...current, awayBoxScore: [{ ...expected, minutes: 0 }] }], bristol, dante.id, new Map()), []);
+});
+
+test('GM profile separates archived competitions and leaves absent historical evidence unknown', () => {
+  const current = simulateGame(bristol, london, { rng: createSeededRng(825) });
+  const danteId = 'bristol-2';
+  const box = current.homeBoxScore.find(({ playerId }) => playerId === danteId);
+  const untracked = { ...current, homeBoxScore: [{ ...box, shooting: undefined }] };
+  const league = aggregateSeasonPlayers([current, untracked], bristol.id);
+  const playoffs = aggregateSeasonPlayers([current], bristol.id);
+  const archive = [
+    { seasonNumber: 1, regularSeasonResults: [untracked] },
+    { seasonNumber: 2, managedClubPlayers: { league, playoffs } },
+  ];
+  const historical = profileSeasonLine(danteId, bristol.id, 2, 3, 'league', [], archive);
+  assert.equal(historical.games, 2);
+  assert.equal(historical.trackedGames, 1);
+  assert.deepEqual(historical.shooting, box.shooting);
+  assert.equal(profileSeasonLine(danteId, bristol.id, 2, 3, 'playoffs', [], archive).games, 1);
+  assert.equal(profileSeasonLine(danteId, bristol.id, 1, 3, 'league', [], archive), undefined);
+  assert.equal(profileSeasonLine(danteId, london.id, 2, 3, 'league', [], archive), undefined);
 });

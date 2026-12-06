@@ -1,0 +1,177 @@
+/* Courtside Slate is scoped to the GM dossier. */
+.content-area:has(> .gm-profile) > .hero-card { display: none; }
+
+.gm-profile {
+  --gm-ink: #0b1118;
+  --gm-slate: #131d28;
+  --gm-border: #293747;
+  --gm-text: #f3f5f7;
+  --gm-muted: #aab8c6;
+  --gm-orange: #ff9a4d;
+  --gm-teal: #63dbc7;
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+  background: var(--gm-ink);
+  color: var(--gm-text);
+  padding: clamp(.85rem, 2vw, 1.5rem);
+  border: 1px solid var(--gm-border);
+  border-radius: 12px;
+  font-size: .94rem;
+  line-height: 1.45;
+}
+
+.gm-profile :is(h2, h3, h4, p, dl, dd) { margin: 0; }
+.gm-profile :is(h2, h3, h4) { line-height: 1.15; }
+.gm-profile h2 { font-size: clamp(1.9rem, 3.5vw, 3rem); letter-spacing: -.04em; }
+.gm-profile h3 { font-size: 1.16rem; }
+.gm-profile h4 { font-size: 1rem; }
+.gm-profile p, .gm-profile dt { color: var(--gm-muted); }
+.gm-profile .gm-profile-kicker {
+  font-size: .73rem;
+  color: var(--gm-teal);
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.gm-profile-hero, .gm-profile-identity, .gm-profile-ratings, .gm-profile-switcher, .gm-profile-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.gm-profile-hero {
+  justify-content: space-between;
+  background: var(--gm-slate);
+  border: 1px solid var(--gm-border);
+  border-left: 3px solid var(--gm-teal);
+  border-radius: 8px;
+  padding: 1rem;
+}
+.gm-profile-identity { flex-wrap: nowrap; }
+.gm-profile-identity > div { display: grid; gap: .27rem; }
+.gm-profile-ratings > div {
+  background: var(--gm-ink);
+  border: 1px solid var(--gm-border);
+  text-align: center;
+  min-width: 5rem;
+  border-radius: 6px;
+  padding: .45rem .65rem;
+}
+.gm-profile-ratings span, .gm-profile-ratings strong { display: block; }
+.gm-profile-ratings span { color: var(--gm-muted); font-size: .77rem; }
+.gm-profile-ratings strong, .gm-profile-metrics dd { font-variant-numeric: tabular-nums; }
+.gm-profile-ratings strong { font-size: 1.6rem; }
+.gm-profile-switcher { border-bottom: 1px solid var(--gm-border); padding-bottom: .55rem; }
+.gm-profile-button, .gm-profile select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid #566777;
+  border-radius: 6px;
+  color: var(--gm-text);
+  background: var(--gm-ink);
+  padding: .45em .82em;
+  min-height: 2.45em;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gm-profile-button:hover { border-color: var(--gm-orange); }
+.gm-profile-button[aria-pressed="true"], .gm-profile .gm-profile-action {
+  background: var(--gm-orange);
+  color: var(--gm-ink);
+  border-color: var(--gm-orange);
+}
+.gm-profile-button:focus-visible, .gm-profile select:focus-visible, .gm-profile summary:focus-visible, .gm-profile h2:focus-visible, .roster-profile-link:focus-visible {
+  outline: 3px solid #ffdfaa;
+  outline-offset: 3px;
+}
+.gm-profile-grid { display: grid; gap: .85rem; min-width: 0; }
+.gm-profile-overview { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.gm-profile-attributes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.gm-profile-card {
+  background: var(--gm-slate);
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  padding: .9rem;
+  min-width: 0;
+}
+.gm-profile-card > * + *, .gm-profile-shooting > * + * { margin-top: .58rem; }
+.gm-profile-fit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .9rem; }
+.gm-profile-rating {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .2rem .4rem;
+  align-items: end;
+  font-size: .91em;
+}
+.gm-profile-rating > strong { color: var(--gm-teal); font-variant-numeric: tabular-nums; }
+.gm-profile-rating > progress {
+  grid-column: 1 / -1;
+  display: block;
+  height: 5px;
+  width: 100%;
+  appearance: none;
+  color: var(--gm-teal);
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--gm-border);
+}
+.gm-profile-rating > progress::-webkit-progress-bar { background: var(--gm-border); }
+.gm-profile-rating > progress::-webkit-progress-value { background: var(--gm-teal); }
+.gm-profile-rating > progress::-moz-progress-bar { background: var(--gm-teal); }
+.gm-profile-card .gm-profile-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+  gap: .45rem;
+  margin-block: .65rem;
+}
+.gm-profile-metrics > div {
+  background: var(--gm-ink);
+  border: 1px solid var(--gm-border);
+  border-radius: 5px;
+  padding: .45rem .55rem;
+}
+.gm-profile-metrics dt { font-size: .83em; }
+.gm-profile-metrics dd { font-weight: 750; overflow-wrap: anywhere; }
+.gm-profile-note { font-size: .93em; }
+.gm-profile-note strong { color: var(--gm-text); }
+.gm-profile-filters { align-items: flex-end; }
+.gm-profile-filters label { display: grid; gap: .2rem; color: var(--gm-muted); }
+.gm-profile-shooting table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+.gm-profile-shooting :is(th, td) { border-bottom: 1px solid var(--gm-border); padding: .36rem .35rem; }
+.gm-profile-shooting thead, .gm-profile-game span { color: var(--gm-muted); }
+.gm-profile-shooting :is(th, td):not(:first-child) { text-align: right; }
+.gm-profile-game { border-top: 1px solid var(--gm-border); padding: .55rem 0; }
+.gm-profile summary { cursor: pointer; font-weight: 700; }
+.gm-profile-game summary span { display: block; font-size: .94em; margin: .2rem 0 0 1rem; }
+.gm-profile-game .gm-profile-shooting { padding: .6rem 0 .15rem 1rem; }
+.roster-profile-link {
+  border: 0;
+  background: transparent;
+  color: #f3f5f7;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  padding: .16rem 0;
+  text-align: left;
+  width: fit-content;
+  text-decoration: underline;
+  text-decoration-color: #ff9a4d;
+  text-underline-offset: .2em;
+}
+.roster-profile-link:hover { color: #ff9a4d; }
+@media (min-width: 950px) {
+  .density-tv .gm-profile { font-size: 1rem; }
+  .density-tv .gm-profile :is(button, select) { min-height: 2.5rem; }
+}
+.gm-profile .gm-profile-game-shots { color: var(--gm-muted); font-size: .9em; }
+.gm-profile-game-shots strong { color: var(--gm-text); }
+@media (max-width: 480px) {
+  .gm-profile-fit { grid-template-columns: 1fr; }
+}
