@@ -16,7 +16,8 @@ const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staff
 const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfiles, staffRoles } =
   await server.ssrLoadModule('/src/game/staffRatings.ts');
 
-const { shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
+const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
+const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { createDefaultRotation, resolveGameRotation } = await server.ssrLoadModule('/src/game/rotation.ts');
@@ -754,7 +755,7 @@ test('old engine-3 paused match resumes byte-for-byte against the original build
   const neutral = (team) => ({ ...team, roster: team.roster.map((p) => ({ ...p, skills: { ...p.skills, ...neutralShootingRatings } })) });
   const stream = createSeededRng(2026);
   let calls = 0;
-  const initial = startMatch(neutral(bristol), neutral(london), { rng: () => { calls++; return stream(); } });
+  const initial = startMatch(neutral(bristol), neutral(london), { engineVersion: 4, rng: () => { calls++; return stream(); } });
   assert.deepEqual([calls, initial.firstHalf.homeScore, initial.firstHalf.awayScore], [801, 63, 59]);
   const savedV3 = JSON.parse(JSON.stringify({ ...initial, engineVersion: 3, home: { ...initial.home, team: bristol } },
     (key, value) => key === 'quality' ? undefined : value));
@@ -1099,13 +1100,13 @@ test('same 12 of 24 threes can warrant watching or testing a change, depending o
   assert.equal(report(match(30)).shotQuality, null);
 });
 
-test('new shot evidence does not change RNG, any of 80 complete match results, or overtime', () => {
+test('shot evidence preserves the engine-4 RNG, 80 complete match results and overtime', () => {
   const stripQuality = (key, value) => key === 'quality' ? undefined : value;
   let calls = 0, overtimes = 0;
   const games = Array.from({ length: 80 }, (_, i) => {
     const rng = createSeededRng(i + 1);
-    const match = simulateGame(bristol, london, { rng: () => { calls++; return rng(); } });
-    const standard = simulateGame(bristol, london, { collectShotQuality: false, rng: createSeededRng(i + 1) });
+    const match = simulateGame(bristol, london, { engineVersion: 4, rng: () => { calls++; return rng(); } });
+    const standard = simulateGame(bristol, london, { engineVersion: 4, collectShotQuality: false, rng: createSeededRng(i + 1) });
     assert.equal(JSON.stringify(match, stripQuality), JSON.stringify(standard));
     if (match.overtime) overtimes++;
     for (const row of [...match.homeBoxScore, ...match.awayBoxScore]) {
@@ -1410,4 +1411,97 @@ test('GM profile separates archived competitions and leaves absent historical ev
   assert.equal(profileSeasonLine(danteId, bristol.id, 2, 3, 'playoffs', [], archive).games, 1);
   assert.equal(profileSeasonLine(danteId, bristol.id, 1, 3, 'league', [], archive), undefined);
   assert.equal(profileSeasonLine(danteId, london.id, 2, 3, 'league', [], archive), undefined);
+});
+
+test('court depth gives deterministic spots and favours higher-rated locations inside the same zone', () => {
+  const dante = bristol.roster.find(({ id }) => id === 'bristol-2');
+  const ratings = spotRatings(dante, playerSkills(dante));
+  assert.equal(Object.keys(ratings).length, 18);
+  assert.deepEqual(ratings, spotRatings(JSON.parse(JSON.stringify(dante)), playerSkills(dante)));
+  assert.ok(Object.values(ratings).every((value) => value >= 25 && value <= 99));
+  const spots = courtBands.flatMap((band) => [...band.spots]);
+  assert.equal(new Set(spots.map(({ id }) => id)).size, 18);
+  const strongLeft = { ...ratings, threeLeftCorner: 95, threeRightCorner: 55 };
+  const mirrored = { ...ratings, threeLeftCorner: 55, threeRightCorner: 95 };
+  const picks = (values) => Array.from({ length: 1000 }, (_, i) => chooseCourtSpot('corner', values, i / 1000));
+  const leftCount = (values) => picks(values).filter(({ id }) => id === 'threeLeftCorner').length;
+  assert.ok(leftCount(strongLeft) > 800 && leftCount(mirrored) < 200);
+  assert.ok(picks(strongLeft).every(({ zone }) => zone === 'corner'));
+});
+
+test('weak-hand gaps raise preference and a better press can force the weaker hand', () => {
+  const dante = bristol.roster.find(({ id }) => id === 'bristol-2');
+  const finn = get('newcastle-knights').roster.find(({ id }) => id === 'newcastle-1');
+  const hands = handSkills(dante, playerSkills(dante).handle);
+  assert.deepEqual(hands, { left: 46, right: 72, dominant: 'right' });
+  assert.equal(handSkills(finn, playerSkills(finn).handle).dominant, 'left');
+  const balanced = { left: 72, right: 72, dominant: 'right' };
+  assert.equal(preferredHandShare(hands), .89);
+  assert.equal(preferredHandShare(balanced), .5);
+  assert.equal(dribbleDecision(hands, 90, 'Man-to-Man', .7).hand, 'right');
+  const press = dribbleDecision(hands, 90, 'Press', .7);
+  assert.equal(press.hand, 'left');
+  assert.equal(press.forcedWeak, true);
+  assert.equal(press.rating, 46);
+  assert.ok(press.predictabilityCost > 0);
+  assert.equal(dribbleDecision(balanced, 90, 'Press', .7).predictabilityCost, 0);
+});
+
+test('engine 5 uses location reads in live play and resumes its own results deterministically', () => {
+  const match = startMatch(bristol, london, { rng: createSeededRng(9881) });
+  assert.equal(match.engineVersion, 5);
+  const restored = JSON.parse(JSON.stringify(match));
+  assert.deepEqual(finishMatch(restored, createSeededRng(997)), finishMatch(match, createSeededRng(997)));
+  for (const version of [4, 5]) {
+    const events = [];
+    const result = playPossessionPeriod(match.home, match.away, createSeededRng(27331), false, version, true, {
+      possessionsPerSide: 40,
+      observe: (text) => events.push(text),
+    });
+    assert.equal(total(result.homeBoxScore, 'points'), result.homeScore);
+    assert.equal(total(result.awayBoxScore, 'points'), result.awayScore);
+    assert.equal(events.some((text) => /scores [23] from |misses from /.test(text)), version === 5);
+  }
+});
+
+test('pass context and defender role change which specialist attributes apply', () => {
+  assert.deepEqual([passType('above', true), passType('rim', false), passType('corner', false), passType('paint', true)],
+    ['longPass', 'bouncePass', 'shortPass', 'bouncePass']);
+  const player = bristol.roster[0];
+  const base = playerSkills(player);
+  const ratings = detailedSkills(player, base);
+  assert.equal(Object.keys(ratings).length, 13);
+  assert.ok(Object.values(ratings).every((value) => value >= 25 && value <= 99));
+  const rim = courtBands[0].spots[1];
+  const post = courtBands[1].spots[0];
+  const jumper = courtBands[2].spots[1];
+  assert.ok(detailedShotContest(rim, { ...ratings, blocking: 95 }, base) > detailedShotContest(rim, { ...ratings, blocking: 55 }, base));
+  assert.equal(detailedShotContest(jumper, { ...ratings, blocking: 95 }, base), detailedShotContest(jumper, { ...ratings, blocking: 55 }, base));
+  assert.ok(detailedShotContest(post, { ...ratings, postDefence: 95 }, base) > detailedShotContest(post, { ...ratings, postDefence: 55 }, base));
+  assert.equal(detailedShotContest(rim, { ...ratings, postDefence: 95 }, base), detailedShotContest(rim, { ...ratings, postDefence: 55 }, base));
+});
+
+test('pressing in engine 5 produces forced-hand turnovers without changing old engine behaviour', () => {
+  const match = startMatch(bristol, london, { tipOffOnly: true });
+  const defence = { ...match.away, tactics: { ...match.away.tactics, defensiveStyle: 'Press' } };
+  const measure = (version, side) => {
+    let forcedHands = 0, blocks = 0, steals = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      playPossessionPeriod(match.home, side, createSeededRng(seed), false, version, true, {
+        possessionsPerSide: 40,
+        observe: (line) => {
+          if (line.includes('press sends them')) forcedHands++;
+          if (line.includes(' blocks ')) blocks++;
+          if (line.includes(' steals it from ')) steals++;
+        },
+      });
+    }
+    return { forcedHands, blocks, steals };
+  };
+  const normal = measure(5, { ...defence, tactics: { ...defence.tactics, defensiveStyle: 'Man-to-Man' } });
+  const press = measure(5, defence);
+  const old = measure(4, defence);
+  assert.equal(normal.forcedHands, 0);
+  assert.ok(press.forcedHands > 0 && press.blocks > 0 && press.steals > 0);
+  assert.deepEqual(old, { forcedHands: 0, blocks: 0, steals: 0 });
 });

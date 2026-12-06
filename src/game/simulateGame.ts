@@ -45,6 +45,7 @@ export type SimulatedGameResult = {
 
 type SimulateGameOptions = {
   collectShotQuality?: boolean;
+  engineVersion?: PossessionEngineVersion;
   tipOffOnly?: boolean;
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
@@ -93,8 +94,9 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     tactics: options.awayTactics ?? defaultTactics,
     preparation: options.awayPreparation,
   };
-  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, LATEST_POSSESSION_ENGINE, options.collectShotQuality !== false);
-  return { engineVersion: LATEST_POSSESSION_ENGINE, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
+  const engineVersion = options.engineVersion ?? LATEST_POSSESSION_ENGINE;
+  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false);
+  return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
 }
 
@@ -106,8 +108,9 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const away = change('away');
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
-  const nextPeriod = (period: 'second' | 'overtime') => match.engineVersion === 3 || match.engineVersion === 4
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', match.engineVersion, match.collectShotQuality !== false)
+  const version = match.engineVersion;
+  const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;

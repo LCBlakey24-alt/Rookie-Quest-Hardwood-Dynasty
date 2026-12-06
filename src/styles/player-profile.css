@@ -175,3 +175,17 @@
 @media (max-width: 480px) {
   .gm-profile-fit { grid-template-columns: 1fr; }
 }
+
+.gm-court-bands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .65rem;
+}
+.gm-court-band {
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid var(--gm-border);
+  border-radius: 6px;
+  background: var(--gm-ink);
+}
+.gm-court-band .gm-profile-rating { margin-top: .48rem; }

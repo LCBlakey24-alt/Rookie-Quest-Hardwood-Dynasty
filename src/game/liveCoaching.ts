@@ -125,7 +125,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   // One match-clock minute pulsed at a time. No future possession is rolled before this call.
   const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
     - Number(rng() < -(paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20);
-  const part = playPossessionPeriod(home, away, rng, false, 4, true, {
+  const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, true, {
     possessionsPerSide, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
