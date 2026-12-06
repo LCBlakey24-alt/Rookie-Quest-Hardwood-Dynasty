@@ -1,57 +1,55 @@
-body.sidebar-is-collapsed .app-shell {
-  grid-template-columns: 64px 1fr;
+.app-shell.sidebar-is-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+.sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  margin-bottom: .65rem;
 }
-
+.sidebar-heading .brand-lockup {
+  margin-bottom: 0;
+  gap: .5rem;
+  min-width: 0;
+}
 .sidebar-collapse-toggle {
-  position: fixed;
-  top: 16px;
-  left: 196px;
-  z-index: 20;
+  flex: 0 0 auto;
   width: 36px;
   height: 36px;
-  border: 1px solid rgba(249, 115, 22, 0.42);
-  color: #fed7aa;
-  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid var(--club-accent, #fdbb85);
+  color: var(--club-accent, #fdbb85);
+  background: var(--club-ink, #0b1118);
   cursor: pointer;
-  font-size: 1.1rem;
-  font-weight: 900;
-  border-radius: 10px;
+  font: 900 1.25rem/1 system-ui, sans-serif;
 }
-
-body.sidebar-is-collapsed .sidebar-collapse-toggle {
-  left: 48px;
-}
-
-body.sidebar-is-collapsed .sidebar {
-  padding: 0.7rem 0.5rem;
-}
-
-body.sidebar-is-collapsed .brand-lockup > div:not(.brand-mark),
-body.sidebar-is-collapsed .nav-item .nav-label,
-body.sidebar-is-collapsed .soon-pill {
-  display: none;
-}
-
-body.sidebar-is-collapsed .nav-item {
+.sidebar-collapse-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sidebar-is-collapsed .sidebar { padding: .7rem .5rem; }
+.sidebar-is-collapsed .sidebar-heading { flex-direction: column; }
+.sidebar-is-collapsed .sidebar-heading .brand-lockup > div:not(.brand-mark),
+.sidebar-is-collapsed .nav-item .nav-label,
+.sidebar-is-collapsed .soon-pill,
+.sidebar-is-collapsed .sidebar-quick-help { display: none; }
+.sidebar-is-collapsed .nav-item {
   display: flex;
   justify-content: center;
-  padding: 0.85rem 0;
+  padding: .6rem 0;
   min-height: 34px;
 }
-
-body.sidebar-is-collapsed .sidebar {
-  overflow: hidden;
+.gm-settings-trigger { margin-bottom: .35rem; }
+.gm-settings-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  color: #eef2f8;
+  background: var(--club-ink, #131d28);
+  border: 1px solid var(--club-accent, #536477);
+  padding: .75rem 1rem;
 }
-
+.gm-settings-dialog::backdrop { background: #050b14ba; }
+.gm-settings-dialog h2 { margin: 0 0 .55rem; }
+.gm-settings-group { margin: 0 0 .55rem; border: 1px solid #47576c; }
+.gm-settings-group legend { padding: 0 .35rem; color: #eef2f8; }
+.gm-first-week-guide { margin-block: .5rem; padding: .45rem .65rem; }
+.gm-first-week-guide > summary { font-weight: 700; cursor: pointer; }
+.gm-first-week-guide[open] > summary { margin-bottom: .5rem; }
 @media (max-width: 980px) {
-  body.sidebar-is-collapsed .app-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar-collapse-toggle,
-  body.sidebar-is-collapsed .sidebar-collapse-toggle {
-    top: 1rem;
-    right: 1rem;
-    left: auto;
-  }
+  .app-shell.sidebar-is-collapsed { grid-template-columns: 1fr; }
+  .sidebar-is-collapsed .sidebar-heading { flex-direction: row; }
 }

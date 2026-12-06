@@ -1,3 +1,5 @@
+import { GMDashboardSettings } from './components/GMDashboardSettings';
+import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed } from './sidebarToggle';
 import { ClubKits } from './components/ClubKits';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
@@ -11,7 +13,7 @@ import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type Fir
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
@@ -130,6 +132,8 @@ export function App() {
   const [simKeyEvent, setSimKeyEvent] = useState<SimKeyEvent>('Next My Game');
   const [isSimulating, setIsSimulating] = useState(false);
   const [pendingMatch, setPendingMatch] = useState<PendingMatch | null>(initialSave?.pendingMatch ?? null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const dashboardContent = useRef<HTMLElement>(null);
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
@@ -820,66 +824,42 @@ export function App() {
     );
   }
 
+  function jumpToMatchDay(event: MouseEvent<HTMLAnchorElement>) {
+    const content = dashboardContent.current;
+    const matchDay = content?.querySelector<HTMLElement>('#match-day');
+    const calendar = content?.querySelector('.gm-calendar');
+    if (!matchDay || !calendar) return;
+    event.preventDefault();
+    const target = matchDayScrollTop(matchDay.getBoundingClientRect().top, window.scrollY, calendar.getBoundingClientRect().height);
+    matchDay.focus({ preventScroll: true });
+    window.scrollTo({ top: target, behavior: 'instant' });
+  }
+
   return (
-    <main className="app-shell club-branded" style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
-      {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day">Skip to match day</a>}
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+      {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
       <aside className="sidebar">
-        <div className="brand-lockup">
-          <div className="brand-mark">
-            <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name} logoSrc={selectedTeam.miniLogoUrl ?? selectedTeam.logoUrl} size={28} />
+        <div className="sidebar-heading">
+          <div className="brand-lockup">
+            <div className="brand-mark">
+              <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name} logoSrc={selectedTeam.miniLogoUrl ?? selectedTeam.logoUrl} size={28} />
+            </div>
+            <div>
+              <p className="eyebrow">Prototype 0.1</p>
+              <h1>Hardwood Dynasty</h1>
+            </div>
           </div>
-          <div>
-            <p className="eyebrow">Prototype 0.1</p>
-            <h1>Hardwood Dynasty</h1>
-          </div>
+          <button className="sidebar-collapse-toggle" type="button" aria-controls="gm-sidebar-nav" aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
+              const next = !sidebarCollapsed;
+              setSidebarCollapsed(next);
+              writeSidebarCollapsed(next);
+            }}><span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span></button>
         </div>
+        <GMDashboardSettings display={displayDensity} focus={focusMode} motion={motionMode}
+          onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
 
-        <div className="density-switcher panel">
-          <p className="eyebrow">Display</p>
-          <div className="option-row">
-            {(['Normal', 'Compact', 'Ultra', 'TV'] as const).map((mode) => (
-              <button
-                className={displayDensity === mode ? 'option-button active' : 'option-button'}
-                key={mode}
-                aria-pressed={displayDensity === mode}
-                title={mode === 'TV' ? 'Larger text and controls for a big screen' : undefined}
-                onClick={() => setDisplayDensity(mode)}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="density-switcher panel">
-          <p className="eyebrow">Focus</p>
-          <div className="option-row">
-            {(['My Team', 'League'] as const).map((mode) => (
-              <button
-                className={focusMode === mode ? 'option-button active' : 'option-button'}
-                key={mode}
-                onClick={() => setFocusMode(mode)}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="density-switcher panel">
-          <p className="eyebrow">Motion</p>
-          <div className="option-row">
-            {(['Standard', 'Reduced'] as const).map((mode) => (
-              <button
-                className={motionMode === mode ? 'option-button active' : 'option-button'}
-                key={mode}
-                onClick={() => setMotionMode(mode)}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <nav className="sidebar-nav" aria-label="Main navigation">
+        <nav className="sidebar-nav" id="gm-sidebar-nav" aria-label="Main navigation">
           <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -900,7 +880,7 @@ export function App() {
             );
           })}
         </nav>
-        <article className="panel" style={{ marginTop: '0.6rem' }}>
+        <article className="panel sidebar-quick-help" style={{ marginTop: '0.6rem' }}>
           <p className="eyebrow">Quick Help</p>
           <div className="assistant-notes">
             <div className="assistant-note"><strong>OVR</strong><span>Current player level right now.</span></div>
@@ -910,39 +890,11 @@ export function App() {
         </article>
       </aside>
 
-      <section className="content-area">
+      <section className="content-area" ref={dashboardContent}>
         <ClubCalendar calendar={calendar}
           openSchedule={activeView === 'Schedule' || activeView === 'Playoffs' ? undefined
             : () => setActiveView(careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule')} />
         {saveStatus}
-        <header className="hero-card">
-          <div>
-            <p className="eyebrow club-eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
-            <h2 className="club-identity-heading">{selectedTeam.name}</h2>
-            <p className="hero-copy">{selectedTeam.identity}. Built for {selectedTeam.playStyle.toLowerCase()} basketball.</p>
-          </div>
-          <div className="team-badge" style={{ borderColor: selectedTeam.primaryColor }}>
-            <TeamLogo
-              teamId={selectedTeam.id}
-              teamName={selectedTeam.name}
-              logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl}
-              size={44}
-            />
-          </div>
-        </header>
-
-        {activeView === 'Dashboard' && <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={selectedTeam} /></details>}
-
-        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
-          <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
-            opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
-            plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
-            choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
-            play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
-        )}
-        {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
-          <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
-        )}
         {activeView === 'Dashboard' && (
           <MatchDayPanel
             currentRound={currentRound}
@@ -972,6 +924,36 @@ export function App() {
           />
         )}
 
+        <header className="hero-card">
+          <div>
+            <p className="eyebrow club-eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
+            <h2 className="club-identity-heading">{selectedTeam.name}</h2>
+            <p className="hero-copy">{selectedTeam.identity}. Built for {selectedTeam.playStyle.toLowerCase()} basketball.</p>
+          </div>
+          <div className="team-badge" style={{ borderColor: selectedTeam.primaryColor }}>
+            <TeamLogo
+              teamId={selectedTeam.id}
+              teamName={selectedTeam.name}
+              logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl}
+              size={44}
+            />
+          </div>
+        </header>
+
+        {activeView === 'Dashboard' && <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={selectedTeam} /></details>}
+
+        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
+          <details className="panel gm-first-week-guide"><summary>First-week guide</summary>
+            <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
+              opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
+              plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
+              choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
+              play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
+          </details>
+        )}
+        {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
+          <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
+        )}
         {activeView === 'Dashboard' && (
           <article className="panel" aria-label="Manager routine">
             <h3>Club routine</h3>
@@ -1256,11 +1238,11 @@ function MatchDayPanel({
         <>
           <div className="match-day-header">
             <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · BSBL regular season</p>
-            <h3>
+            <h2>
               <span className="match-day-club"><TeamLogo teamId={nextHomeTeam.id} teamName={nextHomeTeam.name} logoSrc={nextHomeTeam.logoUrl ?? nextHomeTeam.miniLogoUrl} size={52} decorative />{nextHomeTeam.name}</span>
               <span className="match-day-versus">vs</span>
               <span className="match-day-club"><TeamLogo teamId={nextAwayTeam.id} teamName={nextAwayTeam.name} logoSrc={nextAwayTeam.logoUrl ?? nextAwayTeam.miniLogoUrl} size={52} decorative />{nextAwayTeam.name}</span>
-            </h3>
+            </h2>
             <div className="tactics-summary-row">
               <span>{tactics.pace} pace</span><span>{tactics.offensiveFocus}</span><span>{tactics.defensiveStyle}</span>
             </div>
@@ -1270,7 +1252,7 @@ function MatchDayPanel({
           </p>}
           <div className="match-day-actions">
             <button className="primary-action" disabled={isSimulating} onClick={handleLiveCoaching}>Coach Live</button>
-            <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Play My Next Game</button>
+            <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Sim to Half-Time</button>
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
           </div>
           <details className="match-day-shortcuts">
@@ -1291,7 +1273,7 @@ function MatchDayPanel({
         </>
       ) : (
         <>
-          <h3>{championName ? 'Season complete' : remainingRegularGames ? 'Your regular-season games are complete' : 'Regular season complete'}</h3>
+          <h2>{championName ? 'Season complete' : remainingRegularGames ? 'Your regular-season games are complete' : 'Regular season complete'}</h2>
           {hasRivalBids && <button className="option-button" onClick={openFreeAgents}>Review Rival Offers</button>}
           {remainingRegularGames > 0 ? (
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Remaining League Games</button>

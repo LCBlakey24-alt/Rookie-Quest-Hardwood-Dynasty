@@ -23,7 +23,7 @@ The aim is to prove the club-management loop before graphics or animation work. 
 
 ## Half-time decisions
 
-- Choose **Play My Next Game** on the Dashboard or **Play My Playoff Game** in Playoffs. The match stops after a simulated first half, with the actual score and each club’s scoring leader.
+- Choose **Sim to Half-Time** on the Dashboard or **Play My Playoff Game** in Playoffs. The match stops after a simulated first half, with the actual score and each club’s scoring leader.
 - **Keep Plan** or switch your pace for the remainder of this game. Faster pace tends to increase both teams’ scoring; slower pace reduces it. It does not guarantee a win, change the first half, or rewrite your permanent tactics.
 - The half-time save can be resumed after reload or exported. The fixture only changes standings, condition and development when it ends. Earlier fixtures on the schedule can already be complete.
 - **Quick Sim My Next Game**, round and season shortcuts use the same engine and keep your plan. Results show half-time and second-half scoring, plus a simplified decisive overtime if regulation is tied. Older results remain readable as prior-version recaps.
@@ -60,6 +60,6 @@ The signed player is added to the rival’s official rotation and appears in lea
 
 ## Desktop-first display direction
 
-The Dashboard starts with Match day: next opponent, home or away, Play My Next Game and Quick Sim. Round and full-season shortcuts remain in the “Simulation shortcuts” expander. Existing rival-offer warnings now sit before the action that could close those offers. The game and its launcher consistently use Hardwood Dynasty.
+The Dashboard starts with Match day: next opponent, home or away, Sim to Half-Time and Quick Sim. Round and full-season shortcuts remain in the “Simulation shortcuts” expander. Existing rival-offer warnings now sit before the action that could close those offers. The game and its launcher consistently use Hardwood Dynasty.
 
 Choose **Display → TV** for larger text and visible keyboard focus on wide screens. Tab and Enter work in the browser, with a first-tab shortcut to Match day and focus on Keep Plan at half-time in TV mode. This is a desktop browser display mode, not a Steam release, console version or controller implementation. Mobile-specific navigation and rotation work stays deferred.
