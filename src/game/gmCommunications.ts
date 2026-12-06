@@ -1,3 +1,4 @@
+import { tradeEmail } from './clubTrades';
 import type { Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { campPersonality, type CampResult } from './developmentCamps';
@@ -25,7 +26,7 @@ export type GMCommunications = {
 };
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
-  mediaLink?: true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
+  mediaLink?: true; tradeLink?: true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
 function campEmail(report: CampResult): GMMessage {
@@ -56,6 +57,8 @@ function campText(report: CampResult, team: Team): GMMessage {
 export function gmMessages(history: CareerHistory, team: Team, clock: GMClock) {
   const item = visibleMediaCase(history, clock);
   const out: GMMessage[] = item ? [mediaTip(item)] : [];
+  const correspondence = tradeEmail(history, clock);
+  if (correspondence) out.unshift(correspondence);
   const records = Array.isArray(history.campResults) ? history.campResults : [];
   for (const report of [...records].reverse()) {
     if (!report || report.season >= clock.season) continue;

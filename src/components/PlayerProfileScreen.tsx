@@ -47,6 +47,9 @@ export function PlayerProfileScreen({ data, team, player, back }: {
   const seasonLine = section === 'Stats'
     ? profileSeasonLine(player.id, team.id, statSeason, data.season, competition, competitionResults, data.archive)
     : undefined;
+  const archivedStints = section === 'Stats' && statSeason < data.season
+    ? data.archive.find((row) => row.seasonNumber === statSeason)?.otherTradeStints?.[competition]?.filter((row) => row.playerId === player.id) ?? []
+    : [];
   const appearances = section === 'Game Log'
     ? profileGameLog(competitionResults, team, player.id, data.teamNames) : [];
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
@@ -97,7 +100,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
               <p className="gm-profile-kicker">On-court evidence</p>
               <h3>Latest appearance</h3>
               {latest ? <>
-                <p>{latest.won ? 'Win' : 'Loss'} {latest.clubScore}–{latest.opponentScore} · {latest.venue} vs {latest.opponent}</p>
+                <p>{latest.line.teamId !== team.id && `With ${latest.clubName} · `}{latest.won ? 'Win' : 'Loss'} {latest.clubScore}–{latest.opponentScore} · {latest.venue} vs {latest.opponent}</p>
                 <Metrics items={[
                   ['Minutes', latest.line.minutes], ['Points', latest.line.points], ['Rebounds', latest.line.rebounds], ['Assists', latest.line.assists],
                 ]} />
@@ -150,7 +153,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         <PlayerImpactCard results={competitionResults} teamId={team.id} playerId={player.id} openTactics={data.openTactics} />
       )}
       {section === 'Stats' && <article className="gm-profile-card">
-        <h3>Season production</h3>
+        <h3>Season production · {team.name}</h3>
         {seasonLine ? <>
           <p>{seasonLine.games} recorded appearance{seasonLine.games === 1 ? '' : 's'} for {team.name}.</p>
           <Metrics items={[
@@ -160,12 +163,16 @@ export function PlayerProfileScreen({ data, team, player, back }: {
           ]} />
           <Shooting title="Shooting by court area" shooting={seasonLine.shooting} coverage={`Shot detail covers ${seasonLine.trackedGames} of ${seasonLine.games} recorded appearances.`} />
         </> : <p>No box-score appearances recorded for this season and competition. Older saves may not have retained this detail.</p>}
+        {archivedStints.length > 0 && <>
+          <h4>Previous club totals</h4>
+          <ul>{archivedStints.map((row) => <li key={row.teamId}>{row.clubName}: {row.games} games · {row.points} pts · {row.rebounds} reb · {row.assists} ast</li>)}</ul>
+        </>}
       </article>}
       {section === 'Game Log' && <article className="gm-profile-card">
         <h3>Game log · Season {data.season}</h3>
-        <p>Current season only, newest first. Open an appearance to see the shot breakdown.</p>
+        <p>Current season, including appearances for previous clubs. Open a game to see the shot breakdown.</p>
         {!appearances.length && <p>No box-score appearances recorded for this competition yet.</p>}
-        {appearances.map(({ key, opponent, venue, won, clubScore, opponentScore, line }) => (
+        {appearances.map(({ key, opponent, venue, won, clubName, clubScore, opponentScore, line }) => (
           <details key={`${competition}:${key}`} className="gm-profile-game" open={expandedAppearance === `${competition}:${key}`}
             onToggle={(event) => {
               const id = `${competition}:${key}`;
@@ -173,7 +180,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
               setExpandedAppearance((current) => opened ? id : current === id ? null : current);
             }}>
             <summary>
-              <strong>{venue} vs {opponent} · {won ? 'Win' : 'Loss'} {clubScore}–{opponentScore}</strong>
+              <strong>{line.teamId !== team.id && `${clubName} · `}{venue} vs {opponent} · {won ? 'Win' : 'Loss'} {clubScore}–{opponentScore}</strong>
               <span>{line.minutes} min · {line.points} pts · {line.rebounds} reb · {line.assists} ast</span>
             </summary>
             {expandedAppearance === `${competition}:${key}` && <>

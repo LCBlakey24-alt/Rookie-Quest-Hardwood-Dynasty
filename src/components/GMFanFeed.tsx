@@ -10,6 +10,8 @@ export function GMFanFeed({ history, games, teamId, season }: {
   const [section, setSection] = useState<'Games' | 'Roster' | 'Matchday'>('Games');
   const gamesFeed = matchFanFeed(games, teamId);
   const rosterFeed = recentFanMoves(history, season);
+  const trades = (Array.isArray(history.completedClubTrades) ? history.completedClubTrades : [])
+    .filter((trade) => trade?.season === season).slice(-3).reverse();
   const plan = currentFanConsultation(history, season);
   return <>
     <h3>Fan feed</h3>
@@ -21,11 +23,15 @@ export function GMFanFeed({ history, games, teamId, season }: {
     {section === 'Games' ? gamesFeed.length ? gamesFeed.map((row, index) =>
       <FanComment key={index} post={row.post} second={row.statsPost} headline={`${row.result} · ${row.label} · ${row.score}`} />
     ) : <p className="gm-phone-muted">Match comments appear after your club plays.</p> :
-      section === 'Roster' ? rosterFeed.length ? rosterFeed.map((move, index) =>
-        <FanComment key={index} headline={`${move.kind === 'signed' ? 'Signed' : 'Released'} · ${move.name} · ${move.position}`}
-          post={{ author: 'Depth Chart Dan', body: move.kind === 'signed' ? 'Interested to see where the new signing fits into the rotation.'
-            : 'That opens a roster spot. I’m curious whether we bring someone in or give our bench a chance.' }} />
-      ) : <p className="gm-phone-muted">No confirmed signings or releases this season.</p> :
+      section === 'Roster' ? rosterFeed.length || trades.length ? <>
+        {trades.map((trade, index) => <FanComment key={`trade-${index}`}
+          headline={`Trade confirmed · ${trade.incomingName} in · ${trade.outgoingName} out`}
+          post={{ author: 'Depth Chart Dan', body: `The deal with ${trade.rivalName} is official. Interested to see how the rotation changes.` }} />)}
+        {rosterFeed.map((move, index) =>
+          <FanComment key={`move-${index}`} headline={`${move.kind === 'signed' ? 'Signed' : 'Released'} · ${move.name} · ${move.position}`}
+            post={{ author: 'Depth Chart Dan', body: move.kind === 'signed' ? 'Interested to see where the new signing fits into the rotation.'
+              : 'That opens a roster spot. I’m curious whether we bring someone in or give our bench a chance.' }} />)}
+      </> : <p className="gm-phone-muted">No confirmed trades, signings or releases this season.</p> :
       plan ? <>
         <p className="gm-phone-muted">Proposed: £{plan.ticket} · {parkingOptions[plan.parking]} · {eventOptions[plan.event]}. Not confirmed.</p>
         {consultationPosts(plan).map((post) => <FanComment post={post} key={post.author} />)}

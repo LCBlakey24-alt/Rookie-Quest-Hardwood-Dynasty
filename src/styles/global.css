@@ -1268,3 +1268,7 @@ button:disabled {
 .recruitment-target h4, .recruitment-target dl { margin: .25rem 0 .4rem; }
 .recruitment-target dl div { display: flex; justify-content: space-between; gap: .4rem; padding: .24rem 0; border-bottom: 1px solid #2d3b49; }
 .recruitment-target dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.trade-centre > .panel { margin-block: .55rem; }
+.trade-form { border: 1px solid #51677e; border-radius: .4rem; margin-block: .55rem; padding: .55rem; }
+.trade-form select { color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem; padding: .24rem .42rem; font: inherit; max-width: 100%; }

@@ -15,8 +15,9 @@ type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 
-export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply }: {
+export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade }: {
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: Person[]; clock: GMClock; dayLabel: string;
+  onOpenTrade: () => void;
   onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
   onRead: (ids: string[]) => void; onReply: (message: GMMessage, choice: Reply) => void;
 }) {
@@ -143,6 +144,8 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             <h3 ref={heading} tabIndex={-1}>{currentEmail.subject}</h3>
             <p className="gm-phone-muted">{currentEmail.sender}<br />{currentEmail.date}</p>
             <p>{currentEmail.body}</p>
+            {currentEmail.tradeLink && <button type="button" className="gm-media-verify"
+              onClick={() => { dialog.current?.close(); onOpenTrade(); }}>Open Trade Centre</button>}
             {currentEmail.mediaLink && <button type="button" className="gm-media-verify"
               onClick={() => { setNewsPane('Club stories'); switchView('News'); title.current?.focus(); }}>Open social post</button>}
           </> : <>

@@ -1,3 +1,4 @@
+import type { ClubTradeOffer, CompletedClubTrade } from '../game/clubTrades';
 import type { ScoutReport, ShortlistEntry } from '../game/recruitment';
 import type { FanConsultation, FanMove } from '../game/fanFeed';
 import type { MediaCase } from '../game/gmMedia';
@@ -31,11 +32,14 @@ export type SeasonStandingArchive = {
 // Keep the historical scoreboard, not large replay, practice and box-score payloads.
 export type ArchivedGame = Pick<SimulatedGameResult, 'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'>;
 
+export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 'games' | 'minutes' | 'points' | 'rebounds' | 'assists'> & { clubName: string };
+
 export type SeasonResultArchive = {
   seasonNumber: number;
   regularSeasonResults: ArchivedGame[];
   playoffResults: ArchivedGame[];
   managedClubPlayers?: { league: SeasonPlayerRow[]; playoffs: SeasonPlayerRow[] };
+  otherTradeStints?: { league: ArchivedPlayerStint[]; playoffs: ArchivedPlayerStint[] };
 };
 
 export type ManagerCareerRecord = {
@@ -84,6 +88,8 @@ export type CareerHistory = {
   fanMoves?: FanMove[];
   recruitmentShortlist?: ShortlistEntry[];
   recruitmentReports?: ScoutReport[];
+  clubTradeOffer?: ClubTradeOffer;
+  completedClubTrades?: CompletedClubTrade[];
   medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };

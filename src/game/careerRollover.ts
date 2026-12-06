@@ -2,7 +2,7 @@ import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
 import type { SimulatedGameResult } from './simulateGame';
-import type { CareerHistory, CareerPhase, SeasonChampionRecord } from '../types/careerSave';
+import type { ArchivedPlayerStint, CareerHistory, CareerPhase, SeasonChampionRecord } from '../types/careerSave';
 import { createEmptyCareerHistory } from '../types/careerSave';
 import type { PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from '../types/basketball';
 
@@ -92,6 +92,13 @@ export function archiveCompletedSeason(input: {
   const wonChampionship = input.championRecord?.championTeamId === input.selectedTeamId;
   const previousBestFinish = input.history.managerRecord.bestRegularSeasonFinish;
   const currentFinish = selectedStanding ? input.standings.findIndex((standing) => standing.teamId === input.selectedTeamId) + 1 : undefined;
+  const trades = (Array.isArray(input.history.completedClubTrades) ? input.history.completedClubTrades : [])
+    .filter((trade) => trade?.season === input.currentSeason);
+  const tradedIds = new Set(trades.flatMap(({ outgoingId, incomingId }) => [outgoingId, incomingId]));
+  const otherTradeStints = tradedIds.size ? {
+    league: archiveOtherStints(input.regularSeasonResults, input.selectedTeamId, tradedIds),
+    playoffs: archiveOtherStints(input.playoffResults, input.selectedTeamId, tradedIds),
+  } : undefined;
 
   return {
     ...input.history,
@@ -108,6 +115,7 @@ export function archiveCompletedSeason(input: {
         seasonNumber: input.currentSeason,
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
         playoffResults: input.playoffResults.map(archiveScore),
+        ...(otherTradeStints ? { otherTradeStints } : {}),
         managedClubPlayers: {
           league: aggregateSeasonPlayers(input.regularSeasonResults, input.selectedTeamId),
           playoffs: aggregateSeasonPlayers(input.playoffResults, input.selectedTeamId),
@@ -128,6 +136,26 @@ export function archiveCompletedSeason(input: {
         : previousBestFinish,
     },
   };
+}
+
+function archiveOtherStints(results: SimulatedGameResult[], managedId: string, tradedIds: ReadonlySet<string>) {
+  const stints = new Map<string, Map<string, ArchivedPlayerStint>>();
+  for (const game of results) for (const [id, box] of [[game.homeTeamId, game.homeBoxScore], [game.awayTeamId, game.awayBoxScore]] as const) {
+    if (id === managedId) continue;
+    for (const line of box ?? []) {
+      if (line.teamId !== id || line.minutes <= 0 || !tradedIds.has(line.playerId)) continue;
+      const club = stints.get(id) ?? new Map<string, ArchivedPlayerStint>();
+      const totals = club.get(line.playerId) ?? {
+        teamId: id, playerId: line.playerId, clubName: line.teamName || id,
+        games: 0, minutes: 0, points: 0, rebounds: 0, assists: 0,
+      };
+      totals.games++; totals.minutes += line.minutes; totals.points += line.points;
+      totals.rebounds += line.rebounds; totals.assists += line.assists;
+      club.set(line.playerId, totals);
+      stints.set(id, club);
+    }
+  }
+  return [...stints.values()].flatMap((club) => [...club.values()]);
 }
 
 function archiveScore({ homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {

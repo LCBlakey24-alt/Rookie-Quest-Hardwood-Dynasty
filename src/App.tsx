@@ -1,3 +1,5 @@
+import { TradeCentre } from './components/TradeCentre';
+import { confirmClubTrade, submitClubTrade } from './game/clubTrades';
 import { requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
 import { MedicalRoom } from './components/MedicalRoom';
 import { medicalAction } from './game/medicalRoom';
@@ -74,7 +76,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 
 import { createEmptyCareerHistory } from './types/careerSave';
 
-type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
+type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -91,6 +93,7 @@ const navItems = [
   { label: 'Development', icon: TrendingUp, enabled: true },
   { label: 'Contracts', icon: ScrollText, enabled: true },
   { label: 'Free Agents', icon: UserPlus, enabled: true },
+  { label: 'Trade Centre', icon: UserPlus, enabled: true },
   { label: 'Board & Finance', icon: Banknote, enabled: true },
   { label: 'Staff', icon: Users, enabled: true },
   { label: 'Tactics', icon: Shield, enabled: true },
@@ -232,6 +235,8 @@ export function App() {
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
   const phoneClock = { season: currentSeason, day: routine.day,
     clubGamesPlayed: results.filter(involvesClub).length + playoffResults.filter(involvesClub).length };
+  const tradeContext = { team: selectedTeam, clubs: teams, history: careerHistory, clock: phoneClock,
+    round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating };
   const messages = gmMessages(careerHistory, selectedTeam, phoneClock);
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? nextPlayoffStage(standings, playoffResults).find(involvesClub) : undefined;
@@ -909,6 +914,7 @@ export function App() {
           </dl>}
           <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={WEEK_DAYS[routine.day]}
+            onOpenTrade={() => setActiveView('Trade Centre')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
             onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
@@ -1083,6 +1089,23 @@ export function App() {
             })),
           }}
         />}
+        {activeView === 'Trade Centre' && <TradeCentre context={tradeContext}
+          onOffer={(terms) => {
+            if (simulationLock.current) return;
+            const next = submitClubTrade(tradeContext, terms);
+            if (next) setCareerHistory(next);
+          }}
+          onWithdraw={() => setCareerHistory((history) => history.clubTradeOffer && !history.clubTradeOffer.closed
+            ? { ...history, clubTradeOffer: { ...history.clubTradeOffer, closed: 'withdrawn' } } : history)}
+          onConfirm={() => {
+            if (simulationLock.current) return;
+            const next = confirmClubTrade(tradeContext);
+            if (next) {
+              setSelectedTeamState(next.team);
+              setCareerHistory(next.history);
+              setRotationPlan(normaliseRotation(next.team, rotation));
+            }
+          }} />}
         {activeView === 'Board & Finance' && <>
           <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
