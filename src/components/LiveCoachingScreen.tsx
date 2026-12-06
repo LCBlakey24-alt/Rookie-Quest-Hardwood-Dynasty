@@ -1,3 +1,4 @@
+import { teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useState } from 'react';
@@ -20,6 +21,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const [periodView, setPeriodView] = useState(-1);
   const time = liveTime(live);
   const warning = !time.remaining;
+  const foulBucket = teamFoulBucket(time.index);
+  const teamFouls = live.teamFouls;
   const adjustment = previewLiveAdjustment(match, live);
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
@@ -34,7 +37,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const animating = hidden > 0;
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(livePeriodLabel(shown) + ' ')
-    && (!highlights || /Coaching change:|ends ·|scores|makes|steals|turns it over|blocks/i.test(line)));
+    && (!highlights || /Coaching change:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line)));
   function advance() {
     setCursor({ minute: time.total + 1, count: 0 });
     if (time.remaining === 1) setPlaying(false);
@@ -80,6 +83,13 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
       {([[match.home.team.name, displayed.home], [match.away.team.name, displayed.away]] as const).map(([name, score]) =>
         <div className="halftime-score" key={name}><span>{name}</span><strong>{score}</strong></div>)}
     </div>
+    {teamFouls && !animating && <div className="tactics-summary-row" aria-label="Team fouls and bonus">
+      <span>{time.index >= 4 ? 'Q4 + overtime' : livePeriodLabel(time.index)} team fouls</span>
+      {(['home', 'away'] as const).map((side) => {
+        const count = teamFouls[side][foulBucket];
+        return <span key={side}>{match[side].team.name}: {count}{count >= teamFoulLimit ? ' · Opponent in bonus' : ''}</span>;
+      })}
+    </div>}
     <div className="tactics-summary-row" aria-label="Quarter scoring">
       {live.periods.map((p, i) => <span key={i}>{livePeriodLabel(i)}: {p.homeScore - (i === time.index ? time.home - displayed.home : 0)}–{p.awayScore - (i === time.index ? time.away - displayed.away : 0)}</span>)}
     </div>

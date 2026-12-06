@@ -67,3 +67,67 @@ test('Coach Live enters another five-minute overtime when the previous one ended
   assert.equal(liveTime(next).remaining, 4);
   assert.ok(next.lastMinute.events.every(({ line }) => line.startsWith('OT2 · 5:00')));
 });
+
+const { callDefensiveFoul, teamFoulBucket } = await mod('liveTeamFouls');
+const { finishLiveCoaching, validLiveCoaching } = await mod('liveCoaching');
+
+test('the fourth defensive team foul puts the opponent in the bonus, not on the line yet', () => {
+  assert.deepEqual(callDefensiveFoul(3, null), { teamFouls: 4, penalty: 'throw-in', attempts: 0 });
+  assert.deepEqual(callDefensiveFoul(4, null), { teamFouls: 5, penalty: 'bonus', attempts: 2 });
+  assert.deepEqual(callDefensiveFoul(0, 2), { teamFouls: 1, penalty: 'shooting', attempts: 2 });
+  assert.deepEqual(callDefensiveFoul(5, 3), { teamFouls: 6, penalty: 'shooting', attempts: 3 });
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(teamFoulBucket), [0, 1, 2, 3, 3, 3]);
+});
+
+test('a BSBL coached game records foul and bonus events, reconciles free throws and survives save/reload', () => {
+  const rng = createSeededRng(1);
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  let state = startLiveCoaching(match, 'home');
+  for (let i = 0; i < 120 && !liveTime(state).finished; i++) {
+    const before = JSON.stringify(state.teamFouls);
+    const next = tickLiveCoaching(match, state, rng);
+    assert.equal(JSON.stringify(state.teamFouls), before);
+    state = JSON.parse(JSON.stringify(next));
+    assert.ok(validLiveCoaching(state, match, teams[0].id));
+    const { index } = liveTime(state);
+    assert.ok(state.teamFouls.home.slice(index + 1).every((count) => count === 0));
+  }
+  assert.ok(state.feed.some((line) => /team foul 4\. Throw-in/.test(line)));
+  assert.ok(state.feed.some((line) => /team foul [5-9]\d*\. Bonus/.test(line)));
+  assert.ok(state.feed.some((line) => /Shooting foul: 3 free throws/.test(line)));
+  const result = finishLiveCoaching(match, state);
+  assert.ok(result);
+  const foulCount = Object.values(state.teamFouls).flat().reduce((a,b) => a+b, 0);
+  assert.equal(state.feed.filter((line) => line.includes('defensive foul · team foul')).length, foulCount);
+  const boxes = [...result.homeBoxScore, ...result.awayBoxScore];
+  for (const row of boxes) {
+    const z = row.shooting.zones;
+    const twos = z.rim[0] + z.paint[0] + z.mid[0];
+    const threes = z.corner[0] + z.above[0];
+    assert.equal(row.points, twos * 2 + threes * 3 + row.shooting.ft[0]);
+  }
+  const foulTripPoints = state.feed.flatMap((line) => {
+    const trip = / makes (\d)\/(\d) free throws\./.exec(line);
+    return trip ? [Number(trip[1])] : [];
+  }).reduce((a,b) => a+b, 0);
+  assert.equal(foulTripPoints, boxes.reduce((total, row) => total + row.shooting.ft[0], 0));
+});
+
+test('existing paused games retain legacy behaviour and overtime adds to the Q4 counters', () => {
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  const state = startLiveCoaching(match, 'home');
+  const legacy = { ...state };
+  delete legacy.teamFouls;
+  const old = tickLiveCoaching(match, legacy, createSeededRng(1));
+  assert.equal(old.teamFouls, undefined);
+  assert.ok(validLiveCoaching(old, match, teams[0].id));
+  state.periods = [10,10,10,10,5].map((minutes) => ({ homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [], minutes }));
+  state.teamFouls = { home: [1,2,3,4], away: [2,3,4,5] };
+  const next = tickLiveCoaching(match, state, createSeededRng(23));
+  assert.equal(liveTime(next).index, 5);
+  for (const side of ['home','away']) {
+    assert.deepEqual(next.teamFouls[side].slice(0, 3), state.teamFouls[side].slice(0, 3));
+    assert.ok(next.teamFouls[side][3] >= state.teamFouls[side][3]);
+  }
+  assert.equal(validLiveCoaching({ ...next, teamFouls: { home: [0,0,0,-1], away: [0,0,0,0] } }, match, teams[0].id), false);
+});

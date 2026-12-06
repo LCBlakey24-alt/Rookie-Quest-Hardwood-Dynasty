@@ -1,3 +1,4 @@
+import { callDefensiveFoul } from './liveTeamFouls';
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
 import { physicalCourtEffects, physicalProfile } from './physicalProfile';
 import { recordPlayTrip, type PlaybookReport } from './playbookReport';
@@ -14,7 +15,9 @@ import type { RotationPlan, Team } from '../types/basketball';
 type Side = { team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge };
 type Rng = () => number;
 type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
-type MatchWindow = { possessionsPerSide: number; observe: PlayObserver; trackOnCourtPair?: boolean };
+type FoulWindow = { home: number; away: number };
+type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow };
+type MatchWindow = { possessionsPerSide: number; observe: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -82,7 +85,7 @@ export function freeThrowChance(skill: PlayerSkills, version: PossessionEngineVe
   return version !== 3 ? clamp(.76 + (skill.freeThrow - 76) * .009, .35, .96) : .76;
 }
 
-function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver, evidence?: TripEvidence) {
+function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter) {
   const play = version === 5 ? playbookCall(off.tactics.setPlay) : undefined;
   const handler = weighted(off.players, (p) => p.line.minutes * playHandlerWeight(play, p.role) * (p.role === 'Lead Creator' ? 3.6 : p.role === 'Roll Big' ? 0.55 : 1), rng);
   const perimeter = weighted(def.players, (p) => p.line.minutes * (['PG','SG','SF'].includes(p.position) ? 1.6 : .6), rng);
@@ -120,17 +123,34 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   const zone = selectZone(shooter, off, rng, play);
   const close = zone === 'rim' || zone === 'paint';
   const defender = close ? weighted(def.players, (p) => p.line.minutes * (['PF','C'].includes(p.position) ? 3 : 1), rng) : perimeter;
-  if (rng() < (close ? .10 : .036)) {
-    // Two-shot bonus/foul abstraction. There are no live rebound chances on these trips yet.
-    const chance = freeThrowChance(shooter.skills, version);
-    const before = shooter.line.points;
-    for (let i = 0; i < 2; i++) {
-      shooter.line.shooting.ft[1]++;
-      if (rng() < chance) { shooter.line.shooting.ft[0]++; shooter.line.points++; }
+  const baseFoulRate = close ? .10 : .036;
+  const whistled = rng() < (foul ? baseFoulRate * 1.6 + (def.tactics.defensiveStyle === 'Press' ? .022 : 0) : baseFoulRate);
+  if (whistled) {
+    // Legacy matches retain their original two-shot abstraction. Live BSBL distinguishes
+    // off-ball/drive contact from contact on a missed shot; the throw-in keeps possession.
+    let attempts = 2;
+    let taker = shooter;
+    if (foul) {
+      const inAct = rng() < .55;
+      const call = callDefensiveFoul(foul.counts[foul.end], inAct ? (zone === 'corner' || zone === 'above' ? 3 : 2) : null);
+      foul.counts[foul.end] = call.teamFouls;
+      attempts = call.attempts;
+      if (!inAct) taker = handler;
+      const label = call.penalty === 'bonus' ? 'Bonus: two free throws.'
+        : call.penalty === 'shooting' ? `Shooting foul: ${attempts} free throws.` : 'Throw-in; the offence keeps the ball.';
+      observe?.(`${defender.line.teamName} defensive foul · team foul ${call.teamFouls}. ${label}`);
     }
-    if (evidence) evidence.points = shooter.line.points - before;
-    observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) makes ${shooter.line.points - before}/2 free throws.`, { teamId: shooter.line.teamId, points: shooter.line.points - before });
-    return false;
+    if (attempts) {
+      const chance = freeThrowChance(taker.skills, version);
+      const before = taker.line.points;
+      for (let i = 0; i < attempts; i++) {
+        taker.line.shooting.ft[1]++;
+        if (rng() < chance) { taker.line.shooting.ft[0]++; taker.line.points++; }
+      }
+      if (evidence) evidence.points = taker.line.points - before;
+      observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${taker.line.points - before}/${attempts} free throws.`, { teamId: taker.line.teamId, points: taker.line.points - before });
+      return false;
+    }
   }
 
   const spot = shooter.detailed ? chooseCourtSpot(zone, shooter.detailed.spots, rng()) : undefined;
@@ -188,9 +208,9 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   return false;
 }
 
-function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver, evidence?: TripEvidence) {
+function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter) {
   for (let i = 0; i < 3; i++) {
-    if (!attempt(off, def, advantage, rng, version, collectShotQuality, observe, evidence)) return;
+    if (!attempt(off, def, advantage, rng, version, collectShotQuality, observe, evidence, foul)) return;
     const offensive = weighted(off.players, (p) => p.line.minutes * (p.skills.offensiveBoard + (p.physical?.boxOut ?? 0)) ** 2, rng);
     const defensive = weighted(def.players, (p) => p.line.minutes * (p.skills.defensiveBoard + (p.physical?.boxOut ?? 0)) ** 2, rng);
     const crash = off.tactics.reboundingFocus === 'Crash Boards' ? .055 : off.tactics.reboundingFocus === 'Get Back' ? -.045 : 0;
@@ -228,7 +248,7 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
       points: 0,
       ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
     } : undefined;
-    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip);
+    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home' } : undefined);
     if (trip) collector?.record(side, trip);
     if (playbook && trip?.play) recordPlayTrip(playbook[side], plan.call,
       trip.points, trip.loss?.kind === 'turnover', trip.play, plan.pairAvailable);

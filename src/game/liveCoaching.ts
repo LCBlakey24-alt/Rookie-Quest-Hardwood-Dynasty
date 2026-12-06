@@ -1,3 +1,4 @@
+import { newTeamFouls, teamFoulBucket, validTeamFouls, type LiveTeamFouls } from './liveTeamFouls';
 import { BSBL_RULES, isBSBLRules } from './competitionRules';
 import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
 import { mergePlaybookReports } from './playbookReport';
@@ -33,6 +34,7 @@ export type LiveCoaching = {
   starters: Record<End, string[]>;
   feed: string[];
   lastMinute?: LiveMinute;
+  teamFouls?: LiveTeamFouls;
   adjustment?: PlanAdjustment;
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
 };
@@ -73,7 +75,8 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
 }
 
 export function startLiveCoaching(match: MatchAtBreak, sides: End): LiveCoaching {
-  return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment };
+  return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment,
+    ...(isBSBLRules(match.competitionRulesId) ? { teamFouls: newTeamFouls() } : {}) };
 }
 
 export function setLiveFive(match: MatchAtBreak, live: LiveCoaching, five: string[] | null): LiveCoaching {
@@ -153,8 +156,11 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   // One match-clock minute pulsed at a time. No future possession is rolled before this call.
   const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
     - Number(rng() < -(paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20);
+  const bucket = teamFoulBucket(index);
+  const beforeFouls = state.teamFouls;
+  const foulWindow = beforeFouls && { home: beforeFouls.home[bucket], away: beforeFouls.away[bucket] };
   const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, true, {
-    possessionsPerSide, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
+    possessionsPerSide, fouls: foulWindow, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
   }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
@@ -162,7 +168,12 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   if (!liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,
   });
-  return { ...state, ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
+  const teamFouls = beforeFouls && foulWindow ? { home: [...beforeFouls.home], away: [...beforeFouls.away] } satisfies LiveTeamFouls : undefined;
+  if (teamFouls && foulWindow) {
+    teamFouls.home[bucket] = foulWindow.home;
+    teamFouls.away[bucket] = foulWindow.away;
+  }
+  return { ...state, ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
     feed: [...state.feed, ...events.map(({ line }) => line)] };
 }
 
@@ -187,6 +198,8 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     !live.feed.every((line) => typeof line === 'string') ||
     !Array.isArray(live.starters?.home) || !Array.isArray(live.starters?.away) ||
     !live.tactics || !Object.hasOwn(paceWeight, live.tactics.pace)) return false;
+  if (live.teamFouls !== undefined && (!isBSBLRules(match.competitionRulesId) ||
+    !validTeamFouls(live.teamFouls, live.periods.length - 1))) return false;
   if (live.lastMinute && (!Array.isArray(live.lastMinute.events) || !Number.isFinite(live.lastMinute.fromHome) ||
     !Number.isFinite(live.lastMinute.fromAway) || !live.lastMinute.events.every((event) => event && typeof event.line === 'string'
       && (event.side === undefined || ['home', 'away'].includes(event.side))
