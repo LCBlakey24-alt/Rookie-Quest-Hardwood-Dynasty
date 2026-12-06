@@ -1,0 +1,82 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { clubOffer, managementPresets, startingManagement, type ManagementPreset } from '../game/clubOffer';
+import type { ManagerRoutine } from '../game/managerRoutine';
+import { dutyLead } from '../game/staffDepartment';
+import type { Team } from '../types/basketball';
+import { TeamLogo } from './TeamLogo';
+
+const money = (amount: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(amount);
+
+export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
+  team: Team;
+  replacesCareer: boolean;
+  accept: (routine: ManagerRoutine) => void;
+  back: () => void;
+}) {
+  const [preset, setPreset] = useState<ManagementPreset>('hands-on');
+  const [reviewer, setReviewer] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
+  const offer = clubOffer(team);
+  const trainingLead = dutyLead(undefined, 'training').member;
+  const lineupLead = dutyLead(undefined, 'lineup').member;
+  const routine = startingManagement(preset, reviewer || null);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <section className="gm-job" aria-label="Club offer">
+      <header className="gm-job-heading">
+        <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} decorative />
+        <div>
+          <p className="eyebrow">GM career · Club offer</p>
+          <h1 ref={title} tabIndex={-1}>{team.name}</h1>
+          <p className="muted">{team.city}, {team.nation} · {team.playStyle} basketball</p>
+        </div>
+      </header>
+      <div className="gm-job-grid">
+        <article className="panel gm-job-card">
+          <h2>Board and budget</h2>
+          <p><strong>{offer.ownerObjective.title}</strong> · Target: top {offer.ownerObjective.targetRank} in the regular season.</p>
+          <p className="muted">{offer.ownerObjective.summary}</p>
+          <dl className="gm-job-list">
+            <div><dt>Player wages</dt><dd>{money(offer.playerWages)} / yr</dd></div>
+            <div><dt>Staff wages / allowance</dt><dd>{money(offer.staffWages)} / {money(offer.staffBudget.annualBudget)}</dd></div>
+            <div><dt>Staff hiring budget left</dt><dd>{money(offer.staffHeadroom)}</dd></div>
+            <div><dt>Open staff posts</dt><dd>{Math.max(0, offer.staffBudget.maxStaffSlots - offer.currentStaff.length)}</dd></div>
+          </dl>
+          <p className="muted">The staff allowance is separate from player wages.</p>
+        </article>
+        <article className="panel gm-job-card">
+          <h2>Who you’re taking over</h2>
+          <ul>
+            {offer.keyPlayers.map((player) => <li key={player.id}><strong>{player.name}</strong> · {player.position} · {player.overall} OVR</li>)}
+          </ul>
+          {offer.prospect && <p><strong>Development watch:</strong> {offer.prospect.name}, {offer.prospect.overall} OVR / {offer.prospect.potential} POT</p>}
+          <fieldset className="gm-job-controls">
+            <legend>Who makes the weekly calls?</legend>
+            {managementPresets.map((choice) => <label key={choice.id}>
+              <input type="radio" name="management-preset" value={choice.id} checked={preset === choice.id} onChange={() => setPreset(choice.id)} />
+              <span><strong>{choice.label}</strong><small>{choice.detail}</small></span>
+            </label>)}
+          </fieldset>
+          <p className="muted">Training: {routine.training === 'manager' ? 'You' : trainingLead.name} · Lineup: {routine.lineup === 'manager' ? 'You' : lineupLead.name}.</p>
+          <label className="gm-job-reviewer">Recurring post-match review
+            <select value={reviewer} onChange={(event) => setReviewer(event.target.value)}>
+              <option value="">No recurring review</option>
+              {offer.currentStaff.map((staff) => <option value={staff.id} key={staff.id}>{staff.name} · {staff.role}</option>)}
+            </select>
+          </label>
+        </article>
+      </div>
+      <div className="gm-job-footer">
+        <p className="muted">You can change these responsibilities in Staff. The optional first-week guide is available after you accept.</p>
+        {replacesCareer && <p className="muted">Accepting replaces the active save. The current career is still untouched.</p>}
+        <button className="primary-action" onClick={() => accept(routine)}>{replacesCareer ? 'Accept job and replace save' : 'Accept job'}</button>
+        <button className="secondary-action" onClick={back}>Back to clubs</button>
+      </div>
+    </section>
+  );
+}

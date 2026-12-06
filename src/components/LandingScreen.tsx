@@ -99,7 +99,7 @@ export function LandingScreen(props: LandingProps) {
         {page === 'new' && (
           <section className="gm-menu-pane" aria-labelledby="new-career-choice">
             <h2 ref={(node) => { focus.current = node; }} tabIndex={-1} id="new-career-choice">Start a new GM career?</h2>
-            <p>Hardwood Dynasty has one active local career. The old career stays untouched while you browse clubs. Choosing a new club replaces the active save.</p>
+            <p>Hardwood Dynasty has one active local career. The old career stays untouched while you browse clubs. Accepting a new job replaces the active save.</p>
             <p>Export the current career first if you want a copy you can return to later. The rolling backup is not a permanent slot.</p>
             <div className="gm-menu-actions">
               {props.current && <button className="gm-menu-button" onClick={() => { props.onExport(); setNotice('Export requested. Check your downloads before replacing a career.'); }}>Export current career</button>}

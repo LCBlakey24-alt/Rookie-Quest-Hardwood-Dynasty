@@ -21,6 +21,7 @@ const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfile
 
 const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
 const { mergePlaybookReports, playbookRead, livePairRead } = await server.ssrLoadModule("/src/game/playbookReport.ts");
+const { clubOffer, getSeasonObjective, startingManagement } = await server.ssrLoadModule("/src/game/clubOffer.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
 const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
@@ -1993,4 +1994,31 @@ test('explicit replacements abort when protection fails and roll back backup if 
     if (previous) globalThis.window = previous;
     else delete globalThis.window;
   }
+});
+
+test('the club offer shows the real season objective, openings and wage figures', () => {
+  const offer = clubOffer(bristol);
+  assert.deepEqual(offer.ownerObjective, getSeasonObjective(bristol.reputation));
+  assert.equal(offer.ownerObjective.targetRank, 6);
+  assert.equal(clubOffer(london).ownerObjective.targetRank, getSeasonObjective(london.reputation).targetRank);
+  assert.equal(offer.playerWages, bristol.roster.reduce((sum, player) => sum + getPlayerContract(player, bristol).annualWage, 0));
+  assert.equal(offer.staffWages, offer.currentStaff.reduce((sum, member) => sum + member.salary, 0));
+  assert.equal(offer.staffWages + offer.staffHeadroom, offer.staffBudget.annualBudget);
+  assert.deepEqual(offer.keyPlayers.map(({ id }) => id), ['bristol-1', 'bristol-5']);
+});
+
+test('opening management choices survive save and drive staff practice, without silently assigning reviews', () => {
+  const hands = startingManagement('hands-on');
+  const practice = startingManagement('training-staff', 'staff-not-employed');
+  const delegated = startingManagement('staff-led', 'staff-mara-owen');
+  assert.deepEqual([hands.training, hands.lineup, hands.reportLeadId], ['manager', 'manager', null]);
+  assert.deepEqual([practice.training, practice.lineup, practice.reportLeadId], ['staff', 'manager', null]);
+  assert.deepEqual([delegated.training, delegated.lineup, delegated.reportLeadId], ['staff', 'staff', 'staff-mara-owen']);
+  const restored = decodeLocalSeasonSave(JSON.stringify({ version: 12, tactics: {}, results: [],
+    selectedTeamId: bristol.id, managerRoutine: delegated })).managerRoutine;
+  assert.deepEqual(restored, delegated);
+  const prepared = prepareForMatch(bristol, restored, 'Balanced');
+  assert.equal(prepared.routine.completed.length, 2);
+  assert.ok(prepared.routine.completed.every((session) => session.owner === 'staff'));
+  assert.equal(resolveReportLead(practice.department, practice.reportLeadId), null);
 });

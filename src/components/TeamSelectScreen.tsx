@@ -1,7 +1,7 @@
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { getTeamProfile } from '../data/teamProfiles';
 import type { Team } from '../types/basketball';
@@ -9,7 +9,7 @@ import type { Team } from '../types/basketball';
 type TeamSelectScreenProps = {
   selectedTeamId: string;
   teams: Team[];
-  replacesCareer?: boolean;
+  returnFocusClubId?: string | null;
   onSelectTeam: (teamId: string) => void;
   onCreateCustomTeam: (input: {
     baseTeamId: string;
@@ -25,7 +25,7 @@ type TeamSelectScreenProps = {
   }) => void;
 };
 
-export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam, replacesCareer }: TeamSelectScreenProps) {
+export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreateCustomTeam, returnFocusClubId }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -37,6 +37,10 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
   const [customMiniLogoUrl, setCustomMiniLogoUrl] = useState<string | undefined>(undefined);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preparingCrest, setPreparingCrest] = useState(false);
+  const clubButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  useLayoutEffect(() => {
+    if (returnFocusClubId) clubButtons.current[returnFocusClubId]?.focus();
+  }, [returnFocusClubId]);
 
   const highestReputation = [...teams].sort((a, b) => b.reputation - a.reputation)[0];
   const mostHistoric = [...teams].sort((a, b) => b.championships - a.championships)[0];
@@ -166,8 +170,10 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                 <span>{team.historicPlayers.join(' · ')}</span>
               </div>
 
-              <button className={isSelected ? 'primary-action' : 'secondary-action'} onClick={() => onSelectTeam(team.id)}>
-                {replacesCareer ? 'Replace save and take charge' : 'Take charge'}
+              <button className={isSelected ? 'primary-action' : 'secondary-action'}
+                ref={(node) => { clubButtons.current[team.id] = node; }}
+                aria-label={`View club offer: ${team.name}`} onClick={() => onSelectTeam(team.id)}>
+                View club offer
               </button>
               {isSelected && (
                 <>
@@ -229,7 +235,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                       miniLogoUrl: customMiniLogoUrl,
                     })}
                   >
-                    {replacesCareer ? 'Replace save and create custom club' : 'Create custom club'}
+                    Review custom club offer
                   </button>
                 </>
               )}
