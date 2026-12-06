@@ -1,77 +1,187 @@
 import { useRef, useState } from 'react';
-import { Mail, MessageSquareText } from 'lucide-react';
-import { hasReadGMMessage, type Channel, type GMMessage, type Reply } from '../game/gmCommunications';
+import { ArrowLeft, ContactRound, Mail, MessageSquareText, X } from 'lucide-react';
+import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
+import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
+import { PlayerPortrait } from './PlayerPortrait';
 
+type Person = { id: string; name: string; role: string; player?: Player };
+type PhoneView = Channel | 'Contacts';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
-export function GMPhone({ messages, history, clubId, onRead, onReply }: {
-  messages: GMMessage[]; history: CareerHistory; clubId: string; onRead: (id: string) => void; onReply: (message: GMMessage, choice: Reply) => void;
+const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }] as const;
+
+export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRead, onReply }: {
+  messages: GMMessage[]; history: CareerHistory; team: Team; staff: Person[]; clock: GMClock; dayLabel: string;
+  onRead: (ids: string[]) => void; onReply: (message: GMMessage, choice: Reply) => void;
 }) {
-  const [channel, setChannel] = useState<Channel>('Email');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<PhoneView>('Email');
+  const [emailId, setEmailId] = useState<string | null>(null);
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [contactFilter, setContactFilter] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const readout = useRef<HTMLHeadingElement>(null);
-  const unread = (kind: Channel) => messages.filter((m) => m.channel === kind && !hasReadGMMessage(history, m.id)).length;
-  const rows = messages.filter((m) => m.channel === channel);
-  const current = rows.find(({ id }) => id === selectedId);
-  const reply = current ? history.gmCommunications?.replies?.[current.id] : undefined;
-  const trust = current?.playerId ? history.gmCommunications?.trust?.[current.playerId] ?? 0 : 0;
-  const controls = (['Email','Texts'] as const).map((kind) => ({
-    kind, Icon: kind === 'Email' ? Mail : MessageSquareText, count: unread(kind),
-  }));
-  const open = (kind: Channel, button: HTMLButtonElement) => {
+  const chatEnd = useRef<HTMLSpanElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const replyFor = (message: GMMessage) => history.gmCommunications?.replies?.[message.id];
+  const unreadIds = (message: GMMessage) => {
+    const reply = replyFor(message);
+    return [message.id, ...(reply && replyState(reply, clock) === 'arrived' ? [followUpId(message.id)] : [])]
+      .filter((id) => !hasReadGMMessage(history, id));
+  };
+  const unread = (kind: Channel) => messages.filter((m) => m.channel === kind).reduce((n, m) => n + unreadIds(m).length, 0);
+  const mail = messages.filter((m) => m.channel === 'Email');
+  const currentEmail = mail.find(({ id }) => id === emailId);
+  const people: Person[] = [...team.roster.map((p) => ({ id: p.id, name: p.name, role: p.position, player: p })), ...staff]
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const chats = new Map<string, GMMessage[]>();
+  for (const message of messages) if (message.playerId && message.channel === 'Texts') {
+    chats.set(message.playerId, [...(chats.get(message.playerId) ?? []), message]);
+  }
+  const personFor = (id: string) => people.find((p) => p.id === id) ?? {
+    id, name: chats.get(id)?.[0]?.sender ?? 'Former club contact', role: 'Former club contact',
+  };
+  const currentPerson = chatId ? personFor(chatId) : undefined;
+  const thread = chatId ? [...(chats.get(chatId) ?? [])].reverse() : [];
+  const total = unread('Email') + unread('Texts');
+  const navKey = view === 'Texts' && chatId ? chatId : currentEmail?.id ?? view;
+  const switchView = (next: PhoneView) => { setView(next); setEmailId(null); setChatId(null); };
+  function selectChat(id: string) {
+    onRead((chats.get(id) ?? []).flatMap(unreadIds));
+    setChatId(id);
+    setView('Texts');
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  function readEmail(message: GMMessage) {
+    onRead(unreadIds(message));
+    setEmailId(message.id);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  function open(kind: Channel, button: HTMLButtonElement) {
     trigger.current = button;
-    setChannel(kind);
-    setSelectedId(null);
+    switchView(kind);
+    setContactFilter('');
     dialog.current?.showModal();
     title.current?.focus();
-  };
+  }
 
   return <div className="gm-phone">
     <span className="gm-sr-only" role="status">GM phone: {unread('Email')} unread emails, {unread('Texts')} unread texts.</span>
-    {controls.map(({ kind, Icon, count }) => <button type="button" className="gm-phone-quick" key={kind}
-      aria-label={kind + (count ? `, ${count} unread` : '')} aria-haspopup="dialog"
-      onClick={(event) => open(kind, event.currentTarget)}>
-      <Icon size={17} aria-hidden="true" /><span>{kind}</span>{count > 0 && <strong aria-hidden="true">{count}</strong>}
-    </button>)}
-    <dialog aria-labelledby="gm-phone-title" className="gm-settings-dialog gm-phone-dialog" ref={dialog}
-      onClose={() => trigger.current?.focus()}>
-      <header className="gm-phone-heading">
-        <h2 id="gm-phone-title" ref={title} tabIndex={-1}>GM phone</h2>
-        <button type="button" className="option-button" onClick={() => dialog.current?.close()}>Close</button>
-      </header>
-      <div className="option-row" aria-label="Message channels" role="group">
-        {controls.map(({ kind, count }) => <button type="button" className="option-button" key={kind}
-          aria-pressed={kind === channel} onClick={() => { setChannel(kind); setSelectedId(null); }}>
-          {kind}{count ? ` (${count})` : ''}
-        </button>)}
+    {apps.slice(0, 2).map(({ name, Icon }) => {
+      const channel = name as Channel, count = unread(channel);
+      return <button type="button" className="gm-phone-quick" key={name}
+        aria-label={name + (count ? `, ${count} unread` : '')} aria-haspopup="dialog"
+        onClick={(event) => open(channel, event.currentTarget)}>
+        <Icon size={17} aria-hidden="true" /><span>{name}</span>{count > 0 && <strong aria-hidden="true">{count}</strong>}
+      </button>;
+    })}
+    <dialog aria-labelledby="gm-phone-title" className="gm-phone-dialog" ref={dialog} onClose={() => trigger.current?.focus()}>
+      <div className="gm-phone-screen">
+        <div className="gm-phone-status">
+          <span>{dayLabel}</span><span className="gm-phone-camera" aria-hidden="true" />
+          <span>{total ? `${total} new` : `Season ${clock.season}`}</span>
+        </div>
+        <header className="gm-phone-titlebar">
+          <h2 ref={title} id="gm-phone-title" tabIndex={-1}>GM phone</h2>
+          <button type="button" className="gm-phone-icon-command" aria-label="Close phone" onClick={() => dialog.current?.close()}>
+            <X size={19} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="gm-phone-body" key={navKey}>
+          {view === 'Contacts' ? <>
+            <h3>Contacts</h3>
+            <label className="gm-sr-only" htmlFor="gm-contact-search">Find a contact</label>
+            <input id="gm-contact-search" className="gm-contact-search" value={contactFilter}
+              placeholder="Find a player or staff member" onChange={(event) => setContactFilter(event.target.value)} />
+            <ul className="gm-phone-rows">
+              {people.filter((p) => `${p.name} ${p.role}`.toLowerCase().includes(contactFilter.trim().toLowerCase())).map((person) => (
+                <li key={person.id}><button type="button" onClick={() => selectChat(person.id)}>
+                  <PhoneAvatar person={person} team={team} /><span><strong>{person.name}</strong><small>{person.role}</small></span>
+                </button></li>
+              ))}
+            </ul>
+          </> : view === 'Email' ? currentEmail ? <>
+            <PhoneBack label="All emails" back={() => { setEmailId(null); title.current?.focus(); }} />
+            <h3 ref={heading} tabIndex={-1}>{currentEmail.subject}</h3>
+            <p className="gm-phone-muted">{currentEmail.sender}<br />{currentEmail.date}</p>
+            <p>{currentEmail.body}</p>
+          </> : <>
+            <h3>Email</h3>
+            <p className="gm-phone-muted gm-phone-address">gm@{team.id}.hardwood.invalid · In-game inbox</p>
+            {mail.length ? <ul className="gm-phone-rows">{mail.map((message) =>
+              <li key={message.id}><button type="button" onClick={() => readEmail(message)}>
+                <span className="gm-phone-avatar"><Mail size={17} aria-hidden="true" /></span>
+                <span><strong>{message.subject}</strong><small>{message.sender}</small></span>
+                {unreadIds(message).length > 0 && <span className="gm-phone-pill">New</span>}
+              </button></li>)}</ul> : <p className="gm-phone-muted">No emails yet.</p>}
+          </> : currentPerson ? <>
+            <PhoneBack label="All texts" back={() => { setChatId(null); title.current?.focus(); }} />
+            <div className="gm-phone-chat-header">
+              <PhoneAvatar person={currentPerson} team={team} />
+              <div><h3 ref={heading} tabIndex={-1}>{currentPerson.name}</h3><small>{currentPerson.role}</small></div>
+            </div>
+            {thread.length === 0 && <p className="gm-phone-muted">No messages yet. This thread starts when a club event involves {currentPerson.name}.</p>}
+            {thread.map((message) => {
+              const reply = replyFor(message);
+              const state = reply ? replyState(reply, clock) : null;
+              return <section className="gm-chat-group" aria-label={message.subject} key={message.id}>
+                <p className="gm-chat-date">{message.date}</p>
+                <p className="gm-chat-bubble inbound"><span className="gm-sr-only">{message.sender}: </span>{message.body}</p>
+                {reply ? <>
+                  <p className="gm-chat-bubble outbound"><span className="gm-sr-only">You: </span>{reply.sentText ?? message.options?.[reply.choice]
+                    ?? (reply.choice === 'support' ? 'Supportive reply sent' : 'Firm reply sent')}</p>
+                  <p className="gm-chat-meta">Sent · Trust {signed(reply.trustChange)} · Morale {signed(reply.moraleChange)}</p>
+                  {state === 'waiting' && <div className="gm-chat-wait" role="status">
+                    <span className="gm-chat-bubble inbound gm-chat-dots" aria-hidden="true"><i /><i /><i /></span>
+                    <span>Awaiting reply · Next simulated day</span>
+                  </div>}
+                  {state === 'arrived' && <p className="gm-chat-bubble inbound"><span className="gm-sr-only">{message.sender}: </span>{reply.followUp?.body}</p>}
+                </> : message.options && !message.archived ? <div className="gm-chat-choices" role="group" aria-label="Choose your reply">
+                  <span>Reply to {message.sender.split(' ')[0]}</span>
+                  {(Object.keys(message.options) as Reply[]).map((choice) => <button key={choice} type="button"
+                    onClick={() => { onReply(message, choice); requestAnimationFrame(() => chatEnd.current?.scrollIntoView({ block: 'nearest' })); }}>
+                    {message.options?.[choice]}
+                  </button>)}
+                </div> : <p className="gm-chat-meta">Archived conversation</p>}
+              </section>;
+            })}
+            <span ref={chatEnd} />
+          </> : <>
+            <h3>Texts</h3>
+            {chats.size > 0 ? <ul className="gm-phone-rows">{[...chats].map(([id, items]) => {
+              const person = personFor(id);
+              const latest = items[0];
+              const reply = replyFor(latest);
+              const state = reply ? replyState(reply, clock) : null;
+              const count = items.reduce((n, message) => n + unreadIds(message).length, 0);
+              const needsReply = items.some((m) => m.options && !m.archived && !replyFor(m));
+              return <li key={id}><button type="button" onClick={() => selectChat(id)}>
+                <PhoneAvatar person={person} team={team} />
+                <span><strong>{person.name}</strong><small>{state === 'waiting' ? 'Awaiting reply' : state === 'arrived'
+                  ? reply?.followUp?.body : latest.subject}</small></span>
+                {count > 0 ? <span className="gm-phone-pill">{count} new</span> : needsReply && <span className="gm-phone-pill">Reply needed</span>}
+              </button></li>;
+            })}</ul> : <p className="gm-phone-muted">No texts yet. Browse Contacts to see who’s at the club.</p>}
+          </>}
+        </div>
+        <nav className="gm-phone-dock" aria-label="Phone apps">
+          {apps.map(({ name, Icon }) => <button key={name} type="button" aria-current={view === name ? 'page' : undefined}
+            onClick={() => switchView(name)}>
+            <Icon size={19} aria-hidden="true" /><span>{name}</span>
+          </button>)}
+        </nav>
+        <div className="gm-phone-home" aria-hidden="true" />
       </div>
-      {channel === 'Email' && <p className="muted">gm@{clubId}.hardwood.invalid · In-game inbox</p>}
-      {current ? <section className="gm-phone-thread" aria-label="Open message">
-        <button className="option-button" onClick={() => { setSelectedId(null); title.current?.focus(); }}>Back to {channel.toLowerCase()}</button>
-        <h3 tabIndex={-1} ref={readout}>{current.subject}</h3>
-        <p className="muted">{current.sender} · {current.date}</p>
-        <p>{current.body}</p>
-        {current.options && (reply
-          ? <div role="status"><p><strong>You replied:</strong> {current.options[reply.choice]}</p>
-            <p>Trust {signed(reply.trustChange)} (now {signed(trust)}) · Player morale {signed(reply.moraleChange)}.</p></div>
-          : <div className="gm-phone-replies" role="group" aria-label="Choose your reply">
-            {(Object.keys(current.options) as Reply[]).map((choice) => <button key={choice} type="button" className="secondary-action"
-              onClick={() => onReply(current, choice)}>{current.options?.[choice]}</button>)}
-          </div>)}
-      </section> : rows.length ? <ul className="gm-phone-list">{rows.map((message) => {
-        const newMessage = !hasReadGMMessage(history, message.id);
-        const needsReply = message.options && !history.gmCommunications?.replies?.[message.id];
-        return <li key={message.id}><button type="button" onClick={() => {
-          onRead(message.id); setSelectedId(message.id); requestAnimationFrame(() => readout.current?.focus());
-        }}>
-          <span>{message.sender} · {message.date}</span>
-          <strong>{message.subject}</strong>
-          <small>{[newMessage ? 'Unread' : '', needsReply ? 'Reply needed' : ''].filter(Boolean).join(' · ')}</small>
-        </button></li>;
-      })}</ul> : <p>No {channel.toLowerCase()} yet.</p>}
     </dialog>
   </div>;
+}
+
+function PhoneAvatar({ person, team }: { person: Person; team: Team }) {
+  return <span className="gm-phone-avatar" aria-hidden="true">
+    {person.player ? <PlayerPortrait player={person.player} team={team} decorative />
+      : person.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}
+  </span>;
+}
+function PhoneBack({ label, back }: { label: string; back: () => void }) {
+  return <button type="button" className="gm-phone-back" onClick={back}><ArrowLeft size={15} aria-hidden="true" />{label}</button>;
 }

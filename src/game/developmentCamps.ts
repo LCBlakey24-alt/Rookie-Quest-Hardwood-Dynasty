@@ -23,7 +23,7 @@ export type CampResult = {
   changes: { skill: CampSkill; label: string; before: number; after: number }[];
 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-export function campPersonality(player: Player) {
+export function campPersonality(player: Pick<Player, 'id'>) {
   const draw = careerRng(`camp-personality:${player.id}`)();
   return draw < .20 ? 'Protects their time off' : draw < .47 ? 'Eager to train' : 'Open to training';
 }

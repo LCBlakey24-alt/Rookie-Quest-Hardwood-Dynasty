@@ -7,7 +7,7 @@ after(() => vite.close());
 const game = (name) => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
 const { createEmptyCareerHistory } = await vite.ssrLoadModule('/src/types/careerSave.ts');
-const { gmMessages, hasReadGMMessage, readGMMessage, replyToGMMessage } = await game('gmCommunications');
+const { followUpId, gmMessages, hasReadGMMessage, readGMMessage, replyToGMMessage, replyState } = await game('gmCommunications');
 const { saveLocalSeason, decodeLocalSeasonSave, loadLocalSeasonSave, readCareerSlot } = await game('localSave');
 const { packBrowserSave, unpackBrowserSave } = await game('savePacking');
 const team = teams[0];
@@ -16,7 +16,7 @@ const report = { season: 1, playerId: 'bristol-2', playerName: 'Dante Vale', pro
 const saved = { ...createEmptyCareerHistory(), campResults: [report] };
 
 test('week-one emails and texts arrive on simulation days, including when the GM skips Tuesday', () => {
-  const run = (season, day, playedClubGame = false) => gmMessages(saved, team, { season, day, playedClubGame });
+  const run = (season, day, playedClubGame = false) => gmMessages(saved, team, { season, day, clubGamesPlayed: Number(playedClubGame) });
   assert.equal(run(1, 6).length, 0);
   assert.deepEqual(run(2, 0).map(({ channel }) => channel), ['Email']);
   assert.deepEqual(run(2, 1).map(({ channel }) => channel), ['Email', 'Texts']);
@@ -26,7 +26,7 @@ test('week-one emails and texts arrive on simulation days, including when the GM
 });
 
 test('reading is not an answer; different replies change trust and morale only once', () => {
-  const [email, message] = gmMessages(saved, team, { season: 2, day: 1, playedClubGame: false });
+  const [email, message] = gmMessages(saved, team, { season: 2, day: 1, clubGamesPlayed: 0 });
   const read = readGMMessage(saved, message.id);
   assert.equal(hasReadGMMessage(read, message.id), true);
   assert.deepEqual(readGMMessage(read, message.id), read);
@@ -69,4 +69,30 @@ test('large career writes keep slots lossless under quota; exports stay ordinary
     assert.equal(unpackBrowserSave(packBrowserSave(second.encoded)), second.encoded);
     assert.equal(decodeLocalSeasonSave('hardwood-gzip-v1:invalid'), null);
   } finally { globalThis.window = before; }
+});
+
+test('follow-ups wait for club time, survive reload, and keep a former player thread under its original ID', () => {
+  const clock = { season: 2, day: 1, clubGamesPlayed: 0 };
+  const text = gmMessages(saved, team, clock).find(({ channel }) => channel === 'Texts');
+  const sent = replyToGMMessage(saved, team, text, 'support', clock);
+  const state = JSON.parse(JSON.stringify(sent.history));
+  const reply = state.gmCommunications.replies[text.id];
+  assert.equal(reply.sentText, text.options.support);
+  assert.equal(replyState(reply, clock), 'waiting');
+  assert.equal(replyState(reply, { ...clock, day: 2 }), 'arrived');
+  assert.equal(replyState(reply, { ...clock, day: 0, clubGamesPlayed: 1 }), 'arrived');
+  assert.equal(replyState(reply, { ...clock, season: 3, day: 0 }), 'arrived');
+  assert.equal(replyState({ choice: 'support' }, clock), 'sent');
+  assert.equal(hasReadGMMessage(state, text.id), true);
+  assert.equal(hasReadGMMessage(state, followUpId(text.id)), false);
+  const formerTeam = { ...team, roster: team.roster.filter((p) => p.id !== text.playerId) };
+  const former = gmMessages(state, formerTeam, { ...clock, day: 2 }).filter((m) => m.playerId === text.playerId);
+  assert.equal(former.length, 1);
+  assert.equal(former[0].id, text.id);
+  assert.equal(former[0].sender, text.sender);
+  assert.equal(former[0].archived, true);
+  assert.equal(replyToGMMessage(saved, formerTeam, former[0], 'support', clock), null);
+  const seen = readGMMessage(state, followUpId(text.id));
+  assert.equal(hasReadGMMessage(seen, followUpId(text.id)), true);
+  assert.equal(gmMessages(seen, team, { ...clock, day: 2 }).filter((m) => m.playerId === text.playerId).length, 1);
 });

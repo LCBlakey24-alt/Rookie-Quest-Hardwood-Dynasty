@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
-import { dutyLead } from './game/staffDepartment';
+import { departmentMembers, dutyLead } from './game/staffDepartment';
 import { StaffScreen } from './components/StaffScreen';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { ContractsScreen } from './components/ContractsScreen';
@@ -224,7 +224,9 @@ export function App() {
   }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
 
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
-  const messages = gmMessages(careerHistory, selectedTeam, { season: currentSeason, day: routine.day, playedClubGame: results.some(involvesClub) });
+  const phoneClock = { season: currentSeason, day: routine.day,
+    clubGamesPlayed: results.filter(involvesClub).length + playoffResults.filter(involvesClub).length };
+  const messages = gmMessages(careerHistory, selectedTeam, phoneClock);
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? nextPlayoffStage(standings, playoffResults).find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
@@ -896,10 +898,11 @@ export function App() {
           {userStanding && <dl className="gm-club-record">
             <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone messages={messages} history={careerHistory} clubId={selectedTeam.id}
-            onRead={(id) => setCareerHistory((history) => readGMMessage(history, id))}
+          <GMPhone messages={messages} history={careerHistory} team={selectedTeam}
+            staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={WEEK_DAYS[routine.day]}
+            onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
             onReply={(message, choice) => {
-              const next = replyToGMMessage(careerHistory, selectedTeam, message, choice);
+              const next = replyToGMMessage(careerHistory, selectedTeam, message, choice, phoneClock);
               if (next) { setCareerHistory(next.history); setSelectedTeamState(next.team); }
             }} />
         </header>
