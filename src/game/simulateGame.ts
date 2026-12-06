@@ -1,3 +1,4 @@
+import type { LiveReplay } from './liveCoaching';
 import type { PostgameLead } from './postgameStaff';
 import { mergeShotLines, type ShotLine } from './playerSkills';
 import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
@@ -32,6 +33,7 @@ export type SimulatedGameResult = {
   topPerformers: PlayerBoxScore[];
   summary: string;
   playByPlay?: string[];
+  liveReplay?: LiveReplay;
   managerPreparation?: PracticeEffect[];
   // Captured from the prepared routine, so a later appointment does not rewrite this report.
   postgameLead?: PostgameLead | null;

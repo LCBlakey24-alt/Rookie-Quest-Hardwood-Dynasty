@@ -6,7 +6,7 @@ import type { RotationPlan, Team } from '../types/basketball';
 
 type Side = { team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge };
 type Rng = () => number;
-type PlayObserver = (text: string) => void;
+type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
 type MatchWindow = { possessionsPerSide: number; observe: PlayObserver };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -96,7 +96,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
       shooter.line.shooting.ft[1]++;
       if (rng() < chance) { shooter.line.shooting.ft[0]++; shooter.line.points++; }
     }
-    observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) makes ${shooter.line.points - before}/2 free throws.`);
+    observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) makes ${shooter.line.points - before}/2 free throws.`, { teamId: shooter.line.teamId, points: shooter.line.points - before });
     return false;
   }
 
@@ -118,7 +118,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   shots[0]++;
   const points = zone === 'corner' || zone === 'above' ? 3 : 2;
   shooter.line.points += points;
-  observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}.`);
+  observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}.`, { teamId: shooter.line.teamId, points });
   if (shooter !== handler && rng() < clamp(.67 + (handler.skills.pass - 72) * .008, .3, .9)) handler.line.assists++;
   return false;
 }

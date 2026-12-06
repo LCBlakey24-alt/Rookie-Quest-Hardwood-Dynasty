@@ -1,5 +1,5 @@
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
-import { finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -567,13 +567,22 @@ export function App() {
   function handleLiveTick() {
     if (!pendingMatch?.live) return;
     runSimAction(() => {
-      const { match, playoff, preparedRoutine } = pendingMatch;
-      const live = tickLiveCoaching(match, pendingMatch.live!, simulationRng);
-      const result = finishLiveCoaching(match, live);
-      if (!result) { setPendingMatch({ ...pendingMatch, live }); return; }
+      const live = tickLiveCoaching(pendingMatch.match, pendingMatch.live!, simulationRng);
+      if (live !== pendingMatch.live) setPendingMatch({ ...pendingMatch, live });
+    });
+  }
+
+  function handleLiveFinal() {
+    if (!pendingMatch?.live) return;
+    const { match, playoff, preparedRoutine } = pendingMatch;
+    const result = finishLiveCoaching(match, pendingMatch.live);
+    if (!result) return;
+    runSimAction(() => {
       const settled = settleFixture(match, preparedRoutine, createBatchState(false), undefined, result);
-      if (playoff) setPlayoffResults([...playoffResults, settled.result]);
-      else setResults([...results, settled.result]);
+      const previousRegular = results.map(discardOlderLiveReplay);
+      const previousPlayoffs = playoffResults.map(discardOlderLiveReplay);
+      setResults(playoff ? previousRegular : [...previousRegular, settled.result]);
+      setPlayoffResults(playoff ? [...previousPlayoffs, settled.result] : previousPlayoffs);
       commitBatchState(settled.state);
       setPendingMatch(null);
       setActiveView('Results');
@@ -729,7 +738,7 @@ export function App() {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page">
       {saveStatus}
-      <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick}
+      <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
         exportSave={handleExportSave} />
@@ -1051,6 +1060,7 @@ export function App() {
         )}
         {activeView === 'Results' && (
           <MatchResultScreen
+            latestLiveResult={[...results, ...playoffResults].reverse().find((game) => game.liveReplay) ?? null}
             latestConditionReport={latestConditionReport}
             latestResult={latestResult}
             results={results}

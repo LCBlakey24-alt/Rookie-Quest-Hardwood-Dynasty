@@ -1,57 +1,85 @@
 import { useEffect, useState } from 'react';
-import { eligibleLivePlayers, livePeriodLabel, liveTime, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { eligibleLivePlayers, livePeriodLabel, liveTime, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { tacticOptions, type TacticalSettings } from '../game/tactics';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
+  onFinal: () => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1000);
+  const [speed, setSpeed] = useState(179);
+  const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [cursor, setCursor] = useState({ minute: -1, count: 0 });
   const [periodView, setPeriodView] = useState(-1);
   const time = liveTime(live);
   const warning = !time.remaining;
   const five = selectLiveFive(match, live, live.sides);
   const candidates = eligibleLivePlayers(match, live);
   const shown = periodView < 0 ? time.index : periodView;
-  const feed = live.feed.filter((line) => line.startsWith(livePeriodLabel(shown) + ' '));
+  const batch = live.lastMinute;
+  const length = batch?.events.length ?? 0;
+  const revealed = cursor.minute !== time.total || reduced || speed === 0 ? length : Math.min(length, cursor.count);
+  const hidden = length - revealed;
+  const animating = hidden > 0;
+  const displayed = batch && animating ? revealedScore(batch, revealed) : time;
+  const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(livePeriodLabel(shown) + ' '));
+  function advance() {
+    setCursor({ minute: time.total + 1, count: 0 });
+    if (time.remaining === 1) setPlaying(false);
+    onTick();
+  }
   useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(() => {
-      onTick();
-      if (time.remaining <= 1) setPlaying(false);
-    }, speed);
+    if (!animating) return;
+    const timer = window.setTimeout(() => setCursor((value) => ({ ...value, count: value.count + 1 })), speed);
     return () => window.clearTimeout(timer);
-  }, [playing, onTick, speed, time.remaining]);
+  }, [animating, speed, revealed]);
+  useEffect(() => {
+    if (!playing || animating || !time.remaining) return;
+    const timer = window.setTimeout(() => {
+      setCursor({ minute: time.total + 1, count: 0 });
+      if (time.remaining === 1) setPlaying(false);
+      onTick();
+    }, speed ? 240 : 420);
+    return () => window.clearTimeout(timer);
+  }, [playing, onTick, speed, time.remaining, time.total, animating]);
   function start() {
     setPeriodView(-1);
-    if (warning) onTick();
+    if (warning) advance();
     setPlaying(true);
+  }
+  function pause() {
+    setPlaying(false);
+    setCursor({ minute: -1, count: 0 });
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title">
     <p className="eyebrow">Live coaching</p>
-    <h1 id="live-game-title">{warning ? (time.index === 1 ? 'Half-time' : `End of ${livePeriodLabel(time.index)}`) : livePeriodLabel(time.index)}</h1>
-    <p className="muted">{time.remaining}:00 on the game clock · {playing ? 'Playing' : 'Paused'}</p>
+    <h1 id="live-game-title">{time.finished && !animating ? 'Full time' : warning && !animating ? (time.index === 1 ? 'Half-time' : `End of ${livePeriodLabel(time.index)}`) : livePeriodLabel(time.index)}</h1>
+    <p className="muted">{time.remaining + (animating ? 1 : 0)}:00 on the game clock · {animating ? 'Showing plays' : time.finished ? 'Final score' : playing ? 'Playing' : 'Paused'}</p>
     <div className="halftime-scoreboard" aria-label="Live score">
-      {([[match.home.team.name, time.home], [match.away.team.name, time.away]] as const).map(([name, score]) =>
+      {([[match.home.team.name, displayed.home], [match.away.team.name, displayed.away]] as const).map(([name, score]) =>
         <div className="halftime-score" key={name}><span>{name}</span><strong>{score}</strong></div>)}
     </div>
     <div className="tactics-summary-row" aria-label="Quarter scoring">
-      {live.periods.map((p, i) => <span key={i}>{livePeriodLabel(i)}: {p.homeScore}–{p.awayScore}</span>)}
+      {live.periods.map((p, i) => <span key={i}>{livePeriodLabel(i)}: {p.homeScore - (i === time.index ? time.home - displayed.home : 0)}–{p.awayScore - (i === time.index ? time.away - displayed.away : 0)}</span>)}
     </div>
     <div className="option-row">
-      <button className="primary-action" onClick={playing ? () => setPlaying(false) : start}>
-        {playing ? 'Pause and Coach' : warning ? `Start ${livePeriodLabel(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
-      </button>
-      <button className="secondary-action" disabled={playing} onClick={onTick}> {warning ? 'Advance to next period' : 'Play Next Minute'} </button>
-      <label>Speed <select aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-        <option value={1500}>Slow</option><option value={1000}>Normal</option><option value={400}>Fast</option>
+      {time.finished && !animating ? <button className="primary-action" onClick={onFinal}>View Results</button>
+        : <button className="primary-action" onClick={playing || animating ? pause : start}>
+          {playing || animating ? 'Pause and Coach' : warning ? `Start ${livePeriodLabel(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
+        </button>}
+      {!time.finished && <button className="secondary-action" disabled={playing || animating} onClick={advance}>{warning ? 'Advance to next period' : 'Play Next Minute'}</button>}
+      <label>Speed <select aria-label="Speed" value={speed} onChange={(e) => {
+        setSpeed(Number(e.target.value));
+        if (e.target.value === '0') setCursor({ minute: -1, count: 0 });
+      }}>
+        <option value={360}>Slow</option><option value={179}>Normal</option><option value={0}>Fast</option>
       </select></label>
     </div>
-    <p className="muted">The game updates one match-clock minute at a time and pauses at every break. Pause to make changes for the next minute.</p>
+    <p className="muted">The scoreboard shows plays in order. Pausing shows the rest of the already-played minute; your changes take effect at the next minute.</p>
     <div className="result-grid">
-      <fieldset className="panel" disabled={playing}>
+      <fieldset className="panel" disabled={playing || animating || time.finished}>
         <legend>Lineup for the next minute</legend>
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
         {five.map((id, i) => <label key={i}>Slot {i + 1} <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
@@ -60,7 +88,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
         </select></label>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
-      <fieldset className="panel" disabled={playing}>
+      <fieldset className="panel" disabled={playing || animating || time.finished}>
         <legend>Tactics for the next minute</legend>
         <label>Pace <select aria-label="Pace" value={live.tactics.pace} onChange={(e) => onTactics({ ...live.tactics, pace: e.target.value as TacticalSettings['pace'] })}>
           {tacticOptions.pace.map((x) => <option key={x}>{x}</option>)}</select></label>

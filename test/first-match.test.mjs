@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
-const { finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching, selectLiveFive, liveTime } = await server.ssrLoadModule('/src/game/liveCoaching.ts');
+const { discardOlderLiveReplay, revealedScore, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching, selectLiveFive, liveTime } = await server.ssrLoadModule('/src/game/liveCoaching.ts');
 const { resolveReportLead, reportStaffSnapshot } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
 const { analyseMatch, buildStaffMatchNotes } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
 const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
@@ -1295,4 +1295,45 @@ test('a retiring player with aptitude reaches the staff market and can take a du
   }
   assert.ok(retiredStaff.includes(former.name));
   assert.equal(dutyLead(advanced, 'lineup').member.id, 'staff-mara-owen');
+});
+
+test('basket-by-basket presentation reconciles home and away points independently', () => {
+  const sample = { fromHome: 50, fromAway: 47, events: [
+    { line: 'home makes a three', side: 'home', points: 3 },
+    { line: 'away makes a two', side: 'away', points: 2 },
+    { line: 'turnover' },
+  ] };
+  assert.deepEqual([0,1,2,3].map((count) => revealedScore(sample, count)), [
+    { home: 50, away: 47 }, { home: 53, away: 47 }, { home: 53, away: 49 }, { home: 53, away: 49 },
+  ]);
+  const match = startMatch(bristol, london, { tipOffOnly: true });
+  const rng = createSeededRng(154);
+  let live = startLiveCoaching(match, 'home');
+  while (!liveTime(live).finished) {
+    live = tickLiveCoaching(match, live, rng);
+    const { home, away } = liveTime(live);
+    assert.deepEqual(revealedScore(live.lastMinute, live.lastMinute.events.length), { home, away });
+  }
+  const completed = finishLiveCoaching(match, live);
+  assert.equal(completed.liveReplay.lines.at(-1), live.feed.at(-1));
+  const summaryOnly = discardOlderLiveReplay(completed);
+  assert.equal(summaryOnly.liveReplay, undefined);
+  assert.deepEqual(summaryOnly.playByPlay, completed.playByPlay);
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [completed] }));
+  assert.deepEqual(decodeLocalSeasonSave(encodeLocalSeasonSave(save)).results[0].liveReplay, completed.liveReplay);
+});
+
+test('coaching edits produce only applied markers at the next live boundary', () => {
+  const match = startMatch(bristol, london, { tipOffOnly: true });
+  const rng = createSeededRng(23);
+  const live = tickLiveCoaching(match, startLiveCoaching(match, 'home'), rng);
+  const five = selectLiveFive(match, live, 'home');
+  const sub = bristol.roster.find(({ id }) => !five.includes(id) && !live.appliedPlan.five.includes(id));
+  const paused = setLiveFive(match, { ...live, tactics: { ...live.tactics, defensiveStyle: 'Press' } }, [sub.id, ...five.slice(1)]);
+  assert.deepEqual(paused.feed, live.feed);
+  const next = tickLiveCoaching(match, paused, rng);
+  assert.ok(next.lastMinute.events.some(({ line }) => line.startsWith('Q1 · 9:00 · Coaching change:') && line.includes(sub.name)));
+  assert.ok(next.lastMinute.events.some(({ line }) => line.includes('Defence switched to Press')));
+  const following = tickLiveCoaching(match, next, rng);
+  assert.ok(following.lastMinute.events.every(({ line }) => !line.includes('Coaching change:')));
 });

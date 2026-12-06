@@ -1,3 +1,4 @@
+import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
 import { TeamLogo } from './TeamLogo';
 import { shotZones, zoneLabels } from '../game/playerSkills';
@@ -10,13 +11,14 @@ type MatchResultScreenProps = {
   focusMode: 'My Team' | 'League';
   latestConditionReport: PlayerConditionChange[];
   latestResult: SimulatedGameResult | null;
+  latestLiveResult?: SimulatedGameResult | null;
   results: SimulatedGameResult[];
   selectedTeamId: string;
   teams: Team[];
   openTactics: () => void;
 };
 
-export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, results, selectedTeamId, teams, openTactics }: MatchResultScreenProps) {
+export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(true);
@@ -29,12 +31,13 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   }, [latestResult?.homeTeamId, latestResult?.awayTeamId, latestResult?.homeScore, latestResult?.awayScore]);
 
   const feedLines = latestResult?.playByPlay ?? [];
+  const replay = latestLiveResult?.liveReplay;
 
   useEffect(() => {
-    if (!autoFeed || feedLines.length <= 1 || feedIndex >= feedLines.length - 1) return;
+    if (replay || !autoFeed || feedLines.length <= 1 || feedIndex >= feedLines.length - 1) return;
     const timer = window.setTimeout(() => setFeedIndex((current) => Math.min(feedLines.length - 1, current + 1)), 900);
     return () => window.clearTimeout(timer);
-  }, [autoFeed, feedIndex, feedLines.length]);
+  }, [autoFeed, feedIndex, feedLines.length, replay]);
   const filteredHistory = useMemo(() => {
     const base = [...results].reverse();
 
@@ -188,10 +191,12 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
       <ConditionReportPanel conditionReport={latestConditionReport} />
 
-      <article className="panel result-detail-panel">
+      {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= 4
+        ? <CompletedLiveReplay key={`${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
+        : <article className="panel result-detail-panel">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Live Match Feed</p>
+            <p className="eyebrow">Match summary</p>
             <h3>Play-by-play recap</h3>
           </div>
           <span className="chip">{autoFeed ? 'Live' : 'Paused'}</span>
@@ -209,7 +214,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
             </div>
           ))}
         </div>
-      </article>
+      </article>}
 
       <section className="result-grid">
         <TeamBoxScorePanel boxScore={homeBoxScore} team={homeTeam} />
@@ -437,4 +442,28 @@ function findTeam(teamId: string, teams: Team[]) {
   }
 
   return team;
+}
+
+
+function CompletedLiveReplay({ game, teams }: { game: SimulatedGameResult; teams: Team[] }) {
+  const replay = game.liveReplay!;
+  const [period, setPeriod] = useState(Math.max(0, replay.periods - 1));
+  const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? id;
+  const label = livePeriodLabel(period);
+  const events = replay.lines.filter((line) => typeof line === 'string' && line.startsWith(label + ' '));
+  return <article className="panel result-detail-panel live-coaching" aria-label="Latest live replay">
+    <div className="panel-header">
+      <div>
+        <p className="eyebrow">Latest Coach Live match</p>
+        <h3>Play-by-play replay</h3>
+        <p>{teamName(game.homeTeamId)} {game.homeScore}–{game.awayScore} {teamName(game.awayTeamId)}</p>
+      </div>
+      <label>Quarter <select aria-label="Replay quarter" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+        {Array.from({ length: replay.periods }, (_, i) => <option key={i} value={i}>{livePeriodLabel(i)}</option>)}
+      </select></label>
+    </div>
+    {events.length ? <ol className="live-feed" aria-label={`${label} play-by-play`} tabIndex={0}>
+      {events.map((event, i) => <li key={i}>{event}</li>)}
+    </ol> : <p>No saved plays for this period.</p>}
+  </article>;
 }
