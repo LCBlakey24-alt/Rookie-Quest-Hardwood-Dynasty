@@ -44,6 +44,7 @@ export type ManagerCareerRecord = {
 
 export type FreeAgentEntry = {
   player: Player;
+  intakeSeason?: number;
   departure?: { club: string; clubId?: string; kind: 'Released' | 'Expired'; annualWage: number };
 };
 
@@ -66,6 +67,9 @@ export type MarketDecision = {
 
 export type CareerHistory = {
   rivalSignings?: RivalSigning[];
+  prospectIntakeSeason?: number;
+  talentSeed?: number;
+  retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];
   marketDecisions?: MarketDecision[];
   freeAgentMarket?: FreeAgentEntry[];
   replacementWageLimit?: number;

@@ -130,6 +130,7 @@ function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgr
       </div>
       <StatBlock label="OVR" value={player.overall.toString()} />
       <StatBlock label="POT" value={player.potential.toString()} />
+      {entry.intakeSeason && <StatBlock label="INTAKE" value={`Season ${entry.intakeSeason}`} />}
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label="INT" value={interest} />
       {bid ? <div className="action-row">

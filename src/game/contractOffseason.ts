@@ -1,11 +1,14 @@
+import { ageCareerPlayer, playerRetiresThisOffseason } from './careerPipeline';
 import type { Player, Team } from '../types/basketball';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import { signFreeAgent, type SigningRules } from './freeAgents';
 
 export function projectOffseasonRoster(team: Team) {
   const departing: Player[] = [];
+  const retiring: Player[] = [];
   const roster = team.roster.flatMap((player) => {
-    const { nextSeasonContract, ...carry } = player;
+    if (playerRetiresThisOffseason(player)) { retiring.push(player); return []; }
+    const { nextSeasonContract, ...carry } = ageCareerPlayer(player);
     const current = getPlayerContract(player, team);
     const yearsRemaining = nextSeasonContract?.yearsRemaining ?? current.yearsRemaining - 1;
     if (yearsRemaining <= 0) {
@@ -19,7 +22,7 @@ export function projectOffseasonRoster(team: Team) {
     return [{ ...carry, contract, fatigue: 0 }];
   });
   const nextTeam = { ...team, roster };
-  return { team: nextTeam, departing, shortage: Math.max(0, MIN_ROSTER_SIZE - roster.length), projectedWages: getTeamAnnualWages(nextTeam) };
+  return { team: nextTeam, departing, retiring, shortage: Math.max(0, MIN_ROSTER_SIZE - roster.length), projectedWages: getTeamAnnualWages(nextTeam) };
 }
 
 export function signOffseasonFreeAgent(team: Team, player: Player, rules?: SigningRules) {

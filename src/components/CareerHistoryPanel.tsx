@@ -24,6 +24,9 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
         return (
           <details key={champion.seasonNumber}>
             <summary>Season {champion.seasonNumber} · {club ? `${club.wins}–${club.losses}, placed ${position + 1} · ` : ''}Champion: {champion.championTeamName}</summary>
+            {history.retiredPlayers?.filter(({ season }) => season === champion.seasonNumber).map((entry) => <p key={entry.playerId}>
+              <strong>{entry.name}</strong> retired at {entry.age}.{entry.staffRole ? ` Entered the staff market as a ${entry.staffRole}.` : ''}
+            </p>)}
             {champion.runnerUpTeamName && <p>Runner-up: {champion.runnerUpTeamName}</p>}
             <details>
               <summary>Final standings</summary>

@@ -1,3 +1,4 @@
+import { playerRetiresThisOffseason } from './careerPipeline';
 import type { Player, PlayerContract, Team } from '../types/basketball';
 
 export const MIN_ROSTER_SIZE = 8;
@@ -26,7 +27,7 @@ export function getTeamAnnualWages(team: Team) {
 }
 
 export function getExpiringPlayers(team: Team) {
-  return team.roster.filter((player) => !player.nextSeasonContract && getPlayerContract(player, team).yearsRemaining <= 1);
+  return team.roster.filter((player) => !player.nextSeasonContract && !playerRetiresThisOffseason(player) && getPlayerContract(player, team).yearsRemaining <= 1);
 }
 
 export function getContractRiskLabel(player: Player, team: Team) {
@@ -61,7 +62,7 @@ export function createRenewedContract(player: Player, team: Team): PlayerContrac
 
 export function renewPlayerContract(team: Team, playerId: string): Team {
   const player = team.roster.find((row) => row.id === playerId);
-  if (!player || player.nextSeasonContract || getPlayerContract(player, team).yearsRemaining > 1) return team;
+  if (!player || playerRetiresThisOffseason(player) || player.nextSeasonContract || getPlayerContract(player, team).yearsRemaining > 1) return team;
   const nextSeasonContract = createRenewedContract(player, team);
   return {
     ...team,

@@ -1,3 +1,4 @@
+import { playerRetiresThisOffseason } from '../game/careerPipeline';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { SeasonStatLine } from './SeasonStatLine';
@@ -144,14 +145,16 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
   const renewedContract = createRenewedContract(player, team);
   const releaseApproval = canReleasePlayer(team, player.id);
   const risk = getContractRiskLabel(player, team);
-  const canRenew = !player.nextSeasonContract && contract.yearsRemaining <= 1;
+  const retiring = playerRetiresThisOffseason(player);
+  const canRenew = !retiring && !player.nextSeasonContract && contract.yearsRemaining <= 1;
 
   return (
     <div className="box-score-row">
       <div>
         <strong>{player.name}</strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
-        {player.nextSeasonContract && <span>Agreed for next season: {formatMoney(player.nextSeasonContract.annualWage)} / {player.nextSeasonContract.yearsRemaining} {player.nextSeasonContract.yearsRemaining === 1 ? 'year' : 'years'}</span>}
+        {retiring && <span>Retiring at the end of this season.</span>}
+        {!retiring && player.nextSeasonContract && <span>Agreed for next season: {formatMoney(player.nextSeasonContract.annualWage)} / {player.nextSeasonContract.yearsRemaining} {player.nextSeasonContract.yearsRemaining === 1 ? 'year' : 'years'}</span>}
         {canRenew && <span>Renewal offer for next season: {formatMoney(renewedContract.annualWage)} / {renewedContract.yearsRemaining} year{renewedContract.yearsRemaining === 1 ? '' : 's'}</span>}
         {children}
         <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {matchInProgress ? 'Finish the match before releasing players' : releaseApproval.reason}</span>

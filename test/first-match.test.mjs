@@ -49,6 +49,9 @@ const { aggregateSeasonPlayers } = await server.ssrLoadModule('/src/game/seasonP
 const { newShotLine, playerSkills, neutralShootingRatings } = await server.ssrLoadModule('/src/game/playerSkills.ts');
 
 const { projectOffseasonRoster, signOffseasonFreeAgent } = await server.ssrLoadModule('/src/game/contractOffseason.ts');
+const { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason, staffAptitude } = await server.ssrLoadModule('/src/game/careerPipeline.ts');
+const { advanceStaffPipeline, candidatesForDepartment } = await server.ssrLoadModule('/src/game/staffDepartment.ts');
+const { prepareProspectMarket } = await server.ssrLoadModule('/src/game/freeAgentMarket.ts');
 const { getPlayerContract, renewPlayerContract } = await server.ssrLoadModule('/src/game/contracts.ts');
 const { canSignFreeAgent } = await server.ssrLoadModule('/src/game/freeAgents.ts');
 const { freeAgents } = await server.ssrLoadModule('/src/data/freeAgents.ts');
@@ -328,9 +331,10 @@ test('offseason only advances once after a completed bracket and preserves the c
   const next = startNextSeason(input);
   assert.equal(next.season, 2);
   assert.equal(next.team.name, team.name);
-  assert.deepEqual(next.team.roster.map(({ contract, ...p }) => p), team.roster.map(({ contract, ...p }) => ({ ...p, fatigue: 0 })));
+  assert.deepEqual(next.team.roster.map(({ contract, ...p }) => p), team.roster.map(ageCareerPlayer).map(({ contract, ...p }) => ({ ...p, fatigue: 0 })));
   assert.ok(next.team.roster.every((p) => p.contract.yearsRemaining === 1 && p.contract.annualWage === 50000));
-  assert.deepEqual(next.routine, { ...routine, day: 0, completed: [] });
+  assert.deepEqual({ ...next.routine, department: undefined }, { ...routine, department: undefined, day: 0, completed: [] });
+  assert.ok(next.routine.department.pipeline.length >= 2);
   assert.equal(next.history.champions[0].championTeamId, playoffResults.at(-1).winnerTeamId);
   assert.equal(next.history.resultArchive[0].regularSeasonResults.length, 132);
   assert.equal(next.history.resultArchive[0].playoffResults.length, 7);
@@ -1200,4 +1204,95 @@ test('live coaching resumes mid-quarter with exact RNG and keeps manual changes 
   const reRng = createSeededRng(resumed.rngSeed);
   for (let i = 0; i < resumed.rngCalls; i++) reRng();
   assert.deepEqual(tickLiveCoaching(resumed.pendingMatch.match, resumed.pendingMatch.live, reRng), tickLiveCoaching(match, live, draw));
+});
+
+test('forty seasons of fixtures, archives and managed turnover keep distinct affordable recruits', () => {
+  const seed = 1042;
+  assert.deepEqual(generateProspectClass(2, seed), generateProspectClass(2, seed));
+  assert.notDeepEqual(generateProspectClass(2, seed), generateProspectClass(2, 19));
+  let history = createEmptyCareerHistory();
+  let club = lockRosterContracts(bristol);
+  let department;
+  let retires = 0, transitions = 0, signed = 0;
+  const generated = new Set();
+  const rng = createSeededRng(seed);
+  for (let year = 1; year <= 40; year++) {
+    const league = teams.map((team) => team.id === club.id ? club : team);
+    const play = ({ homeTeamId, awayTeamId }) => simulateGame(league.find(({ id }) => id === homeTeamId),
+      league.find(({ id }) => id === awayTeamId), { rng, collectShotQuality: [homeTeamId, awayTeamId].includes(club.id) });
+    const regularResults = seasonFixtures.map(play);
+    const standings = calculateStandings(league, regularResults);
+    const playoffResults = [];
+    for (let i = 0; i < 3; i++) playoffResults.push(...nextPlayoffStage(standings, playoffResults).map(play));
+    assert.deepEqual([regularResults.length, playoffResults.length], [132, 7]);
+    history = prepareProspectMarket(history, club, year + 1, seed);
+    assert.equal(prepareProspectMarket(history, club, year + 1, seed), history);
+    const intake = availableMarket(history, club).filter(({ intakeSeason }) => intakeSeason === year + 1);
+    assert.equal(intake.length, 10);
+    assert.equal(new Set(intake.map(({ player }) => player.position)).size, 5);
+    for (const { player } of intake) { assert.equal(generated.has(player.id), false); generated.add(player.id); }
+    club = renewPlayerContract(club, 'bristol-9');
+    for (const player of [...club.roster].sort((a,b) => b.overall - a.overall).slice(0, 4)) club = renewPlayerContract(club, player.id);
+    for (const { player } of intake) {
+      if (projectOffseasonRoster(club).shortage === 0) break;
+      const result = signFromMarket(club, history, player.id, true);
+      if (!result) continue;
+      club = result.team; history = result.history; signed++;
+    }
+    const projection = projectOffseasonRoster(club);
+    assert.equal(projection.shortage, 0);
+    assert.equal(new Set(projection.team.roster.map(({ id }) => id)).size, projection.team.roster.length);
+    const next = startNextSeason({ season: year, team: club, routine: { ...defaultRoutine, department },
+      standings, regularResults, playoffResults, history, remainingRegularGames: 0, matchInProgress: false, talentSeed: seed });
+    assert.equal(next.season, year + 1);
+    department = next.routine.department;
+    retires += next.retiredPlayerNames.length;
+    transitions = next.history.retiredPlayers?.filter(({ staffRole }) => staffRole).length ?? 0;
+    assert.ok(candidatesForDepartment(department).some(({ id }) => id === `staff-intake-${year + 1}-0`));
+    history = next.history;
+    club = next.team;
+    assert.equal(history.resultArchive.length, year);
+    assert.ok(projection.retiring.every(({ id }) => !availableMarket(history, club).some(({ player }) => player.id === id)));
+    assert.ok(availableMarket(history, club).length < 150);
+    if (year % 10 === 0) {
+      const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: club.id, selectedTeamState: club, tactics: {},
+        results: [], currentSeason: year + 1, careerHistory: history, managerRoutine: { ...defaultRoutine, department } }));
+      const encoded = encodeLocalSeasonSave(save);
+      assert.ok(encoded.length < 4 * 1024 * 1024);
+      assert.deepEqual(decodeLocalSeasonSave(encoded), save);
+      department = save.managerRoutine.department; history = save.careerHistory; club = save.selectedTeamState;
+    }
+  }
+  assert.ok(retires > 0 && transitions > 0 && signed > 0, JSON.stringify({ retires, transitions, signed }));
+  assert.equal(generated.size, 400);
+});
+
+test('a retiring player with aptitude reaches the staff market and can take a duty without remaining on the player market', () => {
+  const players = Array.from({ length: 80 }, (_, i) => ({ ...bristol.roster[0], id: `fixture-alumnus-${i}`, age: 45, archetype: 'Veteran Leader' }));
+  const outgoing = players.find((p) => {
+    const { teaching, spottingTalent } = staffAptitude(p);
+    return teaching >= 72 && teaching > spottingTalent;
+  });
+  const club = lockRosterContracts({ ...bristol, roster: [...bristol.roster, outgoing] });
+  assert.ok(playerRetiresThisOffseason(outgoing));
+  assert.equal(renewPlayerContract(club, outgoing.id), club);
+  const projected = projectOffseasonRoster(club);
+  assert.ok(projected.retiring.includes(club.roster.at(-1)));
+  assert.equal(projected.team.roster.some(({ id }) => id === outgoing.id), false);
+  const { department, alumni } = advanceStaffPipeline(undefined, projected.retiring, 2, 9183);
+  const former = alumni.find(({ formerPlayerId }) => formerPlayerId === outgoing.id);
+  assert.equal(former.role, 'Assistant Coach');
+  const hired = assignStaff(hireStaff(bristol, department, former.id), 'lineup', former.id);
+  assert.equal(dutyLead(hired, 'lineup').member.id, former.id);
+  const valid = normaliseRoutine(JSON.parse(JSON.stringify({ ...defaultRoutine, department: hired })));
+  assert.equal(dutyLead(valid.department, 'lineup').member.id, former.id);
+  let advanced = valid.department;
+  let retiredStaff;
+  for (let season = 3; season <= 24; season++) {
+    const next = advanceStaffPipeline(advanced, [], season, 9183);
+    retiredStaff = next.retiredStaff;
+    advanced = next.department;
+  }
+  assert.ok(retiredStaff.includes(former.name));
+  assert.equal(dutyLead(advanced, 'lineup').member.id, 'staff-mara-owen');
 });

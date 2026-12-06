@@ -1,3 +1,4 @@
+import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
 import { teams } from '../data/teams';
 import type { Player, Team } from '../types/basketball';
@@ -75,10 +76,24 @@ export function signFromMarket(team: Team, history: CareerHistory, playerId: str
   return { team: next, history: { ...history, freeAgentMarket: pool.filter(({ player }) => player.id !== playerId), replacementWageLimit: limit } };
 }
 
-export function rollMarketForward(history: CareerHistory, team: Team, next: Team, departing: Player[]) {
+/** The same class is visible before signing or rolling over; accepted offers don't regenerate it. */
+export function prepareProspectMarket(history: CareerHistory, team: Team, nextSeason: number, seed: number): CareerHistory {
+  if ((history.prospectIntakeSeason ?? 0) >= nextSeason) return history;
+  const talentSeed = history.talentSeed ?? seed;
+  const market = availableMarket(history, team).filter(({ player }) => !playerRetiresThisOffseason(player));
+  return { ...history, talentSeed, prospectIntakeSeason: nextSeason, freeAgentMarket: [
+    ...market, ...generateProspectClass(nextSeason, talentSeed).map((player) => ({ player, intakeSeason: nextSeason })),
+  ] };
+}
+
+export function rollMarketForward(history: CareerHistory, team: Team, next: Team, departing: Player[], nextSeason?: number, retiring: Player[] = []) {
+  const retiredIds = new Set(retiring.map(({ id }) => id));
+  const pool = availableMarket(history, team).filter(({ player, intakeSeason }) => !retiredIds.has(player.id)
+    && (!nextSeason || (!playerRetiresThisOffseason(player) && (!intakeSeason || nextSeason - intakeSeason <= 3))));
+  const withDepartures = recordDepartures(pool, departing, team, 'Expired');
   return {
     ...history,
-    freeAgentMarket: recordDepartures(availableMarket(history, team), departing, team, 'Expired'),
+    freeAgentMarket: nextSeason ? withDepartures.map((entry) => ({ ...entry, player: ageCareerPlayer(entry.player) })) : withDepartures,
     // Existing commitments can be replaced, but approved emergency or renewal spend cannot grow the allowance.
     replacementWageLimit: Math.min(replacementWageLimit(history, team), Math.max(getTeamAnnualWages(team), getTeamAnnualWages(next))),
   };

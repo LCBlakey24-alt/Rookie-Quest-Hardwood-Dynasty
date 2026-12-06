@@ -31,7 +31,7 @@ import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { formatMoney, getTeamAnnualWages, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
-import { availableMarket, establishMarketBaseline, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
+import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
 import { clearLocalSeasonSave, decodeLocalSeasonSave, encodeLocalSeasonSave, getBackupLocalSeasonSaveMeta, loadLocalSeasonSave, readLocalPreference, saveLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
@@ -180,7 +180,8 @@ export function App() {
   const currentRoundFixtures = getFixturesForRound(currentRound);
   const champion = outstanding.length === 0 ? getChampion(standings, playoffResults) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
-  const market = availableMarket(careerHistory, selectedTeam);
+  const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
+  const market = availableMarket(marketHistory, selectedTeam);
   const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
     getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0))]));
   const hasRivalBids = Object.values(activeBids).some(Boolean);
@@ -396,7 +397,7 @@ export function App() {
 
   function handleSignFreeAgent(playerId: string, choice?: MarketChoice) {
     if (pendingMatch || simulationLock.current) return;
-    const transfer = decideMarketOffer(selectedTeam, careerHistory, playerId, teams, currentSeason, Boolean(champion), choice);
+    const transfer = decideMarketOffer(selectedTeam, marketHistory, playerId, teams, currentSeason, Boolean(champion), choice);
     if (!transfer) return;
     if (transfer.team !== selectedTeam) {
       setSelectedTeamState(transfer.team);
@@ -663,11 +664,13 @@ export function App() {
     const next = startNextSeason({
       season: currentSeason, history: careerHistory, team: selectedTeam, routine, standings,
       regularResults: results, playoffResults, remainingRegularGames: outstanding.length,
-      matchInProgress: Boolean(pendingMatch),
+      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed,
     });
     if (!next) return;
     const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
-    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}`)) return;
+    const retirements = [...next.retiredPlayerNames, ...next.retiredStaffNames];
+    const goodbye = retirements.length ? ` Retiring: ${retirements.join(', ')}.` : '';
+    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
       setCareerHistory(expireRivalContracts(next.history, teams, next.season));
@@ -680,7 +683,7 @@ export function App() {
       setLatestDevelopmentReport([]);
       setSimKeyEvent('Next My Game');
       setActiveView('Dashboard');
-      setSimNotice(`Season ${next.season} is ready.`);
+      setSimNotice(`Season ${next.season} is ready. New staff candidates are available.`);
     });
   }
 
@@ -1092,6 +1095,8 @@ export function App() {
               <p className="eyebrow">Season {currentSeason} complete</p>
               <h3>Offseason</h3>
               <p>Expiring deals end when you start the next season. Extensions and offseason signings begin then at their full term.</p>
+              <p><strong>New intake:</strong> Prospects are available in Free Agents. New staff and eligible former players appear after rollover.</p>
+              {offseasonRoster.retiring.length > 0 && <p><strong>Retiring:</strong> {offseasonRoster.retiring.map(({ name }) => name).join(', ')}.</p>}
               <p><strong>Next season:</strong> {offseasonRoster.team.roster.length} contracted players · {formatMoney(offseasonRoster.projectedWages)} annual wages.</p>
               {offseasonRoster.departing.length > 0 && <p><strong>Leaving without a renewal:</strong> {offseasonRoster.departing.map((player) => player.name).join(', ')}.</p>}
               {offseasonRoster.shortage > 0 && <p role="status">Renew or sign {offseasonRoster.shortage} more {offseasonRoster.shortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}

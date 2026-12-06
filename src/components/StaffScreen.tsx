@@ -9,7 +9,7 @@ import {
   getStaffTaskQuality,
   type StaffMember,
 } from '../game/staffManagement';
-import { departmentMembers, dutyLead, hireStaff, releaseStaff, staffBriefForTeam, staffCandidates } from '../game/staffDepartment';
+import { departmentMembers, dutyLead, hireStaff, releaseStaff, staffBriefForTeam, candidatesForDepartment } from '../game/staffDepartment';
 import type { ManagerRoutine } from '../game/managerRoutine';
 import type { Team } from '../types/basketball';
 
@@ -24,6 +24,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
   const [filter, setFilter] = useState('All departments');
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
+  const staffCandidates = candidatesForDepartment(routine.department);
   const available = staffCandidates.filter(({ id, department }) =>
     !routine.department?.hires.includes(id) && (filter === 'All departments' || filter === department));
   const budget = calculateStaffBudget(team);
@@ -137,6 +138,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
             return <div className="staff-hire-card" key={candidate.id}>
               <div><strong>{candidate.name}</strong><span>{candidate.role} · {candidate.personality}</span></div>
               <span>{candidate.description}</span>
+              {'formerPlayerId' in candidate && typeof candidate.formerPlayerId === 'string' && <span className="chip">Former player</span>}
               <span className="muted">{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Advisory only'}</span>
               <span>£{candidate.salary.toLocaleString()}/yr</span>
               {!allowed.canHire && <span className="warning">{staffSlotsRemaining === 0 ? 'No open staff posts' : 'Over staff allowance'}</span>}
