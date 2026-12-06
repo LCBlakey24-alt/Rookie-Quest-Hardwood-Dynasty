@@ -9,3 +9,10 @@ Each stock club has a named kit pattern and a contrasting default away body colo
 ## Presentation pass
 
 The same portrait appears as a small roster thumbnail and a larger profile headshot, with per-style hair texture and layered skin/jersey shading. The kit preview has front/back views, template number 24, club lettering, piping and fabric details. Front/back is a view control, not a persistent kit setting; the selected kit and portrait seed are unchanged by the polish.
+
+## Stock league art audit
+
+- The early preview printed three-letter codes across the front for every team. Stock home fronts now use the team nickname and away fronts the city, in exactly the club's existing headline font. Back previews still show the club code and a sample number; they do not pretend to be personalised jerseys. Longer names are fitted inside the chest area.
+- The previous away default used one hard luminosity cutoff. Some medium-bright home colours were close to the light default. Stock away defaults now use whichever light or dark fabric gives stronger separation. If contrast would hide a motif or piping, they get a readable fallback without changing the club palette. Explicit custom away colours remain as saved.
+- Shorts and piping are clipped to the garment shape; collar and waistband seams now follow the silhouette. New portrait details are independently derived from the existing seed, so skin, hairstyle and facial-hair choices are unchanged.
+- Future custom editor scope: separately editable home and away body/pattern/trim, a constrained club-font picker, fitted front/back text and clash feedback, all previewed before saving. No new controls are added in the stock art review.

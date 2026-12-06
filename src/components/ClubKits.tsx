@@ -1,3 +1,4 @@
+import { clubTypeface } from '../game/clubTheme';
 import { useId, useState } from 'react';
 import { clubStrip, kitPatterns, type KitPattern, type KitTeam } from '../game/clubVisuals';
 
@@ -18,6 +19,8 @@ export const kitMotifs: Record<KitPattern, string> = {
 
 export function ClubKits({ team }: { team: KitTeam }) {
   const id = useId();
+  const typeface = clubTypeface(team.id);
+  const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight };
   const [view, setView] = useState<'front' | 'back'>('front');
   return <div className="club-kit-studio">
     <div className="club-kit-perspective" role="group" aria-label="Kit view">
@@ -29,13 +32,16 @@ export function ClubKits({ team }: { team: KitTeam }) {
         const k = clubStrip(team, side);
         const clip = `${id}-${side}`;
         const name = side === 'home' ? 'Home' : 'Away';
-        const neckline = view === 'front' ? 'Q50 23 66 0' : 'Q50 10 66 0';
-        const jersey = `M12 5 34 0${neckline}L88 5q-5 26 10 35L93 66l1 17H6l1-17-5-26Q17 31 12 5Z`;
-        const shorts = 'M12 89H88L98 114H57L50 107l-7 7H2Z';
+        const neckline = view === 'front' ? 'Q50 21 66 1' : 'Q50 10 66 1';
+        const jersey = `M12 6 34 1${neckline}L88 6q-5 26 9 36l-4 23 1 16Q50 86 6 81l1-16-4-23Q17 32 12 6Z`;
+        const shorts = 'M13 90Q50 87 87 90L97 114Q79 118 58 116L50 105 42 116Q21 118 3 114Z';
+        const word = (view === 'front' ? k.wordmark : team.shortName).toUpperCase();
+        const textSize = view === 'back' ? 11 : word.length >= 10 ? 10 : word.length >= 8 ? 11 : 13;
         return <figure key={side} data-pattern={k.pattern} data-kit-body={k.body}>
           <svg viewBox="-5 -5 110 124" width="94" height="106" role="img" aria-label={`${name} kit: ${kitPatterns[k.pattern]}, ${view} view`}>
             <defs>
               <clipPath id={clip}><path d={jersey} /></clipPath>
+              <clipPath id={`${clip}-shorts`}><path d={shorts} /></clipPath>
               <linearGradient id={`${clip}-shade`} x2="1" y2=".23">
                 <stop stopColor="#090d17" stopOpacity=".53"/><stop offset=".27" stopColor="#ffffff" stopOpacity=".15"/>
                 <stop offset=".54" stopColor="#ffffff" stopOpacity=".01"/><stop offset="1" stopColor="#080b15" stopOpacity=".45"/>
@@ -52,15 +58,19 @@ export function ClubKits({ team }: { team: KitTeam }) {
               <path d={jersey} fill={`url(#${clip}-fabric)`} opacity=".40"/>
               <path d="M18 46 15 76M82 46l3 30M6 80h88" stroke="#fff" opacity=".30" fill="none" strokeWidth=".7" strokeDasharray="2 1.5"/>
             </g>
-            <path d={`M12 7q5 26-9 36M88 7q-5 26 9 36M34 0${neckline}`} stroke={k.trim} strokeWidth="2.3" fill="none" />
-            <text x="50" y={view === 'front' ? 42 : 33} className="kit-lettering" fontSize={view === 'front' ? '14' : '12'} textAnchor="middle"
-              fill={k.text} stroke={k.body} strokeWidth="3" paintOrder="stroke">{team.shortName}</text>
-            <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering" fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
+            <path d={`M12 7q5 26-9 36M88 7q-5 26 9 36M34 1${neckline}`} stroke={k.trim} strokeWidth="2.3" fill="none" />
+            <text x="50" y={view === 'front' ? 41 : 32} className="kit-lettering kit-wordmark" style={letterStyle}
+              fontSize={textSize} textLength={word.length >= 8 ? 70 : undefined} lengthAdjust="spacingAndGlyphs"
+              textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2.5" paintOrder="stroke">{word}</text>
+            <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering" style={letterStyle} fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
               fill={k.text} stroke={k.body} strokeWidth="3" paintOrder="stroke">24</text>
             <path d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1.7" />
-            <path d={shorts} fill={`url(#${clip}-shade)`}/>
-            <path d="m14 90-8 22m80-22 8 22M12 92h76" stroke={k.motif} strokeWidth="2.8" fill="none"/>
-            <path d="M47 94q3 7 3 13M8 111h33m18 0h33" stroke="#fff" opacity=".27" fill="none" strokeDasharray="2 1.5" />
+            <g clipPath={`url(#${clip}-shorts)`}>
+              <path d="M13 89 8 116m79-27 5 27" stroke={k.motif} strokeWidth="8" fill="none"/>
+              <path d={shorts} fill={`url(#${clip}-shade)`} />
+              <path d="M7 92q43-4 86 0" stroke={k.trim} strokeWidth="1.6" fill="none"/>
+              <path d="M48 95q2 6 2 12M7 110q15 4 36 3m14 0q20 1 36-3" stroke="#fff" opacity=".31" fill="none" strokeDasharray="2 1.5"/>
+            </g>
           </svg>
           <figcaption><strong>{name}</strong><span aria-hidden="true" className="kit-swatches">
             {[k.body,k.motif,k.trim].map((color,i) => <i key={i} style={{ backgroundColor: color }}/>)}

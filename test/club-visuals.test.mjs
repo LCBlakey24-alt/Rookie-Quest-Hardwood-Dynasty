@@ -44,3 +44,23 @@ test('large generated population uses all visible portrait feature choices witho
   assert.equal(new Set(samples.map(({ face }) => face)).size, 5);
   assert.deepEqual(portraitRecipe({ id: 'old-save' }), portraitRecipe({ id: 'old-save' }));
 });
+
+test('stock wordmarks match the club and every home/away pairing meets the design contrast target', async () => {
+  const { contrast, clubTypeface, clubTheme } = await server.ssrLoadModule('/src/game/clubTheme.ts');
+  const { portraitTexture } = await server.ssrLoadModule('/src/game/clubVisuals.ts');
+  for (const team of teams) {
+    const home = clubStrip(team, 'home');
+    const away = clubStrip(team, 'away');
+    assert.ok(contrast(home.body.toLowerCase(), away.body.toLowerCase()) >= 3, team.name);
+    for (const side of [home, away]) {
+      assert.notEqual(side.wordmark, team.shortName);
+      assert.ok(team.name.includes(side.wordmark), team.name);
+      assert.ok(contrast(side.text, side.body) >= 4.5, team.name);
+      assert.ok(contrast(side.trim, side.body) >= 2, team.name);
+    }
+    assert.equal(clubTypeface(team.id).family, clubTheme(team).family);
+  }
+  const p = generateProspectClass(8, 123)[0];
+  assert.deepEqual(portraitTexture(p), portraitTexture(ageCareerPlayer(p)));
+  assert.equal(clubStrip({ ...teams[0], name: 'Custom team', shortName: 'ABC' }, 'home').wordmark, 'ABC');
+});

@@ -43,8 +43,12 @@ function blend(a: string, b: string, amount: number) {
   return '#' + channels(a).map((n, i) => Math.round(n + (toward[i] - n) * amount).toString(16).padStart(2, '0')).join('');
 }
 
+export function clubTypeface(teamId: string) {
+  return Object.hasOwn(clubHeadlines, teamId) ? clubHeadlines[teamId as keyof typeof clubHeadlines] : neutral;
+}
+
 export function clubTheme(team: Team) {
-  const display = Object.hasOwn(clubHeadlines, team.id) ? clubHeadlines[team.id as keyof typeof clubHeadlines] : neutral;
+  const display = clubTypeface(team.id);
   const primary = getHex(team.primaryColor, '#f97316');
   const secondary = getHex(team.secondaryColor, slate);
   // Retain the badge colours exactly. Lighten only the interactive accent when necessary.

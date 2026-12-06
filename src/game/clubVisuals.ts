@@ -1,3 +1,4 @@
+import { contrast } from './clubTheme';
 import type { Player, Team } from '../types/basketball';
 
 export const kitPatterns = {
@@ -28,10 +29,14 @@ function hash(key: string) {
 
 export const makeAppearance = (key: string): PlayerAppearance => ({ version: 1, seed: hash(`portrait-v1:${key}`) });
 
-export function portraitRecipe(player: Pick<Player, 'id' | 'appearance'>) {
+function appearanceSeed(player: Pick<Player, 'id' | 'appearance'>) {
   const a = player.appearance;
-  const seed = a?.version === 1 && Number.isInteger(a.seed) && a.seed >= 0 && a.seed <= 0xffffffff
+  return a?.version === 1 && Number.isInteger(a.seed) && a.seed >= 0 && a.seed <= 0xffffffff
     ? a.seed : makeAppearance(player.id).seed;
+}
+
+export function portraitRecipe(player: Pick<Player, 'id' | 'appearance'>) {
+  const seed = appearanceSeed(player);
   const pick = (slot: string, size: number) => hash(`${seed}:${slot}`) % size;
   const hair = pick('hair style', 10);
   return {
@@ -42,19 +47,30 @@ export function portraitRecipe(player: Pick<Player, 'id' | 'appearance'>) {
   };
 }
 
+export function portraitTexture(player: Pick<Player, 'id' | 'appearance'>) {
+  const seed = appearanceSeed(player);
+  const pick = (tag: string, max: number) => hash(`${seed}:portrait-detail-v1:${tag}`) % max;
+  return { cheek: pick('cheek', 4), freckles: pick('freckles', 7) === 0, likeness: pick('likeness', 10),
+    ear: pick('ear', 4), hairline: pick('hairline', 5), stubble: pick('stubble', 4) === 0 };
+}
+
+const stockWords: Record<string, readonly [string, string]> = {
+  'bristol-breakers': ['Breakers', 'Bristol'], 'london-lionsgate': ['Lionsgate', 'London'],
+  'manchester-titans': ['Titans', 'Manchester'], 'birmingham-blaze': ['Blaze', 'Birmingham'],
+  'sheffield-steel': ['Steel', 'Sheffield'], 'newcastle-knights': ['Knights', 'Newcastle'],
+  'leeds-lightning': ['Lightning', 'Leeds'], 'nottingham-outlaws': ['Outlaws', 'Nottingham'],
+  'leicester-foxes': ['Foxes', 'Leicester'], 'brighton-waves': ['Waves', 'Brighton'],
+  'cardiff-dragons': ['Dragons', 'Cardiff'], 'glasgow-giants': ['Giants', 'Glasgow'],
+};
+
 const color = (value: unknown, fallback: string) =>
   typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
-const luminosity = (hex: string) => {
-  const levels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  return levels.map((c) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
-    .reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
-};
-const ratio = (a: string, b: string) => (Math.max(luminosity(a), luminosity(b)) + .05) / (Math.min(luminosity(a), luminosity(b)) + .05);
-const visibleOn = (body: string) => ratio(body, '#0b1020') >= ratio(body, '#ffffff') ? '#0b1020' : '#ffffff';
+const bestOn = (body: string, light: string, dark: string) => contrast(body, dark) >= contrast(body, light) ? dark : light;
+const visibleOn = (body: string) => bestOn(body, '#ffffff', '#030405');
 export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit'>;
 export function normalizeClubKit(value: ClubKit | undefined, teamId: string, homeColor: string): ClubKit {
   const home = color(homeColor, '#0b1020');
-  const fallbackAway = luminosity(home) > .45 ? '#172132' : '#f2f4f7';
+  const fallbackAway = bestOn(home, '#f3f6fc', '#101827');
   return {
     pattern: value && Object.hasOwn(kitPatterns, value.pattern) ? value.pattern : stockPatterns[teamId] ?? 'crown',
     away: color(value?.away, fallbackAway),
@@ -65,9 +81,14 @@ export function clubStrip(team: KitTeam, side: 'home' | 'away') {
   const home = color(team.primaryColor, '#0b1020');
   const body = side === 'home' ? home : kit.away;
   const motif = color(side === 'home' ? team.secondaryColor : home, visibleOn(body));
+  const ink = visibleOn(body);
+  const trim = color(team.tertiaryColor, color(team.secondaryColor, ink));
+  const words = stockWords[team.id];
+  const stock = words && team.name === `${words[1]} ${words[0]}`;
   return {
-    pattern: kit.pattern, body, motif: ratio(motif, body) < 1.5 ? visibleOn(body) : motif,
-    trim: color(team.tertiaryColor, visibleOn(body)),
-    text: visibleOn(body),
+    pattern: kit.pattern, body, motif: contrast(motif, body) < 1.7 ? ink : motif,
+    trim: contrast(trim, body) < 2 ? ink : trim, text: ink,
+    wordmark: stock ? (side === 'home' ? words[0] : words[1]) : team.shortName,
   };
+
 }
