@@ -34,7 +34,9 @@ export type CollegeClass = 1|2|3|4;
 export type CollegePlayer = Player & { classYear: CollegeClass; entrySeason: number };
 export type CollegeTeam = Omit<Team,'roster'> & { conference: typeof collegeConferences[number]; roster: CollegePlayer[] };
 
-export function collegeTeams(season: number, universeSeed: number): CollegeTeam[] {
+export type CollegeDeparture = { playerId:string; season:number };
+export function collegeTeams(season: number, universeSeed: number, departures: readonly CollegeDeparture[] = []): CollegeTeam[] {
+  const declared = new Map(departures.map(({playerId,season}) => [playerId,season]));
   return collegeConferences.flatMap((conference, group) => campuses[conference].split('|').map((locality, slot) => {
     const i = group * 6 + slot;
     const id = `col-${group+1}-${slot+1}`;
@@ -46,9 +48,13 @@ export function collegeTeams(season: number, universeSeed: number): CollegeTeam[
     // Four staggered recruiting places age together. Graduating players make room for the next intake.
     const roster = Array.from({length:10},(_,j):CollegePlayer=>{
       const base=j%4;
-      const year=((season+base-1)%4+1) as CollegeClass;
-      const entrySeason=season-year+1;
-      const playerId=`${id}-p${j+1}-e${entrySeason}`;
+      let entrySeason=1-base;
+      const cohortId=(entry:number)=>`${id}-p${j+1}-e${entry}`;
+      for(let year=1;year<season;year++) {
+        if(year-entrySeason>=3 || (declared.get(cohortId(entrySeason))??Infinity)<=year) entrySeason=year+1;
+      }
+      const year=(season-entrySeason+1) as CollegeClass;
+      const playerId=cohortId(entrySeason);
       const n=(label:string)=>seededDrawKey(`${universeSeed}:${playerId}`,label);
       const overall=62 + (j<5?4:0) + Math.floor((reputation-57)/7) + (year-1)*2 + n('ability')%9;
       const possible=overall+4+n('growth')%12;

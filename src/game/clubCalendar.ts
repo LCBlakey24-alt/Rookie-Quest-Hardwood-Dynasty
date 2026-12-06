@@ -13,11 +13,15 @@ type CalendarInput = {
   fixture?: CalendarFixture;
   followingFixture?: CalendarFixture;
   inProgress?: boolean;
+  mode?: 'weekly' | 'fixture';
 };
 
-export function buildClubCalendar({ season, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, inProgress }: CalendarInput) {
+export function buildClubCalendar({ season, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, inProgress, mode = 'weekly' }: CalendarInput) {
   const currentDay = inProgress ? MATCH_DAY : routine.day;
-  const position = fixture
+  const slotLabel = (day: number) => day === MATCH_DAY ? 'Match day' : `Prep slot ${day + 1}`;
+  const position = fixture && mode === 'fixture'
+    ? `${phase === 'Playoffs' ? 'Playoffs · ' : ''}Round ${fixture.round} · ${slotLabel(currentDay)}`
+    : fixture
     ? `${phase === 'Regular Season' ? `Week ${fixture.round}` : 'Playoffs'} · ${WEEK_DAYS[currentDay]}`
     : phase;
   const days = fixture ? Array.from({ length: WEEK_DAYS.length }, (_, index) => {
@@ -33,10 +37,14 @@ export function buildClubCalendar({ season, phase, routine, trainingFocus, team,
     const label = kind === 'pending' ? 'To be confirmed'
       : kind === 'fixture' ? `${home || scheduled?.neutralVenue ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}${scheduled?.neutralVenue ? ' · Neutral' : ''}`
       : slot ? `${FOCUS_LABELS[resolveTraining(team, plan, trainingFocus, slot)]} practice` : 'Recovery';
-    return { weekday: WEEK_DAYS[day], today: index === 0, kind, label };
+    return {
+      weekday: mode === 'fixture' ? slotLabel(day) : WEEK_DAYS[day],
+      shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
+      today: index === 0, kind, label,
+    };
   }) : [];
   const note = inProgress ? 'Match in progress' : !fixture
     ? phase === 'Offseason' ? 'New fixtures begin next season' : 'No club fixture confirmed'
     : followingFixture || currentDay === 0 ? null : 'Calendar shown through the confirmed fixture';
-  return { season, position, days, note };
+  return { season, position, days, note, mode };
 }

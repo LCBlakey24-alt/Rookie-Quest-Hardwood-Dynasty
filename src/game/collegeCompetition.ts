@@ -15,6 +15,18 @@ export type CollegeGame = {
 };
 export type CollegeReport = { playerId:string; name:string; author:string; low:number; high:number; reviewedGames:number };
 export type CollegeSeason = { season:number; games:CollegeGame[]; watch:string[]; reports:CollegeReport[] };
+export type CollegeRecap = { season:number; championId:string; watched:number; reports?:CollegeReport[] };
+export function recapCollegeSeason(state?: CollegeSeason): CollegeRecap | undefined {
+  const final = state?.games?.find(game => game.id === 'col-nat-2-0' && game.score[0] !== game.score[1]);
+  if (!state || !final) return undefined;
+  const reports = state.reports.filter(report => state.watch.includes(report.playerId)).slice(0,12);
+  return { season: state.season, championId: collegeWinner(final), watched: state.watch.length,
+    ...(reports.length ? { reports } : {}) };
+}
+export function activeCollegeYear(state: CollegeSeason|undefined, currentSeason: number) {
+  return state && Number.isInteger(state.season) && state.season>=1 && state.season<=currentSeason
+    ? state.season : currentSeason;
+}
 export type CollegeCandidate = { player:CollegePlayer; school:CollegeTeam; appearances:number; minutes:number; points:number; rebounds:number; assists:number; tournamentGames:number };
 export const emptyCollegeSeason=(season:number):CollegeSeason=>({season,games:[],watch:[],reports:[]});
 export const collegeWinner=(game:CollegeGame)=>game.score[0]>game.score[1]?game.home:game.away;

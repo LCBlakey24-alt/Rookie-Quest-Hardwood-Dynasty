@@ -11,7 +11,7 @@ export function NablLeague({ tables, completed, user }: {
     <article className="panel nabl-rules">
       <p>82 games per club · 41 home / 41 away · 4 × 12-minute quarters · 5-minute overtime · Six personal fouls</p>
       <p>Per conference: seeds 1–6 enter the playoffs. Seeds 7–10 enter the Play-In. Playoff series are best of seven.</p>
-      <p className="muted">Draft, NABL trade rules, and the NBA Cup-style competition are not part of this build.</p>
+      <p className="muted">The Draft Room uses US college prospects. NABL trade rules and an NBA Cup-style competition are not part of this build.</p>
     </article>
     <div className="nabl-conferences">{nablConferences.map((side) => <article className="panel" key={side}>
       <h3>{side} Conference</h3>

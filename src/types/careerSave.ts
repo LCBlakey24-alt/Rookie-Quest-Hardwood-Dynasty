@@ -1,4 +1,6 @@
-import type { CollegeSeason } from '../game/collegeCompetition';
+import type { NABLDraftState } from '../game/nablDraft';
+import type { DraftArchive, RookieRights } from '../game/nablDraftRoster';
+import type { CollegeRecap, CollegeSeason } from '../game/collegeCompetition';
 import type { CompetitionRulesId } from '../game/competitionRules';
 import type { ContractOffer } from '../game/contractNegotiation';
 import type { ClubTradeOffer, CompletedClubTrade } from '../game/clubTrades';
@@ -86,7 +88,10 @@ export type MarketDecision = {
 export type CareerHistory = {
   competitionRulesId?: CompetitionRulesId;
   collegeBasketball?: CollegeSeason;
-  lastCollegeBasketball?: { season: number; championId: string; watched: number };
+  nablDraft?: NABLDraftState;
+  nablDraftArchive?: DraftArchive[];
+  nablRookieRights?: RookieRights[];
+  lastCollegeBasketball?: CollegeRecap;
   firstWeek?: FirstWeekChoice;
   rivalSignings?: RivalSigning[];
   offseasonCamp?: CampPlan;

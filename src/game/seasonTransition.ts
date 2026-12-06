@@ -1,4 +1,7 @@
-import { collegeWinner } from './collegeCompetition';
+import { draftComplete } from './nablDraft';
+import { availableRookieRights, finishDraftYear, placeRivalRookies, rosterWithRookies } from './nablDraftRoster';
+import { MIN_ROSTER_SIZE } from './contracts';
+import { recapCollegeSeason } from './collegeCompetition';
 import { nationalKeyForRules } from '../data/nationalFormats';
 import { nationalPostseason } from './nationalPostseason';
 import { europePostseason } from './europePostseason';
@@ -43,21 +46,23 @@ export function startNextSeason(input: SeasonFinish) {
   const runnerUp = post ? post.runnerUp : final && (final.homeSeed.standing.teamId === champion?.standing.teamId ? final.awaySeed : final.homeSeed);
   const clubStanding = standings.find((row) => row.teamId === team.id);
   if (!champion || !runnerUp || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
+  const isNabl = isNABLRules(rules);
+  if (isNabl && history.nablDraft?.season === season && !draftComplete(history.nablDraft)) return null;
   const projection = projectOffseasonRoster(team);
-  if (projection.shortage > 0) return null;
-  const { offseasonCamp, collegeBasketball, ...settledHistory } = history;
-  const collegeFinal = collegeBasketball?.season === season && Array.isArray(collegeBasketball.games)
-    ? collegeBasketball.games.find((game) => game.id === 'col-nat-2-0') : undefined;
-  if (collegeFinal && collegeBasketball) {
-    settledHistory.lastCollegeBasketball = { season, championId: collegeWinner(collegeFinal), watched: collegeBasketball.watch.length };
-  }
+  const rights = isNabl ? availableRookieRights(history,season) : [];
+  if (rosterWithRookies(projection.team,rights).roster.length < MIN_ROSTER_SIZE) return null;
+  const { offseasonCamp, collegeBasketball, ...retained } = history;
+  const settledHistory:CareerHistory = retained;
+  const collegeRecap = recapCollegeSeason(collegeBasketball);
+  if (collegeRecap) settledHistory.lastCollegeBasketball = collegeRecap;
+  else if (collegeBasketball) settledHistory.collegeBasketball = collegeBasketball;
   const plan = offseasonCamp?.season === season ? offseasonCamp : undefined;
   const consolidated = { ...settledHistory, developmentFund: { season, balance: budgetForCamp(settledHistory, season) } };
   const camp = plan ? completeDevelopmentCamp({ team, returning: projection.team,
     plan: plan.provider ? plan : { ...plan, provider: 'club', focus: ['weakHand'] },
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
     : { team: projection.team, history: consolidated };
-  const returning = camp.team;
+  const returning = rosterWithRookies(camp.team,rights);
   const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
   const staff = advanceStaffPipeline(routine.department, projection.retiring, season + 1, market.talentSeed ?? 0);
   const retiringThisYear = projection.retiring.map((player) => ({
@@ -76,9 +81,12 @@ export function startNextSeason(input: SeasonFinish) {
     playoffResults,
     selectedTeamId: team.id,
   }), team, returning, projection.departing, season + 1, projection.retiring);
+  const withDraft = isNabl ? finishDraftYear(nextHistory,season) : nextHistory;
+  const rolled = input.clubs ? rollRivalClubsForward(withDraft, input.clubs, returning, season + 1) : withDraft;
+  const withRookies = isNabl ? placeRivalRookies(rolled,input.clubs ?? [returning],returning,season+1) : rolled;
   return {
     season: season + 1,
-    history: { ...(input.clubs ? rollRivalClubsForward(nextHistory, input.clubs, returning, season + 1) : nextHistory),
+    history: { ...withRookies,
       competitionRulesId: usesCompetitionClock(rules) ? rules : BSBL_RULES.id },
     team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),

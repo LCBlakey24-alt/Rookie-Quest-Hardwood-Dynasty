@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
 import { collegeClassLabels, collegeConferences, type CollegeTeam } from '../data/collegeTeams';
-import { collegeCandidates, collegeOverview, collegeWinner, type CollegeCandidate, type CollegeFixture, type CollegeSeason } from '../game/collegeCompetition';
+import { collegeCandidates, collegeOverview, collegeWinner, type CollegeCandidate, type CollegeFixture, type CollegeSeason, type CollegeRecap } from '../game/collegeCompetition';
 import { recruitmentScouts } from '../game/recruitment';
 import type { StaffDepartment } from '../game/staffDepartment';
 
 const sections = ['Scores & standings','National bracket','Prospect board'] as const;
 type Props = {
   teams:CollegeTeam[]; schedule:CollegeFixture[]; state:CollegeSeason; department?:StaffDepartment; busy:boolean; notice:string|null;
-  previous?:{season:number;championId:string;watched:number};
+  previous?:CollegeRecap; currentProSeason:number; startCurrent:()=>void;
   advance:(finish:boolean)=>void; watch:(id:string)=>void; scout:(candidate:CollegeCandidate,id:string)=>void;
 };
 const phaseNames = { nonconference:'Nonconference', conference:'Conference', 'conference-tourney':'Conference tournament',
   opening:'Opening round', national:'National tournament' };
 
-export function CollegeScreen({teams,schedule,state,department,busy,notice,previous,advance,watch,scout}:Props) {
+export function CollegeScreen({teams,schedule,state,department,busy,notice,previous,currentProSeason,startCurrent,advance,watch,scout}:Props) {
   const [section,setSection]=useState<typeof sections[number]>('Scores & standings');
   const [conference,setConference]=useState<typeof collegeConferences[number]>(collegeConferences[0]);
   const [school,setSchool]=useState('all');
@@ -34,7 +34,9 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
     <article className="panel nabl-rules">
       <p>96 fictional colleges · 16 conferences · 768 regular-season games · Two 20-minute halves</p>
       <p>Conference tournament winners earn automatic bids. The national field has 76 teams; 12 opening games cut it to 64.</p>
+      {currentProSeason>state.season&&<p className="muted">College Season {state.season} carried forward from your previous pro year. Finish it to open the current class.</p>}
       {previous&&<p className="muted">Season {previous.season} winner: {idMap.get(previous.championId)?.name??previous.championId}.</p>}
+      {currentProSeason>state.season&&view.champion&&<button className="secondary-action" disabled={busy} onClick={startCurrent}>Archive and open college season {currentProSeason}</button>}
       {view.champion?<p><strong>National champion: {idMap.get(view.champion)?.name}</strong></p>:<>
         <button className="primary-action" disabled={busy||!view.next.length} onClick={()=>advance(false)}>Simulate next college round</button>{' '}
         <button className="secondary-action" disabled={busy||!view.next.length} onClick={()=>advance(true)}>Simulate full college season</button>
@@ -90,6 +92,9 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
     </>}
     {section==='Prospect board'&&<article className="panel">
       <h3>College prospect board</h3>
+      {previous?.reports?.length ? <details><summary>Archived scout reports · season {previous.season}</summary>
+        <ul>{previous.reports.map(report=><li key={report.playerId}>{report.name}: {report.low}–{report.high} · {report.author} · {report.reviewedGames} games</li>)}</ul>
+      </details> : null}
       <p>Track performance and request reports on up to 12 prospects. This is a scouting list, not a draft or signing screen.</p>
       <p className="muted">Age on the board is age by the end of the draft year. A US player must be at least 19 and one year removed from high school. Eligibility is not a declaration.</p>
       <div className="option-row">

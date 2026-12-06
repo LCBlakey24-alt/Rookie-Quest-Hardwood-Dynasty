@@ -1,6 +1,9 @@
+import { NablDraftScreen } from './components/NablDraftScreen';
+import { advanceDraft, draftComplete, startDraft } from './game/nablDraft';
+import { availableRookieRights, claimRookie, NABL_ROSTER_LIMIT, rosterWithRookies } from './game/nablDraftRoster';
 import { CollegeScreen } from './components/CollegeScreen';
 import { collegeTeams } from './data/collegeTeams';
-import { collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
+import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
 import { hasPlayIn, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, usesIdentifiedFixtures } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
@@ -89,7 +92,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 
 import { createEmptyCareerHistory } from './types/careerSave';
 
-type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
+type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -108,6 +111,7 @@ const navItems = [
   { label: 'Free Agents', icon: UserPlus, enabled: true },
   { label: 'Trade Centre', icon: UserPlus, enabled: true },
   { label: 'College Basketball', icon: Users, enabled: true },
+  { label: 'Draft Room', icon: Medal, enabled: true },
   { label: 'Contract Offers', icon: UserPlus, enabled: true },
   { label: 'Board & Finance', icon: Banknote, enabled: true },
   { label: 'Staff', icon: Users, enabled: true },
@@ -205,11 +209,15 @@ export function App() {
   const totalRounds = seasonFixtures.at(-1)!.round;
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
   const collegeSeed = rngSeed;
+  const collegeDepartures = useMemo(() => careerHistory.nablDraftArchive?.flatMap(draft =>
+    draft.selections.map(({playerId})=>({playerId,season:draft.season}))) ?? [], [careerHistory.nablDraftArchive]);
+  const collegeYear = activeCollegeYear(careerHistory.collegeBasketball,currentSeason);
   const collegePrograms = useMemo(() => activeView === 'College Basketball' && isNabl
-    ? collegeTeams(currentSeason, collegeSeed) : [], [activeView, isNabl, currentSeason, collegeSeed]);
-  const collegeSchedule = useMemo(() => collegePrograms.length ? collegeScheduleFor(collegePrograms, currentSeason) : [], [collegePrograms, currentSeason]);
-  const collegeState = collegeSeasonFor(careerHistory.collegeBasketball, currentSeason);
+    ? collegeTeams(collegeYear, collegeSeed, collegeDepartures) : [], [activeView, isNabl, collegeYear, collegeSeed, collegeDepartures]);
+  const collegeSchedule = useMemo(() => collegePrograms.length ? collegeScheduleFor(collegePrograms, collegeYear) : [], [collegePrograms, collegeYear]);
+  const collegeState = collegeSeasonFor(careerHistory.collegeBasketball, collegeYear);
   const [collegeNotice, setCollegeNotice] = useState<string | null>(null);
+  const [draftNotice,setDraftNotice] = useState<string | null>(null);
   const effectiveTeams = applyRivalRosters(mergeTeamState(teams, selectedTeam), careerHistory, currentSeason, selectedTeam.id);
   const topPlayers = [...selectedTeam.roster]
     .sort((a, b) => b.overall - a.overall)
@@ -248,6 +256,12 @@ export function App() {
   const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
   const champion = outstanding.length === 0 ? (post ? post.champion : getChampion(standings, playoffResults)) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
+  const draftState = isNabl && careerHistory.nablDraft?.season === currentSeason ? careerHistory.nablDraft : undefined;
+  const draftPending = Boolean(draftState && !draftComplete(draftState));
+  const collegeDraftFinished = Boolean(recapCollegeSeason(careerHistory.collegeBasketball)?.season === currentSeason);
+  const rookieForecast = offseasonRoster && isNabl
+    ? rosterWithRookies(offseasonRoster.team,availableRookieRights(careerHistory,currentSeason)) : offseasonRoster?.team;
+  const nextRosterShortage = Math.max(0, MIN_ROSTER_SIZE - (rookieForecast?.roster.length ?? 0));
   const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
   const market = availableMarket(marketHistory, selectedTeam);
   const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
@@ -285,7 +299,7 @@ export function App() {
   const activeNegotiationId = currentOffer && currentOffer.offseason === contractContext.offseason
     && contractNegotiationOpen(currentOffer, phoneClock, market) ? currentOffer.playerId : undefined;
   const calendar = buildClubCalendar({
-    season: currentSeason, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
+    season: currentSeason, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
     fixture: pendingMatch
       ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
@@ -775,14 +789,14 @@ export function App() {
         setNablProgress(`College basketball · ${view.phase} · ${games.length} games played`);
         for (let i = 0; i < view.next.length; i += 24) {
           await yieldFrame();
-          for (const match of view.next.slice(i, i+24)) games.push(simulateCollegeFixture(teams, match, collegeSeed, currentSeason));
+          for (const match of view.next.slice(i, i+24)) games.push(simulateCollegeFixture(teams, match, collegeSeed, collegeYear));
         }
       }
     } catch (error) {
       setCollegeNotice(error instanceof Error ? error.message : 'College simulation stopped.');
     } finally {
       setCareerHistory(previous => ({ ...previous,
-        collegeBasketball: { ...collegeSeasonFor(previous.collegeBasketball, currentSeason), games } }));
+        collegeBasketball: { ...collegeSeasonFor(previous.collegeBasketball, collegeYear), games } }));
       setNablProgress(null);
       setIsSimulating(false);
       simulationLock.current = false;
@@ -847,7 +861,10 @@ export function App() {
     const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
     const retirements = [...next.retiredPlayerNames, ...next.retiredStaffNames];
     const goodbye = retirements.length ? ` Retiring: ${retirements.join(', ')}.` : '';
-    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}`)) return;
+    const collegeCarry = careerHistory.collegeBasketball && !recapCollegeSeason(careerHistory.collegeBasketball)
+      ? ' Your unfinished college season and scouting are kept.' : '';
+    const skippedDraft = isNabl && !draftState ? ' This pro season’s draft will be skipped.' : '';
+    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}${collegeCarry}${skippedDraft}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
       setCareerHistory(openCampMediaCase(next.history, next.team, next.season,
@@ -1010,7 +1027,7 @@ export function App() {
 
         <nav className="sidebar-nav" id="gm-sidebar-nav" aria-label="Main navigation">
           <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
-          {navItems.filter(item => item.label !== 'College Basketball' || isNabl).map((item) => {
+          {navItems.filter(item => !['College Basketball','Draft Room'].includes(item.label) || isNabl).map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.label;
             return (
@@ -1051,7 +1068,7 @@ export function App() {
             <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
           <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
-            staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={WEEK_DAYS[routine.day]}
+            staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={leagueName === 'BSBL' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             onOpenTrade={() => setActiveView('Trade Centre')}
             onOpenContract={() => setActiveView('Contract Offers')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
@@ -1154,8 +1171,8 @@ export function App() {
             )}
             {preparationDue && (
               <>
-                <p>Preparation: {nextFixture ? `Week ${nextFixture.round}` : 'Postseason'} · {WEEK_DAYS[routine.day]} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>
-                <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>Advance One Day</button>
+                <p>Preparation: {calendar.position} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>
+                <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>{leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>
                 <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
                 {selectedTeam.roster.some((player) => player.injury?.medical) &&
                   <button className="secondary-action" onClick={() => setActiveView('Training')}>Open Medical Room</button>}
@@ -1218,14 +1235,45 @@ export function App() {
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}
         />}
-        {activeView === 'College Basketball' && isNabl && <CollegeScreen key={currentSeason}
+        {activeView === 'Draft Room' && isNabl && <NablDraftScreen key={currentSeason} season={currentSeason}
+          proFinished={Boolean(champion)} collegeFinished={collegeDraftFinished} state={draftState} managedId={selectedTeam.id}
+          clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} reports={collegeState.reports}
+          archive={careerHistory.nablDraftArchive ?? []} rights={careerHistory.nablRookieRights ?? []}
+          canClaim={selectedTeam.roster.length<NABL_ROSTER_LIMIT} busy={isSimulating} notice={draftNotice}
+          onStart={() => {
+            if (!champion || draftState || simulationLock.current) return;
+            const draft = startDraft({ season:currentSeason, seed:rngSeed, standings, regularResults:results,
+              playoffResults, collegeSeason:careerHistory.collegeBasketball, previousDrafts:careerHistory.nablDraftArchive });
+            if (draft) {
+              setDraftNotice(null);
+              setCareerHistory(history=>({...history,nablDraft:advanceDraft(draft,selectedTeam.id,effectiveTeams)}));
+            } else setDraftNotice('The draft could not open. Both competitions need their completed results and a valid prospect class.');
+          }}
+          onPick={(id) => setCareerHistory(history=>history.nablDraft
+            ? {...history,nablDraft:advanceDraft(history.nablDraft,selectedTeam.id,effectiveTeams,id)} : history)}
+          onAuto={() => {
+            if (!draftState || !window.confirm('Let the computer make all remaining selections, including yours?')) return;
+            setCareerHistory(history=>history.nablDraft?{...history,nablDraft:advanceDraft(history.nablDraft,'',effectiveTeams)}:history);
+          }}
+          onClaim={(id) => {
+            if (simulationLock.current || pendingMatch) return;
+            const signed=claimRookie(careerHistory,selectedTeam,id,currentSeason);
+            if(signed){setSelectedTeamState(signed.team);setCareerHistory(signed.history);}
+          }}
+          openCollege={()=>setActiveView('College Basketball')} />}
+        {activeView === 'College Basketball' && isNabl && <CollegeScreen key={collegeYear} currentProSeason={currentSeason}
           teams={collegePrograms} schedule={collegeSchedule} state={collegeState} previous={careerHistory.lastCollegeBasketball}
           department={routine.department} busy={isSimulating} notice={collegeNotice}
+          startCurrent={() => setCareerHistory(history => {
+            const recap = recapCollegeSeason(history.collegeBasketball);
+            if (!recap || recap.season >= currentSeason || simulationLock.current) return history;
+            return { ...history, lastCollegeBasketball: recap, collegeBasketball: undefined };
+          })}
           advance={(finish) => { void advanceCollege(finish); }}
           watch={(id) => setCareerHistory(history => ({ ...history,
-            collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, currentSeason), id, collegePrograms) }))}
+            collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, collegeYear), id, collegePrograms) }))}
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
-            reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, currentSeason), candidate, scoutId, routine.department) }))} />}
+            reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
         {activeView === 'Free Agents' && <FreeAgentsScreen
           market={market} team={offseasonRoster?.team ?? selectedTeam}
           bids={activeBids} decisions={careerHistory.marketDecisions ?? []}
@@ -1257,7 +1305,7 @@ export function App() {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Trade Centre' && modernFixtures && <article className="panel"><h3>{leagueName} Trade Centre</h3><p>{isNabl ? 'NABL trade rules and draft picks are not part of this build.' : 'Club-to-club transfers are not part of this build.'} Free agents and contract offers are available.</p></article>}
+        {activeView === 'Trade Centre' && modernFixtures && <article className="panel"><h3>{leagueName} Trade Centre</h3><p>{isNabl ? 'Draft picks exist in the Draft Room. Trading picks or players is not part of this build.' : 'Club-to-club transfers are not part of this build.'} Free agents and contract offers are available.</p></article>}
         {activeView === 'Trade Centre' && !modernFixtures && <TradeCentre context={tradeContext}
           onOffer={(terms) => {
             if (simulationLock.current) return;
@@ -1276,7 +1324,7 @@ export function App() {
             }
           }} />}
         {activeView === 'Board & Finance' && <>
-          <BoardFinanceScreen boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
+          <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
@@ -1395,12 +1443,14 @@ export function App() {
               <p>Expiring deals end when you start the next season. Extensions and offseason signings begin then at their full term.</p>
               <p><strong>New intake:</strong> Prospects are available in Free Agents. New staff and eligible former players appear after rollover.</p>
               {offseasonRoster.retiring.length > 0 && <p><strong>Retiring:</strong> {offseasonRoster.retiring.map(({ name }) => name).join(', ')}.</p>}
-              <p><strong>Next season:</strong> {offseasonRoster.team.roster.length} contracted players · {formatMoney(offseasonRoster.projectedWages)} annual wages.</p>
+              <p><strong>Next season:</strong> {rookieForecast?.roster.length ?? offseasonRoster.team.roster.length} players, including signed draft selections where there is roster space.</p>
               {offseasonRoster.departing.length > 0 && <p><strong>Leaving without a renewal:</strong> {offseasonRoster.departing.map((player) => player.name).join(', ')}.</p>}
-              {offseasonRoster.shortage > 0 && <p role="status">Renew or sign {offseasonRoster.shortage} more {offseasonRoster.shortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
+              {nextRosterShortage > 0 && <p role="status">Renew or sign {nextRosterShortage} more {nextRosterShortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
               <button className="secondary-action" onClick={() => setActiveView('Contracts')}>Review Contracts</button>
               <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Find Free Agents</button>
-              <button className="primary-action" disabled={isSimulating || offseasonRoster.shortage > 0} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
+              {isNabl&&<button className="secondary-action" onClick={()=>setActiveView('Draft Room')}>Open Draft Room</button>}
+              {draftPending&&<p role="status">Finish the draft you started before opening the next season.</p>}
+              <button className="primary-action" disabled={isSimulating || nextRosterShortage > 0 || draftPending} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
             </article>}
             <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />
             <SeasonSummaryScreen

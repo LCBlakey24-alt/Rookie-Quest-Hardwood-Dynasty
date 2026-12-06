@@ -6,7 +6,7 @@ const vite=await createServer({configFile:false,appType:'custom',optimizeDeps:{n
 after(()=>vite.close());
 const mod=(f)=>vite.ssrLoadModule('/src/'+f+'.ts');
 const {collegeTeams,collegeRegularSchedule,collegeConferences}=await mod('data/collegeTeams');
-const {collegeOverview,simulateCollegeFixture,collegeCandidates,emptyCollegeSeason,toggleCollegeWatch,reportCollegeProspect}=await mod('game/collegeCompetition');
+const {collegeOverview,simulateCollegeFixture,collegeCandidates,activeCollegeYear,emptyCollegeSeason,toggleCollegeWatch,reportCollegeProspect}=await mod('game/collegeCompetition');
 const {COLLEGE_RULES}=await mod('game/competitionRules');
 const {collegeBonus}=await mod('game/liveTeamFouls');
 const {finishMatch,startMatch}=await mod('game/simulateGame');
@@ -143,4 +143,16 @@ test('an NABL rollover keeps a compact completed college recap and makes room fo
   assert.equal(next.season,2);
   assert.equal(next.history.collegeBasketball,undefined);
   assert.deepEqual(next.history.lastCollegeBasketball,{season:1,championId:teams[0].id,watched:1});
+  const tracked=teams[0].roster[0];
+  const partial={...emptyCollegeSeason(1),games:[fake(schedule[0],1)],watch:[tracked.id],reports:[
+    {playerId:tracked.id,name:tracked.name,author:'Recorded Scout',low:70,high:85,reviewedGames:1},
+  ]};
+  const continued=startNextSeason({season:1,history:{...createEmptyCareerHistory(),competitionRulesId:'nabl-pro-v1',
+    collegeBasketball:partial},team:user,routine:defaultRoutine,clubs,standings:table,
+    regularResults:regular,playoffResults:post,remainingRegularGames:0,matchInProgress:false});
+  assert.deepEqual(continued.history.collegeBasketball,partial);
+  assert.equal(activeCollegeYear(continued.history.collegeBasketball,2),1);
+  const loaded=decodeLocalSeasonSave(encodeLocalSeasonSave({version:SAVE_VERSION,currentSeason:2,selectedTeamId:user.id,
+    tactics:defaultTactics,results:[],playoffResults:[],careerHistory:continued.history}));
+  assert.deepEqual(loaded.careerHistory.collegeBasketball,partial);
 });

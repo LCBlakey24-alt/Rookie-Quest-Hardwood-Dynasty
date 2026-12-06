@@ -60,3 +60,18 @@ test('unconfirmed playoff rounds and offseason do not invent activities', () => 
     assert.deepEqual(absent.days, []);
   }
 });
+
+test('condensed league fixtures use rounds and prep slots instead of weeks or weekdays', () => {
+  const condensed = { ...input, mode: 'fixture', fixture: { ...fixture, round: 67 } };
+  const calendar = buildClubCalendar(condensed);
+  assert.equal(calendar.position, 'Round 67 · Prep slot 1');
+  assert.deepEqual(calendar.days.map((day) => day.shortLabel), [
+    'Prep 1', 'Prep 2', 'Prep 3', 'Prep 4', 'Prep 5', 'Prep 6', 'Match',
+  ]);
+  assert.equal(calendar.days[1].label, 'Balanced practice');
+  assert.equal(calendar.days[6].label, `vs ${homeOpponent.name}`);
+  const live = buildClubCalendar({ ...condensed, inProgress: true });
+  assert.equal(live.position, 'Round 67 · Match day');
+  assert.equal(live.days[1].weekday, 'Prep slot 1');
+  assert.equal(live.note, 'Match in progress');
+});
