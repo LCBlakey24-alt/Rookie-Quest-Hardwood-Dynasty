@@ -16,3 +16,5 @@ The same portrait appears as a small roster thumbnail and a larger profile heads
 - The previous away default used one hard luminosity cutoff. Some medium-bright home colours were close to the light default. Stock away defaults now use whichever light or dark fabric gives stronger separation. If contrast would hide a motif or piping, they get a readable fallback without changing the club palette. Explicit custom away colours remain as saved.
 - Shorts and piping are clipped to the garment shape; collar and waistband seams now follow the silhouette. New portrait details are independently derived from the existing seed, so skin, hairstyle and facial-hair choices are unchanged.
 - Future custom editor scope: separately editable home and away body/pattern/trim, a constrained club-font picker, fitted front/back text and clash feedback, all previewed before saving. No new controls are added in the stock art review.
+
+The preview uses a longer shorts silhouette with a lower hem and matching full-length side panels. The display frame grows with the garment, rather than shrinking the shirt to fit. This applies to both kit sides and the custom-kit preview.

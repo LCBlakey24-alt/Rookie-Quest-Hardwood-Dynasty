@@ -41,13 +41,13 @@
 .club-kit-perspective button:focus-visible { outline: 2px solid #dfefff; outline-offset: 2px; }
 .club-kit-studio .club-kits { gap: .6rem; }
 .club-kit-studio .club-kits figure {
-  flex: 0 1 130px;
+  flex: 0 1 146px;
   min-width: 90px;
   padding: .55rem .35rem .42rem;
   background: radial-gradient(ellipse at top, #33445d, #151d2a 85%);
   border: 1px solid #43546b;
 }
-.club-kit-studio .club-kits svg { margin: 0 auto; max-width: 100%; filter: drop-shadow(0 2px 3px #0008); }
+.club-kit-studio .club-kits svg { margin: 0 auto; width: 108px; max-width: 100%; height: auto; filter: drop-shadow(0 2px 3px #0008); }
 .club-kit-studio .club-kits figcaption { display: grid; gap: .24rem; justify-items: center; color: #edf4ff; }
 .kit-lettering { font-family: var(--club-heading-font, system-ui), sans-serif; font-weight: var(--club-heading-weight, 900); }
 .kit-swatches { display: inline-flex; gap: .27rem; }

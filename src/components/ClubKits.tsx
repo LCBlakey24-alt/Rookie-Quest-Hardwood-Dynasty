@@ -34,11 +34,11 @@ export function ClubKits({ team }: { team: KitTeam }) {
         const name = side === 'home' ? 'Home' : 'Away';
         const neckline = view === 'front' ? 'Q50 21 66 1' : 'Q50 10 66 1';
         const jersey = `M12 6 34 1${neckline}L88 6q-5 26 9 36l-4 23 1 16Q50 86 6 81l1-16-4-23Q17 32 12 6Z`;
-        const shorts = 'M13 90Q50 87 87 90L97 114Q79 118 58 116L50 105 42 116Q21 118 3 114Z';
+        const shorts = 'M12 90Q50 87 88 90L96 141Q77 145 58 142L50 115 42 142Q23 145 4 141Z';
         const word = (view === 'front' ? k.wordmark : team.shortName).toUpperCase();
         const textSize = view === 'back' ? 11 : word.length >= 10 ? 10 : word.length >= 8 ? 11 : 13;
         return <figure key={side} data-pattern={k.pattern} data-kit-body={k.body}>
-          <svg viewBox="-5 -5 110 124" width="94" height="106" role="img" aria-label={`${name} kit: ${kitPatterns[k.pattern]}, ${view} view`}>
+          <svg viewBox="-5 -5 110 154" width="108" height="151" role="img" aria-label={`${name} kit: ${kitPatterns[k.pattern]}, ${view} view`}>
             <defs>
               <clipPath id={clip}><path d={jersey} /></clipPath>
               <clipPath id={`${clip}-shorts`}><path d={shorts} /></clipPath>
@@ -50,7 +50,7 @@ export function ClubKits({ team }: { team: KitTeam }) {
                 <circle cx="1" cy="1" r=".36" fill="#fff" opacity=".36"/>
               </pattern>
             </defs>
-            <path d={jersey} fill={k.body} stroke={k.trim} strokeWidth="1.8"/>
+            <path data-kit-garment="jersey" d={jersey} fill={k.body} stroke={k.trim} strokeWidth="1.8"/>
             <g clipPath={`url(#${clip})`}>
               <path d={kitMotifs[k.pattern]} fill={k.motif} opacity=".53"/>
               <path d="M13 34 19 48l-4 35H7l1-17ZM87 34 81 48l4 35h8l-1-17Z" fill={k.motif} opacity=".45"/>
@@ -64,12 +64,13 @@ export function ClubKits({ team }: { team: KitTeam }) {
               textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2.5" paintOrder="stroke">{word}</text>
             <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering" style={letterStyle} fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
               fill={k.text} stroke={k.body} strokeWidth="3" paintOrder="stroke">24</text>
-            <path d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1.7" />
+            <path data-kit-garment="shorts" d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1.7" />
             <g clipPath={`url(#${clip}-shorts)`}>
-              <path d="M13 89 8 116m79-27 5 27" stroke={k.motif} strokeWidth="8" fill="none"/>
+              <path d="M13 89 9 143m78-54 4 54" stroke={k.motif} strokeWidth="8" fill="none"/>
               <path d={shorts} fill={`url(#${clip}-shade)`} />
+              <path d="M23 102q-3 16-2 31m56-31q3 16 2 31" stroke="#0c111d" opacity=".25" strokeWidth="1.4" fill="none"/>
               <path d="M7 92q43-4 86 0" stroke={k.trim} strokeWidth="1.6" fill="none"/>
-              <path d="M48 95q2 6 2 12M7 110q15 4 36 3m14 0q20 1 36-3" stroke="#fff" opacity=".31" fill="none" strokeDasharray="2 1.5"/>
+              <path d="M48 95q2 12 2 20M7 137q15 4 36 3m14 0q20 1 36-3" stroke="#fff" opacity=".31" fill="none" strokeDasharray="2 1.5"/>
             </g>
           </svg>
           <figcaption><strong>{name}</strong><span aria-hidden="true" className="kit-swatches">
