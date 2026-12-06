@@ -1,3 +1,4 @@
+import type { GMCommunications } from '../game/gmCommunications';
 import type { CampPlan, CampResult } from '../game/developmentCamps';
 import type { FirstWeekChoice } from '../game/firstWeek';
 import type { SeasonPlayerRow } from '../game/seasonPlayerStats';
@@ -74,6 +75,7 @@ export type CareerHistory = {
   offseasonCamp?: CampPlan;
   developmentFund?: { season: number; balance: number };
   campResults?: CampResult[];
+  gmCommunications?: GMCommunications;
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
   prospectIntakeSeason?: number;

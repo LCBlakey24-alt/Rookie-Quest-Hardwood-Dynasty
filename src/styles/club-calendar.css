@@ -121,3 +121,28 @@ body:has(.gm-calendar) { overflow-y: auto; }
 }
 .match-day-footer .match-day-shortcuts { border: 0; margin-top: 0; min-width: 0; }
 .match-day-footer .gm-game-signature { margin: .55rem 0 .1rem auto; }
+
+.gm-phone { display: flex; gap: .35rem; margin-inline-start: auto; }
+.gm-club-record + .gm-phone { margin-inline-start: .3rem; }
+.gm-phone-quick {
+  display: flex; align-items: center; gap: .3rem; padding: .3rem .45rem; cursor: pointer;
+  min-block-size: 2rem; background: #172638; border: 1px solid #51647c; color: #f0f5fc;
+  font: 700 .78rem/1.1 system-ui, sans-serif;
+}
+.gm-phone-quick strong { color: var(--club-accent, #ffb260); }
+.gm-phone-dialog { max-height: calc(100dvh - 3rem); width: min(34rem, calc(100vw - 2rem)); overflow-y: auto; }
+.gm-phone-heading { display: flex; gap: .5rem; justify-content: space-between; align-items: center; }
+.gm-phone-list { margin: .65rem 0 0; list-style: none; padding: 0; display: grid; gap: .45rem; }
+.gm-phone-list button {
+  width: 100%; display: grid; text-align: left; gap: .25rem; cursor: pointer;
+  color: #f0f5fc; background: #182437; border: 1px solid #51647c; font: inherit; padding: .55rem;
+}
+.gm-phone-list span, .gm-phone-list small { color: #c4d1e2; font-size: .78em; }
+.gm-phone-thread { margin-top: .6rem; }
+.gm-phone-thread:focus-within { scroll-margin: 1rem; }
+.gm-phone-replies { display: grid; gap: .4rem; }
+.gm-phone-replies button { margin: 0; text-align: left; }
+@media (max-width: 700px) {
+  .gm-club-header { flex-wrap: wrap; }
+  .gm-club-record + .gm-phone { margin-inline-start: auto; }
+}

@@ -1,0 +1,88 @@
+import type { Team } from '../types/basketball';
+import type { CareerHistory } from '../types/careerSave';
+import { campPersonality, type CampResult } from './developmentCamps';
+import { formatMoney } from './contracts';
+
+export type Channel = 'Email' | 'Texts';
+export type Reply = 'support' | 'accountability';
+export type ReplyRecord = { choice: Reply; playerId: string; trustChange: number; moraleChange: number };
+export type GMCommunications = {
+  read?: string[];
+  replies?: Record<string, ReplyRecord>;
+  trust?: Record<string, number>;
+};
+export type GMMessage = {
+  id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
+  playerId?: string; options?: Record<Reply, string>;
+};
+
+function campEmail(report: CampResult): GMMessage {
+  const detail = report.status === 'no-show' ? 'The player did not attend. No attributes changed.'
+    : report.changes.map(({ label, before, after }) => before === after ? `${label}: no change (${before}).` : `${label}: ${before} → ${after}.`).join(' ');
+  return { id: `camp-email-${report.season}`, channel: 'Email', sender: 'Club Development Office',
+    date: `Season ${report.season + 1} · Week 1 · Monday`, subject: `${report.playerName}: offseason camp report`,
+    body: `${report.provider}. ${report.fee ? `Fee charged: ${formatMoney(report.fee)}.` : 'No extra fee.'} ${detail}` };
+}
+
+function campText(report: CampResult, team: Team): GMMessage | null {
+  const player = team.roster.find(({ id }) => id === report.playerId);
+  if (!player) return null;
+  const protective = campPersonality(player) === 'Protects their time off';
+  const missed = report.status === 'no-show';
+  const body = missed ? (protective
+    ? 'I know I missed camp. I should have let you know. I needed that time off. Can we talk before you book another one?'
+    : 'Sorry I missed camp. I should’ve called. Can we agree how to handle this next time?')
+    : protective ? 'I did the camp, but I needed more time off. Can we talk before you plan my next break?'
+      : 'Camp’s done. I’d like to know what you expect from me in the first week back.';
+  return { id: `camp-text-${report.season}`, channel: 'Texts', sender: player.name,
+    date: `Season ${report.season + 1} · Week 1 · Tuesday`, subject: missed ? 'About missing camp' : 'Back from camp',
+    body, playerId: player.id, options: {
+      support: missed ? 'Thanks for telling me. Let’s discuss it before booking next time.' : 'Let’s talk about what you need before we set the next plan.',
+      accountability: missed ? 'I hear you, but I need notice if you can’t make a commitment.' : 'Rest matters. I also need you to follow the plan we agree.',
+    } };
+}
+
+export function gmMessages(history: CareerHistory, team: Team, clock: { season: number; day: number; playedClubGame: boolean }) {
+  const out: GMMessage[] = [];
+  const records = Array.isArray(history.campResults) ? history.campResults : [];
+  for (const report of [...records].reverse()) {
+    if (!report || report.season >= clock.season) continue;
+    out.push(campEmail(report));
+    if (report.season + 1 < clock.season || clock.day >= 1 || clock.playedClubGame) {
+      const text = campText(report, team);
+      if (text) out.push(text);
+    }
+  }
+  return out;
+}
+
+export function hasReadGMMessage(history: CareerHistory, id: string) {
+  return Array.isArray(history.gmCommunications?.read) && history.gmCommunications.read.includes(id);
+}
+
+export function readGMMessage(history: CareerHistory, id: string): CareerHistory {
+  if (hasReadGMMessage(history, id)) return history;
+  const comm = history.gmCommunications ?? {};
+  return { ...history, gmCommunications: { ...comm,
+    read: [...(Array.isArray(comm.read) ? comm.read : []), id].slice(-120) } };
+}
+
+export function replyToGMMessage(history: CareerHistory, team: Team, message: GMMessage, choice: Reply) {
+  if (!message.playerId || !message.options || !Object.hasOwn(message.options, choice) || history.gmCommunications?.replies?.[message.id]) return null;
+  const player = team.roster.find(({ id }) => id === message.playerId);
+  if (!player) return null;
+  const nature = campPersonality(player);
+  const friendly = choice === 'support';
+  const trustDelta = friendly ? nature === 'Protects their time off' ? 4 : 1 : nature === 'Protects their time off' ? -3 : 3;
+  const moraleDelta = friendly ? nature === 'Protects their time off' ? 2 : 0 : nature === 'Protects their time off' ? -2 : 1;
+  const read = readGMMessage(history, message.id);
+  const comm = read.gmCommunications ?? {};
+  const prior = comm.trust?.[player.id];
+  const trust = Number.isFinite(prior) ? prior! : 0;
+  const nextTrust = Math.max(-30, Math.min(30, trust + trustDelta));
+  const morale = Math.max(1, Math.min(99, player.morale + moraleDelta));
+  const result: ReplyRecord = { choice, playerId: player.id, trustChange: nextTrust - trust, moraleChange: morale - player.morale };
+  return { team: { ...team, roster: team.roster.map((p) => p.id === player.id ? { ...p, morale } : p) },
+    history: { ...read, gmCommunications: { ...comm, trust: { ...comm.trust, [player.id]: nextTrust },
+      replies: { ...comm.replies, [message.id]: result } } } };
+}

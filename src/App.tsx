@@ -1,3 +1,5 @@
+import { GMPhone } from './components/GMPhone';
+import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
 import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed } from './sidebarToggle';
 import { ClubKits } from './components/ClubKits';
@@ -221,7 +223,8 @@ export function App() {
     setBackupMeta(getBackupLocalSeasonSaveMeta());
   }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
 
-  const involvesClub = (fixture: Fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
+  const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
+  const messages = gmMessages(careerHistory, selectedTeam, { season: currentSeason, day: routine.day, playedClubGame: results.some(involvesClub) });
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? nextPlayoffStage(standings, playoffResults).find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
@@ -893,6 +896,12 @@ export function App() {
           {userStanding && <dl className="gm-club-record">
             <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
+          <GMPhone messages={messages} history={careerHistory} clubId={selectedTeam.id}
+            onRead={(id) => setCareerHistory((history) => readGMMessage(history, id))}
+            onReply={(message, choice) => {
+              const next = replyToGMMessage(careerHistory, selectedTeam, message, choice);
+              if (next) { setCareerHistory(next.history); setSelectedTeamState(next.team); }
+            }} />
         </header>
         <ClubCalendar calendar={calendar}
           openSchedule={activeView === 'Schedule' || activeView === 'Playoffs' ? undefined
