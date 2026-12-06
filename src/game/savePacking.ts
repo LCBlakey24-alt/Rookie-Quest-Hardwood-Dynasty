@@ -8,7 +8,8 @@ export function packBrowserSave(json: string) {
   try {
     const bytes = strToU8(json);
     if (bytes.length > maxBytes) return json;
-    const zipped = gzipSync(bytes, { level: 3, mtime: 0 });
+    // A long league needs room for both the current save and its previous browser backup.
+    const zipped = gzipSync(bytes, { level: bytes.length > 4 * 1024 * 1024 ? 6 : 3, mtime: 0 });
     let binary = '';
     for (let i = 0; i < zipped.length; i += 16384) {
       binary += String.fromCharCode(...zipped.subarray(i, i + 16384));
