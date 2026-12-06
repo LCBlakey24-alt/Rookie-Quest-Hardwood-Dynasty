@@ -336,13 +336,15 @@ export function App({ initialNamed, storageNotice }: {
   const currentOffer = careerHistory.contractOffer;
   const activeNegotiationId = currentOffer && currentOffer.offseason === contractContext.offseason
     && contractNegotiationOpen(currentOffer, phoneClock, market) ? currentOffer.playerId : undefined;
+  const clubFixtures = seasonFixtures.filter(involvesClub);
   const calendar = buildClubCalendar({
-    season: currentSeason, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
+    season: currentSeason, league: leagueName, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
     fixture: pendingMatch
       ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
           homeTeamId: pendingMatch.match.home.team.id, awayTeamId: pendingMatch.match.away.team.id, neutralVenue: pendingMatch.match.neutralVenue }
       : nextFixture ?? nextPlayoffFixture,
+    previousFixture: nextFixture && clubFixtures.filter((fixture) => fixture.round < nextFixture.round).at(-1),
     followingFixture: nextFixture && outstanding.find((fixture) => fixture.round > nextFixture.round && involvesClub(fixture)),
     inProgress: Boolean(pendingMatch),
   });
@@ -368,9 +370,7 @@ export function App({ initialNamed, storageNotice }: {
   const seasonObjective = getSeasonObjective(selectedTeam.reputation);
   const goalStandings = conferenceTables?.[getNablClub(selectedTeam.id)?.conference ?? 'East'] ?? standings;
   const objectiveProgress = getObjectiveProgress(goalStandings, selectedTeam.id, seasonObjective.targetRank);
-  const scheduleFixtures = focusMode === 'My Team'
-    ? seasonFixtures.filter((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id)
-    : seasonFixtures;
+  const scheduleFixtures = focusMode === 'My Team' ? clubFixtures : seasonFixtures;
   const nextHomeTeam = nextFixture ? getTeam(nextFixture.homeTeamId, effectiveTeams) : null;
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
   const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus) : null;
@@ -1417,6 +1417,8 @@ export function App({ initialNamed, storageNotice }: {
             selectedTeamId={selectedTeam.id}
             teams={effectiveTeams}
             totalRounds={totalRounds}
+            leagueName={leagueName}
+            season={currentSeason}
           />
         )}
         {activeView === 'Results' && firstWeekResult && weekChoice && (

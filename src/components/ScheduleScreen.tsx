@@ -1,3 +1,6 @@
+import { useRef } from 'react';
+import type { LeagueKey } from '../data/competitions';
+import { fixtureDate, fixtureIsoDate, restBetweenFixtures, scheduledRoundDay } from '../game/fixtureCalendar';
 import { coversFixture } from '../game/seasonProgress';
 import { TeamLogo } from './TeamLogo';
 import type { Fixture, Team } from '../types/basketball';
@@ -11,18 +14,32 @@ type ScheduleScreenProps = {
   selectedTeamId: string;
   teams: Team[];
   totalRounds: number;
-  leagueName?: string;
+  leagueName: LeagueKey;
+  season: number;
 };
 
-export function ScheduleScreen({ currentRound, fixtures, focusMode, results, selectedTeamId, teams, totalRounds, leagueName = 'BSBL' }: ScheduleScreenProps) {
+export function ScheduleScreen({ currentRound, fixtures, focusMode, results, selectedTeamId, teams, totalRounds, leagueName, season }: ScheduleScreenProps) {
+  const nextRow = useRef<HTMLElement | null>(null);
   const groupedFixtures = groupFixturesByRound(fixtures);
-  const playedCount = focusMode === 'My Team' ? results.filter((g) => [g.homeTeamId, g.awayTeamId].includes(selectedTeamId)).length : results.length;
-  const nextFixture = fixtures.find((fixture) => !findResultForFixture(fixture, results));
+  const dated = (round: number) => scheduledRoundDay(leagueName, season, round);
+  const byId = new Map<string, SimulatedGameResult>();
+  const olderResults: SimulatedGameResult[] = [];
+  for (const result of results) {
+    if (!result.fixtureId) olderResults.push(result);
+    else if (!byId.has(result.fixtureId)) byId.set(result.fixtureId, result);
+  }
+  const resultFor = (fixture: Fixture) => byId.get(fixture.id) ?? olderResults.find((result) => coversFixture(result, fixture));
+  const countPlayed = (games: Fixture[]) => games.filter(resultFor).length;
+  const playedCount = countPlayed(fixtures);
+  const nextFixture = fixtures.find((fixture) => !resultFor(fixture));
   const latestResult = focusMode === 'My Team'
     ? [...results].reverse().find((result) => result.homeTeamId === selectedTeamId || result.awayTeamId === selectedTeamId) ?? null
     : results.at(-1) ?? null;
   const currentRoundFixtures = fixtures.filter((fixture) => fixture.round === currentRound);
-  const currentRoundPlayed = countPlayedFixtures(currentRoundFixtures, results);
+  const currentRoundPlayed = countPlayed(currentRoundFixtures);
+  const nextDate = nextFixture && dated(nextFixture.round);
+  const latestFixture = latestResult && fixtures.find((fixture) => resultFor(fixture) === latestResult);
+  const latestDate = latestFixture ? dated(latestFixture.round) : undefined;
 
   return (
     <section className="schedule-screen">
@@ -30,15 +47,15 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
         <div>
           <p className="eyebrow">Season Schedule</p>
           <h3>{focusMode === 'My Team' ? 'My team schedule' : `${leagueName} regular season`}</h3>
-          <p className="muted">{focusMode === 'My Team' ? 'Track only your team fixtures, results and next game prep.' : 'Track every regular season fixture, simulated result and upcoming round.'}</p>
+          <p className="muted">{focusMode === 'My Team' ? 'Your club’s regular-season dates, results and turnaround between games.' : 'Scheduled dates and results for every regular-season round.'}</p>
         </div>
         <span className="chip">{playedCount}/{fixtures.length} games played</span>
       </div>
 
       <section className="schedule-summary-grid">
         <SummaryCard label="Current Round" value={`${currentRound}/${totalRounds}`} helper={`${currentRoundPlayed}/${currentRoundFixtures.length || 0} round fixtures played`} />
-        <SummaryCard label="Next Fixture" value={nextFixture ? getFixtureShortLabel(nextFixture, teams) : 'Season Complete'} helper={nextFixture ? `Round ${nextFixture.round}` : 'Regular season finished'} />
-        <SummaryCard label="Latest Result" value={latestResult ? getResultShortLabel(latestResult, teams) : 'No Result'} helper={latestResult ? getWinnerLabel(latestResult, teams) : 'Simulate a fixture'} />
+        <SummaryCard label="Next Fixture" value={nextFixture ? getFixtureShortLabel(nextFixture, teams) : 'Season Complete'} helper={nextFixture ? (nextDate === undefined ? `Round ${nextFixture.round}` : fixtureDate(nextDate, true)) : 'Regular season finished'} />
+        <SummaryCard label="Latest Result" value={latestResult ? getResultShortLabel(latestResult, teams) : 'No Result'} helper={latestResult ? `${getWinnerLabel(latestResult, teams)}${latestDate !== undefined ? ` · ${fixtureDate(latestDate)}` : ''}` : 'Simulate a fixture'} />
         <SummaryCard label="Games Remaining" value={(fixtures.length - playedCount).toString()} helper="Regular season games left" />
       </section>
 
@@ -57,7 +74,11 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
               <>
                 <div className="assistant-note">
                   <strong>{getFixtureFullLabel(nextFixture, teams)}</strong>
-                  <span>Review rotation, fitness and tactics before simulating this matchup.</span>
+                  {nextDate !== undefined && <time dateTime={fixtureIsoDate(nextDate)}>{fixtureDate(nextDate, true)}</time>}
+                  <button type="button" className="secondary-action schedule-jump" onClick={() => {
+                    nextRow.current?.focus({ preventScroll: true });
+                    nextRow.current?.scrollIntoView({ block: 'start' });
+                  }}>Jump to next fixture</button>
                 </div>
                 <div className="assistant-note">
                   <strong>Round status</strong>
@@ -79,7 +100,7 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
               <p className="eyebrow">Season Pace</p>
               <h3>Progress tracker</h3>
             </div>
-            <span className="chip">{Math.round((playedCount / fixtures.length) * 100)}%</span>
+            <span className="chip">{Math.round((playedCount / (fixtures.length || 1)) * 100)}%</span>
           </div>
 
           <div className="assistant-notes">
@@ -105,20 +126,25 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
         </div>
 
         <div className="round-list">
-          {groupedFixtures.map(([round, roundFixtures]) => {
-            const playedFixtures = countPlayedFixtures(roundFixtures, results);
+          {groupedFixtures.map(([round, roundFixtures], index) => {
+            const date = dated(round);
+            const clearDays = focusMode === 'My Team' && index > 0
+              ? restBetweenFixtures(dated(groupedFixtures[index - 1][0]), date) : undefined;
+            const playedFixtures = countPlayed(roundFixtures);
             const status = getRoundStatus(round, currentRound, playedFixtures, roundFixtures.length);
 
             return (
-              <section className={Number(round) === currentRound ? 'round-block active' : 'round-block'} key={round}>
+              <section className={round === currentRound ? 'round-block active' : 'round-block'} key={round}
+                ref={nextFixture?.round === round ? nextRow : undefined} tabIndex={-1}
+                aria-label={nextFixture?.round === round ? `Next fixture · Round ${round}` : `Round ${round}`}>
                 <div className="round-header">
-                  <strong>Round {round}</strong>
-                  <span>{status} · {playedFixtures}/{roundFixtures.length} played</span>
+                  <strong>Round {round}{date !== undefined && <> · <time dateTime={fixtureIsoDate(date)}>{fixtureDate(date, true)}</time></>}</strong>
+                  <span>{clearDays && <>{clearDays} · </>}{status} · {playedFixtures}/{roundFixtures.length} played</span>
                 </div>
 
                 <div className="fixture-list">
                   {roundFixtures.map((fixture) => {
-                    const result = findResultForFixture(fixture, results);
+                    const result = resultFor(fixture);
                     const homeTeam = findTeam(fixture.homeTeamId, teams);
                     const awayTeam = findTeam(fixture.awayTeamId, teams);
 
@@ -205,14 +231,6 @@ function groupFixturesByRound(fixtures: Fixture[]) {
   });
 
   return Array.from(groups.entries()).sort(([a], [b]) => a - b);
-}
-
-function countPlayedFixtures(fixtures: Fixture[], results: SimulatedGameResult[]) {
-  return fixtures.filter((fixture) => findResultForFixture(fixture, results)).length;
-}
-
-function findResultForFixture(fixture: Fixture, results: SimulatedGameResult[]) {
-  return results.find((result) => coversFixture(result, fixture));
 }
 
 function findTeam(teamId: string, teams: Team[]) {

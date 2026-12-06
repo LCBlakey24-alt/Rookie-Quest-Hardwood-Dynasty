@@ -1,13 +1,15 @@
 import { CalendarDays } from 'lucide-react';
+import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
 import type { buildClubCalendar } from '../game/clubCalendar';
 
 type Calendar = ReturnType<typeof buildClubCalendar>;
 
 function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
   return <ol className="gm-calendar-days" aria-label={mode === 'fixture' ? 'Current and upcoming fixture slots' : 'Today and the next six days'}>
-    {days.map(({ weekday, shortLabel, today, kind, label }) => (
-      <li key={weekday} aria-current={today ? (mode === 'fixture' ? 'step' : 'date') : undefined} data-kind={kind}>
-        <strong><abbr title={weekday}>{shortLabel}</abbr>{today && <small>{mode === 'fixture' ? 'Now' : 'Today'}</small>}</strong>
+    {days.map(({ weekday, shortLabel, today, kind, label, date }, index) => (
+      <li key={index} aria-current={today ? (mode === 'fixture' ? 'step' : 'date') : undefined} data-kind={kind}>
+        <strong>{date === undefined ? <abbr title={weekday}>{shortLabel}</abbr>
+          : <time dateTime={fixtureIsoDate(date)}>{fixtureDate(date)}</time>}{today && <small>{mode === 'fixture' ? 'Now' : 'Today'}</small>}</strong>
         <span>{label}</span>
       </li>
     ))}
@@ -15,15 +17,20 @@ function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
 }
 
 export function ClubCalendar({ calendar, openSchedule, compact }: { calendar: Calendar; openSchedule?: () => void; compact?: boolean }) {
-  const { season, position, days, note, mode } = calendar;
+  const { season, position, days, note, mode, matchDate, rest, beforeNext } = calendar;
   const header = <><CalendarDays size={17} aria-hidden="true" /><strong>Season {season} · {position}</strong></>;
+  const match = matchDate !== undefined && <span className="gm-calendar-fixture-date">
+    Game <time dateTime={fixtureIsoDate(matchDate)}>{fixtureDate(matchDate, true)}</time>
+    {rest === 'Back-to-back' ? ' · Back-to-back' : beforeNext === 'Back-to-back' ? ' · Next game the following day' : ''}
+  </span>;
   if (compact) return <details className="gm-calendar gm-calendar-compact">
-    <summary className="gm-calendar-header">{header}<span className="gm-calendar-note">{days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
+    <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
     <CalendarDaysList days={days} mode={mode} />
   </details>;
   return <section className={`gm-calendar gm-calendar-strip${days.length ? ' gm-calendar-has-days' : ''}`} aria-label="Club calendar">
     <div className="gm-calendar-header">
       {header}
+      {match}
       {openSchedule && <button type="button" className="gm-calendar-open" onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}

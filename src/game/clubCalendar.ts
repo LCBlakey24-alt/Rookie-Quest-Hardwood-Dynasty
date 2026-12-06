@@ -1,3 +1,5 @@
+import type { LeagueKey } from '../data/competitions';
+import { scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
 import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './managerRoutine';
@@ -5,6 +7,7 @@ import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, resolveTraining
 type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'>;
 type CalendarInput = {
   season: number;
+  league?: LeagueKey;
   phase: 'Regular Season' | 'Playoffs' | 'Offseason';
   routine: ManagerRoutine;
   trainingFocus: TrainingFocus;
@@ -12,11 +15,17 @@ type CalendarInput = {
   clubs: Team[];
   fixture?: CalendarFixture;
   followingFixture?: CalendarFixture;
+  previousFixture?: Pick<CalendarFixture, 'round'>;
   inProgress?: boolean;
   mode?: 'weekly' | 'fixture';
 };
 
-export function buildClubCalendar({ season, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, inProgress, mode = 'weekly' }: CalendarInput) {
+export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, mode = 'weekly' }: CalendarInput) {
+  const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
+    league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
+  const matchDate = dayFor(fixture);
+  const rest = restBetweenFixtures(dayFor(previousFixture), matchDate);
+  const beforeNext = restBetweenFixtures(matchDate, dayFor(followingFixture));
   const currentDay = inProgress ? MATCH_DAY : routine.day;
   const slotLabel = (day: number) => day === MATCH_DAY ? 'Match day' : `Prep slot ${day + 1}`;
   const position = fixture && mode === 'fixture'
@@ -37,7 +46,10 @@ export function buildClubCalendar({ season, phase, routine, trainingFocus, team,
     const label = kind === 'pending' ? 'To be confirmed'
       : kind === 'fixture' ? `${home || scheduled?.neutralVenue ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}${scheduled?.neutralVenue ? ' · Neutral' : ''}`
       : slot ? `${FOCUS_LABELS[resolveTraining(team, plan, trainingFocus, slot)]} practice` : 'Recovery';
+    const date = matchDate === undefined ? undefined : mode === 'weekly'
+      ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : undefined;
     return {
+      date,
       weekday: mode === 'fixture' ? slotLabel(day) : WEEK_DAYS[day],
       shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
@@ -46,5 +58,5 @@ export function buildClubCalendar({ season, phase, routine, trainingFocus, team,
   const note = inProgress ? 'Match in progress' : !fixture
     ? phase === 'Offseason' ? 'New fixtures begin next season' : 'No club fixture confirmed'
     : followingFixture || currentDay === 0 ? null : 'Calendar shown through the confirmed fixture';
-  return { season, position, days, note, mode };
+  return { season, position, days, note, mode, matchDate, rest, beforeNext };
 }

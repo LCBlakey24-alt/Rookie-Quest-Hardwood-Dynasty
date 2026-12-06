@@ -134,3 +134,12 @@ body:has(.gm-calendar) { overflow-y: auto; }
   .gm-club-header { flex-wrap: wrap; }
   .gm-club-record + .gm-phone { margin-inline-start: auto; }
 }
+
+.gm-calendar-fixture-date { color: #d8e5f1; font-size: .94em; }
+@media (min-width: 1180px) {
+  .gm-calendar-strip .gm-calendar-fixture-date { grid-column: 2; }
+}
+.gm-calendar-days li[aria-current="step"] { border-color: var(--club-accent, #fb923c); }
+.schedule-screen .round-block { scroll-margin-top: 12rem; }
+.schedule-screen .round-block:focus-visible { outline: 2px solid var(--club-accent, #fb923c); }
+.schedule-screen .schedule-jump { width: fit-content; }
