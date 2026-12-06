@@ -54,7 +54,7 @@ import { startNextSeason } from './game/seasonTransition';
 import { OffseasonDevelopment } from './components/OffseasonDevelopment';
 import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, getRivalBid, type MarketChoice } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
-import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
+import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planIndividualTraining, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
 import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from './game/rotation';
 import { generateSeed } from './game/rng';
@@ -1000,6 +1000,7 @@ export function App() {
               <>
                 <p>Preparation: {nextFixture ? `Week ${nextFixture.round}` : 'Postseason'} · {WEEK_DAYS[routine.day]} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>
                 <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>Advance One Day</button>
+                <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
               </>
             )}
           </article>
@@ -1149,7 +1150,8 @@ export function App() {
             userTeamId={selectedTeam.id}
           />
         )}
-        {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} onTrainingFocusChange={setTrainingFocus} />}
+        {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
+          onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />}
         {activeView === 'Summary' && (
           <>
             {offseasonRoster && <OffseasonDevelopment team={selectedTeam} season={currentSeason}

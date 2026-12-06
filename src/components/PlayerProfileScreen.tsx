@@ -90,6 +90,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
                 <Rating label="Perimeter defence" value={ratings.perimeter} />
               </div>
               <p className="gm-profile-game-shots"><strong>{dribblingHandLabel(hand)}</strong> · Left {hand.left} / Right {hand.right}</p>
+              {player.lastHandPractice && <p className="gm-profile-game-shots">Last individual practice: {player.lastHandPractice.hand} hand {player.lastHandPractice.before} → {player.lastHandPractice.after}</p>}
               <button type="button" className="gm-profile-button" onClick={() => jumpTo('Attributes')}>Show all attributes <ChevronRight size={17} aria-hidden="true" /></button>
             </article>
             <article className="gm-profile-card">

@@ -53,6 +53,7 @@ export type Player = {
   injury?: PlayerInjury | null;
   developmentProgress?: number;
   weakHandTraining?: number;
+  lastHandPractice?: { hand: 'left' | 'right'; before: number; after: number; fatigue: number };
   campSkillGains?: Partial<PlayerSkills>;
   lastDevelopmentCamp?: Pick<CampResult, 'season' | 'provider' | 'status' | 'changes'>;
   lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };

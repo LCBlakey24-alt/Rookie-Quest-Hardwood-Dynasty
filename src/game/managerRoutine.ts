@@ -4,6 +4,7 @@ import { dutyLead, normaliseDepartment, type StaffDepartment } from './staffDepa
 import { playerSkills } from './playerSkills';
 import { createDefaultRotation, resolveGameRotation } from './rotation';
 import type { TrainingFocus } from '../components/TrainingScreen';
+import { completeIndividualTraining, handPracticeLine, normaliseIndividualPlan, type IndividualPlan, type IndividualResult } from './weeklyHandTraining';
 import type { RotationPlan, Team } from '../types/basketball';
 
 export type DecisionOwner = 'manager' | 'staff';
@@ -13,6 +14,7 @@ export type PracticeEffect = {
   focus: TrainingFocus;
   owner: DecisionOwner;
   staffName?: string;
+  individual?: IndividualResult;
   form: number;
   morale: number;
   fatigue: number;
@@ -24,11 +26,13 @@ export type ManagerRoutine = {
   lineup: DecisionOwner;
   planned: Record<PracticeSlot, TrainingFocus | null>;
   completed: PracticeEffect[];
+  individual?: IndividualPlan;
   department?: StaffDepartment;
   reportLeadId?: string | null;
   overrides?: { practice?: Partial<Record<PracticeSlot, TrainingFocus>>; lineup?: true };
 };
 export const MATCH_DAY = 6;
+export const INDIVIDUAL_DAY = 3;
 export const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 export const PRACTICE_SLOTS = [
   { slot: 'tuesday', day: 1, label: 'Tuesday' },
@@ -54,6 +58,7 @@ export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): Manage
       if (outcome) completed.push(outcome);
     }
   }
+  const individual = day <= INDIVIDUAL_DAY && normaliseIndividualPlan(value?.individual);
   const tuesday = value?.planned?.tuesday;
   const thursday = value?.planned?.thursday;
   const overrides: NonNullable<ManagerRoutine['overrides']> = {};
@@ -72,6 +77,7 @@ export function normaliseRoutine(value?: Partial<ManagerRoutine> | null): Manage
     lineup: value?.lineup === 'staff' ? 'staff' : 'manager',
     planned: { tuesday: isFocus(tuesday) ? tuesday : null, thursday: isFocus(thursday) ? thursday : null },
     completed,
+    ...(individual ? { individual } : {}),
     ...(department ? { department } : {}),
     ...(reportLeadId !== undefined ? { reportLeadId } : {}),
     ...(Object.keys(overrides).length ? { overrides } : {}),
@@ -86,6 +92,15 @@ export function planPractice(routine: ManagerRoutine, slot: PracticeSlot, focus:
   const entry = PRACTICE_SLOTS.find((item) => item.slot === slot);
   if (!entry || routine.training !== 'manager' || routine.day > entry.day) return routine;
   return { ...routine, planned: { ...routine.planned, [slot]: focus } };
+}
+
+export function planIndividualTraining(routine: ManagerRoutine, plan?: IndividualPlan): ManagerRoutine {
+  if (routine.day > INDIVIDUAL_DAY) return routine;
+  const next = { ...routine };
+  const selected = normaliseIndividualPlan(plan);
+  if (selected) next.individual = selected;
+  else delete next.individual;
+  return next;
 }
 
 export function setDecisionOwners(routine: ManagerRoutine, owners: Partial<Pick<ManagerRoutine, 'training' | 'lineup'>>) {
@@ -117,7 +132,9 @@ export function overrideLineup(routine: ManagerRoutine, useManagerPlan: boolean)
 }
 
 export function beginNextWeek(routine: ManagerRoutine): ManagerRoutine {
-  return withOverrides({ ...routine, day: 0, completed: [] }, {});
+  const next = { ...routine, day: 0, completed: [] };
+  delete next.individual;
+  return withOverrides(next, {});
 }
 
 export function resolveTraining(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, slot?: PracticeSlot): TrainingFocus {
@@ -202,14 +219,19 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
   const average = (value: number) => Math.round(10 * value / (roster.length || 1)) / 10;
   const owner = routine.overrides?.practice?.[entry.slot] ? 'manager' as const : routine.training;
   const staffLead = owner === 'staff' ? dutyLead(routine.department, 'training') : undefined;
+  const individual = entry.day === INDIVIDUAL_DAY && routine.individual
+    ? completeIndividualTraining({ ...team, roster }, routine.individual, dutyLead(routine.department, 'training').member.name)
+    : undefined;
   const outcome = {
+    ...(individual ? { individual: individual.result } : {}),
     slot: entry.slot, focus, owner,
     ...(staffLead?.policy ? { staffName: staffLead.member.name } : {}),
     form: average(total.form), morale: average(total.morale), fatigue: average(total.fatigue),
   };
   const consumed = { ...routine.overrides?.practice };
   delete consumed[entry.slot];
-  return { team: { ...team, roster }, routine: withOverrides(
+  if (entry.day === INDIVIDUAL_DAY) delete nextRoutine.individual;
+  return { team: individual?.team ?? { ...team, roster }, routine: withOverrides(
     { ...nextRoutine, completed: [...routine.completed, outcome] },
     { ...routine.overrides, practice: consumed },
   ) };
@@ -234,5 +256,6 @@ export function describePractice(effect: PracticeEffect) {
   const signed = (value: number) => value > 0 ? `+${value}` : String(value);
   const coach = effect.owner === 'staff' ? (effect.staffName ?? 'Training coach') : 'Manager';
   const boost = effect.focus === 'Offense' ? ' · Small attacking edge' : effect.focus === 'Defense' ? ' · Small defensive edge' : '';
-  return `${coach} · ${FOCUS_LABELS[effect.focus]} · Squad average: form ${signed(effect.form)}, morale ${signed(effect.morale)}, fatigue ${signed(effect.fatigue)}${boost}`;
+  const individual = effect.individual ? ` · ${handPracticeLine(effect.individual)}` : '';
+  return `${coach} · ${FOCUS_LABELS[effect.focus]} · Squad average: form ${signed(effect.form)}, morale ${signed(effect.morale)}, fatigue ${signed(effect.fatigue)}${boost}${individual}`;
 }
