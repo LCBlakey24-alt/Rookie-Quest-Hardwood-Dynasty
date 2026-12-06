@@ -10,6 +10,8 @@ import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../typ
 
 type FreeAgentsScreenProps = {
   market: FreeAgentEntry[];
+  activeNegotiationId?: string;
+  onOpenOffers: () => void;
   recruitment: RecruitmentControls;
   team: Team;
   wageLimit: number;
@@ -26,7 +28,7 @@ const offerRules = (entry: FreeAgentEntry, wageLimit: number) => ({
 });
 const exactWage = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
-export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent, bids, decisions, recruitment }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProgress, nextSeason, onSignFreeAgent, bids, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
@@ -51,7 +53,8 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
           <h3>Available players</h3>
           <p className="muted">{nextSeason ? `Deals start in Season ${nextSeason}. Approval uses your projected roster and wages.` : 'Scout unsigned players, compare fit and add depth to your squad.'}</p>
         </div>
-        <span className="chip">{market.length} available · {approvedCount} approved</span>
+        <div className="action-row"><span className="chip">{market.length} available · {approvedCount} approved</span>
+          <button type="button" className="secondary-action" onClick={onOpenOffers}>Open Contract Offers</button></div>
       </div>
 
       <section className="roster-summary-grid">
@@ -100,7 +103,7 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
         <div className="box-score-list full-box-score-list">
           {availableFreeAgents.map((entry) => (
             <FreeAgentRow key={entry.player.id} entry={entry} team={team} offseason={offseason} wageLimit={wageLimit}
-              history={history} matchInProgress={matchInProgress} onSignFreeAgent={onSignFreeAgent} bid={bids[entry.player.id]}
+              history={history} matchInProgress={matchInProgress || activeNegotiationId === entry.player.id} onSignFreeAgent={onSignFreeAgent} bid={bids[entry.player.id]}
               shortlisted={shortlist.includes(entry.player.id)} shortlistFull={shortlist.length >= SHORTLIST_LIMIT}
               onShortlist={() => recruitment.onShortlist(entry.player.id)} />
           ))}
@@ -119,7 +122,7 @@ export function FreeAgentsScreen({ market, team, wageLimit, history, matchInProg
 }
 
 function FreeAgentRow({ entry, team, offseason, wageLimit, history, matchInProgress, onSignFreeAgent, bid, shortlisted, shortlistFull, onShortlist }:
-  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason' | 'bids' | 'decisions' | 'recruitment'> & {
+  Omit<FreeAgentsScreenProps, 'market' | 'nextSeason' | 'bids' | 'decisions' | 'recruitment' | 'onOpenOffers' | 'activeNegotiationId'> & {
     entry: FreeAgentEntry; offseason: boolean; bid?: RivalBid; shortlisted: boolean; shortlistFull: boolean; onShortlist: () => void;
   }) {
   const { player, departure } = entry;

@@ -1,3 +1,5 @@
+import { ContractOffers } from './components/ContractOffers';
+import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TradeCentre } from './components/TradeCentre';
 import { confirmClubTrade, submitClubTrade } from './game/clubTrades';
 import { requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
@@ -76,7 +78,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 
 import { createEmptyCareerHistory } from './types/careerSave';
 
-type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
+type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -94,6 +96,7 @@ const navItems = [
   { label: 'Contracts', icon: ScrollText, enabled: true },
   { label: 'Free Agents', icon: UserPlus, enabled: true },
   { label: 'Trade Centre', icon: UserPlus, enabled: true },
+  { label: 'Contract Offers', icon: UserPlus, enabled: true },
   { label: 'Board & Finance', icon: Banknote, enabled: true },
   { label: 'Staff', icon: Users, enabled: true },
   { label: 'Tactics', icon: Shield, enabled: true },
@@ -241,6 +244,11 @@ export function App() {
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? nextPlayoffStage(standings, playoffResults).find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
+  const contractContext = { team: selectedTeam, clubs: teams, history: marketHistory, clock: phoneClock,
+    offseason: Boolean(champion), blocked: Boolean(pendingMatch) || isSimulating || (!champion && !preparationDue) };
+  const currentOffer = careerHistory.contractOffer;
+  const activeNegotiationId = currentOffer && currentOffer.offseason === contractContext.offseason
+    && contractNegotiationOpen(currentOffer, phoneClock, market) ? currentOffer.playerId : undefined;
   const calendar = buildClubCalendar({
     season: currentSeason, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
@@ -437,7 +445,7 @@ export function App() {
   }
 
   function handleSignFreeAgent(playerId: string, choice?: MarketChoice) {
-    if (pendingMatch || simulationLock.current) return;
+    if (pendingMatch || simulationLock.current || activeNegotiationId === playerId) return;
     const transfer = decideMarketOffer(selectedTeam, marketHistory, playerId, teams, currentSeason, Boolean(champion), choice);
     if (!transfer) return;
     if (transfer.team !== selectedTeam) {
@@ -915,6 +923,7 @@ export function App() {
           <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={WEEK_DAYS[routine.day]}
             onOpenTrade={() => setActiveView('Trade Centre')}
+            onOpenContract={() => setActiveView('Contract Offers')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
             onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
@@ -1082,6 +1091,7 @@ export function App() {
           bids={activeBids} decisions={careerHistory.marketDecisions ?? []}
           wageLimit={replacementWageLimit(careerHistory, selectedTeam)} history={careerHistory.resultArchive} matchInProgress={Boolean(pendingMatch)}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
+          activeNegotiationId={activeNegotiationId} onOpenOffers={() => setActiveView('Contract Offers')}
           recruitment={{ history: careerHistory, department: routine.department,
             onShortlist: (id) => setCareerHistory((history) => toggleRecruitmentShortlist(history, market, id)),
             onReport: (playerId, scoutId, focus) => setCareerHistory((history) => requestRecruitmentReport(history, {
@@ -1089,6 +1099,24 @@ export function App() {
             })),
           }}
         />}
+        {activeView === 'Contract Offers' && <ContractOffers context={contractContext}
+          onSubmit={(id, terms) => {
+            if (simulationLock.current) return;
+            const next = makeContractOffer(contractContext, id, terms);
+            if (next) setCareerHistory(next);
+          }}
+          onWithdraw={() => setCareerHistory((history) => history.contractOffer && !history.contractOffer.closed
+            ? { ...history, contractOffer: { ...history.contractOffer, closed: 'withdrawn' } } : history)}
+          onConfirm={() => {
+            if (simulationLock.current) return;
+            const next = confirmContractOffer(contractContext);
+            const active = careerHistory.contractOffer;
+            if (next && active) {
+              setSelectedTeamState(next.team);
+              setCareerHistory(recordFanMove(next.history, selectedTeam, next.team, active.playerId, currentSeason));
+              if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
+            }
+          }} />}
         {activeView === 'Trade Centre' && <TradeCentre context={tradeContext}
           onOffer={(terms) => {
             if (simulationLock.current) return;

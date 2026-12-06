@@ -1,3 +1,4 @@
+import type { ContractOffer } from '../game/contractNegotiation';
 import type { ClubTradeOffer, CompletedClubTrade } from '../game/clubTrades';
 import type { ScoutReport, ShortlistEntry } from '../game/recruitment';
 import type { FanConsultation, FanMove } from '../game/fanFeed';
@@ -88,6 +89,7 @@ export type CareerHistory = {
   fanMoves?: FanMove[];
   recruitmentShortlist?: ShortlistEntry[];
   recruitmentReports?: ScoutReport[];
+  contractOffer?: ContractOffer;
   clubTradeOffer?: ClubTradeOffer;
   completedClubTrades?: CompletedClubTrade[];
   medicalFund?: { season: number; balance: number };

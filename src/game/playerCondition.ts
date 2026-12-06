@@ -99,7 +99,10 @@ function getFormChange(minutes: number, currentFatigue: number, trainingFocus: T
 }
 
 function getMoraleChange(player: Player, minutes: number, injury: PlayerInjury | null) {
-  const expectedMinutes = getRoleExpectedMinutes(player);
+  const promised = player.contract?.promisedMinutes;
+  const negotiated = typeof promised === 'number' && promised >= 8 && promised <= 28;
+  const expectedMinutes = negotiated ? promised : getRoleExpectedMinutes(player);
+  if (negotiated && player.injury && minutes === 0) return 0;
 
   if (injury && minutes >= 24) return -1;
   if (minutes >= expectedMinutes + 6) return 1;

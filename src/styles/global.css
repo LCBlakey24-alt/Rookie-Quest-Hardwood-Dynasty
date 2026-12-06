@@ -1272,3 +1272,8 @@ button:disabled {
 .trade-centre > .panel { margin-block: .55rem; }
 .trade-form { border: 1px solid #51677e; border-radius: .4rem; margin-block: .55rem; padding: .55rem; }
 .trade-form select { color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem; padding: .24rem .42rem; font: inherit; max-width: 100%; }
+
+.contract-term-inputs input {
+  color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem;
+  padding: .24rem .42rem; font: inherit; max-width: 10rem;
+}

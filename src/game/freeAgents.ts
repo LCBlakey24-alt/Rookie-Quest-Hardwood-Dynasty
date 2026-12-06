@@ -4,7 +4,19 @@ import type { Player, Team } from '../types/basketball';
 const MAX_RECOMMENDED_ROSTER_SIZE = 14;
 const MAX_EMERGENCY_COVER_WAGE = 75000;
 
-export type SigningRules = { replacementWageLimit?: number; lastWage?: number };
+export const contractMinutes = [8, 18, 28] as const;
+export type ContractTerms = {
+  annualWage: number; yearsRemaining: 1 | 2 | 3; promisedMinutes: typeof contractMinutes[number];
+};
+export type SigningRules = { replacementWageLimit?: number; lastWage?: number; negotiatedTerms?: ContractTerms };
+export function validContractTerms(terms: ContractTerms) {
+  return Number.isInteger(terms.annualWage) && terms.annualWage >= 1000 && terms.annualWage <= 1000000
+    && terms.annualWage % 1000 === 0 && [1, 2, 3].includes(terms.yearsRemaining) && contractMinutes.includes(terms.promisedMinutes);
+}
+
+function signingContract(player: Player, team: Team, rules: SigningRules) {
+  return { ...createFreeAgentContract(player, team, rules.lastWage), ...rules.negotiatedTerms };
+}
 
 export function createFreeAgentContract(player: Player, team: Team, lastWage?: number) {
   const marketContract = getPlayerContract(player, team);
@@ -28,7 +40,7 @@ export function signFreeAgent(team: Team, player: Player, offseason = false, rul
 
   const signedPlayer: Player = {
     ...player,
-    contract: createFreeAgentContract(player, team, rules.lastWage),
+    contract: signingContract(player, team, rules),
   };
 
   return {
@@ -38,7 +50,7 @@ export function signFreeAgent(team: Team, player: Player, offseason = false, rul
 }
 
 export function canSignFreeAgent(player: Player, team: Team, offseason = false, rules: SigningRules = {}) {
-  const contract = createFreeAgentContract(player, team, rules.lastWage);
+  const contract = signingContract(player, team, rules);
   const currentWages = getTeamAnnualWages(team);
   const wageBudget = getSuggestedWageBudget(team);
   const projectedWages = currentWages + contract.annualWage;
@@ -46,6 +58,9 @@ export function canSignFreeAgent(player: Player, team: Team, offseason = false, 
   const wageLimit = Math.max(standardLimit, rules.replacementWageLimit ?? 0);
   const figures = { projectedWages, wageBudget, wageLimit };
 
+  if (rules.negotiatedTerms && !validContractTerms(rules.negotiatedTerms)) {
+    return { approved: false, reason: 'Offer requires a valid salary, term and playing-time promise', ...figures };
+  }
   if (team.roster.some((candidate) => candidate.id === player.id)) {
     return { approved: false, reason: 'Already signed', ...figures };
   }

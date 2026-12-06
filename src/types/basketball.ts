@@ -35,6 +35,7 @@ export type PlayerInjury = {
 
 export type PlayerContract = {
   annualWage: number;
+  promisedMinutes?: number;
   yearsRemaining: number;
   status: 'Secure' | 'Expiring' | 'Renewal Needed' | 'Youth Deal';
 };

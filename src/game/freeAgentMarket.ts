@@ -5,7 +5,7 @@ import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { getPlayerContract, getTeamAnnualWages, releasePlayer } from './contracts';
 import { signOffseasonFreeAgent } from './contractOffseason';
-import { signFreeAgent } from './freeAgents';
+import { signFreeAgent, type ContractTerms } from './freeAgents';
 
 export function availableMarket(history: CareerHistory, team: Team): FreeAgentEntry[] {
   const saved = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
@@ -65,12 +65,12 @@ export function releaseToMarket(team: Team, history: CareerHistory, playerId: st
   };
 }
 
-export function signFromMarket(team: Team, history: CareerHistory, playerId: string, offseason: boolean, plannedMinutes?: number) {
+export function signFromMarket(team: Team, history: CareerHistory, playerId: string, offseason: boolean, plannedMinutes?: number, negotiatedTerms?: ContractTerms) {
   const pool = availableMarket(history, team);
   const entry = pool.find(({ player }) => player.id === playerId);
   if (!entry) return null;
   const limit = replacementWageLimit(history, team);
-  const rules = { replacementWageLimit: limit, lastWage: entry.departure?.annualWage };
+  const rules = { replacementWageLimit: limit, lastWage: entry.departure?.annualWage, negotiatedTerms };
   const candidate = plannedMinutes === undefined ? entry.player : { ...entry.player, plannedMinutes };
   const next = offseason ? signOffseasonFreeAgent(team, candidate, rules) : signFreeAgent(team, candidate, false, rules);
   if (next === team) return null;

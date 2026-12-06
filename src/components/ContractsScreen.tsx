@@ -155,6 +155,8 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
         {retiring && <span>Retiring at the end of this season.</span>}
         {!retiring && player.nextSeasonContract && <span>Agreed for next season: {formatMoney(player.nextSeasonContract.annualWage)} / {player.nextSeasonContract.yearsRemaining} {player.nextSeasonContract.yearsRemaining === 1 ? 'year' : 'years'}</span>}
+        {contract.promisedMinutes !== undefined && <span>Promised role: {contract.promisedMinutes} min/game</span>}
+        {player.nextSeasonContract?.promisedMinutes !== undefined && <span>Next season: {player.nextSeasonContract.promisedMinutes} min/game promised</span>}
         {canRenew && <span>Renewal offer for next season: {formatMoney(renewedContract.annualWage)} / {renewedContract.yearsRemaining} year{renewedContract.yearsRemaining === 1 ? '' : 's'}</span>}
         {children}
         <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {matchInProgress ? 'Finish the match before releasing players' : releaseApproval.reason}</span>
