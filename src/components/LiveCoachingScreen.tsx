@@ -1,21 +1,26 @@
+import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
+import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useState } from 'react';
-import { eligibleLivePlayers, livePeriodLabel, liveTime, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { eligibleLivePlayers, livePeriodLabel, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal, reducedMotion }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
-  onFinal: () => void;
+  onFinal: () => void; reducedMotion: boolean;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(179);
+  const [speed, setSpeed] = useState(() => playbackSpeed(readLocalPreference(playbackPreference)));
+  const timing = playbackSpeeds[speed];
+  const [highlights, setHighlights] = useState(false);
   const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [cursor, setCursor] = useState({ minute: -1, count: 0 });
   const [periodView, setPeriodView] = useState(-1);
   const time = liveTime(live);
   const warning = !time.remaining;
+  const adjustment = previewLiveAdjustment(match, live);
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
   const five = selectLiveFive(match, live, live.sides);
@@ -24,11 +29,12 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const shown = periodView < 0 ? time.index : periodView;
   const batch = live.lastMinute;
   const length = batch?.events.length ?? 0;
-  const revealed = cursor.minute !== time.total || reduced || speed === 0 ? length : Math.min(length, cursor.count);
+  const revealed = cursor.minute !== time.total || reduced || reducedMotion ? length : Math.min(length, cursor.count);
   const hidden = length - revealed;
   const animating = hidden > 0;
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
-  const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(livePeriodLabel(shown) + ' '));
+  const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(livePeriodLabel(shown) + ' ')
+    && (!highlights || /Coaching change:|ends ·|scores|makes|steals|turns it over|blocks/i.test(line)));
   function advance() {
     setCursor({ minute: time.total + 1, count: 0 });
     if (time.remaining === 1) setPlaying(false);
@@ -36,18 +42,18 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   }
   useEffect(() => {
     if (!animating) return;
-    const timer = window.setTimeout(() => setCursor((value) => ({ ...value, count: value.count + 1 })), speed);
+    const timer = window.setTimeout(() => setCursor((value) => ({ ...value, count: value.count + 1 })), timing.event);
     return () => window.clearTimeout(timer);
-  }, [animating, speed, revealed]);
+  }, [animating, timing.event, revealed]);
   useEffect(() => {
     if (!playing || animating || !time.remaining) return;
     const timer = window.setTimeout(() => {
       setCursor({ minute: time.total + 1, count: 0 });
       if (time.remaining === 1) setPlaying(false);
       onTick();
-    }, speed ? 240 : 420);
+    }, reduced || reducedMotion ? timing.grouped : timing.gap);
     return () => window.clearTimeout(timer);
-  }, [playing, onTick, speed, time.remaining, time.total, animating]);
+  }, [playing, onTick, timing, reduced, reducedMotion, time.remaining, time.total, animating]);
   function start() {
     setPeriodView(-1);
     if (warning) advance();
@@ -60,7 +66,16 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   return <article className="panel live-coaching" aria-labelledby="live-game-title">
     <p className="eyebrow">Live coaching</p>
     <h1 id="live-game-title">{time.finished && !animating ? 'Full time' : warning && !animating ? (time.index === 1 ? 'Half-time' : `End of ${livePeriodLabel(time.index)}`) : livePeriodLabel(time.index)}</h1>
-    <p className="muted">{time.remaining + (animating ? 1 : 0)}:00 on the game clock · {animating ? 'Showing plays' : time.finished ? 'Final score' : playing ? 'Playing' : 'Paused'}</p>
+    <div className="live-clock-controls">
+      <p className="muted">{displayMatchClock(time.remaining, animating ? revealed : length, length)} on the game clock · {animating ? 'Showing plays' : time.finished ? 'Final score' : playing ? 'Playing' : 'Paused'}</p>
+      <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
+        const next = playbackSpeed(e.target.value);
+        setSpeed(next);
+        writeLocalPreference(playbackPreference, next);
+      }}>
+        {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
+      </select></label>
+    </div>
     <div className="halftime-scoreboard" aria-label="Live score">
       {([[match.home.team.name, displayed.home], [match.away.team.name, displayed.away]] as const).map(([name, score]) =>
         <div className="halftime-score" key={name}><span>{name}</span><strong>{score}</strong></div>)}
@@ -74,14 +89,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
           {playing || animating ? 'Pause and Coach' : warning ? `Start ${livePeriodLabel(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
         </button>}
       {!time.finished && <button className="secondary-action" disabled={playing || animating} onClick={advance}>{warning ? 'Advance to next period' : 'Play Next Minute'}</button>}
-      <label>Speed <select aria-label="Speed" value={speed} onChange={(e) => {
-        setSpeed(Number(e.target.value));
-        if (e.target.value === '0') setCursor({ minute: -1, count: 0 });
-      }}>
-        <option value={360}>Slow</option><option value={179}>Normal</option><option value={0}>Fast</option>
-      </select></label>
+
     </div>
-    <p className="muted">The scoreboard shows plays in order. Pausing shows the rest of the already-played minute; your changes take effect at the next minute.</p>
+    <p className="muted">Playback speed changes how quickly you watch, not the result or tactical pace. The game pauses at each quarter break. Changes take effect next minute.</p>
     <div className="result-grid">
       <fieldset className="panel" disabled={playing || animating || time.finished}>
         <legend>Lineup for the next minute</legend>
@@ -93,7 +103,12 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
       <fieldset className="panel" disabled={playing || animating || time.finished}>
-        <legend>Tactics for the next minute</legend>
+        <legend>Tactics for the next minute or quarter</legend>
+        {live.adjustment && <p className="muted" role="status" aria-label="Plan familiarity">
+          {adjustment.attack || adjustment.defence
+            ? `Adjusting: ${[adjustment.attack ? `offence ${adjustment.attack} min` : '', adjustment.defence ? `defence ${adjustment.defence} min` : ''].filter(Boolean).join(' · ')}. Execution takes a temporary hit.`
+            : 'Settled plan. Unfamiliar changes take time to bed in; the opening plan and your coach’s preferred set play are familiar.'}
+        </p>}
         <label>Pace <select aria-label="Pace" value={live.tactics.pace} onChange={(e) => onTactics({ ...live.tactics, pace: e.target.value as TacticalSettings['pace'] })}>
           {tacticOptions.pace.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Offence <select aria-label="Offence" value={live.tactics.offensiveFocus} onChange={(e) => onTactics({ ...live.tactics, offensiveFocus: e.target.value as TacticalSettings['offensiveFocus'] })}>
@@ -120,6 +135,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
     </div>
     <section aria-label="Play by play">
       <h2>Play by play</h2>
+      <label><input type="checkbox" checked={highlights} onChange={(e) => setHighlights(e.target.checked)} /> Key plays only</label>
       <label>Period <select aria-label="Period" value={periodView} onChange={(e) => setPeriodView(Number(e.target.value))}>
         <option value={-1}>Current period</option>
         {live.periods.map((_, i) => <option key={i} value={i}>{livePeriodLabel(i)}</option>)}

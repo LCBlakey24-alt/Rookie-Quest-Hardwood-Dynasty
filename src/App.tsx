@@ -765,7 +765,7 @@ export function App() {
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
-        exportSave={handleExportSave} />
+        exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'} />
     </main>;
   }
 
