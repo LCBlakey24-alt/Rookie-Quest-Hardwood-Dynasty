@@ -368,3 +368,11 @@
 .gm-job-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .gm-job-footer p { flex-basis: 100%; }
 .gm-job :is(button, input, select, h1):focus-visible { outline: 3px solid #ffdd9e; outline-offset: 3px; }
+
+.gm-menu-slot h3, .gm-menu-career strong { overflow-wrap: anywhere; }
+.gm-menu-slot summary { cursor: pointer; font-weight: 750; }
+.gm-legacy-entry { padding-block: .5rem; }
+.gm-job-footer .gm-career-name { flex-basis: 100%; }
+.gm-career-name { display: grid; gap: .3rem; width: min(100%, 23rem); font-weight: 750; }
+.gm-career-name input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: #f3f5f7; background: #131d28; border: 1px solid #54667b; border-radius: 6px; padding: .45rem; }
+.gm-menu-button:disabled { opacity: .65; cursor: default; }

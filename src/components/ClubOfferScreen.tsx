@@ -9,12 +9,13 @@ import { TeamLogo } from './TeamLogo';
 
 const money = (amount: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(amount);
 
-export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
+export function ClubOfferScreen({ team, saving, accept, back }: {
   team: Team;
-  replacesCareer: boolean;
-  accept: (routine: ManagerRoutine) => void;
+  saving: boolean;
+  accept: (routine: ManagerRoutine, name: string) => void;
   back: () => void;
 }) {
+  const [name, setName] = useState(team.name);
   const [preset, setPreset] = useState<ManagementPreset>('hands-on');
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
@@ -76,9 +77,9 @@ export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
       </div>
       <div className="gm-job-footer">
         <p className="muted">You can change these responsibilities in Staff. The optional first-week guide is available after you accept.</p>
-        {replacesCareer && <p className="muted">Accepting replaces the active save. The current career is still untouched.</p>}
-        <button className="primary-action" onClick={() => accept(routine)}>{replacesCareer ? 'Accept job and replace save' : 'Accept job'}</button>
-        <button className="secondary-action" onClick={back}>Back to clubs</button>
+        <label className="gm-career-name">Career name <input maxLength={60} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
+        <button className="primary-action" disabled={saving} onClick={() => accept(routine, name)}>{saving ? 'Creating career…' : 'Accept job'}</button>
+        <button className="secondary-action" disabled={saving} onClick={back}>Back to clubs</button>
       </div>
     </section>
   );

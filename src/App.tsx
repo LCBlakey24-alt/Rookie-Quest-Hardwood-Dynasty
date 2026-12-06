@@ -44,6 +44,7 @@ import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
 import { InboxScreen } from './components/InboxScreen';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
+import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
 import { MatchResultScreen } from './components/MatchResultScreen';
 import { PlayerRolesPanel } from './components/PlayerRolesPanel';
@@ -70,7 +71,7 @@ import { calculateBoardConfidence } from './game/boardConfidence';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
 import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
-import { encodeLocalSeasonSave, replaceLocalCareer, SAVE_VERSION, type LocalSeasonSave, getBackupLocalSeasonSaveMeta, loadLocalSeasonSave, readLocalPreference, saveLocalSeason, writeLocalPreference } from './game/localSave';
+import { decodeLocalSeasonSave, encodeLocalSeasonSave, makeLocalSeasonSave, SAVE_VERSION, type LocalSeasonSave, loadLocalSeasonSave, readLocalPreference, writeLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
@@ -126,14 +127,30 @@ const navItems = [
 ] as const;
 
 const DEFAULT_TEAM_ID = 'bristol-breakers';
-const initialSave = typeof window === 'undefined' ? null : loadLocalSeasonSave();
-const initialTeamId = initialSave?.selectedTeamId ?? DEFAULT_TEAM_ID;
-const initialSelectedTeam = lockRosterContracts(initialSave?.selectedTeamState?.id === initialTeamId
-  ? initialSave.selectedTeamState
-  : getTeam(initialTeamId));
-const initialRotation = normaliseRotation(initialSelectedTeam, initialSave?.rotationPlan ?? createDefaultRotation(initialSelectedTeam));
+function validCareerClub(save: LocalSeasonSave) {
+  return competitions[leagueForRules(save.careerHistory.competitionRulesId)].teams.some((team) => team.id === save.selectedTeamId);
+}
 
-export function App() {
+export function App({ initialNamed, storageNotice }: {
+  initialNamed: Awaited<ReturnType<typeof readSelectedCareer>>; storageNotice?: string;
+}) {
+  const [startingSave] = useState(() => {
+    const loaded = initialNamed?.save ?? loadLocalSeasonSave();
+    return loaded && validCareerClub(loaded) ? loaded : null;
+  });
+  const initialSave = startingSave;
+  const initialTeamId = initialSave?.selectedTeamId ?? DEFAULT_TEAM_ID;
+  const [initialSelectedTeam] = useState(() => lockRosterContracts(initialSave?.selectedTeamState?.id === initialTeamId
+    ? initialSave.selectedTeamState : getTeam(initialTeamId)));
+  const [initialRotation] = useState(() => normaliseRotation(initialSelectedTeam, initialSave?.rotationPlan ?? createDefaultRotation(initialSelectedTeam)));
+  const activeSlot = useRef<CareerSelection | null>(startingSave && initialNamed ? initialNamed.selection : null);
+  const [activeCareerName, setActiveCareerName] = useState(startingSave && initialNamed ? initialNamed.card.name : null);
+  const [setupSaving, setSetupSaving] = useState(false);
+  const setupLock = useRef(false);
+  const writeQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaveCount = useRef(0);
+  const [savingCareer, setSavingCareer] = useState(false);
+  const [launchNotice, setLaunchNotice] = useState(storageNotice ?? null);
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
@@ -180,7 +197,6 @@ export function App() {
     return readLocalPreference('hoop-dynasty-motion-mode') === 'Reduced' ? 'Reduced' : 'Standard';
   });
   const [rngSeed, setRngSeed] = useState<number>(initialSave?.rngSeed && initialSave.rngSeed > 0 ? initialSave.rngSeed : generateSeed());
-  const [backupMeta, setBackupMeta] = useState<{ savedAt: string; teamId: string } | null>(() => typeof window === 'undefined' ? null : getBackupLocalSeasonSaveMeta());
   const { rng: simulationRng, reset: resetSimulationRng, rngCallsRef } = useSimulationRng(
     initialSave?.rngSeed && initialSave.rngSeed > 0 ? initialSave.rngSeed : rngSeed,
     initialSave?.rngCalls ?? 0,
@@ -275,13 +291,35 @@ export function App() {
       skipCareerWrite.current = false;
       return;
     }
-    const write = saveLocalSeason(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
-    currentSaveRaw.current = write.encoded;
-    if (write.primary === 'saved') setSavedAt(write.save.savedAt);
-    setSaveWarning(write.primary === 'failed'
-      ? { message: `Career not saved (${write.reason}). Export the current career before closing or reloading.`, unsaved: true }
-      : write.backup === 'failed' ? { message: 'Career saved, but the previous backup could not be updated.', unsaved: false } : null);
-    setBackupMeta(getBackupLocalSeasonSaveMeta());
+    const snapshot = makeLocalSeasonSave(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
+    const id = activeSlot.current?.id;
+    if (!id) {
+      const write = writeLocalSeason(snapshot);
+      currentSaveRaw.current = write.encoded;
+      if (write.primary === 'saved') setSavedAt(snapshot.savedAt);
+      setSaveWarning(write.primary === 'failed'
+        ? { message: `Career not saved (${write.reason}). Export the current career before closing or reloading.`, unsaved: true }
+        : write.backup === 'failed' ? { message: 'Career saved, but the previous backup could not be updated.', unsaved: false } : null);
+      return;
+    }
+    const encoded = encodeLocalSeasonSave(snapshot);
+    currentSaveRaw.current = encoded;
+    pendingSaveCount.current += 1;
+    setSavingCareer(true);
+    writeQueue.current = writeQueue.current.then(async () => {
+      const selected = activeSlot.current;
+      if (selected?.id !== id) return;
+      try {
+        activeSlot.current = await checkpointCareer(selected, snapshot, encoded);
+        setSavedAt(snapshot.savedAt);
+        setSaveWarning(null);
+      } catch (error) {
+        setSaveWarning({ message: `Career not saved. ${namedSaveError(error)} Export the current session before closing.`, unsaved: true });
+      }
+    }).finally(() => {
+      pendingSaveCount.current -= 1;
+      if (pendingSaveCount.current === 0) setSavingCareer(false);
+    });
   }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
 
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
@@ -386,7 +424,7 @@ export function App() {
   }, [results, playoffResults, simNotice]);
 
   function openMainMenu(page: TitlePage = 'title') {
-    if (simulationLock.current) return;
+    if (simulationLock.current || setupLock.current) return;
     setTitlePage(page);
     setActiveView('Landing');
   }
@@ -406,8 +444,7 @@ export function App() {
     setActiveView('Team Select');
   }
 
-  function handleExportSave() {
-    const raw = currentSaveRaw.current;
+  function handleExportSave(raw = currentSaveRaw.current) {
     if (!raw) {
       setSimNotice('No save found to export.');
       return;
@@ -422,7 +459,10 @@ export function App() {
     setSimNotice('Save exported.');
   }
 
-  function applyCareer(save: LocalSeasonSave, encoded: string) {
+  function applyCareer(save: LocalSeasonSave, selection: CareerSelection | null, name: string | null) {
+    activeSlot.current = selection;
+    setActiveCareerName(name);
+    setLaunchNotice(null);
     const team = lockRosterContracts(save.selectedTeamState?.id === save.selectedTeamId
       ? save.selectedTeamState : getTeam(save.selectedTeamId));
     const nextSeed = save.rngSeed > 0 ? save.rngSeed : generateSeed();
@@ -441,27 +481,44 @@ export function App() {
     setRoutine(save.managerRoutine);
     setRngSeed(nextSeed);
     resetSimulationRng(nextSeed, save.rngCalls);
-    currentSaveRaw.current = encoded;
+    currentSaveRaw.current = encodeLocalSeasonSave(save);
     setSavedAt(save.savedAt);
     setSaveWarning(null);
-    setBackupMeta(getBackupLocalSeasonSaveMeta());
     setHasCareer(true);
     resumeCareer();
   }
 
-  function loadFromMenu(save: LocalSeasonSave, source: 'current' | 'backup' | 'file') {
-    if (!competitions[leagueForRules(save.careerHistory.competitionRulesId)].teams.some((team) => team.id === save.selectedTeamId)) return 'This career uses an unknown club slot. Nothing was replaced.';
-    if (source === 'current') {
-      applyCareer(save, encodeLocalSeasonSave(save));
-      return undefined;
+  async function loadFromMenu(save: LocalSeasonSave, name: string | null) {
+    if (!validCareerClub(save)) throw new Error('This career uses an unknown club slot. Nothing was replaced.');
+    await writeQueue.current;
+    if (name !== null) {
+      const stored = await addNamedCareer(save, name);
+      applyCareer(save, stored.selection, stored.card.name);
+    } else {
+      try { await useLegacyCareer(); }
+      catch (error) { if (activeSlot.current || !storageNotice) throw error; }
+      applyCareer(save, null, null);
     }
-    const stored = replaceLocalCareer(save);
-    if (!stored.ok) return stored.message;
-    applyCareer(save, stored.encoded);
-    return undefined;
   }
 
-  function confirmNewClub(team: Team, openingRoutine: ManagerRoutine) {
+  async function openNamedFromMenu(id: string) {
+    await writeQueue.current;
+    const stored = await openNamedCareer(id, validCareerClub);
+    applyCareer(stored.save, stored.selection, stored.card.name);
+  }
+
+  async function copyCurrentFromMenu(name: string) {
+    const current = currentSaveRaw.current;
+    const save = current && decodeLocalSeasonSave(current);
+    if (!save) throw new Error('No readable current career to copy.');
+    await loadFromMenu(save, name);
+  }
+
+  async function confirmNewClub(team: Team, openingRoutine: ManagerRoutine, name: string) {
+    if (setupLock.current) return;
+    setupLock.current = true;
+    setSetupSaving(true);
+    setSetupError(null);
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: competitions[leagueForClub(team.id)].id }, team),
@@ -471,12 +528,14 @@ export function App() {
       tactics: defaultTactics, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
       managerRoutine: openingRoutine, pendingMatch: null,
     };
-    const stored = replaceLocalCareer(fresh);
-    if (!stored.ok) {
-      setSetupError(stored.message);
-      return;
+    try {
+      await loadFromMenu(fresh, name);
+    } catch (error) {
+      setSetupError(namedSaveError(error));
+    } finally {
+      setupLock.current = false;
+      setSetupSaving(false);
     }
-    applyCareer(fresh, stored.encoded);
   }
 
   function handleSelectTeam(teamId: string) {
@@ -899,12 +958,12 @@ export function App() {
     });
   }
 
-  const saveStatus = saveWarning && (
+  const saveStatus = savingCareer ? <p className="muted" role="status">Saving career…</p> : saveWarning && (
     <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
       <strong>{saveWarning.message}</strong>
       {saveWarning.unsaved && <>
         <p>{savedAt ? `Last confirmed browser save: ${new Date(savedAt).toLocaleString()}` : 'No confirmed browser save for this session.'}</p>
-        <button className="secondary-action" onClick={handleExportSave}>Export Current Career</button>
+        <button className="secondary-action" onClick={() => handleExportSave()}>Export Current Career</button>
       </>}
     </article>
   );
@@ -913,10 +972,12 @@ export function App() {
     return <LandingScreen initialPage={titlePage}
       current={hasCareer ? { club: selectedTeam.name, season: currentSeason,
         phase: pendingMatch ? 'Paused match' : careerPhase, savedAt: saveWarning?.unsaved ? null : savedAt,
-        warning: saveWarning?.message } : null}
+        saving: savingCareer, warning: saveWarning?.message } : null}
+      activeName={activeCareerName} activeId={activeSlot.current?.id} storageNotice={launchNotice ?? undefined}
       teamName={(save) => save.selectedTeamState?.id === save.selectedTeamId ? save.selectedTeamState.name : getTeam(save.selectedTeamId).name}
       onContinue={resumeCareer} onNewCareer={beginClubSetup}
-      onLoad={loadFromMenu} onExport={handleExportSave}
+      onLoad={loadFromMenu} onOpenNamed={openNamedFromMenu} onCopyCurrent={copyCurrentFromMenu}
+      onActiveRename={setActiveCareerName} onExport={(save) => handleExportSave(save ? encodeLocalSeasonSave(save) : currentSaveRaw.current)}
       display={displayDensity} onDisplay={setDisplayDensity} motion={motionMode} onMotion={setMotionMode}
       focus={focusMode} onFocus={setFocusMode} />;
   }
@@ -925,11 +986,11 @@ export function App() {
     <main className="gm-setup-page">
       <div className="gm-setup-bar">
         <button className="secondary-action" onClick={() => openMainMenu()}>Back to main menu</button>
-        {hasCareer && <p className="muted">Your current career is untouched until you accept a job.</p>}
+        {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
         {setupError && <p role="alert">{setupError}</p>}
       </div>
-      {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} replacesCareer={hasCareer}
-        accept={(openingRoutine) => confirmNewClub(offerTeam, openingRoutine)}
+      {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} saving={setupSaving}
+        accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
         back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
       <div hidden={Boolean(offerTeam)}>
         <div className="league-chooser" aria-label="Choose a league">
@@ -992,7 +1053,7 @@ export function App() {
               <button key={pace} className="secondary-action" disabled={isSimulating} onClick={() => handleFinishPending(pace)}>Switch to {pace}</button>
             ))}
           </div>
-          <button className="secondary-action" onClick={handleExportSave}>Export Save</button>
+          <button className="secondary-action" onClick={() => handleExportSave()}>Export Save</button>
         </article>
       </main>
     );
@@ -1185,12 +1246,11 @@ export function App() {
             boardConfidence={boardConfidence}
             diagnostics={diagnostics}
             developmentReady={developmentReady}
-            handleExportSave={handleExportSave}
+            handleExportSave={() => handleExportSave()}
             handleOpenImportSave={() => openMainMenu('load')}
             latestResult={latestResult}
             results={results}
             savedAt={savedAt}
-            backupMeta={backupMeta}
             selectedTeam={selectedTeam}
             tiredCount={tiredCount}
             injuredCount={injuredCount}
@@ -1603,7 +1663,6 @@ type DashboardViewProps = {
   latestResult: SimulatedGameResult | null;
   results: SimulatedGameResult[];
   savedAt: string | null;
-  backupMeta: { savedAt: string; teamId: string } | null;
   selectedTeam: Team;
   tiredCount: number;
   injuredCount: number;
@@ -1626,7 +1685,6 @@ function DashboardView({
   latestResult,
   results,
   savedAt,
-  backupMeta,
   selectedTeam,
   tiredCount,
   injuredCount,
@@ -1639,16 +1697,6 @@ function DashboardView({
   userStanding,
   userWonLatestGame,
 }: DashboardViewProps) {
-  const backupTeam = backupMeta ? allStockClubs.find((team) => team.id === backupMeta.teamId) : null;
-  const backupAgeHours = backupMeta ? Math.max(0, Math.round((Date.now() - new Date(backupMeta.savedAt).getTime()) / (1000 * 60 * 60))) : null;
-  const backupFreshness = backupAgeHours === null
-    ? null
-    : backupAgeHours <= 2
-      ? 'Fresh'
-      : backupAgeHours <= 24
-        ? 'Recent'
-        : 'Stale';
-
   return (
     <section className="dashboard-grid">
       <article className="panel stat-panel">
@@ -1699,7 +1747,7 @@ function DashboardView({
           {savedAt ? `Last saved ${new Date(savedAt).toLocaleString()}` : 'No saved season yet.'}
         </p>
         <div className="option-row" style={{ marginBottom: '0.75rem' }}>
-          <button className="option-button" onClick={handleExportSave}>Export Save</button>
+          <button className="option-button" onClick={() => handleExportSave()}>Export Save</button>
           <button className="option-button" onClick={handleOpenImportSave}>Load or import a save</button>
         </div>
       </article>

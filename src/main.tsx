@@ -2,6 +2,7 @@ import './styles/club-visuals.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { namedSaveError, readSelectedCareer } from './game/namedSaves';
 import './styles/global.css';
 import './styles/sharp-corners.css';
 import './styles/collapsible-sidebar.css';
@@ -24,8 +25,9 @@ import './styles/gm-phone.css';
 import './styles/nabl.css';
 
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+const root = ReactDOM.createRoot(document.getElementById('root')!);
+root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);
+void readSelectedCareer().then(
+  (career) => root.render(<React.StrictMode><App initialNamed={career} /></React.StrictMode>),
+  (error) => root.render(<React.StrictMode><App initialNamed={null} storageNotice={namedSaveError(error)} /></React.StrictMode>),
 );

@@ -60,7 +60,7 @@ export function loadLocalSeasonSave(): LocalSeasonSave | null {
   }
 }
 
-export function saveLocalSeason(
+export function makeLocalSeasonSave(
   results: SimulatedGameResult[],
   tactics: TacticalSettings,
   playoffResults: SimulatedGameResult[] = [],
@@ -100,6 +100,14 @@ export function saveLocalSeason(
     pendingMatch,
   };
 
+  return save;
+}
+
+export function saveLocalSeason(...args: Parameters<typeof makeLocalSeasonSave>) {
+  return writeLocalSeason(makeLocalSeasonSave(...args));
+}
+
+export function writeLocalSeason(save: LocalSeasonSave) {
   const encoded = encodeLocalSeasonSave(save);
   const stored = packBrowserSave(encoded);
   let existing: string | null;
