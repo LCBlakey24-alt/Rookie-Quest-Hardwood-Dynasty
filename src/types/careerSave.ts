@@ -1,3 +1,4 @@
+import type { FirstWeekChoice } from '../game/firstWeek';
 import type { SeasonPlayerRow } from '../game/seasonPlayerStats';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -66,6 +67,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  firstWeek?: FirstWeekChoice;
   rivalSignings?: RivalSigning[];
   prospectIntakeSeason?: number;
   talentSeed?: number;

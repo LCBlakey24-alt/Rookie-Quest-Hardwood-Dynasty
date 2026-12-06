@@ -1,3 +1,5 @@
+import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
+import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { resolveReportLead } from './game/postgameStaff';
@@ -228,7 +230,17 @@ export function App() {
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
   const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus) : null;
   const preparedTeam = preparedForOdds?.team ?? selectedTeam;
-  const previewLineup = resolveLineup(preparedTeam, rotation, routine);
+  const firstFixture = currentSeason === 1 ? openingFixture(seasonFixtures, selectedTeam.id) : undefined;
+  const weekChoice = firstFixture && careerHistory.firstWeek?.fixtureId === firstFixture.id ? careerHistory.firstWeek : undefined;
+  const firstWeekOnDashboard = firstFixture && nextFixture?.id === firstFixture.id && weekChoice?.choice !== 'skip';
+  const firstWeekResult = firstFixture && weekChoice && weekChoice.choice !== 'skip' && !weekChoice.reviewed ? results.find(
+    (result) => result.homeTeamId === firstFixture.homeTeamId && result.awayTeamId === firstFixture.awayTeamId,
+  ) : undefined;
+  const normalPreview = resolveLineup(preparedTeam, rotation, routine);
+  const previewLineup = nextFixture
+    ? lineupForOpeningChoice(preparedTeam, normalPreview, nextFixture.id, weekChoice, routine.department, rotation)
+    : normalPreview;
+  const chooseFirstWeek = (firstWeek: FirstWeekChoice) => setCareerHistory((current) => ({ ...current, firstWeek }));
   const preparationEdge = getPreparationEdge(preparedForOdds?.routine.completed ?? []);
   const nextMatchup = nextHomeTeam && nextAwayTeam
     ? calculateWinProbability(
@@ -489,7 +501,8 @@ export function App() {
     const awayIsUser = fixture.awayTeamId === selectedTeam.id;
     const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus) : null;
     const edge = getPreparationEdge(prepared?.routine.completed ?? []);
-    const lineup = prepared ? resolveLineup(prepared.team, rotation, prepared.routine) : null;
+    const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine),
+      fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const match = startMatch(
       homeIsUser && prepared ? prepared.team : getTeam(fixture.homeTeamId, state.clubs),
       awayIsUser && prepared ? prepared.team : getTeam(fixture.awayTeamId, state.clubs),
@@ -891,6 +904,16 @@ export function App() {
           </div>
         </header>
 
+        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
+          <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
+            opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
+            plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
+            choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
+            play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
+        )}
+        {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
+          <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
+        )}
         {activeView === 'Dashboard' && (
           <MatchDayPanel
             currentRound={currentRound}
@@ -1057,6 +1080,11 @@ export function App() {
             teams={effectiveTeams}
             totalRounds={totalRounds}
           />
+        )}
+        {activeView === 'Results' && firstWeekResult && weekChoice && (
+          <FirstWeekReview team={selectedTeam} decision={weekChoice} game={firstWeekResult}
+            openTactics={() => setActiveView('Tactics')}
+            finish={() => chooseFirstWeek({ ...weekChoice, reviewed: true })} />
         )}
         {activeView === 'Results' && (
           <MatchResultScreen

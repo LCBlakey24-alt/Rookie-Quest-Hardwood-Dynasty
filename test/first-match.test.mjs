@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
+const { lineupForOpeningChoice, openingFixture, openingDecisionRead, suggestedProspectMove } = await server.ssrLoadModule('/src/game/firstWeek.ts');
 const { discardOlderLiveReplay, revealedScore, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching, selectLiveFive, liveTime } = await server.ssrLoadModule('/src/game/liveCoaching.ts');
 const { resolveReportLead, reportStaffSnapshot } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
 const { analyseMatch, buildStaffMatchNotes } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
@@ -1336,4 +1337,38 @@ test('coaching edits produce only applied markers at the next live boundary', ()
   assert.ok(next.lastMinute.events.some(({ line }) => line.includes('Defence switched to Press')));
   const following = tickLiveCoaching(match, next, rng);
   assert.ok(following.lastMinute.events.every(({ line }) => !line.includes('Coaching change:')));
+});
+
+test('the guided prospect decision shifts real opener minutes once and survives save/load', () => {
+  const fixture = openingFixture(seasonFixtures, bristol.id);
+  const opening = createDefaultRotation(bristol);
+  const move = suggestedProspectMove(bristol, opening);
+  assert.ok(move);
+  const week = { fixtureId: fixture.id, choice: 'prospect', move };
+  const encoded = JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+    careerHistory: { ...createEmptyCareerHistory(), firstWeek: week } });
+  const restored = decodeLocalSeasonSave(encoded).careerHistory.firstWeek;
+  assert.deepEqual(restored, week);
+  const modified = lineupForOpeningChoice(bristol, opening, fixture.id, restored);
+  const read = (p, id) => p.find((row) => row.playerId === id).minutes;
+  assert.equal(read(modified, move.playerId) - read(opening, move.playerId), 6);
+  assert.equal(read(opening, move.fromId) - read(modified, move.fromId), 6);
+  assert.equal(total(modified, 'minutes'), 200);
+  assert.equal(lineupForOpeningChoice(bristol, opening, 'different-game', restored), opening);
+  const injured = { ...bristol, roster: bristol.roster.map((p) => p.id === move.playerId ? { ...p, injury: { severity: 'Minor' } } : p) };
+  assert.equal(lineupForOpeningChoice(injured, opening, fixture.id, restored), opening);
+  const game = simulateGame(london, bristol, { awayRotation: modified, rng: createSeededRng(74) });
+  assert.equal(openingDecisionRead(game, bristol.id, week).player.minutes, game.awayBoxScore.find((p) => p.playerId === move.playerId).minutes);
+  assert.equal(openingDecisionRead(game, bristol.id, week).ours, game.awayScore);
+});
+
+test('opener delegation and keeping your plan do not change the weekly decision owner', () => {
+  const fixture = openingFixture(seasonFixtures, bristol.id);
+  const routine = setDecisionOwners(defaultRoutine, { lineup: 'staff' });
+  const userPlan = createDefaultRotation(bristol);
+  const baseline = resolveLineup(bristol, userPlan, routine);
+  assert.deepEqual(lineupForOpeningChoice(bristol, baseline, fixture.id, { fixtureId: fixture.id, choice: 'manager' }, undefined, userPlan), userPlan);
+  assert.deepEqual(lineupForOpeningChoice(bristol, userPlan, fixture.id, { fixtureId: fixture.id, choice: 'staff' }), baseline);
+  assert.equal(lineupForOpeningChoice(bristol, baseline, fixture.id, { fixtureId: fixture.id, choice: 'skip' }), baseline);
+  assert.equal(routine.lineup, 'staff');
 });
