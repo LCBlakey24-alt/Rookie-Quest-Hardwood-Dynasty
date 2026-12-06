@@ -62,14 +62,35 @@ export function playExecutionEdge(
   return .025 * Math.max(0, Math.min(1, (coach.knowledge - 50) / 45));
 }
 
+export function findResolvedPlayPair<T>(play: SetPlay, players: readonly T[], describe: (player: T) => {
+  id: string; role: OffensiveRole; position: Position;
+}) {
+  const candidates = players.map((player) => ({ player, ...describe(player) }));
+  for (const handler of candidates) {
+    if (handler.role !== 'Lead Creator') continue;
+    const receiver = candidates.find((entry) => entry.id !== handler.id && receiverFits(play, entry.role, entry.position));
+    if (receiver) return { handler: handler.player, receiver: receiver.player };
+  }
+  return undefined;
+}
+
+export function livePlayPair(play: SetPlay, roster: Player[], five: readonly string[], tactics: TacticalSettings) {
+  const players = five.flatMap((id) => {
+    const player = roster.find((entry) => entry.id === id);
+    return player ? [player] : [];
+  });
+  return playerPlayPair(play, players, tactics);
+}
+
+function playerPlayPair(play: SetPlay, players: Player[], tactics: TacticalSettings) {
+  return findResolvedPlayPair(play, players, (player) => ({
+    id: player.id, role: resolvedRole(player, tactics.playerRoles?.[player.id]), position: player.position,
+  }));
+}
+
 export function findPlayPair(play: SetPlay, players: Player[], tactics: TacticalSettings, rotation: RotationPlan) {
   const plannedMinutes = new Map(rotation.map(({ playerId, minutes }) => [playerId, minutes]));
   const eligible = players.filter(({ id, injury }) => (plannedMinutes.get(id) ?? 0) > 0 && !injury)
     .sort((a, b) => (plannedMinutes.get(b.id) ?? 0) - (plannedMinutes.get(a.id) ?? 0));
-  const role = (player: Player) => resolvedRole(player, tactics.playerRoles?.[player.id]);
-  for (const handler of eligible) if (role(handler) === 'Lead Creator') {
-    const receiver = eligible.find((player) => player.id !== handler.id && receiverFits(play, role(player), player.position));
-    if (receiver) return { handler, receiver };
-  }
-  return undefined;
+  return playerPlayPair(play, eligible, tactics);
 }

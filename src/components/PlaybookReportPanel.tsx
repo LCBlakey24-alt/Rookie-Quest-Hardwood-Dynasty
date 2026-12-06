@@ -1,4 +1,4 @@
-import { playbookRead, playOrder } from '../game/playbookReport';
+import { livePairRead, playbookRead, playOrder } from '../game/playbookReport';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import '../styles/shooting-stats.css';
 
@@ -40,6 +40,15 @@ export function PlaybookReportPanel({ game, teamId, openTactics }: { game: Simul
           {entries.flatMap(({ call }) => call === 'No set play' ? [] : [`${call}: ${targets[call].toLowerCase()}`]).join(' · ')}.
           {' '}Coach-fit shots are attempts where the coach’s preferred set and the on-court roles aligned and earned a small execution boost.
         </p>}
+        {entries.some((row) => row.livePair) && <section aria-label="On-court pair availability">
+          <h4>Did the right players share the floor?</h4>
+          {entries.flatMap(({ call, livePair }) => livePair ? [<div key={call}>
+            <p><strong>{call}:</strong> pair available on <strong>{livePair.available} of {livePair.tracked} possessions</strong>.
+              {livePair.fieldGoals > 0 ? ` With the pair on court, ${livePair.targetShots} of ${livePair.fieldGoals} attempts came from the target area.`
+                : livePair.available > 0 ? ' No field-goal attempts with the pair on court.' : ''}</p>
+            <p className="muted">{livePairRead(livePair)}</p>
+          </div>] : [])}
+        </section>}
         <p><strong>GM read:</strong> {playbookRead(evidence)}</p>
         <button type="button" className="secondary-action" onClick={openTactics}>Review playbook and rotation</button>
       </>}

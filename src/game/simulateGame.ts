@@ -85,6 +85,7 @@ export type MatchAtBreak = {
   collectSpots?: true;
   playbookEnabled?: true;
   collectPlaybook?: true;
+  collectLivePair?: true;
   collectImpact?: true; // A fixture that began before this telemetry remains untracked.
   collectShotQuality?: false; // Omitted for managed fixtures and older saves.
   engineVersion?: 2 | PossessionEngineVersion; // Omitted in existing paused fixtures; finish those using their original rules.
@@ -118,6 +119,7 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(collectSpots ? { collectSpots: true } : {}),
     ...(collectPlaybook ? { collectPlaybook: true } : {}),
+    ...(collectPlaybook && options.tipOffOnly && options.enablePlaybook ? { collectLivePair: true } : {}),
     ...(options.enablePlaybook && engineVersion === 5 ? { playbookEnabled: true } : {}),
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
 }

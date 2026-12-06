@@ -1,5 +1,5 @@
 import { recordPlayTrip, type PlaybookReport } from './playbookReport';
-import { playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
+import { findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
 import type { SetPlay } from './tactics';
 import { impactCollector, type ImpactLoss, type TripEvidence } from './playerImpact';
 import { chooseCourtSpot, detailedShotContest, detailedSkills, dribbleDecision, handSkills, passType, spotRatings } from './courtSkills';
@@ -12,7 +12,7 @@ import type { RotationPlan, Team } from '../types/basketball';
 type Side = { team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge };
 type Rng = () => number;
 type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
-type MatchWindow = { possessionsPerSide: number; observe: PlayObserver };
+type MatchWindow = { possessionsPerSide: number; observe: PlayObserver; trackOnCourtPair?: boolean };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -200,20 +200,28 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
   const playbook: PlaybookReport | undefined = trackPlaybook && version === 5 ? { home: {}, away: {} } : undefined;
-  const runTrip = (side: 'home' | 'away', offence: Court, defence: Court, advantage: number) => {
+  const configured = (court: Court) => {
+    const play = playbookCall(court.tactics.setPlay);
+    const pairAvailable = play && playbook && window?.trackOnCourtPair
+      ? Boolean(findResolvedPlayPair(play, court.players, ({ line, role, position }) => ({ id: line.playerId, role, position })))
+      : undefined;
+    return { call: play ?? 'No set play' as const, pairAvailable };
+  };
+  const hPlan = configured(h), aPlan = configured(a);
+  const runTrip = (side: 'home' | 'away', offence: Court, defence: Court, advantage: number, plan: typeof hPlan) => {
     const trip: TripEvidence | undefined = collector || playbook ? {
       points: 0,
       ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
     } : undefined;
     possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip);
     if (trip) collector?.record(side, trip);
-    if (playbook && trip?.play) recordPlayTrip(playbook[side], playbookCall(offence.tactics.setPlay) ?? 'No set play',
-      trip.points, trip.loss?.kind === 'turnover', trip.play);
+    if (playbook && trip?.play) recordPlayTrip(playbook[side], plan.call,
+      trip.points, trip.loss?.kind === 'turnover', trip.play, plan.pairAvailable);
   };
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      runTrip('home', h, a, .016);
-      runTrip('away', a, h, 0);
+      runTrip('home', h, a, .016, hPlan);
+      runTrip('away', a, h, 0, aPlan);
     }
   }
 

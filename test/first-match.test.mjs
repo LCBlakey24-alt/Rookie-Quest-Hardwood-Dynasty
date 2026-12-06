@@ -17,7 +17,7 @@ const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfile
   await server.ssrLoadModule('/src/game/staffRatings.ts');
 
 const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
-const { mergePlaybookReports, playbookRead } = await server.ssrLoadModule("/src/game/playbookReport.ts");
+const { mergePlaybookReports, playbookRead, livePairRead } = await server.ssrLoadModule("/src/game/playbookReport.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
 const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
@@ -1777,4 +1777,72 @@ test('the play report declines to recommend off a small sample and describes a s
   assert.equal(combined.home['Corner Kickout'].possessions, 20);
   assert.equal(one.home['Corner Kickout'].possessions, 10);
   assert.match(playbookRead(combined.home), /review the handler.*8 of 20/);
+});
+
+test('Coach Live counts pair overlap only while a distinct creator and roller share the five', () => {
+  const homeTactics = {
+    pace: 'Fast', offensiveFocus: 'Transition', defensiveStyle: 'Man-to-Man', reboundingFocus: 'Balanced',
+    usageFocus: 'Balanced', setPlay: 'High Pick-and-Roll',
+  };
+  const starters = ['bristol-1', 'bristol-2', 'bristol-3', 'bristol-4', 'bristol-5'];
+  const noRollers = ['bristol-1', 'bristol-2', 'bristol-3', 'bristol-7', 'bristol-8'];
+  const run = (track, restore) => {
+    let calls = 0;
+    const stream = createSeededRng(603);
+    const rng = () => { calls++; return stream(); };
+    const match = startMatch(bristol, london, { tipOffOnly: true, enablePlaybook: true, collectPlaybook: true, homeTactics });
+    if (!track) delete match.collectLivePair;
+    const latest = (live) => live.periods[0].playbook.home['High Pick-and-Roll'];
+    let live = setLiveFive(match, startLiveCoaching(match, 'home'), starters);
+    live = tickLiveCoaching(match, live, rng);
+    const withPair = structuredClone(latest(live));
+    live = setLiveFive(match, live, noRollers);
+    live = tickLiveCoaching(match, live, rng);
+    const withoutPair = structuredClone(latest(live));
+    if (restore) {
+      const saved = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, results: [], tactics: {},
+        pendingMatch: { fixtureId: 'fixture-1', playoff: false, match, preparedRoutine: defaultRoutine, live } }));
+      live = saved.pendingMatch.live;
+    }
+    live = setLiveFive(match, live, starters);
+    live = tickLiveCoaching(match, live, rng);
+    const restoredPair = structuredClone(latest(live));
+    while (!liveTime(live).finished) live = tickLiveCoaching(match, live, rng);
+    return { withPair, withoutPair, restoredPair, calls, result: finishLiveCoaching(match, live) };
+  };
+  const data = run(true, true);
+  assert.deepEqual(data, run(true, false));
+  assert.equal(data.withPair.livePair.available, data.withPair.possessions);
+  assert.equal(data.withoutPair.livePair.tracked, data.withoutPair.possessions);
+  assert.equal(data.withoutPair.livePair.available, data.withPair.livePair.available);
+  assert.equal(data.withoutPair.livePair.fieldGoals, data.withPair.livePair.fieldGoals);
+  assert.equal(data.restoredPair.livePair.available - data.withoutPair.livePair.available,
+    data.restoredPair.possessions - data.withoutPair.possessions);
+  const full = data.result.playbookReport.home['High Pick-and-Roll'];
+  assert.equal(full.livePair.tracked, full.possessions);
+  assert.equal(full.livePair.tracked - full.livePair.available, data.withoutPair.possessions - data.withPair.possessions);
+  assert.ok(full.livePair.targetShots <= full.livePair.fieldGoals);
+  const { livePair, ...broad } = full;
+  assert.equal(livePair.available > 0, true);
+  data.result.playbookReport.home['High Pick-and-Roll'] = broad;
+  const untracked = run(false, false);
+  assert.equal(data.calls, untracked.calls);
+  assert.deepEqual(data.result, untracked.result);
+  const quick = simulateGame(bristol, london, { enablePlaybook: true, collectPlaybook: true, homeTactics, rng: createSeededRng(603) });
+  assert.equal(quick.playbookReport.home['High Pick-and-Roll'].livePair, undefined);
+});
+
+test('lineup advice separates missing partners from low target-shot conversion', () => {
+  assert.match(livePairRead({ tracked: 9, available: 0, fieldGoals: 0, targetShots: 0 }), /Small sample/);
+  assert.match(livePairRead({ tracked: 30, available: 4, fieldGoals: 4, targetShots: 3 }), /overlapping the handler and receiver/);
+  assert.match(livePairRead({ tracked: 30, available: 24, fieldGoals: 18, targetShots: 2 }), /another receiver or try a different set/);
+});
+
+test('playbook merge does not invent lineup coverage for old possession rows', () => {
+  const row = { possessions: 10, points: 20, turnovers: 2, fieldGoals: 8, targetShots: 2, coachFitShots: 0 };
+  const a = { home: { 'Corner Kickout': row }, away: {} };
+  const b = { home: { 'Corner Kickout': { ...row, livePair: { tracked: 10, available: 5, fieldGoals: 4, targetShots: 1 } } }, away: {} };
+  const combined = mergePlaybookReports(a, b);
+  assert.equal(combined.home['Corner Kickout'].possessions, 20);
+  assert.deepEqual(combined.home['Corner Kickout'].livePair, b.home['Corner Kickout'].livePair);
 });

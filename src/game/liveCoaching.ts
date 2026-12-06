@@ -133,7 +133,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
     - Number(rng() < -(paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20);
   const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, true, {
-    possessionsPerSide, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
+    possessionsPerSide, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
   }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook);

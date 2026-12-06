@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { eligibleLivePlayers, livePeriodLabel, liveTime, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
-import { playbookCall, playNotes } from '../game/playbook';
+import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
 export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
@@ -19,6 +19,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
   const five = selectLiveFive(match, live, live.sides);
+  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   const candidates = eligibleLivePlayers(match, live);
   const shown = periodView < 0 ? time.index : periodView;
   const batch = live.lastMinute;
@@ -109,6 +110,10 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
           <option value="">No set play</option>
           {setPlays.map((name) => <option key={name}>{name}</option>)}
         </select><span className="muted">{play ? playNotes[play].fit : coach ? `${coach.name} favours ${coach.preferredPlay}.` : 'Use your standard offence.'}</span></label>}
+        {match.playbookEnabled && play && !playing && !animating && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
+          {pair ? `Pair on court next minute: ${pair.handler.name} → ${pair.receiver.name}.`
+            : `No matching pair in this five. Look for ${playNotes[play].fit}.`}
+        </p>}
         <label>Rebounding <select aria-label="Rebounding" value={live.tactics.reboundingFocus} onChange={(e) => onTactics({ ...live.tactics, reboundingFocus: e.target.value as TacticalSettings['reboundingFocus'] })}>
           {tacticOptions.reboundingFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
       </fieldset>
