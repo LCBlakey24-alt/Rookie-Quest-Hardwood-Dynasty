@@ -1248,3 +1248,13 @@ button:disabled {
 }
 .medical-case-list li { padding: .65rem .8rem; }
 .medical-case-list h4 { margin-block: 0 .35rem; }
+.medical-room { scroll-margin-top: 5rem; }
+.medical-room select {
+  margin-inline-start: .3rem;
+  padding: .24rem .42rem;
+  color: inherit;
+  background: #172336;
+  border: 1px solid #506681;
+  border-radius: .3rem;
+  font: inherit;
+}

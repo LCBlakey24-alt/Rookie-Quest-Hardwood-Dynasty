@@ -14,7 +14,7 @@ export function MedicalRoom({ team, department, history, season, onAction }: {
   const staffId = providers.find(({ id }) => id === preferred)?.id ?? providers[0]?.id ?? '';
   const balance = medicalBalance(history, season);
   const cases = team.roster.filter((player) => player.injury?.medical);
-  return <article className="panel tactics-panel" id="medical-room" aria-label="Medical Room">
+  return <article className="panel medical-room" id="medical-room" aria-label="Medical Room">
     <h3>Medical Room</h3>
     <p>Seasonal treatment allowance: <strong>{formatMoney(balance)}</strong></p>
     {cases.length === 0 ? <p className="muted">No knee recovery cases. Other injuries still use the standard routine.</p> : <>
