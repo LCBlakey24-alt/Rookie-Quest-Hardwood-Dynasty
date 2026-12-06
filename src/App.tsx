@@ -1014,6 +1014,7 @@ export function App() {
             selectedTeamId={selectedTeam.id}
             teams={effectiveTeams}
             focusMode={focusMode}
+            openTactics={() => setActiveView('Tactics')}
           />
         )}
         {activeView === 'League' && (

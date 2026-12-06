@@ -45,3 +45,59 @@
 .player-rating-table .rating-leader { color: #ffd19b; font-weight: 750; }
 .player-shot-table-wrap { overflow-x: auto; }
 .player-shot-table { min-width: 42rem; }
+
+.match-analysis-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.match-analysis-panel p {
+  margin: 0;
+}
+
+.match-analysis-panel .analysis-headline {
+  font-size: 1.04em;
+}
+
+.analysis-table caption {
+  color: #94a3b8;
+  text-align: left;
+  padding-bottom: 0.5rem;
+}
+
+.analysis-table td small {
+  display: block;
+  color: #aebbd0;
+}
+
+.analysis-table tfoot {
+  font-weight: 800;
+}
+
+.analysis-table .analysis-edge { color: #86efac; }
+.analysis-table .analysis-deficit { color: #fda4af; }
+
+.analysis-chances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.2rem;
+}
+
+.analysis-zones summary {
+  cursor: pointer;
+  padding: 0.35rem 0;
+}
+
+.analysis-adjustment {
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  background: rgba(13, 148, 136, 0.1);
+  padding: 0.9rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.analysis-adjustment h4 {
+  margin: 0;
+}
+
+.analysis-adjustment button { justify-self: start; }

@@ -1,3 +1,4 @@
+import { MatchAnalysisPanel } from './MatchAnalysisPanel';
 import { TeamLogo } from './TeamLogo';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
@@ -12,9 +13,10 @@ type MatchResultScreenProps = {
   results: SimulatedGameResult[];
   selectedTeamId: string;
   teams: Team[];
+  openTactics: () => void;
 };
 
-export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, results, selectedTeamId, teams }: MatchResultScreenProps) {
+export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, results, selectedTeamId, teams, openTactics }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(true);
@@ -72,8 +74,6 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   const topPerformer = sortedPerformers[0];
   const homeBoxScore = latestResult.homeBoxScore ?? latestResult.topPerformers.filter((player) => player.teamId === homeTeam.id);
   const awayBoxScore = latestResult.awayBoxScore ?? latestResult.topPerformers.filter((player) => player.teamId === awayTeam.id);
-  const factors = getMatchFactors(homeBoxScore, awayBoxScore, homeTeam.id === selectedTeamId ? 'home' : awayTeam.id === selectedTeamId ? 'away' : 'neutral');
-  const expandedFactors = getExpandedFactors(homeBoxScore, awayBoxScore, homeTeam.shortName, awayTeam.shortName);
 
   return (
     <section className="match-result-screen">
@@ -97,6 +97,9 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
           <ResultTeam team={awayTeam} score={latestResult.awayScore} align="right" />
         </div>
       </article>
+
+      <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam}
+        awayTeam={awayTeam} openTactics={openTactics} />
 
       {latestResult.firstHalf && latestResult.secondHalf && (
         <article className="panel" aria-label="Score by period">
@@ -181,35 +184,6 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
           </div>
         </article>
 
-        <article className="panel result-detail-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Match Factors</p>
-              <h3>Why this happened</h3>
-            </div>
-            <span className="chip">Analysis</span>
-          </div>
-          <div className="assistant-notes">
-            {factors.map((factor) => (
-              <ResultNote key={factor.title} title={factor.title} body={factor.body} />
-            ))}
-          </div>
-        </article>
-
-        <article className="panel result-detail-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Advanced Notes</p>
-              <h3>Deeper game split</h3>
-            </div>
-            <span className="chip">Expanded</span>
-          </div>
-          <div className="assistant-notes">
-            {expandedFactors.map((factor) => (
-              <ResultNote key={factor.title} title={factor.title} body={factor.body} />
-            ))}
-          </div>
-        </article>
       </section>
 
       <ConditionReportPanel conditionReport={latestConditionReport} />
@@ -282,45 +256,6 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
       </article>
     </section>
   );
-}
-
-function getLineupPoints(boxScore: PlayerBoxScore[]) {
-  if (boxScore.length === 0 || boxScore.some((player) => typeof player.isStarter !== 'boolean')) return null;
-  return boxScore.reduce((total, player) => {
-    total[player.isStarter ? 'starters' : 'bench'] += player.points;
-    return total;
-  }, { starters: 0, bench: 0 });
-}
-
-function getExpandedFactors(
-  homeBoxScore: PlayerBoxScore[],
-  awayBoxScore: PlayerBoxScore[],
-  homeShortName: string,
-  awayShortName: string,
-) {
-  const homeLineup = getLineupPoints(homeBoxScore);
-  const awayLineup = getLineupPoints(awayBoxScore);
-  const homeAssistTotal = homeBoxScore.reduce((sum, player) => sum + player.assists, 0);
-  const awayAssistTotal = awayBoxScore.reduce((sum, player) => sum + player.assists, 0);
-  const homeReboundTotal = homeBoxScore.reduce((sum, player) => sum + player.rebounds, 0);
-  const awayReboundTotal = awayBoxScore.reduce((sum, player) => sum + player.rebounds, 0);
-
-  return [
-    {
-      title: 'Bench Impact',
-      body: homeLineup && awayLineup
-        ? `${homeShortName} bench ${homeLineup.bench} pts vs ${awayShortName} bench ${awayLineup.bench} pts. Starter scoring: ${homeLineup.starters}-${awayLineup.starters}.`
-        : 'Starting lineups were not stored for this older result.',
-    },
-    {
-      title: 'Ball Movement',
-      body: `Assist totals were ${homeAssistTotal}-${awayAssistTotal}. The side with cleaner passing often controlled shot quality late.`,
-    },
-    {
-      title: 'Glass Battle',
-      body: `Rebounds finished ${homeReboundTotal}-${awayReboundTotal}. Second-chance control likely influenced momentum swings.`,
-    },
-  ];
 }
 
 function SummaryCard({ label, value, helper }: { label: string; value: string; helper: string }) {
@@ -502,33 +437,4 @@ function findTeam(teamId: string, teams: Team[]) {
   }
 
   return team;
-}
-
-function getMatchFactors(homeBoxScore: PlayerBoxScore[], awayBoxScore: PlayerBoxScore[], userSide: 'home' | 'away' | 'neutral') {
-  const homeRebounds = homeBoxScore.reduce((sum, player) => sum + player.rebounds, 0);
-  const awayRebounds = awayBoxScore.reduce((sum, player) => sum + player.rebounds, 0);
-  const homeAssists = homeBoxScore.reduce((sum, player) => sum + player.assists, 0);
-  const awayAssists = awayBoxScore.reduce((sum, player) => sum + player.assists, 0);
-  const homeLineup = getLineupPoints(homeBoxScore);
-  const awayLineup = getLineupPoints(awayBoxScore);
-  const sideLabel = userSide === 'home' ? 'your team' : userSide === 'away' ? 'your team (away)' : 'the selected side';
-
-  return [
-    {
-      title: 'Rebounding Battle',
-      body: `${homeRebounds >= awayRebounds ? 'Home side' : 'Away side'} won rebounds ${homeRebounds}-${awayRebounds}. Extra possessions often decide close games.`,
-    },
-    {
-      title: 'Ball Movement',
-      body: `${homeAssists >= awayAssists ? 'Home side' : 'Away side'} created better assist flow (${homeAssists}-${awayAssists}), indicating cleaner shot generation.`,
-    },
-    {
-      title: 'Bench Impact',
-      body: !homeLineup || !awayLineup
-        ? 'Starting lineups were not stored for this older result.'
-        : homeLineup.bench === awayLineup.bench
-          ? `The benches tied on ${homeLineup.bench} points.`
-          : `${homeLineup.bench > awayLineup.bench ? 'Home bench' : 'Away bench'} outscored the other second unit. Home–away bench points: ${homeLineup.bench}–${awayLineup.bench}. Monitor this for ${sideLabel}.`,
-    },
-  ];
 }

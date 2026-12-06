@@ -6,6 +6,8 @@ import { createServer } from 'vite';
 
 const server = await createServer({ configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
+
+const { analyseMatch } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
 const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
   await server.ssrLoadModule('/src/game/staffDepartment.ts');
 const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfiles, staffRoles } =
@@ -950,4 +952,66 @@ test('crest assets round trip once across club and half-time, including legacy p
   assert.equal(JSON.parse(encoded).crestAssets.length, 2);
   assert.deepEqual(decodeLocalSeasonSave(encoded), migrated);
   assert.equal(decodeLocalSeasonSave(encoded).pendingMatch.match.home.team.logoUrl, crest);
+});
+
+test('post-game scoring sources add up to the actual margin for each perspective, including overtime', () => {
+  let overtimes = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const match = simulateGame(bristol, london, { rng: createSeededRng(seed) });
+    if (match.overtime) overtimes++;
+    const report = analyseMatch(match, bristol.id);
+    const inverse = analyseMatch(match, london.id);
+    assert.equal(report.margin, match.homeScore - match.awayScore);
+    assert.equal(report.details.scoring.reduce((sum, row) => sum + row.margin, 0), report.margin);
+    assert.equal(report.details.scoring.reduce((sum, row) => sum + row.ourPoints, 0), match.homeScore);
+    assert.equal(report.details.scoring.reduce((sum, row) => sum + row.theirPoints, 0), match.awayScore);
+    assert.deepEqual(inverse.details.scoring.map((row) => row.margin || 0), report.details.scoring.map((row) => -row.margin || 0));
+    assert.equal(Math.sign(report.details.leading.margin), Math.sign(report.margin));
+    assert.equal(report.period.includes('decided in overtime'), Boolean(match.overtime));
+    assert.equal(analyseMatch(match, 'someone-else').next, null);
+  }
+  assert.ok(overtimes > 0);
+});
+
+function reportFixture(homeOverride = {}, awayOverride = {}) {
+  const makeLine = (team, override) => {
+    const line = newShotLine();
+    Object.assign(line, { used: 80, turnovers: 9, oreb: 5 }, override);
+    line.zones = { rim: [12, 22], paint: [4, 8], mid: [8, 16], corner: [3, 9], above: [5, 15], ...override.zones };
+    line.ft = override.ft ?? [8, 10];
+    const points = 2 * (line.zones.rim[0] + line.zones.paint[0] + line.zones.mid[0])
+      + 3 * (line.zones.corner[0] + line.zones.above[0]) + line.ft[0];
+    return { playerId: team.roster[0].id, playerName: team.roster[0].name, teamId: team.id,
+      teamName: team.name, minutes: 40, points, rebounds: 22 + line.oreb, assists: 0, shooting: line };
+  };
+  const home = makeLine(bristol, homeOverride);
+  const away = makeLine(london, awayOverride);
+  return { homeTeamId: bristol.id, awayTeamId: london.id, homeScore: home.points, awayScore: away.points,
+    winnerTeamId: home.points >= away.points ? bristol.id : london.id, matchupLabel: 'Fixture',
+    summary: '', topPerformers: [home, away], homeBoxScore: [home], awayBoxScore: [away] };
+}
+
+test('report suggests an actual supported action only when the recorded evidence clears its threshold', () => {
+  const turnover = analyseMatch(reportFixture({ turnovers: 18 }), bristol.id).next;
+  assert.equal(turnover.title, 'Try a steadier Lead Creator');
+  assert.match(turnover.reason, /18 times in 80 handling chances/);
+  const boards = analyseMatch(reportFixture({}, { oreb: 13 }), bristol.id).next;
+  assert.match(boards.title, /defensive rebounder/);
+  assert.match(boards.reason, /13\/35/);
+  const arc = analyseMatch(reportFixture({ zones: { corner: [1, 10], above: [1, 10] } }), bristol.id).next;
+  assert.match(arc.title, /perimeter defender/);
+  const paint = analyseMatch(reportFixture({ zones: { rim: [5, 22] } }, { zones: { rim: [17, 22] } }), bristol.id).next;
+  assert.match(paint.title, /rim protector/);
+  const lowSample = analyseMatch(reportFixture({ zones: { corner: [0, 1], above: [0, 1] } }), bristol.id);
+  assert.equal(lowSample.next.link, false);
+  assert.equal(analyseMatch(reportFixture(), bristol.id).details.leading, null);
+});
+
+test('older, partial and non-reconciling box scores get no invented shot breakdown', () => {
+  const match = reportFixture({ ft: [4, 6] });
+  const legacy = { ...match, homeBoxScore: match.homeBoxScore.map(({ shooting, ...row }) => row) };
+  assert.equal(analyseMatch(legacy, bristol.id).details, null);
+  assert.equal(analyseMatch({ ...match, awayBoxScore: undefined }, bristol.id).next, null);
+  assert.equal(analyseMatch({ ...match, awayScore: match.awayScore + 3 }, bristol.id).details, null);
+  assert.equal(analyseMatch({ ...match, firstHalf: { homeScore: 1, awayScore: 1 }, secondHalf: { homeScore: 10, awayScore: 10 } }, bristol.id).period, null);
 });
