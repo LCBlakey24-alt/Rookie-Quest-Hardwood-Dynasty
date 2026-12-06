@@ -31,7 +31,7 @@ const { createDefaultRotation, resolveGameRotation } = await server.ssrLoadModul
 const { calculateWinProbability } = await server.ssrLoadModule('/src/game/winProbability.ts');
 const { simulateGame, startMatch, finishMatch } = await server.ssrLoadModule('/src/game/simulateGame.ts');
 const { createSeededRng } = await server.ssrLoadModule('/src/game/rng.ts');
-const { decodeLocalSeasonSave, encodeLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason } = await server.ssrLoadModule("/src/game/localSave.ts");
+const { decodeLocalSeasonSave, encodeLocalSeasonSave, importLocalSeasonSave, loadLocalSeasonSave, saveLocalSeason, readCareerSlot, replaceLocalCareer } = await server.ssrLoadModule("/src/game/localSave.ts");
 const get = (id) => teams.find((team) => team.id === id);
 const bristol = get('bristol-breakers');
 const london = get('london-lionsgate');
@@ -1940,4 +1940,57 @@ test('temperament is not a skill shortcut and is captured with a review snapshot
   const saved = decodeLocalSeasonSave(JSON.stringify({ version: 12, results: [game], tactics: {}, selectedTeamId: bristol.id }));
   assert.deepEqual(savedMatchReviewers(saved.results[0]), savedMatchReviewers(game));
   assert.equal(savedMatchReviewers(saved.results[0])[0].staff.temperament, 'Blunt');
+});
+
+test('title slot previews and canceled switches do not write; confirmed replacements keep prior primary', () => {
+  const key = 'hoop-dynasty-manager-save-v1';
+  const backup = key + '-backup';
+  const old = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: bristol.id, savedAt: '2026-12-01T12:00:00.000Z' });
+  const older = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: london.id, savedAt: '2026-11-30T12:00:00.000Z' });
+  const data = new Map([[key, old], [backup, older]]);
+  const previous = globalThis.window;
+  globalThis.window = { localStorage: { getItem: (id) => data.get(id) ?? null, setItem: (id, value) => data.set(id, value),
+    removeItem: (id) => data.delete(id) } };
+  try {
+    const candidate = readCareerSlot('backup');
+    assert.equal(candidate.state, 'ready');
+    assert.equal(candidate.save.selectedTeamId, london.id);
+    assert.equal(readCareerSlot('current').save.savedAt, '2026-12-01T12:00:00.000Z');
+    assert.deepEqual([...data], [[key, old], [backup, older]]);
+    assert.equal(replaceLocalCareer(candidate.save).ok, true);
+    assert.equal(readCareerSlot('current').save.selectedTeamId, london.id);
+    assert.equal(data.get(backup), old);
+    data.set(key, 'not json');
+    assert.equal(readCareerSlot('current').state, 'invalid');
+    assert.equal(replaceLocalCareer(candidate.save).ok, true);
+    assert.equal(data.get(backup), old);
+  } finally {
+    if (previous) globalThis.window = previous;
+    else delete globalThis.window;
+  }
+});
+
+test('explicit replacements abort when protection fails and roll back backup if primary write fails', () => {
+  const key = 'hoop-dynasty-manager-save-v1';
+  const backup = key + '-backup';
+  const old = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: bristol.id });
+  const older = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: london.id });
+  const data = new Map([[key, old], [backup, older]]);
+  const previous = globalThis.window;
+  let blocked = backup;
+  globalThis.window = { localStorage: { getItem: (id) => data.get(id) ?? null, setItem: (id, value) => {
+    if (id === blocked) throw new DOMException('Disk full', 'QuotaExceededError');
+    data.set(id, value);
+  }, removeItem: (id) => data.delete(id) } };
+  try {
+    const candidate = decodeLocalSeasonSave(older);
+    assert.equal(replaceLocalCareer(candidate).ok, false);
+    assert.deepEqual([...data], [[key, old], [backup, older]]);
+    blocked = key;
+    assert.equal(replaceLocalCareer(candidate).ok, false);
+    assert.deepEqual([...data], [[key, old], [backup, older]]);
+  } finally {
+    if (previous) globalThis.window = previous;
+    else delete globalThis.window;
+  }
 });

@@ -8,7 +8,7 @@ import { createEmptyCareerHistory, type CareerHistory, type CareerPhase } from '
 
 const SAVE_KEY = 'hoop-dynasty-manager-save-v1';
 const SAVE_BACKUP_KEY = 'hoop-dynasty-manager-save-v1-backup';
-const SAVE_VERSION = 12;
+export const SAVE_VERSION = 12;
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 const DEFAULT_TRAINING_FOCUS: TrainingFocus = 'Balanced';
 const DEFAULT_CAREER_PHASE: CareerPhase = 'Regular Season';
@@ -183,6 +183,53 @@ export function decodeLocalSeasonSave(raw: string) {
     return migrateSave(parsed);
   } catch {
     return null;
+  }
+}
+
+/** Read a menu slot without writing, re-dating or rotating either save. */
+export function readCareerSlot(slot: 'current' | 'backup') {
+  try {
+    const raw = window.localStorage.getItem(slot === 'current' ? SAVE_KEY : SAVE_BACKUP_KEY);
+    if (!raw) return { state: 'empty' as const };
+    const save = decodeLocalSeasonSave(raw);
+    return save ? { state: 'ready' as const, save } : { state: 'invalid' as const };
+  } catch {
+    return { state: 'unavailable' as const };
+  }
+}
+
+/** Explicit swaps first protect a valid current career. Do not update the in-memory
+ * club unless the new primary is stored. A corrupt primary never replaces a good backup. */
+export function replaceLocalCareer(save: LocalSeasonSave) {
+  const encoded = encodeLocalSeasonSave(save);
+  try {
+    const current = window.localStorage.getItem(SAVE_KEY);
+    const backup = window.localStorage.getItem(SAVE_BACKUP_KEY);
+    if (current === encoded) return { ok: true as const, encoded };
+    const protect = Boolean(current && decodeLocalSeasonSave(current));
+    if (protect && current !== backup) {
+      try {
+        window.localStorage.setItem(SAVE_BACKUP_KEY, current!);
+      } catch {
+        return { ok: false as const, message: 'Could not protect the current save. Nothing was replaced. Check browser storage before trying again.' };
+      }
+    }
+    try {
+      window.localStorage.setItem(SAVE_KEY, encoded);
+    } catch {
+      if (protect && current !== backup) {
+        try {
+          if (backup === null) window.localStorage.removeItem(SAVE_BACKUP_KEY);
+          else window.localStorage.setItem(SAVE_BACKUP_KEY, backup);
+        } catch {
+          return { ok: false as const, message: 'The current career was preserved, but the previous backup could not be restored.' };
+        }
+      }
+      return { ok: false as const, message: 'Could not write the new save. The current career was not replaced.' };
+    }
+    return { ok: true as const, encoded };
+  } catch {
+    return { ok: false as const, message: 'Browser storage is unavailable. No career was replaced.' };
   }
 }
 

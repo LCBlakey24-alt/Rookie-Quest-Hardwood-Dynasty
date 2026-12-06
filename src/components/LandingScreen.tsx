@@ -1,157 +1,177 @@
-import { readLocalPreference, writeLocalPreference } from '../game/localSave';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 
-type LandingScreenProps = {
-  hasSave: boolean;
-  selectedTeamName: string;
+export type TitlePage = 'title' | 'load' | 'settings' | 'new';
+const displays = ['Normal', 'Compact', 'Ultra', 'TV'] as const;
+type Display = typeof displays[number];
+type Motion = 'Standard' | 'Reduced';
+type Focus = 'My Team' | 'League';
+
+type LandingProps = {
+  initialPage: TitlePage;
+  current: { club: string; season: number; phase: string; savedAt: string | null; warning?: string } | null;
+  teamName: (save: LocalSeasonSave) => string;
   onContinue: () => void;
-  onNewFranchise: () => void;
+  onNewCareer: () => void;
+  onLoad: (save: LocalSeasonSave, source: 'current' | 'backup' | 'file') => string | undefined;
+  onExport: () => void;
+  display: Display; onDisplay: (selection: Display) => void;
+  motion: Motion; onMotion: (selection: Motion) => void;
+  focus: Focus; onFocus: (selection: Focus) => void;
 };
 
-const comingSoonModes = [
-  {
-    title: 'Player Career',
-    description: 'Create one player, earn minutes, chase awards and build a legacy across multiple teams.',
-  },
-  {
-    title: 'Custom League',
-    description: 'Build your own teams, formats, countries and fictional basketball universe.',
-  },
-  {
-    title: 'Settings',
-    description: 'Game speed, display preferences, save options and accessibility controls.',
-  },
-];
+function dateLabel(date: string | null) {
+  if (!date) return 'Not saved yet';
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? 'Save time unavailable' : `Saved ${parsed.toLocaleString()}`;
+}
 
-const globalLeaguesRoadmap = [
-  { name: 'BSBL (United Kingdom)', status: 'Playable now' },
-  { name: 'NABL (North America)', status: 'In production' },
-  { name: 'Euro Continental League', status: 'In production' },
-  { name: 'Liga del Sol (South America)', status: 'Planned' },
-  { name: 'Pacific Hoops Federation', status: 'Planned' },
-];
+function slotLabel(save: LocalSeasonSave) {
+  return `Season ${save.currentSeason} · ${save.pendingMatch ? 'Paused match' : save.careerPhase}`;
+}
 
-const franchiseHighlights = [
-  'Live sim controls with key-event targeting',
-  'Manager inbox with pin, snooze and overdue triage',
-  'Roster growth tracking with position edits',
-];
+export function LandingScreen(props: LandingProps) {
+  const [page, setPage] = useState<TitlePage>(props.initialPage);
+  const [slots] = useState(() => ({ current: readCareerSlot('current'), backup: readCareerSlot('backup') }));
+  const [preview, setPreview] = useState<{ save: LocalSeasonSave; source: 'current' | 'backup' | 'file' } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const request = useRef(0);
+  const focus = useRef<HTMLElement>(null);
+  const path = preview ? 'preview' : page;
+  const occupied = !!props.current || slots.current.state === 'ready' || slots.current.state === 'invalid';
+  useEffect(() => {
+    focus.current?.focus({ preventScroll: true });
+  }, [path]);
 
-export function LandingScreen({ hasSave, selectedTeamName, onContinue, onNewFranchise }: LandingScreenProps) {
-  const [showIntro, setShowIntro] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    return readLocalPreference('hoop-dynasty-hide-intro') !== '1';
-  });
-
-  function handleStartGame() {
-    setShowIntro(false);
+  function navigate(to: TitlePage) {
+    request.current++;
+    setReading(false);
+    setNotice(null);
+    setPreview(null);
+    setPage(to);
   }
 
-  function handleToggleShowIntro(enabled: boolean) {
-    if (typeof window !== 'undefined') {
-      writeLocalPreference('hoop-dynasty-hide-intro', enabled ? '0' : '1');
+  async function previewFile(file: File) {
+    const generation = ++request.current;
+    setNotice(null);
+    setReading(true);
+    try {
+      const save = file.size <= 32 * 1024 * 1024 ? decodeLocalSeasonSave(await file.text()) : null;
+      if (request.current !== generation) return;
+      if (!save) {
+        setNotice('This file could not be read as a Hardwood Dynasty save. Nothing was replaced.');
+        return;
+      }
+      setPreview({ save, source: 'file' });
+    } catch {
+      if (request.current === generation) setNotice('Could not read the file. Nothing was replaced.');
+    } finally {
+      if (request.current === generation) setReading(false);
     }
   }
 
-  if (showIntro) {
-    return (
-      <section className="landing-screen intro-screen">
-        <article className="panel intro-cinematic">
-          <p className="eyebrow intro-kicker">Rookie Quest Games presents</p>
-          <div className="intro-logo-mark" aria-hidden>RQ</div>
-          <h1>Hardwood Dynasty</h1>
-          <p className="landing-copy">A management journey from prospect projects to championship banners.</p>
-          <div className="landing-actions">
-            <button className="primary-action" onClick={handleStartGame}>Start Game</button>
-            <button className="secondary-action" onClick={hasSave ? onContinue : onNewFranchise}>
-              {hasSave ? `Quick Continue ${selectedTeamName}` : 'Skip To Franchise Setup'}
-            </button>
-          </div>
-          <label className="intro-pref">
-            <input type="checkbox" defaultChecked onChange={(event) => handleToggleShowIntro(event.target.checked)} />
-            Show this intro on startup
-          </label>
-        </article>
-      </section>
-    );
-  }
-
   return (
-    <section className="landing-screen">
-      <article className="landing-splash panel">
-        <div className="landing-logo-mark">HD</div>
-        <p className="eyebrow">Rookie Quest Games</p>
-        <h1>Hardwood Dynasty</h1>
-        <p className="landing-copy">A basketball management world built for long-term legacy saves.</p>
-        <button className="primary-action" onClick={hasSave ? onContinue : onNewFranchise}>
-          {hasSave ? 'Start / Continue' : 'Start Game'}
-        </button>
-      </article>
-
-      <article className="landing-hero panel">
-        <p className="eyebrow">Rookie Quest Games</p>
-        <h2>Build a basketball dynasty from the bench, the boardroom and the box score.</h2>
-        <p className="landing-copy">
-          Take charge of a fictional British basketball club, manage tactics, develop players, survive the season and chase the BSBL title.
-        </p>
-        <div className="landing-highlights">
-          {franchiseHighlights.map((highlight) => (
-            <span className="chip" key={highlight}>{highlight}</span>
-          ))}
-        </div>
-        <div className="landing-actions">
-          <button className="primary-action" disabled={!hasSave} onClick={onContinue}>
-            {hasSave ? `Continue ${selectedTeamName}` : 'No Save Found'}
-          </button>
-          <button className="secondary-action" onClick={onNewFranchise}>New Franchise</button>
-        </div>
-      </article>
-
-      <section className="mode-card-grid">
-        <article className="panel mode-card playable">
-          <div>
-            <p className="eyebrow">Playable Now</p>
-            <h3>Franchise Mode</h3>
-            <p>Choose a BSBL club, play a full season, manage tactics, simulate playoffs and crown a champion.</p>
-          </div>
-          <button className="primary-action" onClick={hasSave ? onContinue : onNewFranchise}>
-            {hasSave ? 'Continue Franchise' : 'Start Franchise'}
-          </button>
-        </article>
-
-        {comingSoonModes.map((mode) => (
-          <article className="panel mode-card locked" key={mode.title}>
-            <span className="coming-soon-banner">Coming Soon</span>
-            <div>
-              <p className="eyebrow">Future Mode</p>
-              <h3>{mode.title}</h3>
-              <p>{mode.description}</p>
+    <main className="landing-screen gm-title-screen">
+      <div className="gm-title-frame">
+        <header className="gm-title-brand">
+          <p className="eyebrow">Rookie Quest Games</p>
+          <h1>Hardwood Dynasty</h1>
+          <p>Take charge. Build a contender.</p>
+        </header>
+        {page === 'title' && (
+          <section className="gm-title-menu" aria-label="Main menu">
+            {props.current && <>
+              <button ref={(node) => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>Continue</button>
+              <div className="gm-menu-career">
+                <strong>{props.current.club}</strong>
+                <p>Season {props.current.season} · {props.current.phase} · {dateLabel(props.current.savedAt)}</p>
+                {props.current.warning && <p role="status">{props.current.warning}</p>}
+              </div>
+            </>}
+            <button ref={!props.current ? (node) => { focus.current = node; } : undefined}
+              className={`gm-menu-button${props.current ? '' : ' gm-menu-primary'}`}
+              onClick={() => occupied ? navigate('new') : props.onNewCareer()}>New GM Career</button>
+            <button className="gm-menu-button" onClick={() => navigate('load')}>Load Game</button>
+            <button className="gm-menu-button" onClick={() => navigate('settings')}>Settings</button>
+          </section>
+        )}
+        {page === 'new' && (
+          <section className="gm-menu-pane" aria-labelledby="new-career-choice">
+            <h2 ref={(node) => { focus.current = node; }} tabIndex={-1} id="new-career-choice">Start a new GM career?</h2>
+            <p>Hardwood Dynasty has one active local career. The old career stays untouched while you browse clubs. Choosing a new club replaces the active save.</p>
+            <p>Export the current career first if you want a copy you can return to later. The rolling backup is not a permanent slot.</p>
+            <div className="gm-menu-actions">
+              {props.current && <button className="gm-menu-button" onClick={() => { props.onExport(); setNotice('Export requested. Check your downloads before replacing a career.'); }}>Export current career</button>}
+              <button className="gm-menu-button" onClick={props.onNewCareer}>Choose a club</button>
+              <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
             </div>
-            <button className="secondary-action" disabled>Locked</button>
-          </article>
-        ))}
-      </section>
-
-      <article className="panel league-roadmap-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Global Universe Roadmap</p>
-            <h3>Leagues inspired by real-world regions</h3>
-          </div>
-          <span className="chip">World expansion</span>
-        </div>
-        <p className="landing-copy">
-          Current and future fictional leagues are designed to mirror real basketball ecosystems while keeping full creative freedom for clubs, identities and stories.
-        </p>
-        <div className="league-roadmap-grid">
-          {globalLeaguesRoadmap.map((league) => (
-            <div className="league-roadmap-item" key={league.name}>
-              <strong>{league.name}</strong>
-              <span>{league.status}</span>
-            </div>
-          ))}
-        </div>
-      </article>
-    </section>
+          </section>
+        )}
+        {page === 'load' && (
+          <section className="gm-menu-pane" aria-labelledby="load-career-heading">
+            <h2 ref={!preview ? (node) => { focus.current = node; } : undefined} id="load-career-heading" tabIndex={-1}>Load Game</h2>
+            {!preview ? <>
+              {(['current', 'backup'] as const).map((slot) => {
+                const entry = slots[slot];
+                return <section key={slot} className="gm-menu-slot">
+                  <h3>{slot === 'current' ? 'Current save' : 'Rolling backup'}</h3>
+                  {entry.state === 'ready' ? <>
+                    <strong>{props.teamName(entry.save)}</strong>
+                    <p>{slotLabel(entry.save)} · {dateLabel(entry.save.savedAt)}</p>
+                    <button className="gm-menu-button" onClick={() => { setNotice(null); setPreview({ save: entry.save, source: slot }); }}>
+                      {slot === 'current' ? 'Open current save' : 'Preview backup'}
+                    </button>
+                  </> : <p>{entry.state === 'invalid' ? 'This save could not be read.' : entry.state === 'unavailable' ? 'Browser storage is unavailable.' : 'No save found.'}</p>}
+                </section>;
+              })}
+              <label className="gm-menu-import">Import a save file
+                <input type="file" accept=".json,application/json" disabled={reading} onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void previewFile(file);
+                }} />
+              </label>
+              {reading && <p role="status">Reading save file…</p>}
+              <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
+            </> : <section className="gm-menu-slot">
+              <h3 ref={(node) => { focus.current = node; }} tabIndex={-1}>
+                {preview.source === 'backup' ? 'Restore backup?' : preview.source === 'file' ? 'Import this career?' : 'Open saved career?'}
+              </h3>
+              <strong>{props.teamName(preview.save)}</strong>
+              <p>{slotLabel(preview.save)} · {dateLabel(preview.save.savedAt)}</p>
+              <p>{preview.source === 'current'
+                ? 'This opens the stored career. Export first to keep any progress that has not saved.'
+                : 'This replaces the active save. The previously readable save becomes the rolling backup. Export it first to keep a permanent copy.'}</p>
+              <div className="gm-menu-actions">
+                {props.current && <button className="gm-menu-button" onClick={() => { props.onExport(); setNotice('Export requested. Check your downloads.'); }}>Export current career</button>}
+                <button className="gm-menu-button gm-menu-primary" onClick={() => setNotice(props.onLoad(preview.save, preview.source) ?? null)}>
+                  {preview.source === 'backup' ? 'Restore and continue' : preview.source === 'file' ? 'Import and continue' : 'Load and continue'}
+                </button>
+                <button className="gm-menu-button" onClick={() => navigate('load')}>Cancel</button>
+              </div>
+            </section>}
+          </section>
+        )}
+        {page === 'settings' && (
+          <section className="gm-menu-pane" aria-labelledby="menu-settings-heading">
+            <h2 ref={(node) => { focus.current = node; }} tabIndex={-1} id="menu-settings-heading">Settings</h2>
+            <label>Display layout <select value={props.display} onChange={(event) => props.onDisplay(event.target.value as Display)}>
+              {displays.map((display) => <option key={display}>{display}</option>)}
+            </select></label>
+            <p>TV uses larger text and controls. Normal, Compact and Ultra change the density of the game screens.</p>
+            <label>Motion <select value={props.motion} onChange={(event) => props.onMotion(event.target.value as Motion)}>
+              <option>Standard</option><option>Reduced</option>
+            </select></label>
+            <label>Default focus <select value={props.focus} onChange={(event) => props.onFocus(event.target.value as Focus)}>
+              <option>My Team</option><option>League</option>
+            </select></label>
+            <p>Preferences are saved on this browser. Changing them does not start or replace a career.</p>
+            <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
+          </section>
+        )}
+        {notice && <p className="gm-menu-notice" role="status">{notice}</p>}
+      </div>
+    </main>
   );
 }
