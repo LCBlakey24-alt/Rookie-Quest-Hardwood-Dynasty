@@ -1,15 +1,22 @@
+import { CampReports } from './CampReports';
+import type { StaffDepartment } from '../game/staffDepartment';
+import type { CareerHistory } from '../types/careerSave';
 import type { PlayerDevelopmentChange, Team } from '../types/basketball';
 
 type DevelopmentScreenProps = {
   latestDevelopmentReport: PlayerDevelopmentChange[];
   team: Team;
+  history: CareerHistory;
+  season: number;
+  department?: StaffDepartment;
 };
 
-export function DevelopmentScreen({ latestDevelopmentReport, team }: DevelopmentScreenProps) {
+export function DevelopmentScreen({ latestDevelopmentReport, team, history, season, department }: DevelopmentScreenProps) {
   const latest = new Map(latestDevelopmentReport.map((row) => [row.playerId, row]));
   return (
     <section className="roster-screen">
       <header className="screen-heading"><h3>Player development</h3></header>
+      <CampReports history={history} season={season} department={department} />
       <article className="panel result-detail-panel">
         <h4>First-team roster</h4>
         <div className="player-shot-table-wrap">

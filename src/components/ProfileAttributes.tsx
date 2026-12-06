@@ -62,7 +62,13 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
             <strong>{dribblingHandLabel(core.hand)}</strong>
             {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand use before pressure.
           </p>
-          {player.lastHandCamp && <p className="gm-profile-note">
+          {player.lastDevelopmentCamp && <section className="gm-profile-note" aria-label="Most recent camp">
+            <strong>After Season {player.lastDevelopmentCamp.season} · {player.lastDevelopmentCamp.provider}</strong>
+            {player.lastDevelopmentCamp.status === 'no-show' ? <p>Did not attend. No skill gain.</p> :
+              <ul>{player.lastDevelopmentCamp.changes.map(({ skill, label, before, after }) =>
+                <li key={skill}>{label}: {before === after ? `${before} · no gain` : `${before} → ${after}`}</li>)}</ul>}
+          </section>}
+          {!player.lastDevelopmentCamp && player.lastHandCamp && <p className="gm-profile-note">
             <strong>After Season {player.lastHandCamp.season} · Weak-hand camp:</strong>{' '}
             {player.lastHandCamp.hand === 'left' ? 'Left' : 'Right'}-hand dribbling {player.lastHandCamp.before} → {player.lastHandCamp.after}.
           </p>}

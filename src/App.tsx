@@ -1039,7 +1039,7 @@ export function App() {
             teamNames: new Map(effectiveTeams.map((team) => [team.id, team.name])), rotation, playerRoles: tactics.playerRoles,
             openTactics: () => setActiveView('Tactics') }}
         />}
-        {activeView === 'Development' && <DevelopmentScreen latestDevelopmentReport={latestDevelopmentReport} team={selectedTeam} />}
+        {activeView === 'Development' && <DevelopmentScreen latestDevelopmentReport={latestDevelopmentReport} team={selectedTeam} history={careerHistory} season={currentSeason} department={routine.department} />}
         {activeView === 'Contracts' && <ContractsScreen
           team={selectedTeam} season={currentSeason} leagueResults={results} playoffResults={playoffResults}
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
@@ -1140,11 +1140,9 @@ export function App() {
         {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} onTrainingFocusChange={setTrainingFocus} />}
         {activeView === 'Summary' && (
           <>
-            {offseasonRoster && <OffseasonDevelopment team={selectedTeam}
-              playerId={careerHistory.offseasonCamp?.season === currentSeason ? careerHistory.offseasonCamp.playerId : undefined}
-              choose={(playerId) => setCareerHistory((history) => ({
-                ...history, offseasonCamp: playerId ? { season: currentSeason, playerId } : undefined,
-              }))} />}
+            {offseasonRoster && <OffseasonDevelopment team={selectedTeam} season={currentSeason}
+              history={careerHistory} department={routine.department}
+              choose={(plan) => setCareerHistory((history) => ({ ...history, offseasonCamp: plan }))} />}
             {offseasonRoster && <article className="panel" aria-label="Offseason">
               <p className="eyebrow">Season {currentSeason} complete</p>
               <h3>Offseason</h3>

@@ -1,6 +1,7 @@
 import type { ClubBrand } from '../game/clubTheme';
 import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
+import type { CampResult } from '../game/developmentCamps';
 
 export type Nation = 'England' | 'Wales' | 'Scotland';
 
@@ -52,6 +53,8 @@ export type Player = {
   injury?: PlayerInjury | null;
   developmentProgress?: number;
   weakHandTraining?: number;
+  campSkillGains?: Partial<PlayerSkills>;
+  lastDevelopmentCamp?: Pick<CampResult, 'season' | 'provider' | 'status' | 'changes'>;
   lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };
   contract?: PlayerContract;
   nextSeasonContract?: PlayerContract;

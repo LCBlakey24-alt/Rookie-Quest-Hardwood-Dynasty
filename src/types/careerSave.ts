@@ -1,3 +1,4 @@
+import type { CampPlan, CampResult } from '../game/developmentCamps';
 import type { FirstWeekChoice } from '../game/firstWeek';
 import type { SeasonPlayerRow } from '../game/seasonPlayerStats';
 import type { TrainingFocus } from '../components/TrainingScreen';
@@ -70,7 +71,9 @@ export type MarketDecision = {
 export type CareerHistory = {
   firstWeek?: FirstWeekChoice;
   rivalSignings?: RivalSigning[];
-  offseasonCamp?: { season: number; playerId: string };
+  offseasonCamp?: CampPlan;
+  developmentFund?: { season: number; balance: number };
+  campResults?: CampResult[];
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
   prospectIntakeSeason?: number;

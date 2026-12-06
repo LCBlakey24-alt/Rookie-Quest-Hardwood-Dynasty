@@ -1,6 +1,6 @@
 import type { Standing, Team } from '../types/basketball';
 import { rollRivalClubsForward } from './rivalRollover';
-import { completeOffseasonCamp } from './individualDevelopment';
+import { completeDevelopmentCamp, budgetForCamp } from './developmentCamps';
 import { projectOffseasonRoster } from './contractOffseason';
 import { advanceStaffPipeline } from './staffDepartment';
 import { normaliseRoutine } from './managerRoutine';
@@ -35,8 +35,14 @@ export function startNextSeason(input: SeasonFinish) {
   const projection = projectOffseasonRoster(team);
   if (projection.shortage > 0) return null;
   const { offseasonCamp, ...settledHistory } = history;
-  const returning = completeOffseasonCamp(team, projection.team, offseasonCamp?.season === season ? offseasonCamp.playerId : undefined, season);
-  const market = prepareProspectMarket(settledHistory, team, season + 1, input.talentSeed ?? 0);
+  const plan = offseasonCamp?.season === season ? offseasonCamp : undefined;
+  const consolidated = { ...settledHistory, developmentFund: { season, balance: budgetForCamp(settledHistory, season) } };
+  const camp = plan ? completeDevelopmentCamp({ team, returning: projection.team,
+    plan: plan.provider ? plan : { ...plan, provider: 'club', focus: ['weakHand'] },
+    history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
+    : { team: projection.team, history: consolidated };
+  const returning = camp.team;
+  const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
   const staff = advanceStaffPipeline(routine.department, projection.retiring, season + 1, market.talentSeed ?? 0);
   const retiringThisYear = projection.retiring.map((player) => ({
     playerId: player.id, name: player.name, age: player.age, season,
