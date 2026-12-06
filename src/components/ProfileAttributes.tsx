@@ -1,3 +1,4 @@
+import { canDunk, rimFinishingRatings, rimFinishLabels } from '../game/rimFinishing';
 import { heightFeetInches, physicalProfile } from '../game/physicalProfile';
 import { useState } from 'react';
 import { CourtDiagram, courtPositions } from './CourtDiagram';
@@ -6,8 +7,8 @@ import { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, rat
 import type { OffensiveRole, PlayerSkills } from '../game/playerSkills';
 import type { Player } from '../types/basketball';
 
-type AttributeView = 'Core ratings' | 'Measurements' | 'Court Map';
-const views: readonly AttributeView[] = ['Core ratings', 'Measurements', 'Court Map'];
+type AttributeView = 'Core ratings' | 'Finishing' | 'Measurements' | 'Court Map';
+const views: readonly AttributeView[] = ['Core ratings', 'Finishing', 'Measurements', 'Court Map'];
 
 export function ProfileAttributes({ player, ratings, currentRole }: { player: Player; ratings: PlayerSkills; currentRole: OffensiveRole }) {
   const [view, setView] = useState<AttributeView>('Core ratings');
@@ -62,6 +63,8 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
             {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand use before pressure.
           </p>
         </>
+      ) : view === 'Finishing' ? (
+        <Finishing player={player} traits={core} finishing={ratings.finish} />
       ) : view === 'Measurements' ? (
         <Measurements measurements={physicalProfile(player, core)} />
       ) : (
@@ -69,6 +72,33 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
       )}
     </>
   );
+}
+
+function Finishing({ player, finishing, traits }: {
+  player: Player; finishing: number; traits: ReturnType<typeof coreProfileRatings>;
+}) {
+  const body = physicalProfile(player, traits);
+  const ratings = rimFinishingRatings(player, finishing, traits, body);
+  const dunks = ['standingDunk', 'drivingDunk', 'contactDunk'] as const;
+  const layups = ['standingLayup', 'drivingLayup', 'contactLayup'] as const;
+  return <>
+    <div className="gm-attribute-intro"><p>At-rim skill ratings out of 100, not shot percentages.</p></div>
+    <div className="gm-core-ratings" aria-label="At-rim finishing ratings">
+      <section className="gm-profile-card gm-core-group">
+        <h3>Dunks</h3><dl className="gm-core-list">{dunks.map((finish) => (
+          <div className="gm-core-row" key={finish}>
+            <dt>{rimFinishLabels[finish]}{!canDunk(body, finish) && <small className="muted"> · Below reach</small>}</dt>
+            <dd>{ratings[finish]}</dd>
+          </div>
+        ))}</dl>
+      </section>
+      <section className="gm-profile-card gm-core-group">
+        <h3>Layups</h3><dl className="gm-core-list">{layups.map((finish) => (
+          <div className="gm-core-row" key={finish}><dt>{rimFinishLabels[finish]}</dt><dd>{ratings[finish]}</dd></div>
+        ))}</dl>
+      </section>
+    </div>
+  </>;
 }
 
 function Measurements({ measurements: m }: { measurements: ReturnType<typeof physicalProfile> }) {

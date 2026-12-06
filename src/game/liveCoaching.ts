@@ -156,7 +156,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     possessionsPerSide, trackOnCourtPair: match.collectLivePair, observe: (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
-  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true);
+  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
   periods[index] = addBox(match, periods[index], part);
   if (!liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,

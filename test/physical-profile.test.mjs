@@ -48,7 +48,7 @@ test('different measurements give bounded advantages only in their relevant outc
 
 test('new fixtures apply body measurements in quick and live simulations, preserving old fixtures and saved rules', () => {
   const [home, away] = teams;
-  const game = startMatch(home, away, { tipOffOnly: true, collectSpots: true });
+  const game = startMatch(home, away, { tipOffOnly: true, collectSpots: true, rimFinishes: false });
   const copy = JSON.parse(JSON.stringify(game));
   assert.equal(copy.physicalMatchups, true);
   const old = { ...copy, physicalMatchups: undefined };
