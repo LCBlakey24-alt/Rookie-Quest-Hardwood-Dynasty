@@ -1,3 +1,4 @@
+import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
 import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
 import { playPossessionPeriod } from './possessionEngine';
@@ -31,6 +32,7 @@ export type LiveCoaching = {
   starters: Record<End, string[]>;
   feed: string[];
   lastMinute?: LiveMinute;
+  adjustment?: PlanAdjustment;
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
 };
 
@@ -70,7 +72,7 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
 }
 
 export function startLiveCoaching(match: MatchAtBreak, sides: End): LiveCoaching {
-  return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [] };
+  return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment };
 }
 
 export function setLiveFive(match: MatchAtBreak, live: LiveCoaching, five: string[] | null): LiveCoaching {
@@ -95,6 +97,13 @@ function addBox(match: MatchAtBreak, current: LiveQuarter, part: MatchPeriod) {
   };
 }
 
+export function previewLiveAdjustment(match: MatchAtBreak, live: LiveCoaching) {
+  if (!live.adjustment) return noAdjustment;
+  const side = match[live.sides];
+  return nextPlanAdjustment(side.tactics, live.appliedPlan?.tactics ?? side.tactics, live.tactics,
+    live.adjustment, side.preparation?.playCoach?.preferredPlay);
+}
+
 export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: () => number): LiveCoaching {
   const time = liveTime(state);
   if (time.finished) return state;
@@ -104,9 +113,17 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const homeFive = selectLiveFive(match, state, 'home');
   const awayFive = selectLiveFive(match, state, 'away');
   const starters = time.total ? state.starters : { home: homeFive, away: awayFive };
+  const adjustment = previewLiveAdjustment(match, state);
   const useSide = (end: End, five: string[]): Side => ({
     ...match[end],
     tactics: end === state.sides ? state.tactics : match[end].tactics,
+    ...(end === state.sides && (adjustment.attack || adjustment.defence) ? {
+      preparation: {
+        ...match[end].preparation,
+        attack: (match[end].preparation?.attack ?? 0) - adjustment.attack * adjustmentPrepPenalty,
+        defence: (match[end].preparation?.defence ?? 0) - adjustment.defence * adjustmentPrepPenalty,
+      },
+    } : {}),
     rotation: match[end].rotation.map((p) => ({
       ...p, minutes: Number(five.includes(p.playerId)), isStarter: starters[end].includes(p.playerId),
     })),
@@ -129,6 +146,9 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
     if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key] ?? 'No set play'}.` });
   }
+  if ((adjustment.attack > (state.adjustment?.attack ?? 0)) || (adjustment.defence > (state.adjustment?.defence ?? 0))) {
+    events.push({ line: `${mark} · Coaching change: the team is adjusting to unfamiliar instructions.` });
+  }
   // One match-clock minute pulsed at a time. No future possession is rolled before this call.
   const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
     - Number(rng() < -(paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20);
@@ -141,7 +161,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   if (!liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,
   });
-  return { ...state, starters, periods, appliedPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
+  return { ...state, ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan, lastMinute: { fromHome: time.home, fromAway: time.away, events },
     feed: [...state.feed, ...events.map(({ line }) => line)] };
 }
 
@@ -169,6 +189,8 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     !Number.isFinite(live.lastMinute.fromAway) || !live.lastMinute.events.every((event) => event && typeof event.line === 'string'
       && (event.side === undefined || ['home', 'away'].includes(event.side))
       && (event.points === undefined || ([0, 1, 2, 3].includes(event.points) && !!event.side))))) return false;
+  if (live.adjustment !== undefined && (!live.adjustment ||
+    ![live.adjustment.attack, live.adjustment.defence].every((n) => Number.isInteger(n) && n >= 0 && n <= maxAdjustment))) return false;
   if (live.appliedPlan && (!Array.isArray(live.appliedPlan.five) || !live.appliedPlan.tactics || typeof live.appliedPlan.manual !== 'boolean')) return false;
   if (live.manualFive !== null && (!Array.isArray(live.manualFive) || live.manualFive.length !== 5 ||
     new Set(live.manualFive).size !== 5 || !live.manualFive.every((id) => permitted(match[live.sides]).some((p) => p.id === id)))) return false;
