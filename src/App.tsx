@@ -1,3 +1,5 @@
+import { ClubCalendar } from './components/ClubCalendar';
+import { buildClubCalendar } from './game/clubCalendar';
 import { clubThemeProperties } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
@@ -211,8 +213,20 @@ export function App() {
     setBackupMeta(getBackupLocalSeasonSaveMeta());
   }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
 
-  const preparationDue = Boolean(nextFixture) || (outstanding.length === 0
-    && nextPlayoffStage(standings, playoffResults).some((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id));
+  const involvesClub = (fixture: Fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
+  const nextPlayoffFixture = outstanding.length === 0 && !champion
+    ? nextPlayoffStage(standings, playoffResults).find(involvesClub) : undefined;
+  const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
+  const calendar = buildClubCalendar({
+    season: currentSeason, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
+    trainingFocus, team: selectedTeam, clubs: effectiveTeams,
+    fixture: pendingMatch
+      ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
+          homeTeamId: pendingMatch.match.home.team.id, awayTeamId: pendingMatch.match.away.team.id }
+      : nextFixture ?? nextPlayoffFixture,
+    followingFixture: nextFixture && outstanding.find((fixture) => fixture.round > nextFixture.round && involvesClub(fixture)),
+    inProgress: Boolean(pendingMatch),
+  });
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
   const boardConfidence = calculateBoardConfidence({
@@ -745,6 +759,7 @@ export function App() {
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
+      <ClubCalendar calendar={calendar} compact />
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
@@ -762,6 +777,7 @@ export function App() {
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
       <main className="content-area halftime-screen club-branded" style={{ ...clubThemeProperties(selectedTeam), maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+        <ClubCalendar calendar={calendar} compact />
         <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
         {saveStatus}
         <article className="panel" aria-labelledby="half-time-heading">
@@ -884,6 +900,9 @@ export function App() {
       </aside>
 
       <section className="content-area">
+        <ClubCalendar calendar={calendar}
+          openSchedule={activeView === 'Schedule' || activeView === 'Playoffs' ? undefined
+            : () => setActiveView(careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule')} />
         {saveStatus}
         <header className="hero-card">
           <div>
