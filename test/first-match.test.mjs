@@ -2078,7 +2078,7 @@ test('true two-handed dribbling is authored for one stock player and about 1% of
 test('new fixtures pin the rare-hands model and older paused v5 fixtures keep their old outcomes', () => {
   const manchester = teams.find((team) => team.id.startsWith('manchester'));
   const newcastle = teams.find((team) => team.id.startsWith('newcastle'));
-  const game = startMatch(manchester, newcastle, { rng: createSeededRng(422), collectSpots: true,
+  const game = startMatch(manchester, newcastle, { rng: createSeededRng(422), physicalMatchups: false, collectSpots: true,
     collectImpact: true, collectPlaybook: true, enablePlaybook: true });
   assert.equal(JSON.parse(JSON.stringify(game)).rareHands, true);
   // The pre-change fixture has the same first-half fingerprint; remove the new flag to represent its saved shape.

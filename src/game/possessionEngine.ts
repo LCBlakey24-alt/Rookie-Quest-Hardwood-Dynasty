@@ -1,3 +1,4 @@
+import { physicalCourtEffects, physicalProfile } from './physicalProfile';
 import { recordPlayTrip, type PlaybookReport } from './playbookReport';
 import { findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
 import type { SetPlay } from './tactics';
@@ -18,7 +19,7 @@ type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean) {
+function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean) {
   const plans = new Map(side.rotation.map((r) => [r.playerId, r]));
   const players = side.team.roster.flatMap((p) => {
     const plan = plans.get(p.id);
@@ -30,7 +31,8 @@ function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boo
     const injury = p.injury?.severity === 'Major' ? 9 : p.injury ? 4 : 0;
     const skills = playerSkills(p);
     const detailed = version === 5 ? { spots: spotRatings(p, skills), hands: handSkills(p, skills.handle, rareHands), traits: detailedSkills(p, skills) } : undefined;
-    return [{ line, skills, detailed, role: resolvedRole(p, side.tactics.playerRoles?.[p.id]),
+    const physical = physicalMatchups && detailed ? physicalCourtEffects(physicalProfile(p, detailed.traits)) : undefined;
+    return [{ line, skills, detailed, physical, role: resolvedRole(p, side.tactics.playerRoles?.[p.id]),
       sharpness: (p.form - 70) * .001 - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
   });
   const star = side.tactics.usageFocus === 'Star Player' ? players.reduce((best, p) => {
@@ -93,7 +95,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     ? (defenderTraits.lateral - handlerTraits.speedWithBall) * (def.tactics.defensiveStyle === 'Press' ? .00065 : .00035)
       + (defenderTraits.stealing - 72) * .00065 : 0;
   const lossRate = clamp(.125 + (perimeter.skills.perimeter - handle) * .0029 + pressure - handler.sharpness
-    + (dribble?.predictabilityCost ?? 0) + pressureFootwork, .04, .34);
+    + (dribble?.predictabilityCost ?? 0) + pressureFootwork - (handler.physical?.ballControl ?? 0), .04, .34);
   handler.line.shooting.used++;
   const lossRoll = rng();
   if (lossRoll < lossRate) {
@@ -131,12 +133,14 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   const spot = shooter.detailed ? chooseCourtSpot(zone, shooter.detailed.spots, rng()) : undefined;
   const rating = spot && shooter.detailed ? shooter.detailed.spots[spot.id] : shotRating(shooter.skills, zone, version);
   const shotDefence = defender.detailed?.traits;
-  const contest = spot && shotDefence ? detailedShotContest(spot, shotDefence, defender.skills)
-    : close ? defender.skills.protect : defender.skills.perimeter;
+  const physicalContest = !defender.physical ? 0 : zone === 'rim' ? defender.physical.rimContest
+    : zone === 'paint' ? defender.physical.contactContest : defender.physical.perimeterContest;
+  const contest = (spot && shotDefence ? detailedShotContest(spot, shotDefence, defender.skills)
+    : close ? defender.skills.protect : defender.skills.perimeter) + physicalContest;
   const pass = handlerTraits ? .45 * handler.skills.pass + .55 * handlerTraits[passType(zone, transition || play === 'Early Outlet')]
     : handler.skills.pass;
   const verticalEdge = zone === 'rim' && shooter.detailed
-    ? (shooter.detailed.traits.vertical - 72) * .00065 : 0;
+    ? (shooter.physical?.rimFinish ?? (shooter.detailed.traits.vertical - 72) * .00065) : 0;
   const expected = { rim: .61, paint: .45, mid: .43, corner: .40, above: .364 };
   const assistedQuality = shooter !== handler ? (pass - 72) * .0018 : 0;
   const prep = ((off.prep?.attack ?? 0) - (def.prep?.defence ?? 0)) * .008;
@@ -157,7 +161,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   if (shotRoll >= chance) {
     if (evidence) evidence.loss = { playerId: shooter.line.playerId, kind: 'miss' };
     const blocked = spot && close && shotDefence
-      && shotRoll > 1 - clamp(.06 + (shotDefence.blocking - 60) * .0014, .025, .14);
+      && shotRoll > 1 - clamp(.06 + (shotDefence.blocking - 60) * .0014 + (defender.physical?.rimContest ?? 0) * .001, .025, .14);
     observe?.(blocked ? `${defender.line.playerName} blocks ${shooter.line.playerName} near the basket.` : spot ? `${shooter.line.playerName} misses from ${spot.label.toLowerCase()}.`
       : `${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`);
     return true;
@@ -177,10 +181,11 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
 function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, observe?: PlayObserver, evidence?: TripEvidence) {
   for (let i = 0; i < 3; i++) {
     if (!attempt(off, def, advantage, rng, version, collectShotQuality, observe, evidence)) return;
-    const offensive = weighted(off.players, (p) => p.line.minutes * p.skills.offensiveBoard ** 2, rng);
-    const defensive = weighted(def.players, (p) => p.line.minutes * p.skills.defensiveBoard ** 2, rng);
+    const offensive = weighted(off.players, (p) => p.line.minutes * (p.skills.offensiveBoard + (p.physical?.boxOut ?? 0)) ** 2, rng);
+    const defensive = weighted(def.players, (p) => p.line.minutes * (p.skills.defensiveBoard + (p.physical?.boxOut ?? 0)) ** 2, rng);
     const crash = off.tactics.reboundingFocus === 'Crash Boards' ? .055 : off.tactics.reboundingFocus === 'Get Back' ? -.045 : 0;
-    const chance = clamp(.235 + (offensive.skills.offensiveBoard - defensive.skills.defensiveBoard) * .004 + crash, .07, .45);
+    const chance = clamp(.235 + (offensive.skills.offensiveBoard - defensive.skills.defensiveBoard
+      + (offensive.physical?.boxOut ?? 0) - (defensive.physical?.boxOut ?? 0)) * .004 + crash, .07, .45);
     if (i < 2 && rng() < chance) {
       if (evidence) delete evidence.loss;
       offensive.line.shooting.oreb++; offensive.line.rebounds++;
@@ -193,9 +198,9 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true): MatchPeriod {
-  const h = buildSide(home, version, trackSpots, rareHands);
-  const a = buildSide(away, version, trackSpots, rareHands);
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true, physicalMatchups = false): MatchPeriod {
+  const h = buildSide(home, version, trackSpots, rareHands, physicalMatchups);
+  const a = buildSide(away, version, trackSpots, rareHands, physicalMatchups);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));

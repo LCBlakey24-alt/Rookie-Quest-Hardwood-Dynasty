@@ -56,6 +56,7 @@ type SimulateGameOptions = {
   enablePlaybook?: boolean;
   collectPlaybook?: boolean;
   engineVersion?: PossessionEngineVersion;
+  physicalMatchups?: false;
   tipOffOnly?: boolean;
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
@@ -85,6 +86,7 @@ type MatchSide = {
 
 export type MatchAtBreak = {
   collectSpots?: true;
+  physicalMatchups?: true; // Only new fixtures use combine measurements in the engine.
   rareHands?: true; // Match snapshot: older engine-5 saves retain their original hand model.
   playbookEnabled?: true;
   collectPlaybook?: true;
@@ -118,10 +120,12 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const collectSpots = options.collectSpots === true && engineVersion === 5;
   const collectImpact = options.collectImpact === true && engineVersion === 5;
   const rareHands = engineVersion === 5;
-  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands);
+  const physicalMatchups = engineVersion === 5 && options.physicalMatchups !== false;
+  const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups);
   return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(rareHands ? { rareHands: true } : {}),
+    ...(physicalMatchups ? { physicalMatchups: true } : {}),
     ...(collectSpots ? { collectSpots: true } : {}),
     ...(collectPlaybook ? { collectPlaybook: true } : {}),
     ...(collectPlaybook && options.tipOffOnly && options.enablePlaybook ? { collectLivePair: true } : {}),
@@ -139,7 +143,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
   const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true)
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;

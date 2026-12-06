@@ -1,3 +1,4 @@
+import { heightFeetInches, physicalProfile } from '../game/physicalProfile';
 import { useState } from 'react';
 import { CourtDiagram, courtPositions } from './CourtDiagram';
 import { courtBands, dribblingHandLabel, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
@@ -5,8 +6,8 @@ import { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, rat
 import type { OffensiveRole, PlayerSkills } from '../game/playerSkills';
 import type { Player } from '../types/basketball';
 
-type AttributeView = 'Core ratings' | 'Court Map';
-const views: readonly AttributeView[] = ['Core ratings', 'Court Map'];
+type AttributeView = 'Core ratings' | 'Measurements' | 'Court Map';
+const views: readonly AttributeView[] = ['Core ratings', 'Measurements', 'Court Map'];
 
 export function ProfileAttributes({ player, ratings, currentRole }: { player: Player; ratings: PlayerSkills; currentRole: OffensiveRole }) {
   const [view, setView] = useState<AttributeView>('Core ratings');
@@ -61,11 +62,37 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
             {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand use before pressure.
           </p>
         </>
+      ) : view === 'Measurements' ? (
+        <Measurements measurements={physicalProfile(player, core)} />
       ) : (
         <CourtMap ratings={spotRatings(player, ratings)} bandIndex={bandIndex} setBandIndex={setBandIndex} />
       )}
     </>
   );
+}
+
+function Measurements({ measurements: m }: { measurements: ReturnType<typeof physicalProfile> }) {
+  const groups = [
+    { title: 'Frame', rows: [
+      ['Height', `${heightFeetInches(m.height)} · ${m.height} cm`], ['Weight', `${m.weight} kg`],
+      ['Wingspan', `${m.wingspan} cm`], ['Standing reach', `${m.reach} cm`], ['Hand span', `${m.handSpan} cm`],
+    ] },
+    { title: 'Jump tests', rows: [
+      ['Standing vertical', `${m.standingJump} cm`], ['Running vertical', `${m.approachJump} cm`],
+      ['Max reach, standing jump', `${m.reach + m.standingJump} cm`], ['Max reach, running jump', `${m.reach + m.approachJump} cm`],
+    ] },
+    { title: 'Strength tests', rows: [
+      ['Bench press, 5 reps', `${m.benchFive} kg`], ['Leg strength', `${m.legStrength} / 100`],
+    ] },
+  ];
+  return <div className="gm-core-ratings" aria-label="Physical measurements">
+    {groups.map(({ title, rows }) => <section className="gm-profile-card gm-core-group" key={title}>
+      <h3>{title}</h3>
+      <dl className="gm-core-list">{rows.map(([label, value]) => <div className="gm-core-row" key={label}>
+        <dt>{label}</dt><dd>{value}</dd>
+      </div>)}</dl>
+    </section>)}
+  </div>;
 }
 
 function CourtMap({ ratings, bandIndex, setBandIndex }: { ratings: SpotRatings; bandIndex: number; setBandIndex: (index: number) => void }) {
