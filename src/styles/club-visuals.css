@@ -52,3 +52,13 @@
 .kit-lettering { font-family: var(--club-heading-font, system-ui), sans-serif; font-weight: var(--club-heading-weight, 900); }
 .kit-swatches { display: inline-flex; gap: .27rem; }
 .kit-swatches i { width: .5rem; height: .5rem; display: block; border: 1px solid #ffffff65; }
+
+.club-kit-studio { width: fit-content; max-width: 100%; }
+.roster-table .roster-row {
+  grid-template-columns: minmax(12rem, 1.65fr) 3.1rem 2.35rem minmax(4.4rem, .65fr) 2.5rem 2.5rem minmax(5.5rem, .8fr) minmax(4.5rem, .7fr) minmax(7rem, .8fr);
+  min-width: 49rem;
+  gap: .45rem;
+  padding: .36rem .55rem;
+}
+.roster-table .roster-row :is(.roster-player-cell, .meter-cell) { min-width: 0; }
+.roster-table .roster-row-header :last-child { white-space: nowrap; }
