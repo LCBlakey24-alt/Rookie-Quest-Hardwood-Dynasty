@@ -1,3 +1,4 @@
+import { appearedInBoxScore } from '../game/boxScoreAppearance';
 import { PlayerPortrait } from './PlayerPortrait';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
@@ -310,7 +311,7 @@ function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPositi
 
 function getPlayerAverages(playerId: string, results: SimulatedGameResult[]) {
   const boxScores = results.flatMap((result) => [...(result.homeBoxScore ?? []), ...(result.awayBoxScore ?? [])])
-    .filter((player) => player.playerId === playerId && player.minutes > 0);
+    .filter((player) => player.playerId === playerId && appearedInBoxScore(player));
   const games = boxScores.length;
   if (!games) return { games, ppg: 0, rpg: 0, apg: 0 };
   const points = boxScores.reduce((total, entry) => total + entry.points, 0);

@@ -18,6 +18,7 @@ export type PlayerBoxScore = {
   teamId: string;
   teamName: string;
   minutes: number;
+  appeared?: true; // Explicit short stint when the whole-minute box score can show zero.
   isStarter?: boolean; // Saved games from earlier builds do not have this field.
   points: number;
   rebounds: number;
@@ -298,6 +299,7 @@ export function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore
     rows.set(row.playerId, prior ? {
       ...prior, minutes: prior.minutes + row.minutes, points: prior.points + row.points,
       rebounds: prior.rebounds + row.rebounds, assists: prior.assists + row.assists,
+      ...(prior.appeared || row.appeared ? { appeared: true as const } : {}),
       ...(prior.personalFouls !== undefined || row.personalFouls !== undefined
         ? { personalFouls: (prior.personalFouls ?? 0) + (row.personalFouls ?? 0) } : {}),
       ...(shooting ? { shooting } : {}),

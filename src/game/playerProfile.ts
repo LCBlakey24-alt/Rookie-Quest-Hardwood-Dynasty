@@ -1,3 +1,4 @@
+import { appearedInBoxScore } from './boxScoreAppearance';
 import type { Team } from '../types/basketball';
 import type { SeasonResultArchive } from '../types/careerSave';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
@@ -8,7 +9,7 @@ export type Competition = 'league' | 'playoffs';
 export function profileGameLog(results: SimulatedGameResult[], team: Team, playerId: string, teamNames: ReadonlyMap<string, string>) {
   return results.flatMap((game, index) => {
     const appeared = (rows: SimulatedGameResult['homeBoxScore'], clubId: string) =>
-      rows?.find((entry) => entry.teamId === clubId && entry.playerId === playerId && entry.minutes > 0);
+      rows?.find((entry) => entry.teamId === clubId && entry.playerId === playerId && appearedInBoxScore(entry));
     const homeLine = appeared(game.homeBoxScore, game.homeTeamId);
     const line = homeLine ?? appeared(game.awayBoxScore, game.awayTeamId);
     if (!line) return [];

@@ -1,3 +1,4 @@
+import { appearedInBoxScore } from './boxScoreAppearance';
 import type { PlayTrip } from './playbookReport';
 import type { SimulatedGameResult } from './simulateGame';
 
@@ -56,7 +57,7 @@ export function playerImpact(results: SimulatedGameResult[], teamId: string, pla
     const side = result.homeTeamId === teamId ? 'home' : result.awayTeamId === teamId ? 'away' : null;
     if (!side) return [];
     const box = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
-    const player = box?.find((row) => row.playerId === playerId && row.teamId === teamId && row.minutes > 0);
+    const player = box?.find((row) => row.playerId === playerId && row.teamId === teamId && appearedInBoxScore(row));
     return player ? [{ player, data: result.playerImpact?.[side] }] : [];
   });
   const summary = { appearances: played.length, tracked: 0, positive: 0, minutes: 0, points: 0, assisted: 0, turnovers: 0, misses: 0, net: 0 };

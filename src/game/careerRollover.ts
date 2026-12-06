@@ -1,3 +1,4 @@
+import { appearedInBoxScore } from './boxScoreAppearance';
 import { isBSBLRules } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
@@ -145,7 +146,7 @@ function archiveOtherStints(results: SimulatedGameResult[], managedId: string, t
   for (const game of results) for (const [id, box] of [[game.homeTeamId, game.homeBoxScore], [game.awayTeamId, game.awayBoxScore]] as const) {
     if (id === managedId) continue;
     for (const line of box ?? []) {
-      if (line.teamId !== id || line.minutes <= 0 || !tradedIds.has(line.playerId)) continue;
+      if (line.teamId !== id || !appearedInBoxScore(line) || !tradedIds.has(line.playerId)) continue;
       const club = stints.get(id) ?? new Map<string, ArchivedPlayerStint>();
       const totals = club.get(line.playerId) ?? {
         teamId: id, playerId: line.playerId, clubName: line.teamName || id,

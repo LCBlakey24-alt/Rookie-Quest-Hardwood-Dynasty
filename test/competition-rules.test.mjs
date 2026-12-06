@@ -10,6 +10,8 @@ const { callDefensiveFoul, teamFoulBucket } = await mod('liveTeamFouls');
 const { calculateStandings } = await mod('calculateStandings');
 const { startMatch, finishMatch, simulateGame } = await mod('simulateGame');
 const { startLiveCoaching, tickLiveCoaching, liveTime, finishLiveCoaching, validLiveCoaching, eligibleLivePlayers, selectLiveFive, setLiveFive } = await mod('liveCoaching');
+const { profileGameLog, profileSeasonLine } = await mod('playerProfile');
+const { playerImpact } = await mod('playerImpact');
 const { getPlayoffSeeds } = await mod('playoffs');
 const { createSeededRng } = await mod('rng');
 const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
@@ -188,4 +190,32 @@ test('live foul totals reach the final box score and are isolated from the next 
   assert.deepEqual(next.personalFouls, { home: {}, away: {} });
   const quick = simulateGame(teams[0], teams[1], { competitionRulesId: BSBL_RULES.id, rng: createSeededRng(1) });
   assert.ok(quick.homeBoxScore.every((row) => row.personalFouls === undefined));
+});
+
+test('a last-minute reserve keeps their appearance and rebound even with zero whole minutes', () => {
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  let live = startLiveCoaching(match, 'home');
+  const five = selectLiveFive(match, live, 'home');
+  live = setLiveFive(match, live, five);
+  live.periods = [10, 10, 10, 9].map((minutes) => ({ minutes, homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }));
+  live.periods[0].homeScore = 10;
+  live.periods[0].homeBoxScore = [{ playerId: five[0], playerName: 'Kai Mercer', teamId: teams[0].id, teamName: teams[0].name,
+    points: 10, rebounds: 0, assists: 0, minutes: 10, personalFouls: 4 }];
+  live.starters = { home: five, away: selectLiveFive(match, live, 'away') };
+  live.personalFouls.home[five[0]] = 4;
+  live.teamFouls.home[0] = 4;
+
+  const end = tickLiveCoaching(match, live, createSeededRng(91));
+  assert.ok(end.lastMinute.events.some(({ line }) => /Kai Mercer fouls out\. Archie Voss replaces/.test(line)));
+  const result = JSON.parse(JSON.stringify(finishLiveCoaching(match, end)));
+  const row = result.homeBoxScore.find((p) => p.playerName === 'Archie Voss');
+  assert.equal(row.appeared, true);
+  assert.equal(row.minutes, 0);
+  assert.equal(row.rebounds, 1);
+  assert.equal(row.shooting.zones.above[1], 1);
+  assert.equal(result.homeBoxScore.reduce((sum, p) => sum + p.minutes, 0), 15);
+  assert.equal(profileGameLog([result], teams[0], row.playerId, new Map())[0].line.rebounds, 1);
+  const season = profileSeasonLine(row.playerId, teams[0].id, 1, 1, 'league', [result], []);
+  assert.deepEqual([season.games, season.minutes, season.rebounds, season.trackedGames], [1, 0, 1, 1]);
+  assert.equal(playerImpact([result], teams[0].id, row.playerId).appearances, 1);
 });

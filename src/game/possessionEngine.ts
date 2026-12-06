@@ -63,6 +63,7 @@ function excludePlayer(court: Court, player: Active, observe?: PlayObserver) {
   const [replacement] = court.bench.splice(Math.max(0, positionalBench), 1);
   if (replacement) {
     court.players.splice(slot, 1, replacement);
+    replacement.line.appeared = true;
     court.rows.push(replacement);
   } else {
     court.players.splice(slot, 1);
