@@ -1,3 +1,4 @@
+import { reviewStyles } from '../game/staffTemperament';
 import { describeReportSkills, reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { assignStaff, departmentMembers, dutyLead, dutyOptions } from '../game/staffDepartment';
 import type { TrainingFocus } from './TrainingScreen';
@@ -95,12 +96,13 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
           }}>
           <option value="">No staff lead · box score only</option>
           {departmentMembers(routine.department).map((member) => (
-            <option key={member.id} value={member.id}>{member.name} · {member.role} · Match Review {reportStaffSnapshot(member).review}</option>
+            <option key={member.id} value={member.id}>{member.name} · {reportStaffSnapshot(member).temperament} · Match Review {reportStaffSnapshot(member).review}</option>
           ))}
         </select></label>
         <p className="muted">{reportLead
           ? `Match Review ${reportLead.review}. ${describeReportSkills(reportLead)}. Data Analysis ${reportLead.analysis} · Game Planning ${reportLead.planning} · Communication ${reportLead.communication}.`
           : 'No recurring review. You can still ask any employed staff member for a one-off opinion in Results.'}</p>
+        {reportLead?.temperament && <p className="muted"><strong>{reportLead.temperament}:</strong> {reviewStyles[reportLead.temperament].strength} {reviewStyles[reportLead.temperament].tradeoff}</p>}
       </div>
       {!preparationDue ? <p className="muted">No upcoming club fixture. Weekly responsibilities will carry forward.</p> : <>
         <section aria-label="Practice decisions" className="staff-panel">

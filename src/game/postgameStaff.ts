@@ -1,4 +1,5 @@
 import { departmentMembers, type StaffDepartment } from './staffDepartment';
+import { staffReviewStyle, type ReviewStyle } from './staffTemperament';
 import { staffRatings } from './staffRatings';
 import type { StaffMember } from './staffManagement';
 import type { SimulatedGameResult } from './simulateGame';
@@ -9,16 +10,17 @@ export type PostgameLead = {
   analysis: number;
   planning: number;
   communication: number;
+  temperament?: ReviewStyle;
   review?: number; // Older snapshots predate match-review judgement.
 };
 
 export const REPORT_SKILL_CUTOFF = { analysis: 72, planning: 75, communication: 75 } as const;
 
-export function reportStaffSnapshot(staff: StaffMember): PostgameLead {
+export function reportStaffSnapshot(staff: StaffMember): PostgameLead & { review: number; temperament: ReviewStyle } {
   const ratings = staffRatings(staff);
   const review = Math.round(.4 * ratings.analytics + .35 * ratings.evaluation + .25 * ratings.tacticalKnowledge);
   return { id: staff.id, name: staff.name, analysis: ratings.analytics, planning: ratings.tacticalKnowledge,
-    communication: ratings.communication, review };
+    communication: ratings.communication, review, temperament: staffReviewStyle(staff.id) };
 }
 
 export function normaliseReportLead(department: StaffDepartment | undefined, id: unknown) {

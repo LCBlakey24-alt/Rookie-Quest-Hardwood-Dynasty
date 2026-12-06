@@ -192,9 +192,10 @@ export function buildStaffMatchNotes(game: SimulatedGameResult, report: ReturnTy
   const historical = staff === undefined;
   const lead = staff && [staff.analysis, staff.planning, staff.communication].every(Number.isFinite) ? staff : null;
   if (!report.managed || !lead) return { lead: null, historical, interpretation: null, shotQuality: null,
-    adjustment: null, followUp: null, personalRead: null, playbook: null };
-  const personalRead = imperfectRead(game, report, lead);
-  if (personalRead) return { lead, historical, interpretation: null, shotQuality: null, adjustment: null, followUp: null, personalRead, playbook: null };
+    adjustment: null, followUp: null, personalRead: null, playbook: null, suspectedPlayer: null };
+  const impression = imperfectRead(game, report, lead);
+  if (impression) return { lead, historical, interpretation: null, shotQuality: null, adjustment: null, followUp: null,
+    personalRead: impression.note, suspectedPlayer: impression.player, playbook: null };
   const canAnalyse = lead && lead.analysis >= REPORT_SKILL_CUTOFF.analysis;
   const quality = canAnalyse ? readOpponentShotQuality(report.details?.them) : null;
   const adjustment = lead.planning >= REPORT_SKILL_CUTOFF.planning
@@ -212,7 +213,7 @@ export function buildStaffMatchNotes(game: SimulatedGameResult, report: ReturnTy
   const basic = !interpretation && !quality?.text && !adjustment && !playbook
     ? report.details ? 'I don’t have a firm tactical conclusion from this one. I’d watch the next game before changing the plan.'
       : 'There isn’t enough recorded detail for me to say what changed the game.' : null;
-  return { lead, historical, interpretation, shotQuality: quality?.text ?? null, adjustment, followUp, playbook, personalRead: basic };
+  return { lead, historical, interpretation, shotQuality: quality?.text ?? null, adjustment, followUp, playbook, personalRead: basic, suspectedPlayer: null };
 }
 
 function imperfectRead(game: SimulatedGameResult, report: ReturnType<typeof analyseMatch>, staff: PostgameLead) {
@@ -232,8 +233,8 @@ function imperfectRead(game: SimulatedGameResult, report: ReturnType<typeof anal
       player, attempts: shotZones.reduce((sum, zone) => sum + (player.shooting?.zones[zone][1] ?? 0), 0),
     })).sort((a, b) => b.attempts - a.attempts);
   const chosen = visible[0];
-  if (chosen && chosen.attempts >= 5) return `My first suspicion is ${chosen.player.playerName}’s shot selection. I’d start by reviewing their looks before changing the rotation.`;
-  return 'I had the impression our shot selection was the bigger issue than ball security. I’d start by watching the shot choices again.';
+  if (chosen && chosen.attempts >= 5) return { note: `My first suspicion is ${chosen.player.playerName}’s shot selection. I’d start by reviewing their looks before changing the rotation.`, player: chosen.player.playerName };
+  return { note: 'I had the impression our shot selection was the bigger issue than ball security. I’d start by watching the shot choices again.', player: null };
 }
 
 type LeadingRow = NonNullable<NonNullable<ReturnType<typeof analyseMatch>['details']>['leading']>;

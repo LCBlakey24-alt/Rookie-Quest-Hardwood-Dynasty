@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { presentStaffReview } from '../game/reviewConversation';
 import { analyseMatch, buildStaffMatchNotes } from '../game/matchAnalysis';
 import { reportStaffSnapshot, savedMatchReviewers } from '../game/postgameStaff';
 import { departmentMembers, type StaffDepartment } from '../game/staffDepartment';
@@ -23,10 +24,10 @@ export function StaffMatchReviews({ game, teamId, department, request, openTacti
       </div>
       {authors.length === 0 && <p>No staff review for this match. You can read the numbers yourself or ask someone below.</p>}
       {authors.map(({ staff, source }) => {
-        const notes = buildStaffMatchNotes(game, report, staff);
+        const notes = presentStaffReview(buildStaffMatchNotes(game, report, staff), staff.temperament, !!report.details);
         const next = notes.adjustment;
         return <section className="analysis-staff" key={staff.id} aria-label={`${staff.name}’s review`}>
-          <h4>{staff.name} <span className="chip">{source === 'Assigned' ? 'Assigned review' : 'Requested review'}</span></h4>
+          <h4>{staff.name} <span className="chip">{source === 'Assigned' ? 'Assigned review' : 'Requested review'}</span>{staff.temperament && <> <span className="chip">{staff.temperament}</span></>}</h4>
           {notes.personalRead && <p>{notes.personalRead}</p>}
           {notes.interpretation && <p>{notes.interpretation}</p>}
           {notes.shotQuality && <p><strong>Opponent shot quality:</strong> {notes.shotQuality}</p>}
@@ -41,7 +42,7 @@ export function StaffMatchReviews({ game, teamId, department, request, openTacti
       })}
       <div className="option-row">
         {target && <label>Ask a staff member <select value={target.id} onChange={(event) => setSelection(event.target.value)}>
-          {available.map((staff) => <option key={staff.id} value={staff.id}>{staff.name} · {staff.role} · Match Review {reportStaffSnapshot(staff).review}</option>)}
+          {available.map((staff) => <option key={staff.id} value={staff.id}>{staff.name} · {reportStaffSnapshot(staff).temperament} · Match Review {reportStaffSnapshot(staff).review}</option>)}
         </select></label>}
         {target && <button className="secondary-action" onClick={() => request([target.id])}>Request review</button>}
         {available.length > 1 && <button className="secondary-action" onClick={() => request(available.map(({ id }) => id))}>Ask all remaining staff</button>}

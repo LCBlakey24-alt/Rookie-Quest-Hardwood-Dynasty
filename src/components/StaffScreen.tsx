@@ -1,3 +1,4 @@
+import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
 import { StaffRatingsPanel } from './StaffRatingsPanel';
@@ -140,7 +141,11 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
               <span>{candidate.description}</span>
               {'formerPlayerId' in candidate && typeof candidate.formerPlayerId === 'string' && <span className="chip">Former player</span>}
               <span className="muted">{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Advisory only'}</span>
-              <span>Match Review {reportStaffSnapshot(candidate).review}/100 · £{candidate.salary.toLocaleString()}/yr</span>
+              <span>Match Review {reportStaffSnapshot(candidate).review}/100 · {staffReviewStyle(candidate.id)} · £{candidate.salary.toLocaleString()}/yr</span>
+              <details>
+                <summary>Review style trade-off</summary>
+                <p>{reviewStyles[staffReviewStyle(candidate.id)].strength} {reviewStyles[staffReviewStyle(candidate.id)].tradeoff}</p>
+              </details>
               {!allowed.canHire && <span className="warning">{staffSlotsRemaining === 0 ? 'No open staff posts' : 'Over staff allowance'}</span>}
               <button className="secondary-action" disabled={!allowed.canHire} onClick={() =>
                 onChange((current) => ({ ...current, department: hireStaff(team, current.department, candidate.id) }))}>
@@ -168,6 +173,7 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
 function StaffCard({ member, summary, brief, duties, children }: {
   member: StaffMember; summary?: string; brief?: string; duties: string[]; children?: ReactNode;
 }) {
+  const style = staffReviewStyle(member.id);
   const bestTask = [...member.assignedTasks].sort((a, b) => getStaffTaskQuality(member, b) - getStaffTaskQuality(member, a))[0];
 
   return (
@@ -179,7 +185,12 @@ function StaffCard({ member, summary, brief, duties, children }: {
         </div>
         <em>£{member.salary.toLocaleString()}</em>
       </div>
+      <details>
+        <summary>Review style: {style}</summary>
+        <p>{reviewStyles[style].strength} {reviewStyles[style].tradeoff}</p>
+      </details>
       <div className="staff-skill-strip">
+        <SkillPill label="Review" value={reportStaffSnapshot(member).review} />
         <SkillPill label="Eval" value={member.evaluation} />
         <SkillPill label="Dev" value={member.development} />
         <SkillPill label="Tact" value={member.tacticalKnowledge} />

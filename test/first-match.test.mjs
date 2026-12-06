@@ -9,6 +9,9 @@ after(() => server.close());
 
 const { lineupForOpeningChoice, openingFixture, openingDecisionRead, suggestedProspectMove } = await server.ssrLoadModule('/src/game/firstWeek.ts');
 const { discardOlderLiveReplay, revealedScore, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching, selectLiveFive, liveTime } = await server.ssrLoadModule('/src/game/liveCoaching.ts');
+const { starterStaffPool } = await server.ssrLoadModule("/src/game/staffManagement.ts");
+const { staffReviewStyle, reviewStyles } = await server.ssrLoadModule("/src/game/staffTemperament.ts");
+const { presentStaffReview } = await server.ssrLoadModule("/src/game/reviewConversation.ts");
 const { resolveReportLead, reportStaffSnapshot, savedMatchReviewers, requestMatchReview } = await server.ssrLoadModule('/src/game/postgameStaff.ts');
 const { analyseMatch, buildStaffMatchNotes } = await server.ssrLoadModule('/src/game/matchAnalysis.ts');
 const { assignStaff, departmentMembers, dutyLead, hireStaff, releaseStaff, staffCandidates, staffBriefForTeam } =
@@ -1895,4 +1898,46 @@ test('lower Match Review judgement can suspect the wrong thing without inventing
     }
   }
   assert.ok(findings.length > 0);
+});
+
+test('temperament changes whether a staff member names a concern, proposes a trial or holds back', () => {
+  const game = reportFixture();
+  const report = analyseMatch(game, bristol.id);
+  const raw = buildStaffMatchNotes(game, report, resolveReportLead(undefined, 'staff-tommy-kaur'));
+  const read = { ...raw, suspectedPlayer: 'Dante Vale', personalRead: 'I suspect Dante Vale’s shot choices.',
+    interpretation: 'A recorded observation.', adjustment: null, followUp: 'Check again next game.' };
+  const blunt = presentStaffReview(read, 'Blunt', true);
+  const diplomatic = presentStaffReview(read, 'Diplomatic', true);
+  const solution = presentStaffReview(read, 'Solution-first', true);
+  const reserved = presentStaffReview(read, 'Reserved', true);
+  assert.match(blunt.personalRead, /Dante Vale/);
+  assert.equal(blunt.followUp, null);
+  assert.match(diplomatic.personalRead, /as a group/);
+  assert.doesNotMatch(diplomatic.personalRead, /Dante Vale/);
+  assert.match(solution.adjustment.title, /short trial/);
+  assert.match(reserved.personalRead, /watch another game/);
+  assert.equal(reserved.adjustment, null);
+  for (const entry of [blunt, diplomatic, solution, reserved]) {
+    assert.equal(entry.interpretation, read.interpretation);
+    assert.equal(entry.lead.review, read.lead.review);
+  }
+  assert.deepEqual(presentStaffReview(read, 'Solution-first', false), read);
+  assert.deepEqual(presentStaffReview(read, undefined, true), read);
+  const unassigned = buildStaffMatchNotes(game, report, null);
+  assert.deepEqual(presentStaffReview(unassigned, 'Solution-first', true), unassigned);
+});
+
+test('temperament is not a skill shortcut and is captured with a review snapshot', () => {
+  const raw = starterStaffPool.find(({ id }) => id === 'staff-mara-owen');
+  const first = reportStaffSnapshot(raw);
+  const equivalent = reportStaffSnapshot({ ...raw, id: 'staff-tommy-kaur' });
+  assert.equal(first.review, equivalent.review);
+  assert.equal(first.temperament, 'Blunt');
+  assert.equal(equivalent.temperament, 'Reserved');
+  assert.equal(staffReviewStyle('generated-test-coach'), staffReviewStyle('generated-test-coach'));
+  assert.ok(Object.values(reviewStyles).every((style) => style.strength && style.tradeoff));
+  const game = requestMatchReview(reportFixture(), bristol.id, undefined, [raw.id]);
+  const saved = decodeLocalSeasonSave(JSON.stringify({ version: 12, results: [game], tactics: {}, selectedTeamId: bristol.id }));
+  assert.deepEqual(savedMatchReviewers(saved.results[0]), savedMatchReviewers(game));
+  assert.equal(savedMatchReviewers(saved.results[0])[0].staff.temperament, 'Blunt');
 });

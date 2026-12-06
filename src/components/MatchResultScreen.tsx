@@ -154,7 +154,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
       <section className="league-summary-grid">
         <SummaryCard label="Winner" value={winner.shortName} helper={`${winner.name} by ${margin}`} />
-        <SummaryCard label="Result Type" value={resultType} helper={getResultTypeHelper(margin)} />
+        <SummaryCard label="Result Type" value={resultType} helper={`${margin}-point margin`} />
         <SummaryCard label="Top Scorer" value={topPerformer?.playerName ?? '—'} helper={topPerformer ? `${topPerformer.points} PTS · ${topPerformer.teamName}` : 'No box score'} />
         <SummaryCard label="Matchup Read" value={latestResult.matchupLabel} helper="Pre-game simulation read" />
       </section>
@@ -179,15 +179,14 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         <article className="panel result-detail-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Report</p>
-              <h3>Match notes</h3>
+              <p className="eyebrow">Game records</p>
+              <h3>Match facts and preparation</h3>
             </div>
-            <span className="chip">Assistant</span>
           </div>
 
           <div className="assistant-notes">
-            <ResultNote title="Result read" body={`${winner.name} beat ${loser.name} by ${margin}. ${getResultTypeHelper(margin)}`} />
-            <ResultNote title="Player spotlight" body={topPerformer ? `${topPerformer.playerName} led the game with ${topPerformer.points} points, ${topPerformer.rebounds} rebounds and ${topPerformer.assists} assists.` : 'No standout performer was recorded.'} />
+            <ResultNote title="Final result" body={`${winner.name} beat ${loser.name} by ${margin}.`} />
+            <ResultNote title="Top scorer" body={topPerformer ? `${topPerformer.playerName} led the game with ${topPerformer.points} points, ${topPerformer.rebounds} rebounds and ${topPerformer.assists} assists.` : 'No scoring leader was recorded.'} />
             <ResultNote title="Box score" body="Full player scoring, minutes, rebounding and assist totals are stored for newly simulated games." />
             {Array.isArray(latestResult.managerPreparation) && PRACTICE_SLOTS.map(({ slot, label }) => {
               const session = latestResult.managerPreparation?.find((entry) => entry?.slot === slot);
@@ -325,7 +324,7 @@ function ConditionReportPanel({ conditionReport }: ConditionReportPanelProps) {
           <div className="box-score-row" key={report.playerId}>
             <div>
               <strong>{report.playerName}</strong>
-              <span>{report.note}</span>
+              <span>{report.injury ? `${report.injury.severity}: ${report.injury.type}` : `Fatigue change: ${report.fatigueChange > 0 ? '+' : ''}${report.fatigueChange}`}</span>
             </div>
             <StatBlock label="MIN" value={report.minutes} />
             <StatBlock label="FAT" value={report.nextFatigue} />
@@ -434,13 +433,6 @@ function getResultType(margin: number) {
   if (margin <= 9) return 'Competitive Win';
   if (margin <= 17) return 'Comfortable Win';
   return 'Statement Win';
-}
-
-function getResultTypeHelper(margin: number) {
-  if (margin <= 3) return 'A one-possession finish with late-game pressure.';
-  if (margin <= 9) return 'A competitive game decided by execution and composure.';
-  if (margin <= 17) return 'A controlled win with clear separation.';
-  return 'A dominant performance and a major confidence boost.';
 }
 
 function findTeam(teamId: string, teams: Team[]) {
