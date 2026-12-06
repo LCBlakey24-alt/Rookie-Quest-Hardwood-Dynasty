@@ -1,3 +1,4 @@
+import type { MediaCase } from '../game/gmMedia';
 import type { GMCommunications } from '../game/gmCommunications';
 import type { CampPlan, CampResult } from '../game/developmentCamps';
 import type { FirstWeekChoice } from '../game/firstWeek';
@@ -76,6 +77,7 @@ export type CareerHistory = {
   developmentFund?: { season: number; balance: number };
   campResults?: CampResult[];
   gmCommunications?: GMCommunications;
+  mediaCase?: MediaCase;
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
   prospectIntakeSeason?: number;

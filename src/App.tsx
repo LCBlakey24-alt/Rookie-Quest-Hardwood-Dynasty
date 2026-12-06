@@ -1,3 +1,4 @@
+import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
 import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
@@ -707,7 +708,8 @@ export function App() {
     if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
-      setCareerHistory(next.history);
+      setCareerHistory(openCampMediaCase(next.history, next.team, next.season,
+        dutyLead(next.routine.department, 'training').member.name));
       setSelectedTeamState(next.team);
       setRotationPlan(normaliseRotation(next.team, rotation));
       setRoutine(next.routine);
@@ -900,6 +902,8 @@ export function App() {
           </dl>}
           <GMPhone messages={messages} history={careerHistory} team={selectedTeam}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={WEEK_DAYS[routine.day]}
+            onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
+            onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
             onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
             onReply={(message, choice) => {
               const next = replyToGMMessage(careerHistory, selectedTeam, message, choice, phoneClock);

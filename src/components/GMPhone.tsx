@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ContactRound, Mail, MessageSquareText, X } from 'lucide-react';
+import { ArrowLeft, ContactRound, Mail, MessageSquareText, Newspaper, X } from 'lucide-react';
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
+import { visibleMediaCase, type MediaReply } from '../game/gmMedia';
+import { GMNews } from './GMNews';
 import { PlayerPortrait } from './PlayerPortrait';
 
 type Person = { id: string; name: string; role: string; player?: Player };
-type PhoneView = Channel | 'Contacts';
+type PhoneView = Channel | 'Contacts' | 'News';
 type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
-const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }] as const;
+const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 
-export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRead, onReply }: {
+export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply }: {
   messages: GMMessage[]; history: CareerHistory; team: Team; staff: Person[]; clock: GMClock; dayLabel: string;
+  onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
   onRead: (ids: string[]) => void; onReply: (message: GMMessage, choice: Reply) => void;
 }) {
   const [view, setView] = useState<PhoneView>('Email');
@@ -62,6 +65,7 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
     { label: 'Needs reply', count: actionCount },
   ];
   const shownTexts = textRows.filter((row) => textFilter === 'All' || (textFilter === 'Unread' ? row.unreadCount > 0 : row.needsReply));
+  const media = visibleMediaCase(history, clock);
   const total = unread('Email') + unread('Texts');
   const navKey = view === 'Texts' && chatId ? chatId : currentEmail?.id ?? view;
   const switchView = (next: PhoneView) => { setView(next); setEmailId(null); setChatId(null); };
@@ -110,7 +114,8 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
           </button>
         </header>
         <div className="gm-phone-body" key={navKey}>
-          {view === 'Contacts' ? <>
+          {view === 'News' ? <GMNews item={media} available={Boolean(media && team.roster.some(({ id }) => id === media.playerId))}
+            onVerify={onVerifyMedia} onReply={onMediaReply} /> : view === 'Contacts' ? <>
             <h3>Contacts</h3>
             <label className="gm-sr-only" htmlFor="gm-contact-search">Find a contact</label>
             <input id="gm-contact-search" className="gm-contact-search" value={contactFilter}
@@ -127,6 +132,8 @@ export function GMPhone({ messages, history, team, staff, clock, dayLabel, onRea
             <h3 ref={heading} tabIndex={-1}>{currentEmail.subject}</h3>
             <p className="gm-phone-muted">{currentEmail.sender}<br />{currentEmail.date}</p>
             <p>{currentEmail.body}</p>
+            {currentEmail.mediaLink && <button type="button" className="gm-media-verify"
+              onClick={() => { switchView('News'); title.current?.focus(); }}>Open social post</button>}
           </> : <>
             <h3>Email</h3>
             <p className="gm-phone-muted gm-phone-address">gm@{team.id}.hardwood.invalid · In-game inbox</p>

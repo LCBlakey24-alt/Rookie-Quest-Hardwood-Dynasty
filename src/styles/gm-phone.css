@@ -102,3 +102,26 @@
 .gm-phone-row-badges { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: .19rem; }
 .gm-phone-pill-action, .gm-phone-quick strong.gm-phone-action-count { background: #f3d496; color: #281b06; }
 .gm-phone-quick strong.gm-phone-action-count { padding: .16rem .28rem; border-radius: .32rem; white-space: nowrap; }
+
+.gm-phone-dock { grid-template-columns: repeat(4, 1fr); }
+.gm-media-card {
+  margin-block: .4rem; padding: .58rem; border: 1px solid #37506a;
+  border-radius: .62rem; background: #19283b; line-height: 1.35;
+}
+.gm-media-card header { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.gm-media-card h4 { margin: .48rem 0 .22rem; font: 800 .97rem/1.25 system-ui, sans-serif; }
+.gm-media-card small, .gm-media-card figcaption { color: #b5c6d8; font-size: .65rem; }
+.gm-media-card figure { margin: .28rem 0; }
+.gm-media-card img { display: block; width: 100%; height: auto; border-radius: .38rem; }
+.gm-media-card figcaption { padding-top: .25rem; }
+.gm-media-verify {
+  text-align: left; color: #f5e1b2; background: #352d20; border: 1px solid #ae8c51;
+  border-radius: .53rem; font: inherit; cursor: pointer; padding: .37rem .5rem;
+}
+.gm-media-actions { display: grid; gap: .24rem; }
+.gm-phone-body .gm-media-verified {
+  display: flex; align-items: flex-start; gap: .32rem; margin: .27rem 0; border-inline-start: 2px solid #86bdac;
+  padding: .23rem .46rem; background: #1c3337; color: #e1f5ef; font-size: .78rem;
+}
+.gm-media-verified svg { flex: none; }
+.gm-media-actions button:disabled { opacity: .58; cursor: not-allowed; }

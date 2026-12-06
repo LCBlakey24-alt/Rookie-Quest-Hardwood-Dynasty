@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 290">
+ <defs>
+  <linearGradient id="road" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#20313b"/><stop offset="1" stop-color="#05090e"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#ffdc91" stop-opacity=".8"/><stop offset="1" stop-color="#986e3d" stop-opacity="0"/></radialGradient>
+  <linearGradient id="door" x2="0" y2="1"><stop stop-color="#b3804e"/><stop offset="1" stop-color="#5d4434"/></linearGradient>
+  <pattern id="brick" width="78" height="35" patternUnits="userSpaceOnUse"><path d="M0 0h78M0 18h78M36 0v18M67 18v17" stroke="#82909b" stroke-opacity=".13" fill="none"/></pattern>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <path fill="#0a1018" d="M0 0h700v290H0z"/>
+ <path fill="#1b2930" d="M0 24 105 0h595v226L0 189z"/>
+ <path fill="url(#brick)" d="M0 24 105 0h595v226L0 189z"/>
+ <path fill="#222a30" d="M53 69 619 62l37 143-604-23z"/>
+ <path fill="#0e151d" d="M79 82h177v103H79zM500 76h105v127H500z"/>
+ <path fill="#212e39" d="M88 91h150v22H88zm0 32h150v21H88zm0 33h150v19H88z"/>
+ <path fill="url(#road)" d="m0 175 700 39v76H0z"/>
+ <ellipse fill="url(#light)" cx="372" cy="198" rx="229" ry="105"/>
+ <path fill="#0e131a" d="M272 54h190v147H272z"/>
+ <path fill="url(#door)" d="M291 76h151v122l-151-5z"/>
+ <path fill="#25252a" d="M359 76h8v121h-8z"/>
+ <path fill="#50534c" d="M305 91h48v52h-48zm69 0h54v52h-54z"/>
+ <path fill="#b8a165" d="m306 92 43 1-44 42zm69 0h52l-52 46z" opacity=".4"/>
+ <path fill="#d5ba78" d="M344 156h10v3h-10zm26 0h10v3h-10zM327 61h72v6h-72z"/>
+ <path fill="#171c25" d="M253 45h222v12H253z"/>
+ <path fill="#9e6a34" opacity=".28" d="m288 194 151 7 83 64-288-9z"/>
+ <path fill="#181b20" d="M4 248l466 15 230-10v37H0z" opacity=".68"/>
+ <ellipse cx="395" cy="223" rx="64" ry="8" fill="#111722" opacity=".7"/>
+ <path fill="#0b1119" stroke="#49515a" stroke-width="2" d="M336 211q8-22 21-24l70 4q18 5 21 28l-103 1z"/>
+ <path fill="none" stroke="#666969" stroke-width="3" d="M378 189q1-17 13-17 15 0 17 19m-30-2-14 29m44-29 12 29"/>
+ <path fill="#fff" opacity=".1" filter="url(#grain)" d="M0 0h700v290H0z"/>
+</svg>
