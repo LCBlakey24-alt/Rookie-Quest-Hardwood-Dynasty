@@ -1,3 +1,4 @@
+import { BSBL_RULES } from './competitionRules';
 import type { CareerHistory } from '../types/careerSave';
 import type { Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
@@ -8,7 +9,7 @@ import { getSuggestedWageBudget } from './freeAgents';
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 
-export const starterTradeRules = { id: 'bsbl-domestic-v1', throughRound: 16 } as const;
+export const starterTradeRules = { id: 'bsbl-domestic-v1', throughRound: BSBL_RULES.tradeThroughRound } as const;
 export type TradeTerms = { rivalId: string; outgoingId: string; incomingId: string };
 type RivalReply = { kind: 'accept' | 'reject'; reason: string }
   | { kind: 'counter'; reason: string; outgoingId: string; outgoingName: string };

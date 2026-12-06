@@ -208,7 +208,7 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
   }
 }
 
-export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true, physicalMatchups = false, rimFinishes = false): MatchPeriod {
+export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true, physicalMatchups = false, rimFinishes = false, resolveOvertimeTie = true): MatchPeriod {
   const h = buildSide(home, version, trackSpots, rareHands, physicalMatchups, rimFinishes);
   const a = buildSide(away, version, trackSpots, rareHands, physicalMatchups, rimFinishes);
   const collector = impact ? impactCollector(impact.previous) : undefined;
@@ -241,7 +241,7 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
   }
 
   const score = (court: Court) => court.players.reduce((sum, p) => sum + p.line.points, 0);
-  if (overtime && score(h) === score(a)) {
+  if (overtime && resolveOvertimeTie && score(h) === score(a)) {
     // Prototype deciding shot, deliberately logged as a made two to reconcile the scoreboard.
     const winner = rng() < .51 ? h : a;
     const finisher = weighted(winner.players, (p) => p.line.minutes * p.skills.finish, rng);

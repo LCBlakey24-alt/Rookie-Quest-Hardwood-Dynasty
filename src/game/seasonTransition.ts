@@ -1,3 +1,4 @@
+import { BSBL_RULES } from './competitionRules';
 import type { Standing, Team } from '../types/basketball';
 import { rollRivalClubsForward } from './rivalRollover';
 import { completeDevelopmentCamp, budgetForCamp } from './developmentCamps';
@@ -63,7 +64,8 @@ export function startNextSeason(input: SeasonFinish) {
   }), team, returning, projection.departing, season + 1, projection.retiring);
   return {
     season: season + 1,
-    history: input.clubs ? rollRivalClubsForward(nextHistory, input.clubs, returning, season + 1) : nextHistory,
+    history: { ...(input.clubs ? rollRivalClubsForward(nextHistory, input.clubs, returning, season + 1) : nextHistory),
+      competitionRulesId: BSBL_RULES.id },
     team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),

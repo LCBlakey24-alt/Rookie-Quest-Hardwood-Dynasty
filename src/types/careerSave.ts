@@ -1,3 +1,4 @@
+import type { CompetitionRulesId } from '../game/competitionRules';
 import type { ContractOffer } from '../game/contractNegotiation';
 import type { ClubTradeOffer, CompletedClubTrade } from '../game/clubTrades';
 import type { ScoutReport, ShortlistEntry } from '../game/recruitment';
@@ -36,6 +37,7 @@ export type ArchivedGame = Pick<SimulatedGameResult, 'homeTeamId' | 'awayTeamId'
 export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 'games' | 'minutes' | 'points' | 'rebounds' | 'assists'> & { clubName: string };
 
 export type SeasonResultArchive = {
+  competitionRulesId?: CompetitionRulesId;
   seasonNumber: number;
   regularSeasonResults: ArchivedGame[];
   playoffResults: ArchivedGame[];
@@ -78,6 +80,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  competitionRulesId?: CompetitionRulesId;
   firstWeek?: FirstWeekChoice;
   rivalSignings?: RivalSigning[];
   offseasonCamp?: CampPlan;

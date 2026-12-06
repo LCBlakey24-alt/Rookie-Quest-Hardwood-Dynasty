@@ -1,3 +1,5 @@
+import { BSBL_RULES, isBSBLRules, seededDrawKey, type CompetitionRulesId } from './competitionRules';
+import { createSeededRng } from './rng';
 import { mergePlaybookReports, type PlaybookReport } from './playbookReport';
 import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact';
 import type { LiveReplay } from './liveCoaching';
@@ -46,10 +48,13 @@ export type SimulatedGameResult = {
   firstHalf?: MatchPeriod;
   secondHalf?: MatchPeriod;
   overtime?: MatchPeriod;
+  overtimePeriods?: { homeScore: number; awayScore: number }[];
+  competitionRulesId?: CompetitionRulesId;
   secondHalfPace?: { home: Pace; away: Pace };
 };
 
 type SimulateGameOptions = {
+  competitionRulesId?: CompetitionRulesId;
   collectShotQuality?: boolean;
   collectImpact?: boolean;
   collectSpots?: boolean;
@@ -86,6 +91,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  competitionRulesId?: CompetitionRulesId;
   collectSpots?: true;
   rimFinishes?: true; // Older paused fixtures finish without adding new finish-selection rolls.
   physicalMatchups?: true; // Only new fixtures use combine measurements in the engine.
@@ -126,6 +132,7 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const rimFinishes = physicalMatchups && options.rimFinishes !== false;
   const firstHalf = options.tipOffOnly ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] } : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), options.rng ?? Math.random, false, engineVersion, options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
   return { engineVersion, home, away, firstHalf, matchupLabel: getOdds(home, away).matchupLabel,
+    ...(isBSBLRules(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(rareHands ? { rareHands: true } : {}),
     ...(physicalMatchups ? { physicalMatchups: true } : {}),
@@ -146,18 +153,37 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
-  const nextPeriod = (period: 'second' | 'overtime') => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), rng, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true)
+  const repeatedOvertime = isBSBLRules(match.competitionRulesId) && (version === 3 || version === 4 || version === 5);
+  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5
+    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), draw, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;
   const awayScore = firstHalf.awayScore + secondHalf.awayScore;
-  // A tied regulation game gets one decisive five-minute prototype overtime.
-  const overtime = homeScore === awayScore ? nextPeriod('overtime') : undefined;
-  return assembleMatchResult(match, home, away, firstHalf, secondHalf, overtime);
+  if (homeScore !== awayScore) return assembleMatchResult(match, home, away, firstHalf, secondHalf);
+  // Older saved fixtures retain their original one-period prototype ending.
+  if (!repeatedOvertime) return assembleMatchResult(match, home, away, firstHalf, secondHalf, nextPeriod('overtime'));
+  const parts: MatchPeriod[] = [];
+  for (let index = 0; index < 32; index++) {
+    // A degenerate injected RNG must not hang a sim or manufacture points.
+    // After eight tied periods, use a fixture-specific stream for the remaining real possessions.
+    const stream = index < 8 ? rng : createSeededRng(seededDrawKey(match.matchupLabel, `${homeScore}:${index}`));
+    const period = nextPeriod('overtime', stream);
+    parts.push(period);
+    if (period.homeScore !== period.awayScore) {
+      const combined = parts.slice(1).reduce((all, next) => ({
+        homeScore: all.homeScore + next.homeScore, awayScore: all.awayScore + next.awayScore,
+        homeBoxScore: combineBoxScores(all.homeBoxScore, next.homeBoxScore, [], home.rotation),
+        awayBoxScore: combineBoxScores(all.awayBoxScore, next.awayBoxScore, [], away.rotation),
+        impact: mergeImpact(all.impact, next.impact), playbook: mergePlaybookReports(all.playbook, next.playbook),
+      }), parts[0]);
+      return assembleMatchResult(match, home, away, firstHalf, secondHalf, combined, parts);
+    }
+  }
+  throw new Error('The fixture could not produce a valid overtime result. Check that both teams have a playable roster.');
 }
 
-export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: MatchSide, firstHalf: MatchPeriod, secondHalf: MatchPeriod, overtime?: MatchPeriod): SimulatedGameResult {
+export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: MatchSide, firstHalf: MatchPeriod, secondHalf: MatchPeriod, overtime?: MatchPeriod, overtimeParts?: readonly MatchPeriod[]): SimulatedGameResult {
   const { matchupLabel } = match;
   let homeScore = firstHalf.homeScore + secondHalf.homeScore;
   let awayScore = firstHalf.awayScore + secondHalf.awayScore;
@@ -184,6 +210,8 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
   return {
     homeTeamId: home.team.id, awayTeamId: away.team.id,
     homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
+    ...(isBSBLRules(match.competitionRulesId) ? { competitionRulesId: match.competitionRulesId } : {}),
+    ...(overtimeParts?.length ? { overtimePeriods: overtimeParts.map(({ homeScore, awayScore }) => ({ homeScore, awayScore })) } : {}),
     ...(impact ? { playerImpact: impact } : {}),
     ...(playbookReport ? { playbookReport } : {}),
     firstHalf: firstHalf.impact || firstHalf.playbook ? scoreboard(firstHalf) : firstHalf,
@@ -196,7 +224,8 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
       `Half-time: ${home.team.shortName} ${firstHalf.homeScore}–${firstHalf.awayScore} ${away.team.shortName}.`,
       ...(firstHalfLeader ? [`First-half scoring leader: ${firstHalfLeader.playerName} (${firstHalfLeader.points} points).`] : []),
       `Second half: ${secondHalf.homeScore}–${secondHalf.awayScore}. Pace: ${home.team.shortName} ${home.tactics.pace.toLowerCase()}, ${away.team.shortName} ${away.tactics.pace.toLowerCase()}.`,
-      ...(overtime ? [`Overtime: ${overtime.homeScore}–${overtime.awayScore}.`] : []),
+      ...(overtimeParts?.length ? overtimeParts.map((p, index) => `OT${index + 1}: ${p.homeScore}–${p.awayScore}.`)
+        : overtime ? [`Overtime: ${overtime.homeScore}–${overtime.awayScore}.`] : []),
       `Final: ${home.team.shortName} ${homeScore}–${awayScore} ${away.team.shortName}.`,
     ],
   };
@@ -222,7 +251,7 @@ function splitRotation(rotation: RotationPlan, period: 'first' | 'second' | 'ove
     ? new Set([...rotation].sort((a, b) => b.minutes - a.minutes).slice(0, 5).map((row) => row.playerId))
     : null;
   return rotation.map((row) => {
-    if (closingFive) return { ...row, minutes: closingFive.has(row.playerId) ? 5 : 0 };
+    if (closingFive) return { ...row, minutes: closingFive.has(row.playerId) ? BSBL_RULES.overtimeMinutes : 0 };
     const first = Math.floor(row.minutes / 2) + (row.minutes % 2 === 1 && odd++ % 2 === 0 ? 1 : 0);
     return { ...row, minutes: period === 'first' ? first : row.minutes - first };
   });

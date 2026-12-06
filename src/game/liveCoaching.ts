@@ -1,3 +1,4 @@
+import { BSBL_RULES, isBSBLRules } from './competitionRules';
 import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
 import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
@@ -46,7 +47,7 @@ const permitted = (side: Side) => {
 export function liveTime(live: LiveCoaching) {
   const index = live.periods.length - 1;
   const minutes = live.periods[index].minutes;
-  const remaining = (index < 4 ? 10 : 5) - minutes;
+  const remaining = (index < BSBL_RULES.regulationQuarters ? BSBL_RULES.quarterMinutes : BSBL_RULES.overtimeMinutes) - minutes;
   const total = live.periods.reduce((sum, p) => sum + p.minutes, 0);
   const home = live.periods.reduce((score, p) => score + p.homeScore, 0);
   const away = live.periods.reduce((score, p) => score + p.awayScore, 0);
@@ -130,7 +131,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   });
   const home = useSide('home', homeFive);
   const away = useSide('away', awayFive);
-  const mark = `${livePeriodLabel(index)} · ${(index < 4 ? 10 : 5) - periods[index].minutes}:00`;
+  const mark = `${livePeriodLabel(index)} · ${(index < BSBL_RULES.regulationQuarters ? BSBL_RULES.quarterMinutes : BSBL_RULES.overtimeMinutes) - periods[index].minutes}:00`;
   const events: MinuteEvent[] = [];
   const appliedPlan = { five: state.sides === 'home' ? homeFive : awayFive, manual: state.manualFive !== null, tactics: state.tactics };
   const prior = state.appliedPlan;
@@ -169,7 +170,8 @@ export function finishLiveCoaching(match: MatchAtBreak, live: LiveCoaching) {
   if (!liveTime(live).finished) return null;
   const merge = (periods: LiveQuarter[]) => periods.reduce((total, p) => addBox(match, total, p), blank());
   const result = assembleMatchResult(match, match.home, match.away, merge(live.periods.slice(0, 2)),
-    merge(live.periods.slice(2, 4)), live.periods.length > 4 ? merge(live.periods.slice(4)) : undefined);
+    merge(live.periods.slice(2, 4)), live.periods.length > 4 ? merge(live.periods.slice(4)) : undefined,
+    isBSBLRules(match.competitionRulesId) ? live.periods.slice(4) : undefined);
   return {
     ...result,
     secondHalfPace: undefined,
@@ -195,7 +197,7 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
   if (live.manualFive !== null && (!Array.isArray(live.manualFive) || live.manualFive.length !== 5 ||
     new Set(live.manualFive).size !== 5 || !live.manualFive.every((id) => permitted(match[live.sides]).some((p) => p.id === id)))) return false;
   return live.periods.every((p, i) => {
-    const limit = i < 4 ? 10 : 5;
+    const limit = i < BSBL_RULES.regulationQuarters ? BSBL_RULES.quarterMinutes : BSBL_RULES.overtimeMinutes;
     return p && Number.isInteger(p.minutes) && p.minutes >= 0 && p.minutes <= limit &&
       (i === live.periods.length - 1 || p.minutes === limit) &&
       [p.homeBoxScore, p.awayBoxScore].every((rows) => Array.isArray(rows) && rows.every((r) => r && Number.isInteger(r.points) && Number.isInteger(r.minutes))) &&

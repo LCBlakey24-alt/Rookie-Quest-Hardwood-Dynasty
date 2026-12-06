@@ -122,7 +122,10 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
               <> · {homeTeam.shortName}: {latestResult.secondHalfPace.home} pace · {awayTeam.shortName}: {latestResult.secondHalfPace.away} pace</>
             )}
           </p>
-          {latestResult.overtime && <p>Overtime: {latestResult.overtime.homeScore}–{latestResult.overtime.awayScore}</p>}
+          {latestResult.overtimePeriods?.length
+            ? <p aria-label="Overtime scoring">{latestResult.overtimePeriods.map((period, index) =>
+              `OT${index + 1}: ${period.homeScore}–${period.awayScore}`).join(' · ')}</p>
+            : latestResult.overtime && <p>Overtime: {latestResult.overtime.homeScore}–{latestResult.overtime.awayScore}</p>}
         </article>
       )}
 

@@ -1,3 +1,4 @@
+import { BSBL_RULES } from './competitionRules';
 import type { SimulatedGameResult } from './simulateGame';
 import type { Standing } from '../types/basketball';
 
@@ -14,7 +15,7 @@ export type PlayoffMatchup = {
 };
 
 export function getPlayoffSeeds(standings: Standing[]): PlayoffSeed[] {
-  return standings.slice(0, 8).map((standing, index) => ({
+  return standings.slice(0, BSBL_RULES.playoffQualifiers).map((standing, index) => ({
     seed: index + 1,
     standing,
   }));
@@ -23,7 +24,7 @@ export function getPlayoffSeeds(standings: Standing[]): PlayoffSeed[] {
 export function createQuarterFinalMatchups(standings: Standing[]): PlayoffMatchup[] {
   const seeds = getPlayoffSeeds(standings);
 
-  if (seeds.length < 8) return [];
+  if (seeds.length < BSBL_RULES.playoffQualifiers) return [];
 
   return [
     createMatchup('qf-1', 'Quarter-Final', seeds[0], seeds[7]),

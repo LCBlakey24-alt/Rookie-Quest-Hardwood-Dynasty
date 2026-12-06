@@ -1,3 +1,4 @@
+import { BSBL_RULES } from '../game/competitionRules';
 import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
 import type { Standing, Team } from '../types/basketball';
@@ -9,15 +10,16 @@ type LeagueScreenProps = {
   teams: Team[];
   totalGames: number;
   userTeamId: string;
+  usesBSBLRules?: boolean;
   rollover?: CareerHistory['rivalRollover'];
 };
 
-export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGames, userTeamId, rollover }: LeagueScreenProps) {
+export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGames, userTeamId, rollover, usesBSBLRules }: LeagueScreenProps) {
   const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userRank = userStanding ? standings.indexOf(userStanding) + 1 : 0;
-  const playoffTeams = standings.slice(0, 8);
-  const chasingTeams = standings.slice(8);
+  const playoffTeams = standings.slice(0, BSBL_RULES.playoffQualifiers);
+  const chasingTeams = standings.slice(BSBL_RULES.playoffQualifiers);
   const leader = standings[0];
   const playoffCutline = standings[7];
   const firstOut = standings[8];
@@ -36,6 +38,18 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
         <span className="chip">{gamesPlayed}/{totalGames} games played</span>
       </div>
 
+      <details className="panel" aria-label="Competition rules">
+        <summary>Competition rules</summary>
+        <p><strong>On court:</strong> {BSBL_RULES.regulationQuarters} × {BSBL_RULES.quarterMinutes}-minute quarters. {usesBSBLRules
+          ? `A tied game plays as many ${BSBL_RULES.overtimeMinutes}-minute overtimes as needed.`
+          : 'This season keeps its original overtime simulation.'}</p>
+        <p><strong>Playoffs:</strong> Top {BSBL_RULES.playoffQualifiers} advance; one game per round.</p>
+        <p><strong>Final tiebreak:</strong> {usesBSBLRules
+          ? 'Head-to-head wins, then head-to-head point difference and points scored. If needed, use overall point difference, overall points scored, then a saved draw.'
+          : 'Overall point difference, then overall points scored. The new rules take effect next season.'}</p>
+        {usesBSBLRules && gamesPlayed < totalGames && <p className="muted">The table is provisional until all regular-season games are played.</p>}
+        <p><strong>Domestic trades:</strong> Through Round {BSBL_RULES.tradeThroughRound}.</p>
+      </details>
       {rollover && <p className="muted" aria-label="Rival offseason changes">
         Season {rollover.season} rival offseason · {rollover.signings} signings · {rollover.renewed} renewals · {rollover.released} deals expired without renewal · {rollover.retired} retirements
       </p>}
@@ -86,7 +100,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
             <p className="eyebrow">Regular Season</p>
             <h3>Full table</h3>
           </div>
-          <span className="chip">Point difference tiebreaker</span>
+          <span className="chip">{usesBSBLRules ? (gamesPlayed < totalGames ? 'Provisional table' : 'Head-to-head first') : 'Point difference tiebreaker'}</span>
         </div>
 
         <div className="full-standings-table">

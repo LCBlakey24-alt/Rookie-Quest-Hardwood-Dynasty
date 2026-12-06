@@ -1,0 +1,9 @@
+# BSBL competition rules v1
+
+Fictional British Super Basketball League. On-court timing is based on [FIBA Official Basketball Rules 2026, Article 8](https://www.nz.basketball/wp-content/uploads/2026/07/documents-corporate-fiba-official-rules-2026-v1-1.pdf#page=15): four ten-minute quarters, then as many five-minute overtimes as needed. Quick Sim now plays another whole period instead of awarding a deciding basket in a tied overtime. Coach Live also keeps playing full overtimes. Individual periods appear on the result, and minutes and points reconcile.
+
+Final playoff seeding follows [FIBA Appendix D.1.3–D.1.4](https://www.nz.basketball/wp-content/uploads/2026/07/documents-corporate-fiba-official-rules-2026-v1-1.pdf#page=82) for completed, equal-length round robins: same record → head-to-head record → head-to-head differential → head-to-head points → overall differential → overall points → a reproducible season draw. When some teams separate, restart the procedure for each still-tied subset. The midseason table remains provisional; forfeits and disciplinary classification points are not modelled.
+
+The BSBL's own fictional competition choices are top-eight, single-elimination playoffs and a one-for-one domestic trade window through Round 16. Do not claim these are a real British league's rules. The rules ID is saved at the career/season and fixture level. Existing saves retain their current season's rules; the next season adopts v1. Already-paused fixtures without v1 finish on their original settings. New careers start with v1.
+
+This is not a full FIBA simulation. The engine still samples possessions. Shot clock, backcourt violations, player and team fouls, foul-outs, bonus, timeouts, replay and full real-league registration rules are subsequent work. Different competitions can use a different rules ID when their rules are implemented; no second league is selectable yet.

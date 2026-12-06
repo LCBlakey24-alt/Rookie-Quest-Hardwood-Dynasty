@@ -1,3 +1,4 @@
+import { isBSBLRules } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
@@ -113,6 +114,7 @@ export function archiveCompletedSeason(input: {
       ...input.history.resultArchive.filter((archive) => archive.seasonNumber !== input.currentSeason),
       {
         seasonNumber: input.currentSeason,
+        ...(isBSBLRules(input.history.competitionRulesId) ? { competitionRulesId: input.history.competitionRulesId } : {}),
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
         playoffResults: input.playoffResults.map(archiveScore),
         ...(otherTradeStints ? { otherTradeStints } : {}),

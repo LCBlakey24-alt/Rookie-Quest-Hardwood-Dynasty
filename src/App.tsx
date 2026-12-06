@@ -1,3 +1,4 @@
+import { BSBL_RULES, isBSBLRules } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TradeCentre } from './components/TradeCentre';
@@ -205,7 +206,9 @@ export function App() {
   const latestResult = [...results, ...playoffResults]
     .reverse()
     .find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
-  const standings = calculateStandings(effectiveTeams, results);
+  const usesBSBLRules = isBSBLRules(careerHistory.competitionRulesId);
+  const finalTable = usesBSBLRules ? { drawSeed: `${rngSeed}:${currentSeason}` } : undefined;
+  const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
   const nextFixture = outstanding.find((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id);
@@ -411,7 +414,7 @@ export function App() {
   function confirmNewClub(team: Team, openingRoutine: ManagerRoutine) {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
-      careerHistory: establishMarketBaseline(createEmptyCareerHistory(), team),
+      careerHistory: establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: BSBL_RULES.id }, team),
       rngSeed: generateSeed() || 1, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
@@ -540,6 +543,7 @@ export function App() {
         awayRotation: awayIsUser ? lineup : null,
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
+        competitionRulesId: careerHistory.competitionRulesId,
         collectShotQuality: Boolean(prepared),
         collectImpact: Boolean(prepared),
         collectSpots: Boolean(prepared),
@@ -697,7 +701,7 @@ export function App() {
     runSimAction(() => {
       const regular = simulateFixturesBatch(outstanding, createBatchState());
       const finalResults = [...results, ...regular.batchResults];
-      const finalStandings = calculateStandings(regular.state.clubs, finalResults);
+      const finalStandings = calculateStandings(regular.state.clubs, finalResults, finalTable);
       let post = [...playoffResults];
       let state = regular.state;
       for (let round = 0; round < 3; round++) {
@@ -1204,6 +1208,7 @@ export function App() {
             userTeamId={selectedTeam.id}
             focusMode={focusMode}
             rollover={careerHistory.rivalRollover}
+            usesBSBLRules={usesBSBLRules}
           />
         )}
         {activeView === 'Playoffs' && (
