@@ -1219,18 +1219,22 @@ test('live coaching resumes mid-quarter with exact RNG and keeps manual changes 
   assert.deepEqual(tickLiveCoaching(resumed.pendingMatch.match, resumed.pendingMatch.live, reRng), tickLiveCoaching(match, live, draw));
 });
 
-test('forty seasons of fixtures, archives and managed turnover keep distinct affordable recruits', () => {
+test('forty seasons of fixtures, archives and league-wide turnover keep distinct affordable recruits', () => {
   const seed = 1042;
   assert.deepEqual(generateProspectClass(2, seed), generateProspectClass(2, seed));
   assert.notDeepEqual(generateProspectClass(2, seed), generateProspectClass(2, 19));
   let history = createEmptyCareerHistory();
   let club = lockRosterContracts(bristol);
   let department;
-  let retires = 0, transitions = 0, signed = 0;
+  let retires = 0, transitions = 0, signed = 0, rivalRetirements = 0, rivalSignings = 0;
   const generated = new Set();
   const rng = createSeededRng(seed);
   for (let year = 1; year <= 40; year++) {
-    const league = teams.map((team) => team.id === club.id ? club : team);
+    const league = applyRivalRosters(teams.map((team) => team.id === club.id ? club : team), history, year, club.id);
+    const ids = league.flatMap((team) => team.roster.map((player) => player.id));
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(league.every((team) => team.roster.length >= 8 && team.roster.length <= 14));
+    assert.ok(league.filter((team) => team.id !== club.id).every((team) => new Set(team.roster.map(({ position }) => position)).size === 5));
     const play = ({ homeTeamId, awayTeamId }) => simulateGame(league.find(({ id }) => id === homeTeamId),
       league.find(({ id }) => id === awayTeamId), { rng, collectShotQuality: [homeTeamId, awayTeamId].includes(club.id) });
     const regularResults = seasonFixtures.map(play);
@@ -1256,27 +1260,31 @@ test('forty seasons of fixtures, archives and managed turnover keep distinct aff
     assert.equal(projection.shortage, 0);
     assert.equal(new Set(projection.team.roster.map(({ id }) => id)).size, projection.team.roster.length);
     const next = startNextSeason({ season: year, team: club, routine: { ...defaultRoutine, department },
-      standings, regularResults, playoffResults, history, remainingRegularGames: 0, matchInProgress: false, talentSeed: seed });
+      standings, regularResults, playoffResults, history, remainingRegularGames: 0, matchInProgress: false, talentSeed: seed, clubs: teams });
     assert.equal(next.season, year + 1);
     department = next.routine.department;
     retires += next.retiredPlayerNames.length;
     transitions = next.history.retiredPlayers?.filter(({ staffRole }) => staffRole).length ?? 0;
     assert.ok(candidatesForDepartment(department).some(({ id }) => id === `staff-intake-${year + 1}-0`));
     history = next.history;
+    rivalRetirements += history.rivalRollover.retired;
+    rivalSignings += history.rivalRollover.signings;
+    assert.equal(Object.keys(history.rivalRosters).length, teams.length - 1);
     club = next.team;
     assert.equal(history.resultArchive.length, year);
     assert.ok(projection.retiring.every(({ id }) => !availableMarket(history, club).some(({ player }) => player.id === id)));
-    assert.ok(availableMarket(history, club).length < 150);
+    assert.ok(availableMarket(history, club).length < 220);
     if (year % 10 === 0) {
       const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: club.id, selectedTeamState: club, tactics: {},
         results: [], currentSeason: year + 1, careerHistory: history, managerRoutine: { ...defaultRoutine, department } }));
       const encoded = encodeLocalSeasonSave(save);
-      assert.ok(encoded.length < 4 * 1024 * 1024);
+      assert.ok(Buffer.byteLength(encoded, "utf8") < 2 * 1024 * 1024);
       assert.deepEqual(decodeLocalSeasonSave(encoded), save);
       department = save.managerRoutine.department; history = save.careerHistory; club = save.selectedTeamState;
     }
   }
   assert.ok(retires > 0 && transitions > 0 && signed > 0, JSON.stringify({ retires, transitions, signed }));
+  assert.ok(rivalRetirements > 30 && rivalSignings > 50, JSON.stringify({ rivalRetirements, rivalSignings }));
   assert.equal(generated.size, 400);
 });
 

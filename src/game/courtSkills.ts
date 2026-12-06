@@ -89,7 +89,10 @@ export function handSkills(player: Player, overallHandle: number, rareHands = tr
     : stableNumber(player.id, 'dribble-gap') % 13;
   const split = rareHands ? hasAmbidextrousDribble(player.id) ? 0 : Math.max(1, oldSplit) : oldSplit;
   const strong = clamp(overallHandle + split, 25, 99);
-  const weak = clamp(overallHandle - split, 25, 99);
+  const baseWeak = clamp(overallHandle - split, 25, 99);
+  const training = rareHands && Number.isFinite(player.weakHandTraining)
+    ? clamp(Math.floor(player.weakHandTraining ?? 0), 0, 8) : 0;
+  const weak = training && strong > baseWeak ? Math.min(strong - 1, baseWeak + training) : baseWeak;
   return dominant === 'left' ? { left: strong, right: weak, dominant } : { left: weak, right: strong, dominant };
 }
 

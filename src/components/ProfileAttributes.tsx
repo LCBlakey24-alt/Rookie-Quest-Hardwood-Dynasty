@@ -62,6 +62,10 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
             <strong>{dribblingHandLabel(core.hand)}</strong>
             {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand use before pressure.
           </p>
+          {player.lastHandCamp && <p className="gm-profile-note">
+            <strong>After Season {player.lastHandCamp.season} · Weak-hand camp:</strong>{' '}
+            {player.lastHandCamp.hand === 'left' ? 'Left' : 'Right'}-hand dribbling {player.lastHandCamp.before} → {player.lastHandCamp.after}.
+          </p>}
         </>
       ) : view === 'Finishing' ? (
         <Finishing player={player} traits={core} finishing={ratings.finish} />

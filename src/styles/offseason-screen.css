@@ -79,3 +79,16 @@
     flex-direction: column;
   }
 }
+
+.offseason-development { min-inline-size: 0; margin: 0 0 .65rem; }
+.offseason-development legend { padding: 0 .35rem; font-weight: 800; }
+.offseason-development select {
+  max-width: 100%;
+  min-height: 2.15rem;
+  padding: .24rem .5rem;
+  font: inherit;
+  color: #eef3fa;
+  background: #172639;
+  border: 1px solid #607389;
+}
+.offseason-development p { margin: .45rem 0 0; }

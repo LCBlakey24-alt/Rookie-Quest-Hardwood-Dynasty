@@ -1,4 +1,6 @@
 import type { Standing, Team } from '../types/basketball';
+import { rollRivalClubsForward } from './rivalRollover';
+import { completeOffseasonCamp } from './individualDevelopment';
 import { projectOffseasonRoster } from './contractOffseason';
 import { advanceStaffPipeline } from './staffDepartment';
 import { normaliseRoutine } from './managerRoutine';
@@ -20,6 +22,7 @@ type SeasonFinish = {
   remainingRegularGames: number;
   matchInProgress: boolean;
   talentSeed?: number;
+  clubs?: Team[];
 };
 
 export function startNextSeason(input: SeasonFinish) {
@@ -31,28 +34,31 @@ export function startNextSeason(input: SeasonFinish) {
   if (!champion || !final || !clubStanding || history.standingsArchive.some((row) => row.seasonNumber >= season)) return null;
   const projection = projectOffseasonRoster(team);
   if (projection.shortage > 0) return null;
-  const market = prepareProspectMarket(history, team, season + 1, input.talentSeed ?? 0);
+  const { offseasonCamp, ...settledHistory } = history;
+  const returning = completeOffseasonCamp(team, projection.team, offseasonCamp?.season === season ? offseasonCamp.playerId : undefined, season);
+  const market = prepareProspectMarket(settledHistory, team, season + 1, input.talentSeed ?? 0);
   const staff = advanceStaffPipeline(routine.department, projection.retiring, season + 1, market.talentSeed ?? 0);
   const retiringThisYear = projection.retiring.map((player) => ({
     playerId: player.id, name: player.name, age: player.age, season,
     staffRole: staff.alumni.find(({ formerPlayerId }) => formerPlayerId === player.id)?.role,
   }));
   const runnerUp = final.homeSeed.standing.teamId === champion.standing.teamId ? final.awaySeed : final.homeSeed;
+  const nextHistory = rollMarketForward(archiveCompletedSeason({
+    currentSeason: season,
+    history: { ...market, ...(retiringThisYear.length ? { retiredPlayers: [...(market.retiredPlayers ?? []), ...retiringThisYear] } : {}) },
+    championRecord: {
+      seasonNumber: season, championTeamId: champion.standing.teamId, championTeamName: champion.standing.teamName,
+      championSeed: champion.seed, runnerUpTeamId: runnerUp.standing.teamId, runnerUpTeamName: runnerUp.standing.teamName,
+    },
+    standings,
+    regularSeasonResults: regularResults,
+    playoffResults,
+    selectedTeamId: team.id,
+  }), team, returning, projection.departing, season + 1, projection.retiring);
   return {
     season: season + 1,
-    history: rollMarketForward(archiveCompletedSeason({
-      currentSeason: season,
-      history: { ...market, ...(retiringThisYear.length ? { retiredPlayers: [...(market.retiredPlayers ?? []), ...retiringThisYear] } : {}) },
-      championRecord: {
-        seasonNumber: season, championTeamId: champion.standing.teamId, championTeamName: champion.standing.teamName,
-        championSeed: champion.seed, runnerUpTeamId: runnerUp.standing.teamId, runnerUpTeamName: runnerUp.standing.teamName,
-      },
-      standings,
-      regularSeasonResults: regularResults,
-      playoffResults,
-      selectedTeamId: team.id,
-    }), team, projection.team, projection.departing, season + 1, projection.retiring),
-    team: projection.team,
+    history: input.clubs ? rollRivalClubsForward(nextHistory, input.clubs, returning, season + 1) : nextHistory,
+    team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),
     retiredStaffNames: staff.retiredStaff,

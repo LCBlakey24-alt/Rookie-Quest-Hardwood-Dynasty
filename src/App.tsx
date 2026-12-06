@@ -49,7 +49,8 @@ import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
 import { startNextSeason } from './game/seasonTransition';
-import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, expireRivalContracts, getRivalBid, type MarketChoice } from './game/rivalMarket';
+import { OffseasonDevelopment } from './components/OffseasonDevelopment';
+import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, getRivalBid, type MarketChoice } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
 import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
@@ -692,7 +693,7 @@ export function App() {
     const next = startNextSeason({
       season: currentSeason, history: careerHistory, team: selectedTeam, routine, standings,
       regularResults: results, playoffResults, remainingRegularGames: outstanding.length,
-      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed,
+      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed, clubs: teams,
     });
     if (!next) return;
     const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
@@ -701,7 +702,7 @@ export function App() {
     if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
-      setCareerHistory(expireRivalContracts(next.history, teams, next.season));
+      setCareerHistory(next.history);
       setSelectedTeamState(next.team);
       setRotationPlan(normaliseRotation(next.team, rotation));
       setRoutine(next.routine);
@@ -1115,6 +1116,7 @@ export function App() {
             totalGames={seasonFixtures.length}
             userTeamId={selectedTeam.id}
             focusMode={focusMode}
+            rollover={careerHistory.rivalRollover}
           />
         )}
         {activeView === 'Playoffs' && (
@@ -1138,6 +1140,11 @@ export function App() {
         {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} onTrainingFocusChange={setTrainingFocus} />}
         {activeView === 'Summary' && (
           <>
+            {offseasonRoster && <OffseasonDevelopment team={selectedTeam}
+              playerId={careerHistory.offseasonCamp?.season === currentSeason ? careerHistory.offseasonCamp.playerId : undefined}
+              choose={(playerId) => setCareerHistory((history) => ({
+                ...history, offseasonCamp: playerId ? { season: currentSeason, playerId } : undefined,
+              }))} />}
             {offseasonRoster && <article className="panel" aria-label="Offseason">
               <p className="eyebrow">Season {currentSeason} complete</p>
               <h3>Offseason</h3>

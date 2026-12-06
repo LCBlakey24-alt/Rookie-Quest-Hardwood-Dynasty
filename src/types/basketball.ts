@@ -51,6 +51,8 @@ export type Player = {
   fatigue?: number;
   injury?: PlayerInjury | null;
   developmentProgress?: number;
+  weakHandTraining?: number;
+  lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };
   contract?: PlayerContract;
   nextSeasonContract?: PlayerContract;
   plannedMinutes?: number;

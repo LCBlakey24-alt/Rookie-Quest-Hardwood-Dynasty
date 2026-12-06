@@ -1,3 +1,4 @@
+import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
 import type { Standing, Team } from '../types/basketball';
 
@@ -8,9 +9,10 @@ type LeagueScreenProps = {
   teams: Team[];
   totalGames: number;
   userTeamId: string;
+  rollover?: CareerHistory['rivalRollover'];
 };
 
-export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGames, userTeamId }: LeagueScreenProps) {
+export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGames, userTeamId, rollover }: LeagueScreenProps) {
   const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userRank = userStanding ? standings.indexOf(userStanding) + 1 : 0;
@@ -33,6 +35,10 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
         </div>
         <span className="chip">{gamesPlayed}/{totalGames} games played</span>
       </div>
+
+      {rollover && <p className="muted" aria-label="Rival offseason changes">
+        Season {rollover.season} rival offseason · {rollover.signings} signings · {rollover.renewed} renewals · {rollover.released} deals expired without renewal · {rollover.retired} retirements
+      </p>}
 
       <section className="league-summary-grid">
         <SummaryCard label="Your Position" value={userStanding ? ordinal(userRank) : '—'} helper={userStanding ? getTableStatus(userRank, standings.length) : 'Current table rank'} />
