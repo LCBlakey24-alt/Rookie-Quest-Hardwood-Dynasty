@@ -1,3 +1,4 @@
+import type { MedicalCase } from '../game/medicalRoom';
 import type { ClubBrand } from '../game/clubTheme';
 import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
@@ -29,6 +30,7 @@ export type PlayerInjury = {
   type: string;
   severity: InjurySeverity;
   gamesRemaining: number;
+  medical?: MedicalCase;
 };
 
 export type PlayerContract = {

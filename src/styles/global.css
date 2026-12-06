@@ -1238,3 +1238,13 @@ button:disabled {
     text-align: left;
   }
 }
+
+.medical-case-list {
+  display: grid;
+  gap: .55rem;
+  list-style: none;
+  margin: .6rem 0 0;
+  padding: 0;
+}
+.medical-case-list li { padding: .65rem .8rem; }
+.medical-case-list h4 { margin-block: 0 .35rem; }

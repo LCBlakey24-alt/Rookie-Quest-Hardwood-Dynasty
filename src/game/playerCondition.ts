@@ -1,11 +1,13 @@
 import type { Player, PlayerConditionChange, PlayerInjury, RotationPlan, Team } from '../types/basketball';
 import type { TrainingFocus } from '../components/TrainingScreen';
+import { advanceKneeCase, newKneeCase, RECOVERY_MINUTES } from './medicalRoom';
 import { getRotationEntry, normaliseRotation } from './rotation';
 
 export function applyPostGameCondition(
   team: Team,
   rotation: RotationPlan,
   trainingFocus: TrainingFocus,
+  playedMinutes?: ReadonlyMap<string, number>,
 ): { team: Team; changes: PlayerConditionChange[] } {
   const normalisedRotation = normaliseRotation(team, rotation);
   const changes: PlayerConditionChange[] = [];
@@ -14,12 +16,14 @@ export function applyPostGameCondition(
     const entry = getRotationEntry(normalisedRotation, player.id);
     const minutes = entry?.minutes ?? getRoleExpectedMinutes(player);
     const previousFatigue = player.fatigue ?? 0;
-    const updatedExistingInjury = progressInjury(player.injury ?? null, minutes);
+    const medicalCase = player.injury?.medical;
+    const recoveryMinutes = medicalCase ? (playedMinutes?.get(player.id) ?? minutes) : minutes;
+    const updatedExistingInjury = progressInjury(player.injury ?? null, recoveryMinutes);
     const fatigueChange = getFatigueChange(minutes, trainingFocus, updatedExistingInjury);
     const formChange = getFormChange(minutes, previousFatigue, trainingFocus, updatedExistingInjury);
     const moraleChange = getMoraleChange(player, minutes, updatedExistingInjury);
     const nextFatigue = clamp(previousFatigue + fatigueChange, 0, 99);
-    const createdInjury = updatedExistingInjury || minutes === 0 ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus);
+    const createdInjury = medicalCase || updatedExistingInjury || minutes === 0 ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus);
     const nextInjury = createdInjury ?? updatedExistingInjury;
     const nextForm = clamp(player.form + formChange + (createdInjury ? -2 : 0), 40, 99);
     const nextMorale = clamp(player.morale + moraleChange + (createdInjury ? -1 : 0), 40, 99);
@@ -35,7 +39,8 @@ export function applyPostGameCondition(
       nextForm,
       nextMorale,
       injury: nextInjury,
-      note: createConditionNote(minutes, fatigueChange, nextForm - player.form, nextMorale - player.morale, nextInjury, createdInjury),
+      note: medicalCase && !nextInjury ? 'Sore knee recovery completed.'
+        : createConditionNote(recoveryMinutes, fatigueChange, nextForm - player.form, nextMorale - player.morale, nextInjury, createdInjury),
     });
 
     return {
@@ -58,6 +63,7 @@ export function mergeManagedTeam(teams: Team[], managedTeam: Team): Team[] {
 }
 
 export function getFitnessLabel(player: Player) {
+  if (player.injury?.medical) return 'Minor: Sore knee · In recovery';
   if (player.injury) return `${player.injury.severity}: ${player.injury.type} (${player.injury.gamesRemaining})`;
   const fatigue = player.fatigue ?? 0;
 
@@ -117,7 +123,7 @@ function maybeCreateInjury(player: Player, minutes: number, fatigue: number, tra
   }
 
   if (fatigue >= 75) {
-    return { type: 'Sore knee', severity: 'Minor', gamesRemaining: 2 };
+    return newKneeCase(roll);
   }
 
   return { type: 'Heavy knock', severity: 'Knock', gamesRemaining: 1 };
@@ -125,6 +131,7 @@ function maybeCreateInjury(player: Player, minutes: number, fatigue: number, tra
 
 function progressInjury(injury: PlayerInjury | null, minutes: number): PlayerInjury | null {
   if (!injury) return null;
+  if (injury.medical) return advanceKneeCase(injury, minutes);
 
   const recovery = minutes <= 8 ? 1 : 0;
   const nextGamesRemaining = injury.gamesRemaining - recovery;
@@ -149,6 +156,8 @@ function createConditionNote(
   injury: PlayerInjury | null,
   createdInjury: PlayerInjury | null,
 ) {
+  if (createdInjury?.medical) return 'New sore knee case. Open the Medical Room to review options.';
+  if (injury?.medical) return minutes > RECOVERY_MINUTES ? `Sore knee: no recovery progress after more than ${RECOVERY_MINUTES} minutes.` : 'Sore knee: completed a recovery game.';
   if (createdInjury) return `${createdInjury.severity} injury: ${createdInjury.type}. Reduce minutes to help recovery.`;
   if (injury) return `${injury.type} still needs managing for ${injury.gamesRemaining} game${injury.gamesRemaining === 1 ? '' : 's'}.`;
   if (fatigueChange >= 6) return `Heavy ${minutes}-minute workload increased fatigue.`;

@@ -81,6 +81,7 @@ export type CareerHistory = {
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;
   fanMoves?: FanMove[];
+  medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
   prospectIntakeSeason?: number;

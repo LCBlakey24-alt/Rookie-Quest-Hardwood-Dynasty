@@ -1,3 +1,5 @@
+import { MedicalRoom } from './components/MedicalRoom';
+import { medicalAction } from './game/medicalRoom';
 import { FanConsultationPanel } from './components/GMFanFeed';
 import { recordFanMove, saveFanConsultation } from './game/fanFeed';
 import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
@@ -548,7 +550,9 @@ export function App() {
     })) : plan;
     const practice = preparedRoutine.completed;
     const focus = practice.at(-1)?.focus ?? 'Balanced';
-    const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus);
+    const recordedMinutes = played ? new Map(team.roster.map((player) =>
+      [player.id, played.find((row) => row.playerId === player.id)?.minutes ?? 0] as const)) : undefined;
+    const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus, recordedMinutes);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
       result: { ...result, managerPreparation: practice, staffReviewRules: 1 as const,
@@ -1007,6 +1011,8 @@ export function App() {
                 <p>Preparation: {nextFixture ? `Week ${nextFixture.round}` : 'Postseason'} · {WEEK_DAYS[routine.day]} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>
                 <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>Advance One Day</button>
                 <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
+                {selectedTeam.roster.some((player) => player.injury?.medical) &&
+                  <button className="secondary-action" onClick={() => setActiveView('Training')}>Open Medical Room</button>}
               </>
             )}
           </article>
@@ -1160,8 +1166,18 @@ export function App() {
             userTeamId={selectedTeam.id}
           />
         )}
-        {activeView === 'Training' && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
-          onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />}
+        {activeView === 'Training' && <>
+          <MedicalRoom team={selectedTeam} department={routine.department} history={careerHistory} season={currentSeason}
+            onAction={(playerId, staffId, action) => {
+              if (pendingMatch || simulationLock.current) return;
+              const next = medicalAction(careerHistory, selectedTeam, {
+                playerId, staffId, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed, action,
+              });
+              if (next) { setSelectedTeamState(next.team); setCareerHistory(next.history); }
+            }} />
+          <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
+            onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />
+        </>}
         {activeView === 'Summary' && (
           <>
             {offseasonRoster && <OffseasonDevelopment team={selectedTeam} season={currentSeason}

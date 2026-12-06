@@ -132,7 +132,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
               <option key={name} value={name}>{name}</option>)}
           </select></label>
         </div>
-        <p className="muted">Hire within the staff allowance and available posts. Hire decisions are always yours. New coaches can be assigned above. Advisory roles report only, and staff costs do not yet debit club cash.</p>
+        <p className="muted">Hire within the staff allowance and available posts. Hire decisions are always yours. New coaches can be assigned above. Eligible medical staff also work in the Medical Room. Staff wages do not yet debit club cash.</p>
         <div className="staff-hire-grid">
           {available.map((candidate) => {
             const allowed = canHireStaffMember(staff, candidate, budget);
