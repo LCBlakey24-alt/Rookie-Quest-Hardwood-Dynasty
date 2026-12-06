@@ -62,3 +62,62 @@ body:has(.gm-calendar) { overflow-y: auto; }
 @media (max-width: 570px) {
   .gm-calendar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* The club is the page heading; only the calendar stays pinned on scroll. */
+.club-branded .hero-card.gm-club-header {
+  justify-content: flex-start;
+  margin: 0 0 .4rem;
+  padding: .4rem .65rem;
+  gap: .65rem;
+}
+.gm-club-header > :first-child { flex: none; }
+.gm-club-title { min-width: 0; }
+.club-branded .gm-club-header .club-identity-heading { margin: 0; font-size: clamp(1.45rem, 2.65vw, 2rem); }
+.gm-club-title p { margin: .15rem 0 0; color: #d3dce8; font-size: .77rem; }
+.gm-club-record {
+  margin: 0 0 0 auto;
+  padding-inline-start: .75rem;
+  border-inline-start: 1px solid #52647a;
+  text-align: right;
+  flex: none;
+}
+.gm-club-record dt { color: #d3dce8; font-size: .7rem; }
+.gm-club-record dd { margin: 0; font-weight: 800; }
+.gm-game-signature {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .4rem;
+  margin: .8rem 0 .25rem;
+  color: #adb9c9;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.gm-calendar-strip { padding: .25rem .4rem; margin-bottom: .45rem; font-size: .82rem; }
+.gm-calendar-strip .gm-calendar-header { gap: .2rem .35rem; min-height: 0; }
+.gm-calendar-strip .gm-calendar-days { gap: .2rem; margin-top: .2rem; }
+.gm-calendar-strip .gm-calendar-days li { padding: .19rem .29rem; line-height: 1.15; }
+.gm-calendar-strip .gm-calendar-days li > strong { column-gap: .25rem; }
+.gm-calendar-strip > .gm-calendar-note { margin-top: .12rem; display: block; }
+@media (min-width: 1180px) {
+  .gm-calendar-strip.gm-calendar-has-days { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 .55rem; }
+  .gm-calendar-strip.gm-calendar-has-days .gm-calendar-header { display: grid; grid-template-columns: auto 1fr; align-content: center; }
+  .gm-calendar-strip.gm-calendar-has-days .gm-calendar-header strong { font-size: .88em; }
+  .gm-calendar-strip.gm-calendar-has-days .gm-calendar-open { grid-column: 2; justify-self: start; margin: 0; padding: .15rem .3rem; }
+  .gm-calendar-strip.gm-calendar-has-days .gm-calendar-days { margin: 0; }
+  .gm-calendar-strip.gm-calendar-has-days > .gm-calendar-note { grid-column: 1 / -1; }
+}
+
+/* Reuse the shortcuts row instead of reserving space for game branding. */
+.match-day-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .25rem .65rem;
+  margin-top: .65rem;
+  border-top: 1px solid #33485e;
+}
+.match-day-footer .match-day-shortcuts { border: 0; margin-top: 0; min-width: 0; }
+.match-day-footer .gm-game-signature { margin: .55rem 0 .1rem auto; }

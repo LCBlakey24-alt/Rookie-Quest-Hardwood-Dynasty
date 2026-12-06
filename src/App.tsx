@@ -839,16 +839,9 @@ export function App() {
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
       <aside className="sidebar">
-        <div className="sidebar-heading">
-          <div className="brand-lockup">
-            <div className="brand-mark">
-              <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name} logoSrc={selectedTeam.miniLogoUrl ?? selectedTeam.logoUrl} size={28} />
-            </div>
-            <div>
-              <p className="eyebrow">Prototype 0.1</p>
-              <h1>Hardwood Dynasty</h1>
-            </div>
-          </div>
+        <div className="gm-sidebar-controls">
+          <GMDashboardSettings display={displayDensity} focus={focusMode} motion={motionMode}
+            onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
           <button className="sidebar-collapse-toggle" type="button" aria-controls="gm-sidebar-nav" aria-expanded={!sidebarCollapsed}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
               const next = !sidebarCollapsed;
@@ -856,8 +849,6 @@ export function App() {
               writeSidebarCollapsed(next);
             }}><span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span></button>
         </div>
-        <GMDashboardSettings display={displayDensity} focus={focusMode} motion={motionMode}
-          onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
 
         <nav className="sidebar-nav" id="gm-sidebar-nav" aria-label="Main navigation">
           <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
@@ -891,6 +882,17 @@ export function App() {
       </aside>
 
       <section className="content-area" ref={dashboardContent}>
+        <header className="hero-card gm-club-header">
+          <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name}
+            logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={42} decorative />
+          <div className="gm-club-title">
+            <h2 className="club-identity-heading">{selectedTeam.name}</h2>
+            <p>British Super Basketball League · {selectedTeam.nation}</p>
+          </div>
+          {userStanding && <dl className="gm-club-record">
+            <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
+          </dl>}
+        </header>
         <ClubCalendar calendar={calendar}
           openSchedule={activeView === 'Schedule' || activeView === 'Playoffs' ? undefined
             : () => setActiveView(careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule')} />
@@ -923,22 +925,6 @@ export function App() {
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
         )}
-
-        <header className="hero-card">
-          <div>
-            <p className="eyebrow club-eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
-            <h2 className="club-identity-heading">{selectedTeam.name}</h2>
-            <p className="hero-copy">{selectedTeam.identity}. Built for {selectedTeam.playStyle.toLowerCase()} basketball.</p>
-          </div>
-          <div className="team-badge" style={{ borderColor: selectedTeam.primaryColor }}>
-            <TeamLogo
-              teamId={selectedTeam.id}
-              teamName={selectedTeam.name}
-              logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl}
-              size={44}
-            />
-          </div>
-        </header>
 
         {activeView === 'Dashboard' && <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={selectedTeam} /></details>}
 
@@ -1176,6 +1162,7 @@ export function App() {
             />
           </>
         )}
+        {activeView !== 'Dashboard' && <HardwoodSignature />}
       </section>
     </main>
   );
@@ -1223,6 +1210,17 @@ type MatchDayPanelProps = {
   openFreeAgents: () => void;
 };
 
+function HardwoodSignature() {
+  return <div className="gm-game-signature">
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <rect x="3" y="5" width="18" height="14" rx="1" />
+      <path d="M12 5v14M3 9h4v6H3m18-6h-4v6h4" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+    <span>Hardwood Dynasty</span>
+  </div>;
+}
+
 function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
@@ -1255,21 +1253,24 @@ function MatchDayPanel({
             <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Sim to Half-Time</button>
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
           </div>
-          <details className="match-day-shortcuts">
-            <summary>Simulation shortcuts</summary>
-            <div className="option-row">
-              <label>Simulate to <select aria-label="Select simulation target" value={simKeyEvent} onChange={(event) => setSimKeyEvent(event.target.value as SimKeyEvent)}>
-                {(['Next My Game', 'Playoffs Start', 'Season End'] as const).map((option) => <option key={option}>{option}</option>)}
-              </select></label>
-              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToKeyEvent}>Simulate To Key Event</button>
-            </div>
-            <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>
-            <div className="option-row">
-              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateCurrentRound}>Simulate Round {currentRound}</button>
-              <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Regular Season</button>
-            </div>
-            {nextMatchupOdds && <p className="muted">{nextMatchupLabel ? `${nextMatchupLabel} · ` : ''}{nextMatchupOdds} · Rotation estimate, not calibrated to the match engine.</p>}
-          </details>
+          <div className="match-day-footer">
+            <details className="match-day-shortcuts">
+              <summary>Simulation shortcuts</summary>
+              <div className="option-row">
+                <label>Simulate to <select aria-label="Select simulation target" value={simKeyEvent} onChange={(event) => setSimKeyEvent(event.target.value as SimKeyEvent)}>
+                  {(['Next My Game', 'Playoffs Start', 'Season End'] as const).map((option) => <option key={option}>{option}</option>)}
+                </select></label>
+                <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToKeyEvent}>Simulate To Key Event</button>
+              </div>
+              <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>
+              <div className="option-row">
+                <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateCurrentRound}>Simulate Round {currentRound}</button>
+                <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Regular Season</button>
+              </div>
+              {nextMatchupOdds && <p className="muted">{nextMatchupLabel ? `${nextMatchupLabel} · ` : ''}{nextMatchupOdds} · Rotation estimate, not calibrated to the match engine.</p>}
+            </details>
+            <HardwoodSignature />
+          </div>
         </>
       ) : (
         <>
@@ -1283,6 +1284,7 @@ function MatchDayPanel({
             <><button className="primary-action" onClick={openPlayoffs}>Open Playoffs</button>
               <button className="secondary-action" disabled={isSimulating} onClick={finishSeason}>Simulate To Season End</button></>
           )}
+          <HardwoodSignature />
         </>
       )}
     </article>

@@ -21,12 +21,12 @@ export function ClubCalendar({ calendar, openSchedule, compact }: { calendar: Ca
     <summary className="gm-calendar-header">{header}<span className="gm-calendar-note">{days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
     <CalendarDaysList days={days} />
   </details>;
-  return <section className="gm-calendar" aria-label="Club calendar">
+  return <section className={`gm-calendar gm-calendar-strip${days.length ? ' gm-calendar-has-days' : ''}`} aria-label="Club calendar">
     <div className="gm-calendar-header">
       {header}
-      {note && <span className="gm-calendar-note">{note}</span>}
       {openSchedule && <button type="button" className="gm-calendar-open" onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} />}
+    {note && <span className="gm-calendar-note">{note}</span>}
   </section>;
 }

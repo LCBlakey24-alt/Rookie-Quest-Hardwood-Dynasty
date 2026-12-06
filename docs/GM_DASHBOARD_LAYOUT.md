@@ -1,5 +1,7 @@
-# GM dashboard: match first
+# GM dashboard: club first
 
-The dashboard starts with the rolling club calendar, followed immediately by Match Day and its three distinct choices: Coach Live, Sim to Half-Time, and Quick Sim My Next Game. Club identity still appears on the dashboard; kits and first-week guidance are expandable below the match controls. The game does not auto-select a first-week choice.
+The managed club name, crest and league record lead the page. The slim rolling calendar sits directly beneath the heading and stays pinned when scrolling. It still lists all seven days with training, fixtures and the link to Full schedule. The live-match and half-time calendar remains an optional compact disclosure.
 
-Display, Focus and Motion live in one sidebar Settings dialog. Escape and Done close it and return focus to the Settings button. The sidebar collapse button lives inside its header and retains the same saved preference. The Skip to match day link measures the calendar height at activation, moves keyboard focus to Match Day and scrolls it below the sticky strip rather than behind it. None of the changes alter match logic, training decisions or career saves.
+Match Day follows the calendar, with three distinct controls: Coach Live, Sim to Half-Time, and Quick Sim My Next Game. The kit and first-week guide remain expandable; no first-week choice is made automatically.
+
+The sidebar is for navigation and settings, not branding. The small Hardwood Dynasty court mark sits at the lower right of the Match Day panel (or the page footer in other GM sections) and does not cover controls. Escape and Done close the Settings dialog and return focus to its button. The sidebar toggle keeps the same saved preference. Skip to match day measures the current sticky calendar and puts the focused panel below it. None of these changes alter matches, training, or saves.
