@@ -25,6 +25,7 @@ import './styles/club-calendar.css';
 import './styles/gm-phone.css';
 import './styles/nabl.css';
 import './styles/mobile-browser.css';
+import './styles/front-office.css';
 import './styles/game-settings.css';
 
 

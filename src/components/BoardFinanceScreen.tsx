@@ -21,6 +21,7 @@ type BoardFinanceScreenProps = {
   userStanding: Standing | undefined;
   prototypeUnits?: boolean;
   matchday?: ReactNode;
+  children?: ReactNode;
 };
 
 type FinanceSnapshot = {
@@ -32,7 +33,7 @@ type FinanceSnapshot = {
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false, matchday }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false, matchday, children }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
   const history = careerState?.careerHistory;
@@ -66,6 +67,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
 
+      {children}
       <CareerStatusPanel careerState={careerState} />
       {budget && signingLimit !== undefined && <article className="panel" aria-label="Player payroll budget">
         <div className="panel-header"><div><p className="eyebrow">Recruitment</p><h3>Player payroll budget</h3></div>

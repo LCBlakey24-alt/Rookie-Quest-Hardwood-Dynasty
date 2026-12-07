@@ -1,6 +1,6 @@
 import { recruitmentRules } from '../data/recruitmentRules';
 import type { LeagueKey } from '../data/competitions';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
 import { filterRecruitmentMarket, shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
@@ -10,6 +10,7 @@ import type { Position, Team } from '../types/basketball';
 import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../types/careerSave';
 
 type FreeAgentsScreenProps = {
+  children?: ReactNode;
   market: FreeAgentEntry[];
   initialQuery?: string;
   league?: LeagueKey;
@@ -24,7 +25,7 @@ type FreeAgentsScreenProps = {
   nextSeason?: number;
 };
 
-export function FreeAgentsScreen({ market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ children, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
   const [query, setQuery] = useState(initialQuery ?? '');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
@@ -52,6 +53,7 @@ export function FreeAgentsScreen({ market, initialQuery, league, team, history, 
         <p>{recruitmentRules[league].pathway}</p>
         <p className="muted">{recruitmentRules[league].inGame}</p>
       </details>}
+      {children}
       <RecruitmentCompare market={market} recruitment={recruitment} publicStats={publicStats} />
       {decisions.length > 0 && <article className="panel" aria-label="Recent market decisions">
         <h3>Recent market decisions</h3>

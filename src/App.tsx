@@ -1,3 +1,4 @@
+import { ClubWordmark } from './components/ClubWordmark';
 import { LeagueChooser, LeagueMark } from './components/LeagueIdentity';
 import { NablCouncilPanel } from './components/NablCouncilPanel';
 import { GovernorBriefingPanel } from './components/GovernorBriefingPanel';
@@ -140,27 +141,37 @@ const SIM_KEY_EVENT_HINTS: Record<SimKeyEvent, string> = {
   'Season End': 'Sim every remaining regular-season and playoff game.',
 };
 
-const navItems = [
-  { label: 'Dashboard', icon: Activity, enabled: true },
-  { label: 'Inbox', icon: Inbox, enabled: true },
-  { label: 'Roster', icon: Users, enabled: true },
-  { label: 'Development', icon: TrendingUp, enabled: true },
-  { label: 'Contracts', icon: ScrollText, enabled: true },
-  { label: 'Free Agents', icon: UserPlus, enabled: true },
-  { label: 'Trade Centre', icon: UserPlus, enabled: true },
-  { label: 'College Basketball', icon: Users, enabled: true },
-  { label: 'Draft Room', icon: Medal, enabled: true },
-  { label: 'Contract Offers', icon: UserPlus, enabled: true },
-  { label: 'Board & Finance', icon: Banknote, enabled: true },
-  { label: 'Staff', icon: Users, enabled: true },
-  { label: 'Tactics', icon: Shield, enabled: true },
-  { label: 'Schedule', icon: CalendarDays, enabled: true },
-  { label: 'Results', icon: ClipboardList, enabled: true },
-  { label: 'League', icon: Trophy, enabled: true },
-  { label: 'Playoffs', icon: Medal, enabled: true },
-  { label: 'Summary', icon: FileText, enabled: true },
-  { label: 'Training', icon: Dumbbell, enabled: true },
-  { label: 'Analytics', icon: BarChart3, enabled: false },
+const navGroups = [
+  { name: 'Front office', items: [
+    { label: 'Dashboard', icon: Activity, enabled: true },
+    { label: 'Inbox', icon: Inbox, enabled: true },
+  ] },
+  { name: 'Squad', items: [
+    { label: 'Roster', icon: Users, enabled: true },
+    { label: 'Development', icon: TrendingUp, enabled: true },
+    { label: 'Training', icon: Dumbbell, enabled: true },
+    { label: 'Tactics', icon: Shield, enabled: true },
+  ] },
+  { name: 'Recruitment', items: [
+    { label: 'Free Agents', icon: UserPlus, enabled: true },
+    { label: 'Trade Centre', icon: UserPlus, enabled: true },
+    { label: 'College Basketball', icon: Users, enabled: true },
+    { label: 'Draft Room', icon: Medal, enabled: true },
+    { label: 'Contracts', icon: ScrollText, enabled: true },
+    { label: 'Contract Offers', icon: UserPlus, enabled: true },
+  ] },
+  { name: 'Club', items: [
+    { label: 'Board & Finance', icon: Banknote, enabled: true },
+    { label: 'Staff', icon: Users, enabled: true },
+  ] },
+  { name: 'Competition', items: [
+    { label: 'Schedule', icon: CalendarDays, enabled: true },
+    { label: 'Results', icon: ClipboardList, enabled: true },
+    { label: 'League', icon: Trophy, enabled: true },
+    { label: 'Playoffs', icon: Medal, enabled: true },
+    { label: 'Summary', icon: FileText, enabled: true },
+    { label: 'Analytics', icon: BarChart3, enabled: false },
+  ] },
 ] as const;
 
 const DEFAULT_TEAM_ID = 'bristol-breakers';
@@ -1619,34 +1630,37 @@ export function App({ initialNamed, storageNotice }: {
 
         <nav className="sidebar-nav" id="gm-sidebar-nav" aria-label="Main navigation">
           <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
-          {navItems.filter(item => !['College Basketball','Draft Room'].includes(item.label) || isNabl).map((item) => {
-            const Icon = item.icon;
-            const isActive = activeView === item.label;
-            return (
-              <button
-                className={isActive ? 'nav-item active' : 'nav-item'}
-                data-controller-dashboard={item.label === 'Dashboard' && !isActive ? true : undefined}
-                disabled={!item.enabled}
-                aria-label={item.label}
-                aria-current={isActive ? 'page' : undefined}
-                key={item.label}
-                onClick={() => { if (item.enabled) { closeMobileNav(); setRecruitmentLead(undefined); setActiveView(item.label as ActiveView); } }}
-              >
-                <Icon size={16} />
-                <span className="nav-label">{item.label}</span>
-                {!item.enabled && <span className="soon-pill">Soon</span>}
-              </button>
-            );
-          })}
+          {navGroups.map(group => <div className="gm-nav-group" role="group" aria-label={group.name} key={group.name}>
+            <span className="gm-nav-group-label" aria-hidden="true">{group.name}</span>
+            {group.items.filter(item => isNabl || !['College Basketball', 'Draft Room'].includes(item.label)).map(item => {
+              const Icon = item.icon;
+              const isActive = activeView === item.label;
+              return (
+                <button
+                  className={isActive ? 'nav-item active' : 'nav-item'}
+                  data-controller-dashboard={item.label === 'Dashboard' && !isActive ? true : undefined}
+                  disabled={!item.enabled}
+                  aria-label={item.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  key={item.label}
+                  onClick={() => { if (item.enabled) { closeMobileNav(); setRecruitmentLead(undefined); setActiveView(item.label as ActiveView); } }}
+                >
+                  <Icon size={16} />
+                  <span className="nav-label">{item.label}</span>
+                  {!item.enabled && <span className="soon-pill">Soon</span>}
+                </button>
+              );
+            })}
+          </div>)}
         </nav>
-        <article className="panel sidebar-quick-help" style={{ marginTop: '0.6rem' }}>
-          <p className="eyebrow">Quick Help</p>
+        <details className="sidebar-quick-help">
+          <summary>Quick help</summary>
           <div className="assistant-notes">
             <div className="assistant-note"><strong>OVR</strong><span>Current player level right now.</span></div>
             <div className="assistant-note"><strong>POT</strong><span>Projected ceiling with development.</span></div>
             <div className="assistant-note"><strong>Board Confidence</strong><span>Low confidence increases pressure and risk.</span></div>
           </div>
-        </article>
+        </details>
       </aside>
 
       <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
@@ -1654,7 +1668,7 @@ export function App({ initialNamed, storageNotice }: {
           <TeamLogo club={selectedTeam} teamId={selectedTeam.id} teamName={selectedTeam.name}
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={64} decorative />
           <div className="gm-club-title">
-            <h2 className="club-identity-heading">{selectedTeam.name}</h2>
+            <h2 className="club-identity-heading"><ClubWordmark team={selectedTeam} /></h2>
             <p className="gm-league-caption"><LeagueMark league={leagueName} size={17} />{competitions[leagueName].title}{isNabl && ` · ${getNablClub(selectedTeam.id)?.conference}`} · {selectedTeam.nation}</p>
           </div>
           {userStanding && <dl className="gm-club-record">
@@ -1683,7 +1697,7 @@ export function App({ initialNamed, storageNotice }: {
           currentShortcut={activeView === scheduleView ? 'schedule' : activeView === 'Staff' ? 'staff' : undefined}
           openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)} />
         {saveStatus}
-        <div className="gm-career-view" ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
+        <div className="gm-career-view" data-office={!['Dashboard', 'Results', 'Playoffs'].includes(activeView) || undefined} ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
           <details className="panel gm-first-week-guide">
             <summary data-opening-decision={weekChoice ? undefined : true}>
@@ -1902,7 +1916,21 @@ export function App({ initialNamed, storageNotice }: {
             collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, collegeYear), id, collegePrograms) }))}
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
-        {activeView === 'Free Agents' && leagueName === 'BSBL' && <BritishAcademy
+        {activeView === 'Free Agents' && <FreeAgentsScreen key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
+          market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
+          decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
+          nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
+          publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
+          onOpenOffers={(id) => { setContractTargetId(id); setActiveView('Contract Offers'); }}
+          recruitment={{ history: careerHistory, department: routine.department, clock: phoneClock,
+            onShortlist: (id) => setCareerHistory((history) => toggleRecruitmentShortlist(history, market, id)),
+            onReport: (playerId, scoutId, focus) => setCareerHistory((history) => requestRecruitmentReport(history, {
+              playerId, scoutId, focus, market, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
+              requestedAt: !champion && preparationDue ? phoneClock : undefined,
+            })),
+          }}
+        >
+          {leagueName === 'BSBL' && <BritishAcademy
           academy={academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed)} team={selectedTeam}
           season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
           blocked={isSimulating || Boolean(pendingMatch || champion)}
@@ -1920,20 +1948,7 @@ export function App({ initialNamed, storageNotice }: {
             setRotationPlan(normaliseRotation(change.team, rotation));
             setCareerHistory(recordFanMove({ ...careerHistory, britishAcademy: change.academy }, selectedTeam, change.team, id, currentSeason));
           }} />}
-        {activeView === 'Free Agents' && <FreeAgentsScreen key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
-          market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
-          decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
-          nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
-          publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
-          onOpenOffers={(id) => { setContractTargetId(id); setActiveView('Contract Offers'); }}
-          recruitment={{ history: careerHistory, department: routine.department, clock: phoneClock,
-            onShortlist: (id) => setCareerHistory((history) => toggleRecruitmentShortlist(history, market, id)),
-            onReport: (playerId, scoutId, focus) => setCareerHistory((history) => requestRecruitmentReport(history, {
-              playerId, scoutId, focus, market, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
-              requestedAt: !champion && preparationDue ? phoneClock : undefined,
-            })),
-          }}
-        />}
+        </FreeAgentsScreen>}
         {activeView === 'Contract Offers' && <ContractOffers context={contractContext} initialPlayerId={contractTargetId}
           onSubmit={(id, terms) => {
             if (simulationLock.current) return;
@@ -1973,16 +1988,6 @@ export function App({ initialNamed, storageNotice }: {
             }
           }} />}
         {activeView === 'Board & Finance' && <>
-          {activeGovernor && briefingEvidence && <GovernorBriefingPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeGovernor}
-            season={currentSeason} choices={briefingSlots} activeFixtureId={nextFixture?.id} day={routine.day}
-            busy={isSimulating||Boolean(pendingMatch)} detailed={detailedThisFixture}
-            trainingLead={dutyLead(routine.department,'training').member.name} evidence={briefingEvidence}
-            onBook={handleBookGovernor} onResolve={handleGovernorBriefing} />}
-          {employment && !employment.outOfWork && meetingEvidence &&
-            <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
-              day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
-              trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
-              busy={isSimulating||Boolean(pendingMatch)} book={handleBookBoardMeeting} resolve={handleAdvanceDay} />}
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
@@ -1996,20 +2001,31 @@ export function App({ initialNamed, storageNotice }: {
             onPrice={(fixtureId: string, price: TicketPrice) => {
               if (simulationLock.current || pendingMatch) return;
               setCareerHistory(history => confirmTicketPrice(history, nextTicketFixture, currentSeason, selectedTeam.id, fixtureId, price));
-            }} />} />
+            }} />}>
+          {activeGovernor && briefingEvidence && <GovernorBriefingPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeGovernor}
+            season={currentSeason} choices={briefingSlots} activeFixtureId={nextFixture?.id} day={routine.day}
+            busy={isSimulating||Boolean(pendingMatch)} detailed={detailedThisFixture}
+            trainingLead={dutyLead(routine.department,'training').member.name} evidence={briefingEvidence}
+            onBook={handleBookGovernor} onResolve={handleGovernorBriefing} />}
+          {employment && !employment.outOfWork && meetingEvidence &&
+            <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
+              day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
+              trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
+              busy={isSimulating||Boolean(pendingMatch)} book={handleBookBoardMeeting} resolve={handleAdvanceDay} />}
+          </BoardFinanceScreen>
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
         {activeView === 'Staff' && (<>
-          <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}
-            plans={workloadPlans?.limits ?? {}} results={[...results, ...playoffResults]}
-            nextProjection={nextFixture && preparedForOdds ? { id: nextFixture.id, team: preparedForOdds.team,
-              focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
-            recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
-            onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
           <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
+            <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}
+              plans={workloadPlans?.limits ?? {}} results={[...results, ...playoffResults]}
+              nextProjection={nextFixture && preparedForOdds ? { id: nextFixture.id, team: preparedForOdds.team,
+                focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
+              recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
+              onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
               trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} recoveryFixture={recoveryFixture}
               datedPreparedTeam={detailedThisFixture ? preparedForOdds?.team : undefined}
@@ -2248,7 +2264,7 @@ function HardwoodSignature() {
 function FixtureClub({ team, label }: { team: Team; label: string }) {
   return <span className="gm-fixture-club" style={clubThemeProperties(team)}>
     <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={48} decorative />
-    <span className="gm-fixture-identity"><small>{label}</small><span>{team.name}</span></span>
+    <span className="gm-fixture-identity"><small>{label}</small><ClubWordmark team={team} compact /></span>
   </span>;
 }
 

@@ -1,0 +1,81 @@
+/* Management pages share the same neutral reading surface under each club masthead. */
+.app-shell.club-branded {
+  --office-edge: #354352;
+  --office-muted: #b6c4d1;
+}
+.gm-nav-group { display: grid; gap: .08rem; }
+.gm-nav-group-label {
+  margin: .56rem .55rem .12rem;
+  font-size: .67rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--office-muted);
+}
+.sidebar-is-collapsed .gm-nav-group-label { display: none; }
+.gm-nav-group .nav-item { color: #c5d0db; font-weight: 550; }
+.gm-nav-group .nav-item svg { flex-shrink: 0; }
+.sidebar-quick-help { font-size: .85rem; color: var(--office-muted); margin: .85rem .4rem; }
+.sidebar-quick-help summary { cursor: pointer; }
+@media (min-width: 981px) {
+  .app-shell .sidebar { align-self: start; position: sticky; top: 0; height: 100dvh; overflow-y: auto; scrollbar-width: thin; }
+  .app-shell:not(.sidebar-is-collapsed) .sidebar-nav { gap: .12rem; }
+  .app-shell:not(.sidebar-is-collapsed) .gm-nav-group .nav-item { font-size: .89rem; padding: .36rem .55rem; letter-spacing: 0; min-height: 1.95rem; }
+}
+@media (max-width: 980px) {
+  .gm-nav-group { display: contents; }
+  .gm-nav-group-label { display: none; }
+}
+.gm-career-view[data-office] { color-scheme: dark; }
+.gm-career-view[data-office] .screen-heading { align-items: center; flex-wrap: wrap; gap: .6rem 1.15rem; margin-bottom: 0; padding-block: .65rem .8rem; }
+.gm-career-view[data-office] .screen-heading:where(:not(.competition-heading)) h3 { font-size: clamp(1.65rem, 2.6vw, 2.45rem); font-weight: 720; line-height: 1.12; letter-spacing: -.042em; }
+.gm-career-view[data-office] .screen-heading .muted { margin-block: .32rem 0; max-width: 85ch; }
+.gm-career-view[data-office] .panel-header { flex-wrap: wrap; gap: .4rem .85rem; }
+.gm-career-view[data-office] .panel-header h3 { font-size: 1.19rem; line-height: 1.25; letter-spacing: -.02em; }
+.gm-career-view[data-office] .panel { min-width: 0; }
+.gm-career-view[data-office] .panel::before { content: none; }
+.gm-career-view[data-office] article.panel { padding: .85rem 1rem; }
+.gm-career-view[data-office] details.panel > summary { cursor: pointer; padding: .25rem; }
+.gm-career-view[data-office] :is(.roster-summary-card, .schedule-summary-card, .league-summary-card, .playoff-summary-card, .season-summary-card) {
+  min-height: 5.45rem; justify-content: flex-start; gap: .22rem;
+}
+.gm-career-view[data-office] :is(.roster-summary-card, .schedule-summary-card, .league-summary-card, .season-summary-card) strong {
+  font-size: 1.72rem; font-weight: 650; line-height: 1.1;
+}
+.gm-career-view[data-office] .eyebrow { margin: 0 0 .28rem; font-size: .74rem; font-weight: 680; letter-spacing: .09em; }
+.gm-career-view[data-office] .roster-row > .position-pill { padding: 0; border: 0; background: none; }
+.gm-roster-tools { display: flex; flex-wrap: wrap; gap: .45rem 1.55rem; align-items: center; margin-block: .65rem .75rem; }
+.gm-roster-tools .option-row { justify-content: flex-start; gap: .2rem; }
+.gm-tool-label { font-size: .8rem; font-weight: 650; margin-inline-end: .32rem; }
+.gm-career-view .roster-table { gap: 0; }
+.gm-career-view .roster-table > .roster-row {
+  padding-block: .48rem; border: 0; border-bottom: 1px solid var(--office-edge);
+}
+.gm-career-view[data-office] .box-score-row:has(> .action-row:last-child:nth-child(2)) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem 1rem;
+}
+.gm-career-view[data-office] .box-score-row:has(> .action-row:last-child:nth-child(2)) > div:first-child { flex: 1 1 17rem; }
+.gm-career-view[data-office] .box-score-row > .action-row:last-child:nth-child(2) { display: flex; flex-wrap: wrap; gap: .35rem; }
+.gm-career-view[data-office] :is(select, input, textarea) { max-width: 100%; font-family: inherit; }
+.gm-career-view[data-office] .nabl-table { border-collapse: collapse; }
+.gm-career-view[data-office] .nabl-table th { font-size: .85em; letter-spacing: .035em; }
+:root:not([data-high-contrast="true"]) .gm-career-view[data-office] {
+  .panel { border: 1px solid var(--office-edge) !important; background: var(--club-slate) !important; }
+  .screen-heading { border-bottom: 1px solid var(--office-edge); }
+  .panel .panel { background: var(--club-ink) !important; }
+  .eyebrow, .chip { color: var(--office-muted) !important; }
+  .screen-heading:where(:not(.competition-heading)) .eyebrow { color: var(--club-accent) !important; }
+  .muted { color: var(--office-muted); }
+  .box-score-row + .box-score-row { border-top: 1px solid var(--office-edge) !important; }
+  .roster-row-header, .standings-table-header, .nabl-table thead th { color: #d2dee8; background: #22303d; }
+  .roster-row:nth-child(odd):not(.roster-row-header), .nabl-table tbody tr:nth-child(even):not([aria-current=true]) { background: #172330; }
+  .option-button:not(:disabled), .secondary-action:not(:disabled) { border: 1px solid #47596a !important; background: #1a2734 !important; color: #e1eaf1; }
+  .option-button.active, .option-button[aria-pressed=true] { border-color: var(--club-accent) !important; background: var(--club-ink) !important; color: var(--club-accent) !important; }
+  .nabl-table tr[aria-current=true] { background: color-mix(in srgb, var(--club-accent) 12%, var(--club-ink)); }
+  .league-table-panel tr[aria-current=true] > :first-child { border-inline-start: 3px solid var(--club-accent); }
+  .meter-fill { background: var(--club-accent); }
+}
+
+.gm-career-view .league-table-panel .nabl-table :is(th, td):not(:nth-child(2)) { text-align: end; }
+.gm-career-view .league-table-panel .nabl-table th[scope=row] { font-size: 1em; letter-spacing: normal; }
+.gm-career-view .league-table-panel .standings-team-cell span { font-weight: 450; }

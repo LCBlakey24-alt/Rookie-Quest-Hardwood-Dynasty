@@ -74,7 +74,7 @@ with sync_playwright() as pw:
         assert view.evaluate('(el, previous) => el === previous', view_handle)
         assert header.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
         assert calendar.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
-        assert page.locator('.standings-table-row').first.evaluate('(el) => getComputedStyle(el).fontVariantNumeric') == 'tabular-nums'
+        assert page.get_by_role('table', name='BSBL regular season standings').get_by_role('row').first.evaluate('(el) => getComputedStyle(el).fontVariantNumeric') == 'tabular-nums'
         if motion == 'reduce':
             expect(view).to_have_css('transition-duration', '0s')
         else:

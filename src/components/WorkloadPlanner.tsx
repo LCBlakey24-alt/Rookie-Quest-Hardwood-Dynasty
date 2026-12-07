@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StatsTable } from './StatsTable';
 import { type FixtureWorkload, recentWorkload, workloadCapacity, workloadLimit, workloadRotation } from '../game/fixtureWorkload';
 import { createDefaultRotation, regulationRotationMinutes } from '../game/rotation';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -51,14 +52,14 @@ export function WorkloadPlanner({ team, fixtures, plans, results, onPlan, initia
     <p className="muted">Blank = automatic. 0 = rest. Caps apply to Quick Sim and live matches, even when you delegate the rotation. Medical limits apply unless a shortage forces an emergency appearance.</p>
     {available < regulation * 5 && <p role="alert">This plan is {regulation * 5 - available} player-minutes short. Raise caps to avoid emergency minutes.</p>}
     <p className="muted">{known ? 'Fatigue estimate includes remaining prep and a default rotation within your limits, before overtime.' : 'Later fixtures use today’s condition as the starting point. The estimate excludes intervening games, prep and overtime.'}</p>
-    <div className="player-shot-table-wrap"><table><thead><tr>
-      <th>Player</th><th>Last {recent.games || 3} games</th><th>Fatigue now → est.</th><th>Medical</th><th>Fixture minutes cap</th>
-    </tr></thead><tbody>{team.roster.map((p) => <tr key={p.id}>
+    <StatsTable label="Fixture minutes and projected fatigue" columns={['Player', `Last ${recent.games || 3} games`, 'Fatigue now → est.', 'Medical', 'Fixture minutes cap']}>
+      {team.roster.map((p) => <tr key={p.id}>
       <th scope="row">{p.name} · {p.position}</th>
       <td>{recent.games ? (recent.totals.get(p.id) ?? 0) + ' min' : '—'}</td><td>{Math.round(p.fatigue ?? 0)} → {projectedFatigue(p.id)}</td>
       <td>{p.injury ? `${p.injury.type} · ${workloadLimit(p, {}) || 'Rest'}${workloadLimit(p, {}) ? ' min max' : ''}` : '—'}</td>
       <td><input aria-label={`${p.name} fixture minutes cap`} type="number" min={0} max={regulation} step={1} placeholder="Auto"
         value={plan[p.id] ?? ''} onChange={(e) => { if (!e.target.value || e.target.validity.valid) change(p.id, e.target.value); }} /></td>
-    </tr>)}</tbody></table></div>
+    </tr>)}
+    </StatsTable>
   </section>;
 }

@@ -103,21 +103,25 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
           <span className="chip">{team.playStyle}</span>
         </div>
 
-        <div className="roster-table">
-          <div className="option-row" style={{ marginBottom: '1rem' }}>
+        <div className="gm-roster-tools">
+          <div className="option-row" role="group" aria-label="Filter roster">
+            <span className="gm-tool-label">Show</span>
             {(['All', 'Starters', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
-              <button className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
+              <button type="button" aria-pressed={filter === option} className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
                 {option}
               </button>
             ))}
           </div>
-          <div className="option-row" style={{ marginBottom: '1rem' }}>
+          <div className="option-row" role="group" aria-label="Sort roster">
+            <span className="gm-tool-label">Sort by</span>
             {(['Role', 'OVR', 'POT', 'Age', 'PPG'] as const).map((option) => (
-              <button className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
-                Sort: {option}
+              <button type="button" aria-label={`Sort: ${option}`} aria-pressed={sortBy === option} className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
+                {option}
               </button>
             ))}
           </div>
+        </div>
+        <div className="roster-table">
           <div className="roster-row roster-row-header">
             <span>Player</span>
             <span>Pos</span>

@@ -1,4 +1,5 @@
 import { CompetitionHeading } from './LeagueIdentity';
+import { StatsTable } from './StatsTable';
 import { BSBL_RULES } from '../game/competitionRules';
 import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
@@ -56,6 +57,34 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
         <SummaryCard label="Games Remaining" value={`${totalGames - gamesPlayed}`} helper="Before playoff seeding locks" />
       </section>
 
+      <article className="panel league-table-panel">
+        <div className="panel-header">
+          <div>
+            <p className="eyebrow">Regular Season</p>
+            <h3>Full table</h3>
+          </div>
+          <span className="chip">{usesBSBLRules ? (gamesPlayed < totalGames ? 'Provisional table' : 'Head-to-head first') : 'Point difference tiebreaker'}</span>
+        </div>
+
+        <StatsTable label="BSBL regular season standings" columns={['Pos', 'Team', 'P', 'W', 'L', 'Win%', 'PF', 'PA', '+/-']}>
+          {standings.map((standing, index) => (
+            <tr key={standing.teamId} aria-current={standing.teamId === userTeamId ? 'true' : undefined}>
+              <td>{index + 1}</td>
+              <th scope="row">
+                <div className="standings-team-cell">
+                  <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-table-logo" decorative />
+                  <div><strong>{standing.teamName}</strong>
+                    <span>{standing.nation} · {getTableStatus(index + 1, standings.length)}</span></div>
+                </div>
+              </th>
+              <td>{standing.played}</td><td>{standing.wins}</td><td>{standing.losses}</td>
+              <td>{formatPercentage(standing.winPercentage)}</td><td>{standing.pointsFor}</td><td>{standing.pointsAgainst}</td>
+              <td>{standing.pointDifference > 0 ? `+${standing.pointDifference}` : standing.pointDifference}</td>
+            </tr>
+          ))}
+        </StatsTable>
+      </article>
+
       {focusMode === 'League' && <>
         <section className="league-summary-panels">
         <article className="panel league-mini-panel">
@@ -89,52 +118,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
         </article>
       </section>
 
-      <article className="panel league-table-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Regular Season</p>
-            <h3>Full table</h3>
-          </div>
-          <span className="chip">{usesBSBLRules ? (gamesPlayed < totalGames ? 'Provisional table' : 'Head-to-head first') : 'Point difference tiebreaker'}</span>
-        </div>
 
-        <div className="full-standings-table">
-          <div className="standings-table-row standings-table-header">
-            <span>Pos</span>
-            <span>Team</span>
-            <span>P</span>
-            <span>W</span>
-            <span>L</span>
-            <span>Win%</span>
-            <span>PF</span>
-            <span>PA</span>
-            <span>+/-</span>
-          </div>
-
-          {standings.map((standing, index) => {
-            const rank = index + 1;
-            return (
-              <div className={standing.teamId === userTeamId ? 'standings-table-row user-team' : 'standings-table-row'} key={standing.teamId}>
-                <span className="standings-rank">{rank}</span>
-                <div className="standings-team-cell">
-                  <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-table-logo" />
-                  <div>
-                    <strong>{standing.teamName}</strong>
-                    <span>{standing.nation} · {getTableStatus(rank, standings.length)}</span>
-                  </div>
-                </div>
-                <span>{standing.played}</span>
-                <span>{standing.wins}</span>
-                <span>{standing.losses}</span>
-                <span>{formatPercentage(standing.winPercentage)}</span>
-                <span>{standing.pointsFor}</span>
-                <span>{standing.pointsAgainst}</span>
-                <strong>{standing.pointDifference > 0 ? `+${standing.pointDifference}` : standing.pointDifference}</strong>
-              </div>
-            );
-          })}
-        </div>
-      </article>
 
         <section className="league-summary-panels">
         <article className="panel league-mini-panel">
