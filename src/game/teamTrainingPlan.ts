@@ -1,11 +1,12 @@
 import { teamTrainingIntensities, teamTrainingSessions, type TeamTrainingIntensity, type TeamTrainingSessionId } from './teamTrainingEffects';
+import { trainingTarget, type PlayerTrainingAssignment } from './individualTrainingTargets';
 import { gameDateMonth, gameMonthCells, gameMonthLabel } from './monthCalendar';
 
 export const TRAINING_PERIODS = ['morning', 'afternoon', 'evening'] as const;
 export type TrainingPeriod = typeof TRAINING_PERIODS[number];
 export type TrainingBlock = { session: TeamTrainingSessionId; intensity: TeamTrainingIntensity; coachId?: string };
 export type TrainingDayPlan = Partial<Record<TrainingPeriod, TrainingBlock>>;
-export type TrainingLogEntry = { day: number; period: TrainingPeriod; title: string; coach: string; detail: string; load: number; session?: TeamTrainingSessionId };
+export type TrainingLogEntry = { day: number; period: TrainingPeriod; title: string; coach: string; detail: string; load: number; session?: TeamTrainingSessionId; playerId?: string; excludedPlayerIds?: string[] };
 
 export const TEAM_TRAINING_PRESETS = {
   balanced: { label: 'Balanced', description: 'Skills and defence with room for recovery.' },
@@ -18,13 +19,14 @@ export type TrainingPresetId = keyof typeof TEAM_TRAINING_PRESETS;
 export type TeamTrainingPlan = {
   enabled: boolean;
   days: Record<string, TrainingDayPlan>;
+  individual?: Record<string, Record<string, PlayerTrainingAssignment>>;
   recurring?: TrainingPresetId;
   offseason?: { season: number; through: number };
 };
 
 export type TrainingMonthDay = {
   day: number; number: number; inMonth: boolean; today: boolean; locked: boolean;
-  match?: string; plan: TrainingDayPlan;
+  match?: string; plan: TrainingDayPlan; individuals?: Record<string, PlayerTrainingAssignment>;
 };
 export type TeamTrainingMonth = {
   month: number; label: string; canPrevious: boolean; canNext: boolean; days: readonly TrainingMonthDay[];
@@ -67,6 +69,17 @@ export function setTrainingDay(plan: TeamTrainingPlan | undefined, day: number, 
   return { ...emptyTeamTrainingPlan, ...plan, enabled: true, days: { ...plan?.days, [day]: slots } };
 }
 
+export function individualTrainingForDay(plan: TeamTrainingPlan | undefined, day: number): Record<string, PlayerTrainingAssignment> {
+  const assigned = plan?.individual?.[day];
+  if (!assigned || typeof assigned !== 'object' || Array.isArray(assigned)) return {};
+  return Object.fromEntries(Object.entries(assigned).filter(([id, assignment]) => id && assignment
+    && TRAINING_PERIODS.includes(assignment.period) && teamTrainingIntensities.includes(assignment.intensity) && trainingTarget(assignment.target)));
+}
+
+export function setIndividualDay(plan: TeamTrainingPlan | undefined, day: number, assignments: Record<string, PlayerTrainingAssignment>): TeamTrainingPlan {
+  return { ...emptyTeamTrainingPlan, ...plan, enabled: true, individual: { ...plan?.individual, [day]: assignments } };
+}
+
 export function applyTrainingMonth(plan: TeamTrainingPlan | undefined, preset: TrainingPresetId, month: number,
   editable: (date: number) => boolean, repeat?: boolean): TeamTrainingPlan {
   const days = { ...plan?.days };
@@ -89,5 +102,6 @@ export function buildTeamTrainingMonth(month: number, today: number, earliest: n
     days: gameMonthCells(month).map((entry) => ({
       ...entry, today: entry.day === today, locked: !entry.inMonth || !editable(entry.day),
       match: matches.get(entry.day), plan: matches.has(entry.day) ? {} : trainingForDay(plan ? { ...plan, enabled: true } : undefined, entry.day),
+      ...(!matches.has(entry.day) && plan?.individual?.[entry.day] ? { individuals: individualTrainingForDay(plan, entry.day) } : {}),
     })) };
 }

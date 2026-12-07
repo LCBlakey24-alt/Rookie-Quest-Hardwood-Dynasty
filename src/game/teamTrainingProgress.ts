@@ -1,7 +1,8 @@
 import type { Player } from '../types/basketball';
+import type { rimFinishLabels } from './rimFinishing';
 import type { Skill } from './playerSkills';
 
-export type TeamTrainingSkill = Skill | 'strength' | 'vertical' | 'acceleration' | 'speedOffBall' | 'lateral';
+export type TeamTrainingSkill = Skill | keyof typeof rimFinishLabels | 'strength' | 'vertical' | 'acceleration' | 'speedOffBall' | 'lateral';
 export type TeamTrainingProgress = { progress: Partial<Record<TeamTrainingSkill, number>>; gains: Partial<Record<TeamTrainingSkill, number>> };
 export const MAX_TRAINING_GAIN = 8;
 

@@ -2,11 +2,13 @@ import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Team } from '../types/basketball';
 import { advancePreparationDay, INDIVIDUAL_DAY, MATCH_DAY, PRACTICE_SLOTS, type ManagerRoutine } from './managerRoutine';
 import type { StaffDepartment } from './staffDepartment';
-import { runTeamTraining, teamTrainingLoad, teamTrainingSessions } from './teamTrainingEffects';
-import { trainingForDay, TRAINING_PERIODS, type TeamTrainingPlan, type TrainingLogEntry } from './teamTrainingPlan';
+import { runTeamTraining, teamTrainingLoad, teamTrainingSessions, teamTrainingSkillLabels } from './teamTrainingEffects';
+import { trainingTarget } from './individualTrainingTargets';
+import { individualTrainingForDay, trainingForDay, TRAINING_PERIODS, type TeamTrainingPlan, type TrainingLogEntry } from './teamTrainingPlan';
 
 const MAX_DATES_PER_FIXTURE = 32;
 const MAX_LOG_ENTRIES = 60;
+const MAX_PERSONAL_LOG_ENTRIES = 90;
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 
 function validDay(day: number | undefined): day is number {
@@ -23,14 +25,15 @@ export function trainingPrepDays(fixtureDay?: number, priorFixtureDay?: number):
   return Array.from({ length: fixtureDay - first }, (_, index) => first + index);
 }
 
-function recoverNaturally(team: Team): Team {
+function recoverNaturally(team: Team, exclude?: ReadonlySet<string>): Team {
   if (!team.roster.some((player) => (player.fatigue ?? 0) > 0)) return team;
-  return { ...team, roster: team.roster.map((player) => player.fatigue
+  return { ...team, roster: team.roster.map((player) => player.fatigue && !exclude?.has(player.id)
     ? { ...player, fatigue: Math.max(0, player.fatigue - 2) } : player) };
 }
 
-function recentTrainingLoad(log: TrainingLogEntry[], day: number) {
+function recentTrainingLoad(log: TrainingLogEntry[], day: number, playerId: string) {
   return log.reduce((total, entry) => {
+    if (entry.playerId && entry.playerId !== playerId || entry.excludedPlayerIds?.includes(playerId)) return total;
     const elapsed = day - entry.day;
     const weight = elapsed === 0 ? 1 : elapsed === 1 ? .7 : elapsed === 2 ? .4 : 0;
     return total + entry.load * weight;
@@ -58,30 +61,71 @@ export function runTrainingDays({ team, days, plan, log = [], department, recove
     if (day <= lastLogged) continue;
     const schedule = trainingForDay(plan, day);
     const booked = TRAINING_PERIODS.flatMap((period) => schedule[period] ? [{ period, block: schedule[period]! }] : []);
-    if (!booked.length) {
-      roster = recoverNaturally(roster);
-      continue;
-    }
+    const rosterIds = new Set(roster.roster.map(player => player.id));
+    const individual = Object.entries(individualTrainingForDay(plan, day)).filter(([id]) => rosterIds.has(id))
+      .sort(([a], [b]) => a.localeCompare(b));
+    if (!booked.length) roster = recoverNaturally(roster, recoveryFixture ? undefined : new Set(individual.map(([id]) => id)));
     // Full rest takes the whole date. Guided recovery has one effect per day, even on imported plans.
     const fullRest = booked.find(({block}) => block.session === 'rest');
     const recoveryOnce = booked.find(({block}) => block.session === 'recovery');
-    const sessions = fullRest ? [fullRest] : recoveryFixture
+    const sessions = fullRest ? [fullRest] : recoveryFixture && booked.length
       ? [{ period: booked[0].period, block: { session: 'recovery' as const, intensity: 'Light' as const, coachId: undefined } }]
       : booked.filter(entry => entry.block.session !== 'recovery' || entry === recoveryOnce);
-    for (const { period, block } of sessions) {
-      const { team: updated, report } = runTeamTraining({
-        team: roster, session: block.session, intensity: block.intensity, department,
-        coachId: block.coachId,
-        recentLoad: recentTrainingLoad(history, day), phase,
-      });
-      roster = updated;
-      const title = teamTrainingSessions[block.session].label;
-      const recovery = recoveryFixture ? ' · Fixture recovery priority' : '';
-      const detail = `${report.intensity} · Fatigue ${signed(report.averageFatigueChange)} average · ${report.gains} skill gain${report.gains === 1 ? '' : 's'} · ${report.skipped} sat out${recovery}`;
-      history.push({ day, period, session: block.session, title, coach: report.coachName ?? (block.session === 'rest' ? 'Self-directed rest' : 'Staff lead'), detail, load: teamTrainingLoad(block.session, block.intensity) });
+    const withoutIndividuals = Boolean(fullRest || recoveryFixture);
+    for (const period of TRAINING_PERIODS) {
+      const assigned = individual.filter(([, assignment]) => assignment.period === period);
+      const scheduled = sessions.find(item => item.period === period);
+      if (scheduled) {
+        const {block} = scheduled;
+        const exclude = new Set(withoutIndividuals ? [] : assigned.map(([id]) => id));
+        const attendees = roster.roster.filter(player => !exclude.has(player.id));
+        if (attendees.length) {
+          const { team: updated, report } = runTeamTraining({
+            team: { ...roster, roster: attendees }, session: block.session, intensity: block.intensity, department,
+            coachId: block.coachId, recentLoad: id => recentTrainingLoad(history, day, id), phase,
+          });
+          const outcomes = new Map(updated.roster.map(player => [player.id, player]));
+          roster = { ...roster, roster: roster.roster.map(player => outcomes.get(player.id) ?? player) };
+          const title = teamTrainingSessions[block.session].label;
+          const recovery = recoveryFixture ? ' · Fixture recovery priority' : '';
+          const separate = exclude.size ? ' · ' + exclude.size + ' on individual drills' : '';
+          const detail = report.intensity + ' · Fatigue ' + signed(report.averageFatigueChange) + ' average · ' + report.gains + ' skill gain'
+            + (report.gains === 1 ? '' : 's') + ' · ' + report.skipped + ' sat out' + recovery + separate;
+          history.push({ day, period, session: block.session, title,
+            coach: report.coachName ?? (block.session === 'rest' ? 'Self-directed rest' : 'Staff lead'), detail,
+            load: teamTrainingLoad(block.session, block.intensity), ...(exclude.size ? { excludedPlayerIds: [...exclude] } : {}) });
+        }
+      }
+      for (const [id, assignment] of assigned) {
+        const player = roster.roster.find(p => p.id === id);
+        const target = trainingTarget(assignment.target);
+        if (!player || !target) continue;
+        const title = player.name + ' · ' + target.label;
+        if (withoutIndividuals) {
+          history.push({ day, period, playerId: id, title, coach: 'Club training',
+            detail: fullRest ? 'Not run: team full rest.' : 'Not run: fixture recovery priority.', load: 0 });
+          continue;
+        }
+        const { team: updated, report } = runTeamTraining({
+          team: { ...roster, roster: [player] }, session: target.session, skillTargets: target.skills, individual: true,
+          intensity: assignment.intensity, department, coachId: assignment.coachId, phase,
+          recentLoad: recentTrainingLoad(history, day, id),
+        });
+        roster = { ...roster, roster: roster.roster.map(p => p.id === id ? updated.roster[0] : p) };
+        const outcome = report.players[0];
+        const gains = outcome.changes.filter(change => change.after > change.before)
+          .map(change => teamTrainingSkillLabels[change.skill] + ': ' + change.before + ' → ' + change.after);
+        const detail = outcome.skipped ? 'Sat out: ' + outcome.skipped.toLowerCase() + '.'
+          : assignment.intensity + ' · Fatigue ' + signed(outcome.fatigueChange) + ' · '
+            + (gains.length ? gains.join(' · ') : outcome.changes.length ? 'Progress logged; no rating point gained yet.' : 'No gain at current training limit.');
+        history.push({ day, period, playerId: id, title, coach: report.coachName ?? 'Staff lead', detail,
+          load: outcome.skipped ? 0 : teamTrainingLoad(target.session, assignment.intensity) });
+      }
     }
   }
-  return { team: roster, log: history.slice(-MAX_LOG_ENTRIES) };
+  const teamEntries = new Set(history.filter(entry => !entry.playerId).slice(-MAX_LOG_ENTRIES));
+  const playerEntries = new Set(history.filter(entry => entry.playerId).slice(-MAX_PERSONAL_LOG_ENTRIES));
+  return { team: roster, log: history.filter(entry => teamEntries.has(entry) || playerEntries.has(entry)) };
 }
 
 type DatedPrep = {

@@ -1,3 +1,4 @@
+import { teamTrainingBonus } from './teamTrainingProgress';
 import type { DetailedSkills } from './courtSkills';
 import type { Player } from '../types/basketball';
 import type { physicalProfile } from './physicalProfile';
@@ -27,12 +28,12 @@ export function rimFinishingRatings(player: Player, finishing: number, traits: D
   const control = (body.handSpan - 22) * .7;
   const upper = (body.benchFive - 72.5) * .12;
   return {
-    standingDunk: grade(finishing + (body.standingJump - 65) * .28 + (traits.strength - 72) * .20 + (big ? 3 : -2)),
-    drivingDunk: grade(finishing + (body.approachJump - 77) * .30 + (traits.acceleration - 72) * .21 + (slasher ? 5 : 0)),
-    contactDunk: grade(finishing - 10 + (body.approachJump - 77) * .20 + (body.legStrength - 72) * .35 + upper + control),
-    standingLayup: grade(finishing + (big ? 4 : 0) + control),
-    drivingLayup: grade(finishing + (traits.speedWithBall - 72) * .21 + (slasher ? 4 : 0) + control),
-    contactLayup: grade(finishing - 5 + (body.legStrength - 72) * .25 + upper + control),
+    standingDunk: grade(teamTrainingBonus(player, 'standingDunk') + finishing + (body.standingJump - 65) * .28 + (traits.strength - 72) * .20 + (big ? 3 : -2)),
+    drivingDunk: grade(teamTrainingBonus(player, 'drivingDunk') + finishing + (body.approachJump - 77) * .30 + (traits.acceleration - 72) * .21 + (slasher ? 5 : 0)),
+    contactDunk: grade(teamTrainingBonus(player, 'contactDunk') + finishing - 10 + (body.approachJump - 77) * .20 + (body.legStrength - 72) * .35 + upper + control),
+    standingLayup: grade(teamTrainingBonus(player, 'standingLayup') + finishing + (big ? 4 : 0) + control),
+    drivingLayup: grade(teamTrainingBonus(player, 'drivingLayup') + finishing + (traits.speedWithBall - 72) * .21 + (slasher ? 4 : 0) + control),
+    contactLayup: grade(teamTrainingBonus(player, 'contactLayup') + finishing - 5 + (body.legStrength - 72) * .25 + upper + control),
   };
 }
 

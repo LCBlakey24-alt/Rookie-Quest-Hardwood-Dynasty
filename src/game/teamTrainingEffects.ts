@@ -4,6 +4,8 @@ import { detailedSkills, type DetailedSkills } from './courtSkills';
 import { playerSkills, skillLabels } from './playerSkills';
 import { departmentMembers, dutyLead, type StaffDepartment } from './staffDepartment';
 import type { StaffMember } from './staffManagement';
+import { physicalProfile } from './physicalProfile';
+import { rimFinishLabels, rimFinishingRatings } from './rimFinishing';
 import { staffRatings, type StaffSkill } from './staffRatings';
 import { MAX_TRAINING_GAIN, teamTrainingBonus, teamTrainingRemainder, type TeamTrainingSkill } from './teamTrainingProgress';
 
@@ -36,7 +38,7 @@ export type TeamTrainingReport = {
 };
 
 export const teamTrainingSkillLabels = {
-  ...skillLabels, strength: 'Strength', vertical: 'Vertical leap', acceleration: 'Acceleration',
+  ...skillLabels, ...rimFinishLabels, strength: 'Strength', vertical: 'Vertical leap', acceleration: 'Acceleration',
   speedOffBall: 'Speed without the ball', lateral: 'Lateral quickness',
 } satisfies Record<TeamTrainingSkill, string>;
 
@@ -82,29 +84,34 @@ export function teamTrainingCoach(department: StaffDepartment | undefined, sessi
     ?? null;
 }
 
-function rawSkills(player: Player) {
+function rawSkills(player: Player, techniques: boolean) {
   const base = playerSkills(player);
   const detail: DetailedSkills = detailedSkills(player, base);
-  return { ...base, ...detail };
+  const finish = techniques ? rimFinishingRatings(player, base.finish, detail, physicalProfile(player, detail)) : undefined;
+  return { ...base, ...detail, ...finish } as Record<TeamTrainingSkill, number>;
 }
 
-export function runTeamTraining({ team, session, intensity = 'Normal', department, coachId, recentLoad = 0, phase = 'season' }: {
+export function runTeamTraining({ team, session, intensity = 'Normal', department, coachId, recentLoad = 0, phase = 'season', skillTargets, individual = false }: {
   team: Team; session: TeamTrainingSessionId; intensity?: TeamTrainingIntensity; department?: StaffDepartment; coachId?: string;
   /** Sum of actual recent session loads (including earlier sessions on this date). */
-  recentLoad?: number; phase?: 'season' | 'offseason';
+  recentLoad?: number | ((playerId: string) => number); phase?: 'season' | 'offseason';
+  skillTargets?: readonly TeamTrainingSkill[]; individual?: boolean;
 }): { team: Team; report: TeamTrainingReport } {
   const definition: Session = teamTrainingSessions[session];
   const coach = teamTrainingCoach(department, session, coachId);
-  const stress = limit((Number.isFinite(recentLoad) ? Math.max(0, recentLoad) : 0) + teamTrainingLoad(session, intensity) - 1.65, 0, 8);
+  const skills = skillTargets ?? definition.skills;
+  const techniques = skills.some(skill => Object.hasOwn(rimFinishLabels, skill));
   const recovery = session === 'recovery', rest = session === 'rest';
   const group = definition.group;
   const rows: TeamTrainingReport['players'] = [];
   let resultingFatigue = 0, totalFatigue = 0, totalGains = 0, improvedPlayers = 0, totalSkipped = 0;
   const roster = team.roster.map((p) => {
+    const load = typeof recentLoad === 'function' ? recentLoad(p.id) : recentLoad;
+    const stress = limit((Number.isFinite(load) ? Math.max(0, load) : 0) + teamTrainingLoad(session, intensity) - 1.65, 0, 8);
     const fatigue = limit(p.fatigue ?? 0, 0, 99);
     const changes: TrainingChange[] = [];
     const skip: Skip | undefined = rest || recovery ? undefined
-      : p.injury && (p.injury.severity === 'Major' || group === 'Physical' || intensity !== 'Light') ? 'Injury'
+      : p.injury && (individual || p.injury.severity === 'Major' || group === 'Physical' || intensity !== 'Light') ? 'Injury'
       : fatigue >= (intensity === 'Hard' ? 78 : intensity === 'Normal' ? 89 : 96) ? 'Fatigue' : undefined;
 
     // Guided recovery uses a staff session and light workload, while true rest
@@ -115,8 +122,8 @@ export function runTeamTraining({ team, session, intensity = 'Normal', departmen
         + stress * 1.6 + (fatigue >= 60 ? 2 : 0) - (phase === 'offseason' ? 1 : 0));
     const newFatigue = limit(fatigue + exertion, 0, 99);
     const updated: Player = { ...p, fatigue: newFatigue };
-    if (!skip && definition.skills.length) {
-      const prior = rawSkills(p);
+    if (!skip && skills.length) {
+      const prior = rawSkills(p, techniques);
       const gap = limit(p.potential - p.overall, 0, 30);
       const upside = limit(.55 + gap * .032, .55, 1.45);
       const ageFactor = p.age <= 22 ? 1.22 : p.age <= 28 ? 1 : p.age <= 33 ? .82 : .60;
@@ -126,13 +133,13 @@ export function runTeamTraining({ team, session, intensity = 'Normal', departmen
       const maxEarned = Math.min(MAX_TRAINING_GAIN, 3 + Math.floor(gap / 5) + Number(p.age <= 22 && gap >= 8));
       const progress = {...p.teamTraining?.progress};
       const gains = {...p.teamTraining?.gains};
-      for (const [index, key] of definition.skills.entries()) {
+      for (const [index, key] of skills.entries()) {
         const earned = teamTrainingBonus(p, key);
         if (earned >= maxEarned || prior[key] >= 99) continue;
         const aptitude = .78 + careerRng(`training-aptitude:${p.id}:${key}`)() * .44;
-        const rate = .31 * (index ? (definition.skills.length >= 4 ? .70 : .79) : 1)
+        const rate = .31 * (index ? (skills.length >= 4 ? .70 : .79) : 1)
           * ageFactor * teaching * fitness * loadPenalty * upside * aptitude * intensityFactors[intensity].growth
-          * (phase === 'offseason' ? 1.20 : 1) * (p.injury ? .50 : 1);
+          * (phase === 'offseason' ? 1.20 : 1) * (p.injury ? .50 : 1) * (individual && skills.length === 1 ? 1.17 : 1);
         const previous = teamTrainingRemainder(p, key);
         const value = Math.round((previous + rate) * 10000) / 10000;
         const gain = Math.min(1, Math.floor(value));
@@ -143,7 +150,7 @@ export function runTeamTraining({ team, session, intensity = 'Normal', departmen
       }
       if (changes.length) {
         updated.teamTraining = { progress, gains };
-        const current = rawSkills(updated);
+        const current = rawSkills(updated, techniques);
         for (const change of changes) change.after = current[change.skill];
       }
     }

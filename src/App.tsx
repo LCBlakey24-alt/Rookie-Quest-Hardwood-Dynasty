@@ -8,9 +8,10 @@ import { hasPlayIn, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, reg
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
+import { trainingTarget, type PlayerTrainingAssignment } from './game/individualTrainingTargets';
 import { teamTrainingCoachChoices, teamTrainingIntensities, teamTrainingSessions } from './game/teamTrainingEffects';
 import { applyTrainingMonth, buildTeamTrainingMonth, emptyTeamTrainingPlan, lockedTrainingPreset, offseasonTrainingBlock,
-  setTrainingDay, TRAINING_PERIODS, trainingForDay, type TrainingBlock, type TrainingPeriod, type TrainingPresetId } from './game/teamTrainingPlan';
+  individualTrainingForDay, setIndividualDay, setTrainingDay, TRAINING_PERIODS, trainingForDay, type TrainingBlock, type TrainingPeriod, type TrainingPresetId } from './game/teamTrainingPlan';
 import { prepareDatedMatch, runDatedPrepStep, runTrainingDays, trainingPrepDays } from './game/teamTrainingTimeline';
 import { gameDateMonth } from './game/monthCalendar';
 import { WorkloadPlanner } from './components/WorkloadPlanner';
@@ -752,6 +753,20 @@ export function App({ initialNamed, storageNotice }: {
     });
   }
 
+  function assignIndividualTraining(day: number, playerId: string, assignment?: PlayerTrainingAssignment) {
+    if (simulationLock.current || !canEditTraining(day) || !selectedTeam.roster.some(player => player.id === playerId)) return;
+    if (assignment && (!trainingTarget(assignment.target) || !TRAINING_PERIODS.includes(assignment.period)
+      || !teamTrainingIntensities.includes(assignment.intensity))) return;
+    setCareerHistory(previous => {
+      const plan = { ...emptyTeamTrainingPlan, ...previous.teamTraining, enabled: true };
+      if (Object.values(trainingForDay(plan, day)).some(block => block?.session === 'rest')) return previous;
+      const assignments = { ...individualTrainingForDay(plan, day) };
+      if (assignment) assignments[playerId] = assignment;
+      else delete assignments[playerId];
+      return { ...previous, teamTraining: setIndividualDay(plan, day, assignments) };
+    });
+  }
+
   function applyCalendarPreset(preset: TrainingPresetId, repeat?: boolean) {
     if (simulationLock.current || !lockedTrainingPreset(preset)) return;
     setCareerHistory(previous => ({
@@ -1128,7 +1143,8 @@ export function App({ initialNamed, storageNotice }: {
       const openingDay = scheduledRoundDay(leagueName, next.season, 1) ?? trainingMax + MATCH_DAY;
       const train = next.history.teamTraining;
       const retainedTraining = train && { ...train, offseason: undefined,
-        days: Object.fromEntries(Object.entries(train.days ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)) };
+        days: Object.fromEntries(Object.entries(train.days ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)),
+        individual: Object.fromEntries(Object.entries(train.individual ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)) };
       setCareerHistory(openCampMediaCase({ ...next.history, teamTraining: retainedTraining }, next.team, next.season,
         dutyLead(next.routine.department, 'training').member.name));
       setTrainingMonth(undefined);
@@ -1718,7 +1734,7 @@ export function App({ initialNamed, storageNotice }: {
             initialDay={trainingSelectedDate} busy={isSimulating} enabled={Boolean(detailedTraining?.enabled)} repeatingPreset={detailedTraining?.recurring}
             coachName={dutyLead(routine.department, 'training').member.name}
             coaches={session => teamTrainingCoachChoices(routine.department, session)}
-            reports={detailedTrainingLog}
+            reports={detailedTrainingLog} players={selectedTeam.roster} onAssignPlayer={assignIndividualTraining}
             offseason={Boolean(champion && offseasonBlock)}
             onAdvanceOffseason={champion && offseasonBlock && detailedTraining?.enabled && offseasonThrough < offseasonBlock.end
               ? advanceOffseasonTraining : undefined}
@@ -1726,7 +1742,7 @@ export function App({ initialNamed, storageNotice }: {
             onCurrent={() => { setTrainingMonth(currentTrainingMonth); setTrainingSelectedDate(trainingToday); }}
             onEdit={editTrainingBlock} onClear={(day) => {
               if (simulationLock.current || !canEditTraining(day)) return;
-              setCareerHistory(previous => ({ ...previous, teamTraining: setTrainingDay(previous.teamTraining, day, {}) }));
+              setCareerHistory(previous => ({ ...previous, teamTraining: setIndividualDay(setTrainingDay(previous.teamTraining, day, {}), day, {}) }));
             }}
             onApplyPreset={applyCalendarPreset}
             onStopRepeat={() => setCareerHistory(previous => previous.teamTraining
