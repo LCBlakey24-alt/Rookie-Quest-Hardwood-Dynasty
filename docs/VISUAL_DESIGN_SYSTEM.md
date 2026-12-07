@@ -12,6 +12,14 @@ The 17 professional leagues and US College Basketball each have an original comp
 
 All 290 professional clubs and 96 colleges have crests. The original twelve British full badges remain in use. The other clubs use a drawn nickname motif, a club frame and colours, with a short code on the full badge. Tables use the compact variant, and resume cards can use one ink. The club slot supplies its display family. Shared typefaces, motifs and frames can recur across different clubs. An uploaded custom crest remains authoritative.
 
+## Bristol from the front office to the final score
+
+The dashboard puts the club crest, name and record above the calendar. During the first week, the lineup decision names the opponent. The fixture card shows both club wordmarks and their home or away roles. On small screens and at enlarged text sizes the calendar scrolls with the page. Players can move along its seven days with touch, arrow keys or a controller. [Bristol dashboard](art/bristol-front-office.webp)
+
+The live scoreboard keeps the clock between the two scores. The primary match control shares a strip with playback speed and the available coaching actions. The feed gives the latest recorded play its period and time. [Match night](art/bristol-match-night.webp) · [Phone layout](art/bristol-match-night-mobile.webp)
+
+The final report reuses the scoreboard. A two-row table shows saved quarter or half scores and any overtime periods. Each club’s leading scorer comes from its full player box score, including ties. The links below the score lead to shot analysis, staff reviews and player totals. Older records with just a final score can still be opened. [Post-match report](art/bristol-match-report.webp)
+
 ## Design references
 
 - Put playing style, budget and reputation on the club card. Put heritage and historical players under **Club background**. Sports Interactive describes using its overview to surface the most relevant information and letting the player ask for more detail. [Football Manager 26 interface design](https://www.footballmanager.com/fm26/features/fm26s-reimagined-user-interface)
