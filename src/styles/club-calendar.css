@@ -143,3 +143,5 @@ body:has(.gm-calendar) { overflow-y: auto; }
 .schedule-screen .round-block { scroll-margin-top: 12rem; }
 .schedule-screen .round-block:focus-visible { outline: 2px solid var(--club-accent, #fb923c); }
 .schedule-screen .schedule-jump { width: fit-content; }
+
+.gm-calendar-days .gm-calendar-meeting { color: #f2cd83; font-weight: 650; }

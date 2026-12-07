@@ -62,6 +62,9 @@ import { StaffControlPanel } from './components/StaffControlPanel';
 import { departmentMembers, dutyLead } from './game/staffDepartment';
 import { StaffScreen } from './components/StaffScreen';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
+import { BoardDirectorsPanel } from './components/BoardDirectorsPanel';
+import { boardRelationshipEffect, bookDirectorMeeting, directorFor, directorMeetingEvidence, directorOffice,
+  meetingTrainingRoutine, resolveDirectorMeeting, type DirectorRole, type MeetingAction, type MeetingAgenda } from './game/boardDirectors';
 import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
@@ -515,6 +518,18 @@ export function App({ initialNamed, storageNotice }: {
   const chosenTrainingMonth = Math.min(maxTrainingMonth, Math.max(minTrainingMonth, trainingMonth ?? currentTrainingMonth));
   const trainingMonthData = activeView === 'Training' ? buildTeamTrainingMonth(chosenTrainingMonth, trainingToday,
     trainingMin, trainingMax, canEditTraining, matchesOnTrainingCalendar, detailedTraining) : undefined;
+  const officeMap = careerHistory.boardDirectors;
+  const activeDirectorOffice = employment && !employment.outOfWork && officeMap && Object.hasOwn(officeMap,selectedTeam.id)
+    ? officeMap[selectedTeam.id] : undefined;
+  const boardAppointment = directorOffice(activeDirectorOffice).pending;
+  const nextBoardMeeting = boardAppointment?.season === currentSeason && !pendingMatch ? boardAppointment : undefined;
+  const boardFixtureDate = nextFixture ? fixtureDays.get(nextFixture.id) : undefined;
+  const academyPrefix = `brit-academy-${selectedTeam.id}-`;
+  const academyMinutes = activeView === 'Board & Finance' ? results.filter(involvesClub).reduce((total,result) => {
+    const box = result.homeTeamId===selectedTeam.id ? result.homeBoxScore : result.awayBoxScore;
+    return total + (box ?? []).reduce((minutes,row) => minutes+(row.playerId.startsWith(academyPrefix) ? row.minutes : 0),0);
+  },0) : 0;
+  const meetingEvidence = employment ? directorMeetingEvidence(selectedTeam,employment,academyMinutes) : undefined;
   const shortTurnaround = clearDays !== undefined && clearDays < 3;
   const calendar = buildClubCalendar({
     season: currentSeason, league: leagueName, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
@@ -527,11 +542,13 @@ export function App({ initialNamed, storageNotice }: {
     followingFixture: futureClubFixtures[1],
     recoveryFixture, recoveryFollowing: recoveryFor(futureClubFixtures[1]?.id),
     detailed: detailedThisFixture,
+    meeting: nextBoardMeeting && { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name },
     inProgress: Boolean(pendingMatch),
   });
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
-  const boardConfidence = employment?.confidence ?? calculateBoardConfidence({
+  const boardConfidence = employment ? Math.max(0,Math.min(100,employment.confidence +
+    (employment.outOfWork ? 0 : boardRelationshipEffect(activeDirectorOffice)))) : calculateBoardConfidence({
     standings,
     selectedTeamId: selectedTeam.id,
     latestUserGame: userGameResult,
@@ -543,6 +560,7 @@ export function App({ initialNamed, storageNotice }: {
   const injuredCount = selectedTeam.roster.filter((player) => Boolean(player.injury)).length;
   const developmentReady = selectedTeam.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential).length;
   const managerTasks = [
+    nextBoardMeeting ? `Board meeting: ${directorFor(selectedTeam.id,nextBoardMeeting.role).name} · ${fixtureDate(nextBoardMeeting.date,true)}.` : null,
     tiredCount > 0 ? `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` : null,
     injuredCount > 0 ? `${injuredCount} injury case${injuredCount === 1 ? '' : 's'} need minute protection` : null,
     developmentReady > 0 ? `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` : null,
@@ -892,12 +910,30 @@ export function App({ initialNamed, storageNotice }: {
     if (work) { setSelectedTeamState(work.team); setCareerHistory(work.history); }
   }
 
-  function handleAdvanceDay() {
-    if (simulationLock.current || !preparationDue) return;
-    const prepared = runDatedPrepStep({ team: selectedTeam, routine, manualFocus: trainingFocus, clearDays, recoveryFixture,
-      dates: nextTrainingDates, plan: detailedTraining, log: detailedTrainingLog });
+  function updateDirectorOffice(office: NonNullable<typeof activeDirectorOffice>) {
+    setCareerHistory(previous => ({ ...previous,
+      boardDirectors: { ...previous.boardDirectors, [selectedTeam.id]: office } }));
+  }
+
+  function handleBookBoardMeeting(role: DirectorRole, day: number) {
+    if (!employment || employment.outOfWork || !nextFixture || boardFixtureDate===undefined || pendingMatch || simulationLock.current) return;
+    const next = bookDirectorMeeting(activeDirectorOffice,role,{ season:currentSeason, fixtureId:nextFixture.id,
+      day, date:boardFixtureDate-MATCH_DAY+day },routine.day);
+    if (next) updateDirectorOffice(next);
+  }
+
+  function handleAdvanceDay(action: MeetingAction = 'Advance', agenda?: MeetingAgenda) {
+    if (simulationLock.current || pendingMatch || !preparationDue || routine.day>=MATCH_DAY) return;
+    const changed = nextFixture && resolveDirectorMeeting(activeDirectorOffice, { season:currentSeason,fixtureId:nextFixture.id,
+      day:routine.day },action,meetingEvidence,agenda);
+    if (action!=='Advance' && !changed) return;
+    if (changed) updateDirectorOffice(changed);
+    if (action==='Cancel') return;
+    const prepared = runDatedPrepStep({ team: selectedTeam,
+      routine:action==='Attend' && !detailedThisFixture ? meetingTrainingRoutine(routine) : routine,
+      manualFocus: trainingFocus, clearDays, recoveryFixture, dates: nextTrainingDates, plan: detailedTraining, log: detailedTrainingLog });
     setSelectedTeamState(prepared.team);
-    setRoutine(prepared.routine);
+    setRoutine({ ...prepared.routine,training:routine.training });
     if (prepared.log !== detailedTrainingLog) setCareerHistory(previous => ({ ...previous, teamTrainingLog: prepared.log }));
   }
 
@@ -907,6 +943,7 @@ export function App({ initialNamed, storageNotice }: {
     return {
       rivalWorkload: history.rivalWorkload,
       matchdayReceipts: readGateLedger(history),
+      directorOffice: activeDirectorOffice,
       trainingLog: detailedTrainingLog,
       managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport,
       clubs: applyRivalRosters(mergeTeamState(teams, selectedTeam), history, currentSeason, selectedTeam.id),
@@ -955,7 +992,9 @@ export function App({ initialNamed, storageNotice }: {
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
         })) : undefined;
-    return { match, preparedRoutine: prepared?.routine ?? null, trainingLog: prepared?.log ?? state.trainingLog, gate };
+    const directorOffice = prepared ? resolveDirectorMeeting(state.directorOffice,
+      { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.directorOffice : state.directorOffice;
+    return { match, preparedRoutine: prepared?.routine ?? null, trainingLog: prepared?.log ?? state.trainingLog, gate, directorOffice };
   }
 
   function settleFixture(fixtureId: string, match: MatchAtBreak, preparedRoutine: ManagerRoutine | null,
@@ -1012,8 +1051,8 @@ export function App({ initialNamed, storageNotice }: {
   function simulateFixturesBatch(fixtures: Fixture[], state: ReturnType<typeof createBatchState>) {
     const batchResults: SimulatedGameResult[] = [];
     for (const fixture of fixtures) {
-      const { match, preparedRoutine, trainingLog, gate } = startFixture(fixture, state);
-      const settled = settleFixture(fixture.id, match, preparedRoutine, { ...state, trainingLog }, gate);
+      const { match, preparedRoutine, trainingLog, gate, directorOffice } = startFixture(fixture, state);
+      const settled = settleFixture(fixture.id, match, preparedRoutine, { ...state, trainingLog, directorOffice }, gate);
       const result = modernFixtures && !preparedRoutine ? compactFixtureResult(settled.result) : settled.result;
       batchResults.push(modernFixtures ? { ...result, fixtureId: fixture.id } : result);
       state = settled.state;
@@ -1028,7 +1067,7 @@ export function App({ initialNamed, storageNotice }: {
     runSimAction(() => {
       const { batchResults, state } = simulateFixturesBatch(fixtures.slice(0, index), createBatchState());
       const fixture = fixtures[index];
-      const { match, preparedRoutine, trainingLog, gate } = startFixture(fixture, state, live);
+      const { match, preparedRoutine, trainingLog, gate, directorOffice } = startFixture(fixture, state, live);
       if (!preparedRoutine) return;
       if (batchResults.length) {
         commitBatchState(state);
@@ -1038,6 +1077,7 @@ export function App({ initialNamed, storageNotice }: {
       if (trainingLog !== detailedTrainingLog) {
         setCareerHistory(previous => ({ ...previous, teamTrainingLog: trainingLog }));
       }
+      if (directorOffice && directorOffice!==state.directorOffice) updateDirectorOffice(directorOffice);
       setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine, ...(gate ? { gate } : {}),
         ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
     });
@@ -1084,10 +1124,14 @@ export function App({ initialNamed, storageNotice }: {
   }
 
   function commitBatchState(state: ReturnType<typeof createBatchState>) {
-    setCareerHistory(previous => (previous.rivalWorkload === state.rivalWorkload
+    setCareerHistory(previous => {
+      const directorChanged = state.directorOffice && state.directorOffice!==previous.boardDirectors?.[selectedTeam.id];
+      return (!directorChanged && previous.rivalWorkload === state.rivalWorkload
       && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
-      : { ...previous, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts });
+      : { ...previous, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
+        ...(directorChanged && { boardDirectors:{ ...previous.boardDirectors,[selectedTeam.id]:state.directorOffice! } }) };
+    });
     setSelectedTeamState(state.managedTeam);
     setRoutine(state.routine);
     setLatestConditionReport(state.conditionReport);
@@ -1663,7 +1707,8 @@ export function App({ initialNamed, storageNotice }: {
             {preparationDue && (
               <>
                 <p>Preparation: {calendar.position} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : clearDays === 0 ? 'No passive rest' : 'Recovery'}</p>
-                <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>{leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>
+                <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={() => handleAdvanceDay()}>{leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>
+                {nextBoardMeeting?.day === routine.day && <button className="primary-action" onClick={() => setActiveView('Board & Finance')}>Open board meeting</button>}
                 <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
                 {selectedTeam.roster.some((player) => player.injury?.medical) &&
                   <button className="secondary-action" onClick={() => setActiveView('Training')}>Open Medical Room</button>}
@@ -1837,6 +1882,11 @@ export function App({ initialNamed, storageNotice }: {
             }
           }} />}
         {activeView === 'Board & Finance' && <>
+          {employment && !employment.outOfWork && meetingEvidence &&
+            <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
+              day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
+              trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
+              busy={isSimulating||Boolean(pendingMatch)} book={handleBookBoardMeeting} resolve={handleAdvanceDay} />}
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}

@@ -4,7 +4,7 @@ import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
 import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './managerRoutine';
 
-type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'>;
+type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'> & { id?: string };
 type CalendarInput = {
   season: number;
   league?: LeagueKey;
@@ -18,12 +18,13 @@ type CalendarInput = {
   previousFixture?: Pick<CalendarFixture, 'round'>;
   inProgress?: boolean;
   detailed?: boolean;
+  meeting?: { fixtureId: string; day: number; name: string };
   recoveryFixture?: boolean;
   recoveryFollowing?: boolean;
   mode?: 'weekly' | 'fixture';
 };
 
-export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, recoveryFixture, recoveryFollowing, mode = 'weekly' }: CalendarInput) {
+export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, mode = 'weekly' }: CalendarInput) {
   const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
     league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
   const matchDate = dayFor(fixture);
@@ -58,6 +59,7 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
       weekday: mode === 'fixture' ? slotLabel(day) : WEEK_DAYS[day],
       shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
+      meeting: meeting && scheduled?.id === meeting.fixtureId && day === meeting.day ? meeting.name : undefined,
     };
   }) : [];
   const note = inProgress ? 'Match in progress' : !fixture

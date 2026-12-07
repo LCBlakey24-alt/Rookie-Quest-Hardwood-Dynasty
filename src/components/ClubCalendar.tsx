@@ -6,11 +6,12 @@ type Calendar = ReturnType<typeof buildClubCalendar>;
 
 function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
   return <ol className="gm-calendar-days" aria-label={mode === 'fixture' ? 'Current and upcoming fixture slots' : 'Today and the next six days'}>
-    {days.map(({ weekday, shortLabel, today, kind, label, date }, index) => (
+    {days.map(({ weekday, shortLabel, today, kind, label, date, meeting }, index) => (
       <li key={index} aria-current={today ? (mode === 'fixture' ? 'step' : 'date') : undefined} data-kind={kind}>
         <strong>{date === undefined ? <abbr title={weekday}>{shortLabel}</abbr>
           : <time dateTime={fixtureIsoDate(date)}>{fixtureDate(date)}</time>}{today && <small>{mode === 'fixture' ? 'Now' : 'Today'}</small>}</strong>
         <span>{label}</span>
+        {meeting && <span className="gm-calendar-meeting">Board: {meeting}</span>}
       </li>
     ))}
   </ol>;
@@ -24,7 +25,7 @@ export function ClubCalendar({ calendar, openSchedule, compact }: { calendar: Ca
     {rest === 'Back-to-back' ? ' · Back-to-back' : beforeNext === 'Back-to-back' ? ' · Next game the following day' : ''}
   </span>;
   if (compact) return <details className="gm-calendar gm-calendar-compact">
-    <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
+    <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.meeting ? `Board: ${days[0].meeting}` : days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
     <CalendarDaysList days={days} mode={mode} />
   </details>;
   return <section className={`gm-calendar gm-calendar-strip${days.length ? ' gm-calendar-has-days' : ''}`} aria-label="Club calendar">
