@@ -173,12 +173,14 @@ Required:
 
 ## Motion
 
-Fade the changing view over 120–180 ms. Keep the persistent header and calendar still. Short panels and the phone rise and fade over 180–220 ms and return focus to their opening control. A typing indicator requires a scheduled reply. Keep every control usable throughout a transition and honour both the game setting and the system’s reduced-motion preference.
+The GM content pane fades over 150 ms. The header, calendar and data rows stay still. The phone and settings panels rise and fade over 200 ms. Closing releases focus and pointer input immediately. Keyboard, D-pad and left stick can move to the next control during these transitions. Both the saved motion preference and the system preference take effect. [Front office motion](art/front-office-motion.mp4)
 
-On match night, briefly highlight the changed score and show the newest possession first. Mark quarter breaks with a short banner and keep a readable period label. Allow pause, substitutions and tactical changes when the competition rules permit. Playback speed controls presentation timing independently of simulation.
+A score increase briefly lights the changed total and shows the points gained. New entries appear at the top of the play feed. A quarter-ending cue settles into the lineup and tactics reminder while the GM can already use those controls. Filtering the feed or changing motion settings on a paused game keeps the displayed match state. [Match night motion](art/match-night-motion.mp4)
+
+On a TV, the filled title-menu row follows controller focus. Select goes into the highlighted item. Back closes a dialog or returns to the previous setup screen. The shoulder buttons jump between the GM navigation menu and the current screen. Check at 1080p TV distance and on a laptop before checking phone layouts.
 
 ## Implementation order
 
-1. Exercise the existing Bristol opening menu, dashboard and live scoreboard. Repeat with a contrasting club.
+1. Exercise the existing Bristol opening menu, dashboard and live scoreboard. Repeat with a contrasting club. Run the desktop and TV controller checks first.
 2. Reuse shared theme, scoreboard, table, focus and motion rules across desktop, mobile and TV. Use the same save format and match rules for all three.
 3. Check full, small and one-colour club marks at their actual sizes, and inspect kits including the shorts. Preserve the player’s face when a transfer changes the jersey. Long cinematics and 3D highlights remain later work.
