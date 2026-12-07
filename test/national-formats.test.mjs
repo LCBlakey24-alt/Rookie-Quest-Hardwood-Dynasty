@@ -20,10 +20,10 @@ const {simulateGame}=await mod('game/simulateGame');
 const score=(f,winnerTeamId=f.homeTeamId)=>({fixtureId:f.id,homeTeamId:f.homeTeamId,awayTeamId:f.awayTeamId,winnerTeamId,
   homeScore:f.homeTeamId===winnerTeamId?87:79,awayScore:f.awayTeamId===winnerTeamId?87:79,topPerformers:[]});
 
-test('all 16 competitions and 272 club slots are distinct',()=>{
+test('all 17 competitions and 290 club slots are distinct',()=>{
   assert.equal(nationalKeys.length,12);
-  assert.equal(allStockClubs.length,272);
-  assert.equal(new Set(allStockClubs.map(t=>t.id)).size,272);
+  assert.equal(allStockClubs.length,290);
+  assert.equal(new Set(allStockClubs.map(t=>t.id)).size,290);
   const people=allStockClubs.flatMap(t=>t.roster.map(p=>p.id));
   assert.equal(new Set(people).size,people.length);
 });

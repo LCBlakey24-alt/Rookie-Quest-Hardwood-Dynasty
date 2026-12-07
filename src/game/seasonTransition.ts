@@ -1,3 +1,7 @@
+import { applyRivalRosters } from './rivalMarket';
+import { settleIberianPyramid } from './iberianPyramid';
+import { iberianPromotion } from './iberianPromotion';
+import { competitions } from '../data/competitions';
 import { draftComplete } from './nablDraft';
 import { availableRookieRights, finishDraftYear, placeRivalRookies, rosterWithRookies } from './nablDraftRoster';
 import { MIN_ROSTER_SIZE } from './contracts';
@@ -6,7 +10,7 @@ import { nationalKeyForRules } from '../data/nationalFormats';
 import { nationalPostseason } from './nationalPostseason';
 import { europePostseason } from './europePostseason';
 import { nablPostseason, nablTables } from './nablPostseason';
-import { BSBL_RULES, isEuropeRules, isNABLRules, usesCompetitionClock } from './competitionRules';
+import { BSBL_RULES, IBL_RULES, isIB2Rules, isEuropeRules, isNABLRules, usesCompetitionClock } from './competitionRules';
 import type { Standing, Team } from '../types/basketball';
 import { rollRivalClubsForward } from './rivalRollover';
 import { completeDevelopmentCamp, budgetForCamp } from './developmentCamps';
@@ -39,8 +43,9 @@ export function startNextSeason(input: SeasonFinish) {
   if (input.remainingRegularGames !== 0 || input.matchInProgress) return null;
   const rules = history.competitionRulesId;
   const nationalKey = nationalKeyForRules(rules);
+  const iberianTier = isIB2Rules(rules) ? 'IB2' : rules === IBL_RULES.id ? 'IBL' : undefined;
   const post = isNABLRules(rules) ? nablPostseason(nablTables(standings, regularResults), playoffResults, regularResults)
-    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
+    : iberianTier === 'IB2' ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
   const champion = post ? post.champion : getChampion(standings, playoffResults);
   const final = post ? null : createFinalMatchup(standings, playoffResults);
   const runnerUp = post ? post.runnerUp : final && (final.homeSeed.standing.teamId === champion?.standing.teamId ? final.awaySeed : final.homeSeed);
@@ -64,6 +69,15 @@ export function startNextSeason(input: SeasonFinish) {
     : { team: projection.team, history: consolidated };
   const returning = rosterWithRookies(camp.team,rights);
   const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
+  const iberianClubs = iberianTier ? (input.clubs ?? [...competitions.IBL.teams, ...competitions.IB2.teams]) : undefined;
+  const moved = iberianTier && iberianClubs ? settleIberianPyramid({
+    season, seed: market.talentSeed ?? input.talentSeed ?? 0, managedLeague: iberianTier,
+    managedTable: standings, managedPlayoffResults: playoffResults, membership: history.iberianPyramid,
+    clubsIndex: applyRivalRosters(iberianClubs.map(club => club.id === team.id ? team : club), history, season, team.id),
+  }) : undefined;
+  if (iberianTier && !moved) return null;
+  const leagueMovement = moved?.moves.find(move => move.clubId === team.id);
+  const nextRules = leagueMovement ? competitions[leagueMovement.to].id : usesCompetitionClock(rules) ? rules : BSBL_RULES.id;
   const staff = advanceStaffPipeline(routine.department, projection.retiring, season + 1, market.talentSeed ?? 0);
   const retiringThisYear = projection.retiring.map((player) => ({
     playerId: player.id, name: player.name, age: player.age, season,
@@ -82,14 +96,18 @@ export function startNextSeason(input: SeasonFinish) {
     selectedTeamId: team.id,
   }), team, returning, projection.departing, season + 1, projection.retiring);
   const withDraft = isNabl ? finishDraftYear(nextHistory,season) : nextHistory;
-  const rolled = input.clubs ? rollRivalClubsForward(withDraft, input.clubs, returning, season + 1) : withDraft;
+  const regularClubs = iberianClubs ?? input.clubs;
+  const rolled = regularClubs ? rollRivalClubsForward(withDraft, regularClubs, returning, season + 1) : withDraft;
   const withRookies = isNabl ? placeRivalRookies(rolled,input.clubs ?? [returning],returning,season+1) : rolled;
   const withPublicStats = recordPublicFreeAgentBoxScores(withRookies, season, regularResults, playoffResults, team.id);
   return {
     season: season + 1,
     history: { ...withPublicStats,
       rivalWorkload: undefined,
-      competitionRulesId: usesCompetitionClock(rules) ? rules : BSBL_RULES.id },
+      ...(moved ? { iberianPyramid: moved.membership,
+        iberianLastMovement: { season, moves: moved.moves, companionLeague: moved.companionLeague, companionStandings: moved.companionStandings } } : {}),
+      competitionRulesId: nextRules },
+    leagueMovement,
     team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),

@@ -79,7 +79,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
       <article className="panel champion-panel season-champion-panel">
         <p className="eyebrow">{league} Champion</p>
         <h3>{champion.standing.teamName}</h3>
-        <p className="muted">Seed {champion.seed} completed the postseason and lifted the title.</p>
+        <p className="muted">{league === 'IB2' ? 'The regular-season winner earned the first promotion spot.' : 'Seed ' + champion.seed + ' completed the postseason and lifted the title.'}</p>
       </article>
 
       <section className="season-summary-grid">
@@ -153,7 +153,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
           <div className="panel-header">
             <div>
               <p className="eyebrow">{bracket?.playIn ? 'Postseason cut' : 'Playoff Field'}</p>
-              <h3>{bracket?.field ? 'Division qualifiers and wildcards' : league === 'NABL' ? 'Conference top ten' : `Top ${bracket?.cutoff ?? 8}`}</h3>
+              <h3>{league === 'IB2' ? 'Places 2–9' : bracket?.field ? 'Division qualifiers and wildcards' : league === 'NABL' ? 'Conference top ten' : `Top ${bracket?.cutoff ?? 8}`}</h3>
             </div>
             <span className="chip">Qualified</span>
           </div>

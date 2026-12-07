@@ -4,10 +4,15 @@ import { availableRookieRights, claimRookie, NABL_ROSTER_LIMIT, rosterWithRookie
 import { CollegeScreen } from './components/CollegeScreen';
 import { collegeTeams } from './data/collegeTeams';
 import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
-import { hasPlayIn, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures } from './game/competitionRules';
+import { hasPlayIn, isIB2Rules, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
+import { IberianPyramidPanel } from './components/IberianPyramidPanel';
+import { BritishAcademy } from './components/BritishAcademy';
+import { academyFor, promoteAcademyProspect, scoutAcademyProspect } from './game/britishAcademy';
+import { iberianMembership } from './game/iberianPyramid';
+import { iberianPromotion } from './game/iberianPromotion';
 import { trainingTarget, type PlayerTrainingAssignment } from './game/individualTrainingTargets';
 import { teamTrainingCoachChoices, teamTrainingIntensities, teamTrainingSessions } from './game/teamTrainingEffects';
 import { applyTrainingMonth, buildTeamTrainingMonth, emptyTeamTrainingPlan, lockedTrainingPreset, offseasonTrainingBlock,
@@ -81,7 +86,7 @@ import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
-import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket } from './game/freeAgentMarket';
+import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
 import { decodeLocalSeasonSave, encodeLocalSeasonSave, makeLocalSeasonSave, SAVE_VERSION, type LocalSeasonSave, loadLocalSeasonSave, readLocalPreference, writeLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
@@ -139,7 +144,11 @@ const navItems = [
 
 const DEFAULT_TEAM_ID = 'bristol-breakers';
 function validCareerClub(save: LocalSeasonSave) {
-  return competitions[leagueForRules(save.careerHistory.competitionRulesId)].teams.some((team) => team.id === save.selectedTeamId);
+  const league = leagueForRules(save.careerHistory.competitionRulesId);
+  if (league === 'IBL' || league === 'IB2') {
+    return iberianMembership(save.careerHistory.iberianPyramid, save.currentSeason)[league].includes(save.selectedTeamId);
+  }
+  return competitions[league].teams.some((team) => team.id === save.selectedTeamId);
 }
 
 export function App({ initialNamed, storageNotice }: {
@@ -234,9 +243,15 @@ export function App({ initialNamed, storageNotice }: {
   const nationalKey = nationalKeyForRules(rules);
   const playInEnabled = hasPlayIn(rules);
   const modernFixtures = usesIdentifiedFixtures(rules);
-  const teams = competitions[leagueName].teams;
+  const iberianTier = leagueName === 'IBL' || leagueName === 'IB2' ? leagueName : undefined;
+  const iberianPyramid = useMemo(() => iberianMembership(careerHistory.iberianPyramid, currentSeason), [careerHistory.iberianPyramid, currentSeason]);
+  const iberianClubs = useMemo(() => [...competitions.IBL.teams, ...competitions.IB2.teams], []);
+  const leagueMembership = iberianTier ? iberianPyramid[iberianTier] : undefined;
+  const teams = useMemo(() => leagueMembership ? leagueMembership.map(id => getTeam(id, iberianClubs))
+    : competitions[leagueName].teams, [leagueName, leagueMembership, iberianClubs]);
   const previousStandings = leagueName === 'CPL' ? careerHistory.standingsArchive.find((row) => row.seasonNumber === currentSeason - 1)?.standings : undefined;
-  const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId)), [leagueName, currentSeason, previousStandings]);
+  const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId), leagueMembership),
+    [leagueName, currentSeason, previousStandings, leagueMembership]);
   const fixtureDays = useMemo(() => new Map(seasonFixtures.map(({ id, round }) =>
     [id, scheduledRoundDay(leagueName, currentSeason, round)])), [seasonFixtures, leagueName, currentSeason]);
   const totalRounds = seasonFixtures.at(-1)!.round;
@@ -277,7 +292,7 @@ export function App({ initialNamed, storageNotice }: {
     .reverse()
     .find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const usesBSBLRules = isBSBLRules(careerHistory.competitionRulesId);
-  const finalTable = usesBSBLRules || isEuropeRules(rules) || nationalKey ? { drawSeed: `${rngSeed}:${currentSeason}` } : undefined;
+  const finalTable = usesBSBLRules || isEuropeRules(rules) || isIB2Rules(rules) || nationalKey ? { drawSeed: `${rngSeed}:${currentSeason}` } : undefined;
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
@@ -286,7 +301,7 @@ export function App({ initialNamed, storageNotice }: {
   const currentRoundFixtures = seasonFixtures.filter((fixture) => fixture.round === currentRound);
   const conferenceTables = isNabl ? nablTables(standings, results) : null;
   const post = conferenceTables ? nablPostseason(conferenceTables, playoffResults, results)
-    : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
+    : isIB2Rules(rules) ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
   const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
   const champion = outstanding.length === 0 ? (post ? post.champion : getChampion(standings, playoffResults)) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
@@ -1023,7 +1038,7 @@ export function App({ initialNamed, storageNotice }: {
         const tables = isNabl ? nablTables(table, regular) : null;
         for (let i = 0; i < 30; i++) {
           const stage = tables ? nablPostseason(tables, postseason, regular).next
-            : isEuropeRules(rules) ? europePostseason(rules, table, postseason).next : nationalKey ? nationalPostseason(nationalKey, table, postseason).next : [];
+            : isIB2Rules(rules) ? iberianPromotion(table, postseason).next : isEuropeRules(rules) ? europePostseason(rules, table, postseason).next : nationalKey ? nationalPostseason(nationalKey, table, postseason).next : [];
           if (!stage.length) break;
           await yieldFrame();
           const batch = simulateFixturesBatch(stage, state);
@@ -1128,7 +1143,7 @@ export function App({ initialNamed, storageNotice }: {
     const next = startNextSeason({
       season: currentSeason, history: finalTraining?.history ?? careerHistory, team: finalTraining?.team ?? selectedTeam, routine, standings,
       regularResults: results, playoffResults, remainingRegularGames: outstanding.length,
-      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed, clubs: teams,
+      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed, clubs: iberianTier ? iberianClubs : teams,
     });
     if (!next) return;
     const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
@@ -1137,11 +1152,13 @@ export function App({ initialNamed, storageNotice }: {
     const collegeCarry = careerHistory.collegeBasketball && !recapCollegeSeason(careerHistory.collegeBasketball)
       ? ' Your unfinished college season and scouting are kept.' : '';
     const skippedDraft = isNabl && !draftState ? ' This pro season’s draft will be skipped.' : '';
+    const moving = next.leagueMovement ? ' Your club will ' + (next.leagueMovement.to === 'IBL' ? 'be promoted' : 'be relegated')
+      + ' to ' + competitions[next.leagueMovement.to].title + '.' : '';
     const trainingCarry = finalTraining ? ' Remaining planned offseason sessions will run before rollover.' : '';
-    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}${collegeCarry}${skippedDraft}${trainingCarry}`)) return;
+    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}${collegeCarry}${skippedDraft}${trainingCarry}${moving}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
-      const openingDay = scheduledRoundDay(leagueName, next.season, 1) ?? trainingMax + MATCH_DAY;
+      const openingDay = scheduledRoundDay(leagueForRules(next.history.competitionRulesId), next.season, 1) ?? trainingMax + MATCH_DAY;
       const train = next.history.teamTraining;
       const retainedTraining = train && { ...train, offseason: undefined,
         days: Object.fromEntries(Object.entries(train.days ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)),
@@ -1159,7 +1176,8 @@ export function App({ initialNamed, storageNotice }: {
       setLatestDevelopmentReport([]);
       setSimKeyEvent('Next My Game');
       setActiveView('Dashboard');
-      setSimNotice(`Season ${next.season} is ready. New staff candidates are available.`);
+      setSimNotice(next.leagueMovement ? selectedTeam.name + (next.leagueMovement.to === 'IBL' ? ' were promoted to ' : ' were relegated to ')
+        + competitions[next.leagueMovement.to].title + '. Same club, new fixtures.' : `Season ${next.season} is ready. New staff candidates are available.`);
     });
   }
 
@@ -1568,6 +1586,24 @@ export function App({ initialNamed, storageNotice }: {
             collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, collegeYear), id, collegePrograms) }))}
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
+        {activeView === 'Free Agents' && leagueName === 'BSBL' && <BritishAcademy
+          academy={academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed)} team={selectedTeam}
+          season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
+          blocked={isSimulating || Boolean(pendingMatch || champion)}
+          onScout={(id, scoutId) => {
+            if (simulationLock.current || pendingMatch || champion) return;
+            setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(
+              academyFor(previous.britishAcademy, selectedTeam, currentSeason, previous.talentSeed ?? rngSeed), id, scoutId, routine.department) }));
+          }}
+          onPromote={(id) => {
+            if (simulationLock.current || pendingMatch || champion) return;
+            const change = promoteAcademyProspect(academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed),
+              selectedTeam, id, currentSeason, replacementWageLimit(careerHistory, selectedTeam));
+            if (!change) return;
+            setSelectedTeamState(change.team);
+            setRotationPlan(normaliseRotation(change.team, rotation));
+            setCareerHistory(recordFanMove({ ...careerHistory, britishAcademy: change.academy }, selectedTeam, change.team, id, currentSeason));
+          }} />}
         {activeView === 'Free Agents' && <FreeAgentsScreen
           market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
@@ -1694,9 +1730,11 @@ export function App({ initialNamed, storageNotice }: {
             openTactics={() => setActiveView('Tactics')}
           />
         )}
+        {activeView === 'League' && iberianTier && <IberianPyramidPanel membership={iberianPyramid} currentTier={iberianTier}
+          managedId={selectedTeam.id} clubs={mergeTeamState(iberianClubs, selectedTeam)} latest={careerHistory.iberianLastMovement} />}
         {activeView === 'League' && (conferenceTables ? <NablLeague tables={conferenceTables} completed={results.length} user={selectedTeam.id} />
           : nationalKey ? <NationalLeague league={nationalKey} table={standings} completed={results.length} total={seasonFixtures.length} managed={selectedTeam.id} />
-          : leagueName === 'IBL' || leagueName === 'ECL' ? <EuropeLeague name={leagueName} table={standings} gamesPlayed={results.length}
+          : leagueName === 'IBL' || leagueName === 'IB2' || leagueName === 'ECL' ? <EuropeLeague name={leagueName} table={standings} gamesPlayed={results.length}
             total={seasonFixtures.length} user={selectedTeam.id} /> : (
           <LeagueScreen
             teams={effectiveTeams}
@@ -1771,6 +1809,9 @@ export function App({ initialNamed, storageNotice }: {
               <p className="eyebrow">Season {currentSeason} complete</p>
               <h3>Offseason</h3>
               <p>Expiring deals end when you start the next season. Extensions and offseason signings begin then at their full term.</p>
+              {iberianTier && <p><strong>League movement:</strong> The two tiers exchange clubs when you close this season.{' '}
+                {leagueName === 'IBL' && standings.slice(-2).some(row => row.teamId === selectedTeam.id) ? 'Your club will go down to IB2.'
+                  : leagueName === 'IB2' && iberianPromotion(standings, playoffResults).promoted.includes(selectedTeam.id) ? 'Your club has earned promotion to IBL.' : ''}</p>}
               <p><strong>New intake:</strong> Prospects are available in Free Agents. New staff and eligible former players appear after rollover.</p>
               {offseasonRoster.retiring.length > 0 && <p><strong>Retiring:</strong> {offseasonRoster.retiring.map(({ name }) => name).join(', ')}.</p>}
               <p><strong>Next season:</strong> {rookieForecast?.roster.length ?? offseasonRoster.team.roster.length} players, including signed draft selections where there is roster space.</p>
@@ -1791,7 +1832,7 @@ export function App({ initialNamed, storageNotice }: {
               teams={effectiveTeams}
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
-              bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey) : playInEnabled ? 10 : 8, field: nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
+              bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey) : playInEnabled ? 10 : 8, field: leagueName === 'IB2' ? goalStandings.slice(1,9) : nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>
         )}

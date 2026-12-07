@@ -91,6 +91,9 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  iberianPyramid?: import('../game/iberianPyramid').IberianPyramidState;
+  iberianLastMovement?: import('../components/IberianPyramidPanel').IberianSeasonMovement;
+  britishAcademy?: import('../game/britishAcademy').BritishAcademyState;
   teamTraining?: import('../game/teamTrainingPlan').TeamTrainingPlan;
   teamTrainingLog?: import('../game/teamTrainingPlan').TrainingLogEntry[];
   workloadPlans?: { season: number; limits: Record<string, import('../game/fixtureWorkload').FixtureWorkload>; recovery: string[] };

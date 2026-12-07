@@ -11,6 +11,7 @@ const cadences: Record<LeagueKey, Cadence> = {
   BSBL: weekly(9, 21),
   NABL: { month: 10, day: 19, length: 14, offsets: [1, 3, 4, 6, 8, 10, 12] },
   IBL: weekly(9, 21),
+  IB2: weekly(9, 21), // IB2 rounds 1–41 use the template below.
   ECL: { month: 9, day: 28, length: 28, offsets: [3, 10, 17, 21, 24] },
   FPL: weekly(9, 21),
   GBL: weekly(9, 21),
@@ -26,9 +27,22 @@ const cadences: Record<LeagueKey, Cadence> = {
   JPL: twice(10, 5, [5, 6]),
 };
 
+// Spacing based on FEB's published 2026/27 Primera FEB round calendar. This
+// is only the cadence (including international breaks), not real match pairings.
+// Use one date on rounds that permit two days; future years re-anchor the pattern.
+const ib2RoundOffsets = [0, 7, 14, 21, 28, 35, 42, 49, 56, 70, 77, 84, 93, 100, 105, 110, 114,
+  126, 133, 138, 142, 147, 161, 166, 170, 175, 182, 189, 196, 203, 208, 212, 217, 224,
+  231, 233, 238, 240, 245, 253, 254];
+
 export function scheduledRoundDay(league: LeagueKey, season: number, round: number) {
   if (!Number.isSafeInteger(season) || season < 1 || season > 7_000
     || !Number.isSafeInteger(round) || round < 1 || round > 365) return undefined;
+  if (league === 'IB2' && round <= ib2RoundOffsets.length) {
+    const endOfSeptember = Date.UTC(FIRST_YEAR + season - 1, 8, 30) / DAY_MS;
+    const weekday = new Date(endOfSeptember * DAY_MS).getUTCDay();
+    const friday = endOfSeptember - (weekday + 2) % 7;
+    return friday + ib2RoundOffsets[round - 1];
+  }
   const { month, day, length, offsets } = cadences[league];
   const anchor = Date.UTC(FIRST_YEAR + season - 1, month - 1, day) / DAY_MS;
   const weekday = new Date(anchor * DAY_MS).getUTCDay();

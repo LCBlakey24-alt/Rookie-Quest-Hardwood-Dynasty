@@ -11,7 +11,7 @@ export function NablLeague({ tables, completed, user }: {
     <article className="panel nabl-rules">
       <p>82 games per club · 41 home / 41 away · 4 × 12-minute quarters · 5-minute overtime · Six personal fouls</p>
       <p>Per conference: seeds 1–6 enter the playoffs. Seeds 7–10 enter the Play-In. Playoff series are best of seven.</p>
-      <p className="muted">The Draft Room uses US college prospects. NABL trade rules and an NBA Cup-style competition are not part of this build.</p>
+      <p className="muted">The Draft Room uses college and overseas prospects. NABL trade rules and an NBA Cup-style competition are not part of this build.</p>
     </article>
     <div className="nabl-conferences">{nablConferences.map((side) => <article className="panel" key={side}>
       <h3>{side} Conference</h3>
@@ -35,6 +35,7 @@ export function NablPlayoffs({ post, ready, gamesLeft, user, simulate, play, liv
   return <section className="playoffs-screen">
     <div className="screen-heading"><div><p className="eyebrow">{league} postseason</p>
       <h3>{!ready ? (playIn ? 'Play-In and playoffs' : 'Playoffs') : post.champion ? `${post.champion.standing.teamName} win the ${league}` : post.round}</h3></div></div>
+    {ready && league === 'IB2' && <p>The regular-season winner takes the first promotion spot. The Final Four winner takes the second.</p>}
     {!ready ? <p>{gamesLeft} regular-season fixtures remain. {playIn ? 'Play-In' : 'Playoff'} matchups are set after the regular season.</p> : <>
       {post.next.length > 0 && <article className="panel">
         <button className="primary-action" onClick={simulate}>Simulate next playoff games</button>{' '}
