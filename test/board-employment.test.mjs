@@ -227,8 +227,12 @@ test('wage recovery shows only the combined savings allowed by the roster floor'
  assert.equal(releasePlayer(eight,options.releases[1].id),eight);
 });
 
-test('a late wage warning can coexist with a closed trade window and protected payroll', () => {
- const eight={...team,roster:team.roster.slice(0,8).map(p=>({...p,contract:{...getPlayerContract(p,team),annualWage:100000},nextSeasonContract:getPlayerContract(p,team)}))};
+function protectedPayrollTeam(){
+ return {...team,roster:team.roster.slice(0,8).map(p=>({...p,age:25,contract:{annualWage:100000,yearsRemaining:1,status:'Expiring'},nextSeasonContract:{annualWage:100000,yearsRemaining:2,status:'Secure'}}))};
+}
+
+test('a previously actionable wage warning cannot be deferred by locking the roster later', () => {
+ const eight=protectedPayrollTeam();
  const payroll=getTeamAnnualWages(eight);
  const brief={...startBoardEmployment(eight,1,22),wageBudget:payroll-120000};
  const late=reviewBoardEmployment(brief,eight,games(19,19));
@@ -241,8 +245,67 @@ test('a late wage warning can coexist with a closed trade window and protected p
  const spare={...team.roster[8],role:'Rotation',nextSeasonContract:undefined,contract:{annualWage:22000,yearsRemaining:1,status:'Expiring'}};
  const nine={...eight,roster:[...eight.roster,spare]};
  assert.equal(getPayrollReleaseOptions(nine,brief.wageBudget).shortfall,120000);
- assert.equal(reviewBoardEmployment(late,eight,games(22,22),true).outOfWork,true);
+ assert.equal(reviewBoardEmployment(late,eight,games(22,22),true,{tradeWindowClosed:true}).outOfWork,true);
 });
+
+test('the board defers an initially blocked warning and carries the ceiling into an actionable new season', () => {
+ const eight=protectedPayrollTeam();
+ const brief={...startBoardEmployment(eight,1,22),wageBudget:680000};
+ const closed={tradeWindowClosed:true};
+ const deferral=reviewBoardEmployment(brief,eight,games(19,19),false,closed);
+ assert.deepEqual(deferral.wageReview,{openedAt:19,deadline:22,status:'Deferred'});
+ assert.match(deferral.ledger.at(-1).message,/protected next-season deal/);
+ const restored=normaliseBoardEmployment(JSON.parse(JSON.stringify(deferral)));
+ assert.deepEqual(restored,deferral);
+ const final=reviewBoardEmployment(restored,eight,games(22,22),true,closed);
+ assert.equal(final.outOfWork,undefined);
+ assert.equal(final.review,'Warning');
+ assert.equal(final.wageReview.status,'Deferred');
+ assert.equal(final.ledger.filter(row=>row.kind==='Wage deferral').length,1);
+ const rolled={...eight,roster:eight.roster.map(({nextSeasonContract,...p})=>({...p,contract:nextSeasonContract}))};
+ const next=startBoardEmployment(rolled,2,22,final);
+ assert.equal(next.wageBudget,680000);
+ assert.match(next.ledger[0].message,/carried forward/);
+ assert.deepEqual(reviewBoardEmployment(next,rolled,[]).wageReview,{openedAt:0,deadline:3,status:'Open'});
+
+ const poor=reviewBoardEmployment(brief,eight,games(19),false,closed);
+ const fired=reviewBoardEmployment(poor,eight,games(22),true,closed);
+ assert.equal(poor.wageReview.status,'Deferred');
+ assert.equal(fired.outOfWork,true);
+ assert.match(fired.ledger.at(-1).message,/0 wins/);
+
+ const recovered={...eight,roster:eight.roster.map(p=>({...p,contract:{...p.contract,annualWage:80000}}))};
+ const cleared=reviewBoardEmployment(restored,recovered,games(20,20),false,closed);
+ assert.equal(cleared.wageReview.status,'Cleared');
+ assert.match(cleared.ledger.at(-1).message,/before the deferred review/);
+ assert.equal(reviewBoardEmployment(cleared,eight,games(21,21),false,closed).wageReview.status,'Open');
+});
+
+test('a closed trade window is insufficient if an existing paid player lacks contract protection', () => {
+ const eight=protectedPayrollTeam();
+ const teamWithOption={...eight,roster:eight.roster.map((p,i)=>i===0?{...p,role:'Rotation',nextSeasonContract:undefined}:p)};
+ const brief={...startBoardEmployment(teamWithOption,1,22),wageBudget:680000};
+ const late=reviewBoardEmployment(brief,teamWithOption,games(19,19),false,{tradeWindowClosed:true});
+ assert.equal(late.wageReview.status,'Open');
+ assert.equal(reviewBoardEmployment(late,eight,games(22,22),true,{tradeWindowClosed:true}).outOfWork,true);
+});
+
+if(process.env.HARDWOOD_DEFERRED_FIXTURE){
+ const {writeFileSync}=await import('node:fs');
+ const protectedTeam=protectedPayrollTeam();
+ const brief={...startBoardEmployment(protectedTeam,1,22),wageBudget:680000};
+ const history={...createEmptyCareerHistory(),competitionRulesId:competitions.BSBL.id,boardEmployment:brief};
+ const fixtures=fixturesForLeague('BSBL',1).filter(f=>f.round<=19);
+ const results=fixtures.map(f=>{
+  const winnerTeamId=f.awayTeamId===protectedTeam.id?f.awayTeamId:f.homeTeamId;
+  return {fixtureId:f.id, homeTeamId:f.homeTeamId, awayTeamId:f.awayTeamId, winnerTeamId,
+    homeScore:winnerTeamId===f.homeTeamId?86:75, awayScore:winnerTeamId===f.awayTeamId?86:75,
+    topPerformers:[], matchupLabel:'Test data'};
+ });
+ const save=makeLocalSeasonSave(results,defaultTactics,[],protectedTeam.id,'Balanced',null,protectedTeam,[],[],813,0,
+  {currentSeason:1,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
+ writeFileSync(process.env.HARDWOOD_DEFERRED_FIXTURE,JSON.stringify(save));
+}
 
 if(process.env.HARDWOOD_WAGE_FIXTURE){
  const {writeFileSync}=await import('node:fs');

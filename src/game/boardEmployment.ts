@@ -1,10 +1,10 @@
 import type { Team } from '../types/basketball';
-import { getTeamAnnualWages } from './contracts';
+import { getPlayerContract, getTeamAnnualWages } from './contracts';
 import type { SimulatedGameResult } from './simulateGame';
 
 const reviews = ['Settling in','Secure','Warning','Review','Praised','Dismissed'] as const;
-const kinds = ['Brief','Warning','Review','Praise','Dismissal','Wage warning','Wage review','Wage praise'] as const;
-const wageStates = ['Open','Missed','Cleared'] as const;
+const kinds = ['Brief','Warning','Review','Praise','Dismissal','Wage warning','Wage review','Wage praise','Wage deferral'] as const;
+const wageStates = ['Open','Missed','Cleared','Deferred'] as const;
 export const wageRecoveryGames = 3;
 export type BoardWageReview = { openedAt: number; deadline: number; status: typeof wageStates[number] };
 const decisions = ['Offered','Declined','Accepted'] as const;
@@ -24,12 +24,17 @@ const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GB
 export const materialWageOverage = (ceiling: number) => Math.max(10_000, Math.ceil(ceiling * .05));
 const severeWageOverage = (ceiling: number) => Math.max(20_000, Math.ceil(ceiling * .10));
 
-function reviewWages(board: BoardEmployment, payroll: number, played: number, ledger: BoardLedgerEntry[]) {
+function reviewWages(board: BoardEmployment, payroll: number, played: number, ledger: BoardLedgerEntry[], blockedAtOpening: boolean) {
   const prior = board.wageReview;
   const over = payroll - board.wageBudget;
   if (!prior) {
     if (over < materialWageOverage(board.wageBudget) || played + wageRecoveryGames > board.totalGames) return undefined;
     const deadline = played + wageRecoveryGames;
+    if (blockedAtOpening) {
+      ledger.push({ game: played, kind: 'Wage deferral', message:
+        'The board has deferred the wage deadline. The trade window had already closed and every paid player had a protected next-season deal. Any remaining savings target carries into next season.' });
+      return { openedAt: played, deadline, status: 'Deferred' } satisfies BoardWageReview;
+    }
     ledger.push({ game: played, kind: 'Wage warning', message:
       `Player payroll is ${pounds.format(over)} above the board ceiling. Get it to ${pounds.format(board.wageBudget)} or below before the end of league game ${deadline}.` });
     return { openedAt: played, deadline, status: 'Open' } satisfies BoardWageReview;
@@ -37,6 +42,7 @@ function reviewWages(board: BoardEmployment, payroll: number, played: number, le
   if (over <= 0 && prior.status !== 'Cleared') {
     ledger.push({ game: played, kind: 'Wage praise', message: prior.status === 'Missed'
       ? 'Player payroll is back within the board ceiling. The earlier missed deadline remains on record.'
+      : prior.status === 'Deferred' ? 'You brought player payroll back inside the board ceiling before the deferred review.'
       : 'You brought the player payroll back inside the board ceiling by the deadline.' });
     return { ...prior, status: 'Cleared' } satisfies BoardWageReview;
   }
@@ -63,17 +69,21 @@ export function startBoardEmployment(team: Team, season: number, totalGames: num
   // next year. Otherwise inherited payroll always starts below its own ceiling.
   const recoveryBrief = previous?.clubId === team.id && previous.season === season - 1
     && previous.played === previous.totalGames && previous.wins <= previous.targetWins - 2;
-  const wageBudget = Math.round(payroll * (recoveryBrief ? .94 : 1.06));
+  const ordinaryBudget = Math.round(payroll * (recoveryBrief ? .94 : 1.06));
+  const carriedWageCeiling = previous?.clubId === team.id && previous.season === season - 1
+    && previous.wageReview?.status === 'Deferred' && previous.payroll > previous.wageBudget
+    ? previous.wageBudget : undefined;
+  const wageBudget = Math.min(ordinaryBudget, carriedWageCeiling ?? ordinaryBudget);
   const academyGoal = team.reputation < 74;
   return { clubId: team.id, season, totalGames, targetWins, wageBudget, academyGoal, confidence: 70, review: 'Settling in', played: 0, wins: 0,
-    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${recoveryBrief ? 'The board kept you on after last season’s shortfall but reduced the wage ceiling. ' : ''}${targetWins} wins from ${totalGames} games; annual player wage ceiling ${pounds.format(wageBudget)}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
+    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${carriedWageCeiling !== undefined ? 'The board carried forward the unresolved wage review. ' : recoveryBrief ? 'The board kept you on after last season’s shortfall but reduced the wage ceiling. ' : ''}${targetWins} wins from ${totalGames} games; annual player wage ceiling ${pounds.format(wageBudget)}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
     applications: previous?.applications.filter((row) => row.status === 'Accepted') ?? [],
     appointments: previous?.appointments ?? [{clubId:team.id,season}] };
 }
 
 export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   results: readonly Pick<SimulatedGameResult, 'fixtureId'|'homeTeamId'|'awayTeamId'|'winnerTeamId'>[], seasonEnded = false,
-  options: { academyPromoted?: boolean } = {}): BoardEmployment {
+  options: { academyPromoted?: boolean; tradeWindowClosed?: boolean } = {}): BoardEmployment {
   if (board.outOfWork || team.id !== board.clubId) return board;
   const seen = new Set<string>();
   const games = results.filter((g) => {
@@ -111,8 +121,12 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   if (academyPromoted && board.academyGoal && !board.academyPromoted) {
     ledger.push({game:games.length,kind:'Praise',message:'The board welcomes the promotion of an academy player to the senior squad.'});
   }
-  const wageReview = reviewWages(board, payroll, games.length, ledger);
-  if (wageReview?.status === 'Open') {
+  // Only grant a deferral when no paid contract could be released even after
+  // recruiting a replacement, and the trade window is closed by rule.
+  const blockedAtOpening = !board.wageReview && options.tradeWindowClosed === true
+    && team.roster.every(player => Boolean(player.nextSeasonContract) || getPlayerContract(player, team).annualWage <= 0);
+  const wageReview = reviewWages(board, payroll, games.length, ledger, blockedAtOpening);
+  if (wageReview?.status === 'Open' || wageReview?.status === 'Deferred') {
     confidence = Math.max(20, confidence - 5);
     if (review !== 'Review') review = 'Warning';
   } else if (wageReview?.status === 'Missed') {
@@ -129,10 +143,10 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
     ledger.push({game:games.length,kind:'Dismissal',message: financialDismissal ? `Contract ended: player wages remained ${pounds.format(payroll - board.wageBudget)} over the ceiling after the game ${wageReview.deadline} deadline.`
       : `Contract ended: ${wins} wins from ${board.totalGames}, against a ${board.targetWins}-win brief and a prior formal warning.`});
   } else if (finished) {
-    if (wins >= board.targetWins && wageReview?.status !== 'Missed') review = 'Praised';
+    if (wins >= board.targetWins && wageReview?.status !== 'Missed' && wageReview?.status !== 'Deferred') review = 'Praised';
     const metWages = payroll <= board.wageBudget;
-    const summary = `Season review: ${wins} of ${board.targetWins} target wins; ${metWages ? 'player wages stayed within the current ceiling at the review' : 'player wages are over the ceiling'}.`;
-    if (!ledger.some(row => row.message === summary)) ledger.push({game:games.length,kind:wins >= board.targetWins && wageReview?.status !== 'Missed' ? 'Praise' : 'Review',message:summary});
+    const summary = `Season review: ${wins} of ${board.targetWins} target wins; ${metWages ? 'player wages stayed within the current ceiling at the review' : wageReview?.status === 'Deferred' ? 'the board deferred the unresolved wage review to next season' : 'player wages are over the ceiling'}.`;
+    if (!ledger.some(row => row.message === summary)) ledger.push({game:games.length,kind:wins >= board.targetWins && wageReview?.status !== 'Missed' && wageReview?.status !== 'Deferred' ? 'Praise' : 'Review',message:summary});
   }
   // Avoid storing duplicate transitions if the GM repeatedly goes back over the line.
   const unique = ledger.filter((row, i) => ledger.findIndex(other => other.kind === row.kind

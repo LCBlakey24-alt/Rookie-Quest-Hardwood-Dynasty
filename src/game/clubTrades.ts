@@ -32,7 +32,7 @@ export type TradeContext = {
   currentInjury?: (clubId: string, playerId: string) => Player['injury'];
 };
 
-export function tradeWindowOpen({ round, busy, history }: TradeContext) {
+export function tradeWindowOpen({ round, busy, history }: Pick<TradeContext, 'round' | 'busy' | 'history'>) {
   return !usesIdentifiedFixtures(history.competitionRulesId) && !busy && typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= starterTradeRules.throughRound;
 }
 

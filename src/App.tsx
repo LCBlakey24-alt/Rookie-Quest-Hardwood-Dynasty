@@ -346,16 +346,17 @@ export function App({ initialNamed, storageNotice }: {
   const academyPromoted = careerHistory.britishAcademy?.clubId === selectedTeam.id
     && careerHistory.britishAcademy.promotions?.some(row => row.season === currentSeason);
   const boardStored = careerHistory.boardEmployment;
+  const boardTradeWindowClosed = !tradeWindowOpen({ round: nextFixture?.round, busy: false, history: careerHistory });
   const employment = useMemo(() => {
     if (leagueName !== 'BSBL') return undefined;
     const restored = normaliseBoardEmployment(boardStored);
     const previous = restored?.clubId === selectedTeam.id &&
       (restored.outOfWork ? restored.season + 1 === currentSeason && !results.length : restored.season === currentSeason) ? restored : undefined;
     const board = startBoardEmployment(selectedTeam, currentSeason, clubGameCount, previous);
-    return reviewBoardEmployment(board, selectedTeam, results, false, { academyPromoted });
-  }, [leagueName, boardStored, selectedTeam, currentSeason, clubGameCount, results, academyPromoted]);
+    return reviewBoardEmployment(board, selectedTeam, results, false, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed });
+  }, [leagueName, boardStored, selectedTeam, currentSeason, clubGameCount, results, academyPromoted, boardTradeWindowClosed]);
   const boardFinal = employment && champion && !employment.outOfWork
-    ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted }) : undefined;
+    ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed }) : undefined;
   // Keep the first wage deadline even if the player never reloads or visits Board & Finance.
   useEffect(() => {
     if (!employment?.wageReview || employment.outOfWork || !hasCareer) return;
@@ -534,6 +535,7 @@ export function App({ initialNamed, storageNotice }: {
     developmentReady > 0 ? `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` : null,
     employment?.wageReview?.status === 'Open' ? `Board payroll deadline: end of league game ${employment.wageReview.deadline}.`
       : employment?.wageReview?.status === 'Missed' ? 'Board payroll deadline missed. Review contracts and bring wages back under the ceiling.'
+      : employment?.wageReview?.status === 'Deferred' ? 'The board deferred the payroll deadline. Any unresolved savings carry into next season.'
       : employment?.review === 'Warning' || employment?.review === 'Review' ? 'The board has formally raised concerns. Read its review in Board & Finance.'
       : !employment && boardConfidence < 55 ? 'Board confidence is below 55%' : null,
   ].filter(Boolean) as string[];
@@ -1788,7 +1790,7 @@ export function App({ initialNamed, storageNotice }: {
         {activeView === 'Board & Finance' && <>
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
-            tradeWindow={!tradeWindowOpen({ ...tradeContext, busy: false }) ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
+            tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
             onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />

@@ -62,6 +62,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <h3>Board wage action</h3>
         <p>{employment.wageReview.status === 'Cleared' ? 'Payroll recovery cleared.'
           : employment.wageReview.status === 'Missed' ? `Deadline missed · league game ${employment.wageReview.deadline}.`
+          : employment.wageReview.status === 'Deferred' ? 'Wage deadline deferred to next season. The savings target has not been waived.'
           : `Deadline: end of league game ${employment.wageReview.deadline} · ${employment.wageReview.deadline - employment.played} league games left.`}</p>
         {wageAction && wageAction.needed > 0 && <>
           <p>Free up <strong>{amounts.format(wageAction.needed)}</strong> a year in current player wages to get within the board ceiling.</p>
@@ -73,7 +74,9 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           {wageAction.shortfall > 0 && <p>{amounts.format(wageAction.shortfall)} a year would still need to come from other moves. {tradeWindow === 'open'
             ? 'A lower-wage trade could help if both clubs agree.'
             : tradeWindow === 'busy' ? 'Trades are unavailable during a match.' : 'The domestic trade window is closed.'}</p>}
-          <p className="muted">Missing the deadline lowers confidence. A serious unresolved overage can cost you the job at season close.</p>
+          <p className="muted">{employment.wageReview.status === 'Deferred'
+            ? 'The board can still act on poor results, but this deferred wage warning cannot cost you the job this season.'
+            : 'Missing the deadline lowers confidence. A serious unresolved overage can cost you the job at season close.'}</p>
           <div className="action-row">
             {onReviewContracts && wageAction.releases.length > 0 && <button className="secondary-action" onClick={onReviewContracts}>Review contracts</button>}
             {onReviewTrades && wageAction.shortfall > 0 && tradeWindow === 'open' && <button className="secondary-action" onClick={onReviewTrades}>Open Trade Centre</button>}
