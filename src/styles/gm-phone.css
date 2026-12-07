@@ -127,7 +127,47 @@
 .gm-media-actions button:disabled { opacity: .58; cursor: not-allowed; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gm-phone-dialog[open], .gm-settings-dialog[open] { animation: gm-panel-open 200ms ease-out; }
+  body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open] {
+    animation: gm-panel-open var(--hd-panel-duration, 200ms) var(--hd-ease-out, ease-out);
+  }
+
+  /* Keep only the painting of the closed panel alive. Native close restores focus immediately. */
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert) {
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog) {
+      --panel-time: var(--hd-panel-duration, 200ms);
+      opacity: 0;
+      transform: translateY(.45rem);
+      interactivity: inert;
+      pointer-events: none;
+      transition: opacity var(--panel-time) var(--hd-ease-out, ease-out),
+        transform var(--panel-time) var(--hd-ease-out, ease-out),
+        display var(--panel-time) allow-discrete, overlay var(--panel-time) allow-discrete;
+    }
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open] {
+      animation: none;
+      opacity: 1;
+      transform: none;
+      interactivity: auto;
+      pointer-events: auto;
+    }
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)::backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--hd-panel-duration, 200ms) var(--hd-ease-out, ease-out),
+        display var(--hd-panel-duration, 200ms) allow-discrete, overlay var(--hd-panel-duration, 200ms) allow-discrete;
+    }
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open]::backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @starting-style {
+      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open] {
+        opacity: 0;
+        transform: translateY(.45rem);
+      }
+      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open]::backdrop { opacity: 0; }
+    }
+  }
 }
 @keyframes gm-panel-open {
   from { opacity: 0; transform: translateY(.45rem); }

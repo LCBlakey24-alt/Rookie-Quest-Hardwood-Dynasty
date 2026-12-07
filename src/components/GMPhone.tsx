@@ -32,7 +32,6 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
   const [textFilter, setTextFilter] = useState<TextFilter>('All');
   const [contactFilter, setContactFilter] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const chatEnd = useRef<HTMLSpanElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -89,7 +88,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
     requestAnimationFrame(() => heading.current?.focus());
   }
   function open(kind: Channel, button: HTMLButtonElement) {
-    trigger.current = button;
+    button.focus({ preventScroll: true });
     switchView(kind);
     setContactFilter('');
     setTextFilter(kind === 'Texts' && actionCount > 0 && !unread('Texts') ? 'Needs reply' : 'All');
@@ -109,7 +108,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
         {needsReply > 0 && <strong className="gm-phone-action-count" aria-hidden="true">{needsReply} to reply</strong>}
       </button>;
     })}
-    <dialog aria-labelledby="gm-phone-title" className="gm-phone-dialog" ref={dialog} onClose={() => trigger.current?.focus()}>
+    <dialog aria-labelledby="gm-phone-title" className="gm-phone-dialog" ref={dialog}>
       <div className="gm-phone-screen">
         <div className="gm-phone-status">
           <span>{dayLabel}</span><span className="gm-phone-camera" aria-hidden="true" />
