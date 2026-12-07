@@ -1,3 +1,4 @@
+import { normaliseGateReceipt, type GateReceipt } from './matchdayFinance';
 import { isVersionedFixture, quarterLength, regulationPeriods } from './competitionRules';
 import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
@@ -9,6 +10,7 @@ export type PendingMatch = {
   match: MatchAtBreak;
   preparedRoutine: ManagerRoutine;
   live?: LiveCoaching;
+  gate?: GateReceipt;
 };
 
 export function restorePendingMatch(value: PendingMatch | null | undefined, selectedTeamId: string, completed: SimulatedGameResult[]) {
@@ -34,5 +36,10 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
       time.home !== firstHalf.homeScore || time.away !== firstHalf.awayScore) return null;
   }
   if (value.live && !validLiveCoaching(value.live, value.match, selectedTeamId)) return null;
+  const gate = normaliseGateReceipt(value.gate);
+  if (value.gate !== undefined && (!gate || value.playoff || gate.fixtureId !== value.fixtureId || gate.clubId !== selectedTeamId ||
+      home.team.id !== selectedTeamId || gate.opponent !== away.team.name)) {
+    return { ...value, gate: undefined };
+  }
   return value;
 }

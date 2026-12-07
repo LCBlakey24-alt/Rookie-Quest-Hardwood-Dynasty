@@ -1,3 +1,4 @@
+import { gateWageAllowance } from './matchdayFinance';
 import type { Standing, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { getTeamAnnualWages } from './contracts';
@@ -36,7 +37,9 @@ export function activeClubBudget(team: Team, history: CareerHistory) {
   const rules = history.competitionRulesId;
   if (history.clubBudgetVersion !== 1 || !rules) return undefined;
   const award = history.clubBudgetAward;
-  return budgetModel(team, rules, growthFor(history, rules), award?.clubId === team.id && award.rules === rules);
+  const model = budgetModel(team, rules, growthFor(history, rules), award?.clubId === team.id && award.rules === rules);
+  const matchdayAllowance = rules === BSBL_RULES.id ? gateWageAllowance(history, team.id) : 0;
+  return { ...model, matchdayAllowance, modelLimit: model.modelLimit + matchdayAllowance };
 }
 
 export function openingClubBudget(team: Team, rules?: CompetitionRulesId) {

@@ -1,3 +1,4 @@
+import type { GateReceipt, TicketSelection } from '../game/matchdayFinance';
 import type { NABLDraftState } from '../game/nablDraft';
 import type { DraftArchive, RookieRights } from '../game/nablDraftRoster';
 import type { CollegeRecap, CollegeSeason } from '../game/collegeCompetition';
@@ -115,6 +116,9 @@ export type CareerHistory = {
   gmCommunications?: GMCommunications;
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;
+  matchdayTicket?: TicketSelection;
+  matchdayReceipts?: GateReceipt[];
+  matchdayWageAward?: { clubId: string; amount: number };
   fanMoves?: FanMove[];
   recruitmentShortlist?: ShortlistEntry[];
   recruitmentReports?: ScoutReport[];

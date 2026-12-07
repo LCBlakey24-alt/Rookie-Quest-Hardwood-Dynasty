@@ -1,3 +1,4 @@
+import { rollMatchdaySeason } from './matchdayFinance';
 import { settleClubBudget } from './clubBudgets';
 import { applyRivalRosters } from './rivalMarket';
 import { settleIberianPyramid } from './iberianPyramid';
@@ -103,7 +104,9 @@ export function startNextSeason(input: SeasonFinish) {
     playoffResults,
     selectedTeamId: team.id,
   }), team, returning, projection.departing, season + 1, projection.retiring);
-  const funded = settleClubBudget(nextHistory, usesCompetitionClock(rules) ? rules : BSBL_RULES.id, team.id, standings, regularResults);
+  const financeRules = usesCompetitionClock(rules) ? rules : BSBL_RULES.id;
+  const funded = rollMatchdaySeason(settleClubBudget(nextHistory, financeRules, team.id, standings, regularResults),
+    season, team.id, financeRules === BSBL_RULES.id);
   const withDraft = isNabl ? finishDraftYear(funded,season) : funded;
   const regularClubs = iberianClubs ?? input.clubs;
   const rolled = regularClubs ? rollRivalClubsForward(withDraft, regularClubs, returning, season + 1) : withDraft;

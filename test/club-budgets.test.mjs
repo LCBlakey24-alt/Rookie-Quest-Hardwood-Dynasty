@@ -7,6 +7,7 @@ const vite = await createServer({configFile:false,appType:'custom',optimizeDeps:
 after(() => vite.close());
 const mod = path => vite.ssrLoadModule('/src/' + path + '.ts');
 const { competitions, fixturesForLeague } = await mod('data/competitions');
+const { gateAmounts, gateReinvestment, runGate } = await mod('game/matchdayFinance');
 const { activeClubBudget, openingClubBudget, settleClubBudget } = await mod('game/clubBudgets');
 const { baseReplacementWageLimit, establishMarketBaseline, replacementWageLimit, signFromMarket } = await mod('game/freeAgentMarket');
 const { canSubmitFreeAgentOffer, getSigningWageLimit } = await mod('game/freeAgents');
@@ -95,6 +96,16 @@ test('season rollover grants growth and a real wage increase that survive a port
   const noAward=settleClubBudget(capped,bsbl.id,standings.at(-1).teamId,standings,regularResults.map(g=>({...g,homeScore:100,awayScore:50})));
   assert.equal(activeClubBudget(london,noAward).performanceBonus,0);
   assert.equal(activeClubBudget(london,noAward).growth,10);
+  const fixture=fixturesForLeague('BSBL',1).find(f=>f.homeTeamId===london.id);
+  const opponent=bsbl.teams.find(team=>team.id===fixture.awayTeamId);
+  const gate=runGate(fixture,1,london,opponent,18);
+  const withGate=startNextSeason({season:1,history:{...history,matchdayReceipts:[gate]},team:london,routine:defaultRoutine,
+    standings,regularResults,playoffResults,remainingRegularGames:0,matchInProgress:false,clubs:bsbl.teams,talentSeed:813});
+  const reinvested=gateReinvestment(gateAmounts(gate).net);
+  assert.ok(reinvested > 0);
+  assert.equal(activeClubBudget(withGate.team,withGate.history).matchdayAllowance,reinvested);
+  assert.equal(replacementWageLimit(withGate.history,withGate.team),first.limit+124000+reinvested);
+  assert.equal(activeClubBudget(nottingham,withGate.history).matchdayAllowance,0);
 });
 
 const former = bsbl.teams.find(team => team.id === 'bristol-breakers');

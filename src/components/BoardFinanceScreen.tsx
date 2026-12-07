@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { activeClubBudget, budgetMoney } from '../game/clubBudgets';
 import { replacementWageLimit } from '../game/freeAgentMarket';
 import { getSigningWageLimit } from '../game/freeAgents';
@@ -19,6 +20,7 @@ type BoardFinanceScreenProps = {
   standings: Standing[];
   userStanding: Standing | undefined;
   prototypeUnits?: boolean;
+  matchday?: ReactNode;
 };
 
 type FinanceSnapshot = {
@@ -30,7 +32,7 @@ type FinanceSnapshot = {
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false, matchday }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
   const history = careerState?.careerHistory;
@@ -59,7 +61,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <p className="muted">{prototypeUnits
             ? (budget ? 'Prototype finance units (FU). No local currency or exchange rate is modelled. Some older screens still use the shared £ display.'
               : 'Prototype finance units (FU). No local currency, exchange rate or league-specific scaling is modelled. Contract screens still use the shared £ display.')
-            : 'Prototype finance figures shown in £. Forecasts are estimates, not a transaction ledger.'}</p>
+            : 'Prototype figures shown in £. Season forecasts are separate from recorded matchday receipts.'}</p>
         </div>
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
@@ -74,10 +76,12 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <li>League and club base: {exact(budget.base)} / yr</li>
           <li>League backing: {exact(budget.leagueBacking)} ({budget.growth}%)</li>
           <li>Last season’s club performance award: {exact(budget.performanceBonus)}</li>
+          {budget.matchdayAllowance > 0 && <li>Matchday surplus reinvested: {exact(budget.matchdayAllowance)} / yr</li>}
           {employment && <li>Separate board wage target: {exact(employment.wageBudget)} / yr</li>}
         </ul>
         <p className="muted">Finish in the top quarter to earn a one-season award. League backing grows if at least 30% of regular-season games finish within eight points.</p>
       </article>}
+      {matchday}
       {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
       {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
         <h3>Board wage action</h3>

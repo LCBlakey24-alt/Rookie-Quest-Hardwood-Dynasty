@@ -1,3 +1,5 @@
+import { MatchdayFinancePanel } from './components/MatchdayFinancePanel';
+import { confirmTicketPrice, nextHomeGate, readGateLedger, runGate, settleGate, standardTicketPrice, ticketPriceFor, type GateReceipt, type TicketPrice } from './game/matchdayFinance';
 import { openingClubBudget } from './game/clubBudgets';
 import { getSigningWageLimit } from './game/freeAgents';
 import { NablDraftScreen } from './components/NablDraftScreen';
@@ -29,7 +31,7 @@ import { recruitmentScouts, requestRecruitmentReport, toggleRecruitmentShortlist
 import { MedicalRoom } from './components/MedicalRoom';
 import { medicalAction, medicalProviders } from './game/medicalRoom';
 import { FanConsultationPanel } from './components/GMFanFeed';
-import { recordFanMove, saveFanConsultation } from './game/fanFeed';
+import { ticketOptions, recordFanMove, saveFanConsultation } from './game/fanFeed';
 import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
 import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
@@ -323,6 +325,10 @@ export function App({ initialNamed, storageNotice }: {
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
+  const nextTicketFixture = leagueName === 'BSBL' ? nextHomeGate(outstanding, selectedTeam.id) : undefined;
+  const confirmedTicketPrice = nextTicketFixture ? ticketPriceFor(careerHistory.matchdayTicket, {
+    season: currentSeason, clubId: selectedTeam.id, fixtureId: nextTicketFixture.id,
+  }) : standardTicketPrice;
   const nextFixture = outstanding.find((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id);
   const currentRound = outstanding[0]?.round ?? totalRounds;
   const currentRoundFixtures = seasonFixtures.filter((fixture) => fixture.round === currentRound);
@@ -896,6 +902,7 @@ export function App({ initialNamed, storageNotice }: {
     if (history !== careerHistory) setCareerHistory(history);
     return {
       rivalWorkload: history.rivalWorkload,
+      matchdayReceipts: readGateLedger(history),
       trainingLog: detailedTrainingLog,
       managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport,
       clubs: applyRivalRosters(mergeTeamState(teams, selectedTeam), history, currentSeason, selectedTeam.id),
@@ -940,11 +947,15 @@ export function App({ initialNamed, storageNotice }: {
         rng: simulationRng,
       },
     );
-    return { match, preparedRoutine: prepared?.routine ?? null, trainingLog: prepared?.log ?? state.trainingLog };
+    const gate = leagueName === 'BSBL' && homeIsUser && fixtureDays.has(fixture.id)
+      ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
+          season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
+        })) : undefined;
+    return { match, preparedRoutine: prepared?.routine ?? null, trainingLog: prepared?.log ?? state.trainingLog, gate };
   }
 
   function settleFixture(fixtureId: string, match: MatchAtBreak, preparedRoutine: ManagerRoutine | null,
-    state: ReturnType<typeof createBatchState>, pace?: Pace, liveResult?: SimulatedGameResult) {
+    state: ReturnType<typeof createBatchState>, gate?: GateReceipt, pace?: Pace, liveResult?: SimulatedGameResult) {
     const side = match.home.team.id === selectedTeam.id ? 'home' : 'away';
     const result = liveResult ?? finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
     const day = fixtureDays.get(fixtureId);
@@ -957,6 +968,10 @@ export function App({ initialNamed, storageNotice }: {
         workload = recordRivalWorkload(workload, currentSeason, day, match.away.team, result.awayBoxScore, { injuries: true, roster: getTeam(match.away.team.id, state.clubs).roster });
       }
       state = { ...state, rivalWorkload: workload };
+    }
+    if (gate && leagueName === 'BSBL' && preparedRoutine && fixtureDays.has(fixtureId) && gate.fixtureId === fixtureId &&
+        gate.clubId === selectedTeam.id && gate.season === currentSeason && result.homeTeamId === selectedTeam.id) {
+      state = { ...state, matchdayReceipts: settleGate(state.matchdayReceipts, gate) };
     }
     if (!preparedRoutine) return { result, state };
     const { team, rotation: plan } = match[side];
@@ -993,8 +1008,8 @@ export function App({ initialNamed, storageNotice }: {
   function simulateFixturesBatch(fixtures: Fixture[], state: ReturnType<typeof createBatchState>) {
     const batchResults: SimulatedGameResult[] = [];
     for (const fixture of fixtures) {
-      const { match, preparedRoutine, trainingLog } = startFixture(fixture, state);
-      const settled = settleFixture(fixture.id, match, preparedRoutine, { ...state, trainingLog });
+      const { match, preparedRoutine, trainingLog, gate } = startFixture(fixture, state);
+      const settled = settleFixture(fixture.id, match, preparedRoutine, { ...state, trainingLog }, gate);
       const result = modernFixtures && !preparedRoutine ? compactFixtureResult(settled.result) : settled.result;
       batchResults.push(modernFixtures ? { ...result, fixtureId: fixture.id } : result);
       state = settled.state;
@@ -1009,7 +1024,7 @@ export function App({ initialNamed, storageNotice }: {
     runSimAction(() => {
       const { batchResults, state } = simulateFixturesBatch(fixtures.slice(0, index), createBatchState());
       const fixture = fixtures[index];
-      const { match, preparedRoutine, trainingLog } = startFixture(fixture, state, live);
+      const { match, preparedRoutine, trainingLog, gate } = startFixture(fixture, state, live);
       if (!preparedRoutine) return;
       if (batchResults.length) {
         commitBatchState(state);
@@ -1019,7 +1034,7 @@ export function App({ initialNamed, storageNotice }: {
       if (trainingLog !== detailedTrainingLog) {
         setCareerHistory(previous => ({ ...previous, teamTrainingLog: trainingLog }));
       }
-      setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine,
+      setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine, ...(gate ? { gate } : {}),
         ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
     });
   }
@@ -1038,7 +1053,7 @@ export function App({ initialNamed, storageNotice }: {
     const result = finishLiveCoaching(match, pendingMatch.live);
     if (!result) return;
     runSimAction(() => {
-      const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), undefined, result);
+      const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pendingMatch.gate, undefined, result);
       if (modernFixtures) settled.result.fixtureId = pendingMatch.fixtureId;
       const previousRegular = results.map(discardOlderLiveReplay);
       const previousPlayoffs = playoffResults.map(discardOlderLiveReplay);
@@ -1054,7 +1069,7 @@ export function App({ initialNamed, storageNotice }: {
     if (!pendingMatch) return;
     runSimAction(() => {
       const { match, preparedRoutine, playoff } = pendingMatch;
-      const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pace);
+      const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pendingMatch.gate, pace);
       if (modernFixtures) settled.result.fixtureId = pendingMatch.fixtureId;
       if (playoff) setPlayoffResults([...playoffResults, settled.result]);
       else setResults([...results, settled.result]);
@@ -1066,8 +1081,9 @@ export function App({ initialNamed, storageNotice }: {
 
   function commitBatchState(state: ReturnType<typeof createBatchState>) {
     setCareerHistory(previous => (previous.rivalWorkload === state.rivalWorkload
+      && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
-      : { ...previous, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog });
+      : { ...previous, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts });
     setSelectedTeamState(state.managedTeam);
     setRoutine(state.routine);
     setLatestConditionReport(state.conditionReport);
@@ -1804,7 +1820,17 @@ export function App({ initialNamed, storageNotice }: {
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
-            onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
+            onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
+            matchday={leagueName === 'BSBL' && <MatchdayFinancePanel history={careerHistory} season={currentSeason} clubId={selectedTeam.id}
+            options={nextTicketFixture ? ticketOptions.flatMap(price => {
+              const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price);
+              return gate ? [gate] : [];
+            }) : []}
+            currentPrice={confirmedTicketPrice} locked={isSimulating || Boolean(pendingMatch)}
+            onPrice={(fixtureId: string, price: TicketPrice) => {
+              if (simulationLock.current || pendingMatch) return;
+              setCareerHistory(history => confirmTicketPrice(history, nextTicketFixture, currentSeason, selectedTeam.id, fixtureId, price));
+            }} />} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
