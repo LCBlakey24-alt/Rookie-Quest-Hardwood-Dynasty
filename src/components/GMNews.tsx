@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Newspaper, ShieldCheck } from 'lucide-react';
 import type { MediaCase, MediaReply } from '../game/gmMedia';
+import type { WorldNews } from '../game/worldNews';
 
 export function GMNews({ item, available, onVerify, onReply }: {
   item?: MediaCase; available: boolean; onVerify: () => void; onReply: (reply: MediaReply) => void;
@@ -65,4 +66,48 @@ export function GMNews({ item, available, onVerify, onReply }: {
     if (reply === 'correction') setTab('News article');
     requestAnimationFrame(() => update.current?.focus({ preventScroll: false }));
   }
+}
+
+export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege }: {
+  news: WorldNews;
+  onOpenRecruitment?: (name: string) => void;
+  onOpenCollege?: () => void;
+}) {
+  const { scoreboard, movements, marketLeads, collegeLeads } = news;
+  return <section aria-label="World news">
+    <h3>World news</h3>
+    <p className="gm-phone-muted">Recorded events and scouting leads are separate from sampled scores in other leagues.</p>
+    {!scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length &&
+      <p>No international reports or recorded scouting leads yet.</p>}
+    {scoreboard.length > 0 && <article className="gm-media-card" aria-label="Simulated world scoreboard">
+      <h4>Simulated world scoreboard</h4>
+      <p>Selected outside-league fixtures follow your season progress. These are simulated snapshots, not full tables or career results.</p>
+      <ul>{scoreboard.map(row => <li key={row.league + row.id}>
+        <small>{row.competition} · {row.region} · Season {row.season}, Round {row.round}</small><br />
+        {row.home} <strong>{row.homeScore}–{row.awayScore}</strong> {row.away}
+      </li>)}</ul>
+    </article>}
+    {movements.length > 0 && <article className="gm-media-card" aria-label="Confirmed league movement">
+      <h4>Confirmed league movement</h4>
+      <ul>{movements.map(row => <li key={row.id}>
+        <strong>{row.club}</strong> · {row.direction} to {row.destination} for Season {row.season}
+      </li>)}</ul>
+    </article>}
+    {marketLeads.length > 0 && <article className="gm-media-card" aria-label="International scouting leads">
+      <h4>International scouting leads</h4>
+      <p>These players are listed in your current market. Offers still need to meet your club and league rules.</p>
+      <ul>{marketLeads.map(row => <li key={row.id}><strong>{row.name}</strong> ·{' '}
+        {row.departure === 'Expired' ? 'Contract expired at' : 'Released by'} {row.formerClub} ({row.location}){row.season ? ` · Season ${row.season}` : ''}.
+        {onOpenRecruitment && <button type="button" className="gm-media-verify"
+          onClick={() => onOpenRecruitment(row.name)} aria-label={`Find ${row.name} in Free Agents`}>Find in Free Agents</button>}
+      </li>)}</ul>
+    </article>}
+    {collegeLeads.length > 0 && <article className="gm-media-card" aria-label="College scouting notes">
+      <h4>College scouting notes</h4>
+      <p>Standouts from the latest recorded college game. These are scouting leads, not free agents or draft clearance.</p>
+      <ul>{collegeLeads.map(row => <li key={row.id}><strong>{row.name}</strong> · {row.school} · Season {row.season} ·{' '}
+        {row.points} pts · {row.rebounds} reb · {row.assists} ast</li>)}</ul>
+      {onOpenCollege && <button type="button" className="gm-media-verify" onClick={onOpenCollege}>Open College Basketball</button>}
+    </article>}
+  </section>;
 }

@@ -4,9 +4,11 @@ import { useRef, useState } from 'react';
 import { ArrowLeft, ContactRound, Mail, MessageSquareText, Newspaper, X } from 'lucide-react';
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
-import type { CareerHistory } from '../types/careerSave';
+import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { visibleMediaCase, type MediaReply } from '../game/gmMedia';
-import { GMNews } from './GMNews';
+import { GMNews, GMWorldNews } from './GMNews';
+import { leagueForRules } from '../data/competitions';
+import { worldNews } from '../game/worldNews';
 import { PlayerPortrait } from './PlayerPortrait';
 
 type Person = { id: string; name: string; role: string; player?: Player };
@@ -15,13 +17,15 @@ type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 
-export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract }: {
+export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege }: {
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: Person[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void;
+  market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
+  onOpenCollege?: () => void;
   onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
   onRead: (ids: string[]) => void; onReply: (message: GMMessage, choice: Reply) => void;
 }) {
-  const [newsPane, setNewsPane] = useState<'Club stories' | 'Fan feed'>('Club stories');
+  const [newsPane, setNewsPane] = useState<'Club stories' | 'Fan feed' | 'World news'>('Club stories');
   const [view, setView] = useState<PhoneView>('Email');
   const [emailId, setEmailId] = useState<string | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -120,10 +124,13 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
         <div className="gm-phone-body" key={navKey}>
           {view === 'News' ? <>
             <div className="gm-text-filters" role="group" aria-label="News sections">
-              {(['Club stories', 'Fan feed'] as const).map((pane) => <button key={pane} type="button"
+              {(['Club stories', 'Fan feed', 'World news'] as const).map((pane) => <button key={pane} type="button"
                 aria-pressed={newsPane === pane} onClick={() => setNewsPane(pane)}>{pane}</button>)}
             </div>
-            {newsPane === 'Fan feed'
+            {newsPane === 'World news' ? <GMWorldNews news={worldNews({ history, team, league: leagueForRules(history.competitionRulesId),
+              season: clock.season, eligibleMarket: market, collegeSeed, worldSeed: history.talentSeed ?? collegeSeed, worldProgress })}
+              onOpenRecruitment={onOpenRecruitment && ((name) => { dialog.current?.close(); onOpenRecruitment(name); })}
+              onOpenCollege={onOpenCollege && (() => { dialog.current?.close(); onOpenCollege(); })} /> : newsPane === 'Fan feed'
               ? <GMFanFeed history={history} games={games} teamId={team.id} season={clock.season} />
               : <GMNews item={media} available={Boolean(media && team.roster.some(({ id }) => id === media.playerId))}
                 onVerify={onVerifyMedia} onReply={onMediaReply} />}

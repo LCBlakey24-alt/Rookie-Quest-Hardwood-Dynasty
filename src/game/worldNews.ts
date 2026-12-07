@@ -1,0 +1,162 @@
+import { allStockClubs, competitions, fixturesForLeague, type LeagueKey } from '../data/competitions';
+import { collegeTeams } from '../data/collegeTeams';
+import type { Fixture, Team } from '../types/basketball';
+import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
+import type { CollegeGame } from './collegeCompetition';
+import type { IberianMove } from './iberianPyramid';
+import { quarterLength, regulationPeriods, seededDrawKey } from './competitionRules';
+import { createSeededRng } from './rng';
+
+type WorldNewsHistory = Pick<CareerHistory, 'iberianLastMovement' | 'iberianPyramid' |
+  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs'>;
+
+type WorldScore = {
+  id: string; league: LeagueKey; competition: string; region: string; round: number; season: number;
+  home: string; away: string; homeScore: number; awayScore: number;
+};
+
+export type WorldNews = {
+  scoreboard: WorldScore[];
+  movements: { id: string; club: string; direction: 'Promoted' | 'Relegated'; destination: string; season: number }[];
+  marketLeads: { id: string; name: string; formerClub: string; location: string; departure: 'Released' | 'Expired'; season?: number }[];
+  collegeLeads: { id: string; name: string; school: string; points: number; rebounds: number; assists: number; season: number }[];
+};
+
+type WorldNewsInput = {
+  history: WorldNewsHistory;
+  team: Pick<Team, 'id' | 'name' | 'nation'>;
+  league: LeagueKey;
+  season: number;
+  eligibleMarket?: readonly FreeAgentEntry[];
+  collegeSeed?: number;
+  worldSeed?: number;
+  worldProgress?: number;
+};
+
+const clubsById = new Map(allStockClubs.map(club => [club.id, { name: club.name, nation: club.nation }]));
+const iberianIds = new Set([...competitions.IBL.teams, ...competitions.IB2.teams].map(({ id }) => id));
+const isTier = (tier: unknown): tier is 'IBL' | 'IB2' => tier === 'IBL' || tier === 'IB2';
+const validStat = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const byName = (a: string, b: string) => a.localeCompare(b, 'en-GB');
+
+// Up to one sampled fixture in each region. The Iberian divisions have their
+// own save-backed rollover; never generate an alternative scoreboard for either.
+const headlineLeagues: readonly (readonly LeagueKey[])[] = [
+  ['NABL', 'BPL', 'APL'], ['FPL', 'GBL', 'TSL'], ['JPL', 'KPL', 'CPL'], ['OPS'],
+];
+
+function stockStrength(team: Team) {
+  const scores = team.roster.map(({ overall }) => overall).filter(Number.isFinite).sort((a, b) => b - a).slice(0, 8);
+  return scores.length ? scores.reduce((sum, grade) => sum + grade, 0) / scores.length : 70;
+}
+
+/** This isolated score model cannot consume managed match RNG, record results,
+ * award trophies, move players, or generate an outside league table. */
+export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: number | undefined, progress: number | undefined): WorldScore[] {
+  if (!Number.isSafeInteger(season) || season < 1 || seed === undefined || !Number.isSafeInteger(seed) ||
+    progress === undefined || !Number.isFinite(progress) || progress <= 0) return [];
+  const elapsed = Math.min(1, progress);
+  return headlineLeagues.flatMap(pool => {
+    const league = pool.find(key => key !== managedLeague);
+    if (!league) return [];
+    const competition = competitions[league];
+    const rounds = new Map<number, Fixture[]>();
+    for (const fixture of fixturesForLeague(league, season)) {
+      const fixtures = rounds.get(fixture.round);
+      if (fixtures) fixtures.push(fixture);
+      else rounds.set(fixture.round, [fixture]);
+    }
+    const roundNumbers = [...rounds.keys()].sort((a, b) => a - b);
+    if (!roundNumbers.length) return [];
+    const round = roundNumbers[Math.max(0, Math.floor(elapsed * roundNumbers.length) - 1)];
+    const slate = rounds.get(round)!;
+    const fixture = slate[seededDrawKey(`${seed}:${season}:${league}`, `world-headline:${round}`) % slate.length];
+    const home = competition.teams.find(team => team.id === fixture.homeTeamId);
+    const away = competition.teams.find(team => team.id === fixture.awayTeamId);
+    if (!home || !away) return [];
+    const rng = createSeededRng(seededDrawKey(`${seed}:${season}:${league}`, `world-score:${fixture.id}`));
+    const time = quarterLength(competition.id) * regulationPeriods(competition.id);
+    const tempo = time * 2.06 + (rng() - .5) * 14;
+    const edge = Math.max(-18, Math.min(18, (stockStrength(home) - stockStrength(away)) * .9))
+      + (fixture.neutralVenue ? 0 : 3);
+    const points = (advantage: number) => Math.max(48, Math.round(tempo + advantage + (rng() + rng() - 1) * 18));
+    let homeScore = points(edge / 2), awayScore = points(-edge / 2);
+    if (homeScore === awayScore) {
+      const homeWin = rng() < Math.max(.2, Math.min(.8, .5 + edge / 100));
+      if (homeWin) homeScore += 2;
+      else awayScore += 2;
+    }
+    return [{ id: fixture.id, league, competition: competition.title, region: competition.region, round, season,
+      home: home.name, away: away.name, homeScore, awayScore }];
+  });
+}
+
+/** Display save-backed events and separately marked sampled scores. Never return private player fields. */
+export function worldNews({ history, team, league, season, eligibleMarket = [], collegeSeed, worldSeed, worldProgress }: WorldNewsInput): WorldNews {
+  const news: WorldNews = { scoreboard: worldScoreboard(league, season, worldSeed, worldProgress),
+    movements: [], marketLeads: [], collegeLeads: [] };
+  const stored = history.iberianLastMovement, membership = history.iberianPyramid;
+  if (stored && membership?.season === stored.season + 1 && stored.season >= 1 && stored.season < season &&
+    Array.isArray(stored.moves) && Array.isArray(membership.IBL) && Array.isArray(membership.IB2)) {
+    for (const move of stored.moves as readonly IberianMove[]) {
+      if (!move || !isTier(move.from) || !isTier(move.to) || move.from === move.to || !iberianIds.has(move.clubId) ||
+        !membership[move.to].includes(move.clubId) || membership[move.from].includes(move.clubId)) continue;
+      const club = move.clubId === team.id ? team.name :
+        history.formerManagedClubs?.[move.clubId]?.name ?? clubsById.get(move.clubId)!.name;
+      const direction = move.to === 'IBL' ? 'Promoted' : 'Relegated';
+      if (!news.movements.some(row => row.id === move.clubId))
+        news.movements.push({ id: move.clubId, club, direction, destination: competitions[move.to].title, season: membership.season });
+      if (news.movements.length >= 4) break;
+    }
+  }
+
+  const seen = new Set<string>();
+  for (const entry of eligibleMarket) {
+    const { player, departure, rivalDepartureSeason } = entry;
+    const club = departure?.clubId ? clubsById.get(departure.clubId) : undefined;
+    if (!departure || !club?.nation || club.nation === team.nation || departure.clubId === team.id ||
+      (departure.kind !== 'Released' && departure.kind !== 'Expired') ||
+      !player?.id || !player.name || seen.has(player.id)) continue;
+    seen.add(player.id);
+    news.marketLeads.push({ id: player.id, name: player.name, formerClub: departure.club || club.name,
+      location: club.nation, departure: departure.kind,
+      ...(validStat(rivalDepartureSeason) && rivalDepartureSeason > 0 && rivalDepartureSeason <= season ? { season: rivalDepartureSeason } : {}) });
+  }
+  news.marketLeads.sort((a, b) => (b.season ?? 0) - (a.season ?? 0) || byName(a.name, b.name) || byName(a.id, b.id));
+  news.marketLeads = news.marketLeads.slice(0, 5);
+
+  const college = history.collegeBasketball;
+  if (league !== 'NABL' || !college || collegeSeed === undefined || !Number.isSafeInteger(collegeSeed) ||
+      !Number.isSafeInteger(college.season) || college.season < 1 || college.season > season ||
+      !Array.isArray(college.games) || !college.games.length) return news;
+  const departures = (history.nablDraftArchive ?? []).flatMap(draft => [...new Set([
+    ...draft.selections.map(({ playerId }) => playerId), ...(draft.entryDepartures ?? []),
+  ])].map(playerId => ({ playerId, season: draft.season })));
+  const schools = new Map(collegeTeams(college.season, collegeSeed, departures).map(school => [school.id, school]));
+  let game: CollegeGame | undefined;
+  for (let index = college.games.length - 1; index >= 0; index--) {
+    const entry = college.games[index];
+    if (entry && entry.home !== entry.away && schools.has(entry.home) && schools.has(entry.away) &&
+      Array.isArray(entry.score) && entry.score.length === 2 && entry.score.every(validStat) &&
+      entry.score[0] !== entry.score[1] && Array.isArray(entry.homeBox) && Array.isArray(entry.awayBox)) {
+      game = entry;
+      break;
+    }
+  }
+  if (game) for (const [schoolId, box] of [[game.home, game.homeBox], [game.away, game.awayBox]] as const) {
+    const school = schools.get(schoolId)!;
+    for (const line of box) {
+      if (!Array.isArray(line)) continue;
+      const [slot, minutes, points, rebounds, assists] = line;
+      if (!validStat(slot) || ![minutes, points, rebounds, assists].every(validStat) ||
+        (minutes === 0 && points === 0 && rebounds === 0 && assists === 0)) continue;
+      const player = school.roster[slot];
+      if (!player || news.collegeLeads.some(row => row.id === player.id)) continue;
+      news.collegeLeads.push({ id: player.id, name: player.name, school: school.name, points, rebounds, assists, season: college.season });
+    }
+  }
+  news.collegeLeads.sort((a, b) => b.points - a.points || b.assists - a.assists ||
+    b.rebounds - a.rebounds || byName(a.name, b.name) || byName(a.id, b.id));
+  news.collegeLeads = news.collegeLeads.slice(0, 3);
+  return news;
+}

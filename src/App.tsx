@@ -1,3 +1,4 @@
+import { LeagueGovernancePanel } from './components/LeagueGovernancePanel';
 import { MatchdayFinancePanel } from './components/MatchdayFinancePanel';
 import { confirmTicketPrice, nextHomeGate, readGateLedger, runGate, settleGate, standardTicketPrice, ticketPriceFor, type GateReceipt, type TicketPrice } from './game/matchdayFinance';
 import { openingClubBudget } from './game/clubBudgets';
@@ -195,6 +196,7 @@ export function App({ initialNamed, storageNotice }: {
   const [trainingSelectedDate, setTrainingSelectedDate] = useState<number>();
   const [workloadFixtureFocus, setWorkloadFixtureFocus] = useState<string>();
   const [contractTargetId, setContractTargetId] = useState<string>();
+  const [recruitmentLead, setRecruitmentLead] = useState<{ name: string; visit: number }>();
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
@@ -1493,7 +1495,7 @@ export function App({ initialNamed, storageNotice }: {
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
                 key={item.label}
-                onClick={() => { if (item.enabled) { closeMobileNav(); setActiveView(item.label as ActiveView); } }}
+                onClick={() => { if (item.enabled) { closeMobileNav(); setRecruitmentLead(undefined); setActiveView(item.label as ActiveView); } }}
               >
                 <Icon size={16} />
                 <span className="nav-label">{item.label}</span>
@@ -1525,6 +1527,12 @@ export function App({ initialNamed, storageNotice }: {
           </dl>}
           <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={leagueName === 'BSBL' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
+            market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
+            onOpenRecruitment={(name) => {
+              setRecruitmentLead(previous => ({ name, visit: (previous?.visit ?? 0) + 1 }));
+              setActiveView('Free Agents');
+            }}
+            onOpenCollege={isNabl ? () => setActiveView('College Basketball') : undefined}
             onOpenTrade={() => setActiveView('Trade Centre')}
             onOpenContract={() => setActiveView('Contract Offers')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
@@ -1764,7 +1772,7 @@ export function App({ initialNamed, storageNotice }: {
             setRotationPlan(normaliseRotation(change.team, rotation));
             setCareerHistory(recordFanMove({ ...careerHistory, britishAcademy: change.academy }, selectedTeam, change.team, id, currentSeason));
           }} />}
-        {activeView === 'Free Agents' && <FreeAgentsScreen
+        {activeView === 'Free Agents' && <FreeAgentsScreen key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
           market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
@@ -1920,6 +1928,7 @@ export function App({ initialNamed, storageNotice }: {
             usesBSBLRules={usesBSBLRules}
           />
         ))}
+        {activeView === 'League' && <LeagueGovernancePanel key={leagueName} league={leagueName} />}
         {activeView === 'Playoffs' && (post ? <NablPlayoffs post={post} league={leagueName} playIn={playInEnabled}
           ready={outstanding.length === 0} gamesLeft={outstanding.length} user={selectedTeam.id}
           simulate={handleSimulatePlayoffStage} play={() => handlePlayToHalftime(true)}

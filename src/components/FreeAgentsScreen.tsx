@@ -11,6 +11,7 @@ import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../typ
 
 type FreeAgentsScreenProps = {
   market: FreeAgentEntry[];
+  initialQuery?: string;
   league?: LeagueKey;
   activeNegotiationId?: string;
   onOpenOffers: (playerId?: string) => void;
@@ -23,8 +24,8 @@ type FreeAgentsScreenProps = {
   nextSeason?: number;
 };
 
-export function FreeAgentsScreen({ market, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
-  const [query, setQuery] = useState('');
+export function FreeAgentsScreen({ market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
   const shortlist = shortlistIds(recruitment.history);
