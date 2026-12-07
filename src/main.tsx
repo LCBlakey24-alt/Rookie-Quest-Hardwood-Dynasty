@@ -23,6 +23,7 @@ import './styles/club-theme.css';
 import './styles/club-calendar.css';
 import './styles/gm-phone.css';
 import './styles/nabl.css';
+import './styles/mobile-browser.css';
 
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);

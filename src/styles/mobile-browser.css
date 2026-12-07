@@ -1,0 +1,43 @@
+/* Target the narrow browser playtest; leave the desktop/TV layout in place. */
+.gm-mobile-menu { display: none; }
+
+@media (max-width: 700px) {
+  body { min-width: 0; min-height: 100dvh; overflow-y: auto; }
+  .app-shell, .app-shell.sidebar-is-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .content-area, .gm-title-frame, .gm-job, .gm-job-card { min-width: 0; }
+  .gm-title-frame { width: 100%; }
+  .gm-setup-page { width: 100%; padding: .6rem .7rem 2rem; }
+  .gm-setup-page :is(select, input, textarea), .gm-title-screen :is(input, select, textarea),
+  .content-area :is(input:not([type="checkbox"]):not([type="range"]), select, textarea) {
+    font-size: max(16px, 1em);
+    max-width: 100%;
+  }
+  .gm-title-screen .gm-menu-button, .gm-setup-page :is(.primary-action, .secondary-action),
+  .content-area :is(.match-day-actions, .live-clock-controls) button { min-height: 44px; }
+  .app-shell .sidebar { padding: .35rem .7rem; border-bottom: 1px solid #344458 !important; }
+  .app-shell .sidebar:not(.mobile-nav-is-open) .sidebar-nav, .app-shell .sidebar-quick-help,
+  .app-shell .sidebar-collapse-toggle { display: none; }
+  .app-shell .sidebar .gm-sidebar-controls { margin: 0; min-width: 0; }
+  .gm-mobile-menu, .app-shell .gm-sidebar-controls .gm-settings-trigger {
+    display: inline-flex; align-items: center; gap: .45rem; min-height: 44px;
+    padding: .45rem .7rem; color: #eef2f8; background: #162336;
+    border: 1px solid #53667e; cursor: pointer; font-weight: 700;
+  }
+  .gm-mobile-menu:focus-visible { outline: 2px solid #ffdd9e; outline-offset: 2px; }
+  .app-shell .sidebar .sidebar-nav {
+    margin-block: .35rem .2rem; max-height: min(50dvh, 26rem); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .app-shell .sidebar .nav-item { justify-content: flex-start; min-height: 44px; padding: .45rem; }
+  .app-shell.sidebar-is-collapsed .sidebar .nav-item .nav-label { display: inline; }
+  .app-shell .sidebar .nav-item svg { flex: none; }
+  .club-branded .gm-club-header { gap: .45rem; }
+  .gm-calendar { position: static; }
+  .match-day-panel .match-day-actions { gap: .35rem; }
+  .match-day-panel .match-day-actions button { flex: 1 1 9rem; min-width: 0; padding: .4rem .55rem; }
+  .match-day-panel .match-day-club, .halftime-score, .tactical-control, .rotation-row, .player-shot-table { overflow-wrap: anywhere; }
+  .match-day-club img { flex: none; }
+  .content-area .table-scroll { max-width: 100%; overflow-x: auto; }
+  .halftime-scoreboard { gap: .4rem; }
+  .halftime-scoreboard .halftime-score { min-width: 0; padding: .45rem; }
+  .live-coaching-page .live-coaching label { flex-wrap: wrap; }
+}

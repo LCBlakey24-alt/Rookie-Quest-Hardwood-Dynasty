@@ -49,7 +49,7 @@ import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
 import { departmentMembers, dutyLead } from './game/staffDepartment';
@@ -206,6 +206,8 @@ export function App({ initialNamed, storageNotice }: {
   const [isSimulating, setIsSimulating] = useState(false);
   const [pendingMatch, setPendingMatch] = useState<PendingMatch | null>(initialSave?.pendingMatch ?? null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavToggle = useRef<HTMLButtonElement>(null);
   const dashboardContent = useRef<HTMLElement>(null);
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
@@ -545,7 +547,17 @@ export function App({ initialNamed, storageNotice }: {
     return () => window.clearTimeout(timer);
   }, [results, playoffResults, simNotice]);
 
+  function closeMobileNav() {
+    if (!mobileNavOpen) return;
+    setMobileNavOpen(false);
+    if (mobileNavToggle.current?.getClientRects().length) {
+      mobileNavToggle.current.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+
   function openMainMenu(page: TitlePage = 'title') {
+    closeMobileNav();
     if (simulationLock.current || setupLock.current) return;
     setTitlePage(page);
     setActiveView('Landing');
@@ -1315,8 +1327,13 @@ export function App({ initialNamed, storageNotice }: {
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
-      <aside className="sidebar" inert={Boolean(nablProgress)}>
+      <aside className={`sidebar${mobileNavOpen ? ' mobile-nav-is-open' : ''}`} inert={Boolean(nablProgress)}
+        onKeyDown={(event) => { if (event.key === 'Escape' && mobileNavOpen) closeMobileNav(); }}>
         <div className="gm-sidebar-controls">
+          <button ref={mobileNavToggle} type="button" className="gm-mobile-menu" aria-controls="gm-sidebar-nav"
+            aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(!mobileNavOpen)}>
+            <Menu size={18} aria-hidden="true" />{mobileNavOpen ? 'Close menu' : 'Career menu'}
+          </button>
           <GMDashboardSettings display={displayDensity} focus={focusMode} motion={motionMode}
             onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
           <button className="sidebar-collapse-toggle" type="button" aria-controls="gm-sidebar-nav" aria-expanded={!sidebarCollapsed}
@@ -1339,7 +1356,7 @@ export function App({ initialNamed, storageNotice }: {
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
                 key={item.label}
-                onClick={() => item.enabled && setActiveView(item.label as ActiveView)}
+                onClick={() => { if (item.enabled) { closeMobileNav(); setActiveView(item.label as ActiveView); } }}
               >
                 <Icon size={16} />
                 <span className="nav-label">{item.label}</span>
