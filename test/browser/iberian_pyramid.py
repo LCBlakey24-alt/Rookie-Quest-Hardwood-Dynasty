@@ -109,7 +109,7 @@ with sync_playwright() as runner:
     academy=page.get_by_label('Club Academy',exact=True)
     expect(academy.get_by_text('4 registered',exact=False)).to_be_visible()
     cards=academy.get_by_role('article')
-    prospect=cards.filter(has_text='Age 18').first
+    prospect=cards.filter(has_text='Age 18 · Joined academy').first
     name=prospect.get_attribute('aria-label')
     button(prospect,'Scout academy prospect '+name).click()
     expect(prospect.get_by_text('Scout estimates, not confirmed ratings.')).to_be_visible()
