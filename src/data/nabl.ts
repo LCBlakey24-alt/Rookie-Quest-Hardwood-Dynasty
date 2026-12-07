@@ -1,5 +1,5 @@
 import { seededDrawKey } from '../game/competitionRules';
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { clubCrestImage } from '../game/clubCrests';
 import { seedShootingRatings } from '../game/playerSkills';
 import type { Fixture, Player, Team } from '../types/basketball';
 
@@ -46,13 +46,14 @@ const archetypes = ['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Bi
 export const nablTeams: Team[] = nablClubs.map((club, index) => {
   const reputation = 64 + seededDrawKey(club.id, 'reputation') % 22;
   const secondaryColor = '#111827';
+  const name = `${club.city} ${club.nickname}`;
   return {
-    ...club, name: `${club.city} ${club.nickname}`, nation: club.city === 'Toronto' ? 'Canada' : 'United States',
+    ...club, name, nation: club.city === 'Toronto' ? 'Canada' : 'United States',
     secondaryColor, tertiaryColor: '#e2e8f0', reputation, foundedYear: 1965 + (index * 11) % 39,
     identity: `${club.conference} Conference · ${club.division} Division`, championships: reputation >= 79 ? (index % 4) + 1 : 0,
     historicPlayers: [], legacyStory: `${club.city} competes in the ${club.division} Division.`,
     playStyle: ['Balanced Team Basketball', 'Transition Scoring', 'Star-led Half Court', 'Three-Point Heavy', 'Defence and Rebounding'][index % 5],
-    record: { wins: 0, losses: 0 }, logoUrl: createPlaceholderCrest(club.shortName, club.primaryColor, secondaryColor),
+    record: { wins: 0, losses: 0 }, logoUrl: clubCrestImage({ ...club, name, secondaryColor }),
     roster: Array.from({ length: 12 }, (_, i): Player => {
       const id = `${club.id}-p${i + 1}`;
       const draw = (field: string) => seededDrawKey(id, field);

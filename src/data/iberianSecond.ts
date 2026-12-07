@@ -1,4 +1,4 @@
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
 import { seedShootingRatings } from '../game/playerSkills';
 import type { Player, Team } from '../types/basketball';
@@ -34,6 +34,7 @@ const archetypes: Player['archetype'][] = ['Floor General', 'Sharpshooter', 'Two
 
 export const ib2Teams: Team[] = clubs.map(([city, nickname, shortName, primaryColor, secondaryColor, playStyle], index) => {
   const id = `ib2-${shortName.toLowerCase()}`;
+  const name = `${city} ${nickname}`;
   const reputation = 57 + seededDrawKey(id, 'reputation') % 18;
   const roster: Player[] = Array.from({ length: 12 }, (_, slot) => {
     const playerId = `${id}-p${slot + 1}`, key = (value: string) => seededDrawKey(playerId, value);
@@ -46,8 +47,8 @@ export const ib2Teams: Team[] = clubs.map(([city, nickname, shortName, primaryCo
       role: slot < 5 ? 'Starter' : slot < 10 ? 'Rotation' : slot === 10 ? 'Depth' : 'Prospect',
       morale: 67 + key('morale') % 17, form: 65 + key('form') % 15 });
   });
-  return { id, city, name: `${city} ${nickname}`, shortName, nation: 'Spain', primaryColor, secondaryColor,
+  return { id, city, name, shortName, nation: 'Spain', primaryColor, secondaryColor,
     tertiaryColor: '#e8eef6', reputation, identity: playStyle, foundedYear: 1964 + seededDrawKey(id, 'founded') % 49,
     championships: 0, historicPlayers: [], legacyStory: `A fictional club from ${city} competing in Iberia’s second tier.`, playStyle,
-    record: { wins: 0, losses: 0 }, logoUrl: createPlaceholderCrest(shortName, primaryColor, secondaryColor), roster };
+    record: { wins: 0, losses: 0 }, logoUrl: clubCrestImage({ id, name, shortName, primaryColor, secondaryColor }), roster };
 });

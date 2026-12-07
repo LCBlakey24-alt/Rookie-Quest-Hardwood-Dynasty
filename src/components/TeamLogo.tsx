@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
+import { clubCrestImage, clubCrestPrefix, type CrestClub } from '../game/clubCrests';
+import { createPlaceholderCrest } from '../game/clubIdentity';
 import { getStockMark, getTeamLogoPath } from '../data/teamLogos';
 
 type TeamLogoProps = {
   teamId?: string;
+  club?: CrestClub;
   teamName: string;
   logoSrc?: string;
   size?: number;
@@ -35,7 +38,7 @@ function getFallbackGradient(seed: string) {
 }
 
 export function TeamLogo({
-  teamId,
+  teamId, club,
   teamName,
   logoSrc,
   size = 48,
@@ -44,7 +47,15 @@ export function TeamLogo({
   variant = size <= 34 ? 'small' : 'badge',
 }: TeamLogoProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
-  const logoPath = logoSrc ?? (teamId ? getTeamLogoPath(teamId) : null);
+  const logoPath = useMemo(() => {
+    // Recognise the exact shipped legacy placeholder. Uploaded artwork has priority.
+    const legacy = club && logoSrc?.startsWith('data:image/svg+xml,') &&
+      logoSrc === createPlaceholderCrest(club.shortName, club.primaryColor, club.secondaryColor);
+    if (club && (legacy || logoSrc?.startsWith(clubCrestPrefix))) {
+      return clubCrestImage(club, variant);
+    }
+    return logoSrc ?? (teamId ? getTeamLogoPath(teamId) : null);
+  }, [club, teamId, logoSrc, variant]);
   const initials = useMemo(() => getInitials(teamName), [teamName]);
   const fallbackBackground = useMemo(() => getFallbackGradient(teamId ?? teamName), [teamId, teamName]);
 
@@ -104,4 +115,14 @@ export function TeamLogo({
       }}
     />
   );
+}
+
+export function ClubTableName({ team, name }: {
+  team?: CrestClub & { logoUrl?: string; miniLogoUrl?: string }; name: string;
+}) {
+  return <span className="club-table-name">
+    {team && <TeamLogo club={team} teamId={team.id} teamName={team.name}
+      logoSrc={team.miniLogoUrl ?? team.logoUrl} size={24} decorative />}
+    <span>{name}</span>
+  </span>;
 }

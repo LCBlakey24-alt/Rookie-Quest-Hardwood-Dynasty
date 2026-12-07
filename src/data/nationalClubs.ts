@@ -1,5 +1,5 @@
 import { nationalFormats, nationalKeys, type NationalKey } from './nationalFormats';
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
 import { seedShootingRatings } from '../game/playerSkills';
 import type { Player, Team } from '../types/basketball';
@@ -62,6 +62,7 @@ function createTeams(key: NationalKey): Team[] {
   const tag = key.toLowerCase();
   return cities[key].split('|').map((city, i) => {
     const id = `${tag}-${String(i+1).padStart(2,'0')}`;
+    const name = `${city} ${clubNames[i]}`;
     const shortName = `${city.normalize('NFKD').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase()}${(i+1).toString(36).toUpperCase()}`;
     const draw = (field: string) => seededDrawKey(id, field);
     const reputation = 63 + draw('rep') % 25;
@@ -69,11 +70,11 @@ function createTeams(key: NationalKey): Team[] {
     const style = styles[draw('style') % styles.length];
     const nation = key === 'OPS' ? city === 'Auckland' ? 'New Zealand' : 'Australia' : key === 'FPL' && city === 'Monaco' ? 'Monaco' : nationalFormats[key].region;
     return {
-      id, city, name: `${city} ${clubNames[i]}`, shortName, nation, primaryColor, secondaryColor, reputation,
+      id, city, name, shortName, nation, primaryColor, secondaryColor, reputation,
       identity: nationalDivision(id) ? `${nationalDivision(id)} Division` : style, playStyle: style,
       foundedYear: 1959 + draw('founded') % 52, championships: reputation > 81 ? draw('titles') % 5 : 0,
       historicPlayers: [], legacyStory: `${city} franchise in the ${nationalFormats[key].title}.`,
-      record: { wins: 0, losses: 0 }, logoUrl: createPlaceholderCrest(shortName, primaryColor, secondaryColor),
+      record: { wins: 0, losses: 0 }, logoUrl: clubCrestImage({ id, name, shortName, primaryColor, secondaryColor }),
       roster: Array.from({length:12}, (_, j) => {
         const slot = 12*i + j;
         const pid = `${id}-p${j+1}`, sample = (f:string) => seededDrawKey(pid,f);

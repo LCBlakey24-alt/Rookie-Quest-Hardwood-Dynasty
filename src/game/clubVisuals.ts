@@ -1,4 +1,5 @@
 import { clubHeadlines, contrast, type ClubFont } from './clubTheme';
+import { clubInsignia } from './clubCrests';
 import type { Player, Team } from '../types/basketball';
 
 export const kitPatterns = {
@@ -78,7 +79,7 @@ const color = (value: unknown, fallback: string) =>
   typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 const bestOn = (body: string, light: string, dark: string) => contrast(body, dark) >= contrast(body, light) ? dark : light;
 const visibleOn = (body: string) => bestOn(body, '#ffffff', '#030405');
-export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'>;
+export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'> & { city?: string };
 const kitText = (value: unknown) => typeof value === 'string'
   ? value.replace(/[^\p{L}\p{N}&' .-]/gu, '').trim().slice(0, 18) : '';
 const optionalColour = (value: unknown) => color(value, '');
@@ -130,9 +131,13 @@ export function clubStrip(team: KitTeam, side: KitSide) {
   const previousText = side === 'home' ? kit.homeText : side === 'away' ? kit.awayText : undefined;
   const words = stockWords[team.id];
   const stock = words && team.name === `${words[1]} ${words[0]}`;
+  const printedName = team.name.replace(/ College$/, '');
+  const namedClub = !words && team.city && printedName.startsWith(team.city + ' ') && clubInsignia(team.name);
+  const location = stock ? words[1] : namedClub ? team.city : undefined;
+  const nickname = stock ? words[0] : namedClub ? printedName.slice(team.city!.length + 1) : undefined;
   return {
     body, motif, trim, text: ink, number, outline, font: custom?.font ?? team.brand?.font,
-    wordmark: custom?.wordmark || previousText || (stock ? (side === 'away' ? words[1] : words[0]) : team.shortName),
+    wordmark: custom?.wordmark || previousText || (side === 'away' ? location : nickname) || team.shortName,
     pattern: custom?.pattern ?? (side === 'away' ? kit.awayPattern : undefined) ?? kit.pattern,
     lowContrast: contrast(number, body) < 3 && (outline === 'none' || contrast(outline, body) < 3 || contrast(outline, number) < 3),
   };

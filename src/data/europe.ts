@@ -1,4 +1,4 @@
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
 import { seedShootingRatings } from '../game/playerSkills';
 import type { Nation, Player, Team } from '../types/basketball';
@@ -44,13 +44,14 @@ function stockClubs(specs: ClubSpec[], tag: 'ibl' | 'ecl'): Team[] {
   const pool = Number(tag === 'ecl');
   return specs.map(([city, nickname, shortName, primaryColor, nation = 'Spain'], i) => {
     const id = `${tag}-${shortName.toLowerCase()}`;
+    const name = `${city} ${nickname}`;
     const reputation = 64 + seededDrawKey(id, 'reputation') % 24;
     const secondaryColor = '#121a2c';
-    return { id, city, name: `${city} ${nickname}`, shortName, nation, primaryColor, secondaryColor,
+    return { id, city, name, shortName, nation, primaryColor, secondaryColor,
       tertiaryColor: '#e8eef6', reputation, identity: playStyles[i % 5], foundedYear: 1956 + (i * 13) % 50,
       championships: reputation >= 81 ? i % 5 + 1 : 0, historicPlayers: [],
       legacyStory: `${city} are one of ${specs.length} clubs in the ${tag.toUpperCase()}.`, playStyle: playStyles[i % 5],
-      record: { wins: 0, losses: 0 }, logoUrl: createPlaceholderCrest(shortName, primaryColor, secondaryColor),
+      record: { wins: 0, losses: 0 }, logoUrl: clubCrestImage({ id, name, shortName, primaryColor, secondaryColor }),
       roster: Array.from({ length: 12 }, (_, j) => {
         const pid = `${id}-p${j + 1}`, draw = (key: string) => seededDrawKey(pid, key);
         const slot = i * 12 + j;

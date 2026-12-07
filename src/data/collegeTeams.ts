@@ -1,4 +1,4 @@
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
 import { createSeasonFixtures } from './fixtures';
 import { seedShootingRatings } from '../game/playerSkills';
@@ -65,7 +65,7 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
       }),classYear:year,entrySeason};
     });
     return {id,name,conference,city:locality,shortName,nation:'United States',primaryColor,secondaryColor,
-      tertiaryColor:'#dbeafe',reputation,roster,logoUrl:createPlaceholderCrest(shortName,primaryColor,secondaryColor),
+      tertiaryColor:'#dbeafe',reputation,roster,logoUrl:clubCrestImage({ id, name, shortName, primaryColor, secondaryColor }),
       identity:conference,playStyle:'Balanced Team Basketball',foundedYear:1901+(i*17)%67,championships:0,
       historicPlayers:[],legacyStory:`${name} competes in the ${conference}.`,record:{wins:0,losses:0}};
   }));
