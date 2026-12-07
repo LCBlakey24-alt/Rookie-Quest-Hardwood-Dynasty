@@ -1,3 +1,5 @@
+import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
+import { leagueForRules } from '../data/competitions';
 import { type FixtureWorkload, workloadLimit } from '../game/fixtureWorkload';
 import { MatchScoreboard } from './MatchScoreboard';
 import { isCollegeRules, isNABLRules, quarterLength, regulationPeriods } from '../game/competitionRules';
@@ -95,23 +97,28 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={reducedMotion || reduced}>
+    <header className="broadcast-masthead">
+      <h2>Match night</h2>
+      <p>{college ? 'College basketball' : leagueForRules(live.rules)} <span aria-hidden="true"> / </span> {match.neutralVenue ? 'Neutral court' : match.home.team.city}</p>
+    </header>
     <div className="broadcast-desk">
       <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
         away={{ team: match.away.team, score: displayed.away }}
         highlight={watching && lastEvent?.points ? lastEvent.side : undefined}>
         <h1 id="live-game-title">{periodTitle}</h1>
         <strong aria-label={`${clock} on the game clock`}>{clock}</strong>
-        <span>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
+        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
       </MatchScoreboard>
       <div className="live-clock-controls">
         <div className="option-row">
-          {time.finished && !animating ? <button className="primary-action" onClick={onFinal}>View Results</button>
+          {time.finished && !animating ? <button className="primary-action" onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
             : <button className="primary-action" onClick={watching ? () => setPlayback('paused') : start}>
+              {watching ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
               {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
             </button>}
           {!(atBreak && time.finished) && <button className="secondary-action" disabled={watching}
             onClick={() => animating ? setPlayback('minute') : advance()}>
-            {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
+            <SkipForward aria-hidden="true" /> {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
           </button>}
         </div>
         <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
@@ -121,36 +128,43 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         }}>
           {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
         </select></label>
+        {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
+          ? <span>Pause to make substitutions or change tactics.</span>
+          : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>
+            <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
     {match.neutralVenue && <p className="muted">Neutral court · Neither club has home advantage.</p>}
     {atBreak && !time.finished && <p className="broadcast-break" role="status" key={time.index}>
       {periodName(time.index)} complete · Set the lineup and tactics for {periodName(time.index + 1)}.
     </p>}
-    {!(time.finished && !animating) && <p className="muted coaching-hint">{watching
-      ? 'Pause to make substitutions or change tactics for the next minute.'
-      : <>Set the <a href="#live-lineup">lineup</a> and <a href="#live-tactics">tactics</a> for the next minute.</>}</p>}
     <section className="broadcast-feed" aria-label="Play by play">
       <div className="broadcast-feed-header">
-        <h2>Play by play</h2>
+        <h2><ListOrdered aria-hidden="true" /> Play by play</h2>
         <label><input type="checkbox" checked={highlights} onChange={(e) => setHighlights(e.target.checked)} /> Key plays only</label>
         <label>Period <select aria-label="Period" value={periodView} onChange={(e) => setPeriodView(Number(e.target.value))}>
           <option value={-1}>Current period</option>
           {live.periods.map((_, i) => <option key={i} value={i}>{periodName(i)}</option>)}
         </select></label>
       </div>
-      {feed.length ? <ol className="live-feed" tabIndex={0}>{[...feed].reverse().map((line, i) => <li key={feed.length - i}>{line}</li>)}</ol>
+      {feed.length ? <ol className="live-feed" tabIndex={0}>{[...feed].reverse().map((line, index) => {
+        const stamp = /^(\S+ · \d+:\d{2}|\S+ ends) · (.+)$/.exec(line);
+        return <li key={feed.length - index}>
+          <div className="broadcast-event-time">{index === 0 && <small>Latest</small>}{stamp?.[1]}</div>
+          <span>{stamp ? stamp[2] : line}</span>
+        </li>;
+      })}</ol>
         : <p className="muted">No recorded events to show for this period yet.</p>}
     </section>
     <div className="result-grid">
       <fieldset id="live-lineup" tabIndex={-1} className="panel" disabled={watching || time.finished}>
         <legend>Lineup for the next minute</legend>
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
-        {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
-        {five.map((id, i) => <label key={i}>Slot {i + 1} <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
+        {five.map((id, i) => <label key={i} className="live-five-slot"><span className="court-position" aria-hidden="true">{candidates.find((player) => player.id === id)?.position}</span><span>Slot {i + 1}</span> <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
           {candidates.filter((p) => p.id === id || !five.includes(p.id)).map((p) =>
             <option key={p.id} value={p.id} disabled={Boolean(limits && p.id !== id && setLiveFive(match, live, five.map((other, index) => i === index ? p.id : other)) === live)}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}{strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}</option>)}
         </select></label>)}
+        {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
         {limits && onWorkload && <details>
           <summary>Adjust minutes limits</summary>
           <p className="muted">Changes apply only to this game and return the lineup to automatic. Clear a limit to remove it. Medical limits remain in effect.</p>
@@ -188,7 +202,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           {tacticOptions.offensiveFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Defence <select aria-label="Defence" value={live.tactics.defensiveStyle} onChange={(e) => onTactics({ ...live.tactics, defensiveStyle: e.target.value as TacticalSettings['defensiveStyle'] })}>
           {tacticOptions.defensiveStyle.map((x) => <option key={x}>{x}</option>)}</select></label>
-        {match.playbookEnabled && <label>Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
+        {match.playbookEnabled && <label className="live-set-play">Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
           const setPlay = playbookCall(event.target.value);
           const next = { ...live.tactics };
           if (setPlay) next.setPlay = setPlay;
