@@ -1,3 +1,4 @@
+import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import type { NablLotteryWeights } from '../game/nablCouncil';
 import { useState } from 'react';
@@ -28,8 +29,7 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
   }).sort((a,b)=>b.season-a.season||a.number-b.number);
   const name=(id:string)=>clubNames.get(id)??id;
   return <section className="league-screen">
-    <div className="screen-heading"><div><p className="eyebrow">NABL · Offseason</p><h3>Draft Room</h3></div>
-      <span className="chip">Season {season}</span></div>
+    <CompetitionHeading league="NABL" eyebrow="NABL · Offseason" title="Draft Room" status={`Season ${season}`} />
     <p role="status" aria-label="Active lottery weights">{lotteryMode}</p>
     {notice&&<p role="status">{notice}</p>}
     {!state&&<article className="panel">

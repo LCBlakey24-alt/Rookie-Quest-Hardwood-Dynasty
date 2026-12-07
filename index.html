@@ -1,12 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Hardwood Dynasty - a fictional basketball management game prototype." />
+    <link rel="icon" type="image/svg+xml" href="/art/hardwood-court.svg" />
     <title>Hardwood Dynasty</title>
   </head>
   <body>
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+      <defs>
+        <filter id="hd-tint-warm" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 .97 0 0 0  0 0 .91 0 0  0 0 0 1 0"/></filter>
+        <filter id="hd-tint-cool" color-interpolation-filters="sRGB"><feColorMatrix values=".92 0 0 0 0  0 .98 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+      </defs>
+    </svg>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

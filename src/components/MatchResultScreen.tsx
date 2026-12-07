@@ -308,7 +308,7 @@ type ResultTeamProps = {
 function ResultTeam({ align = 'left', score, team }: ResultTeamProps) {
   return (
     <div className={align === 'right' ? 'result-team right' : 'result-team'}>
-      <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={58} decorative />
+      <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={58} decorative />
       <div>
         <strong>{team.name}</strong>
         <span>{team.city}</span>

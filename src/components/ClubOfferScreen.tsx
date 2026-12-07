@@ -37,7 +37,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   return (
     <section className="gm-job club-branded" aria-label="Club offer" style={clubThemeProperties(team)}>
       <header className="gm-job-heading">
-        <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} decorative />
+        <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} decorative />
         <div>
           <p className="eyebrow club-eyebrow">GM career · Club offer</p>
           <h1 ref={title} tabIndex={-1} className="club-identity-title">{team.name}</h1>

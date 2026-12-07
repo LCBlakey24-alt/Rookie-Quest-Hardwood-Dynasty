@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>Türkiye Super League</title>
+<path fill="#ff897e" d="M4 36c9.7-2.4 15.9-9.6 21.5-21.6L32 4l6.5 10.4C44.4 26.5 50.4 33.6 60 36l-11 1.3C42.1 32.4 36.4 24.7 32 16.8c-4.2 8-10 15.7-17 20.5Z"/>
+<circle fill="#ffe0a4" cx="32" cy="32.8" r="7.2"/>
+<path fill="#ffe0a4" d="M5 41.5c17.2 3.6 36.7 3.6 54 0l-7.2 7.2a85 85 0 0 1-39.6 0Zm12.8 12.2a81 81 0 0 0 28.5 0L32 60Z"/>
+</svg>

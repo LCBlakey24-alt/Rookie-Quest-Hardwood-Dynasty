@@ -11,7 +11,7 @@ export function MatchScoreboard({ label, home, away, children, highlight }: {
   function side({ team, score, detail }: ScoreSide, end: 'home' | 'away') {
     return <div className="broadcast-team" style={clubThemeProperties(team)} data-side={end}>
       <div className="broadcast-club">
-        <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={32} decorative />
+        <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={32} decorative />
         <div><small>{end}</small><span className="broadcast-name">{team.name}</span></div>
       </div>
       <strong className={highlight === end ? 'score-change' : undefined} key={score}>{score}</strong>

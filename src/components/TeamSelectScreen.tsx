@@ -1,7 +1,7 @@
 import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import { ClubBrandEditor } from './ClubBrandEditor';
-import { normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
+import { clubThemeProperties, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
 import { normalizeClubKit, type ClubKit } from '../game/clubVisuals';
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
@@ -114,47 +114,31 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
     <section className="team-select-screen">
       <div className="screen-heading">
         <div>
-          <p className="eyebrow">New Save Setup</p>
-          <h3>Choose your {leagueName} team</h3>
-          <p className="muted">Pick a club with its own arena, culture, rivalries and basketball identity.</p>
+          <h2>Choose your {leagueName} team</h2>
         </div>
         <span className="chip">{teams.length} clubs</span>
       </div>
 
-      <section className="roster-summary-grid">
-        <SummaryCard label="Selected" value={selectedTeam.shortName} helper={selectedTeam.name} />
-        <SummaryCard label="Highest Rep" value={highestReputation.shortName} helper={`${highestReputation.name} · REP ${highestReputation.reputation}`} />
-        <SummaryCard label="Most Historic" value={mostHistoric.shortName} helper={`${mostHistoric.championships} historical titles`} />
-        <SummaryCard label="Rebuild Pick" value={bestRebuild.shortName} helper={`${bestRebuild.name} · ${getDifficultyLabel(bestRebuild)}`} />
-      </section>
-
-      <article className="panel result-detail-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Club Selection Guide</p>
-            <h3>Pick your story</h3>
-          </div>
-          <span className="chip">Manager setup</span>
-        </div>
-        <div className="assistant-notes">
-          <GuideNote title="Win now" body="Choose a high-reputation club if you want pressure, better players and immediate expectations." />
-          <GuideNote title="Build slowly" body="Choose a low-reputation club if you want a harder rebuild with more room to create a legacy." />
-          <GuideNote title="Style first" body="Pick based on play style if you care more about identity than difficulty." />
-        </div>
-      </article>
+      <details className="club-comparison">
+        <summary>Compare starting clubs</summary>
+        <dl>
+          <div><dt>Highest reputation</dt><dd>{highestReputation.name} · {highestReputation.reputation}</dd></div>
+          <div><dt>Most titles</dt><dd>{mostHistoric.name} · {mostHistoric.championships}</dd></div>
+          <div><dt>Lowest reputation</dt><dd>{bestRebuild.name} · {bestRebuild.reputation}</dd></div>
+        </dl>
+      </details>
 
       <section className="team-select-grid">
         {teams.map((team) => {
           const isSelected = selectedTeamId === team.id;
           const profile = getTeamProfile(team.id);
           const difficulty = getDifficultyLabel(team);
-          const identityTag = getIdentityTag(team);
           const budget = openingClubBudget(team, rules);
 
           return (
-            <article className={isSelected ? 'panel team-select-card selected' : 'panel team-select-card'} key={team.id}>
+            <article className={isSelected ? 'panel team-select-card selected' : 'panel team-select-card'} key={team.id} style={clubThemeProperties(team)}>
               <div className="team-select-card-header">
-                <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={76} className="team-select-logo" />
+                <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={76} className="team-select-logo" />
                 <div>
                   <p className="eyebrow">{team.nation}</p>
                   <h3>{team.name}</h3>
@@ -162,31 +146,21 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                 </div>
               </div>
 
-              <p className="team-select-copy">{team.identity}</p>
-              <p className="muted">{team.legacyStory}</p>
-
-              {profile && (
-                <div className="team-profile-mini">
-                  <strong>{profile.arena}</strong>
-                  <span>{profile.motto}</span>
-                  <span>{profile.fanCulture}</span>
-                  <span>Rivals: {profile.rivalries.join(' · ')}</span>
-                </div>
-              )}
-
-              <div className="team-select-meta">
-                <span>{team.playStyle}</span>
-                <span>{difficulty}</span>
-                <span>{identityTag}</span>
-                <span>REP {team.reputation}</span>
-                <span>Annual player budget {budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</span>
-                <span>{team.championships} Titles</span>
-              </div>
-
-              <div className="assistant-note" style={{ marginBottom: '1rem' }}>
-                <strong>Club Icons</strong>
-                <span>{team.historicPlayers.join(' · ')}</span>
-              </div>
+              <p className="club-basketball-style">{team.playStyle} · {difficulty}</p>
+              <dl className="club-job-facts">
+                <div><dt>Annual player budget</dt><dd>{budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</dd></div>
+                <div><dt>Reputation</dt><dd>{team.reputation}</dd></div>
+                <div><dt>Titles</dt><dd>{team.championships}</dd></div>
+              </dl>
+              <details className="club-background">
+                <summary>Club background</summary>
+                <p>{team.identity}</p><p>{team.legacyStory}</p>
+                {profile && <div className="team-profile-mini">
+                  <strong>{profile.arena}</strong><span>{profile.motto}</span><span>{profile.fanCulture}</span>
+                  <span>Rivals · {profile.rivalries.join(' · ')}</span>
+                </div>}
+                {team.historicPlayers.length > 0 && <p>Club icons · {team.historicPlayers.join(' · ')}</p>}
+              </details>
 
               <button className={isSelected ? 'primary-action' : 'secondary-action'}
                 ref={(node) => { clubButtons.current[team.id] = node; }}
@@ -194,7 +168,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                 View club offer
               </button>
               {isSelected && (
-                <>
+                <details className="club-custom-setup" open={returnToCustom || undefined}>
+                  <summary>Create a custom club</summary>
                   <div className="option-row" style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>
                     {(['Top', 'Mid', 'Bottom'] as const).map((tier) => (
                       <button
@@ -207,7 +182,6 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                     ))}
                   </div>
                   <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
-                    <strong>Custom Club Setup</strong>
                     <button className="secondary-action" disabled={preparingCrest} onClick={() => {
                       const club = suggestClub(generateSeed());
                       setCustomName(club.name);
@@ -226,7 +200,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                       <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" />
                       <input value={customShortName} onChange={(event) => setCustomShortName(event.target.value.toUpperCase().slice(0, 3))} placeholder="3-letter code" />
                     </div>
-                    <ClubBrandEditor team={{ id: team.id, name: trimmedName || 'Custom club', shortName: sanitizedShortName || team.shortName,
+                    <ClubBrandEditor team={{ id: team.id, city: trimmedCity, name: trimmedName || 'Custom club', shortName: sanitizedShortName || team.shortName,
                       primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
                       kit: customKit, brand: customBrand }}
                       onColour={(key, colour) => ({
@@ -261,7 +235,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                   >
                     Review custom club offer
                   </button>
-                </>
+                </details>
               )}
             </article>
           );
@@ -271,39 +245,9 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
   );
 }
 
-function SummaryCard({ label, value, helper }: { label: string; value: string; helper: string }) {
-  return (
-    <article className="panel roster-summary-card">
-      <p className="eyebrow">{label}</p>
-      <strong>{value}</strong>
-      <span className="muted">{helper}</span>
-    </article>
-  );
-}
-
-function GuideNote({ body, title }: { body: string; title: string }) {
-  return (
-    <div className="assistant-note">
-      <strong>{title}</strong>
-      <span>{body}</span>
-    </div>
-  );
-}
-
 function getDifficultyLabel(team: Team) {
   if (team.reputation >= 78) return 'Win Now';
   if (team.reputation >= 70) return 'Playoff Push';
   if (team.reputation >= 64) return 'Builder';
   return 'Hard Rebuild';
-}
-
-function getIdentityTag(team: Team) {
-  const style = team.playStyle.toLowerCase();
-
-  if (style.includes('fast') || style.includes('transition')) return 'Tempo Team';
-  if (style.includes('three') || style.includes('spacing')) return 'Shooting Team';
-  if (style.includes('defence') || style.includes('defense')) return 'Defensive Team';
-  if (style.includes('rebounding') || style.includes('paint')) return 'Physical Team';
-  if (style.includes('passing')) return 'System Team';
-  return 'Balanced Team';
 }

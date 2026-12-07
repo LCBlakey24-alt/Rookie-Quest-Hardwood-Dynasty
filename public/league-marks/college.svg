@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>US College Basketball</title>
+<path fill="#f3d895" d="M5 22c11.3 0 18.9 3.7 24.8 9v20C22.3 45.7 13 42.4 5 43Zm54 0v21c-8-.6-17.2 2.7-24.8 8V31C40.1 25.7 47.7 22 59 22Z"/>
+<circle fill="#8cc7de" cx="32" cy="15.2" r="8.2"/>
+<path fill="#8cc7de" d="M4 47c10.6 0 20 3.8 28 10 8-6.2 17.4-10 28-10v4.6C49.3 52 40.2 56.1 32 62c-8.2-5.9-17.3-10-28-10.4Z"/>
+</svg>

@@ -1,3 +1,4 @@
+import { LeagueChooser, LeagueMark } from './components/LeagueIdentity';
 import { NablCouncilPanel } from './components/NablCouncilPanel';
 import { GovernorBriefingPanel } from './components/GovernorBriefingPanel';
 import { bookGovernorMeeting, governorEvidence, governorFor, governorOffice, governorSlots, resolveGovernorMeeting, withGovernorOffice,
@@ -41,7 +42,9 @@ import { ticketOptions, recordFanMove, saveFanConsultation } from './game/fanFee
 import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
 import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
+import { applyPresentation, readPresentation } from './game/presentationPreferences';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
+import { StatsTable } from './components/StatsTable';
 import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed } from './sidebarToggle';
 import { ManagedKits } from './components/ClubBrandEditor';
 import { normalizeClubKit } from './game/clubVisuals';
@@ -86,7 +89,7 @@ import { TacticsScreen } from './components/TacticsScreen';
 import { TeamSelectScreen } from './components/TeamSelectScreen';
 import { TeamLogo } from './components/TeamLogo';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
-import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, leagueGroups, type LeagueKey } from './data/competitions';
+import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, type LeagueKey } from './data/competitions';
 import { getNablClub } from './data/nabl';
 import { europePostseason } from './game/europePostseason';
 import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
@@ -250,6 +253,8 @@ export function App({ initialNamed, storageNotice }: {
     if (typeof window === 'undefined') return 'My Team';
     return readLocalPreference('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
   });
+  const [presentation, setPresentation] = useState(readPresentation);
+  useEffect(() => { applyPresentation(presentation); }, [presentation]);
   const [motionMode, setMotionMode] = useState<MotionMode>(() => {
     if (typeof window === 'undefined') return 'Standard';
     return readLocalPreference('hoop-dynasty-motion-mode') === 'Reduced' ? 'Reduced' : 'Standard';
@@ -1448,7 +1453,7 @@ export function App({ initialNamed, storageNotice }: {
     <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
       <strong>{saveWarning.message}</strong>
       {saveWarning.unsaved && <>
-        <p>{savedAt ? `Last confirmed browser save: ${new Date(savedAt).toLocaleString()}` : 'No confirmed browser save for this session.'}</p>
+        <p>{savedAt ? `Last confirmed browser save: ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No confirmed browser save for this session.'}</p>
         <button className="secondary-action" onClick={() => handleExportSave()}>Export Current Career</button>
       </>}
     </article>
@@ -1464,6 +1469,7 @@ export function App({ initialNamed, storageNotice }: {
       onContinue={resumeCareer} onNewCareer={beginClubSetup}
       onLoad={loadFromMenu} onOpenNamed={openNamedFromMenu} onCopyCurrent={copyCurrentFromMenu}
       onActiveRename={setActiveCareerName} onExport={(save) => handleExportSave(save ? encodeLocalSeasonSave(save) : currentSaveRaw.current)}
+      presentation={presentation} onPresentation={setPresentation}
       display={displayDensity} onDisplay={setDisplayDensity} motion={motionMode} onMotion={setMotionMode}
       focus={focusMode} onFocus={setFocusMode} />;
   }
@@ -1482,12 +1488,9 @@ export function App({ initialNamed, storageNotice }: {
         accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
         back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
       <div hidden={Boolean(offerTeam)}>
-        <div className="league-chooser" aria-label="Choose a league">
-          {leagueGroups.map(({zone, keys}) => <fieldset key={zone}><legend>{zone}</legend>
-            {keys.map((key) => <button key={key} className="secondary-action" aria-pressed={setupLeague === key}
-              onClick={() => { setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false); }}>{key} · {competitions[key].region}</button>)}
-          </fieldset>)}
-        </div>
+        <LeagueChooser selected={setupLeague} choose={key => {
+          setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false);
+        }} />
         <TeamSelectScreen key={setupLeague} leagueName={setupLeague} rules={competitions[setupLeague].id} selectedTeamId={competitions[setupLeague].teams[0].id}
           teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
           onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
@@ -1573,7 +1576,7 @@ export function App({ initialNamed, storageNotice }: {
             aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(!mobileNavOpen)}>
             <Menu size={18} aria-hidden="true" />{mobileNavOpen ? 'Close menu' : 'Career menu'}
           </button>
-          <GMDashboardSettings display={displayDensity} focus={focusMode} motion={motionMode}
+          <GMDashboardSettings presentation={presentation} onPresentation={setPresentation} display={displayDensity} focus={focusMode} motion={motionMode}
             onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
           <button className="sidebar-collapse-toggle" type="button" aria-controls="gm-sidebar-nav" aria-expanded={!sidebarCollapsed}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
@@ -1616,11 +1619,11 @@ export function App({ initialNamed, storageNotice }: {
 
       <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
         <header className="hero-card gm-club-header">
-          <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name}
+          <TeamLogo club={selectedTeam} teamId={selectedTeam.id} teamName={selectedTeam.name}
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={42} decorative />
           <div className="gm-club-title">
             <h2 className="club-identity-heading">{selectedTeam.name}</h2>
-            <p>{competitions[leagueName].title}{isNabl && ` · ${getNablClub(selectedTeam.id)?.conference}`} · {selectedTeam.nation}</p>
+            <p className="gm-league-caption"><LeagueMark league={leagueName} size={17} />{competitions[leagueName].title}{isNabl && ` · ${getNablClub(selectedTeam.id)?.conference}`} · {selectedTeam.nation}</p>
           </div>
           {userStanding && <dl className="gm-club-record">
             <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
@@ -2034,9 +2037,9 @@ export function App({ initialNamed, storageNotice }: {
         )}
         {activeView === 'League' && iberianTier && <IberianPyramidPanel membership={iberianPyramid} currentTier={iberianTier}
           managedId={selectedTeam.id} clubs={mergeTeamState(iberianClubs, selectedTeam)} latest={careerHistory.iberianLastMovement} />}
-        {activeView === 'League' && (conferenceTables ? <NablLeague tables={conferenceTables} completed={results.length} user={selectedTeam.id} />
-          : nationalKey ? <NationalLeague league={nationalKey} table={standings} completed={results.length} total={seasonFixtures.length} managed={selectedTeam.id} />
-          : leagueName === 'IBL' || leagueName === 'IB2' || leagueName === 'ECL' ? <EuropeLeague name={leagueName} table={standings} gamesPlayed={results.length}
+        {activeView === 'League' && (conferenceTables ? <NablLeague clubs={effectiveTeams} tables={conferenceTables} completed={results.length} user={selectedTeam.id} />
+          : nationalKey ? <NationalLeague clubs={effectiveTeams} league={nationalKey} table={standings} completed={results.length} total={seasonFixtures.length} managed={selectedTeam.id} />
+          : leagueName === 'IBL' || leagueName === 'IB2' || leagueName === 'ECL' ? <EuropeLeague clubs={effectiveTeams} name={leagueName} table={standings} gamesPlayed={results.length}
             total={seasonFixtures.length} user={selectedTeam.id} /> : (
           <LeagueScreen
             teams={effectiveTeams}
@@ -2222,9 +2225,9 @@ function MatchDayPanel({
           <div className="match-day-header">
             <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · {leagueName} regular season</p>
             <h2>
-              <span className="match-day-club"><TeamLogo teamId={nextHomeTeam.id} teamName={nextHomeTeam.name} logoSrc={nextHomeTeam.logoUrl ?? nextHomeTeam.miniLogoUrl} size={52} decorative />{nextHomeTeam.name}</span>
+              <span className="match-day-club"><TeamLogo club={nextHomeTeam} teamId={nextHomeTeam.id} teamName={nextHomeTeam.name} logoSrc={nextHomeTeam.logoUrl ?? nextHomeTeam.miniLogoUrl} size={52} decorative />{nextHomeTeam.name}</span>
               <span className="match-day-versus">vs</span>
-              <span className="match-day-club"><TeamLogo teamId={nextAwayTeam.id} teamName={nextAwayTeam.name} logoSrc={nextAwayTeam.logoUrl ?? nextAwayTeam.miniLogoUrl} size={52} decorative />{nextAwayTeam.name}</span>
+              <span className="match-day-club"><TeamLogo club={nextAwayTeam} teamId={nextAwayTeam.id} teamName={nextAwayTeam.name} logoSrc={nextAwayTeam.logoUrl ?? nextAwayTeam.miniLogoUrl} size={52} decorative />{nextAwayTeam.name}</span>
             </h2>
             <div className="tactics-summary-row">
               {opponentTurnaround && <span aria-label="Opponent schedule">{opponentName}: {opponentTurnaround}</span>}
@@ -2367,7 +2370,7 @@ function DashboardView({
           <span className="chip">Auto-save</span>
         </div>
         <p className="muted">
-          {savedAt ? `Last saved ${new Date(savedAt).toLocaleString()}` : 'No saved season yet.'}
+          {savedAt ? `Last saved ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No saved season yet.'}
         </p>
         <div className="option-row" style={{ marginBottom: '0.75rem' }}>
           <button className="option-button" onClick={() => handleExportSave()}>Export Save</button>
@@ -2427,15 +2430,16 @@ function DashboardView({
         </article>
       )}
 
-      <h2>League Standings</h2>
-      <table border={1}>
-        <thead><tr><th>Rank</th><th>Team</th><th>W</th><th>L</th><th>PCT</th></tr></thead>
-        <tbody>
-          {standings.map((t, idx) => <tr key={t.teamId}><td>{idx + 1}</td><td>{t.teamName}</td><td>{t.wins}</td><td>{t.losses}</td><td>{t.winPercentage.toFixed(3)}</td></tr>)}
-        </tbody>
-      </table>
-
-      <p>Total Games Simulated: {results.length}</p>
+      <article className="panel wide-panel gm-dashboard-standings">
+        <h2>League standings</h2>
+        <StatsTable label="League standings" columns={['Rank', 'Team', 'W', 'L', 'PCT']}>
+          {standings.map((team, index) => <tr key={team.teamId}>
+            <td>{index + 1}</td><th scope="row">{team.teamName}</th>
+            <td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
+          </tr>)}
+        </StatsTable>
+        <p>Total games simulated: {results.length}</p>
+      </article>
     </section>
   );
 }

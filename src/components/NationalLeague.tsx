@@ -1,7 +1,9 @@
+import { ClubTableName } from './TeamLogo';
+import { CompetitionHeading } from './LeagueIdentity';
 import { nationalDivision } from '../data/nationalClubs';
 import { formatForNationalKey, nationalCut, type NationalKey } from '../data/nationalFormats';
 import { nationalPlayoffField } from '../game/nationalPostseason';
-import type { Standing } from '../types/basketball';
+import type { Standing, Team } from '../types/basketball';
 
 const qualifying = {
   'eight': 'Top eight qualify for the playoffs.',
@@ -12,15 +14,15 @@ const qualifying = {
   'japan': 'Top three per division and the next two best overall qualify.',
   'oceania': 'Top two qualify directly for the semifinals. Seeds 3–6 enter the Play-In.',
 };
-export function NationalLeague({ league, table, completed, total, managed }: {
+export function NationalLeague({ clubs, league, table, completed, total, managed }: {
+  clubs: readonly Team[];
   league:NationalKey; table:Standing[]; completed:number; total:number; managed:string;
 }) {
   const profile=formatForNationalKey(league), cutoff=nationalCut(league);
   const field=nationalPlayoffField(league,table).slice(0,cutoff);
   const groups=league==='JPL'?['East','West']:[''];
   return <section className="league-screen">
-    <div className="screen-heading"><div><p className="eyebrow">{profile.title}</p><h3>{league} standings</h3></div>
-      <span className="chip">{completed}/{total} fixtures</span></div>
+    <CompetitionHeading league={league} title={`${league} standings`} status={`${completed}/${total} fixtures`} />
     <article className="panel nabl-rules">
       <p>{table.length} clubs · {profile.games} games per club · 4 × 10-minute quarters · Five personal fouls</p>
       <p>{qualifying[profile.entry]} Series lengths from first round to final: {profile.lengths.map((n)=>`best of ${n}`).join(', ')}.</p>
@@ -35,7 +37,7 @@ export function NationalLeague({ league, table, completed, total, managed }: {
         const seed=field.findIndex(x=>x.teamId===row.teamId);
         const playIn=profile.entry==='oceania'&&seed>=2||profile.entry==='six-plus-four'&&seed>=6;
         return <tr key={row.teamId} aria-current={row.teamId===managed?'true':undefined}>
-          <td>{row.played?i+1:'—'}</td><th scope="row">{row.teamName}{row.teamId===managed?' · Your club':''}</th>
+          <td>{row.played?i+1:'—'}</td><th scope="row"><ClubTableName team={clubs.find(club => club.id === row.teamId)} name={row.teamName} />{row.teamId===managed?' · Your club':''}</th>
           <td>{row.wins}</td><td>{row.losses}</td><td>{row.pointDifference}</td>
           <td>{!row.played?'—':seed<0?'Outside':playIn?'Play-In':'Playoffs'}</td>
         </tr>;

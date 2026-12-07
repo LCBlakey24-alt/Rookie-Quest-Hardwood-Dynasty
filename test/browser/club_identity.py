@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         expect(heading).to_be_visible()
         expect(heading).to_have_css('font-family', re.compile(re.escape(family)))
         calendar = page.get_by_role('region', name='Club calendar')
-        header.locator('img').evaluate('(img) => img.decode()')
+        header.locator(':scope > img').evaluate('(img) => img.decode()')
         expect(calendar.locator('li')).to_have_count(7)
         expect(calendar.locator('[aria-current="date"]')).to_contain_text('Today')
         decision = page.locator('.gm-first-week-guide summary')

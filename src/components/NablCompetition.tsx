@@ -1,14 +1,17 @@
+import type { Team } from '../types/basketball';
+import { ClubTableName } from './TeamLogo';
+import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import type { SeriesPostseason } from '../game/europePostseason';
 import { getNablClub, nablConferences } from '../data/nabl';
 import type { nablTables } from '../game/nablPostseason';
 
-export function NablLeague({ tables, completed, user }: {
+export function NablLeague({ clubs, tables, completed, user }: {
+  clubs: readonly Team[];
   tables: ReturnType<typeof nablTables>; completed: number; user: string;
 }) {
   return <section className="league-screen">
-    <div className="screen-heading"><div><p className="eyebrow">North American Basketball League</p><h3>NABL standings</h3></div>
-      <span className="chip">{completed}/1,230 fixtures</span></div>
+    <CompetitionHeading league="NABL" title="NABL standings" status={`${completed}/1,230 fixtures`} />
     <article className="panel nabl-rules">
       <p>82 games per club · 41 home / 41 away · 4 × 12-minute quarters · 5-minute overtime · Six personal fouls</p>
       <p>Per conference: seeds 1–6 enter the playoffs. Seeds 7–10 enter the Play-In. Playoff series are best of seven.</p>
@@ -19,7 +22,7 @@ export function NablLeague({ tables, completed, user }: {
       <StatsTable label={`${side} conference standings`}
         columns={['Seed', 'Club', 'Division', 'W', 'L', 'PCT', completed === 1230 ? 'Position' : 'Projected']}>
         {tables[side].map((row, i) => <tr key={row.teamId} aria-current={row.teamId === user ? 'true' : undefined}>
-          <td>{row.played ? i + 1 : '—'}</td><th scope="row">{row.teamName}{row.teamId === user ? ' · Your club' : ''}</th>
+          <td>{row.played ? i + 1 : '—'}</td><th scope="row"><ClubTableName team={clubs.find(club => club.id === row.teamId)} name={row.teamName} />{row.teamId === user ? ' · Your club' : ''}</th>
           <td>{getNablClub(row.teamId)?.division}</td><td>{row.wins}</td><td>{row.losses}</td><td>{row.winPercentage.toFixed(3)}</td>
           <td>{!row.played ? '—' : i < 6 ? 'Playoffs' : i < 10 ? 'Play-In' : 'Outside'}</td></tr>)}
       </StatsTable>

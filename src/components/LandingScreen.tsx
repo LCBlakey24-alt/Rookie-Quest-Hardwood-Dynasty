@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, ChevronsRight, FolderOpen, MessageSquare, Play, Plus, SlidersHorizontal } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
 import { clubThemeProperties } from '../game/clubTheme';
 import { TeamLogo } from './TeamLogo';
 import type { Team } from '../types/basketball';
+import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
 
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest';
 declare const __HARDWOOD_BUILD__: string;
-const displays = ['Normal', 'Compact', 'Ultra', 'TV'] as const;
-type Display = typeof displays[number];
-type Motion = 'Standard' | 'Reduced';
-type Focus = 'My Team' | 'League';
-
-type LandingProps = {
+type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
   current: { team: Team; season: number; phase: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
   activeName: string | null;
@@ -27,9 +24,6 @@ type LandingProps = {
   onCopyCurrent: (name: string) => Promise<void>;
   onActiveRename: (name: string) => void;
   onExport: (save?: LocalSeasonSave) => void;
-  display: Display; onDisplay: (selection: Display) => void;
-  motion: Motion; onMotion: (selection: Motion) => void;
-  focus: Focus; onFocus: (selection: Focus) => void;
 };
 
 type Choice =
@@ -40,11 +34,35 @@ type Choice =
 function dateLabel(date: string | null) {
   if (!date) return 'Not saved yet';
   const parsed = new Date(date);
-  return Number.isNaN(parsed.getTime()) ? 'Save time unavailable' : `Saved ${parsed.toLocaleString()}`;
+  return Number.isNaN(parsed.getTime()) ? 'Save time unavailable' : `Saved ${parsed.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`;
 }
 
 function slotLabel(save: LocalSeasonSave) {
   return `Season ${save.currentSeason} · ${save.pendingMatch ? 'Paused match' : save.careerPhase}`;
+}
+
+const introSessionKey = 'hardwood-dynasty-opening-seen';
+let introSeenOnPage = false;
+
+function hasSeenIntro() {
+  if (introSeenOnPage) return true;
+  try { return sessionStorage.getItem(introSessionKey) === '1'; } catch { return false; }
+}
+
+function StudioSignature() {
+  return <span className="hd-studio-signature">
+    <svg viewBox="0 0 34 30" width="31" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <path d="M3 20V6h11l4 4-4 5H8l9 10M19 5h8l4 4v11l-4 4h-7l-4-4v-3m8 0 7 9"/>
+    </svg>
+    <span>Rookie Quest <strong>Games</strong></span>
+  </span>;
+}
+
+function GameWordmark() {
+  return <h1 className="hd-wordmark" aria-label="Hardwood Dynasty">
+    <span className="hd-wordmark-hardwood">Hardwood</span>{' '}
+    <span className="hd-wordmark-dynasty">Dynasty</span>
+  </h1>;
 }
 
 export function LandingScreen(props: LandingProps) {
@@ -62,8 +80,21 @@ export function LandingScreen(props: LandingProps) {
   const feedbackTemplate = `Hardwood Dynasty browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
+  const [intro, setIntro] = useState(() => props.initialPage === 'title' && props.presentation.playIntro
+    && props.motion !== 'Reduced' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !hasSeenIntro());
+  useEffect(() => {
+    introSeenOnPage = true;
+    try { sessionStorage.setItem(introSessionKey, '1'); } catch { /* The current page still remembers. */ }
+    if (!intro) return;
+    const finish = () => setIntro(false);
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reduced = () => { if (media.matches) finish(); };
+    const timer = window.setTimeout(finish, 2700);
+    media.addEventListener('change', reduced);
+    return () => { window.clearTimeout(timer); media.removeEventListener('change', reduced); };
+  }, [intro]);
 
-  useEffect(() => { focus.current?.focus({ preventScroll: true }); }, [path]);
+  useEffect(() => { focus.current?.focus({ preventScroll: true }); }, [path, intro]);
   useEffect(() => {
     if (page !== 'load') return;
     let live = true;
@@ -139,37 +170,44 @@ export function LandingScreen(props: LandingProps) {
     });
   }
 
+  if (intro) return <main className="hd-opening" onKeyDown={event => {
+    if (event.key === 'Escape') { event.preventDefault(); setIntro(false); }
+  }}>
+    <div className="hd-opening-studio">
+      <StudioSignature />
+      <span className="hd-presents">Presents</span>
+    </div>
+    <div className="hd-opening-game"><GameWordmark /></div>
+    <button className="hd-skip" ref={node => { focus.current = node; }} onClick={() => setIntro(false)}>
+      Skip intro <ChevronsRight size={16} aria-hidden="true" />
+    </button>
+  </main>;
+
   return (
-    <main className="landing-screen gm-title-screen">
+    <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`}>
       <div className="gm-title-frame" style={props.current ? clubThemeProperties(props.current.team) : undefined}>
-        <header className="gm-title-brand">
-          <p className="eyebrow">Rookie Quest Games</p>
-          <h1>Hardwood Dynasty</h1>
-        </header>
-        {page === 'title' && (
-          <section className="gm-title-menu" aria-label="Main menu">
-            {props.current && <>
-              <button ref={(node) => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>Continue</button>
-              <div className="gm-menu-career">
-                <TeamLogo teamId={props.current.team.id} teamName={props.current.team.name}
-                  logoSrc={props.current.team.miniLogoUrl ?? props.current.team.logoUrl} size={32} variant="mono" decorative />
-                <div>
-                  <strong className="gm-menu-club">{props.current.team.name}</strong>
-                  {props.activeName && props.activeName !== props.current.team.name && <p>{props.activeName}</p>}
-                  <p>Season {props.current.season} · {props.current.phase} · {dateLabel(props.current.savedAt)}</p>
-                  {props.current.saving && <p role="status">Saving career…</p>}
-                  {props.current.warning && <p role="status">{props.current.warning}</p>}
-                </div>
-              </div>
-            </>}
-            <button ref={!props.current ? (node) => { focus.current = node; } : undefined}
-              className={`gm-menu-button${props.current ? '' : ' gm-menu-primary'}`}
-              onClick={props.onNewCareer}>New GM Career</button>
-            <button className="gm-menu-button" onClick={() => navigate('load')}>Load Game</button>
-            <button className="gm-menu-button" onClick={() => navigate('settings')}>Settings</button>
-            <button className="gm-menu-button" onClick={() => navigate('playtest')}>Playtest &amp; feedback</button>
-          </section>
-        )}
+        <header className="hd-studio-bar"><StudioSignature /><span className="hd-mode-label">GM Mode</span></header>
+        {page === 'title' ? <div className="hd-launch-layout">
+          <div className="hd-launch-command">
+            <GameWordmark />
+            <section className="gm-title-menu" aria-label="Main menu">
+              {props.current && <button ref={node => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>
+                <Play aria-hidden="true" size={19} />Continue<ChevronRight aria-hidden="true" size={20} />
+              </button>}
+              <button ref={!props.current ? node => { focus.current = node; } : undefined}
+                className={`gm-menu-button${props.current ? '' : ' gm-menu-primary'}`} onClick={props.onNewCareer}>
+                <Plus aria-hidden="true" size={20} />New GM Career<ChevronRight aria-hidden="true" size={20} />
+              </button>
+              <button className="gm-menu-button" onClick={() => navigate('load')}>
+                <FolderOpen aria-hidden="true" size={18} />Load Game<ChevronRight aria-hidden="true" size={20} />
+              </button>
+              <button className="gm-menu-button" onClick={() => navigate('settings')}>
+                <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
+              </button>
+            </section>
+          </div>
+
+        </div> : <div className="hd-subpage-brand"><GameWordmark /></div>}
         {page === 'load' && (
           <section className="gm-menu-pane" aria-labelledby="load-career-heading" aria-busy={busy}>
             <h2 ref={!choice ? (node) => { focus.current = node; } : undefined} id="load-career-heading" tabIndex={-1}>Load Game</h2>
@@ -266,20 +304,30 @@ export function LandingScreen(props: LandingProps) {
         {page === 'settings' && (
           <section className="gm-menu-pane" aria-labelledby="menu-settings-heading">
             <h2 ref={(node) => { focus.current = node; }} tabIndex={-1} id="menu-settings-heading">Settings</h2>
-            <label>Display layout <select value={props.display} onChange={(event) => props.onDisplay(event.target.value as Display)}>
-              {displays.map((display) => <option key={display}>{display}</option>)}
-            </select></label>
-            <p>TV uses larger text and controls. Normal, Compact and Ultra change the density of the game screens.</p>
-            <label>Motion <select value={props.motion} onChange={(event) => props.onMotion(event.target.value as Motion)}>
-              <option>Standard</option><option>Reduced</option>
-            </select></label>
-            <label>Default focus <select value={props.focus} onChange={(event) => props.onFocus(event.target.value as Focus)}>
-              <option>My Team</option><option>League</option>
-            </select></label>
-            <p>Preferences are saved on this browser. Changing them does not start or replace a career.</p>
+            <GameSettingsControls {...props} />
             <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
           </section>
         )}
+        {page === 'title' && <footer className="hd-title-footer">
+          {props.current && <aside className="gm-menu-career" aria-label="Current career">
+            <div className="hd-career-mark">
+              <TeamLogo club={props.current.team} teamId={props.current.team.id} teamName={props.current.team.name}
+                logoSrc={props.current.team.miniLogoUrl ?? props.current.team.logoUrl} size={40} variant="mono" decorative />
+            </div>
+            <div className="hd-career-detail">
+              <span className="hd-career-label">Current career</span>
+              <strong className="gm-menu-club">{props.current.team.name}</strong>
+              {props.activeName && props.activeName !== props.current.team.name && <p>{props.activeName}</p>}
+              <p>Season {props.current.season} · {props.current.phase}</p>
+              <p className="hd-save-time">{dateLabel(props.current.savedAt)}</p>
+              {props.current.saving && <p role="status">Saving career…</p>}
+              {props.current.warning && <p role="status">{props.current.warning}</p>}
+            </div>
+          </aside>}
+          <button className="hd-feedback-action" onClick={() => navigate('playtest')}>
+            <MessageSquare size={15} aria-hidden="true" />Playtest &amp; feedback
+          </button>
+        </footer>}
         {(notice || props.storageNotice) && <p className="gm-menu-notice" role="status">{notice ?? props.storageNotice}</p>}
       </div>
     </main>

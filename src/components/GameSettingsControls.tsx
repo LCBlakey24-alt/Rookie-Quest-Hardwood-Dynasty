@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { Check, Maximize, Minimize } from 'lucide-react';
+import { brightnessLevels, defaultPresentation, screenTints, textSizes, type PresentationPreferences } from '../game/presentationPreferences';
+
+type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV';
+type Focus = 'My Team' | 'League';
+type Motion = 'Standard' | 'Reduced';
+
+export type GameSettingsProps = {
+  display: Display; onDisplay: (value: Display) => void;
+  focus: Focus; onFocus: (value: Focus) => void;
+  motion: Motion; onMotion: (value: Motion) => void;
+  presentation: PresentationPreferences;
+  onPresentation: (value: PresentationPreferences) => void;
+};
+
+function Choices<T extends string>({ title, value, choices, change }: {
+  title: string; value: T; choices: readonly T[]; change: (value: T) => void;
+}) {
+  return <fieldset className="hd-options-row hd-options-choices">
+    <legend>{title}</legend>
+    <div className="hd-options-segments">
+      {choices.map(choice => <button key={choice} type="button" aria-pressed={choice === value}
+        onClick={() => change(choice)}>{choice === value && <Check size={14} aria-hidden="true" />}{choice}</button>)}
+    </div>
+  </fieldset>;
+}
+
+export function GameSettingsControls(props: GameSettingsProps) {
+  const { presentation, onPresentation } = props;
+  const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
+  const [fullscreenNotice, setFullscreenNotice] = useState('');
+  useEffect(() => {
+    function changed() { setFullscreen(Boolean(document.fullscreenElement)); setFullscreenNotice(''); }
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, []);
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setFullscreenNotice('Full screen is unavailable in this window. You can open the game in its own browser tab.');
+    }
+  }
+
+  function reset() {
+    props.onDisplay('Compact');
+    props.onFocus('My Team');
+    props.onMotion('Standard');
+    onPresentation({ ...defaultPresentation });
+  }
+  return <div className="hd-options">
+    <section className="hd-options-section">
+      <h3>Display</h3>
+      <Choices title="Interface layout" value={props.display} choices={['Normal', 'Compact', 'Ultra', 'TV']} change={props.onDisplay} />
+      <p className="hd-options-help">Compact and Ultra fit more rows on screen. TV enlarges controls on wider screens.</p>
+      <label className="hd-options-row">Text size
+        <select value={presentation.textSize} onChange={e => onPresentation({ ...presentation,
+          textSize: Number(e.target.value) as PresentationPreferences['textSize'] })}>
+          {textSizes.map(size => <option key={size} value={size}>{size}%</option>)}
+        </select>
+      </label>
+      {document.fullscreenEnabled && <div className="hd-options-row">
+        <span>Window</span>
+        <button className="hd-options-window" type="button" onClick={() => void toggleFullscreen()}>
+          {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
+          {fullscreen ? 'Exit full screen' : 'Enter full screen'}
+        </button>
+      </div>}
+      {fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
+    </section>
+    <section className="hd-options-section">
+      <h3>Accessibility</h3>
+      <label className="hd-options-row">Brightness
+        <select value={presentation.brightness} onChange={e => onPresentation({ ...presentation,
+          brightness: Number(e.target.value) as PresentationPreferences['brightness'] })}>
+          {brightnessLevels.map(level => <option key={level} value={level}>{level}%</option>)}
+        </select>
+      </label>
+      <Choices title="Screen tint" value={presentation.tint} choices={screenTints}
+        change={tint => onPresentation({ ...presentation, tint })} />
+      <label className="hd-options-check">
+        <input type="checkbox" checked={presentation.highContrast}
+          onChange={e => onPresentation({ ...presentation, highContrast: e.target.checked })}/>
+        <span>High contrast</span>
+      </label>
+      <Choices title="Motion" value={props.motion} choices={['Standard', 'Reduced']} change={props.onMotion} />
+    </section>
+    <section className="hd-options-section">
+      <h3>Game preferences</h3>
+      <Choices title="Default information view" value={props.focus} choices={['My Team', 'League']} change={props.onFocus} />
+      <label className="hd-options-check">
+        <input type="checkbox" checked={presentation.playIntro}
+          onChange={e => onPresentation({ ...presentation, playIntro: e.target.checked })}/>
+        <span>Play opening sequence on launch</span>
+      </label>
+      <div className="hd-options-row"><span>Interface language</span><strong lang="en-GB">English (UK)</strong></div>
+    </section>
+    <details className="hd-options-instructions">
+      <summary>Keyboard and controller</summary>
+      <p>Use Tab or the D-pad to move focus. Enter or A selects a control. On a list, left and right change the selection. Escape or B closes a dialog.</p>
+    </details>
+    <button type="button" className="hd-options-reset" onClick={reset}>Restore default preferences</button>
+  </div>;
+}

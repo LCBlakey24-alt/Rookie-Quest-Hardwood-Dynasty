@@ -202,7 +202,7 @@ type TeamLabelProps = {
 function TeamLabel({ align = 'left', team }: TeamLabelProps) {
   return (
     <div className={align === 'right' ? 'fixture-team right' : 'fixture-team'}>
-      <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={28} decorative />
+      <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={28} decorative />
       <strong>{team.shortName}</strong>
       <span>{team.name}</span>
     </div>

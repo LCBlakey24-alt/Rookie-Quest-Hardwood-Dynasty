@@ -1,0 +1,56 @@
+"""Exercise the launch sequence and title menu using a fresh browser profile."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
+    url = os.environ.get('GAME_URL', 'http://127.0.0.1:4173')
+
+    page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='no-preference')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(url)
+    skip = page.get_by_role('button', name='Skip intro')
+    expect(skip).to_be_focused()
+    page.keyboard.press('Escape')
+    new_career = page.get_by_role('button', name='New GM Career', exact=True)
+    expect(new_career).to_be_focused()
+    expect(page.get_by_role('heading', name='Hardwood Dynasty')).to_have_count(1)
+    page.get_by_role('button', name='Load Game', exact=True).click()
+    expect(page.get_by_role('heading', name='Load Game', exact=True)).to_be_focused()
+    page.get_by_role('button', name='Back to main menu').click()
+    expect(new_career).to_be_focused()
+    page.reload()
+    expect(new_career).to_be_focused()
+    expect(skip).to_have_count(0)
+    expect(page.get_by_role('button', name='Continue', exact=True)).to_have_count(0)
+    new_career.click()
+    page.get_by_role('button', name='View club offer: Bristol Breakers').click()
+    page.get_by_role('button', name='Accept job', exact=True).click()
+    page.get_by_role('button', name='Main menu', exact=True).click()
+    expect(page.get_by_role('button', name='Continue', exact=True)).to_be_focused()
+    expect(page.get_by_role('complementary', name='Current career')).to_contain_text('Bristol Breakers')
+    expect(skip).to_have_count(0)
+    page.get_by_role('button', name='Continue', exact=True).click()
+    expect(page.locator('.gm-club-header')).to_contain_text('Bristol Breakers')
+    assert not errors, errors
+    page.close()
+
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    page.goto(url)
+    expect(page.get_by_role('button', name='New GM Career', exact=True)).to_be_focused()
+    expect(page.get_by_role('button', name='Skip intro')).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+    page.close()
+
+    page = browser.new_page(viewport={'width': 1920, 'height': 1080}, reduced_motion='no-preference')
+    page.goto(url)
+    expect(page.get_by_role('button', name='Skip intro')).to_be_focused()
+    expect(page.locator('.hd-opening-studio')).to_contain_text('Presents')
+    expect(page.locator('.hd-opening-game')).to_contain_text('Dynasty')
+    expect(page.get_by_role('button', name='New GM Career', exact=True)).to_be_focused(timeout=6000)
+    assert page.evaluate('document.documentElement.scrollHeight === innerHeight')
+    print('Title sequence completed, skipped by keyboard, bypassed for reduced motion and kept focus on the latest career.')
+    browser.close()

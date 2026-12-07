@@ -1,3 +1,4 @@
+import { CompetitionHeading } from './LeagueIdentity';
 import { BSBL_RULES } from '../game/competitionRules';
 import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
@@ -29,14 +30,8 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
 
   return (
     <section className={focusMode === 'My Team' ? 'league-screen compact-league-screen' : 'league-screen'}>
-      <div className="screen-heading">
-        <div>
-          <p className="eyebrow">League Table</p>
-          <h3>BSBL standings</h3>
-          <p className="muted">Track the full table, playoff race, point difference and regular season progress.</p>
-        </div>
-        <span className="chip">{gamesPlayed}/{totalGames} games played</span>
-      </div>
+      <CompetitionHeading league="BSBL" title="BSBL standings" status={`${gamesPlayed}/${totalGames} games played`}
+        detail="Track the full table, playoff race, point difference and regular season progress." />
 
       <details className="panel" aria-label="Competition rules">
         <summary>Competition rules</summary>

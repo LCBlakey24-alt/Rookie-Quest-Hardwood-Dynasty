@@ -1,3 +1,5 @@
+import { ClubTableName } from './TeamLogo';
+import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import { useMemo, useState } from 'react';
 import { collegeClassLabels, collegeConferences, type CollegeTeam } from '../data/collegeTeams';
@@ -30,8 +32,8 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
   const recent=state.games.filter(g=>idMap.get(g.home)?.conference===conference||idMap.get(g.away)?.conference===conference).slice(-10).reverse();
   const tableClass='nabl-table';
   return <section className="league-screen">
-    <div className="screen-heading"><div><p className="eyebrow">NABL amateur scouting · Season {state.season}</p>
-      <h3>US College Basketball</h3></div><span className="chip">{view.phase}</span></div>
+    <CompetitionHeading league="college" eyebrow={`NABL amateur scouting · Season ${state.season}`}
+      title="US College Basketball" status={view.phase} />
     <article className="panel nabl-rules">
       <p>96 fictional colleges · 16 conferences · 768 regular-season games · Two 20-minute halves</p>
       <p>Conference tournament winners earn automatic bids. The national field has 76 teams; 12 opening games cut it to 64.</p>
@@ -49,14 +51,18 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
     </div>
     {section==='Scores & standings'&&<>
       <article className="panel">
-        <label>Conference <select aria-label="College conference" value={conference}
+        <div className="college-conference-select">
+          <img src={`/league-marks/conferences/${conference.toLowerCase().replaceAll(' ', '-')}.svg`}
+            width="34" height="34" alt="" aria-hidden="true" />
+          <label>Conference <select aria-label="College conference" value={conference}
           onChange={(e)=>setConference(e.target.value as typeof collegeConferences[number])}>
           {collegeConferences.map(c=><option key={c}>{c}</option>)}
-        </select></label>
+          </select></label>
+        </div>
         <StatsTable label={`${conference} college standings`} columns={['College', 'Conf. W–L', 'Overall W–L']}>
           {view.conference.filter(r=>r.team.conference===conference).map(r=>{
             const overall=view.natural.find(x=>x.team.id===r.team.id)!;
-            return <tr key={r.team.id}><th scope="row">{r.team.name}</th><td>{r.wins}–{r.played-r.wins}</td><td>{overall.wins}–{overall.played-overall.wins}</td></tr>;
+            return <tr key={r.team.id}><th scope="row"><ClubTableName team={r.team} name={r.team.name} /></th><td>{r.wins}–{r.played-r.wins}</td><td>{overall.wins}–{overall.played-overall.wins}</td></tr>;
           })}</StatsTable>
       </article>
       <article className="panel">

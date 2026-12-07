@@ -15,3 +15,38 @@
   font-size: 0.86rem;
   line-height: 1.35;
 }
+
+.team-select-card-header h3 {
+  font-family: var(--club-heading-font);
+  font-weight: var(--club-heading-weight);
+  text-transform: var(--club-heading-case);
+  letter-spacing: var(--club-heading-tracking);
+}
+
+.club-table-name {
+  display: inline-flex;
+  gap: .45rem;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.team-select-screen > .screen-heading { margin-block: 1.25rem .3rem; }
+.team-select-screen > .screen-heading h2 { margin: 0; font-size: 1.65rem; }
+.club-comparison { margin: .4rem 0 1rem; }
+.club-comparison summary, .team-select-card summary { cursor: pointer; font-size: .92em; padding-block: .3rem; }
+.club-comparison dl { display: flex; gap: 1.4rem; flex-wrap: wrap; }
+.club-comparison dd, .club-job-facts dd { margin: .2rem 0 0; font-weight: 700; }
+.club-comparison dt, .club-job-facts dt { font-size: .82em; color: #b5c0cb; }
+.team-select-screen .team-select-grid { align-items: start; }
+.team-select-screen .team-select-card {
+  gap: .6rem; border: 1px solid #34424e; border-top: 3px solid var(--club-accent);
+  background: linear-gradient(125deg, var(--club-hero-primary), #111923 65%);
+}
+.team-select-card .team-select-card-header h3 { margin: .12rem 0; font-size: 1.55rem; line-height: 1.1; }
+.team-select-card-header > div { min-width: 0; overflow-wrap: anywhere; }
+.team-select-card .club-basketball-style { font-size: .93em; color: #e1e6ea; margin: .2rem 0; }
+.club-job-facts { display: flex; gap: .85rem; flex-wrap: wrap; margin: 0; padding: .6rem 0; border-block: 1px solid #47535e; }
+.club-job-facts dd { font-variant-numeric: tabular-nums; }
+.team-select-card :is(.club-background,.club-custom-setup) { min-width: 0; }
+.team-select-card .club-background p { margin: .4rem 0; }
+.team-select-card .club-custom-setup { border-top: 1px solid #46515e; }
