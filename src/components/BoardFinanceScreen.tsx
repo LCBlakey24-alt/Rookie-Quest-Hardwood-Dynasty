@@ -1,4 +1,4 @@
-import { canReleasePlayer, formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
+import { formatMoney, getPayrollReleaseOptions, getTeamAnnualWages } from '../game/contracts';
 import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
 import type { BoardEmployment } from '../game/boardEmployment';
@@ -9,6 +9,8 @@ type BoardFinanceScreenProps = {
   boardConfidence: number;
   employment?: BoardEmployment;
   onReviewContracts?: () => void;
+  onReviewTrades?: () => void;
+  tradeWindow: 'open' | 'busy' | 'closed';
   careerState?: CareerState;
   selectedTeam: Team;
   standings: Standing[];
@@ -25,7 +27,7 @@ type FinanceSnapshot = {
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
   const finance = employment ? { ...model, wageBudget: employment.wageBudget } : model;
@@ -36,10 +38,8 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
   const displayMoney = prototypeUnits ? formatFinanceUnits : formatMoney;
   const projectedProfit = finance.projectedRevenue - finance.projectedCosts;
   const spendingRoom = Math.max(0, finance.wageBudget - finance.currentWages);
-  const releasable = employment && employment.payroll > employment.wageBudget
-    ? selectedTeam.roster.filter(player => canReleasePlayer(selectedTeam, player.id).approved)
-      .map(player => ({ id: player.id, name: player.name, saving: getPlayerContract(player, selectedTeam).annualWage }))
-      .filter(player => player.saving > 0).sort((a, b) => b.saving - a.saving).slice(0, 3) : [];
+  const wageAction = employment && employment.wageReview?.status !== 'Cleared'
+    ? getPayrollReleaseOptions(selectedTeam, employment.wageBudget) : undefined;
   const amounts = new Intl.NumberFormat('en-GB', { style:'currency', currency:'GBP', maximumFractionDigits:0 });
 
   return (
@@ -63,11 +63,21 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <p>{employment.wageReview.status === 'Cleared' ? 'Payroll recovery cleared.'
           : employment.wageReview.status === 'Missed' ? `Deadline missed · league game ${employment.wageReview.deadline}.`
           : `Deadline: end of league game ${employment.wageReview.deadline} · ${employment.wageReview.deadline - employment.played} league games left.`}</p>
-        {employment.payroll > employment.wageBudget && <><p>Free up <strong>{amounts.format(employment.payroll - employment.wageBudget)}</strong> a year in current player wages to get within the board ceiling.</p>
-          {releasable.length > 0 ? <ul>{releasable.map(player => <li key={player.id}>{player.name} · release saves {amounts.format(player.saving)} a year</li>)}</ul>
-            : <p>No player can be released under the current roster and contract rules.</p>}
+        {wageAction && wageAction.needed > 0 && <>
+          <p>Free up <strong>{amounts.format(wageAction.needed)}</strong> a year in current player wages to get within the board ceiling.</p>
+          {wageAction.releases.length > 0 ? <>
+            <p>Maximum release savings without signing replacements: {amounts.format(wageAction.maxSavings)} a year.</p>
+            <p className="muted">Up to {Math.min(wageAction.releases.length, wageAction.rosterPlaces)} of the {wageAction.releases.length} eligible contracts can be released without signing replacements.</p>
+            <ul>{wageAction.releases.slice(0, 3).map(player => <li key={player.id}>{player.name} · release saves {amounts.format(player.saving)} a year</li>)}</ul>
+          </> : <p>No player can be released under the current roster and contract rules.</p>}
+          {wageAction.shortfall > 0 && <p>{amounts.format(wageAction.shortfall)} a year would still need to come from other moves. {tradeWindow === 'open'
+            ? 'A lower-wage trade could help if both clubs agree.'
+            : tradeWindow === 'busy' ? 'Trades are unavailable during a match.' : 'The domestic trade window is closed.'}</p>}
           <p className="muted">Missing the deadline lowers confidence. A serious unresolved overage can cost you the job at season close.</p>
-          {onReviewContracts && <button className="secondary-action" onClick={onReviewContracts}>Review contracts</button>}
+          <div className="action-row">
+            {onReviewContracts && wageAction.releases.length > 0 && <button className="secondary-action" onClick={onReviewContracts}>Review contracts</button>}
+            {onReviewTrades && wageAction.shortfall > 0 && tradeWindow === 'open' && <button className="secondary-action" onClick={onReviewTrades}>Open Trade Centre</button>}
+          </div>
         </>}
       </article>}
 

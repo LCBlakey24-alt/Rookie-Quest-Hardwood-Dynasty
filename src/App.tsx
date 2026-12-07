@@ -22,7 +22,7 @@ import { gameDateMonth } from './game/monthCalendar';
 import { WorkloadPlanner } from './components/WorkloadPlanner';
 import { normaliseWorkload, type FixtureWorkload } from './game/fixtureWorkload';
 import { TradeCentre } from './components/TradeCentre';
-import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade } from './game/clubTrades';
+import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade, tradeWindowOpen } from './game/clubTrades';
 import { recruitmentScouts, requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
 import { MedicalRoom } from './components/MedicalRoom';
 import { medicalAction, medicalProviders } from './game/medicalRoom';
@@ -1787,7 +1787,9 @@ export function App({ initialNamed, storageNotice }: {
           }} />}
         {activeView === 'Board & Finance' && <>
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
-            careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
+            careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
+            tradeWindow={!tradeWindowOpen({ ...tradeContext, busy: false }) ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
+            onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}

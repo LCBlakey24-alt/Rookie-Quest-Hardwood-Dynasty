@@ -7,6 +7,8 @@ const mod = (path) => vite.ssrLoadModule('/src/' + path + '.ts');
 const { competitions, fixturesForLeague } = await mod('data/competitions');
 const { startBoardEmployment, reviewBoardEmployment, boardJobCandidates, currentBoardApplication, applyBoardJob, acceptBoardJob, normaliseBoardEmployment } = await mod('game/boardEmployment');
 const {createEmptyCareerHistory} = await mod('types/careerSave');
+const {getPlayerContract, getTeamAnnualWages, getPayrollReleaseOptions, releasePlayer} = await mod('game/contracts');
+const {tradeWindowOpen} = await mod('game/clubTrades');
 const {calculateStandings} = await mod('game/calculateStandings');
 const {nextPlayoffStage} = await mod('game/seasonProgress');
 const {startNextSeason} = await mod('game/seasonTransition');
@@ -207,6 +209,39 @@ test('a retained GM who missed the wins brief can enter the next season on a low
  assert.match(newTerm.ledger[0].message,/kept you on/);
  const warned=reviewBoardEmployment(newTerm,trimmed,[]);
  assert.deepEqual(warned.wageReview,{openedAt:0,deadline:3,status:'Open'});
+});
+
+test('wage recovery shows only the combined savings allowed by the roster floor', () => {
+ const nine={...team,roster:team.roster.slice(0,9).map((p,i)=>({...p,role:'Rotation',nextSeasonContract:undefined,
+  contract:{...getPlayerContract(p,team),annualWage:[70000,65000,60000][i] ?? 40000}}))};
+ const ceiling=getTeamAnnualWages(nine)-106980;
+ const options=getPayrollReleaseOptions(nine,ceiling);
+ assert.equal(options.rosterPlaces,1);
+ assert.deepEqual(options.releases.slice(0,3).map(p=>p.saving),[70000,65000,60000]);
+ assert.equal(options.maxSavings,70000);
+ assert.equal(options.needed,106980);
+ assert.equal(options.shortfall,36980);
+ const eight=releasePlayer(nine,options.releases[0].id);
+ assert.equal(eight.roster.length,8);
+ assert.deepEqual(getPayrollReleaseOptions(eight,ceiling),{rosterPlaces:0,releases:[],maxSavings:0,needed:36980,shortfall:36980});
+ assert.equal(releasePlayer(eight,options.releases[1].id),eight);
+});
+
+test('a late wage warning can coexist with a closed trade window and protected payroll', () => {
+ const eight={...team,roster:team.roster.slice(0,8).map(p=>({...p,contract:{...getPlayerContract(p,team),annualWage:100000},nextSeasonContract:getPlayerContract(p,team)}))};
+ const payroll=getTeamAnnualWages(eight);
+ const brief={...startBoardEmployment(eight,1,22),wageBudget:payroll-120000};
+ const late=reviewBoardEmployment(brief,eight,games(19,19));
+ const tradeContext={round:20,busy:false,history:{...createEmptyCareerHistory(),competitionRulesId:competitions.BSBL.id}};
+ assert.deepEqual(late.wageReview,{openedAt:19,deadline:22,status:'Open'});
+ assert.equal(tradeWindowOpen({...tradeContext,round:16}),true);
+ assert.equal(tradeWindowOpen(tradeContext),false);
+ assert.deepEqual(getPayrollReleaseOptions(eight,brief.wageBudget),{rosterPlaces:0,releases:[],maxSavings:0,needed:120000,shortfall:120000});
+ // Paying for an eligible replacement doesn't unlock protected deals or save net wages.
+ const spare={...team.roster[8],role:'Rotation',nextSeasonContract:undefined,contract:{annualWage:22000,yearsRemaining:1,status:'Expiring'}};
+ const nine={...eight,roster:[...eight.roster,spare]};
+ assert.equal(getPayrollReleaseOptions(nine,brief.wageBudget).shortfall,120000);
+ assert.equal(reviewBoardEmployment(late,eight,games(22,22),true).outOfWork,true);
 });
 
 if(process.env.HARDWOOD_WAGE_FIXTURE){

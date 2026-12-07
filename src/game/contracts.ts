@@ -94,6 +94,18 @@ export function getReleaseSaving(player: Player, team: Team) {
   return getPlayerContract(player, team).annualWage;
 }
 
+/** Highest simultaneous wage savings from roster releases, without replacement signings. */
+export function getPayrollReleaseOptions(team: Team, wageCeiling: number) {
+  const rosterPlaces = Math.max(0, team.roster.length - MIN_ROSTER_SIZE);
+  const releases = team.roster.filter(player => canReleasePlayer(team, player.id).approved)
+    .map(player => ({ id: player.id, name: player.name, saving: getReleaseSaving(player, team) }))
+    .filter(player => player.saving > 0)
+    .sort((a, b) => b.saving - a.saving || a.id.localeCompare(b.id));
+  const maxSavings = releases.slice(0, rosterPlaces).reduce((total, player) => total + player.saving, 0);
+  const needed = Math.max(0, getTeamAnnualWages(team) - wageCeiling);
+  return { releases, rosterPlaces, maxSavings, needed, shortfall: Math.max(0, needed - maxSavings) };
+}
+
 export function formatMoney(value: number) {
   const sign = value < 0 ? '-' : '';
   const absolute = Math.abs(value);
