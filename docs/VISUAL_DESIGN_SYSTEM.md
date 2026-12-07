@@ -4,6 +4,21 @@ GM Mode puts the club, the career calendar and pending decisions first. Match ni
 
 The established Midnight Broadcast direction combines a dark arena palette on match night with a quieter front office. Blue can identify analytics and gold can identify championship and club history records.
 
+## Title and competition artwork
+
+The title is the most atmospheric screen. An original courtside arena image carries the right half of the composition. The left half reserves quiet space for the game wordmark and career actions. Typography, focus outlines and menu labels stay live so they scale with the interface. The optional opening sequence gives the studio and game their own beat, supports immediate skip and respects reduced motion. [Title screen](art/title-screen.webp)
+
+The 17 professional leagues and US College Basketball each have an original competition mark. The two Iberian divisions share a family resemblance. The 16 college conferences have secondary marks in the college standings. Use league identities in selection, standings and the draft room, and keep the managed club at the top of the GM dashboard. [League identities](art/competition-identities.webp) · [College conference emblems](art/college-conferences.webp)
+
+All 290 professional clubs and 96 colleges have crests. The original twelve British full badges remain in use. The other clubs use a drawn nickname motif, a club frame and colours, with a short code on the full badge. Tables use the compact variant, and resume cards can use one ink. The club slot supplies its display family. Shared typefaces, motifs and frames can recur across different clubs. An uploaded custom crest remains authoritative.
+
+## Design references
+
+- Put playing style, budget and reputation on the club card. Put heritage and historical players under **Club background**. Sports Interactive describes using its overview to surface the most relevant information and letting the player ask for more detail. [Football Manager 26 interface design](https://www.footballmanager.com/fm26/features/fm26s-reimagined-user-interface)
+- Give each league a recognisable silhouette and a consistent relationship between its mark and lettering. EuroLeague’s brand guide sets out how symbol, palette and type work together across media. The artwork here was drawn for these fictional competitions. [EuroLeague brand guide](https://brandcenter.euroleague.net/en/assets/492/EuroLeague)
+- Use a condensed display face where there is room to enjoy it. Preserve a readable interface family and tabular figures in reports. Barlow Condensed comes from a family influenced by public signage. [Barlow Condensed design notes](https://fonts.adobe.com/fonts/barlow-condensed)
+- Place controls and small text on a predictable surface. Use a 4.5:1 target for ordinary essential text. Keep a visible focus outline and an explicit label for selected or injured states. Give players control over text scale and motion. [Xbox contrast guidance](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/102) · [Text display](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/101) · [Motion settings](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)
+
 ## Club colours and type
 
 | Club setting | Interface use |
@@ -158,4 +173,4 @@ On match night, briefly highlight the changed score and show the newest possessi
 
 1. Exercise the existing Bristol opening menu, dashboard and live scoreboard. Repeat with a contrasting club.
 2. Reuse shared theme, scoreboard, table, focus and motion rules across desktop, mobile and TV. Use the same save format and match rules for all three.
-3. Check full, small and one-colour club marks at their actual sizes, and inspect kits including the shorts. Preserve the player’s face when a transfer changes the jersey. Defer detailed artwork, 3D highlights and cinematic intros until the career flow is reliable.
+3. Check full, small and one-colour club marks at their actual sizes, and inspect kits including the shorts. Preserve the player’s face when a transfer changes the jersey. Long cinematics and 3D highlights remain later work.
