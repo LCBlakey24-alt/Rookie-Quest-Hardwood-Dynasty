@@ -87,6 +87,7 @@ export function startNextSeason(input: SeasonFinish) {
   return {
     season: season + 1,
     history: { ...withRookies,
+      rivalWorkload: undefined,
       competitionRulesId: usesCompetitionClock(rules) ? rules : BSBL_RULES.id },
     team: returning,
     departedPlayerNames: projection.departing.map((player) => player.name),

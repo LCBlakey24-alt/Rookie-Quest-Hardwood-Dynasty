@@ -4,4 +4,4 @@ All current pro leagues use deterministic fictional dates for their existing fix
 
 The club calendar shows the date of the next scheduled game. BSBL practice and recovery days have individual dates because the existing routine is Monday to Sunday. In compressed leagues only match dates are assigned; prep slots are still abstract decisions and should not be mistaken for six calendar days. My Team Schedule shows days between games, including back-to-backs. The league view keeps shared round dates.
 
-These are in-game dates, not published league calendars. The display does not yet drive training, fatigue, injuries or travel. Playoff dates are not assigned because opponents can depend on unfinished series, and the college timetable remains separate.
+These are in-game dates, not published league calendars. Regular-season gaps now drive recovery and fatigue for both managed and rival clubs. They do not yet drive travel. Playoff dates are not assigned because opponents can depend on unfinished series, and the college timetable remains separate.

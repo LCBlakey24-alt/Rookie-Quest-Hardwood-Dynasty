@@ -19,7 +19,7 @@ export function applyPostGameCondition(
     const medicalCase = player.injury?.medical;
     const recoveryMinutes = medicalCase ? (playedMinutes?.get(player.id) ?? minutes) : minutes;
     const updatedExistingInjury = progressInjury(player.injury ?? null, recoveryMinutes);
-    const fatigueChange = getFatigueChange(minutes, trainingFocus, updatedExistingInjury);
+    const fatigueChange = gameFatigueChange(minutes, trainingFocus, updatedExistingInjury);
     const formChange = getFormChange(minutes, previousFatigue, trainingFocus, updatedExistingInjury);
     const moraleChange = getMoraleChange(player, minutes, updatedExistingInjury);
     const nextFatigue = clamp(previousFatigue + fatigueChange, 0, 99);
@@ -74,7 +74,7 @@ export function getFitnessLabel(player: Player) {
   return 'Fit';
 }
 
-function getFatigueChange(minutes: number, trainingFocus: TrainingFocus, injury: PlayerInjury | null) {
+export function gameFatigueChange(minutes: number, trainingFocus: TrainingFocus, injury: PlayerInjury | null) {
   const conditioningReduction = trainingFocus === 'Conditioning' ? 2 : 0;
   const injuryPenalty = injury ? 2 : 0;
 

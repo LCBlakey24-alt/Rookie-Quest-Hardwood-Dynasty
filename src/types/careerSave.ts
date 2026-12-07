@@ -86,6 +86,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  rivalWorkload?: import('../game/rivalWorkload').RivalWorkloads;
   competitionRulesId?: CompetitionRulesId;
   collegeBasketball?: CollegeSeason;
   nablDraft?: NABLDraftState;

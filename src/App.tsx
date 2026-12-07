@@ -23,7 +23,8 @@ import { ClubKits } from './components/ClubKits';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
-import { clubFixtureTurnarounds } from './game/fixtureCalendar';
+import { clubFixtureTurnarounds, restBetweenFixtures, scheduledRoundDay } from './game/fixtureCalendar';
+import { prepareRival, recordRivalWorkload } from './game/rivalWorkload';
 import { clubThemeProperties, normalizeClubBrand } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
@@ -223,6 +224,8 @@ export function App({ initialNamed, storageNotice }: {
   const teams = competitions[leagueName].teams;
   const previousStandings = leagueName === 'CPL' ? careerHistory.standingsArchive.find((row) => row.seasonNumber === currentSeason - 1)?.standings : undefined;
   const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId)), [leagueName, currentSeason, previousStandings]);
+  const fixtureDays = useMemo(() => new Map(seasonFixtures.map(({ id, round }) =>
+    [id, scheduledRoundDay(leagueName, currentSeason, round)])), [seasonFixtures, leagueName, currentSeason]);
   const totalRounds = seasonFixtures.at(-1)!.round;
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
   const collegeSeed = rngSeed;
@@ -377,6 +380,12 @@ export function App({ initialNamed, storageNotice }: {
   const scheduleFixtures = focusMode === 'My Team' ? clubFixtures : seasonFixtures;
   const nextHomeTeam = nextFixture ? getTeam(nextFixture.homeTeamId, effectiveTeams) : null;
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
+  const opponent = nextHomeTeam?.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam;
+  const opponentPreviousFixture = nextFixture && opponent
+    ? seasonFixtures.filter((fixture) => fixture.round < nextFixture.round
+      && (fixture.homeTeamId === opponent.id || fixture.awayTeamId === opponent.id)).at(-1) : undefined;
+  const opponentTurnaround = nextFixture && opponentPreviousFixture
+    ? restBetweenFixtures(fixtureDays.get(opponentPreviousFixture.id), fixtureDays.get(nextFixture.id)) : undefined;
   const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus, clearDays) : null;
   const preparedTeam = preparedForOdds?.team ?? selectedTeam;
   const firstFixture = currentSeason === 1 ? openingFixture(seasonFixtures, selectedTeam.id) : undefined;
@@ -633,6 +642,7 @@ export function App({ initialNamed, storageNotice }: {
     const history = settleMarket ? clearUnansweredBids(careerHistory, selectedTeam, teams, currentSeason) : careerHistory;
     if (history !== careerHistory) setCareerHistory(history);
     return {
+      rivalWorkload: history.rivalWorkload,
       managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport,
       clubs: applyRivalRosters(mergeTeamState(teams, selectedTeam), history, currentSeason, selectedTeam.id),
     };
@@ -647,14 +657,16 @@ export function App({ initialNamed, storageNotice }: {
       ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
-    const match = startMatch(
-      homeIsUser && prepared ? prepared.team : getTeam(fixture.homeTeamId, state.clubs),
-      awayIsUser && prepared ? prepared.team : getTeam(fixture.awayTeamId, state.clubs),
-      {
+    const day = fixtureDays.get(fixture.id);
+    const home = homeIsUser && prepared ? { team: prepared.team, rotation: lineup }
+      : prepareRival(getTeam(fixture.homeTeamId, state.clubs), state.rivalWorkload, currentSeason, day);
+    const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
+      : prepareRival(getTeam(fixture.awayTeamId, state.clubs), state.rivalWorkload, currentSeason, day);
+    const match = startMatch(home.team, away.team, {
         homeTactics: homeIsUser ? tactics : defaultTactics,
         awayTactics: awayIsUser ? tactics : defaultTactics,
-        homeRotation: homeIsUser ? lineup : null,
-        awayRotation: awayIsUser ? lineup : null,
+        homeRotation: home.rotation,
+        awayRotation: away.rotation,
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
         competitionRulesId: rules,
@@ -671,9 +683,21 @@ export function App({ initialNamed, storageNotice }: {
     return { match, preparedRoutine: prepared?.routine ?? null };
   }
 
-  function settleFixture(match: MatchAtBreak, preparedRoutine: ManagerRoutine | null, state: ReturnType<typeof createBatchState>, pace?: Pace, liveResult?: SimulatedGameResult) {
+  function settleFixture(fixtureId: string, match: MatchAtBreak, preparedRoutine: ManagerRoutine | null,
+    state: ReturnType<typeof createBatchState>, pace?: Pace, liveResult?: SimulatedGameResult) {
     const side = match.home.team.id === selectedTeam.id ? 'home' : 'away';
     const result = liveResult ?? finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
+    const day = fixtureDays.get(fixtureId);
+    if (day !== undefined) {
+      let workload = state.rivalWorkload;
+      if (match.home.team.id !== selectedTeam.id && result.homeBoxScore?.length) {
+        workload = recordRivalWorkload(workload, currentSeason, day, match.home.team, result.homeBoxScore);
+      }
+      if (match.away.team.id !== selectedTeam.id && result.awayBoxScore?.length) {
+        workload = recordRivalWorkload(workload, currentSeason, day, match.away.team, result.awayBoxScore);
+      }
+      state = { ...state, rivalWorkload: workload };
+    }
     if (!preparedRoutine) return { result, state };
     const { team, rotation: plan } = match[side];
     const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
@@ -704,7 +728,7 @@ export function App({ initialNamed, storageNotice }: {
     const batchResults: SimulatedGameResult[] = [];
     for (const fixture of fixtures) {
       const { match, preparedRoutine } = startFixture(fixture, state);
-      const settled = settleFixture(match, preparedRoutine, state);
+      const settled = settleFixture(fixture.id, match, preparedRoutine, state);
       const result = modernFixtures && !preparedRoutine ? compactFixtureResult(settled.result) : settled.result;
       batchResults.push(modernFixtures ? { ...result, fixtureId: fixture.id } : result);
       state = settled.state;
@@ -722,6 +746,7 @@ export function App({ initialNamed, storageNotice }: {
       const { match, preparedRoutine } = startFixture(fixture, state, live);
       if (!preparedRoutine) return;
       if (batchResults.length) {
+        commitBatchState(state);
         if (playoff) setPlayoffResults([...playoffResults, ...batchResults]);
         else setResults([...results, ...batchResults]);
       }
@@ -744,7 +769,7 @@ export function App({ initialNamed, storageNotice }: {
     const result = finishLiveCoaching(match, pendingMatch.live);
     if (!result) return;
     runSimAction(() => {
-      const settled = settleFixture(match, preparedRoutine, createBatchState(false), undefined, result);
+      const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), undefined, result);
       if (modernFixtures) settled.result.fixtureId = pendingMatch.fixtureId;
       const previousRegular = results.map(discardOlderLiveReplay);
       const previousPlayoffs = playoffResults.map(discardOlderLiveReplay);
@@ -760,7 +785,7 @@ export function App({ initialNamed, storageNotice }: {
     if (!pendingMatch) return;
     runSimAction(() => {
       const { match, preparedRoutine, playoff } = pendingMatch;
-      const settled = settleFixture(match, preparedRoutine, createBatchState(false), pace);
+      const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pace);
       if (modernFixtures) settled.result.fixtureId = pendingMatch.fixtureId;
       if (playoff) setPlayoffResults([...playoffResults, settled.result]);
       else setResults([...results, settled.result]);
@@ -771,6 +796,8 @@ export function App({ initialNamed, storageNotice }: {
   }
 
   function commitBatchState(state: ReturnType<typeof createBatchState>) {
+    setCareerHistory(previous => previous.rivalWorkload === state.rivalWorkload ? previous
+      : { ...previous, rivalWorkload: state.rivalWorkload });
     setSelectedTeamState(state.managedTeam);
     setRoutine(state.routine);
     setLatestConditionReport(state.conditionReport);
@@ -1167,6 +1194,8 @@ export function App({ initialNamed, storageNotice }: {
             nextAwayTeam={nextAwayTeam}
             nextFixture={nextFixture}
             nextHomeTeam={nextHomeTeam}
+            opponentTurnaround={opponentTurnaround}
+            opponentName={opponent?.name}
             nextMatchupLabel={nextMatchupLabel}
             nextMatchupOdds={nextMatchupOdds}
             tactics={tactics}
@@ -1573,6 +1602,8 @@ type MatchDayPanelProps = {
   nextAwayTeam: Team | null;
   nextFixture: Fixture | undefined;
   nextHomeTeam: Team | null;
+  opponentName?: string;
+  opponentTurnaround?: string;
   nextMatchupLabel: string | null;
   nextMatchupOdds: string | null;
   tactics: TacticalSettings;
@@ -1601,7 +1632,7 @@ function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
-  nextMatchupOdds, tactics, simKeyEvent, simNotice, setSimKeyEvent,
+  nextMatchupOdds, opponentName, opponentTurnaround, tactics, simKeyEvent, simNotice, setSimKeyEvent,
   selectedTeamId, totalRounds, leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
@@ -1618,6 +1649,7 @@ function MatchDayPanel({
               <span className="match-day-club"><TeamLogo teamId={nextAwayTeam.id} teamName={nextAwayTeam.name} logoSrc={nextAwayTeam.logoUrl ?? nextAwayTeam.miniLogoUrl} size={52} decorative />{nextAwayTeam.name}</span>
             </h2>
             <div className="tactics-summary-row">
+              {opponentTurnaround && <span aria-label="Opponent schedule">{opponentName}: {opponentTurnaround}</span>}
               <span>{tactics.pace} pace</span><span>{tactics.offensiveFocus}</span><span>{tactics.defensiveStyle}</span>
             </div>
           </div>
