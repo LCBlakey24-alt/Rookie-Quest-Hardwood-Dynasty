@@ -6,7 +6,7 @@ The established Midnight Broadcast direction combines a dark arena palette on ma
 
 ## Title and competition artwork
 
-The title is the most atmospheric screen. An original courtside arena image carries the right half of the composition. The left half reserves quiet space for the game wordmark and career actions. Typography, focus outlines and menu labels stay live so they scale with the interface. The optional opening sequence gives the studio and game their own beat, supports immediate skip and respects reduced motion. [Title screen](art/title-screen.webp)
+The title is the most atmospheric screen. An original courtside arena image carries the right half of the composition. The left half reserves quiet space for the game wordmark and career actions. Typography, focus outlines and menu labels stay live so they scale with the interface. The optional opening sequence gives the studio and game their own beat, supports immediate skip and respects reduced motion. [Opening sequence](art/opening-sequence.mp4) · [Title screen](art/title-screen.webp)
 
 The 17 professional leagues and US College Basketball each have an original competition mark. The two Iberian divisions share a family resemblance. The 16 college conferences have secondary marks in the college standings. Use league identities in selection, standings and the draft room, and keep the managed club at the top of the GM dashboard. [League identities](art/competition-identities.webp) · [College conference emblems](art/college-conferences.webp)
 
