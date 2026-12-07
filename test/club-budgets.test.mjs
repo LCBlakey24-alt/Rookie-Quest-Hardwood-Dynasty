@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
 
@@ -10,13 +11,15 @@ const { activeClubBudget, openingClubBudget, settleClubBudget } = await mod('gam
 const { baseReplacementWageLimit, establishMarketBaseline, replacementWageLimit, signFromMarket } = await mod('game/freeAgentMarket');
 const { canSubmitFreeAgentOffer, getSigningWageLimit } = await mod('game/freeAgents');
 const { createEmptyCareerHistory } = await mod('types/careerSave');
-const { startBoardEmployment } = await mod('game/boardEmployment');
+const { startBoardEmployment, acceptBoardJob, boardJobCandidates, applyBoardJob } = await mod('game/boardEmployment');
 const { startNextSeason } = await mod('game/seasonTransition');
 const { calculateStandings } = await mod('game/calculateStandings');
 const { nextPlayoffStage } = await mod('game/seasonProgress');
 const { defaultRoutine } = await mod('game/managerRoutine');
 const { defaultTactics } = await mod('game/tactics');
 const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await mod('game/localSave');
+const { previewClubAppointment, transferClubOffice } = await mod('game/clubAppointment');
+const { getPlayerContract } = await mod('game/contracts');
 const bsbl = competitions.BSBL;
 const london = bsbl.teams.find(team=>team.name==='London Lionsgate');
 const nottingham = bsbl.teams.find(team=>team.name==='Nottingham Outlaws');
@@ -93,3 +96,51 @@ test('season rollover grants growth and a real wage increase that survive a port
   assert.equal(activeClubBudget(london,noAward).performanceBonus,0);
   assert.equal(activeClubBudget(london,noAward).growth,10);
 });
+
+const former = bsbl.teams.find(team => team.id === 'bristol-breakers');
+const evolved = { ...nottingham, roster: nottingham.roster.map((p, i) =>
+  i === 0 ? { ...p, contract: { ...getPlayerContract(p, nottingham), annualWage: 113_579 } } : p) };
+const clubs = bsbl.teams.map(team => team.id === evolved.id ? evolved : team);
+const board = { ...startBoardEmployment(former, 1, 22), wins: 8, played: 22, review: 'Dismissed', outOfWork: true };
+const eligible = boardJobCandidates(board, clubs).filter(v => v.fit === 'Realistic').slice(0, 2);
+const offers = eligible.reduce((state, v) => applyBoardJob(state, clubs, v.clubId), board);
+const offeredHistory = {
+  ...historyFor(former), replacementWageLimit: 4_000_000,
+  boardEmployment: offers,
+  leagueBudgetGrowth: { [bsbl.id]: 4 },
+  clubBudgetAward: { rules: bsbl.id, clubId: former.id },
+  rivalRosters: { [evolved.id]: evolved.roster },
+};
+const offeredSave = makeLocalSeasonSave([], defaultTactics, [], former.id, 'Balanced', null, former, [], [], 813, 0,
+  {currentSeason:2, careerPhase:'Regular Season', careerHistory:offeredHistory}, defaultRoutine);
+
+test('two comeback offers retain exact evolved payroll and independent hiring budgets after export and reload', () => {
+  const { careerHistory: history } = decodeLocalSeasonSave(encodeLocalSeasonSave(offeredSave));
+  assert.equal(eligible.length, 2);
+  const limits = [];
+  for (const vacancy of eligible) {
+    const team = clubs.find(t => t.id === vacancy.clubId);
+    const quote = previewClubAppointment(history, team, 2, 22);
+    assert.equal(quote.payroll + quote.signingRoom, quote.limit);
+    const appointment = acceptBoardJob(history.boardEmployment, clubs, team.id, 2, 22, quote.backedCeiling);
+    const appointed = transferClubOffice(history, former, team, appointment);
+    assert.equal(quote.boardTarget, appointment.wageBudget);
+    assert.equal(quote.payroll, appointment.payroll);
+    assert.equal(quote.limit, getSigningWageLimit(team, replacementWageLimit(appointed, team)));
+    const model = activeClubBudget(team, appointed);
+    assert.equal(model.growth, 4);
+    assert.equal(model.performanceBonus, 0);
+    assert.ok(activeClubBudget(former, appointed).performanceBonus > 0);
+    assert.equal(quote.limit, openingClubBudget(team, bsbl.id).base + model.leagueBacking);
+    limits.push(quote.limit);
+  }
+  assert.notEqual(limits[0], limits[1]);
+  assert.equal(history.replacementWageLimit, 4_000_000);
+  const legacy = previewClubAppointment({ ...history, clubBudgetVersion: undefined }, evolved, 2, 22);
+  assert.equal(legacy.backedCeiling, undefined);
+  assert.equal(legacy.boardTarget, Math.round(legacy.payroll * 1.06));
+});
+
+if (process.env.HARDWOOD_JOB_BUDGET_FIXTURE) {
+  writeFileSync(process.env.HARDWOOD_JOB_BUDGET_FIXTURE, JSON.stringify(offeredSave));
+}

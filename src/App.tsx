@@ -87,7 +87,7 @@ import { calculateStandings } from './game/calculateStandings';
 import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
-import { transferClubOffice } from './game/clubAppointment';
+import { previewClubAppointment, transferClubOffice } from './game/clubAppointment';
 import { BoardEmploymentPanel, EmploymentJobCentre } from './components/BoardEmploymentPanel';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
@@ -1221,14 +1221,17 @@ export function App({ initialNamed, storageNotice }: {
     });
   }
 
+  function appointmentOffer(club: Team) {
+    const games = seasonFixtures.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).length;
+    return { games, budget: previewClubAppointment(careerHistory, club, currentSeason, games) };
+  }
+
   function handleAcceptBoardJob(id: string) {
     if (!employment?.outOfWork || setupLock.current || simulationLock.current) return;
     const club = effectiveTeams.find(team => team.id === id);
     if (!club || club.roster.length < MIN_ROSTER_SIZE) return;
-    const games = seasonFixtures.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).length;
-    const offerHistory = establishMarketBaseline({ ...careerHistory, replacementWageLimit: undefined }, club);
-    const budget = careerHistory.clubBudgetVersion === 1 ? getSigningWageLimit(club, replacementWageLimit(offerHistory, club)) : undefined;
-    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget);
+    const { games, budget } = appointmentOffer(club);
+    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling);
     if (appointment === employment) return;
     const team = lockRosterContracts(club);
     setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment));
@@ -1369,7 +1372,10 @@ export function App({ initialNamed, storageNotice }: {
 
   if (employment?.outOfWork) {
     return <EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}
-      vacancies={boardJobCandidates(employment, effectiveTeams)} onApply={handleApplyBoardJob}
+      vacancies={boardJobCandidates(employment, effectiveTeams).map(vacancy => {
+        const club = effectiveTeams.find(team => team.id === vacancy.clubId);
+        return { ...vacancy, budget: club && club.roster.length >= MIN_ROSTER_SIZE ? appointmentOffer(club).budget : undefined };
+      })} onApply={handleApplyBoardJob}
       onAccept={handleAcceptBoardJob} onMenu={() => openMainMenu()} onExport={() => handleExportSave()} />;
   }
 
