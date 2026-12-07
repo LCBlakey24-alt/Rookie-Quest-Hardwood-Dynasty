@@ -1,3 +1,4 @@
+import { teamTrainingBonus } from './teamTrainingProgress';
 import type { CourtSpotId } from './courtSkills';
 import type { Player } from '../types/basketball';
 
@@ -125,7 +126,7 @@ export function playerSkills(player: Player): PlayerSkills {
     const value = player.skills?.[key] ?? authored[player.id]?.[key] ?? neutral ?? (map[key] + playerHash(player.id, key) % 9 - 4);
     const trained = player.campSkillGains?.[key];
     const bonus = typeof trained === 'number' && Number.isFinite(trained) ? Math.max(0, Math.min(8, Math.floor(trained))) : 0;
-    map[key] = Math.min(99, Math.max(25, Math.min(99, Number.isFinite(value) ? value : neutral ?? base)) + bonus);
+    map[key] = Math.min(99, Math.max(25, Math.min(99, Number.isFinite(value) ? value : neutral ?? base)) + bonus + teamTrainingBonus(player, key));
   }
   return map;
 }

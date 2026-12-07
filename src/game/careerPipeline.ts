@@ -31,7 +31,7 @@ export function ageCareerPlayer(player: Player): Player {
   const overall = Math.max(45, player.overall - decline);
   let skills = player.skills;
   if (decline) {
-    const rated = playerSkills({ ...player, campSkillGains: undefined });
+    const rated = playerSkills({ ...player, campSkillGains: undefined, teamTraining: undefined });
     for (const key of ['finish', 'handle', 'perimeter', 'protect', 'offensiveBoard', 'defensiveBoard'] as const) {
       rated[key] = Math.max(25, rated[key] - decline);
     }

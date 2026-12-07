@@ -18,12 +18,13 @@ type Props = {
   preparationDue: boolean;
   clearDays?: number;
   recoveryFixture?: boolean;
+  datedPreparedTeam?: Team;
   hasWorkloadPlan?: boolean;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   openTactics: () => void;
 };
 
-export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, recoveryFixture, hasWorkloadPlan, onChange, openTactics }: Props) {
+export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, recoveryFixture, datedPreparedTeam, hasWorkloadPlan, onChange, openTactics }: Props) {
   const trainingLead = dutyLead(routine.department, 'training').member;
   const lineupLead = dutyLead(routine.department, 'lineup').member;
   const reportLead = resolveReportLead(routine.department, routine.reportLeadId);
@@ -33,15 +34,15 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
   let sandbox = routine;
   const forecasts = new Map<string, TrainingFocus>();
   for (const { day, slot } of PRACTICE_SLOTS) {
-    if (routine.day > day) continue;
+    if (datedPreparedTeam || routine.day > day) continue;
     // Project each intervening day; recommendations can change as players recover.
     const forecast = forecastUntil(forecastTeam, sandbox, trainingFocus, day, clearDays, recoveryFixture);
     forecastTeam = forecast.team;
     sandbox = forecast.routine;
     forecasts.set(slot, recommendTraining(forecastTeam, routine.department));
   }
-  const prepared = preparationDue ? prepareForMatch(team, routine, trainingFocus, clearDays, recoveryFixture) : null;
-  const preparedTeam = prepared?.team ?? team;
+  const prepared = preparationDue && !datedPreparedTeam ? prepareForMatch(team, routine, trainingFocus, clearDays, recoveryFixture) : null;
+  const preparedTeam = datedPreparedTeam ?? prepared?.team ?? team;
   const staffLineup = recommendLineup(preparedTeam, routine.department, clearDays);
   const managerLineup = resolveGameRotation(preparedTeam, rotation);
   const matchLineup = resolveLineup(preparedTeam, rotation, routine, clearDays);
@@ -108,8 +109,8 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
         {reportLead?.temperament && <p className="muted"><strong>{reportLead.temperament}:</strong> {reviewStyles[reportLead.temperament].strength} {reviewStyles[reportLead.temperament].tradeoff}</p>}
       </div>
       {!preparationDue ? <p className="muted">No upcoming club fixture. Weekly responsibilities will carry forward.</p> : <>
-        {recoveryFixture && <p>Recovery fixture: unfinished practice slots are set to Recovery. Regular staff choices still apply to later fixtures.</p>}
-        <section aria-label="Practice decisions" className="staff-panel">
+        {recoveryFixture && !datedPreparedTeam && <p>Recovery fixture: unfinished practice slots are set to Recovery. Regular staff choices still apply to later fixtures.</p>}
+        {datedPreparedTeam ? <p>Preparation and tip-off fatigue follow the dated team training calendar.</p> : <section aria-label="Practice decisions" className="staff-panel">
           <h4>Practice decisions</h4>
           <div className="staff-practice-grid">
             {PRACTICE_SLOTS.map(({ slot, day, label }) => {
@@ -138,7 +139,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
               </div>;
             })}
           </div>
-        </section>
+        </section>}
         <section aria-label="Lineup comparison" className="staff-panel">
           <h4>Next game lineup</h4>
           <p className="muted" aria-live="polite">

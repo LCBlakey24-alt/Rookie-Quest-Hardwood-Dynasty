@@ -13,10 +13,11 @@ type Props = {
   dateFor: (round: number) => number | undefined;
   resultFor: (fixture: Fixture) => SimulatedGameResult | undefined;
   today?: number;
+  onPlanTraining?: (day: number) => void;
   onPlanFixture?: (fixtureId: string) => void;
 };
 
-export function FullMonthCalendar({ fixtures, teams, nextFixture, selectedTeamId, dateFor, resultFor, today, onPlanFixture }: Props) {
+export function FullMonthCalendar({ fixtures, teams, nextFixture, selectedTeamId, dateFor, resultFor, today, onPlanTraining, onPlanFixture }: Props) {
   const games = new Map<number, Fixture[]>();
   for (const fixture of fixtures) {
     const date = dateFor(fixture.round);
@@ -76,6 +77,8 @@ export function FullMonthCalendar({ fixtures, teams, nextFixture, selectedTeamId
     </div>
     <div className="full-month-fixtures" aria-label="Selected date fixtures">
       <h4>{selected === undefined ? 'Selected date' : fixtureDate(selected, true)}</h4>
+      {selected !== undefined && onPlanTraining && <button type="button" className="secondary-action"
+        onClick={() => onPlanTraining(selected)}>Open training for this date</button>}
       {selectedGames.length === 0 ? <p className="muted">{monthDates.length ? 'No regular-season games on this date.' : 'No regular-season fixtures this month. Playoff and next season dates aren’t set here.'}</p>
         : <ul>{selectedGames.map(game => {
           const result = resultFor(game);

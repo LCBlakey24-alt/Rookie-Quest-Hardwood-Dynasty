@@ -1,3 +1,4 @@
+import type { TeamTrainingProgress } from '../game/teamTrainingProgress';
 import type { MedicalCase } from '../game/medicalRoom';
 import type { ClubBrand } from '../game/clubTheme';
 import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
@@ -58,6 +59,7 @@ export type Player = {
   weakHandTraining?: number;
   lastHandPractice?: { hand: 'left' | 'right'; before: number; after: number; fatigue: number };
   campSkillGains?: Partial<PlayerSkills>;
+  teamTraining?: TeamTrainingProgress;
   lastDevelopmentCamp?: Pick<CampResult, 'season' | 'provider' | 'status' | 'changes'>;
   lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };
   contract?: PlayerContract;

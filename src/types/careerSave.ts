@@ -90,6 +90,8 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  teamTraining?: import('../game/teamTrainingPlan').TeamTrainingPlan;
+  teamTrainingLog?: import('../game/teamTrainingPlan').TrainingLogEntry[];
   workloadPlans?: { season: number; limits: Record<string, import('../game/fixtureWorkload').FixtureWorkload>; recovery: string[] };
   rivalWorkload?: import('../game/rivalWorkload').RivalWorkloads;
   competitionRulesId?: CompetitionRulesId;

@@ -1,3 +1,4 @@
+import { teamTrainingBonus } from './teamTrainingProgress';
 import type { Player } from '../types/basketball';
 import type { PlayerSkills, ShotZone } from './playerSkills';
 
@@ -138,7 +139,7 @@ type PassSkill = 'shortPass' | 'longPass' | 'bouncePass';
 export function detailedSkills(player: Player, base: PlayerSkills): DetailedSkills {
   const big = player.position === 'C' || player.position === 'PF';
   const guard = player.position === 'PG' || player.position === 'SG';
-  const score = (key: keyof DetailedSkills, value: number) => clamp(Math.round(value + (stableNumber(player.id, key) % 15 - 7)), 25, 99);
+  const score = (key: keyof DetailedSkills, value: number) => clamp(Math.round(value + (stableNumber(player.id, key) % 15 - 7) + teamTrainingBonus(player, key)), 25, 99);
   const ovr = player.overall;
   return {
     speedWithBall: score('speedWithBall', .6 * ovr + .4 * base.handle + (guard ? 4 : big ? -4 : 0)),
