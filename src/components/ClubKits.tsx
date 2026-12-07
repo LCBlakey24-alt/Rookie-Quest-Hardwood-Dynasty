@@ -1,3 +1,6 @@
+import { getStockMark } from '../data/teamLogos';
+import { clubCrestImage, clubCrestPrefix } from '../game/clubCrests';
+import { createPlaceholderCrest } from '../game/clubIdentity';
 import { clubTypeface } from '../game/clubTheme';
 import { useId, useState } from 'react';
 import { clubStrip, kitPatterns, kitSides, type KitPattern, type KitTeam } from '../game/clubVisuals';
@@ -17,9 +20,33 @@ export const kitMotifs: Record<KitPattern, string> = {
   glacier: 'M39 3H61V100H39Z',
 };
 
+// Place the club's simplified mark as a sewn patch. A custom upload keeps its own colours.
+function shirtEmblem(team: KitTeam) {
+  const saved = team.miniLogoUrl ?? team.logoUrl;
+  if (saved && !saved.startsWith(clubCrestPrefix) &&
+    saved !== createPlaceholderCrest(team.shortName, team.primaryColor, team.secondaryColor)) {
+    return <image href={saved} width="24" height="24"/>;
+  }
+  const mark = getStockMark(team.id);
+  return mark ? <path d={mark.path} fill="currentColor" fillRule="evenodd"/> :
+    <image href={clubCrestImage(team, 'small')} width="24" height="24"/>;
+}
+
+const shorts = 'M15 91q35-4 70 0l7 48-2 3q-17 3-32-1l-8-24-8 24q-14 4-32 1l-2-3Z';
+const arms = 'M19 8q2 18-10 28m72-28q-2 18 10 28';
+const sideInserts = 'M8 34q6 8 13 10l-4 39-8-3 4-29Zm84 0q-6 8-13 10l4 39 8-3-4-29Z';
+const shortPiping = 'M19 95q-1 21-9 45m71-45q1 21 9 45';
+const upperHem = 'M12 78q38 4 76 0';
+const shortHem = 'M9 138q15 4 33 .2m16 0q17 3.8 33-.2';
+
 export function ClubKits({ team }: { team: KitTeam }) {
   const id = useId();
   const [view, setView] = useState<'front' | 'back'>('front');
+  const emblem = shirtEmblem(team);
+  const isFront = view === 'front';
+  const neckline = isFront ? 'Q37 12 42 15l8 4 8-4q6-3 9-12' : 'Q50 11 67 3';
+  const collar = `M33 3${neckline}`;
+  const jersey = `M19 8 33 3${neckline}L81 8q-2 18 10 28l-4 20 1 24q-38 6-76 0l1-24-4-20Q21 26 19 8Z`;
   return <div className="club-kit-studio">
     <div className="club-kit-perspective" role="group" aria-label="Kit view">
       {(['front', 'back'] as const).map((face) => <button className="option-button" type="button" key={face}
@@ -31,47 +58,62 @@ export function ClubKits({ team }: { team: KitTeam }) {
         const clip = `${id}-${side}`;
         const name = side[0].toUpperCase() + side.slice(1);
         const typeface = clubTypeface(team.id, k.font ? { base: '', font: k.font } : team.brand);
-        const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight };
-        const neckline = view === 'front' ? 'Q50 21 66 1' : 'Q50 10 66 1';
-        const jersey = `M12 6 34 1${neckline}L88 6q-5 26 9 36l-4 23 1 16Q50 86 6 81l1-16-4-23Q17 32 12 6Z`;
-        const shorts = 'M12 90Q50 87 88 90L96 141Q77 145 58 142L50 115 42 142Q23 145 4 141Z';
-        const word = (view === 'front' ? k.wordmark : team.shortName).toUpperCase();
-        const textSize = view === 'back' ? 11 : word.length >= 10 ? 10 : word.length >= 8 ? 11 : 13;
+        const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight, letterSpacing: typeface.tracking };
+        const word = (isFront ? k.wordmark : team.shortName).toUpperCase();
+        const textSize = word.length >= 8 ? 11 : 13;
         return <figure key={side} data-pattern={k.pattern} data-kit-body={k.body}>
-          <svg viewBox="-5 -5 110 154" width="108" height="151" role="img" aria-label={`${name} kit: ${kitPatterns[k.pattern]}, ${view} view`}>
+          <svg viewBox="-2 -3 104 151" width="130" height="189" role="img" aria-label={`${name} kit: ${kitPatterns[k.pattern]}, ${view} view`}>
             <defs>
-              <clipPath id={clip}><path d={jersey} /></clipPath>
-              <clipPath id={`${clip}-shorts`}><path d={shorts} /></clipPath>
-              <linearGradient id={`${clip}-shade`} x2="1" y2=".23">
-                <stop stopColor="#090d17" stopOpacity=".53"/><stop offset=".27" stopColor="#ffffff" stopOpacity=".15"/>
-                <stop offset=".54" stopColor="#ffffff" stopOpacity=".01"/><stop offset="1" stopColor="#080b15" stopOpacity=".45"/>
+              <clipPath id={clip}><path d={jersey}/></clipPath>
+              <clipPath id={`${clip}-shorts`}><path d={shorts}/></clipPath>
+              <linearGradient id={`${clip}-shade`} x1=".02" y1=".15" x2="1" y2=".29">
+                <stop stopColor="#0b1119" stopOpacity=".59"/><stop offset=".14" stopColor="#0b1119" stopOpacity=".13"/>
+                <stop offset=".28" stopColor="#fff" stopOpacity=".16"/><stop offset=".42" stopColor="#fff" stopOpacity="0"/>
+                <stop offset=".71" stopColor="#fff" stopOpacity=".09"/><stop offset=".88" stopColor="#0a1017" stopOpacity=".24"/>
+                <stop offset="1" stopColor="#0a1017" stopOpacity=".54"/>
               </linearGradient>
-              <pattern id={`${clip}-fabric`} patternUnits="userSpaceOnUse" width="3" height="3">
-                <circle cx="1" cy="1" r=".36" fill="#fff" opacity=".36"/>
+              <pattern id={`${clip}-mesh`} patternUnits="userSpaceOnUse" width="2.2" height="2.2">
+                <path d="m.4.6.65.75m.4-.05.45-.55" stroke="#101622" opacity=".52" fill="none" strokeWidth=".34"/>
+                <path d="m.45.35.45.5" stroke="#fff" opacity=".68" strokeWidth=".29"/>
               </pattern>
             </defs>
-            <path data-kit-garment="jersey" d={jersey} fill={k.body} stroke={k.trim} strokeWidth="1.8"/>
+            <path data-kit-garment="jersey" d={jersey} fill={k.body} stroke={k.trim} strokeWidth="1"/>
             <g clipPath={`url(#${clip})`}>
-              <path d={kitMotifs[k.pattern]} fill={k.motif} opacity=".53"/>
-              <path d="M13 34 19 48l-4 35H7l1-17ZM87 34 81 48l4 35h8l-1-17Z" fill={k.motif} opacity=".45"/>
+              <path d={kitMotifs[k.pattern]} fill={k.motif} opacity=".81"/>
+              <path d={sideInserts} fill={k.motif}/>
+              <path d="m10 35 11 9-4 35m73-44-11 9 4 35" stroke={k.trim} strokeWidth="1.4" fill="none"/>
+              <path d="m18 48 5 15-5 14 2-13Zm60 3-5 14 4 12-1-12ZM36 76l-6 7h-4Zm32 2 8 4-5 1Z" fill="#0c1320" opacity=".14"/>
               <path d={jersey} fill={`url(#${clip}-shade)`}/>
-              <path d={jersey} fill={`url(#${clip}-fabric)`} opacity=".40"/>
-              <path d="M18 46 15 76M82 46l3 30M6 80h88" stroke="#fff" opacity=".30" fill="none" strokeWidth=".7" strokeDasharray="2 1.5"/>
+              <path d={jersey} fill={`url(#${clip}-mesh)`} opacity=".61"/>
+              <g fill="none" strokeWidth=".65">
+                <path d={upperHem} stroke="#192332" opacity=".57"/>
+                <path d={upperHem} transform="translate(0 1.4)" stroke="#fff" strokeDasharray="1 .95" opacity=".6"/>
+              </g>
             </g>
-            <path d={`M12 7q5 26-9 36M88 7q-5 26 9 36M34 1${neckline}`} stroke={k.trim} strokeWidth="2.3" fill="none" />
-            <text x="50" y={view === 'front' ? 41 : 32} className="kit-lettering kit-wordmark" style={letterStyle}
-              fontSize={textSize} textLength={word.length >= 8 ? 70 : undefined} lengthAdjust="spacingAndGlyphs"
-              textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2.5" paintOrder="stroke">{word}</text>
-            <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering kit-number" style={letterStyle} fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
-              fill={k.number} stroke={k.outline} strokeWidth="2.7" paintOrder="stroke">24</text>
-            <path data-kit-garment="shorts" d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1.7" />
+            <g fill="none" strokeLinejoin="round">
+              <path d={arms} stroke={k.trim} strokeWidth="3.3"/><path d={collar} stroke={k.trim} strokeWidth="3.6"/>
+              <path d={arms} stroke={k.body} strokeWidth=".78"/><path d={collar} stroke={k.body} strokeWidth=".83"/>
+            </g>
+            {isFront && <g transform="translate(65 20) scale(.29)" color={k.text}>{emblem}</g>}
+            <text x="50" y={isFront ? 43 : 31} className="kit-lettering kit-wordmark" style={letterStyle}
+              fontSize={textSize} textLength={word.length >= 7 ? 62 : undefined} lengthAdjust="spacingAndGlyphs"
+              textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2" paintOrder="stroke">{word}</text>
+            <text x="50" y={isFront ? 69 : 67} className="kit-lettering kit-number" style={letterStyle} fontSize={isFront ? 26 : 35} textAnchor="middle"
+              fill={k.number} stroke={k.outline} strokeWidth="2" paintOrder="stroke">24</text>
+            <path data-kit-garment="shorts" d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1"/>
             <g clipPath={`url(#${clip}-shorts)`}>
-              <path d="M13 89 9 143m78-54 4 54" stroke={k.motif} strokeWidth="8" fill="none"/>
-              <path d={shorts} fill={`url(#${clip}-shade)`} />
-              <path d="M23 102q-3 16-2 31m56-31q3 16 2 31" stroke="#0c111d" opacity=".25" strokeWidth="1.4" fill="none"/>
-              <path d="M7 92q43-4 86 0" stroke={k.trim} strokeWidth="1.6" fill="none"/>
-              <path d="M48 95q2 12 2 20M7 137q15 4 36 3m14 0q20 1 36-3" stroke="#fff" opacity=".31" fill="none" strokeDasharray="2 1.5"/>
+              <path d="M8 93h12q0 25-8 45l6 4-11 2Zm84 0H80q0 25 8 45l-6 4 11 2Z" fill={k.motif}/>
+              <path d={shortPiping} fill="none" stroke={k.trim} strokeWidth="1.7"/>
+              <path d="M22 98q1 18-5 34l8-15-2-11Zm51 0q-1 10 1 14l5 18-3-23Zm-23 4-4 10 3 14 2-8 4-6Z" fill="#0a1017" opacity=".19"/>
+              <path d={shorts} fill={`url(#${clip}-shade)`}/>
+              <path d={shorts} fill={`url(#${clip}-mesh)`} opacity=".57"/>
+              <path d="M12 90q38-5 76 0l1 7q-39-4-78 0Z" fill={k.motif}/>
+              <path d="M13 92q37-4.5 74 0m-74 3q37-4.5 74 0" fill="none" stroke={k.trim} strokeWidth=".7"/>
+              <path d="M13 93.5q37-4.5 74 0" fill="none" stroke="#131b25" strokeWidth="3.7" strokeDasharray=".5 1.35" opacity=".43"/>
+              <path d={shortHem} stroke={k.trim} strokeWidth=".95" fill="none"/>
+              <path d={shortHem} transform="translate(0 1.5)" stroke="#fff" opacity=".53" strokeWidth=".52" strokeDasharray="1 .95" fill="none"/>
             </g>
+            {isFront && <g transform="translate(68 124) scale(.32)" color={k.text}>{emblem}</g>}
           </svg>
           <figcaption><strong>{name}</strong><span aria-hidden="true" className="kit-swatches">
             {[k.body,k.motif,k.trim].map((color,i) => <i key={i} style={{ backgroundColor: color }}/>)}

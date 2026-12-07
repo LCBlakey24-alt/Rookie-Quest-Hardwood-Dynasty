@@ -135,3 +135,36 @@ test('unconfigured overseas clubs keep a stable packaged font and tinted canvas 
     assert.equal(clubTheme({ ...club, brand: { base: '#111322', font: 'london-lionsgate' } }).family, 'Cinzel');
   }
 });
+
+test('media-day head plates follow the exact player through reload and transfer, while a different seed keeps its own face', async () => {
+  const { portraitPlate } = await server.ssrLoadModule('/src/game/clubVisuals.ts');
+  const { nablTeams } = await server.ssrLoadModule('/src/data/nabl.ts');
+  const mason = teams[0].roster.find(p => p.id === 'bristol-3');
+  const amari = nablTeams.find(t => t.id === 'nabl-orl').roster.find(p => p.id === 'nabl-orl-p1');
+  for (const [player, file] of [[mason, 'mason-reid'], [amari, 'amari-avery']]) {
+    const plate = portraitPlate(player);
+    assert.ok(plate.endsWith('/art/portraits/' + file + '.webp'));
+    const signed = { ...player, age: player.age + 3, appearance: makeAppearance(player.id) };
+    const team = { ...teams[1], roster: [...teams[1].roster, signed] };
+    const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
+    const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw)));
+    assert.equal(portraitPlate(resumed.selectedTeamState.roster.find(p => p.id === player.id)), plate);
+    assert.equal(portraitPlate({ ...player, appearance: makeAppearance(player.id + '-alternate') }), undefined);
+  }
+  assert.equal(portraitPlate({ id: 'future-draft-player', appearance: makeAppearance('bristol-3') }), undefined);
+});
+
+test('unconfigured international kits have stable varied patterns and a separate alternate cut', async () => {
+  const { nablTeams } = await server.ssrLoadModule('/src/data/nabl.ts');
+  assert.ok(new Set(nablTeams.map(team => clubStrip(team, 'home').pattern)).size >= 8);
+  for (const team of nablTeams) {
+    const home = clubStrip(team, 'home').pattern;
+    const alternate = clubStrip(team, 'alternate').pattern;
+    assert.notEqual(home, alternate);
+    const kit = normalizeClubKit(undefined, team.id, team.primaryColor);
+    assert.equal(clubStrip({ ...team, kit }, 'alternate').pattern, alternate);
+    for (const side of ['home', 'away', 'alternate']) {
+      assert.equal(clubStrip({ ...team, kit: { pattern: 'crown', away: '#fefefe' } }, side).pattern, 'crown');
+    }
+  }
+});

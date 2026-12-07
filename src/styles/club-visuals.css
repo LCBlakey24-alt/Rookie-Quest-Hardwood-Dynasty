@@ -18,7 +18,7 @@
 
 /* Art-only polish: the same seed and club strip are used across all views. */
 .gm-profile-identity .player-portrait {
-  width: clamp(72px, 9vw, 98px);
+  width: clamp(92px, 9vw, 140px);
   height: auto;
   aspect-ratio: 5 / 6;
   box-shadow: 0 .4rem .85rem #0005;
@@ -44,10 +44,10 @@
   flex: 0 1 146px;
   min-width: 90px;
   padding: .55rem .35rem .42rem;
-  background: radial-gradient(ellipse at top, #33445d, #151d2a 85%);
+  background: radial-gradient(ellipse at 40% 16%, #3d5060 0%, #23303b 51%, #151d27 100%);
   border: 1px solid #43546b;
 }
-.club-kit-studio .club-kits svg { margin: 0 auto; width: 108px; max-width: 100%; height: auto; filter: drop-shadow(0 2px 3px #0008); }
+.club-kit-studio .club-kits svg { margin: 0 auto; width: 142px; max-width: 100%; height: auto; filter: drop-shadow(0 2px 3px #0008); }
 .club-kit-studio .club-kits figcaption { display: grid; gap: .24rem; justify-items: center; color: #edf4ff; }
 .kit-lettering { font-family: var(--club-heading-font, system-ui), sans-serif; font-weight: var(--club-heading-weight, 900); }
 .kit-swatches { display: inline-flex; gap: .27rem; }
@@ -64,7 +64,7 @@
 .roster-table .roster-row-header :last-child { white-space: nowrap; }
 
 /* Give each shirt and shorts a full-height column. Narrow panels wrap whole kits. */
-.club-kit-studio { width: min(100%, 29rem); }
+.club-kit-studio { width: min(100%, 34rem); }
 .club-kit-studio .club-kits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 .club-kit-studio .club-kits figure { min-width: 0; }
 

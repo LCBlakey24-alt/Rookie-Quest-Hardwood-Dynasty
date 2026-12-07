@@ -47,6 +47,18 @@ function appearanceSeed(player: Pick<Player, 'id' | 'appearance'>) {
     ? a.seed : makeAppearance(player.id).seed;
 }
 
+// Authored media-day plates depict these exact identities. Regenerated and legacy
+// players still use the same saved appearance seed as the procedural portrait.
+const portraitPlates: Record<string, { seed: number; filename: string }> = {
+  'bristol-3': { seed: 4024315386, filename: 'mason-reid.webp' },
+  'nabl-orl-p1': { seed: 1100995253, filename: 'amari-avery.webp' },
+};
+
+export function portraitPlate(player: Pick<Player, 'id' | 'appearance'>) {
+  const plate = portraitPlates[player.id];
+  return plate?.seed === appearanceSeed(player) ? `${import.meta.env.BASE_URL}art/portraits/${plate.filename}` : undefined;
+}
+
 export function portraitRecipe(player: Pick<Player, 'id' | 'appearance'>) {
   const seed = appearanceSeed(player);
   const pick = (slot: string, size: number) => hash(`${seed}:${slot}`) % size;
@@ -79,7 +91,7 @@ const color = (value: unknown, fallback: string) =>
   typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 const bestOn = (body: string, light: string, dark: string) => contrast(body, dark) >= contrast(body, light) ? dark : light;
 const visibleOn = (body: string) => bestOn(body, '#ffffff', '#030405');
-export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'> & { city?: string };
+export type KitTeam = Pick<Team, 'logoUrl' | 'miniLogoUrl' | 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'> & { city?: string };
 const kitText = (value: unknown) => typeof value === 'string'
   ? value.replace(/[^\p{L}\p{N}&' .-]/gu, '').trim().slice(0, 18) : '';
 const optionalColour = (value: unknown) => color(value, '');
@@ -95,6 +107,12 @@ function cleanStrip(raw: StripDesign): StripDesign {
   if (kitText(raw.wordmark)) strip.wordmark = kitText(raw.wordmark);
   return strip;
 }
+const alternatePatterns: Record<KitPattern, KitPattern> = {
+  breakwater: 'tide', crown: 'herald', pillars: 'flare', flare: 'dragon', rivets: 'glacier', herald: 'outlaw',
+  bolt: 'rivets', outlaw: 'pillars', fox: 'breakwater', tide: 'fox', dragon: 'bolt', glacier: 'crown',
+};
+const patternChoices = Object.keys(kitPatterns) as KitPattern[];
+
 export function normalizeClubKit(value: ClubKit | undefined, teamId: string, homeColor: string): ClubKit {
   const home = color(homeColor, '#0b1020');
   const fallbackAway = bestOn(home, '#f3f6fc', '#101827');
@@ -103,9 +121,15 @@ export function normalizeClubKit(value: ClubKit | undefined, teamId: string, hom
     const raw = value?.strips?.[side];
     if (raw && typeof raw === 'object') strips[side] = cleanStrip(raw);
   }
+  const chosenPattern = value?.pattern && Object.hasOwn(kitPatterns, value.pattern) ? value.pattern : undefined;
+  const pattern = chosenPattern ?? stockPatterns[teamId] ?? patternChoices[hash(teamId) % patternChoices.length];
+  // Only design an alternate for a blank kit. Previously saved club-wide patterns
+  // still apply to all three strips unless the GM has set an individual override.
+  if (!chosenPattern && !strips.alternate?.pattern) {
+    strips.alternate = { ...strips.alternate, pattern: alternatePatterns[pattern] };
+  }
   return {
-    ...(Object.keys(strips).length ? { strips } : {}),
-    pattern: value && Object.hasOwn(kitPatterns, value.pattern) ? value.pattern : stockPatterns[teamId] ?? 'crown',
+    ...(Object.keys(strips).length ? { strips } : {}), pattern,
     away: color(value?.away, fallbackAway),
     ...(value?.awayPattern && Object.hasOwn(kitPatterns, value.awayPattern) ? { awayPattern: value.awayPattern } : {}),
     ...(kitText(value?.homeText) ? { homeText: kitText(value?.homeText) } : {}),
