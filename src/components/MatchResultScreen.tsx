@@ -1,9 +1,11 @@
+import { ChartColumn, MessagesSquare, Table2 } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
 import { StaffMatchReviews } from './StaffMatchReviews';
 import type { StaffDepartment } from '../game/staffDepartment';
 import { PlaybookReportPanel } from './PlaybookReportPanel';
-import { TeamLogo } from './TeamLogo';
+import { ResultScorecard } from './ResultScorecard';
+import { StatsTable } from './StatsTable';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
 import { useEffect, useMemo, useState } from 'react';
@@ -27,17 +29,18 @@ type MatchResultScreenProps = {
 export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
-  const [autoFeed, setAutoFeed] = useState(true);
+  const [autoFeed, setAutoFeed] = useState(false);
   useEffect(() => {
     setHistoryFilter(focusMode === 'League' ? 'All' : 'My Team');
   }, [focusMode]);
   useEffect(() => {
-    setFeedIndex(0);
-    setAutoFeed(true);
-  }, [latestResult?.fixtureId, latestResult?.homeTeamId, latestResult?.awayTeamId, latestResult?.homeScore, latestResult?.awayScore]);
+    setFeedIndex(Math.max(0, (latestResult?.playByPlay?.length ?? 0) - 1));
+    setAutoFeed(false);
+  }, [latestResult?.fixtureId, latestResult?.homeTeamId, latestResult?.awayTeamId, latestResult?.homeScore, latestResult?.awayScore, latestResult?.playByPlay?.length]);
 
   const feedLines = latestResult?.playByPlay ?? [];
   const replay = latestLiveResult?.liveReplay;
+  const recapComplete = feedIndex >= feedLines.length - 1;
 
   useEffect(() => {
     if (replay || !autoFeed || feedLines.length <= 1 || feedIndex >= feedLines.length - 1) return;
@@ -75,12 +78,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
   const homeTeam = findTeam(latestResult.homeTeamId, teams);
   const awayTeam = findTeam(latestResult.awayTeamId, teams);
-  const winner = findTeam(latestResult.winnerTeamId, teams);
-  const loser = latestResult.winnerTeamId === homeTeam.id ? awayTeam : homeTeam;
-  const margin = Math.abs(latestResult.homeScore - latestResult.awayScore);
-  const resultType = getResultType(margin);
   const sortedPerformers = [...latestResult.topPerformers].sort((a, b) => b.points - a.points);
-  const topPerformer = sortedPerformers[0];
   const teamFouls = latestResult.teamFouls;
   const managedExceptions = latestResult.workloadExceptions?.filter(row =>
     (row.side === 'home' ? latestResult.homeTeamId : latestResult.awayTeamId) === selectedTeamId) ?? [];
@@ -89,54 +87,20 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
   return (
     <section className="match-result-screen">
-      <div className="screen-heading">
-        <div>
-          <p className="eyebrow">Match Centre</p>
-          <h3>{winner.name} win</h3>
-          <p className="muted">{latestResult.summary}</p>
-        </div>
-        <span className="chip">{resultType}</span>
+      <ResultScorecard game={latestResult} home={homeTeam} away={awayTeam} />
+      <nav className="result-report-links" aria-label="Match report sections">
+        <a href="#report-scoring"><ChartColumn aria-hidden="true" />Scoring breakdown</a>
+        <a href="#report-staff"><MessagesSquare aria-hidden="true" />Staff reviews</a>
+        <a href="#report-box"><Table2 aria-hidden="true" />Player box scores</a>
+      </nav>
+      <div className="result-report-section" id="report-scoring" tabIndex={-1}>
+        <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
-
-      <article className="panel result-hero-panel">
-        <div className="result-score-layout">
-          <ResultTeam team={homeTeam} score={latestResult.homeScore} />
-          <div className="result-centre-label">
-            <span>{resultType}</span>
-            <strong>{margin}</strong>
-            <span>POINT MARGIN</span>
-          </div>
-          <ResultTeam team={awayTeam} score={latestResult.awayScore} align="right" />
-        </div>
-      </article>
-
-      {latestResult.neutralVenue && <p className="muted">Neutral court · No home advantage</p>}
-      <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam}
-        awayTeam={awayTeam} />
-      <StaffMatchReviews game={latestResult} teamId={selectedTeamId} department={reportDepartment}
-        request={(staffIds) => requestReview(latestResult, staffIds)} openTactics={openTactics} openStaff={openStaff} />
+      <div className="result-report-section" id="report-staff" tabIndex={-1}>
+        <StaffMatchReviews game={latestResult} teamId={selectedTeamId} department={reportDepartment}
+          request={(staffIds) => requestReview(latestResult, staffIds)} openTactics={openTactics} openStaff={openStaff} />
+      </div>
       <PlaybookReportPanel game={latestResult} teamId={selectedTeamId} openTactics={openTactics} />
-
-      {latestResult.firstHalf && latestResult.secondHalf && (
-        <article className="panel" aria-label="Score by period">
-          <h3>Score by period</h3>
-          {latestResult.quarterScores && <p aria-label="Regulation quarter scores">{latestResult.quarterScores.map((period, index) =>
-            `Q${index + 1}: ${period.homeScore}–${period.awayScore}`).join(' · ')}</p>}
-          {teamFouls && <p aria-label="Team fouls by period">Team fouls ({homeTeam.shortName}–{awayTeam.shortName}):{' '}
-            {teamFouls.home.map((count, index) =>
-              `Q${index + 1}${index === 3 && latestResult.overtime ? ' + OT' : ''}: ${count}–${teamFouls.away[index]}`).join(' · ')}</p>}
-          <p>Half-time: {latestResult.firstHalf.homeScore}–{latestResult.firstHalf.awayScore}</p>
-          <p>Second half: {latestResult.secondHalf.homeScore}–{latestResult.secondHalf.awayScore}
-            {latestResult.secondHalfPace && (
-              <> · {homeTeam.shortName}: {latestResult.secondHalfPace.home} pace · {awayTeam.shortName}: {latestResult.secondHalfPace.away} pace</>
-            )}
-          </p>
-          {latestResult.overtimePeriods?.length
-            ? <p aria-label="Overtime scoring">{latestResult.overtimePeriods.map((period, index) =>
-              `OT${index + 1}: ${period.homeScore}–${period.awayScore}`).join(' · ')}</p>
-            : latestResult.overtime && <p>Overtime: {latestResult.overtime.homeScore}–{latestResult.overtime.awayScore}</p>}
-        </article>
-      )}
 
       {[...homeBoxScore, ...awayBoxScore].some((row) => row.shooting) && (
         <article className="panel player-shot-panel" aria-label="Shot zones and ball handling">
@@ -164,13 +128,6 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         </article>
       )}
 
-      <section className="league-summary-grid">
-        <SummaryCard label="Winner" value={winner.shortName} helper={`${winner.name} by ${margin}`} />
-        <SummaryCard label="Result Type" value={resultType} helper={`${margin}-point margin`} />
-        <SummaryCard label="Top Scorer" value={topPerformer?.playerName ?? '—'} helper={topPerformer ? `${topPerformer.points} PTS · ${topPerformer.teamName}` : 'No box score'} />
-        <SummaryCard label="Matchup Read" value={latestResult.matchupLabel} helper="Pre-game simulation read" />
-      </section>
-
       {managedExceptions.length > 0 && <section className="panel" aria-label="Workload exceptions">
         <h4>Workload exceptions</h4>
         <ul>{managedExceptions.map(row => <li key={row.playerId + row.cause + row.cap}>
@@ -178,20 +135,14 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         </li>)}</ul>
       </section>}
       <section className="result-grid">
-        <article className="panel result-detail-panel">
+        <article className="panel result-detail-panel result-player-box">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Top Performers</p>
               <h3>Game leaders</h3>
             </div>
-            <span className="chip">Top 5</span>
           </div>
-
-          <div className="box-score-list">
-            {sortedPerformers.map((player) => (
-              <BoxScoreRow player={player} key={player.playerId} />
-            ))}
-          </div>
+          {sortedPerformers.length > 0 ? <PlayerStatTable label="Game leaders" rows={sortedPerformers} showClub />
+            : <p className="muted">No individual leaders were recorded.</p>}
         </article>
 
         <article className="panel result-detail-panel">
@@ -203,9 +154,15 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
           </div>
 
           <div className="assistant-notes">
-            <ResultNote title="Final result" body={`${winner.name} beat ${loser.name} by ${margin}.`} />
-            <ResultNote title="Top scorer" body={topPerformer ? `${topPerformer.playerName} led the game with ${topPerformer.points} points, ${topPerformer.rebounds} rebounds and ${topPerformer.assists} assists.` : 'No scoring leader was recorded.'} />
-            <ResultNote title="Box score" body="Full player scoring, minutes, rebounding and assist totals are stored for newly simulated games." />
+            <ResultNote title="Pre-game matchup" body={latestResult.matchupLabel} />
+            {latestResult.firstHalf && <ResultNote title="Half-time score"
+              body={`${homeTeam.shortName} ${latestResult.firstHalf.homeScore}–${latestResult.firstHalf.awayScore} ${awayTeam.shortName}`} />}
+            {latestResult.secondHalf && <ResultNote title="Second-half score"
+              body={`${homeTeam.shortName} ${latestResult.secondHalf.homeScore}–${latestResult.secondHalf.awayScore} ${awayTeam.shortName}`} />}
+            {latestResult.secondHalfPace && <ResultNote title="Second-half pace"
+              body={`${homeTeam.shortName} · ${latestResult.secondHalfPace.home} / ${awayTeam.shortName} · ${latestResult.secondHalfPace.away}`} />}
+            {teamFouls && <ResultNote title={`Team fouls (${homeTeam.shortName}–${awayTeam.shortName})`}
+              body={teamFouls.home.map((count, index) => `Q${index + 1}${index === 3 && latestResult.overtime ? ' + OT' : ''} · ${count}–${teamFouls.away[index]}`).join(' / ')} />}
             {Array.isArray(latestResult.managerPreparation) && PRACTICE_SLOTS.map(({ slot, label }) => {
               const session = latestResult.managerPreparation?.find((entry) => entry?.slot === slot);
               return session && <ResultNote title={`${label} practice`} key={slot} body={describePractice(session)} />;
@@ -225,13 +182,18 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
             <p className="eyebrow">Match summary</p>
             <h3>Play-by-play recap</h3>
           </div>
-          <span className="chip">{autoFeed ? 'Live' : 'Paused'}</span>
+          {feedLines.length > 0 && <span className="chip">{recapComplete ? 'Complete' : autoFeed ? 'Replaying' : 'Paused'}</span>}
         </div>
-        <div className="option-row" style={{ marginBottom: '0.75rem' }}>
-          <button className="option-button" onClick={() => setAutoFeed((current) => !current)}>{autoFeed ? 'Pause Feed' : 'Resume Feed'}</button>
-          <button className="option-button" onClick={() => setFeedIndex((current) => Math.max(0, current - 1))}>Previous</button>
-          <button className="option-button" onClick={() => setFeedIndex((current) => Math.min(feedLines.length - 1, current + 1))}>Next</button>
-        </div>
+        {feedLines.length > 1 && <div className="option-row" style={{ marginBottom: '0.75rem' }}>
+          <button className="option-button" onClick={() => {
+            if (recapComplete) setFeedIndex(0);
+            setAutoFeed(recapComplete || !autoFeed);
+          }}>{recapComplete ? 'Replay recap' : autoFeed ? 'Pause Feed' : 'Resume Feed'}</button>
+          <button className="option-button" disabled={feedIndex === 0}
+            onClick={() => { setAutoFeed(false); setFeedIndex(feedIndex - 1); }}>Previous</button>
+          <button className="option-button" disabled={recapComplete}
+            onClick={() => { setAutoFeed(false); setFeedIndex(feedIndex + 1); }}>Next</button>
+        </div>}
         <div className="assistant-notes">
           {(feedLines.length ? feedLines.slice(0, feedIndex + 1) : ['No live commentary available for this result yet.']).map((line, index) => (
             <div className="assistant-note" key={`pbp-${index}`}>
@@ -242,9 +204,9 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         </div>
       </article>}
 
-      <section className="result-grid">
-        <TeamBoxScorePanel boxScore={homeBoxScore} team={homeTeam} />
-        <TeamBoxScorePanel boxScore={awayBoxScore} team={awayTeam} />
+      <section className="result-grid result-report-section" id="report-box" tabIndex={-1} aria-label="Player box scores">
+        <TeamBoxScorePanel boxScore={homeBoxScore} team={homeTeam} partial={!latestResult.homeBoxScore} />
+        <TeamBoxScorePanel boxScore={awayBoxScore} team={awayTeam} partial={!latestResult.awayBoxScore} />
       </section>
 
       <article className="panel result-detail-panel">
@@ -289,35 +251,6 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   );
 }
 
-function SummaryCard({ label, value, helper }: { label: string; value: string; helper: string }) {
-  return (
-    <article className="panel league-summary-card">
-      <p className="eyebrow">{label}</p>
-      <strong>{value}</strong>
-      <span className="muted">{helper}</span>
-    </article>
-  );
-}
-
-type ResultTeamProps = {
-  align?: 'left' | 'right';
-  score: number;
-  team: Team;
-};
-
-function ResultTeam({ align = 'left', score, team }: ResultTeamProps) {
-  return (
-    <div className={align === 'right' ? 'result-team right' : 'result-team'}>
-      <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={58} decorative />
-      <div>
-        <strong>{team.name}</strong>
-        <span>{team.city}</span>
-      </div>
-      <em>{score}</em>
-    </div>
-  );
-}
-
 type ConditionReportPanelProps = {
   conditionReport: PlayerConditionChange[];
 };
@@ -339,7 +272,7 @@ function ConditionReportPanel({ conditionReport }: ConditionReportPanelProps) {
 
       <div className="box-score-list full-box-score-list">
         {notableReports.length > 0 ? notableReports.map((report) => (
-          <div className="box-score-row" key={report.playerId}>
+          <div className="box-score-row result-condition-row" key={report.playerId}>
             <div>
               <strong>{report.playerName}</strong>
               <span>{report.injury ? `${report.injury.severity}: ${report.injury.type}` : `Fatigue change: ${report.fatigueChange > 0 ? '+' : ''}${report.fatigueChange}`}</span>
@@ -365,57 +298,36 @@ function ConditionReportPanel({ conditionReport }: ConditionReportPanelProps) {
 type TeamBoxScorePanelProps = {
   boxScore: PlayerBoxScore[];
   team: Team;
+  partial: boolean;
 };
 
-function TeamBoxScorePanel({ boxScore, team }: TeamBoxScorePanelProps) {
+function TeamBoxScorePanel({ boxScore, team, partial }: TeamBoxScorePanelProps) {
   const sortedBoxScore = [...boxScore].sort((a, b) => b.points - a.points);
   const totalPoints = sortedBoxScore.reduce((total, player) => total + player.points, 0);
   const totalRebounds = sortedBoxScore.reduce((total, player) => total + player.rebounds, 0);
   const totalAssists = sortedBoxScore.reduce((total, player) => total + player.assists, 0);
 
   return (
-    <article className="panel result-detail-panel">
-      <div className="panel-header">
-        <div>
-          <p className="eyebrow">Team Box Score</p>
-          <h3>{team.shortName} players</h3>
-        </div>
-        <span className="chip">{totalPoints} PTS · {totalRebounds} REB · {totalAssists} AST</span>
-      </div>
-
-      <div className="box-score-list full-box-score-list">
-        {sortedBoxScore.length > 0 ? sortedBoxScore.map((player) => (
-          <BoxScoreRow player={player} key={player.playerId} />
-        )) : (
-          <div className="box-score-row">
-            <div>
-              <strong>Legacy result</strong>
-              <span>This saved match was created before full box scores existed.</span>
-            </div>
-          </div>
-        )}
-      </div>
+    <article className="panel result-detail-panel result-player-box">
+      <header><h3>{team.name}</h3>
+        <span>{partial ? 'Recorded performers' : `${totalPoints} PTS · ${totalRebounds} REB · ${totalAssists} AST`}</span>
+      </header>
+      {sortedBoxScore.length > 0 ? <PlayerStatTable label={`${team.name} player box score`} rows={sortedBoxScore} /> : <p className="muted">This saved match has no recorded player totals.</p>}
     </article>
   );
 }
 
-type BoxScoreRowProps = {
-  player: PlayerBoxScore;
-};
-
-function BoxScoreRow({ player }: BoxScoreRowProps) {
-  return (
-    <div className="box-score-row">
-      <div>
-        <strong>{player.playerName}</strong>
-        <span>{player.teamName}{typeof player.isStarter === 'boolean' ? (player.isStarter ? ' · Starter' : ' · Bench') : ''}{player.personalFouls !== undefined ? ` · ${player.personalFouls} PF` : ''}</span>
-      </div>
-      <StatBlock label="MIN" value={player.minutes ?? 0} />
-      <StatBlock label="PTS" value={player.points} />
-      <StatBlock label="REB" value={player.rebounds} />
-      <StatBlock label="AST" value={player.assists} />
-    </div>
-  );
+function PlayerStatTable({ rows, label, showClub = false }: { rows: PlayerBoxScore[]; label: string; showClub?: boolean }) {
+  return <StatsTable label={label} columns={['Player', 'MIN', 'PTS', 'REB', 'AST', 'PF']}>
+    {rows.map(player => <tr key={player.playerId}>
+      <th scope="row">{player.playerName}
+        {showClub && <small>{player.teamName}</small>}
+        {typeof player.isStarter === 'boolean' && <small>{player.isStarter ? 'Starter' : 'Bench'}</small>}
+      </th>
+      <td>{player.minutes ?? '—'}</td><td><strong>{player.points}</strong></td>
+      <td>{player.rebounds}</td><td>{player.assists}</td><td>{player.personalFouls ?? '—'}</td>
+    </tr>)}
+  </StatsTable>;
 }
 
 type StatBlockProps = {
