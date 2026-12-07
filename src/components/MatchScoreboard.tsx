@@ -1,12 +1,30 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { clubThemeProperties } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
 import { TeamLogo } from './TeamLogo';
 
 type ScoreSide = { team: Team; score: number; detail?: string };
 
-export function MatchScoreboard({ label, home, away, children, highlight }: {
-  label: string; home: ScoreSide; away: ScoreSide; children: ReactNode; highlight?: 'home' | 'away';
+function ScoreValue({ score, animate }: { score: number; animate: boolean }) {
+  const previous = useRef(score);
+  const number = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const gain = score - previous.current;
+    previous.current = score;
+    const element = number.current;
+    if (!element || !animate || gain <= 0) return;
+    element.dataset.gain = `+${gain}`;
+    element.classList.add('score-change');
+    return () => {
+      element.classList.remove('score-change');
+      delete element.dataset.gain;
+    };
+  }, [score, animate]);
+  return <strong ref={number} key={score}>{score}</strong>;
+}
+
+export function MatchScoreboard({ label, home, away, children, animateScores = false }: {
+  label: string; home: ScoreSide; away: ScoreSide; children: ReactNode; animateScores?: boolean;
 }) {
   function side({ team, score, detail }: ScoreSide, end: 'home' | 'away') {
     return <div className="broadcast-team" style={clubThemeProperties(team)} data-side={end}>
@@ -18,7 +36,7 @@ export function MatchScoreboard({ label, home, away, children, highlight }: {
           <abbr aria-hidden="true" className="broadcast-abbr" title={team.name}>{team.shortName || team.name}</abbr>
         </div>
       </div>
-      <strong className={highlight === end ? 'score-change' : undefined} key={score}>{score}</strong>
+      <ScoreValue score={score} animate={animateScores} />
       {detail && <small className="broadcast-detail">{detail}</small>}
     </div>;
   }

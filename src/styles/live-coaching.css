@@ -365,8 +365,54 @@
   :root:is([data-text-size="150"],[data-text-size="200"]) .live-five-slot select { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .live-coaching[data-reduced-motion="false"] .score-change { animation: broadcast-score 330ms ease-out; }
-  .live-coaching[data-reduced-motion="false"] .broadcast-break { animation: broadcast-break 800ms ease-out; }
+  .live-coaching[data-reduced-motion="false"] .score-change {
+    position: relative;
+    animation: broadcast-score var(--hd-score-duration, 320ms) var(--hd-ease-out, ease-out);
+  }
+  @container (min-width: 36rem) {
+    .live-coaching[data-reduced-motion="false"] .score-change::after {
+      content: attr(data-gain) / "";
+      position: absolute;
+      inset-inline: 0;
+      top: 100%;
+      text-align: center;
+      color: var(--club-accent);
+      font: 750 .92rem/1 system-ui, sans-serif;
+      letter-spacing: 0;
+      opacity: 0;
+      animation: broadcast-points var(--hd-score-duration, 320ms) var(--hd-ease-out, ease-out);
+    }
+  }
+  .live-coaching[data-reduced-motion="false"] .play-arrival > span {
+    animation: broadcast-play var(--hd-play-duration, 180ms) var(--hd-ease-out, ease-out);
+  }
+  .live-coaching[data-reduced-motion="false"] .period-arrival::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: left;
+    background: linear-gradient(95deg, color-mix(in srgb, var(--club-accent) 22%, transparent), transparent 80%);
+    animation: broadcast-break var(--hd-break-duration, 800ms) var(--hd-ease-out, ease-out);
+  }
 }
-@keyframes broadcast-score { from { color: #ffdc92; text-shadow: 0 0 .25em #ffe5a6; } }
-@keyframes broadcast-break { from { background-color: #41546a; } }
+.live-coaching .broadcast-break { position: relative; }
+.broadcast-break strong { color: #ffdcaa; }
+@keyframes broadcast-score {
+  from { color: #ffe1ab; transform: translateY(.035em) scale(1.045); }
+  to { transform: none; }
+}
+@keyframes broadcast-points {
+  0%, 65% { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes broadcast-play {
+  from { transform: translateY(3px); }
+  to { transform: none; }
+}
+@keyframes broadcast-break {
+  0% { transform: scaleX(.08); opacity: 1; }
+  40% { transform: scaleX(1); opacity: 1; }
+  to { transform: scaleX(1); opacity: 0; }
+}

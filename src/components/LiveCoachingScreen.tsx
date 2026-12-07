@@ -6,7 +6,7 @@ import { isCollegeRules, isNABLRules, quarterLength, regulationPeriods } from '.
 import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
@@ -56,12 +56,18 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const shown = periodView < 0 ? time.index : periodView;
   const batch = live.lastMinute;
   const length = batch?.events.length ?? 0;
-  const revealed = cursor.minute !== time.total || reduced || reducedMotion ? length : Math.min(length, cursor.count);
+  const quiet = reduced || reducedMotion;
+  const revealed = cursor.minute !== time.total || quiet ? length : Math.min(length, cursor.count);
+  // Grouped playback commits the whole minute, including when motion is restored mid-match.
+  useLayoutEffect(() => {
+    if (quiet && cursor.minute === time.total && cursor.count < length) {
+      setCursor({ minute: time.total, count: length });
+    }
+  }, [quiet, cursor.minute, cursor.count, time.total, length]);
   const hidden = length - revealed;
   const animating = hidden > 0;
   const watching = playback === 'playing' || (playback === 'minute' && animating);
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
-  const lastEvent = batch?.events[revealed - 1];
   const atBreak = warning && !animating;
   let periodTitle = periodName(time.index);
   if (atBreak) {
@@ -69,8 +75,34 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     if (time.finished) periodTitle = 'Full time';
   }
   const clock = displayMatchClock(time.remaining, revealed, length);
-  const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(periodName(shown) + ' ')
-    && (!highlights || /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line)));
+  const visibleCount = live.feed.length - hidden;
+  const periodPrefix = periodName(shown) + ' ';
+  const feed = [];
+  for (let index = visibleCount - 1; index >= 0; index--) {
+    const line = live.feed[index];
+    if (line.startsWith(periodPrefix) && (!highlights || /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line))) {
+      feed.push({ line, index });
+    }
+  }
+
+  const previousCount = useRef(visibleCount);
+  const newestPlay = useRef<HTMLLIElement>(null);
+  const intervalBanner = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const advanced = visibleCount > previousCount.current;
+    previousCount.current = visibleCount;
+    if (quiet || !advanced) return;
+    // Stable sequence numbers keep replays and filter changes separate from an arriving play.
+    const row = newestPlay.current;
+    const banner = intervalBanner.current;
+    row?.classList.add('play-arrival');
+    banner?.classList.add('period-arrival');
+    return () => {
+      row?.classList.remove('play-arrival');
+      banner?.classList.remove('period-arrival');
+    };
+  }, [visibleCount, quiet]);
+
   function advance(mode: 'playing' | 'minute' = 'minute') {
     setPlayback(time.remaining === 1 ? 'minute' : mode);
     setCursor({ minute: time.total + 1, count: 0 });
@@ -96,7 +128,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     if (atBreak) advance('playing');
     else setPlayback(warning ? 'minute' : 'playing');
   }
-  return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={reducedMotion || reduced}>
+  return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
     <header className="broadcast-masthead">
       <h2>Match night</h2>
       <p>{college ? 'College basketball' : leagueForRules(live.rules)} <span aria-hidden="true"> / </span> {match.neutralVenue ? 'Neutral court' : match.home.team.city}</p>
@@ -104,7 +136,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     <div className="broadcast-desk">
       <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
         away={{ team: match.away.team, score: displayed.away }}
-        highlight={watching && lastEvent?.points ? lastEvent.side : undefined}>
+        animateScores={!quiet}>
         <h1 id="live-game-title">{periodTitle}</h1>
         <strong aria-label={`${clock} on the game clock`}>{clock}</strong>
         <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
@@ -135,8 +167,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
       </div>
     </div>
     {match.neutralVenue && <p className="muted">Neutral court · Neither club has home advantage.</p>}
-    {atBreak && !time.finished && <p className="broadcast-break" role="status" key={time.index}>
-      {periodName(time.index)} complete · Set the lineup and tactics for {periodName(time.index + 1)}.
+    {atBreak && !time.finished && <p className="broadcast-break" role="status" ref={intervalBanner} key={time.index}>
+      <strong>{periodName(time.index)} complete</strong> · Set the lineup and tactics for {periodName(time.index + 1)}.
     </p>}
     <section className="broadcast-feed" aria-label="Play by play">
       <div className="broadcast-feed-header">
@@ -147,10 +179,10 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           {live.periods.map((_, i) => <option key={i} value={i}>{periodName(i)}</option>)}
         </select></label>
       </div>
-      {feed.length ? <ol className="live-feed" tabIndex={0}>{[...feed].reverse().map((line, index) => {
+      {feed.length ? <ol className="live-feed" tabIndex={0}>{feed.map(({ line, index }, position) => {
         const stamp = /^(\S+ · \d+:\d{2}|\S+ ends) · (.+)$/.exec(line);
-        return <li key={feed.length - index}>
-          <div className="broadcast-event-time">{index === 0 && <small>Latest</small>}{stamp?.[1]}</div>
+        return <li key={index} ref={index === visibleCount - 1 ? newestPlay : undefined}>
+          <div className="broadcast-event-time">{position === 0 && <small>Latest</small>}{stamp?.[1]}</div>
           <span>{stamp ? stamp[2] : line}</span>
         </li>;
       })}</ol>

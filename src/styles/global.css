@@ -8,6 +8,12 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-size: 14px;
+  --hd-view-duration: 150ms;
+  --hd-panel-duration: 200ms;
+  --hd-play-duration: 180ms;
+  --hd-score-duration: 320ms;
+  --hd-break-duration: 800ms;
+  --hd-ease-out: cubic-bezier(.2, .7, .25, 1);
   --team-primary: #f97316;
   --team-secondary: #0b1020;
   --team-tertiary: #38bdf8;
@@ -336,11 +342,6 @@ button:disabled {
   border: 1px solid rgba(56, 189, 248, 0.3);
   color: #bae6fd;
   background: rgba(56, 189, 248, 0.08);
-}
-
-.primary-action:hover,
-.secondary-action:hover {
-  transform: translateY(-1px);
 }
 
 .roster-row,
