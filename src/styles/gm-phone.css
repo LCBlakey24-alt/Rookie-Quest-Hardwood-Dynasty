@@ -125,3 +125,11 @@
 }
 .gm-media-verified svg { flex: none; }
 .gm-media-actions button:disabled { opacity: .58; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .gm-phone-dialog[open], .gm-settings-dialog[open] { animation: gm-panel-open 200ms ease-out; }
+}
+@keyframes gm-panel-open {
+  from { opacity: 0; transform: translateY(.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}

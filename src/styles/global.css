@@ -1277,3 +1277,9 @@ button:disabled {
   color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem;
   padding: .24rem .42rem; font: inherit; max-width: 10rem;
 }
+
+:where(button, a, summary, input, select, textarea, [tabindex]):focus-visible,
+.controller-input :focus {
+  outline: 2px solid #f4f7fc;
+  outline-offset: 2px;
+}

@@ -32,6 +32,7 @@ export function GMDashboardSettings({ display, focus, motion, onDisplay, onFocus
       <h2 id="gm-settings-title">Settings</h2>
       <Choices title="Display" value={display} change={onDisplay} choices={['Normal', 'Compact', 'Ultra', 'TV']} />
       <Choices title="Focus" value={focus} change={onFocus} choices={['My Team', 'League']} />
+      <p className="muted">Controller: D-pad to move, A to select, B to close a panel. On a list, left and right change the selection.</p>
       <Choices title="Motion" value={motion} change={onMotion} choices={['Standard', 'Reduced']} />
       <button type="button" className="primary-action" onClick={() => dialog.current?.close()}>Done</button>
     </dialog>

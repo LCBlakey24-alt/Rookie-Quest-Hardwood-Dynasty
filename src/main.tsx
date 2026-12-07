@@ -1,5 +1,6 @@
 import './styles/club-visuals.css';
 import React from 'react';
+import { enableControllerFocus } from './controllerFocus';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { namedSaveError, readSelectedCareer } from './game/namedSaves';
@@ -25,6 +26,9 @@ import './styles/gm-phone.css';
 import './styles/nabl.css';
 import './styles/mobile-browser.css';
 
+
+const removeControllerFocus = enableControllerFocus();
+if (import.meta.hot) import.meta.hot.dispose(removeControllerFocus);
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);
