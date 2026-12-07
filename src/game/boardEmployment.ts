@@ -1,12 +1,12 @@
 import type { Team } from '../types/basketball';
-import { getPlayerContract, getTeamAnnualWages } from './contracts';
+import { getPlayerContract, getTeamAnnualWages, releaseContractEligibility } from './contracts';
 import type { SimulatedGameResult } from './simulateGame';
 
 const reviews = ['Settling in','Secure','Warning','Review','Praised','Dismissed'] as const;
 const kinds = ['Brief','Warning','Review','Praise','Dismissal','Wage warning','Wage review','Wage praise','Wage deferral'] as const;
 const wageStates = ['Open','Missed','Cleared','Deferred'] as const;
 export const wageRecoveryGames = 3;
-export type BoardWageReview = { openedAt: number; deadline: number; status: typeof wageStates[number] };
+export type BoardWageReview = { openedAt: number; deadline: number; status: typeof wageStates[number]; shortWindow?: true };
 const decisions = ['Offered','Declined','Accepted'] as const;
 export type BoardReview = typeof reviews[number];
 export type BoardLedgerEntry = { game: number; kind: typeof kinds[number]; message: string };
@@ -28,12 +28,15 @@ function reviewWages(board: BoardEmployment, payroll: number, played: number, le
   const prior = board.wageReview;
   const over = payroll - board.wageBudget;
   if (!prior) {
-    if (over < materialWageOverage(board.wageBudget) || played + wageRecoveryGames > board.totalGames) return undefined;
-    const deadline = played + wageRecoveryGames;
-    if (blockedAtOpening) {
+    if (over < materialWageOverage(board.wageBudget)) return undefined;
+    const shortWindow = played + wageRecoveryGames > board.totalGames;
+    const deadline = Math.min(played + wageRecoveryGames, board.totalGames);
+    if (blockedAtOpening || shortWindow) {
       ledger.push({ game: played, kind: 'Wage deferral', message:
-        'The board has deferred the wage deadline. The trade window had already closed and every paid player had a protected next-season deal. Any remaining savings target carries into next season.' });
-      return { openedAt: played, deadline, status: 'Deferred' } satisfies BoardWageReview;
+        shortWindow
+          ? 'The board has deferred the wage deadline because fewer than three league games remain. Any remaining savings target carries into next season.'
+          : 'The board has deferred the wage deadline. The trade window had already closed and no paid player could be released under contract and key-starter rules, even with a replacement. Any remaining savings target carries into next season.' });
+      return { openedAt: played, deadline, status: 'Deferred', ...(shortWindow ? { shortWindow: true } as const : {}) } satisfies BoardWageReview;
     }
     ledger.push({ game: played, kind: 'Wage warning', message:
       `Player payroll is ${pounds.format(over)} above the board ceiling. Get it to ${pounds.format(board.wageBudget)} or below before the end of league game ${deadline}.` });
@@ -45,6 +48,10 @@ function reviewWages(board: BoardEmployment, payroll: number, played: number, le
       : prior.status === 'Deferred' ? 'You brought player payroll back inside the board ceiling before the deferred review.'
       : 'You brought the player payroll back inside the board ceiling by the deadline.' });
     return { ...prior, status: 'Cleared' } satisfies BoardWageReview;
+  }
+  // A breach opened with too little time never gets a same-season deadline.
+  if (prior.shortWindow && prior.status === 'Cleared' && over >= materialWageOverage(board.wageBudget)) {
+    return { ...prior, status: 'Deferred' } satisfies BoardWageReview;
   }
   // Returning to surplus does not restart the clock on the same warning.
   if (prior.status === 'Cleared' && over >= materialWageOverage(board.wageBudget)) {
@@ -124,7 +131,7 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   // Only grant a deferral when no paid contract could be released even after
   // recruiting a replacement, and the trade window is closed by rule.
   const blockedAtOpening = !board.wageReview && options.tradeWindowClosed === true
-    && team.roster.every(player => Boolean(player.nextSeasonContract) || getPlayerContract(player, team).annualWage <= 0);
+    && team.roster.every(player => !releaseContractEligibility(player).approved || getPlayerContract(player, team).annualWage <= 0);
   const wageReview = reviewWages(board, payroll, games.length, ledger, blockedAtOpening);
   if (wageReview?.status === 'Open' || wageReview?.status === 'Deferred') {
     confidence = Math.max(20, confidence - 5);
@@ -205,8 +212,13 @@ export function normaliseBoardEmployment(raw: unknown): BoardEmployment | undefi
       || (b.protectedFirstSeason !== undefined && b.protectedFirstSeason !== true)
       || (b.outOfWork !== undefined && b.outOfWork !== true) || (b.outOfWork === true) !== (b.review === 'Dismissed')
       || (b.wageReview !== undefined && (!b.wageReview || !wageStates.includes(b.wageReview.status)
-        || !n(b.wageReview.openedAt,0,b.played) || !n(b.wageReview.deadline,b.wageReview.openedAt + wageRecoveryGames,b.totalGames)
-        || b.wageReview.deadline !== b.wageReview.openedAt + wageRecoveryGames))
+        || !n(b.wageReview.openedAt,0,b.played)
+        || (b.wageReview.shortWindow !== undefined && b.wageReview.shortWindow !== true)
+        || (b.wageReview.shortWindow === true
+          ? b.wageReview.openedAt + wageRecoveryGames <= b.totalGames || b.wageReview.deadline !== b.totalGames
+            || (b.wageReview.status !== 'Deferred' && b.wageReview.status !== 'Cleared')
+          : !n(b.wageReview.deadline,b.wageReview.openedAt + wageRecoveryGames,b.totalGames)
+            || b.wageReview.deadline !== b.wageReview.openedAt + wageRecoveryGames)))
       || !Array.isArray(b.ledger) || !b.ledger.length || b.ledger.length > 12 || !b.ledger.every((row) => row && kinds.includes(row.kind) && n(row.game,0,b.played) && s(row.message))
       || !Array.isArray(b.applications) || !b.applications.every((row) => row && s(row.clubId) && decisions.includes(row.status) && s(row.reason))
       || !Array.isArray(b.appointments) || !b.appointments.length || !b.appointments.every((row) => row && s(row.clubId) && n(row.season,1,b.season) && (row.formerClubId === undefined || s(row.formerClubId)))) return undefined;

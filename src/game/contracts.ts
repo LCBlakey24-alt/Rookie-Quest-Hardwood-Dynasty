@@ -81,13 +81,19 @@ export function releasePlayer(team: Team, playerId: string): Team {
   };
 }
 
+export function releaseContractEligibility(player: Player) {
+  if (player.nextSeasonContract) return { approved: false, reason: 'Next-season deal agreed' };
+  if (player.role === 'Starter' && player.overall >= 76) return { approved: false, reason: 'Board blocks releasing key starter' };
+  return { approved: true, reason: 'Release approved' };
+}
+
 export function canReleasePlayer(team: Team, playerId: string) {
   const player = team.roster.find((candidate) => candidate.id === playerId);
   if (!player) return { approved: false, reason: 'Player not found' };
-  if (player.nextSeasonContract) return { approved: false, reason: 'Next-season deal agreed' };
+  const eligibility = releaseContractEligibility(player);
+  if (!eligibility.approved) return eligibility;
   if (team.roster.length <= MIN_ROSTER_SIZE) return { approved: false, reason: 'Minimum roster size reached' };
-  if (player.role === 'Starter' && player.overall >= 76) return { approved: false, reason: 'Board blocks releasing key starter' };
-  return { approved: true, reason: 'Release approved' };
+  return eligibility;
 }
 
 export function getReleaseSaving(player: Player, team: Team) {
