@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, ChevronsRight, FolderOpen, MessageSquare, Play, Plus, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, ChevronsRight, FolderOpen, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
 import { clubThemeProperties } from '../game/clubTheme';
 import { TeamLogo } from './TeamLogo';
+import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
@@ -78,6 +79,7 @@ export function LandingScreen(props: LandingProps) {
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const focus = useRef<HTMLElement>(null);
+  const skipIntro = useRef<HTMLButtonElement>(null);
   const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
   const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
@@ -99,7 +101,7 @@ export function LandingScreen(props: LandingProps) {
   }, [intro]);
 
   useEffect(() => {
-    let target = focus.current;
+    let target: HTMLElement | null = intro ? skipIntro.current : focus.current;
     if (!intro && path === 'title' && titleReturn.current) {
       target = document.getElementById('hd-title-' + titleReturn.current) ?? target;
     } else if (path === 'load' && choiceReturn.current) {
@@ -187,32 +189,57 @@ export function LandingScreen(props: LandingProps) {
     });
   }
 
-  if (intro) return <main className="hd-opening" onKeyDown={event => {
-    if (event.key === 'Escape') { event.preventDefault(); setIntro(false); }
-  }}>
-    <div className="hd-opening-studio">
-      <StudioSignature />
-      <span className="hd-presents">Presents</span>
-    </div>
-    <div className="hd-opening-game"><GameWordmark /></div>
-    <button className="hd-skip" data-controller-back ref={node => { focus.current = node; }} onClick={() => setIntro(false)}>
-      Skip intro <ChevronsRight size={16} aria-hidden="true" />
-    </button>
-  </main>;
-
   return (
-    <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`}>
-      <div className="gm-title-frame" style={props.current ? clubThemeProperties(props.current.team) : undefined}>
+    <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`} onKeyDown={event => {
+      if (intro && event.key === 'Escape') { event.preventDefault(); setIntro(false); }
+    }}>
+      {intro && <div className="hd-opening">
+        <div className="hd-opening-studio">
+          <svg className="hd-opening-court" viewBox="0 0 600 330" fill="none" aria-hidden="true">
+            <g stroke="currentColor" strokeWidth="1.2">
+              <rect x="16" y="16" width="568" height="298" />
+              <path d="M300 16v298M16 118h105v94H16m568-94H479v94h105M16 40h48a134 134 0 0 1 0 250H16m568-250h-48a134 134 0 0 0 0 250h48" />
+              <circle cx="300" cy="165" r="37" /><circle cx="121" cy="165" r="32" /><circle cx="479" cy="165" r="32" />
+            </g>
+          </svg>
+          <StudioSignature />
+          <span className="hd-presents">Presents</span>
+        </div>
+        <button className="hd-skip" data-controller-back ref={skipIntro} onClick={() => setIntro(false)}>
+          Skip intro <ChevronsRight size={16} aria-hidden="true" />
+        </button>
+      </div>}
+      <div className="gm-title-frame" inert={intro} style={props.current ? clubThemeProperties(props.current.team) : undefined}>
         <header className="hd-studio-bar"><StudioSignature />
           <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">GM Mode</span></div>
         </header>
         {page === 'title' ? <div className="hd-launch-layout">
-          <div className="hd-launch-command">
+          <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
             <GameWordmark />
             <section className="gm-title-menu" aria-label="Main menu">
-              {props.current && <button ref={node => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>
-                <Play aria-hidden="true" size={19} />Continue<ChevronRight aria-hidden="true" size={20} />
-              </button>}
+              {props.current && <aside className="gm-menu-career" aria-label="Current career">
+                <button ref={node => { focus.current = node; }} className="gm-menu-button gm-menu-primary hd-continue" onClick={props.onContinue}
+                  aria-label="Continue" aria-describedby="hd-career-club hd-career-summary">
+                  <span className="hd-career-mark">
+                    <TeamLogo club={props.current.team} teamId={props.current.team.id} teamName={props.current.team.name}
+                      logoSrc={props.current.team.miniLogoUrl ?? props.current.team.logoUrl} size={40} variant="mono" decorative />
+                  </span>
+                  <span className="hd-career-detail">
+                    <span className="hd-career-label">Continue</span>
+                    <strong id="hd-career-club" className="gm-menu-club"><ClubWordmark team={props.current.team} compact /></strong>
+                    <span id="hd-career-summary">Season {props.current.season} · {props.current.phase}</span>
+                  </span>
+                  <ChevronRight aria-hidden="true" size={20} />
+                </button>
+                <div className="hd-career-footnote">
+                  {props.activeName && props.activeName !== props.current.team.name && <><span>{props.activeName}</span>{' · '}</>}
+                  {props.current.savedAt && Number.isFinite(Date.parse(props.current.savedAt))
+                    ? <time dateTime={props.current.savedAt}>{dateLabel(props.current.savedAt)}</time>
+                    : <span>{dateLabel(props.current.savedAt)}</span>}
+                  {props.current.saving && <p role="status">Saving career…</p>}
+                  {props.current.warning && <p role="status">{props.current.warning}</p>}
+                </div>
+              </aside>}
               <button id="hd-title-new" ref={!props.current ? node => { focus.current = node; } : undefined}
                 className={`gm-menu-button${props.current ? '' : ' gm-menu-primary'}`} onClick={props.onNewCareer}>
                 <Plus aria-hidden="true" size={20} />New GM Career<ChevronRight aria-hidden="true" size={20} />
@@ -328,21 +355,6 @@ export function LandingScreen(props: LandingProps) {
           </section>
         )}
         {page === 'title' && <footer className="hd-title-footer">
-          {props.current && <aside className="gm-menu-career" aria-label="Current career">
-            <div className="hd-career-mark">
-              <TeamLogo club={props.current.team} teamId={props.current.team.id} teamName={props.current.team.name}
-                logoSrc={props.current.team.miniLogoUrl ?? props.current.team.logoUrl} size={40} variant="mono" decorative />
-            </div>
-            <div className="hd-career-detail">
-              <span className="hd-career-label">Current career</span>
-              <strong className="gm-menu-club">{props.current.team.name}</strong>
-              {props.activeName && props.activeName !== props.current.team.name && <p>{props.activeName}</p>}
-              <p>Season {props.current.season} · {props.current.phase}</p>
-              <p className="hd-save-time">{dateLabel(props.current.savedAt)}</p>
-              {props.current.saving && <p role="status">Saving career…</p>}
-              {props.current.warning && <p role="status">{props.current.warning}</p>}
-            </div>
-          </aside>}
           <button id="hd-title-playtest" className="hd-feedback-action" onClick={() => navigate('playtest')}>
             <MessageSquare size={15} aria-hidden="true" />Playtest &amp; feedback
           </button>

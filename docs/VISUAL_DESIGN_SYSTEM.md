@@ -10,11 +10,24 @@ The title is the most atmospheric screen. An original courtside arena image carr
 
 The 17 professional leagues and US College Basketball each have an original competition mark. The two Iberian divisions share a family resemblance. The 16 college conferences have secondary marks in the college standings. Use league identities in selection, standings and the draft room, and keep the managed club at the top of the GM dashboard. [League identities](art/competition-identities.webp) · [College conference emblems](art/college-conferences.webp)
 
-All 290 professional clubs and 96 colleges have crests. The original twelve British full badges remain in use. The other clubs use a drawn nickname motif, a club frame and colours, with a short code on the full badge. Tables use the compact variant, and resume cards can use one ink. The club slot supplies its display family. Shared typefaces, motifs and frames can recur across different clubs. An uploaded custom crest remains authoritative.
+All 290 professional clubs and 96 colleges have crests. Bristol’s original bridge-and-wave badge and Orlando’s orbital comet each have a full badge, a small icon and a single-ink mark. The remaining clubs retain their British badge or share the drawn nickname and frame system. The 30 North American pro teams each have a selected display face, secondary colour and trim. The BSBL and NABL have new competition emblems. Club settings retain authority over saved colours, strip designs and uploaded crests. [Bristol and Orlando at game size](art/club-wordmarks.webp)
+
+## Player media day and uniform artwork
+
+The game builds the head and home jersey separately. The saved appearance seed supplies the features of the illustrated head. Mason Reid and Amari Avery have individually illustrated head plates keyed to their original player and appearance. The plates ship with the game in `public/art/portraits/`. Recruitment, ageing, a club transfer or a new jersey leave the head choice intact. A different seed or an unavailable plate uses the procedural illustration. The home, away and alternate previews carry the club’s colours, type and badge through to the shirt binding, panels and shorts. [Bristol and Orlando player and kit previews](art/player-and-kit-art.webp)
+
+For a new individual portrait, generate a single studio-lit head and full neck on transparency. Match the existing player’s skin, features, hair and facial hair. Use a level camera and eyes facing forward. Leave the shoulders, jersey and club colours to the game. Trim the transparent border, keep the aspect ratio, and review the result on both the small roster row and the player dossier. The two original plates were produced using the built-in image generator and encoded locally as transparent WebP.
+
+| Player | Individual art brief |
+| --- | --- |
+| Mason Reid | A 22-year-old wing with medium, warm brown skin, high cheeks, a silver-dyed buzz cut with dark roots, a separate moustache and chin goatee, and green-hazel eyes. A trace of a smile. |
+| Amari Avery | A 31-year-old guard with a deep brown complexion, a tapered face, short dark coils in a low fade, a shaped moustache and chin goatee, and warm brown eyes. A composed, appraising expression. |
 
 ## Bristol from the front office to the final score
 
 The dashboard puts the club crest, name and record above the calendar. During the first week, the lineup decision names the opponent. The fixture card shows both club wordmarks and their home or away roles. On small screens and at enlarged text sizes the calendar scrolls with the page. Players can move along its seven days with touch, arrow keys or a controller. [Bristol dashboard](art/bristol-front-office.webp)
+
+Management pages share a neutral slate surface, locally bundled Inter text and tabular numbers. The sidebar groups squad, recruitment, club and competition work. Roster filters sit above the scrolling rows. Both the default GM view and the league detail view show the British standings table with 24 px crests. [Bristol roster](art/roster-desktop.webp)
 
 The live scoreboard keeps the clock between the two scores. The primary match control shares a strip with playback speed and the available coaching actions. The feed gives the latest recorded play its period and time. [Match night](art/bristol-match-night.webp) · [Phone layout](art/bristol-match-night-mobile.webp)
 

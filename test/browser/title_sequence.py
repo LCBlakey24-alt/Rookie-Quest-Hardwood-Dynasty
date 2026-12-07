@@ -33,6 +33,19 @@ with sync_playwright() as pw:
     expect(page.get_by_role('button', name='Continue', exact=True)).to_be_focused()
     expect(page.get_by_role('complementary', name='Current career')).to_contain_text('Bristol Breakers')
     expect(skip).to_have_count(0)
+    # At laptop resolution the TV layout keeps a returning club, every main action
+    # and Skip inside the viewport. The studio reveals the actual menu wordmark.
+    page.get_by_role('button', name='Settings', exact=True).click()
+    page.get_by_role('button', name='TV', exact=True).click()
+    page.get_by_role('button', name='Back to main menu').click()
+    assert page.evaluate('document.documentElement.scrollHeight === innerHeight')
+    page.evaluate("sessionStorage.removeItem('hardwood-dynasty-opening-seen')")
+    page.reload()
+    expect(skip).to_be_focused()
+    assert skip.evaluate('el => el.getBoundingClientRect().bottom <= innerHeight')
+    mark = page.locator('.hd-opening-game .hd-wordmark').element_handle()
+    expect(page.get_by_role('button', name='Continue', exact=True)).to_be_focused(timeout=6000)
+    assert mark.evaluate("el => el === document.querySelector('.hd-launch .hd-wordmark')")
     page.get_by_role('button', name='Continue', exact=True).click()
     expect(page.locator('.gm-club-header')).to_contain_text('Bristol Breakers')
     assert not errors, errors
@@ -42,6 +55,11 @@ with sync_playwright() as pw:
     page.goto(url)
     expect(page.get_by_role('button', name='New GM Career', exact=True)).to_be_focused()
     expect(page.get_by_role('button', name='Skip intro')).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+    page.set_viewport_size({'width': 320, 'height': 800})
+    page.get_by_role('button', name='Settings', exact=True).click()
+    page.get_by_role('combobox', name='Text size').select_option('200')
+    page.get_by_role('button', name='Back to main menu').click()
     assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
     page.close()
 
