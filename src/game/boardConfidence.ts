@@ -19,6 +19,7 @@ export function calculateBoardConfidence({
   if (teamIndex === -1) return 70;
 
   const standing = standings[teamIndex];
+  if (standing.played === 0) return 70;
   const rank = teamIndex + 1;
   const totalTeams = standings.length;
   const expectationRank = getExpectedRank(selectedTeam, totalTeams);

@@ -1,0 +1,136 @@
+import type { Team } from '../types/basketball';
+import { getTeamAnnualWages } from './contracts';
+import type { SimulatedGameResult } from './simulateGame';
+
+const reviews = ['Settling in','Secure','Warning','Review','Praised','Dismissed'] as const;
+const kinds = ['Brief','Warning','Review','Praise','Dismissal'] as const;
+const decisions = ['Offered','Declined','Accepted'] as const;
+export type BoardReview = typeof reviews[number];
+export type BoardLedgerEntry = { game: number; kind: typeof kinds[number]; message: string };
+export type BoardAppointment = { clubId: string; season: number; formerClubId?: string };
+export type BoardApplication = { clubId: string; status: typeof decisions[number]; reason: string };
+export type BoardVacancy = { clubId: string; teamName: string; description: string; fit: 'Realistic' | 'Stretch'; rescue: boolean };
+export type BoardEmployment = {
+  clubId: string; season: number; totalGames: number; targetWins: number; wageBudget: number; academyGoal: boolean;
+  confidence: number; review: BoardReview; played: number; wins: number; payroll: number; academyPromoted: boolean;
+  ledger: BoardLedgerEntry[]; protectedFirstSeason?: true; outOfWork?: true; applications: BoardApplication[]; appointments: BoardAppointment[];
+};
+const bounded = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+const targetRate = (rep: number) => rep >= 82 ? .68 : rep >= 74 ? .55 : .40;
+
+export function startBoardEmployment(team: Team, season: number, totalGames: number, previous?: BoardEmployment): BoardEmployment {
+  if (previous?.outOfWork || (previous?.clubId === team.id && previous.season === season)) return previous;
+  const payroll = getTeamAnnualWages(team);
+  const targetWins = Math.max(1, Math.round(totalGames * targetRate(team.reputation)));
+  const wageBudget = Math.round(payroll * 1.06);
+  const academyGoal = team.reputation < 74;
+  return { clubId: team.id, season, totalGames, targetWins, wageBudget, academyGoal, confidence: 70, review: 'Settling in', played: 0, wins: 0,
+    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${targetWins} wins from ${totalGames} games; annual player wage ceiling £${wageBudget.toLocaleString('en-GB')}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
+    applications: previous?.applications.filter((row) => row.status === 'Accepted') ?? [],
+    appointments: previous?.appointments ?? [{clubId:team.id,season}] };
+}
+
+export function reviewBoardEmployment(board: BoardEmployment, team: Team,
+  results: readonly Pick<SimulatedGameResult, 'fixtureId'|'homeTeamId'|'awayTeamId'|'winnerTeamId'>[], seasonEnded = false,
+  options: { academyPromoted?: boolean } = {}): BoardEmployment {
+  if (board.outOfWork || team.id !== board.clubId) return board;
+  const seen = new Set<string>();
+  const games = results.filter((g) => {
+    const key = g.fixtureId ?? `${g.homeTeamId}:${g.awayTeamId}`;
+    if (seen.has(key) || ![g.homeTeamId,g.awayTeamId].includes(board.clubId) || ![g.homeTeamId,g.awayTeamId].includes(g.winnerTeamId)) return false;
+    seen.add(key); return true;
+  }).slice(0,board.totalGames);
+  if (games.length < board.played) return board;
+  const payroll = getTeamAnnualWages(team);
+  const academyPromoted = board.academyPromoted || options.academyPromoted === true;
+  const ledger = [...board.ledger];
+  let warning = ledger.find((row) => row.kind === 'Warning')?.game;
+  let wins = 0;
+  const minimum = Math.max(6, Math.ceil(board.totalGames * .36));
+  let review: BoardReview = 'Settling in';
+  let confidence = 70;
+  for (const [i, g] of games.entries()) {
+    wins += Number(g.winnerTeamId === board.clubId);
+    const played = i+1;
+    if (played < minimum) continue;
+    const deficit = board.targetWins * played / board.totalGames - wins;
+    const recent = games.slice(Math.max(0,i-4),i+1).filter((row) => row.winnerTeamId === board.clubId).length;
+    const concerning = deficit >= Math.max(2, played * .14) && recent <= 2;
+    confidence = bounded(Math.round(73 - 76 * deficit / played + (recent - 2.5) * 2
+      + (academyPromoted && board.academyGoal ? 3 : 0) - (payroll > board.wageBudget ? 4 : 0)),20,96);
+    review = concerning ? (warning !== undefined && played >= warning + 3 ? 'Review' : 'Warning') : confidence >= 85 ? 'Praised' : 'Secure';
+    if (concerning && warning === undefined && played > board.played && played < board.totalGames) {
+      warning = played;
+      ledger.push({game:played,kind:'Warning',message:`${wins} wins after ${played} games leaves the club behind its ${board.targetWins}-win brief. The board wants results to improve.`});
+    }
+    if (review === 'Review' && played > board.played && !ledger.some((row) => row.kind === 'Review')) {
+      ledger.push({game:played,kind:'Review',message:`${wins} wins from ${played} games. Results have not recovered since the board warned you.`});
+    }
+  }
+  if (academyPromoted && board.academyGoal && !board.academyPromoted) {
+    ledger.push({game:games.length,kind:'Praise',message:'The board welcomes the promotion of an academy player to the senior squad.'});
+  }
+  const finished = seasonEnded && games.length === board.totalGames;
+  if (finished && !board.protectedFirstSeason && warning !== undefined && warning <= board.totalGames - 3 && wins / board.totalGames <= .36
+    && board.targetWins - wins >= Math.max(4, Math.ceil(board.totalGames * .20))) {
+    review = 'Dismissed';
+    confidence = Math.min(confidence, 28);
+    ledger.push({game:games.length,kind:'Dismissal',message:`Contract ended: ${wins} wins from ${board.totalGames}, against a ${board.targetWins}-win brief and a prior formal warning.`});
+  } else if (finished) {
+    if (wins >= board.targetWins) review = 'Praised';
+    const metWages = payroll <= board.wageBudget;
+    const summary = `Season review: ${wins} of ${board.targetWins} target wins; ${metWages ? 'player wages stayed within the current ceiling at the review' : 'player wages are over the ceiling'}.`;
+    if (!ledger.some(row => row.message === summary)) ledger.push({game:games.length,kind:wins >= board.targetWins ? 'Praise' : 'Review',message:summary});
+  }
+  return { ...board, confidence, review, wins, played:games.length, payroll, academyPromoted, ledger,
+    ...(review === 'Dismissed' ? {outOfWork:true as const} : {}) };
+}
+
+export function boardJobCandidates(board: BoardEmployment, clubs: readonly Team[]): BoardVacancy[] {
+  if (!board.outOfWork) return [];
+  const available = [...clubs].filter((club) => club.id !== board.clubId)
+    .sort((a,b) => a.reputation - b.reputation || a.id.localeCompare(b.id));
+  const shortlist = [...available.slice(0,3), ...available.slice(-2)].filter((club,i,rows) => rows.findIndex((x) => x.id === club.id) === i);
+  const evidence = board.wins / Math.max(1,board.totalGames);
+  return shortlist.map((club) => {
+    const rescue = available[0]?.id === club.id;
+    const realistic = rescue || targetRate(club.reputation) <= evidence + .18;
+    return {clubId:club.id,teamName:club.name,rescue,fit:realistic?'Realistic':'Stretch',
+      description:rescue?'Rebuild brief. This board is prepared to offer a route back into management.'
+        : realistic?'This board will consider your results against a lower-pressure brief.'
+        :'This role requires stronger recent results than your current record.'};
+  });
+}
+
+export function applyBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string): BoardEmployment {
+  if (board.applications.some((row) => row.clubId === clubId && row.status !== 'Accepted')) return board;
+  const vacancy = boardJobCandidates(board, clubs).find((row) => row.clubId === clubId);
+  if (!vacancy) return board;
+  const status = vacancy.fit === 'Realistic' ? 'Offered' : 'Declined';
+  return {...board,applications:[...board.applications,{clubId,status,reason:vacancy.description}]};
+}
+
+export function acceptBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string, season: number, totalGames: number): BoardEmployment {
+  const team = clubs.find((c) => c.id === clubId);
+  if (!team || !board.outOfWork || season !== board.season + 1 || !board.applications.some((row) => row.clubId === clubId && row.status === 'Offered')) return board;
+  const brief = startBoardEmployment(team,season,totalGames);
+  return {...brief,appointments:[...board.appointments,{clubId,season,formerClubId:board.clubId}],
+    applications:[...board.applications.filter((row) => row.status === 'Accepted'),{clubId,status:'Accepted',reason:'Appointment confirmed.'}]};
+}
+
+export function normaliseBoardEmployment(raw: unknown): BoardEmployment | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const b = raw as BoardEmployment;
+  const n = (x: unknown, lo: number, hi: number) => typeof x === 'number' && Number.isSafeInteger(x) && x >= lo && x <= hi;
+  const s = (x: unknown) => typeof x === 'string' && x.length > 0 && x.length <= 512;
+  if (!s(b.clubId) || !n(b.season,1,7000) || !n(b.totalGames,6,120) || !n(b.targetWins,1,b.totalGames)
+      || !n(b.played,0,b.totalGames) || !n(b.wins,0,b.played) || !n(b.confidence,0,100)
+      || !n(b.wageBudget,0,1000000000) || !n(b.payroll,0,1000000000) || !reviews.includes(b.review)
+      || typeof b.academyPromoted !== 'boolean' || typeof b.academyGoal !== 'boolean'
+      || (b.protectedFirstSeason !== undefined && b.protectedFirstSeason !== true)
+      || (b.outOfWork !== undefined && b.outOfWork !== true) || (b.outOfWork === true) !== (b.review === 'Dismissed')
+      || !Array.isArray(b.ledger) || !b.ledger.length || b.ledger.length > 12 || !b.ledger.every((row) => row && kinds.includes(row.kind) && n(row.game,0,b.played) && s(row.message))
+      || !Array.isArray(b.applications) || !b.applications.every((row) => row && s(row.clubId) && decisions.includes(row.status) && s(row.reason))
+      || !Array.isArray(b.appointments) || !b.appointments.length || !b.appointments.every((row) => row && s(row.clubId) && n(row.season,1,b.season) && (row.formerClubId === undefined || s(row.formerClubId)))) return undefined;
+  return b;
+}

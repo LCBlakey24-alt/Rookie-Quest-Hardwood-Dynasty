@@ -378,3 +378,5 @@
 .gm-menu-button:disabled { opacity: .65; cursor: default; }
 
 .gm-menu-pane textarea { box-sizing: border-box; width: 100%; resize: vertical; }
+
+body:has(.gm-employment-page) { overflow-y: auto; }

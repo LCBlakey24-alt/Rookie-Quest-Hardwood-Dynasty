@@ -5,13 +5,16 @@ import { competitions } from '../data/competitions';
 import { draftComplete } from './nablDraft';
 import { availableRookieRights, finishDraftYear, placeRivalRookies, rosterWithRookies } from './nablDraftRoster';
 import { MIN_ROSTER_SIZE } from './contracts';
+import { careerRng, generatedPersonName } from './careerPipeline';
+import { makeAppearance } from './clubVisuals';
+import { seedShootingRatings } from './playerSkills';
 import { recapCollegeSeason } from './collegeCompetition';
 import { nationalKeyForRules } from '../data/nationalFormats';
 import { nationalPostseason } from './nationalPostseason';
 import { europePostseason } from './europePostseason';
 import { nablPostseason, nablTables } from './nablPostseason';
 import { BSBL_RULES, IBL_RULES, isIB2Rules, isEuropeRules, isNABLRules, usesCompetitionClock } from './competitionRules';
-import type { Standing, Team } from '../types/basketball';
+import type { Player, Position, Standing, Team } from '../types/basketball';
 import { rollRivalClubsForward } from './rivalRollover';
 import { completeDevelopmentCamp, budgetForCamp } from './developmentCamps';
 import { projectOffseasonRoster } from './contractOffseason';
@@ -36,6 +39,7 @@ type SeasonFinish = {
   matchInProgress: boolean;
   talentSeed?: number;
   clubs?: Team[];
+  dismissed?: boolean;
 };
 
 export function startNextSeason(input: SeasonFinish) {
@@ -55,7 +59,9 @@ export function startNextSeason(input: SeasonFinish) {
   if (isNabl && history.nablDraft?.season === season && !draftComplete(history.nablDraft)) return null;
   const projection = projectOffseasonRoster(team);
   const rights = isNabl ? availableRookieRights(history,season) : [];
-  if (rosterWithRookies(projection.team,rights).roster.length < MIN_ROSTER_SIZE) return null;
+  // A departing GM is not forced to renew their former employer's contracts.
+  const leavingBritishClub = input.dismissed === true && (rules === undefined || rules === BSBL_RULES.id);
+  if (!leavingBritishClub && rosterWithRookies(projection.team,rights).roster.length < MIN_ROSTER_SIZE) return null;
   const { offseasonCamp, collegeBasketball, ...retained } = history;
   const settledHistory:CareerHistory = retained;
   const collegeRecap = recapCollegeSeason(collegeBasketball);
@@ -67,7 +73,8 @@ export function startNextSeason(input: SeasonFinish) {
     plan: plan.provider ? plan : { ...plan, provider: 'club', focus: ['weakHand'] },
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
     : { team: projection.team, history: consolidated };
-  const returning = rosterWithRookies(camp.team,rights);
+  const projected = rosterWithRookies(camp.team,rights);
+  const returning = leavingBritishClub ? fillCaretakerRoster(projected, season + 1, history.talentSeed ?? input.talentSeed ?? 0) : projected;
   const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
   const iberianClubs = iberianTier ? (input.clubs ?? [...competitions.IBL.teams, ...competitions.IB2.teams]) : undefined;
   const moved = iberianTier && iberianClubs ? settleIberianPyramid({
@@ -114,4 +121,22 @@ export function startNextSeason(input: SeasonFinish) {
     retiredStaffNames: staff.retiredStaff,
     routine: beginNextWeek(normaliseRoutine({ ...routine, department: staff.department })),
   };
+}
+
+
+function fillCaretakerRoster(team: Team, season: number, seed: number): Team {
+  if (team.roster.length >= MIN_ROSTER_SIZE) return team;
+  const positions: Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
+  const roster = [...team.roster];
+  const rng = careerRng(`board-caretaker:${seed}:${team.id}:${season}`);
+  while (roster.length < MIN_ROSTER_SIZE) {
+    const position = [...positions].sort((a, b) => roster.filter(p => p.position === a).length - roster.filter(p => p.position === b).length)[0];
+    const id = `caretaker-${team.id}-${season}-${roster.length}`;
+    const overall = 56 + Math.floor(rng() * 8);
+    const player: Player = { id, name: generatedPersonName(rng), appearance: makeAppearance(id), age: 21 + Math.floor(rng() * 9),
+      position, overall, potential: overall + 4, role: 'Rotation', archetype: 'Two-Way Wing', form: 65, morale: 65, fatigue: 0,
+      contract: { annualWage: 27000, yearsRemaining: 1, status: 'Expiring' } };
+    roster.push(seedShootingRatings(player));
+  }
+  return { ...team, roster };
 }

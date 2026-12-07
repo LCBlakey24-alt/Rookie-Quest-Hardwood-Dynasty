@@ -123,7 +123,7 @@ export function PlayoffsScreen({
           </div>
 
           <div className="assistant-notes">
-            <PlayoffNote title="Bracket status" body={getBracketStatusText(quarterFinalsComplete, semiFinalsComplete, finalComplete, Boolean(champion))} />
+            <PlayoffNote title="Bracket status" body={getBracketStatusText(quarterFinalsComplete, semiFinalsComplete, finalComplete, Boolean(champion), countCompleted(quarterFinals, playoffResults), quarterFinals.length)} />
             <PlayoffNote title="User club" body={userQualified ? `Your club qualified as seed ${userSeed?.seed}.` : 'Your club missed the postseason and can only watch the bracket unfold.'} />
           </div>
         </article>
@@ -319,9 +319,10 @@ function getNextActionLabel(quarterFinalsComplete: boolean, semiFinalsComplete: 
   return 'Sim quarters';
 }
 
-function getBracketStatusText(quarterFinalsComplete: boolean, semiFinalsComplete: boolean, finalComplete: boolean, hasChampion: boolean) {
+function getBracketStatusText(quarterFinalsComplete: boolean, semiFinalsComplete: boolean, finalComplete: boolean, hasChampion: boolean, playedQuarters: number, quarterCount: number) {
   if (hasChampion || finalComplete) return 'The postseason is complete and the champion has been crowned.';
   if (semiFinalsComplete) return 'The finalists are set. One game remains to decide the title.';
   if (quarterFinalsComplete) return 'Quarter-finals are complete. Semi-finals are ready to simulate.';
-  return 'Quarter-finals are ready. Simulate the opening stage to begin the postseason.';
+  return playedQuarters > 0 ? `${playedQuarters} of ${quarterCount} quarter-finals complete. Simulate the remaining games to set the semi-finals.`
+    : 'Quarter-finals are ready. Simulate the opening stage to begin the postseason.';
 }

@@ -1,3 +1,4 @@
+import type { BoardEmployment } from '../game/boardEmployment';
 import { ClubKits } from './ClubKits';
 import { clubThemeProperties } from '../game/clubTheme';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -9,8 +10,9 @@ import { TeamLogo } from './TeamLogo';
 
 const money = (amount: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(amount);
 
-export function ClubOfferScreen({ team, saving, accept, back }: {
+export function ClubOfferScreen({ team, saving, accept, back, boardBrief }: {
   team: Team;
+  boardBrief?: BoardEmployment;
   saving: boolean;
   accept: (routine: ManagerRoutine, name: string) => void;
   back: () => void;
@@ -43,8 +45,11 @@ export function ClubOfferScreen({ team, saving, accept, back }: {
       <div className="gm-job-grid">
         <article className="panel gm-job-card">
           <h2>Board and budget</h2>
-          <p><strong>{offer.ownerObjective.title}</strong> · Target: top {offer.ownerObjective.targetRank} in the regular season.</p>
-          <p className="muted">{offer.ownerObjective.summary}</p>
+          {boardBrief
+            ? <p><strong>Board brief:</strong> {boardBrief.targetWins} wins from {boardBrief.totalGames} regular-season games.
+              Player wage ceiling {money(boardBrief.wageBudget)}.{boardBrief.academyGoal && ' Promote one academy player.'}</p>
+            : <><p><strong>{offer.ownerObjective.title}</strong> · Target: top {offer.ownerObjective.targetRank} in the regular season.</p>
+              <p className="muted">{offer.ownerObjective.summary}</p></>}
           <dl className="gm-job-list">
             <div><dt>Player wages</dt><dd>{money(offer.playerWages)} / yr</dd></div>
             <div><dt>Staff wages / allowance</dt><dd>{money(offer.staffWages)} / {money(offer.staffBudget.annualBudget)}</dd></div>

@@ -1,10 +1,13 @@
 import { formatMoney, getTeamAnnualWages } from '../game/contracts';
 import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
+import type { BoardEmployment } from '../game/boardEmployment';
+import { BoardEmploymentPanel } from './BoardEmploymentPanel';
 import { CareerStatusPanel } from './CareerStatusPanel';
 
 type BoardFinanceScreenProps = {
   boardConfidence: number;
+  employment?: BoardEmployment;
   careerState?: CareerState;
   selectedTeam: Team;
   standings: Standing[];
@@ -21,9 +24,10 @@ type FinanceSnapshot = {
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
-  const finance = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
+  const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
+  const finance = employment ? { ...model, wageBudget: employment.wageBudget } : model;
   const expectations = createBoardExpectations(selectedTeam, standings.length);
   const wageUsage = Math.round((finance.currentWages / finance.wageBudget) * 100);
   const wageStatus = finance.currentWages > finance.wageBudget ? 'Over budget'
@@ -47,6 +51,13 @@ export function BoardFinanceScreen({ boardConfidence, careerState, selectedTeam,
       </div>
 
       <CareerStatusPanel careerState={careerState} />
+      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
+      {Boolean(careerState?.careerHistory.boardReviews?.length) && <details className="panel">
+        <summary>Past board reviews</summary>
+        <ul>{careerState?.careerHistory.boardReviews?.slice(-6).reverse().map(record => (
+          <li key={record.season}>Season {record.season} · {record.clubName} · {record.review} · {record.wins}/{record.targetWins} target wins</li>
+        ))}</ul>
+      </details>}
 
       <section className="roster-summary-grid">
         <SummaryCard label="Estimated Balance" value={displayMoney(finance.balance)} helper="Starting model estimate" />
@@ -56,7 +67,7 @@ export function BoardFinanceScreen({ boardConfidence, careerState, selectedTeam,
       </section>
 
       <section className="result-grid">
-        <article className="panel result-detail-panel">
+        {!employment && <article className="panel result-detail-panel">
           <div className="panel-header">
             <div>
               <p className="eyebrow">Board Expectations</p>
@@ -73,7 +84,7 @@ export function BoardFinanceScreen({ boardConfidence, careerState, selectedTeam,
               </div>
             ))}
           </div>
-        </article>
+        </article>}
 
         <article className="panel result-detail-panel">
           <div className="panel-header">
@@ -109,7 +120,7 @@ export function BoardFinanceScreen({ boardConfidence, careerState, selectedTeam,
           <div className="box-score-list full-box-score-list">
             <FinanceRow label="Projected Revenue" value={displayMoney(finance.projectedRevenue)} helper="Estimated from reputation, table position and past titles" />
             <FinanceRow label="Projected Costs" value={displayMoney(finance.projectedCosts)} helper="Contract wages plus modelled costs based on squad size" />
-            <FinanceRow label="Wage Budget" value={displayMoney(finance.wageBudget)} helper="Modelled budget based on club reputation" />
+            <FinanceRow label="Wage Budget" value={displayMoney(finance.wageBudget)} helper={employment ? 'Fixed by the board at the start of the season' : 'Modelled budget based on club reputation'} />
             <FinanceRow label="Current Contract Wages" value={displayMoney(finance.currentWages)} helper="Calculated from player contracts" />
           </div>
         </article>

@@ -84,6 +84,9 @@ import { NablLeague, NablPlayoffs } from './components/NablCompetition';
 import { calculateStandings } from './game/calculateStandings';
 import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
+import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
+import { transferClubOffice } from './game/clubAppointment';
+import { BoardEmploymentPanel, EmploymentJobCentre } from './components/BoardEmploymentPanel';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
 import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
@@ -107,7 +110,7 @@ import { defaultTactics, tacticOptions, type Pace, type TacticalSettings } from 
 import { calculateWinProbability } from './game/winProbability';
 import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from './types/basketball';
 
-import { createEmptyCareerHistory } from './types/careerSave';
+import { createEmptyCareerHistory, type CareerHistory } from './types/careerSave';
 
 type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
@@ -151,6 +154,18 @@ function validCareerClub(save: LocalSeasonSave) {
   return competitions[league].teams.some((team) => team.id === save.selectedTeamId);
 }
 
+function openingBoardHistory(history: CareerHistory, team: Team, season: number, games: readonly SimulatedGameResult[]): CareerHistory {
+  if (leagueForRules(history.competitionRulesId) !== 'BSBL') return history;
+  const restored = normaliseBoardEmployment(history.boardEmployment);
+  if (restored?.clubId === team.id && (restored.outOfWork ? restored.season + 1 === season && !games.length : restored.season === season)) {
+    return { ...history, boardEmployment: restored };
+  }
+  const count = fixturesForLeague('BSBL', season).filter(f => f.homeTeamId === team.id || f.awayTeamId === team.id).length;
+  const hadMatches = games.some(f => f.homeTeamId === team.id || f.awayTeamId === team.id);
+  return { ...history, boardEmployment: { ...startBoardEmployment(team, season, count),
+    ...(hadMatches ? { protectedFirstSeason: true as const } : {}) } };
+}
+
 export function App({ initialNamed, storageNotice }: {
   initialNamed: Awaited<ReturnType<typeof readSelectedCareer>>; storageNotice?: string;
 }) {
@@ -186,7 +201,8 @@ export function App({ initialNamed, storageNotice }: {
   const skipCareerWrite = useRef(false);
   const [results, setResults] = useState<SimulatedGameResult[]>(initialSave?.results ?? []);
   const [currentSeason, setCurrentSeason] = useState(initialSave?.currentSeason ?? 1);
-  const [careerHistory, setCareerHistory] = useState(() => establishMarketBaseline(initialSave?.careerHistory ?? createEmptyCareerHistory(), initialSelectedTeam));
+  const [careerHistory, setCareerHistory] = useState(() => openingBoardHistory(establishMarketBaseline(initialSave?.careerHistory ?? createEmptyCareerHistory(), initialSelectedTeam),
+    initialSelectedTeam, initialSave?.currentSeason ?? 1, initialSave?.results ?? []));
   const [playoffResults, setPlayoffResults] = useState<SimulatedGameResult[]>(initialSave?.playoffResults ?? []);
   const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
   const [selectedTeamState, setSelectedTeamState] = useState<Team>(initialSelectedTeam);
@@ -269,7 +285,11 @@ export function App({ initialNamed, storageNotice }: {
   const collegeState = collegeSeasonFor(careerHistory.collegeBasketball, collegeYear);
   const [collegeNotice, setCollegeNotice] = useState<string | null>(null);
   const [draftNotice,setDraftNotice] = useState<string | null>(null);
-  const effectiveTeams = applyRivalRosters(mergeTeamState(teams, selectedTeam), careerHistory, currentSeason, selectedTeam.id);
+  const competitionClubs = teams.map(club => {
+    const former = careerHistory.formerManagedClubs?.[club.id];
+    return former?.id === club.id && typeof former.name === 'string' ? { ...former, roster: club.roster } : club;
+  });
+  const effectiveTeams = applyRivalRosters(mergeTeamState(competitionClubs, selectedTeam), careerHistory, currentSeason, selectedTeam.id);
   const topPlayers = [...selectedTeam.roster]
     .sort((a, b) => b.overall - a.overall)
     .slice(0, 3);
@@ -318,6 +338,22 @@ export function App({ initialNamed, storageNotice }: {
   const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
     getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0))]));
   const hasRivalBids = Object.values(activeBids).some(Boolean);
+  const clubGameCount = seasonFixtures.filter(game => game.homeTeamId === selectedTeam.id || game.awayTeamId === selectedTeam.id).length;
+  const openingCampResult = careerHistory.campResults?.find(camp =>
+    camp.season === currentSeason - 1 && selectedTeam.roster.some(player => player.id === camp.playerId));
+  const academyPromoted = careerHistory.britishAcademy?.clubId === selectedTeam.id
+    && careerHistory.britishAcademy.promotions?.some(row => row.season === currentSeason);
+  const boardStored = careerHistory.boardEmployment;
+  const employment = useMemo(() => {
+    if (leagueName !== 'BSBL') return undefined;
+    const restored = normaliseBoardEmployment(boardStored);
+    const previous = restored?.clubId === selectedTeam.id &&
+      (restored.outOfWork ? restored.season + 1 === currentSeason && !results.length : restored.season === currentSeason) ? restored : undefined;
+    const board = startBoardEmployment(selectedTeam, currentSeason, clubGameCount, previous);
+    return reviewBoardEmployment(board, selectedTeam, results, false, { academyPromoted });
+  }, [leagueName, boardStored, selectedTeam, currentSeason, clubGameCount, results, academyPromoted]);
+  const boardFinal = employment && champion && !employment.outOfWork
+    ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted }) : undefined;
   const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select';
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   useEffect(() => {
@@ -326,7 +362,7 @@ export function App({ initialNamed, storageNotice }: {
       skipCareerWrite.current = false;
       return;
     }
-    const snapshot = makeLocalSeasonSave(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory }, routine, pendingMatch);
+    const snapshot = makeLocalSeasonSave(results, tactics, playoffResults, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, rngCallsRef.current, { careerPhase, currentSeason, careerHistory: employment ? { ...careerHistory, boardEmployment: employment } : careerHistory }, routine, pendingMatch);
     const id = activeSlot.current?.id;
     if (!id) {
       const write = writeLocalSeason(snapshot);
@@ -355,7 +391,7 @@ export function App({ initialNamed, storageNotice }: {
       pendingSaveCount.current -= 1;
       if (pendingSaveCount.current === 0) setSavingCareer(false);
     });
-  }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch]);
+  }, [careerOpen, results, tactics, playoffResults, currentSeason, careerHistory, selectedTeamId, trainingFocus, rotation, selectedTeam, latestConditionReport, latestDevelopmentReport, rngSeed, routine, careerPhase, pendingMatch, employment]);
 
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
   const phoneClock = { season: currentSeason, day: routine.day,
@@ -467,7 +503,7 @@ export function App({ initialNamed, storageNotice }: {
   });
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
-  const boardConfidence = calculateBoardConfidence({
+  const boardConfidence = employment?.confidence ?? calculateBoardConfidence({
     standings,
     selectedTeamId: selectedTeam.id,
     latestUserGame: userGameResult,
@@ -482,11 +518,15 @@ export function App({ initialNamed, storageNotice }: {
     tiredCount > 0 ? `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` : null,
     injuredCount > 0 ? `${injuredCount} injury case${injuredCount === 1 ? '' : 's'} need minute protection` : null,
     developmentReady > 0 ? `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` : null,
-    boardConfidence < 55 ? 'Board pressure increasing — prioritise results' : null,
+    employment?.review === 'Warning' || employment?.review === 'Review' ? 'The board has formally raised concerns. Read its review in Board & Finance.'
+      : !employment && boardConfidence < 55 ? 'Board confidence is below 55%' : null,
   ].filter(Boolean) as string[];
-  const seasonObjective = getSeasonObjective(selectedTeam.reputation);
+  const seasonObjective = employment ? { title: 'Board win target', targetRank: 0,
+    summary: `${employment.wins} of ${employment.targetWins} target regular-season wins · ${employment.review}` }
+    : getSeasonObjective(selectedTeam.reputation);
   const goalStandings = conferenceTables?.[getNablClub(selectedTeam.id)?.conference ?? 'East'] ?? standings;
-  const objectiveProgress = getObjectiveProgress(goalStandings, selectedTeam.id, seasonObjective.targetRank);
+  const objectiveProgress = employment ? Math.min(100, employment.wins / employment.targetWins * 100)
+    : getObjectiveProgress(goalStandings, selectedTeam.id, seasonObjective.targetRank);
   const scheduleFixtures = focusMode === 'My Team' ? clubFixtures : seasonFixtures;
   const nextHomeTeam = nextFixture ? getTeam(nextFixture.homeTeamId, effectiveTeams) : null;
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
@@ -603,7 +643,7 @@ export function App({ initialNamed, storageNotice }: {
     setSelectedTeamId(save.selectedTeamId);
     setSelectedTeamState(team);
     setRotationPlan(normaliseRotation(team, save.rotationPlan ?? createDefaultRotation(team)));
-    setCareerHistory(establishMarketBaseline(save.careerHistory, team));
+    setCareerHistory(openingBoardHistory(establishMarketBaseline(save.careerHistory, team), team, save.currentSeason, save.results));
     setCurrentSeason(save.currentSeason);
     setPendingMatch(save.pendingMatch);
     setResults(save.results);
@@ -655,7 +695,8 @@ export function App({ initialNamed, storageNotice }: {
     setSetupError(null);
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
-      careerHistory: establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: competitions[leagueForClub(team.id)].id }, team),
+      careerHistory: openingBoardHistory(establishMarketBaseline({
+        ...createEmptyCareerHistory(), competitionRulesId: competitions[leagueForClub(team.id)].id }, team), team, 1, []),
       rngSeed: generateSeed() || 1, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
@@ -1149,13 +1190,48 @@ export function App({ initialNamed, storageNotice }: {
     });
   }
 
+  function handleApplyBoardJob(id: string) {
+    if (!employment?.outOfWork) return;
+    setCareerHistory(history => {
+      const board = normaliseBoardEmployment(history.boardEmployment);
+      if (!board?.outOfWork || board.season !== employment.season || board.clubId !== employment.clubId) return history;
+      const change = applyBoardJob(board, effectiveTeams, id);
+      return change === board ? history : { ...history, boardEmployment: change };
+    });
+  }
+
+  function handleAcceptBoardJob(id: string) {
+    if (!employment?.outOfWork || setupLock.current || simulationLock.current) return;
+    const club = effectiveTeams.find(team => team.id === id);
+    if (!club || club.roster.length < MIN_ROSTER_SIZE) return;
+    const games = seasonFixtures.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).length;
+    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games);
+    if (appointment === employment) return;
+    const team = lockRosterContracts(club);
+    setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment));
+    setSelectedTeamId(team.id);
+    setSelectedTeamState(team);
+    setRotationPlan(createDefaultRotation(team));
+    setRoutine(defaultRoutine);
+    setTactics(defaultTactics);
+    setTrainingFocus('Balanced');
+    setTrainingMonth(undefined);
+    setTrainingSelectedDate(undefined);
+    setWorkloadFixtureFocus(undefined);
+    setContractTargetId(undefined);
+    setSimNotice(null);
+    setActiveView('Dashboard');
+    window.scrollTo(0,0);
+  }
+
   function handleStartNextSeason() {
     if (!champion || pendingMatch) return;
     const finalTraining = offseasonBlock && offseasonWork(offseasonBlock.end);
     const next = startNextSeason({
       season: currentSeason, history: finalTraining?.history ?? careerHistory, team: finalTraining?.team ?? selectedTeam, routine, standings,
       regularResults: results, playoffResults, remainingRegularGames: outstanding.length,
-      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed, clubs: iberianTier ? iberianClubs : teams,
+      matchInProgress: Boolean(pendingMatch), talentSeed: rngSeed, clubs: iberianTier ? iberianClubs : competitionClubs,
+      dismissed: Boolean(boardFinal?.outOfWork),
     });
     if (!next) return;
     const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
@@ -1167,7 +1243,8 @@ export function App({ initialNamed, storageNotice }: {
     const moving = next.leagueMovement ? ' Your club will ' + (next.leagueMovement.to === 'IBL' ? 'be promoted' : 'be relegated')
       + ' to ' + competitions[next.leagueMovement.to].title + '.' : '';
     const trainingCarry = finalTraining ? ' Remaining planned offseason sessions will run before rollover.' : '';
-    if (!window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}${collegeCarry}${skippedDraft}${trainingCarry}${moving}`)) return;
+    if (boardFinal?.outOfWork ? !window.confirm(`Archive Season ${currentSeason} and open the GM job centre? ${selectedTeam.name} have ended your contract.`)
+      : !window.confirm(`Archive Season ${currentSeason} and start Season ${next.season} with ${selectedTeam.name}?${exits}${goodbye}${collegeCarry}${skippedDraft}${trainingCarry}${moving}`)) return;
     runSimAction(() => {
       setCurrentSeason(next.season);
       const openingDay = scheduledRoundDay(leagueForRules(next.history.competitionRulesId), next.season, 1) ?? trainingMax + MATCH_DAY;
@@ -1175,7 +1252,12 @@ export function App({ initialNamed, storageNotice }: {
       const retainedTraining = train && { ...train, offseason: undefined,
         days: Object.fromEntries(Object.entries(train.days ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)),
         individual: Object.fromEntries(Object.entries(train.individual ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)) };
-      setCareerHistory(openCampMediaCase({ ...next.history, teamTraining: retainedTraining }, next.team, next.season,
+      const nextBoard = boardFinal
+        ? startBoardEmployment(next.team, next.season, clubGameCount, boardFinal) : undefined;
+      const nextHistory = { ...next.history, teamTraining: retainedTraining, boardEmployment: nextBoard,
+        ...(boardFinal ? { boardReviews: [...(next.history.boardReviews ?? []), { clubId: selectedTeam.id, clubName: selectedTeam.name,
+          season: currentSeason, review: boardFinal.review, wins: boardFinal.wins, targetWins: boardFinal.targetWins, ledger: boardFinal.ledger }] } : {}) };
+      setCareerHistory(boardFinal?.outOfWork ? nextHistory : openCampMediaCase(nextHistory, next.team, next.season,
         dutyLead(next.routine.department, 'training').member.name));
       setTrainingMonth(undefined);
       setTrainingSelectedDate(undefined);
@@ -1242,6 +1324,8 @@ export function App({ initialNamed, storageNotice }: {
         {setupError && <p role="alert">{setupError}</p>}
       </div>
       {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} saving={setupSaving}
+        boardBrief={setupLeague === 'BSBL' ? startBoardEmployment(offerTeam, 1,
+          fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length) : undefined}
         accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
         back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
       <div hidden={Boolean(offerTeam)}>
@@ -1257,6 +1341,12 @@ export function App({ initialNamed, storageNotice }: {
       </div>
     </main>
   );
+
+  if (employment?.outOfWork) {
+    return <EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}
+      vacancies={boardJobCandidates(employment, effectiveTeams)} onApply={handleApplyBoardJob}
+      onAccept={handleAcceptBoardJob} onMenu={() => openMainMenu()} onExport={() => handleExportSave()} />;
+  }
 
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
@@ -1433,6 +1523,12 @@ export function App({ initialNamed, storageNotice }: {
           />
         )}
 
+        {activeView === 'Dashboard' && openingCampResult && results.length === 0 && <article className="panel" aria-label="Offseason camp result">
+          <h3>Offseason camp result</h3>
+          <p>{openingCampResult.playerName}: {openingCampResult.status === 'no-show' ? 'did not attend.'
+            : openingCampResult.changes.some(change => change.after !== change.before) ? 'skill improvements recorded.' : 'attended; no rating gain.'}</p>
+          <button className="secondary-action" onClick={() => setActiveView('Development')}>Review camp results</button>
+        </article>}
         {activeView === 'Dashboard' && <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={selectedTeam} /></details>}
 
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
@@ -1674,7 +1770,8 @@ export function App({ initialNamed, storageNotice }: {
             }
           }} />}
         {activeView === 'Board & Finance' && <>
-          <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
+          <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
+            careerState={{ currentSeason, careerPhase, careerHistory }} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
@@ -1819,7 +1916,8 @@ export function App({ initialNamed, storageNotice }: {
         </>}
         {activeView === 'Summary' && (
           <>
-            {offseasonRoster && <OffseasonDevelopment team={selectedTeam} season={currentSeason}
+            {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} />}
+            {offseasonRoster && !boardFinal?.outOfWork && <OffseasonDevelopment team={selectedTeam} season={currentSeason}
               history={careerHistory} department={routine.department}
               choose={(plan) => setCareerHistory((history) => ({ ...history, offseasonCamp: plan }))} />}
             {offseasonRoster && <article className="panel" aria-label="Offseason">
@@ -1831,15 +1929,15 @@ export function App({ initialNamed, storageNotice }: {
                   : leagueName === 'IB2' && iberianPromotion(standings, playoffResults).promoted.includes(selectedTeam.id) ? 'Your club has earned promotion to IBL.' : ''}</p>}
               <p><strong>New intake:</strong> Prospects are available in Free Agents. New staff and eligible former players appear after rollover.</p>
               {offseasonRoster.retiring.length > 0 && <p><strong>Retiring:</strong> {offseasonRoster.retiring.map(({ name }) => name).join(', ')}.</p>}
-              <p><strong>Next season:</strong> {rookieForecast?.roster.length ?? offseasonRoster.team.roster.length} players, including signed draft selections where there is roster space.</p>
+              <p><strong>Next season:</strong> {rookieForecast?.roster.length ?? offseasonRoster.team.roster.length} players{isNabl ? ' including signed draft selections where there is roster space' : ' in the projected opening squad'}.</p>
               {offseasonRoster.departing.length > 0 && <p><strong>Leaving without a renewal:</strong> {offseasonRoster.departing.map((player) => player.name).join(', ')}.</p>}
-              {nextRosterShortage > 0 && <p role="status">Renew or sign {nextRosterShortage} more {nextRosterShortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
+              {!boardFinal?.outOfWork && nextRosterShortage > 0 && <p role="status">Renew or sign {nextRosterShortage} more {nextRosterShortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
               <button className="secondary-action" onClick={() => setActiveView('Training')}>Plan offseason training</button>
               <button className="secondary-action" onClick={() => setActiveView('Contracts')}>Review Contracts</button>
               <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Find Free Agents</button>
               {isNabl&&<button className="secondary-action" onClick={()=>setActiveView('Draft Room')}>Open Draft Room</button>}
               {draftPending&&<p role="status">Finish the draft you started before opening the next season.</p>}
-              <button className="primary-action" disabled={isSimulating || nextRosterShortage > 0 || draftPending} onClick={handleStartNextSeason}>Start Season {currentSeason + 1}</button>
+              <button className="primary-action" disabled={isSimulating || (!boardFinal?.outOfWork && nextRosterShortage > 0) || draftPending} onClick={handleStartNextSeason}>{boardFinal?.outOfWork ? 'Archive season & open job centre' : `Start Season ${currentSeason + 1}`}</button>
             </article>}
             <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />
             <SeasonSummaryScreen
