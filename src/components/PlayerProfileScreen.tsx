@@ -65,7 +65,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
 
   return (
     <section className="gm-profile" aria-label="GM player profile">
-      <button type="button" className="gm-profile-button gm-profile-back" onClick={back}><ArrowLeft size={18} aria-hidden="true" /> Back to roster</button>
+      <button type="button" className="gm-profile-button gm-profile-back" data-controller-back onClick={back}><ArrowLeft size={18} aria-hidden="true" /> Back to roster</button>
       <header className="gm-profile-hero">
         <div className="gm-profile-identity">
           <PlayerPortrait player={player} team={team} />

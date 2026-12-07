@@ -20,10 +20,24 @@
       opacity 160ms ease;
   }
 
-  .app-shell > .content-area > :not(.gm-club-header, .gm-calendar),
   .gm-title-menu, .gm-menu-pane, .gm-setup-page > section,
   .live-coaching-page > .live-coaching {
-    animation: hdm-view-fade 150ms ease-out;
+    animation: hdm-view-fade var(--hd-view-duration) var(--hd-ease-out);
+  }
+  body:not(.reduced-motion) .gm-career-view {
+    transition: opacity var(--hd-view-duration) var(--hd-ease-out);
+  }
+  body:not(.reduced-motion) .gm-career-view.gm-view-arriving {
+    opacity: .72;
+    transition: none;
+  }
+  body:not(.reduced-motion) :is(.primary-action, .secondary-action, .option-button, .nav-item):active:not(:disabled) {
+    transform: translateY(1px) scale(.99);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) :is(.primary-action, .secondary-action, .team-select-card):hover:not(:active, :disabled) {
+    transform: translateY(-1px);
   }
 }
 
@@ -74,27 +88,10 @@ body {
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22), 0 0 22px rgba(249, 115, 22, 0.08);
 }
 
-.team-select-card:hover,
-.box-score-row:hover,
-.league-row:hover,
-.roster-row:hover,
-.fixture-row:hover,
-.seed-team:hover,
-.playoff-matchup-card:hover {
-  transform: translateY(-1px);
-}
-
 .primary-action,
 .secondary-action,
 .option-button {
   user-select: none;
-}
-
-.primary-action:active,
-.secondary-action:active,
-.option-button:active,
-.nav-item:active {
-  transform: translateY(1px) scale(0.99);
 }
 
 .primary-action:focus-visible,
@@ -159,17 +156,6 @@ body {
 }
 
 @media (max-width: 760px) {
-  .panel:hover,
-  .team-select-card:hover,
-  .box-score-row:hover,
-  .league-row:hover,
-  .roster-row:hover,
-  .fixture-row:hover,
-  .seed-team:hover,
-  .playoff-matchup-card:hover {
-    transform: none;
-  }
-
   .panel::before,
   .hero-card::before {
     opacity: 0.35;

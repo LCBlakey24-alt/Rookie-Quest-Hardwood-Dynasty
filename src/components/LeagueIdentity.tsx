@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { competitions, leagueGroups, type LeagueKey } from '../data/competitions';
 import { clubHeadlines, type ClubFont } from '../game/clubTheme';
@@ -26,12 +26,29 @@ export function LeagueMark({ league, size = 40 }: { league: Competition; size?: 
 }
 
 export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choose: (key: LeagueKey) => void }) {
-  return <div className="league-chooser competition-directory" role="group" aria-label="Choose a league">
+  const directory = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (document.body.classList.contains('controller-input')) {
+      directory.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  return <div ref={directory} className="league-chooser competition-directory" role="group" aria-label="Choose a league">
     {leagueGroups.map(({ zone, keys }) => <fieldset key={zone} className="competition-region">
       <legend>{zone}</legend>
       <div className="competition-region-list">{keys.map(key => <button key={key} type="button"
         className="competition-choice" aria-pressed={selected === key} aria-label={`${key} · ${competitions[key].region}`}
-        title={competitions[key].title} onClick={() => choose(key)}>
+        title={competitions[key].title} onClick={event => {
+          choose(key);
+          if (document.body.classList.contains('controller-input')) {
+            const button = event.currentTarget;
+            requestAnimationFrame(() => {
+              if (document.activeElement === button) {
+                directory.current?.parentElement?.querySelector<HTMLButtonElement>('[data-club-offer]')?.focus();
+              }
+            });
+          }
+        }}>
         <LeagueMark league={key} size={35} />
         <span className="competition-choice-type"><strong style={lettering(key)}>{key}</strong><small>{competitions[key].region}</small></span>
         {selected === key && <Check className="competition-choice-check" size={12} strokeWidth={3} aria-hidden="true" />}

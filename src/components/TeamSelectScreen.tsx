@@ -164,7 +164,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
 
               <button className={isSelected ? 'primary-action' : 'secondary-action'}
                 ref={(node) => { clubButtons.current[team.id] = node; }}
-                aria-label={`View club offer: ${team.name}`} onClick={() => onSelectTeam(team.id)}>
+                data-club-offer aria-label={`View club offer: ${team.name}`} onClick={() => onSelectTeam(team.id)}>
                 View club offer
               </button>
               {isSelected && (

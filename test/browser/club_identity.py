@@ -9,7 +9,7 @@ def nav(page, name):
     menu = page.get_by_role('button', name='Career menu', exact=True)
     if menu.is_visible():
         menu.click()
-    page.get_by_role('button', name=name, exact=True).click()
+    page.get_by_role('navigation', name='Main navigation').get_by_role('button', name=name, exact=True).click()
 
 
 def bounds(element):
@@ -51,28 +51,39 @@ with sync_playwright() as pw:
         decision.click()
         calendar_before = bounds(calendar)
         assert bounds(header)[1] < calendar_before[1]
+        schedule = calendar.get_by_role('button', name='Full schedule', exact=True)
+        schedule.focus()
+        schedule.press('Enter')
+        expect(schedule).to_be_focused()
+        expect(schedule).to_have_attribute('aria-current', 'page')
+        assert bounds(calendar)[2:] == calendar_before[2:]
         # Detect a replaced/animated header, even after the fade would have finished.
         header_handle = header.element_handle()
         page.get_by_role('button', name='Settings', exact=True).click()
         settings = page.get_by_role('dialog', name='Settings')
         settings.get_by_role('button', name='League', exact=True).click()
         settings.get_by_role('button', name='Done', exact=True).click()
+        view = page.locator('.gm-career-view')
+        view_handle = view.element_handle()
+        calendar_handle = calendar.element_handle()
         nav(page, 'League')
         expect(page.locator('svg.team-table-logo')).to_have_count(12)
         assert bounds(page.locator('svg.team-table-logo').first)[2:] == (24, 24)
         assert header.evaluate('(el, previous) => el === previous', header_handle)
+        assert calendar.evaluate('(el, previous) => el === previous', calendar_handle)
+        assert view.evaluate('(el, previous) => el === previous', view_handle)
         assert header.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
         assert calendar.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
         assert page.locator('.standings-table-row').first.evaluate('(el) => getComputedStyle(el).fontVariantNumeric') == 'tabular-nums'
-        view = page.locator('.league-screen')
         if motion == 'reduce':
-            assert view.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
+            expect(view).to_have_css('transition-duration', '0s')
         else:
-            assert view.evaluate('(el) => getComputedStyle(el).animationDuration') == '0.15s'
+            expect(view).to_have_css('transition-property', 'opacity')
+            expect(view).to_have_css('transition-duration', '0.15s')
             page.get_by_role('button', name='Settings', exact=True).click()
             settings.get_by_role('button', name='Reduced', exact=True).click()
             settings.get_by_role('button', name='Done', exact=True).click()
-            assert view.evaluate('(el) => getComputedStyle(el).animationName') == 'none'
+            expect(view).to_have_css('transition-duration', '0s')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         nav(page, 'Main menu')
         expect(page.locator('.gm-menu-club')).to_have_text(club)

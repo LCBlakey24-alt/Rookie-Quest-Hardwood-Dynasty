@@ -138,7 +138,7 @@
 .club-branded .gm-club-record { border-inline-start-color: color-mix(in srgb, var(--club-trim) 55%, var(--club-ink)); }
 .club-branded.app-shell, .club-branded > .content-area, .club-branded.content-area { background: var(--club-canvas, #050505) !important; }
 .club-branded [data-club-surface="panel"] { background: var(--club-slate); }
-.app-shell.club-branded > .content-area > .panel:not(.hero-card) {
+.app-shell.club-branded .gm-career-view > .panel {
   background: var(--club-slate) !important;
 }
 

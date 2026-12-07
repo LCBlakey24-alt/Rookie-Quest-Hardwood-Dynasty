@@ -62,7 +62,7 @@ import { MatchScoreboard } from './components/MatchScoreboard';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
@@ -76,6 +76,7 @@ import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
 import { InboxScreen } from './components/InboxScreen';
+import { ControllerHints } from './components/ControllerHints';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
@@ -210,6 +211,7 @@ export function App({ initialNamed, storageNotice }: {
   const [contractTargetId, setContractTargetId] = useState<string>();
   const [recruitmentLead, setRecruitmentLead] = useState<{ name: string; visit: number }>();
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
+  const titleFromSetup = useRef(false);
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
   const [setupLeague, setSetupLeague] = useState<LeagueKey>('BSBL');
@@ -245,6 +247,8 @@ export function App({ initialNamed, storageNotice }: {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavToggle = useRef<HTMLButtonElement>(null);
   const dashboardContent = useRef<HTMLElement>(null);
+  const careerView = useRef<HTMLDivElement>(null);
+  const lastViewControl = useRef<HTMLElement | null>(null);
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
@@ -268,8 +272,26 @@ export function App({ initialNamed, storageNotice }: {
   const halftimeActionRef = useRef<HTMLButtonElement | null>(null);
   const isAtHalfTime = Boolean(pendingMatch);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    const view = careerView.current;
+    const origin = lastViewControl.current;
+    lastViewControl.current = null;
+    if (!view) return;
+    const controller = document.body.classList.contains('controller-input');
+    if (document.activeElement === document.body && (controller || (origin && !origin.isConnected))) {
+      const action = controller ? view.querySelector<HTMLElement>(
+        '[data-opening-decision], .match-day-actions .primary-action:not(:disabled), .result-report-links a',
+      ) : null;
+      const desktopTab = view.closest('main')?.querySelector<HTMLButtonElement>('.sidebar-nav [aria-current="page"]');
+      const visibleTab = mobileNavToggle.current?.getClientRects().length ? mobileNavToggle.current : desktopTab;
+      const target = action && action.getBoundingClientRect().bottom <= window.innerHeight ? action : visibleTab;
+      target?.focus({ preventScroll: true });
+    }
+    // Resolve the starting opacity before paint, including on rapid consecutive changes.
+    view.classList.add('gm-view-arriving');
+    void getComputedStyle(view).opacity;
+    view.classList.remove('gm-view-arriving');
   }, [activeView, isAtHalfTime]);
 
   useEffect(() => {
@@ -328,7 +350,7 @@ export function App({ initialNamed, storageNotice }: {
     writeLocalPreference('hoop-dynasty-focus-mode', focusMode);
   }, [focusMode]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.toggle('reduced-motion', motionMode === 'Reduced');
     writeLocalPreference('hoop-dynasty-motion-mode', motionMode);
   }, [motionMode]);
@@ -679,6 +701,7 @@ export function App({ initialNamed, storageNotice }: {
   function openMainMenu(page: TitlePage = 'title') {
     closeMobileNav();
     if (simulationLock.current || setupLock.current) return;
+    titleFromSetup.current = activeView === 'Team Select';
     setTitlePage(page);
     setActiveView('Landing');
   }
@@ -1466,7 +1489,7 @@ export function App({ initialNamed, storageNotice }: {
   );
 
   if (activeView === 'Landing') {
-    return <LandingScreen initialPage={titlePage}
+    return <LandingScreen initialPage={titlePage} fromSetup={titleFromSetup.current}
       current={hasCareer ? { team: selectedTeam, season: currentSeason,
         phase: pendingMatch ? 'Paused match' : careerPhase, savedAt: saveWarning?.unsaved ? null : savedAt,
         saving: savingCareer, warning: saveWarning?.message } : null}
@@ -1483,7 +1506,8 @@ export function App({ initialNamed, storageNotice }: {
   if (activeView === 'Team Select') return (
     <main className="gm-setup-page">
       <div className="gm-setup-bar">
-        <button className="secondary-action" onClick={() => openMainMenu()}>Back to main menu</button>
+        <button className="secondary-action" disabled={setupSaving} data-controller-back={offerTeam ? undefined : true} onClick={() => openMainMenu()}>Back to main menu</button>
+        <ControllerHints back />
         {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
         {setupError && <p role="alert">{setupError}</p>}
       </div>
@@ -1571,6 +1595,7 @@ export function App({ initialNamed, storageNotice }: {
     window.scrollTo({ top: target, behavior: 'instant' });
   }
 
+  const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
@@ -1600,6 +1625,7 @@ export function App({ initialNamed, storageNotice }: {
             return (
               <button
                 className={isActive ? 'nav-item active' : 'nav-item'}
+                data-controller-dashboard={item.label === 'Dashboard' && !isActive ? true : undefined}
                 disabled={!item.enabled}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
@@ -1654,13 +1680,13 @@ export function App({ initialNamed, storageNotice }: {
             }} />
         </header>
         <ClubCalendar calendar={calendar}
-          openStaff={activeView === 'Staff' ? undefined : () => setActiveView('Staff')}
-          openSchedule={activeView === 'Schedule' || activeView === 'Playoffs' ? undefined
-            : () => setActiveView(careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule')} />
+          currentShortcut={activeView === scheduleView ? 'schedule' : activeView === 'Staff' ? 'staff' : undefined}
+          openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)} />
         {saveStatus}
+        <div className="gm-career-view" ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
           <details className="panel gm-first-week-guide">
-            <summary>
+            <summary data-opening-decision={weekChoice ? undefined : true}>
               <span className="gm-decision-icon" aria-hidden="true">{weekChoice ? <Check /> : <ClipboardList />}</span>
               <span className="gm-decision-title">{weekChoice ? 'Opening lineup · plan saved' : 'Set your opening lineup'}</span>
               <span className="gm-decision-context">{firstFixture.neutralVenue ? 'Neutral court' : nextHomeTeam.id === selectedTeam.id ? 'Home' : 'Away'} · {nextHomeTeam.id === selectedTeam.id ? nextAwayTeam.name : nextHomeTeam.name}</span>
@@ -2158,6 +2184,7 @@ export function App({ initialNamed, storageNotice }: {
           </>
         )}
         {activeView !== 'Dashboard' && <HardwoodSignature />}
+        </div>
       </section>
     </main>
   );

@@ -99,7 +99,8 @@ export function GameSettingsControls(props: GameSettingsProps) {
     </section>
     <details className="hd-options-instructions">
       <summary>Keyboard and controller</summary>
-      <p>Use Tab or the D-pad to move focus. Enter or A selects a control. On a list, left and right change the selection. Escape or B closes a dialog.</p>
+      <p>Use Tab, the D-pad or the left stick to move focus. Enter or the bottom face button selects a control. In a list, press left or right on the controller to change the selection. Escape or the right face button closes a dialog or goes back in setup. In a player profile, Back returns to the roster. From the main career screens, the right face button returns to the dashboard.</p>
+      <p>In the front office, use the left shoulder button to focus the navigation menu and the right shoulder button to reach the actions on the current screen.</p>
     </details>
     <button type="button" className="hd-options-reset" onClick={reset}>Restore default preferences</button>
   </div>;

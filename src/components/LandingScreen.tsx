@@ -5,6 +5,7 @@ import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNa
 
 import { clubThemeProperties } from '../game/clubTheme';
 import { TeamLogo } from './TeamLogo';
+import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
 
@@ -12,6 +13,7 @@ export type TitlePage = 'title' | 'load' | 'settings' | 'playtest';
 declare const __HARDWOOD_BUILD__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
+  fromSetup: boolean;
   current: { team: Team; season: number; phase: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
   activeName: string | null;
   activeId?: string;
@@ -76,6 +78,8 @@ export function LandingScreen(props: LandingProps) {
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const focus = useRef<HTMLElement>(null);
+  const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
+  const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
   const feedbackTemplate = `Hardwood Dynasty browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
@@ -94,7 +98,15 @@ export function LandingScreen(props: LandingProps) {
     return () => { window.clearTimeout(timer); media.removeEventListener('change', reduced); };
   }, [intro]);
 
-  useEffect(() => { focus.current?.focus({ preventScroll: true }); }, [path, intro]);
+  useEffect(() => {
+    let target = focus.current;
+    if (!intro && path === 'title' && titleReturn.current) {
+      target = document.getElementById('hd-title-' + titleReturn.current) ?? target;
+    } else if (path === 'load' && choiceReturn.current) {
+      target = document.getElementById(choiceReturn.current) ?? target;
+    }
+    target?.focus({ preventScroll: path !== 'load' });
+  }, [path, intro]);
   useEffect(() => {
     if (page !== 'load') return;
     let live = true;
@@ -106,6 +118,10 @@ export function LandingScreen(props: LandingProps) {
   }, [page]);
 
   function navigate(to: TitlePage) {
+    if (page === 'title' && to !== 'title') {
+      titleReturn.current = to;
+      choiceReturn.current = null;
+    }
     setNotice(null);
     setChoice(null);
     setPage(to);
@@ -123,6 +139,7 @@ export function LandingScreen(props: LandingProps) {
   }
 
   function pick(selection: Choice, suggestedName = '') {
+    choiceReturn.current = document.activeElement?.id || null;
     setChoice(selection);
     setName(suggestedName);
     setNotice(null);
@@ -178,7 +195,7 @@ export function LandingScreen(props: LandingProps) {
       <span className="hd-presents">Presents</span>
     </div>
     <div className="hd-opening-game"><GameWordmark /></div>
-    <button className="hd-skip" ref={node => { focus.current = node; }} onClick={() => setIntro(false)}>
+    <button className="hd-skip" data-controller-back ref={node => { focus.current = node; }} onClick={() => setIntro(false)}>
       Skip intro <ChevronsRight size={16} aria-hidden="true" />
     </button>
   </main>;
@@ -186,7 +203,9 @@ export function LandingScreen(props: LandingProps) {
   return (
     <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`}>
       <div className="gm-title-frame" style={props.current ? clubThemeProperties(props.current.team) : undefined}>
-        <header className="hd-studio-bar"><StudioSignature /><span className="hd-mode-label">GM Mode</span></header>
+        <header className="hd-studio-bar"><StudioSignature />
+          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">GM Mode</span></div>
+        </header>
         {page === 'title' ? <div className="hd-launch-layout">
           <div className="hd-launch-command">
             <GameWordmark />
@@ -194,14 +213,14 @@ export function LandingScreen(props: LandingProps) {
               {props.current && <button ref={node => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>
                 <Play aria-hidden="true" size={19} />Continue<ChevronRight aria-hidden="true" size={20} />
               </button>}
-              <button ref={!props.current ? node => { focus.current = node; } : undefined}
+              <button id="hd-title-new" ref={!props.current ? node => { focus.current = node; } : undefined}
                 className={`gm-menu-button${props.current ? '' : ' gm-menu-primary'}`} onClick={props.onNewCareer}>
                 <Plus aria-hidden="true" size={20} />New GM Career<ChevronRight aria-hidden="true" size={20} />
               </button>
-              <button className="gm-menu-button" onClick={() => navigate('load')}>
+              <button id="hd-title-load" className="gm-menu-button" onClick={() => navigate('load')}>
                 <FolderOpen aria-hidden="true" size={18} />Load Game<ChevronRight aria-hidden="true" size={20} />
               </button>
-              <button className="gm-menu-button" onClick={() => navigate('settings')}>
+              <button id="hd-title-settings" className="gm-menu-button" onClick={() => navigate('settings')}>
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
               </button>
             </section>
@@ -225,22 +244,22 @@ export function LandingScreen(props: LandingProps) {
                     <button className="gm-menu-button gm-menu-primary" disabled={busy} aria-label={`Open ${card.name}`} onClick={() => {
                       if (card.id === props.activeId) props.onContinue(); else void act(() => props.onOpenNamed(card.id));
                     }}>Open</button>
-                    <button className="gm-menu-button" disabled={busy} aria-label={`Rename ${card.name}`} onClick={() => pick({ kind: 'rename', card }, card.name)}>Rename</button>
+                    <button className="gm-menu-button" disabled={busy} id={`hd-rename-${card.id}`} aria-label={`Rename ${card.name}`} onClick={() => pick({ kind: 'rename', card }, card.name)}>Rename</button>
                     <button className="gm-menu-button" disabled={busy} aria-label={`Export ${card.name}`} onClick={() => void act(async () => {
                       if (card.id === props.activeId) props.onExport();
                       else props.onExport((await readNamedCareer(card.id)).save);
                       setNotice('Export requested. Check your downloads.');
                     })}>Export</button>
-                    {card.backupAt && <button className="gm-menu-button" disabled={busy} aria-label={`Recover previous checkpoint for ${card.name}`}
+                    {card.backupAt && <button className="gm-menu-button" disabled={busy} id={`hd-recover-${card.id}`} aria-label={`Recover previous checkpoint for ${card.name}`}
                       onClick={() => void act(async () => {
                         const checkpoint = await readNamedBackup(card.id);
                         pick({ kind: 'backup', save: checkpoint.save }, careerName(`${checkpoint.name.slice(0, 48)} (Recovered)`, 'Recovered career'));
                       })}>Recover</button>}
-                    {card.id !== props.activeId && <button className="gm-menu-button" disabled={busy} aria-label={`Delete ${card.name}`} onClick={() => pick({ kind: 'delete', card })}>Delete</button>}
+                    {card.id !== props.activeId && <button className="gm-menu-button" disabled={busy} id={`hd-delete-${card.id}`} aria-label={`Delete ${card.name}`} onClick={() => pick({ kind: 'delete', card })}>Delete</button>}
                   </div>
                 </section>
               ))}
-              {props.current && <button className="gm-menu-button" disabled={busy} onClick={() => pick({ kind: 'copy' }, props.activeName ? `${props.activeName.slice(0, 52)} (Copy)` : props.current!.team.name)}>Make a named copy of current career</button>}
+              {props.current && <button className="gm-menu-button" disabled={busy} id="hd-copy-current" onClick={() => pick({ kind: 'copy' }, props.activeName ? `${props.activeName.slice(0, 52)} (Copy)` : props.current!.team.name)}>Make a named copy of current career</button>}
               {Object.values(legacy).some((entry) => entry.state !== 'empty') && <details className="gm-menu-slot" open={!props.activeId && cards?.length === 0}>
                 <summary>Older browser saves</summary>
                 {(['current', 'backup'] as const).map((slot) => {
@@ -250,7 +269,7 @@ export function LandingScreen(props: LandingProps) {
                     <h3>{title}</h3>
                     {entry.state === 'ready' ? <>
                       <p>{props.teamName(entry.save)} · {slotLabel(entry.save)} · {dateLabel(entry.save.savedAt)}</p>
-                      <button className="gm-menu-button" disabled={busy} onClick={() => pick(
+                      <button className="gm-menu-button" id={`hd-legacy-${slot}`} disabled={busy} onClick={() => pick(
                         { kind: slot === 'current' ? 'legacy' : 'backup', save: entry.save },
                         `${props.teamName(entry.save)} (Recovered)`,
                       )}>{slot === 'current' ? 'Open original save' : 'Preview backup'}</button>
@@ -259,13 +278,13 @@ export function LandingScreen(props: LandingProps) {
                 })}
               </details>}
               <label className="gm-menu-import">Import a save file
-                <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
+                <input id="hd-import-save" type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
                   if (file) void previewFile(file);
                 }} />
               </label>
-              <button className="gm-menu-button" disabled={busy} onClick={() => navigate('title')}>Back to main menu</button>
+              <button className="gm-menu-button" disabled={busy} data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
             </> : <form className="gm-menu-slot" onSubmit={(event) => { event.preventDefault(); void confirm(); }}>
               <h3 ref={(node) => { focus.current = node; }} tabIndex={-1}>
                 {{ backup: 'Recover previous checkpoint?', file: 'Import this career?', legacy: 'Open original save?', copy: 'Copy this career?', rename: 'Rename career', delete: 'Delete this career?' }[choice.kind]}
@@ -282,7 +301,7 @@ export function LandingScreen(props: LandingProps) {
                 <button className={`gm-menu-button${choice.kind === 'delete' ? '' : ' gm-menu-primary'}`} disabled={busy} type="submit">
                   {{ backup: 'Recover as new career', file: 'Import and continue', legacy: 'Load and continue', copy: 'Copy and continue', rename: 'Save name', delete: 'Delete career' }[choice.kind]}
                 </button>
-                <button className="gm-menu-button" disabled={busy} type="button" onClick={() => navigate('load')}>Cancel</button>
+                <button className="gm-menu-button" disabled={busy} type="button" data-controller-back onClick={() => navigate('load')}>Cancel</button>
               </div>
             </form>}
           </section>
@@ -297,7 +316,7 @@ export function LandingScreen(props: LandingProps) {
             <p>Copy this note to share with whoever invited you to test. Nothing is sent or saved by this form. Don’t include passwords or private information.</p>
             <div className="gm-menu-actions">
               <button className="gm-menu-button gm-menu-primary" onClick={() => void copyFeedback()}>Copy feedback</button>
-              <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
+              <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
             </div>
           </section>
         )}
@@ -305,7 +324,7 @@ export function LandingScreen(props: LandingProps) {
           <section className="gm-menu-pane" aria-labelledby="menu-settings-heading">
             <h2 ref={(node) => { focus.current = node; }} tabIndex={-1} id="menu-settings-heading">Settings</h2>
             <GameSettingsControls {...props} />
-            <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
+            <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
           </section>
         )}
         {page === 'title' && <footer className="hd-title-footer">
@@ -324,7 +343,7 @@ export function LandingScreen(props: LandingProps) {
               {props.current.warning && <p role="status">{props.current.warning}</p>}
             </div>
           </aside>}
-          <button className="hd-feedback-action" onClick={() => navigate('playtest')}>
+          <button id="hd-title-playtest" className="hd-feedback-action" onClick={() => navigate('playtest')}>
             <MessageSquare size={15} aria-hidden="true" />Playtest &amp; feedback
           </button>
         </footer>}

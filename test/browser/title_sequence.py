@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Load Game', exact=True).click()
     expect(page.get_by_role('heading', name='Load Game', exact=True)).to_be_focused()
     page.get_by_role('button', name='Back to main menu').click()
-    expect(new_career).to_be_focused()
+    expect(page.get_by_role('button', name='Load Game', exact=True)).to_be_focused()
     page.reload()
     expect(new_career).to_be_focused()
     expect(skip).to_have_count(0)

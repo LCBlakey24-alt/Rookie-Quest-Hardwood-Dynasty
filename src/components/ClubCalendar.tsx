@@ -18,7 +18,15 @@ function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
   </ol>;
 }
 
-export function ClubCalendar({ calendar, openSchedule, openStaff, compact }: { calendar: Calendar; openSchedule?: () => void; openStaff?: () => void; compact?: boolean }) {
+type ClubCalendarProps = {
+  calendar: Calendar;
+  openSchedule?: () => void;
+  openStaff?: () => void;
+  currentShortcut?: 'schedule' | 'staff';
+  compact?: boolean;
+};
+
+export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcut, compact }: ClubCalendarProps) {
   const strip = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const calendarElement = strip.current;
@@ -41,7 +49,7 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, compact }: { c
   </span>;
   const staffDeadline = staffDeadlineCount > 0 && <span className="gm-calendar-note gm-calendar-deadline">
     Season end: {staffDeadlineCount} staff {staffDeadlineCount === 1 ? 'deal ends' : 'deals end'}
-    {openStaff && <button type="button" className="gm-calendar-review" onClick={openStaff}>Review staff deals</button>}
+    {openStaff && <button type="button" className="gm-calendar-review" aria-current={currentShortcut === 'staff' ? 'page' : undefined} onClick={openStaff}>Review staff deals</button>}
   </span>;
   if (compact) return <details className="gm-calendar gm-calendar-compact">
     <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.meeting ? `${days[0].meetingTitle ?? 'Board'}: ${days[0].meeting}` : days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
@@ -52,7 +60,7 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, compact }: { c
     <div className="gm-calendar-header">
       {header}
       {match}
-      {openSchedule && <button type="button" className="gm-calendar-open" onClick={openSchedule}>Full schedule</button>}
+      {openSchedule && <button type="button" className="gm-calendar-open" aria-current={currentShortcut === 'schedule' ? 'page' : undefined} onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}
     {staffDeadline}

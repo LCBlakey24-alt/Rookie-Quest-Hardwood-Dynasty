@@ -6,7 +6,6 @@
     radial-gradient(circle at top right, rgba(249, 115, 22, 0.14), transparent 30rem),
     radial-gradient(circle at top left, rgba(56, 189, 248, 0.1), transparent 24rem),
     #050a12;
-  animation: landingFadeIn 500ms ease;
 }
 
 .intro-screen {
@@ -155,7 +154,6 @@
 }
 
 .mode-card:hover {
-  transform: translateY(-3px);
   border-color: rgba(248, 250, 252, 0.3);
   box-shadow: 0 10px 28px rgba(8, 14, 25, 0.35);
 }
@@ -213,11 +211,6 @@
 .league-roadmap-item span {
   color: #93c5fd;
   font-size: 0.85rem;
-}
-
-@keyframes landingFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 @keyframes cardRise {
@@ -543,4 +536,63 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .hd-wordmark { font-size: 4.5rem; }
   .hd-launch-layout { padding-block: .9rem; }
   .gm-title-menu { gap: .2rem; margin-top: .8rem; }
+}
+
+.hd-studio-actions { display: flex; align-items: center; gap: 1.25rem; }
+.hd-controller-hints { display: none; }
+.controller-input .hd-controller-hints {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1.1em;
+  color: #edf2f6; font-weight: 650; font-size: 1rem;
+}
+.hd-controller-hints > span { display: inline-flex; align-items: center; gap: .42em; }
+.gm-setup-bar .hd-controller-hints { margin-inline-start: auto; }
+.hd-pad-face {
+  display: inline-grid; place-items: center; width: 1.6em; height: 1.6em;
+  border: 1.5px solid currentColor; border-radius: 100%; font: 700 .92em/1 system-ui, sans-serif;
+  background-color: #17232d; color: #f2f6fa;
+}
+.hd-pad-face::before {
+  content: ""; width: 1em; height: 1em;
+  background:
+    radial-gradient(circle at 50% 17%, #78838f 13%, transparent 15%),
+    radial-gradient(circle at 17% 50%, #78838f 13%, transparent 15%),
+    radial-gradient(circle at 83% 50%, var(--pad-east, #78838f) 13%, transparent 15%),
+    radial-gradient(circle at 50% 83%, var(--pad-south, #78838f) 13%, transparent 15%);
+}
+.hd-pad-confirm { --pad-south: #fff; }
+.hd-pad-back { --pad-east: #fff; }
+[data-controller-face="letters"] .hd-pad-face::before,
+[data-controller-face="symbols"] .hd-pad-face::before { width: auto; height: auto; background: none; }
+[data-controller-face="letters"] .hd-pad-confirm::before { content: "A"; }
+[data-controller-face="letters"] .hd-pad-back::before { content: "B"; }
+[data-controller-face="symbols"] .hd-pad-confirm::before { content: "×"; font-size: 1.4em; }
+[data-controller-face="symbols"] .hd-pad-back::before { content: "○"; font-size: 1.25em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .gm-title-screen::before { transition: opacity var(--hd-view-duration) var(--hd-ease-out); }
+  body:not(.reduced-motion) .gm-title-menu .gm-menu-button > svg:last-child {
+    transition: transform var(--hd-view-duration) var(--hd-ease-out);
+  }
+  body:not(.reduced-motion) .gm-title-menu .gm-menu-button:is(:hover, :focus-visible) > svg:last-child,
+  body.controller-input:not(.reduced-motion) .gm-title-menu .gm-menu-button:focus > svg:last-child { transform: translateX(4px); }
+  body:not(.reduced-motion) :is(.gm-setup-page > div:not(.gm-setup-bar, [hidden]), .gm-menu-pane > form) {
+    animation: hdm-view-fade var(--hd-view-duration) var(--hd-ease-out);
+  }
+}
+
+/* In controller mode the filled menu row follows the active selection. */
+.controller-input .gm-title-menu:focus-within .gm-menu-button:not(:focus) {
+  color: #faf4eb; background: #10181ce8; border-color: #c0c7c940; border-left-color: #c0c7c96b;
+}
+.controller-input .gm-title-menu .gm-menu-button:focus {
+  color: #101518; background: var(--item-accent); border-color: var(--item-accent);
+  outline: 3px solid #fff7dd; outline-offset: 3px;
+}
+@media (forced-colors: none) {
+  :root[data-high-contrast="true"] .controller-input .gm-title-menu:focus-within .gm-menu-button:not(:focus) {
+    color: #fff !important; background: #15202b !important; border-color: #b5ccd9 !important;
+  }
+  :root[data-high-contrast="true"] .controller-input .gm-title-menu .gm-menu-button:focus {
+    color: #091019 !important; background: #f2f6fa !important;
+  }
 }

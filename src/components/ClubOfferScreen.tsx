@@ -90,7 +90,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
         <p className="muted">You can change these responsibilities in Staff. The optional first-week guide is available after you accept.</p>
         <label className="gm-career-name">Career name <input maxLength={60} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
         <button className="primary-action" disabled={saving} onClick={() => accept(routine, name)}>{saving ? 'Creating career…' : 'Accept job'}</button>
-        <button className="secondary-action" disabled={saving} onClick={back}>Back to clubs</button>
+        <button className="secondary-action" disabled={saving} data-controller-back onClick={back}>Back to clubs</button>
       </div>
     </section>
   );
