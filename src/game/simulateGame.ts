@@ -60,7 +60,10 @@ export type SimulatedGameResult = {
   secondHalfPace?: { home: Pace; away: Pace };
 };
 
+import { workRate, type CourtStrain } from './matchWorkload';
+
 type SimulateGameOptions = {
+  onCourtFatigue?: boolean;
   neutralVenue?: true;
   competitionRulesId?: CompetitionRulesId;
   collectShotQuality?: boolean;
@@ -92,6 +95,7 @@ export type MatchPeriod = {
 };
 
 type MatchSide = {
+  strain?: CourtStrain;
   team: Team;
   rotation: RotationPlan;
   tactics: TacticalSettings;
@@ -99,6 +103,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  onCourtFatigue?: true; // Saved fixtures opt in at tip-off and keep their original rules on reload.
   neutralVenue?: true;
   quickClock?: LiveCoaching; // Only newly started BSBL Quick Sim fixtures use the shared clock.
   competitionRulesId?: CompetitionRulesId;
@@ -143,9 +148,10 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const useQuickClock = engineVersion === 5 && !options.tipOffOnly && usesCompetitionClock(options.competitionRulesId);
   const rng = options.rng ?? Math.random;
   const firstHalf = options.tipOffOnly || useQuickClock ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }
-    : playPossessionPeriod(periodSide(home, 'first'), periodSide(away, 'first'), rng, false, engineVersion,
+    : playPossessionPeriod(periodSide(home, 'first', options.onCourtFatigue), periodSide(away, 'first', options.onCourtFatigue), rng, false, engineVersion,
       options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
   const match: MatchAtBreak = { engineVersion, home, away, firstHalf,
+    ...(options.onCourtFatigue ? { onCourtFatigue: true } : {}),
     matchupLabel: getOdds(home, away, false, options.neutralVenue).matchupLabel,
     ...(options.neutralVenue ? { neutralVenue: true } : {}),
     ...(usesCompetitionClock(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
@@ -212,7 +218,7 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const version = match.engineVersion;
   const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && (version === 3 || version === 4 || version === 5);
   const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period), periodSide(away, period), draw, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
+    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;
@@ -315,8 +321,19 @@ function splitRotation(rotation: RotationPlan, period: 'first' | 'second' | 'ove
   });
 }
 
-function periodSide(side: MatchSide, period: 'first' | 'second' | 'overtime'): MatchSide {
-  return { ...side, rotation: splitRotation(side.rotation, period) };
+function periodSide(side: MatchSide, period: 'first' | 'second' | 'overtime', workload?: boolean,
+  first: readonly PlayerBoxScore[] = []): MatchSide {
+  const rotation = splitRotation(side.rotation, period);
+  if (!workload) return { ...side, rotation };
+  const strain = Object.fromEntries(side.team.roster.map((p) => {
+    const rate = workRate(p, side.tactics.pace);
+    const planned = rotation.find((row) => row.playerId === p.id)?.minutes ?? 0;
+    const played = first.find((row) => row.playerId === p.id)?.minutes ?? 0;
+    const carry = Math.max(0, rate * played - 1.7 * (20 - played) - 8);
+    const second = period === 'overtime' ? Math.max(0, rate * ((side.rotation.find((row) => row.playerId === p.id)?.minutes ?? 0) - played) - 10) : 0;
+    return [p.id, Math.min(70, carry + second + rate * planned / 2)];
+  }));
+  return { ...side, rotation, strain };
 }
 
 function playPeriod(home: MatchSide, away: MatchSide, rng: () => number, period: 'first' | 'second' | 'overtime', legacyFullRosterFit = false): MatchPeriod {

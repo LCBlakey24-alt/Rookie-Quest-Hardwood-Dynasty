@@ -5,6 +5,7 @@ import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
 import { playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
+import { breakStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
 import type { TacticalSettings } from './tactics';
 
 type End = 'home' | 'away';
@@ -33,6 +34,7 @@ export type LiveCoaching = {
   periods: LiveQuarter[];
   tactics: TacticalSettings;
   manualFive: string[] | null;
+  strain?: Record<End, CourtStrain>;
   starters: Record<End, string[]>;
   feed: string[];
   lastMinute?: LiveMinute;
@@ -80,6 +82,14 @@ function liveRotationOrder(match: MatchAtBreak, live: LiveCoaching, end: End) {
     (entry.minutes / (regulationPeriods(live.rules) * quarterLength(live.rules))) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0);
   return side.rotation.filter(({ playerId }) => ids.has(playerId) && playerFoulCount(live.personalFouls, end, playerId) < foulOutAt(live))
     .sort((a, b) => priority(b) - priority(a)).map((p) => p.playerId);
+}
+
+export function liveStrainForNextMinute(live: LiveCoaching, end: End): CourtStrain {
+  const strain = live.strain?.[end] ?? {};
+  const time = liveTime(live);
+  if (time.finished || time.remaining) return strain;
+  const halftime = time.index + 1 === regulationPeriods(live.rules) / 2;
+  return Object.fromEntries(Object.entries(strain).map(([id, value]) => [id, breakStrain(value, halftime)]));
 }
 
 export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End) {
@@ -130,10 +140,14 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const index = periods.length - 1;
   const homeFive = selectLiveFive(match, state, 'home');
   const awayFive = selectLiveFive(match, state, 'away');
+  const strainAtTip = match.onCourtFatigue ? {
+    home: liveStrainForNextMinute(state, 'home'), away: liveStrainForNextMinute(state, 'away'),
+  } : undefined;
   const starters = time.total ? state.starters : { home: homeFive, away: awayFive };
   const adjustment = previewLiveAdjustment(match, state);
   const useSide = (end: End, five: string[]): Side => ({
     ...match[end],
+    ...(strainAtTip ? { strain: strainAtTip[end] } : {}),
     tactics: end === state.sides ? state.tactics : match[end].tactics,
     ...(end === state.sides && (adjustment.attack || adjustment.defence) ? {
       preparation: {
@@ -198,6 +212,12 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
   }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
+  const updateStrain = (end: End, side: Side) => {
+    const played = new Set(part[box(end)].filter((p) => p.minutes > 0 || p.appeared).map((p) => p.playerId));
+    return Object.fromEntries(side.team.roster.map((p) => [p.id,
+      strainAfterMinute(p, strainAtTip?.[end][p.id] ?? 0, Number(played.has(p.id)), side.tactics.pace)]));
+  };
+  const strain = strainAtTip ? { home: updateStrain('home', home), away: updateStrain('away', away) } : undefined;
   periods[index] = addBox(match, periods[index], part);
   if (!silent && !liveTime({ ...state, periods }).remaining) events.push({
     line: `${livePeriodLabel(index,state.rules)} ends · ${time.home + part.homeScore}–${time.away + part.awayScore}`,
@@ -210,7 +230,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const finalFive = personal?.finalFive[state.sides];
   const manualFive = state.manualFive && finalFive ? (finalFive.length === 5 ? finalFive : null) : state.manualFive;
   const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
-  return { ...state, manualFive, ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
+  return { ...state, manualFive, ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
     ...(silent ? {} : { lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)] }) };
 }
 
@@ -261,6 +281,8 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     !Number.isFinite(live.lastMinute.fromAway) || !live.lastMinute.events.every((event) => event && typeof event.line === 'string'
       && (event.side === undefined || ['home', 'away'].includes(event.side))
       && (event.points === undefined || ([0, 1, 2, 3].includes(event.points) && !!event.side))))) return false;
+  if (live.strain !== undefined && (!match.onCourtFatigue ||
+    !(['home','away'] as const).every((side) => validCourtStrain(live.strain?.[side], new Set(match[side].team.roster.map((p) => p.id)))))) return false;
   if (live.adjustment !== undefined && (!live.adjustment ||
     ![live.adjustment.attack, live.adjustment.defence].every((n) => Number.isInteger(n) && n >= 0 && n <= maxAdjustment))) return false;
   if (live.appliedPlan && (!Array.isArray(live.appliedPlan.five) || !live.appliedPlan.tactics || typeof live.appliedPlan.manual !== 'boolean')) return false;

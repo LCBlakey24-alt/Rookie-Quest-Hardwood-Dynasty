@@ -2,6 +2,7 @@ import type { RotationPlan, Team } from '../types/basketball';
 import { clearDaysBetweenFixtures } from './fixtureCalendar';
 import { defaultRoutine, prepareForMatch, recommendLineup } from './managerRoutine';
 import { gameFatigueChange } from './playerCondition';
+import { regulationRotationMinutes } from './rotation';
 import type { PlayerBoxScore as GamePlayerBoxScore } from './simulateGame';
 
 export type RivalWorkloads = {
@@ -37,6 +38,6 @@ export function recordRivalWorkload(record: RivalWorkloads | undefined, season: 
   if (previous && previous.lastDay >= day) return record!;
   const minutes = new Map(box.map(({ playerId, minutes }) => [playerId, minutes]));
   return { season, clubs: { ...clubs, [team.id]: { lastDay: day, fatigue: Object.fromEntries(
-    team.roster.map((player) => [player.id, boundedFatigue((player.fatigue ?? 0) + gameFatigueChange(minutes.get(player.id) ?? 0, 'Balanced', null))]),
+    team.roster.map((player) => [player.id, boundedFatigue((player.fatigue ?? 0) + gameFatigueChange(minutes.get(player.id) ?? 0, 'Balanced', null, regulationRotationMinutes(team)))]),
   ) } } };
 }

@@ -16,11 +16,11 @@ export function newKneeCase(roll: number): PlayerInjury {
   return { type: 'Sore knee', severity: 'Minor', gamesRemaining: unmodifiedDuration, medical: { unmodifiedDuration } };
 }
 
-export function advanceKneeCase(injury: PlayerInjury, minutes: number): PlayerInjury | null {
+export function advanceKneeCase(injury: PlayerInjury, minutes: number, recoveryBonus = 0): PlayerInjury | null {
   const item = injury.medical;
   if (!item || minutes > RECOVERY_MINUTES) return injury;
   const rehab = item.rehab ? { ...item.rehab, sessions: item.rehab.sessions + 1 } : undefined;
-  const step = rehab && (rehab.pace === 'specialist' || rehab.sessions % 2 === 0) ? 2 : 1;
+  const step = (rehab && (rehab.pace === 'specialist' || rehab.sessions % 2 === 0) ? 2 : 1) + recoveryBonus;
   if (injury.gamesRemaining <= step) return null;
   return { ...injury, gamesRemaining: injury.gamesRemaining - step, medical: { ...item, ...(rehab ? { rehab } : {}) } };
 }

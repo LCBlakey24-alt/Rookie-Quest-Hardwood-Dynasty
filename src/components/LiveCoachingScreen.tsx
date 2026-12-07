@@ -2,7 +2,8 @@ import { playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeam
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useState } from 'react';
-import { eligibleLivePlayers, foulOutAt, livePeriodLabel, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
@@ -29,6 +30,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const five = selectLiveFive(match, live, live.sides);
   const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   const candidates = eligibleLivePlayers(match, live);
+  const strain = match.onCourtFatigue ? liveStrainForNextMinute(live, live.sides) : undefined;
   const personalCounts = (['home', 'away'] as const).flatMap((end) => match[end].team.roster.map((player) =>
     ({ player, team: match[end].team.shortName, count: playerFoulCount(live.personalFouls, end, player.id) })))
     .filter(({ count }) => count > 0).sort((a, b) => b.count - a.count);
@@ -116,9 +118,10 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
       <fieldset className="panel" disabled={playing || animating || time.finished}>
         <legend>Lineup for the next minute</legend>
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
+        {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
         {five.map((id, i) => <label key={i}>Slot {i + 1} <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
           {candidates.filter((p) => p.id === id || !five.includes(p.id)).map((p) =>
-            <option key={p.id} value={p.id}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}</option>)}
+            <option key={p.id} value={p.id}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}{strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}</option>)}
         </select></label>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>

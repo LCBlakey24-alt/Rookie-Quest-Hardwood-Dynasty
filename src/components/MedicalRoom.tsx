@@ -18,7 +18,7 @@ export function MedicalRoom({ team, department, history, season, onAction }: {
     <h3>Medical Room</h3>
     <p>Seasonal treatment allowance: <strong>{formatMoney(balance)}</strong></p>
     {cases.length === 0 ? <p className="muted">No knee recovery cases. Other injuries still use the standard routine.</p> : <>
-      <p className="muted">Rest is free. Both plans progress only in club games where the player logs {RECOVERY_MINUTES} minutes or fewer. Manage their rotation or delegate it to staff.</p>
+      <p className="muted">Rest is free. In new matches, a back-to-back gives no clear recovery day. Otherwise both plans progress only in club games where the player logs {RECOVERY_MINUTES} minutes or fewer. With at least three clear days, two Recovery prep slots can speed up knee rehab. Manage their rotation or delegate it to staff.</p>
       {providers.length ? <label>Medical staff <select value={staffId} onChange={(event) => setPreferred(event.target.value)}>
         {providers.map(({ id, name, role }) => <option value={id} key={id}>{name} · {role}</option>)}
       </select></label> : <p className="muted">Hire a physio or a qualified conditioning coach for assessments and supervised rehab.</p>}

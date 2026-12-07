@@ -4,7 +4,7 @@ import { availableRookieRights, claimRookie, NABL_ROSTER_LIMIT, rosterWithRookie
 import { CollegeScreen } from './components/CollegeScreen';
 import { collegeTeams } from './data/collegeTeams';
 import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
-import { hasPlayIn, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, usesIdentifiedFixtures } from './game/competitionRules';
+import { hasPlayIn, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TradeCentre } from './components/TradeCentre';
@@ -677,6 +677,7 @@ export function App({ initialNamed, storageNotice }: {
         enablePlaybook: Boolean(prepared),
         collectPlaybook: Boolean(prepared),
         tipOffOnly,
+        onCourtFatigue: true,
         rng: simulationRng,
       },
     );
@@ -709,7 +710,10 @@ export function App({ initialNamed, storageNotice }: {
     const focus = practice.at(-1)?.focus ?? 'Balanced';
     const recordedMinutes = played ? new Map(team.roster.map((player) =>
       [player.id, played.find((row) => row.playerId === player.id)?.minutes ?? 0] as const)) : undefined;
-    const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus, recordedMinutes);
+    const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus, recordedMinutes,
+      match.onCourtFatigue ? { clearDays: fixtureTurnarounds.get(fixtureId),
+        recoverySlots: practice.filter(({ focus }) => focus === 'Conditioning').length,
+        regulationMinutes: regulationPeriods(match.competitionRulesId) * quarterLength(match.competitionRulesId) } : undefined);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
       result: { ...result, managerPreparation: practice, staffReviewRules: 1 as const,
@@ -1226,7 +1230,7 @@ export function App({ initialNamed, storageNotice }: {
             <h3>Club routine</h3>
             {shortTurnaround && <div className="assistant-note" aria-label="Short turnaround">
               <strong>{clearDays === 0 ? 'Back-to-back' : `${clearDays} clear day${clearDays === 1 ? '' : 's'} before tip-off`}</strong>
-              <span>Less time to recover before this game. {routine.lineup === 'staff' && !routine.overrides?.lineup
+              <span>Heavy minutes carry higher injury risk on short rest. {routine.lineup === 'staff' && !routine.overrides?.lineup
                 ? 'Your lineup coach gives more weight to fatigue.' : 'Your planned rotation stays in your control.'}</span>
               <button className="secondary-action" onClick={() => setActiveView('Staff')}>View projected fatigue and minutes</button>
             </div>}
