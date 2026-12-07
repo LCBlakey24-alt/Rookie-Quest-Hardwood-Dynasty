@@ -1,6 +1,7 @@
 import type { NablLotteryWeights } from './nablCouncil';
 import { draftComplete, draftRookie, type NABLDraftSelection, type NABLDraftState } from './nablDraft';
 import { getPlayerContract } from './contracts';
+import { ageCareerPlayer, playerRetiresThisOffseason } from './careerPipeline';
 import { applyRivalRosters } from './rivalMarket';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, RivalSigning } from '../types/careerSave';
@@ -11,8 +12,21 @@ export const NABL_ROSTER_LIMIT = 14;
 
 const validDraft = (draft:NABLDraftState|undefined,season:number) => draft?.season===season&&draftComplete(draft)?draft:undefined;
 
+// Rights keep the original draft-day snapshot. Age it when resolving a later season,
+// rather than freezing the player or mutating that snapshot on every reload.
+export function unsignedPlayerForSeason(right: RookieRights, season: number): Player | undefined {
+  let player = right.player;
+  for (let elapsed = 0; elapsed < season - right.season - 1; elapsed++) {
+    if (playerRetiresThisOffseason(player)) return undefined;
+    player = ageCareerPlayer(player);
+  }
+  return player;
+}
+
+const orderRights = (rows: RookieRights[]) => [...rows].sort((a,b) => b.season-a.season || a.number-b.number);
+
 export function availableRookieRights(history:CareerHistory, season:number):RookieRights[] {
-  const existing = history.nablRookieRights ?? [];
+  const existing = (history.nablRookieRights ?? []).filter(row => unsignedPlayerForSeason(row, season + 1));
   const draft = validDraft(history.nablDraft,season);
   return draft ? [...existing, ...draft.selections.flatMap(selection=>{
     const player = draftRookie(draft,selection);
@@ -20,14 +34,16 @@ export function availableRookieRights(history:CareerHistory, season:number):Rook
   })] : existing;
 }
 
-export function rosterWithRookies(team:Team, rights:RookieRights[]) {
-  const assigned = rights.filter(row=>row.teamId===team.id);
+export function rosterWithRookies(team:Team, rights:RookieRights[], season:number) {
+  const assigned = orderRights(rights.filter(row=>row.teamId===team.id));
   const seen = new Set(team.roster.map(player=>player.id));
   const recruits:Player[]=[];
   for(const row of assigned) {
     if (team.roster.length+recruits.length>=NABL_ROSTER_LIMIT) break;
     if(seen.has(row.player.id)) continue;
-    recruits.push(row.player); seen.add(row.player.id);
+    const player = unsignedPlayerForSeason(row, season);
+    if (!player) continue;
+    recruits.push(player); seen.add(player.id);
   }
   return recruits.length ? { ...team, roster:[...team.roster, ...recruits] } : team;
 }
@@ -62,14 +78,15 @@ export function placeRivalRookies(history:CareerHistory, clubs:Team[], managed:T
   const signings: RivalSigning[]=[];
   const left:RookieRights[]=[];
   const proIds=new Set([...rosters.values()].flatMap(ids=>[...ids]));
-  for(const row of rights){
-    if(proIds.has(row.player.id))continue;
+  for(const row of orderRights(rights)){
+    const player = unsignedPlayerForSeason(row, season);
+    if(!player || proIds.has(player.id))continue;
     const roster=rosters.get(row.teamId);
     const club=clubs.find(c=>c.id===row.teamId);
     if(row.teamId===managed.id || !roster || !club || roster.size>=NABL_ROSTER_LIMIT){left.push(row);continue;}
-    const years=getPlayerContract(row.player,club).yearsRemaining;
+    const years=getPlayerContract(player,club).yearsRemaining;
     roster.add(row.player.id);proIds.add(row.player.id);
-    signings.push({teamId:row.teamId,player:row.player,startsIn:season,endsAfter:season+years-1});
+    signings.push({teamId:row.teamId,player,startsIn:season,endsAfter:season+years-1});
   }
   return {...history,nablRookieRights:left,rivalSignings:[...(history.rivalSignings??[]),...signings]};
 }
@@ -78,8 +95,8 @@ export function claimRookie(history:CareerHistory, team:Team, playerId:string, c
   if(team.roster.length>=NABL_ROSTER_LIMIT||team.roster.some(p=>p.id===playerId))return null;
   const right = history.nablRookieRights?.find(r=>r.player.id===playerId&&r.teamId===team.id&&r.season<currentSeason);
   if(!right)return null;
-  const elapsed=Math.max(0,currentSeason-right.season-1);
-  const player={...right.player,age:right.player.age+elapsed};
+  const player = unsignedPlayerForSeason(right,currentSeason);
+  if (!player) return null;
   return {team:{...team,roster:[...team.roster,player]},history:{...history,
     nablRookieRights:history.nablRookieRights?.filter(r=>r!==right),
     freeAgentMarket:history.freeAgentMarket?.filter(p=>p.player.id!==playerId)}};

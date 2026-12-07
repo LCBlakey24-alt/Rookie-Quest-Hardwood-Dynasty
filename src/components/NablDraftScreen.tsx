@@ -2,7 +2,7 @@ import type { NablLotteryWeights } from '../game/nablCouncil';
 import { useState } from 'react';
 import { collegeClassLabels } from '../data/collegeTeams';
 import type { NABLDraftState } from '../game/nablDraft';
-import type { DraftArchive, RookieRights } from '../game/nablDraftRoster';
+import { unsignedPlayerForSeason, type DraftArchive, type RookieRights } from '../game/nablDraftRoster';
 import type { CollegeReport } from '../game/collegeCompetition';
 
 type Props = {
@@ -21,7 +21,10 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
     : 'Standard lottery: eligible teams have base weights of 1, 2 or 3.';
   const onClock=next?.teamId===managedId;
   const latest=archive.at(-1);
-  const managedRights=rights.filter(row=>row.teamId===managedId);
+  const managedRights=rights.filter(row=>row.teamId===managedId).flatMap(row=>{
+    const player=unsignedPlayerForSeason(row,season);
+    return player?[{...row,player}]:[];
+  }).sort((a,b)=>b.season-a.season||a.number-b.number);
   const name=(id:string)=>clubNames.get(id)??id;
   return <section className="league-screen">
     <div className="screen-heading"><div><p className="eyebrow">NABL · Offseason</p><h3>Draft Room</h3></div>
@@ -75,8 +78,8 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
     </>}
     {managedRights.length>0&&<article className="panel">
       <h3>Unsigned draft rights</h3>
-      <p>A roster spot is required to sign. The rights stay with your club.</p>
-      <ul>{managedRights.map(row=><li key={row.player.id}>{row.player.name} · Pick {row.number} · Season {row.season}{' '}
+      <p>A roster spot is required to sign. Your club keeps the rights until the player signs or retires.</p>
+      <ul>{managedRights.map(row=><li key={row.player.id}>{row.player.name} · Age {row.player.age} · Pick {row.number} · Season {row.season}{' '}
         <button className="secondary-action" disabled={busy||!canClaim} onClick={()=>onClaim(row.player.id)}>Sign {row.player.name}</button>
       </li>)}</ul>
     </article>}

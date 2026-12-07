@@ -346,7 +346,7 @@ export function App({ initialNamed, storageNotice }: {
   const draftPending = Boolean(draftState && !draftComplete(draftState));
   const collegeDraftFinished = Boolean(recapCollegeSeason(careerHistory.collegeBasketball)?.season === currentSeason);
   const rookieForecast = offseasonRoster && isNabl
-    ? rosterWithRookies(offseasonRoster.team,availableRookieRights(careerHistory,currentSeason)) : offseasonRoster?.team;
+    ? rosterWithRookies(offseasonRoster.team,availableRookieRights(careerHistory,currentSeason),currentSeason+1) : offseasonRoster?.team;
   const nextRosterShortage = Math.max(0, MIN_ROSTER_SIZE - (rookieForecast?.roster.length ?? 0));
   const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
   const market = availableMarket(marketHistory, offseasonRoster?.team ?? selectedTeam, effectiveTeams);

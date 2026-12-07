@@ -64,7 +64,7 @@ export function startNextSeason(input: SeasonFinish) {
   const rights = isNabl ? availableRookieRights(history,season) : [];
   // A departing GM is not forced to renew their former employer's contracts.
   const leavingBritishClub = input.dismissed === true && (rules === undefined || rules === BSBL_RULES.id);
-  if (!leavingBritishClub && rosterWithRookies(projection.team,rights).roster.length < MIN_ROSTER_SIZE) return null;
+  if (!leavingBritishClub && rosterWithRookies(projection.team,rights,season+1).roster.length < MIN_ROSTER_SIZE) return null;
   const { offseasonCamp, collegeBasketball, ...retained } = history;
   const settledHistory: CareerHistory = isNabl ? resolveNablCouncil(retained, {
     season, seed: input.talentSeed ?? history.talentSeed ?? 0, clubId: team.id, standings,
@@ -79,7 +79,7 @@ export function startNextSeason(input: SeasonFinish) {
     plan: plan.provider ? plan : { ...plan, provider: 'club', focus: ['weakHand'] },
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
     : { team: projection.team, history: consolidated };
-  const projected = rosterWithRookies(camp.team,rights);
+  const projected = rosterWithRookies(camp.team,rights,season+1);
   const returning = leavingBritishClub ? fillCaretakerRoster(projected, season + 1, history.talentSeed ?? input.talentSeed ?? 0) : projected;
   const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
   const iberianClubs = iberianTier ? (input.clubs ?? [...competitions.IBL.teams, ...competitions.IB2.teams]) : undefined;
