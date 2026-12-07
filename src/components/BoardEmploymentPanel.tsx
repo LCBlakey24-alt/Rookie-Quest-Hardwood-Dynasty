@@ -1,4 +1,4 @@
-import type { BoardEmployment, BoardVacancy } from '../game/boardEmployment';
+import { currentBoardApplication, type BoardEmployment, type BoardVacancy } from '../game/boardEmployment';
 import { formatMoney } from '../game/contracts';
 
 export function BoardEmploymentPanel({ clubName, board }: { clubName: string; board: BoardEmployment }) {
@@ -46,7 +46,7 @@ export function EmploymentJobCentre({ board, vacancies, formerClub, nextSeason, 
       </header>
       <div className="gm-job-grid">
         {vacancies.map(vacancy => {
-          const application = board.applications.find(({ clubId }) => clubId === vacancy.clubId);
+          const application = currentBoardApplication(board, vacancy.clubId);
           return <article className="panel gm-job-card" key={vacancy.clubId}>
             <h2>{vacancy.teamName}</h2><p>{vacancy.description}</p>
             {application

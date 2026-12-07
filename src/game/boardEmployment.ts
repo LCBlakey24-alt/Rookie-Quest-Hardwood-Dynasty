@@ -102,8 +102,14 @@ export function boardJobCandidates(board: BoardEmployment, clubs: readonly Team[
   });
 }
 
+/** Accepted rows belong to previous employment stints, not this vacancy search. */
+export function currentBoardApplication(board: BoardEmployment, clubId: string): BoardApplication | undefined {
+  if (!board.outOfWork) return undefined;
+  return board.applications.find(row => row.clubId === clubId && row.status !== 'Accepted');
+}
+
 export function applyBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string): BoardEmployment {
-  if (board.applications.some((row) => row.clubId === clubId && row.status !== 'Accepted')) return board;
+  if (currentBoardApplication(board, clubId)) return board;
   const vacancy = boardJobCandidates(board, clubs).find((row) => row.clubId === clubId);
   if (!vacancy) return board;
   const status = vacancy.fit === 'Realistic' ? 'Offered' : 'Declined';
@@ -112,7 +118,7 @@ export function applyBoardJob(board: BoardEmployment, clubs: readonly Team[], cl
 
 export function acceptBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string, season: number, totalGames: number): BoardEmployment {
   const team = clubs.find((c) => c.id === clubId);
-  if (!team || !board.outOfWork || season !== board.season + 1 || !board.applications.some((row) => row.clubId === clubId && row.status === 'Offered')) return board;
+  if (!team || !board.outOfWork || season !== board.season + 1 || currentBoardApplication(board, clubId)?.status !== 'Offered') return board;
   const brief = startBoardEmployment(team,season,totalGames);
   return {...brief,appointments:[...board.appointments,{clubId,season,formerClubId:board.clubId}],
     applications:[...board.applications.filter((row) => row.status === 'Accepted'),{clubId,status:'Accepted',reason:'Appointment confirmed.'}]};

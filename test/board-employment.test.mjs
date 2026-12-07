@@ -5,7 +5,7 @@ const vite = await createServer({configFile:false,appType:'custom',optimizeDeps:
 after(() => vite.close());
 const mod = (path) => vite.ssrLoadModule('/src/' + path + '.ts');
 const { competitions, fixturesForLeague } = await mod('data/competitions');
-const { startBoardEmployment, reviewBoardEmployment, boardJobCandidates, applyBoardJob, acceptBoardJob, normaliseBoardEmployment } = await mod('game/boardEmployment');
+const { startBoardEmployment, reviewBoardEmployment, boardJobCandidates, currentBoardApplication, applyBoardJob, acceptBoardJob, normaliseBoardEmployment } = await mod('game/boardEmployment');
 const {createEmptyCareerHistory} = await mod('types/careerSave');
 const {calculateStandings} = await mod('game/calculateStandings');
 const {nextPlayoffStage} = await mod('game/seasonProgress');
@@ -114,4 +114,44 @@ if(process.env.HARDWOOD_BOARD_FIXTURE){
  const save=makeLocalSeasonSave(input.regularResults,defaultTactics,input.playoffResults,input.team.id,'Balanced',null,input.team,
    [],[],813,0,{currentSeason:1,careerPhase:'Offseason',careerHistory:input.history},defaultRoutine);
  writeFileSync(process.env.HARDWOOD_BOARD_FIXTURE,JSON.stringify(save));
+}
+
+function repeatDismissal() {
+ let club=base;
+ let board=startBoardEmployment(club,1,22);
+ for (const [i, expected] of ['nottingham-outlaws','leeds-lightning','nottingham-outlaws'].entries()) {
+  const opponent=teams.find(t=>t.id!==club.id);
+  const losses=Array.from({length:22},(_,n)=>({fixtureId:`synthetic-${i}-${n}`,homeTeamId:club.id,awayTeamId:opponent.id,winnerTeamId:opponent.id}));
+  board=reviewBoardEmployment(board,club,losses,true);
+  assert.equal(board.outOfWork,true);
+  assert.deepEqual(boardJobCandidates(board,teams).filter(job=>job.fit==='Realistic').map(job=>job.clubId),[expected]);
+  if(i===2) return {club,board,nextId:expected};
+  board=acceptBoardJob(applyBoardJob(board,teams,expected),teams,expected,i+2,22);
+  club=teams.find(t=>t.id===expected);
+ }
+ throw new Error('No repeat dismissal fixture');
+}
+
+test('a historical acceptance never blocks reapplying to the sole viable vacancy or hides its new offer',()=>{
+ const {board,nextId}=repeatDismissal();
+ const reload=state=>normaliseBoardEmployment(JSON.parse(JSON.stringify(state)));
+ assert.equal(board.applications.find(row=>row.clubId===nextId).status,'Accepted');
+ assert.equal(currentBoardApplication(reload(board),nextId),undefined);
+ const offered=reload(applyBoardJob(reload(board),teams,nextId));
+ assert.equal(currentBoardApplication(offered,nextId).status,'Offered');
+ const hired=reload(acceptBoardJob(offered,teams,nextId,4,22));
+ assert.equal(hired.outOfWork,undefined);
+ assert.equal(hired.clubId,nextId);
+ assert.deepEqual(hired.appointments.map(({clubId})=>clubId),['bristol-breakers','nottingham-outlaws','leeds-lightning','nottingham-outlaws']);
+ assert.equal(currentBoardApplication(hired,nextId),undefined);
+});
+
+if(process.env.HARDWOOD_REHIRE_FIXTURE){
+ const {writeFileSync}=await import('node:fs');
+ const {club,board}=repeatDismissal();
+ const history={...createEmptyCareerHistory(),competitionRulesId:competitions.BSBL.id,boardEmployment:board};
+ history.managerRecord={...history.managerRecord,seasonsCompleted:3,regularSeasonLosses:66};
+ const save=makeLocalSeasonSave([],defaultTactics,[],club.id,'Balanced',null,club,[],[],813,0,
+  {currentSeason:4,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
+ writeFileSync(process.env.HARDWOOD_REHIRE_FIXTURE,JSON.stringify(save));
 }
