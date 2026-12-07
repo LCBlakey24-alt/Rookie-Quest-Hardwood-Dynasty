@@ -11,6 +11,7 @@ export type StaffMarketFilters = {
   skill?: StaffSkill;
   minimum?: number;
   hireableOnly?: boolean;
+  employedElsewhere?: ReadonlySet<string>;
   sort?: StaffMarketSort;
 };
 
@@ -20,7 +21,7 @@ export function staffMarketRows(team: Team, department?: StaffDepartment, filter
   const budget = calculateStaffBudget(team);
   const term = filters.query?.trim().toLocaleLowerCase('en-GB');
   const rows = candidatesForDepartment(department).flatMap((candidate) => {
-    if (hired.has(candidate.id) || (filters.department && filters.department !== candidate.department)
+    if (hired.has(candidate.id) || filters.employedElsewhere?.has(candidate.id) || (filters.department && filters.department !== candidate.department)
       || (filters.role && filters.role !== candidate.role)
       || (term && ![candidate.name, candidate.role, candidate.department].join(' ').toLocaleLowerCase('en-GB').includes(term))) return [];
     const ratings = staffRatings(candidate);

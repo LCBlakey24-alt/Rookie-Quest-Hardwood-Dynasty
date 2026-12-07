@@ -19,9 +19,10 @@ type StaffScreenProps = {
   routine: ManagerRoutine;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   children: ReactNode;
+  employedElsewhere?: ReadonlySet<string>;
 };
 
-export function StaffScreen({ team, routine, onChange, children }: StaffScreenProps) {
+export function StaffScreen({ team, routine, onChange, children, employedElsewhere }: StaffScreenProps) {
   const [recruiting, setRecruiting] = useState(false);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
@@ -42,8 +43,8 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
 
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}
-    <StaffMarket team={team} department={routine.department}
-      onHire={(id) => onChange((current) => ({ ...current, department: hireStaff(team, current.department, id) }))} />
+    <StaffMarket team={team} department={routine.department} employedElsewhere={employedElsewhere}
+      onHire={(id) => onChange((current) => ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere) }))} />
   </section>;
 
   return (
@@ -66,7 +67,7 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
 
       {children}
 
-      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id))} />
+      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
 
       <article className="panel staff-panel">
         <div className="panel-header">

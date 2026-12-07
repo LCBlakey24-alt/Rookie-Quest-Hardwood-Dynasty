@@ -16,7 +16,10 @@ const {startNextSeason} = await mod('game/seasonTransition');
 const {makeLocalSeasonSave} = await mod('game/localSave');
 const {defaultRoutine} = await mod('game/managerRoutine');
 const {defaultTactics} = await mod('game/tactics');
-const {transferClubOffice} = await mod('game/clubAppointment');
+const {transferClubOffice,formerClubDepartment,formerClubHireIds} = await mod('game/clubAppointment');
+const {hireStaff,assignStaff,departmentMembers} = await mod('game/staffDepartment');
+const {staffMarketRows} = await mod('game/staffMarket');
+const {encodeLocalSeasonSave,decodeLocalSeasonSave} = await mod('game/localSave');
 const teams = competitions.BSBL.teams;
 const base = teams.find(t=>t.id==='bristol-breakers');
 const team = {...base,reputation:86};
@@ -157,6 +160,42 @@ if(process.env.HARDWOOD_REHIRE_FIXTURE){
  const save=makeLocalSeasonSave([],defaultTactics,[],club.id,'Balanced',null,club,[],[],813,0,
   {currentSeason:4,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
  writeFileSync(process.env.HARDWOOD_REHIRE_FIXTURE,JSON.stringify(save));
+}
+
+function staffReturnFixture() {
+ const {club,board,nextId}=repeatDismissal();
+ const destination=teams.find(t=>t.id===nextId);
+ const currentStaff=hireStaff(club,undefined,'staff-lucia-costa');
+ const formerStaff=assignStaff(hireStaff(destination,undefined,'staff-farah-ali'),'training','staff-farah-ali');
+ const history={...createEmptyCareerHistory(),competitionRulesId:competitions.BSBL.id,boardEmployment:board,
+   formerClubStaff:{[destination.id]:formerStaff}};
+ const routine={...defaultRoutine,department:currentStaff};
+ const save=makeLocalSeasonSave([],defaultTactics,[],club.id,'Balanced',null,club,[],[],813,0,
+   {currentSeason:4,careerPhase:'Regular Season',careerHistory:history},routine);
+ return {club,board,destination,history,currentStaff,formerStaff,routine,save};
+}
+
+test('changing jobs preserves each club’s department and rules out duplicate staff jobs, even after portability round-trip',()=>{
+ const {club,board,destination,currentStaff,formerStaff,save}=staffReturnFixture();
+ const restored=decodeLocalSeasonSave(encodeLocalSeasonSave(save));
+ const old=restored.careerHistory;
+ assert.deepEqual(formerClubDepartment(old,destination.id),formerStaff);
+ assert.equal(formerClubDepartment(old,destination.id).training,'staff-farah-ali');
+ const appointment=acceptBoardJob(applyBoardJob(board,teams,destination.id),teams,destination.id,4,22);
+ const next=transferClubOffice(old,club,destination,appointment,currentStaff);
+ assert.equal(formerClubDepartment(next,destination.id),undefined);
+ assert.deepEqual(formerClubDepartment(next,club.id),currentStaff);
+ assert.ok(departmentMembers(formerStaff).some(m=>m.id==='staff-farah-ali'));
+ const unavailable=formerClubHireIds(next,destination.id);
+ assert.ok(unavailable.has('staff-lucia-costa'));
+ assert.ok(!unavailable.has('staff-farah-ali'));
+ assert.equal(hireStaff(destination,formerStaff,'staff-lucia-costa',unavailable),formerStaff);
+ assert.ok(staffMarketRows(destination,formerStaff,{employedElsewhere:unavailable}).every(r=>r.candidate.id!=='staff-lucia-costa'));
+});
+
+if(process.env.HARDWOOD_STAFF_RETURN_FIXTURE){
+ const {writeFileSync}=await import('node:fs');
+ writeFileSync(process.env.HARDWOOD_STAFF_RETURN_FIXTURE,JSON.stringify(staffReturnFixture().save));
 }
 
 function budgetFixture() {

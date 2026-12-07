@@ -95,6 +95,7 @@ export type MarketDecision = {
 export type CareerHistory = {
   boardEmployment?: import('../game/boardEmployment').BoardEmployment;
   boardReviews?: (Pick<import('../game/boardEmployment').BoardEmployment, 'clubId' | 'season' | 'review' | 'wins' | 'targetWins' | 'ledger'> & { clubName: string })[];
+  formerClubStaff?: Record<string, import('../game/staffDepartment').StaffDepartment>;
   formerManagedClubs?: Record<string, Omit<Team, 'roster'>>;
   iberianPyramid?: import('../game/iberianPyramid').IberianPyramidState;
   iberianLastMovement?: import('../components/IberianPyramidPanel').IberianSeasonMovement;

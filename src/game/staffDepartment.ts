@@ -161,7 +161,9 @@ export function dutyLead(department: StaffDepartment | undefined, duty: StaffDut
   return { member: candidate ?? starterLead[duty], policy: candidate?.policy };
 }
 
-export function hireStaff(team: Team, department: StaffDepartment | undefined, candidateId: string) {
+export function hireStaff(team: Team, department: StaffDepartment | undefined, candidateId: string,
+  employedElsewhere?: ReadonlySet<string>) {
+  if (employedElsewhere?.has(candidateId)) return department;
   const staff = departmentMembers(department);
   const target = candidatesForDepartment(department).find(({ id }) => id === candidateId);
   if (!target || staff.some(({ id }) => id === candidateId) || !canHireStaffMember(staff, target, calculateStaffBudget(team)).canHire) return department;

@@ -1,3 +1,4 @@
+import { normaliseDepartment, type StaffDepartment } from './staffDepartment';
 import { establishMarketBaseline, replacementWageLimit } from './freeAgentMarket';
 import { startBoardEmployment, type BoardEmployment } from './boardEmployment';
 import { getTeamAnnualWages } from './contracts';
@@ -17,12 +18,28 @@ export function previewClubAppointment(history: CareerHistory, club: Team, seaso
   return { payroll, limit, signingRoom: Math.max(0, limit - payroll), backedCeiling, boardTarget };
 }
 
-export function transferClubOffice(history: CareerHistory, former: Team, next: Team, employment: BoardEmployment): CareerHistory {
+export function formerClubDepartment(history: CareerHistory, clubId: string) {
+  return normaliseDepartment(history.formerClubStaff?.[clubId]);
+}
+
+export function formerClubHireIds(history: CareerHistory, managedClubId: string) {
+  return new Set(Object.keys(history.formerClubStaff ?? {}).filter(id => id !== managedClubId)
+    .flatMap(id => formerClubDepartment(history, id)?.hires ?? []));
+}
+
+export function transferClubOffice(history: CareerHistory, former: Team, next: Team, employment: BoardEmployment,
+  formerDepartment?: StaffDepartment): CareerHistory {
   const { roster: formerRoster, ...formerIdentity } = former;
   const signed = new Set(next.roster.map(({ id }) => id));
+  const departedStaff = normaliseDepartment(formerDepartment);
+  const formerClubStaff = { ...history.formerClubStaff };
+  delete formerClubStaff[next.id];
+  if (departedStaff) formerClubStaff[former.id] = departedStaff;
+  else delete formerClubStaff[former.id];
   return resetMarketBaseline({
     ...history,
     boardEmployment: employment,
+    ...(Object.keys(formerClubStaff).length || history.formerClubStaff ? { formerClubStaff } : {}),
     formerManagedClubs: { ...history.formerManagedClubs, [former.id]: formerIdentity },
     rivalRosters: { ...history.rivalRosters, [former.id]: formerRoster, [next.id]: next.roster },
     rivalSignings: history.rivalSignings?.filter(({ teamId, player }) => teamId !== next.id || !signed.has(player.id)),

@@ -92,7 +92,7 @@ import { calculateStandings } from './game/calculateStandings';
 import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
-import { previewClubAppointment, transferClubOffice } from './game/clubAppointment';
+import { formerClubDepartment, formerClubHireIds, previewClubAppointment, transferClubOffice } from './game/clubAppointment';
 import { BoardEmploymentPanel, EmploymentJobCentre } from './components/BoardEmploymentPanel';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
@@ -1254,11 +1254,12 @@ export function App({ initialNamed, storageNotice }: {
     const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling);
     if (appointment === employment) return;
     const team = lockRosterContracts(club);
-    setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment));
+    const returningDepartment = formerClubDepartment(careerHistory, team.id);
+    setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment, routine.department));
     setSelectedTeamId(team.id);
     setSelectedTeamState(team);
     setRotationPlan(createDefaultRotation(team));
-    setRoutine(defaultRoutine);
+    setRoutine(returningDepartment ? { ...defaultRoutine, department: returningDepartment } : defaultRoutine);
     setTactics(defaultTactics);
     setTrainingFocus('Balanced');
     setTrainingMonth(undefined);
@@ -1860,7 +1861,8 @@ export function App({ initialNamed, storageNotice }: {
               focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
             recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
             onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
-          <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}>
+          <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}
+            employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id)}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
               trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} recoveryFixture={recoveryFixture}
               datedPreparedTeam={detailedThisFixture ? preparedForOdds?.team : undefined}

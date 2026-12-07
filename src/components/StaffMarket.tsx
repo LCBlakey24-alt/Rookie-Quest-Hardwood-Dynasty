@@ -12,7 +12,9 @@ const skillOptions = Object.entries(staffRatingLabels) as [StaffSkill, string][]
 const skillLabel = (key: StaffSkill, label: string) => key === 'scouting' ? 'Scouting ability' : label;
 const money = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
-export function StaffMarket({ team, department, onHire }: { team: Team; department?: StaffDepartment; onHire: (candidateId: string) => void }) {
+export function StaffMarket({ team, department, employedElsewhere, onHire }: {
+  team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; onHire: (candidateId: string) => void;
+}) {
   const [sort, setSort] = useState<StaffMarketSort>('wage');
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<StaffMarketFilters['department']>();
@@ -25,7 +27,7 @@ export function StaffMarket({ team, department, onHire }: { team: Team; departme
   const budget = calculateStaffBudget(team);
   const used = calculateUsedStaffBudget(staff);
   const confirmed = staff.find(({ id }) => id === confirmedId);
-  const rows = staffMarketRows(team, department, { sort, query, department: area, role, skill, minimum, hireableOnly });
+  const rows = staffMarketRows(team, department, { sort, query, department: area, role, skill, minimum, hireableOnly, employedElsewhere });
 
   return <section className="panel staff-market" aria-label="Staff Recruitment">
     <header className="panel-header">
