@@ -109,6 +109,7 @@ export type CareerHistory = {
   collegeBasketball?: CollegeSeason;
   nablDraft?: NABLDraftState;
   nablCouncil?: CouncilDecision[];
+  nablGovernors?: Record<string, import('../game/nablGovernor').GovernorOffice>;
   nablDraftArchive?: DraftArchive[];
   nablRookieRights?: RookieRights[];
   lastCollegeBasketball?: CollegeRecap;

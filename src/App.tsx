@@ -1,4 +1,7 @@
 import { NablCouncilPanel } from './components/NablCouncilPanel';
+import { GovernorBriefingPanel } from './components/GovernorBriefingPanel';
+import { bookGovernorMeeting, governorEvidence, governorFor, governorOffice, governorSlots, resolveGovernorMeeting, withGovernorOffice,
+  type GovernorAction, type GovernorSlot, type GovernorStance, type GovernorPriority } from './game/nablGovernor';
 import { nablLotteryWeights, resolveNablCouncil, type CouncilAdvice } from './game/nablCouncil';
 import { LeagueGovernancePanel } from './components/LeagueGovernancePanel';
 import { MatchdayFinancePanel } from './components/MatchdayFinancePanel';
@@ -524,6 +527,14 @@ export function App({ initialNamed, storageNotice }: {
   const boardAppointment = directorOffice(activeDirectorOffice).pending;
   const nextBoardMeeting = boardAppointment?.season === currentSeason && !pendingMatch ? boardAppointment : undefined;
   const boardFixtureDate = nextFixture ? fixtureDays.get(nextFixture.id) : undefined;
+  const storedGovernor = isNabl && careerHistory.nablGovernors && Object.hasOwn(careerHistory.nablGovernors,selectedTeam.id)
+    ? careerHistory.nablGovernors[selectedTeam.id] : undefined;
+  const activeGovernor = isNabl ? governorOffice(careerHistory,selectedTeam.id) : undefined;
+  const upcomingBriefing = activeGovernor?.booking?.season===currentSeason && !pendingMatch ? activeGovernor.booking : undefined;
+  const briefingSlots = isNabl && activeView==='Board & Finance' && careerPhase==='Regular Season'
+    ? futureClubFixtures.slice(0,2).flatMap(fixture=>governorSlots(currentSeason,fixture.id,trainingFixtureWindows.get(fixture.id)??[],
+      fixture.id===nextFixture?.id?routine.day:0)) : [];
+  const briefingEvidence = isNabl&&activeView==='Board & Finance' ? governorEvidence(selectedTeam,standings) : undefined;
   const academyPrefix = `brit-academy-${selectedTeam.id}-`;
   const academyMinutes = activeView === 'Board & Finance' ? results.filter(involvesClub).reduce((total,result) => {
     const box = result.homeTeamId===selectedTeam.id ? result.homeBoxScore : result.awayBoxScore;
@@ -542,7 +553,8 @@ export function App({ initialNamed, storageNotice }: {
     followingFixture: futureClubFixtures[1],
     recoveryFixture, recoveryFollowing: recoveryFor(futureClubFixtures[1]?.id),
     detailed: detailedThisFixture,
-    meeting: nextBoardMeeting && { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name },
+    meeting: nextBoardMeeting ? { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name }
+      : upcomingBriefing && { ...upcomingBriefing, name:governorFor(selectedTeam.id).name, title:'Governor' },
     inProgress: Boolean(pendingMatch),
   });
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
@@ -560,6 +572,7 @@ export function App({ initialNamed, storageNotice }: {
   const injuredCount = selectedTeam.roster.filter((player) => Boolean(player.injury)).length;
   const developmentReady = selectedTeam.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential).length;
   const managerTasks = [
+    upcomingBriefing ? `Governor briefing: ${governorFor(selectedTeam.id).name} · ${fixtureDate(upcomingBriefing.date,true)}.` : null,
     nextBoardMeeting ? `Board meeting: ${directorFor(selectedTeam.id,nextBoardMeeting.role).name} · ${fixtureDate(nextBoardMeeting.date,true)}.` : null,
     tiredCount > 0 ? `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` : null,
     injuredCount > 0 ? `${injuredCount} injury case${injuredCount === 1 ? '' : 's'} need minute protection` : null,
@@ -922,6 +935,32 @@ export function App({ initialNamed, storageNotice }: {
     if (next) updateDirectorOffice(next);
   }
 
+  function handleBookGovernor(target: GovernorSlot) {
+    if (!activeGovernor || !nextFixture || pendingMatch || simulationLock.current) return;
+    const office = bookGovernorMeeting(activeGovernor,target,briefingSlots,{ season:currentSeason,fixtureId:nextFixture.id,day:routine.day });
+    if (office) setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,office));
+  }
+
+  function handleGovernorBriefing(action: GovernorAction, brief?: { stance:GovernorStance; priority:GovernorPriority }) {
+    if (!activeGovernor || !upcomingBriefing || !nextFixture || simulationLock.current || pendingMatch) return;
+    if (action==='Advance') return;
+    const fixtureId = action==='Cancel' ? upcomingBriefing.fixtureId : nextFixture.id;
+    const day = fixtureId===nextFixture.id ? routine.day : -1;
+    const office = resolveGovernorMeeting(activeGovernor,selectedTeam.id,{ season:currentSeason,fixtureId,day },action,brief,briefingEvidence);
+    if (!office) return;
+    setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,office));
+    if (action!=='Cancel') progressPrep(action==='Attend');
+  }
+
+  function progressPrep(attending: boolean) {
+    const prepared = runDatedPrepStep({ team: selectedTeam,
+      routine:attending && !detailedThisFixture ? meetingTrainingRoutine(routine) : routine,
+      manualFocus:trainingFocus,clearDays,recoveryFixture,dates:nextTrainingDates,plan:detailedTraining,log:detailedTrainingLog });
+    setSelectedTeamState(prepared.team);
+    setRoutine({ ...prepared.routine,training:routine.training });
+    if (prepared.log!==detailedTrainingLog) setCareerHistory(previous=>({ ...previous,teamTrainingLog:prepared.log }));
+  }
+
   function handleAdvanceDay(action: MeetingAction = 'Advance', agenda?: MeetingAgenda) {
     if (simulationLock.current || pendingMatch || !preparationDue || routine.day>=MATCH_DAY) return;
     const changed = nextFixture && resolveDirectorMeeting(activeDirectorOffice, { season:currentSeason,fixtureId:nextFixture.id,
@@ -929,12 +968,10 @@ export function App({ initialNamed, storageNotice }: {
     if (action!=='Advance' && !changed) return;
     if (changed) updateDirectorOffice(changed);
     if (action==='Cancel') return;
-    const prepared = runDatedPrepStep({ team: selectedTeam,
-      routine:action==='Attend' && !detailedThisFixture ? meetingTrainingRoutine(routine) : routine,
-      manualFocus: trainingFocus, clearDays, recoveryFixture, dates: nextTrainingDates, plan: detailedTraining, log: detailedTrainingLog });
-    setSelectedTeamState(prepared.team);
-    setRoutine({ ...prepared.routine,training:routine.training });
-    if (prepared.log !== detailedTrainingLog) setCareerHistory(previous => ({ ...previous, teamTrainingLog: prepared.log }));
+    const missed = activeGovernor && nextFixture && resolveGovernorMeeting(activeGovernor,selectedTeam.id,
+      { season:currentSeason,fixtureId:nextFixture.id,day:routine.day },'Advance');
+    if (missed) setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,missed));
+    progressPrep(action==='Attend');
   }
 
   function createBatchState(settleMarket = true) {
@@ -944,6 +981,7 @@ export function App({ initialNamed, storageNotice }: {
       rivalWorkload: history.rivalWorkload,
       matchdayReceipts: readGateLedger(history),
       directorOffice: activeDirectorOffice,
+      governorOffice: storedGovernor,
       trainingLog: detailedTrainingLog,
       managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport,
       clubs: applyRivalRosters(mergeTeamState(teams, selectedTeam), history, currentSeason, selectedTeam.id),
@@ -994,7 +1032,10 @@ export function App({ initialNamed, storageNotice }: {
         })) : undefined;
     const directorOffice = prepared ? resolveDirectorMeeting(state.directorOffice,
       { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.directorOffice : state.directorOffice;
-    return { match, preparedRoutine: prepared?.routine ?? null, trainingLog: prepared?.log ?? state.trainingLog, gate, directorOffice };
+    const governor = prepared && state.governorOffice ? resolveGovernorMeeting(
+      governorOffice({ nablGovernors:{[selectedTeam.id]:state.governorOffice} },selectedTeam.id),selectedTeam.id,
+      { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.governorOffice : state.governorOffice;
+    return { match, preparedRoutine: prepared?.routine ?? null, trainingLog: prepared?.log ?? state.trainingLog, gate, directorOffice, governor };
   }
 
   function settleFixture(fixtureId: string, match: MatchAtBreak, preparedRoutine: ManagerRoutine | null,
@@ -1051,8 +1092,8 @@ export function App({ initialNamed, storageNotice }: {
   function simulateFixturesBatch(fixtures: Fixture[], state: ReturnType<typeof createBatchState>) {
     const batchResults: SimulatedGameResult[] = [];
     for (const fixture of fixtures) {
-      const { match, preparedRoutine, trainingLog, gate, directorOffice } = startFixture(fixture, state);
-      const settled = settleFixture(fixture.id, match, preparedRoutine, { ...state, trainingLog, directorOffice }, gate);
+      const { match, preparedRoutine, trainingLog, gate, directorOffice, governor } = startFixture(fixture, state);
+      const settled = settleFixture(fixture.id, match, preparedRoutine, { ...state, trainingLog, directorOffice, governorOffice:governor }, gate);
       const result = modernFixtures && !preparedRoutine ? compactFixtureResult(settled.result) : settled.result;
       batchResults.push(modernFixtures ? { ...result, fixtureId: fixture.id } : result);
       state = settled.state;
@@ -1067,7 +1108,7 @@ export function App({ initialNamed, storageNotice }: {
     runSimAction(() => {
       const { batchResults, state } = simulateFixturesBatch(fixtures.slice(0, index), createBatchState());
       const fixture = fixtures[index];
-      const { match, preparedRoutine, trainingLog, gate, directorOffice } = startFixture(fixture, state, live);
+      const { match, preparedRoutine, trainingLog, gate, directorOffice, governor } = startFixture(fixture, state, live);
       if (!preparedRoutine) return;
       if (batchResults.length) {
         commitBatchState(state);
@@ -1078,6 +1119,7 @@ export function App({ initialNamed, storageNotice }: {
         setCareerHistory(previous => ({ ...previous, teamTrainingLog: trainingLog }));
       }
       if (directorOffice && directorOffice!==state.directorOffice) updateDirectorOffice(directorOffice);
+      if (governor && governor!==state.governorOffice) setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,governor));
       setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine, ...(gate ? { gate } : {}),
         ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
     });
@@ -1126,11 +1168,13 @@ export function App({ initialNamed, storageNotice }: {
   function commitBatchState(state: ReturnType<typeof createBatchState>) {
     setCareerHistory(previous => {
       const directorChanged = state.directorOffice && state.directorOffice!==previous.boardDirectors?.[selectedTeam.id];
-      return (!directorChanged && previous.rivalWorkload === state.rivalWorkload
+      const governorChanged = state.governorOffice && state.governorOffice!==previous.nablGovernors?.[selectedTeam.id];
+      return (!directorChanged && !governorChanged && previous.rivalWorkload === state.rivalWorkload
       && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
       : { ...previous, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
-        ...(directorChanged && { boardDirectors:{ ...previous.boardDirectors,[selectedTeam.id]:state.directorOffice! } }) };
+        ...(directorChanged && { boardDirectors:{ ...previous.boardDirectors,[selectedTeam.id]:state.directorOffice! } }),
+        ...(governorChanged && { nablGovernors:{ ...previous.nablGovernors,[selectedTeam.id]:state.governorOffice! } }) };
     });
     setSelectedTeamState(state.managedTeam);
     setRoutine(state.routine);
@@ -1708,6 +1752,8 @@ export function App({ initialNamed, storageNotice }: {
               <>
                 <p>Preparation: {calendar.position} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : clearDays === 0 ? 'No passive rest' : 'Recovery'}</p>
                 <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={() => handleAdvanceDay()}>{leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>
+                {upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&
+                  <button className="primary-action" onClick={()=>setActiveView('Board & Finance')}>Open governor briefing</button>}
                 {nextBoardMeeting?.day === routine.day && <button className="primary-action" onClick={() => setActiveView('Board & Finance')}>Open board meeting</button>}
                 <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
                 {selectedTeam.roster.some((player) => player.injury?.medical) &&
@@ -1882,6 +1928,11 @@ export function App({ initialNamed, storageNotice }: {
             }
           }} />}
         {activeView === 'Board & Finance' && <>
+          {activeGovernor && briefingEvidence && <GovernorBriefingPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeGovernor}
+            season={currentSeason} choices={briefingSlots} activeFixtureId={nextFixture?.id} day={routine.day}
+            busy={isSimulating||Boolean(pendingMatch)} detailed={detailedThisFixture}
+            trainingLead={dutyLead(routine.department,'training').member.name} evidence={briefingEvidence}
+            onBook={handleBookGovernor} onResolve={handleGovernorBriefing} />}
           {employment && !employment.outOfWork && meetingEvidence &&
             <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
               day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
@@ -1993,7 +2044,8 @@ export function App({ initialNamed, storageNotice }: {
         ))}
         {isNabl && (activeView === 'League' || activeView === 'Summary' && champion) &&
           <NablCouncilPanel key={currentSeason} history={careerHistory} season={currentSeason} complete={Boolean(champion)}
-            busy={isSimulating || Boolean(pendingMatch)} clubNames={new Map(effectiveTeams.map(club => [club.id, club.name]))} onSubmit={handleCouncilVote} />}
+            busy={isSimulating || Boolean(pendingMatch)} clubNames={new Map(effectiveTeams.map(club => [club.id, club.name]))}
+            clubId={selectedTeam.id} onOpenBriefing={()=>setActiveView('Board & Finance')} onSubmit={handleCouncilVote} />}
         {activeView === 'League' && <LeagueGovernancePanel key={leagueName} league={leagueName} />}
         {activeView === 'Playoffs' && (post ? <NablPlayoffs post={post} league={leagueName} playIn={playInEnabled}
           ready={outstanding.length === 0} gamesLeft={outstanding.length} user={selectedTeam.id}

@@ -18,7 +18,7 @@ type CalendarInput = {
   previousFixture?: Pick<CalendarFixture, 'round'>;
   inProgress?: boolean;
   detailed?: boolean;
-  meeting?: { fixtureId: string; day: number; name: string };
+  meeting?: { fixtureId: string; day: number; name: string; title?: string; date?: number };
   recoveryFixture?: boolean;
   recoveryFollowing?: boolean;
   mode?: 'weekly' | 'fixture';
@@ -52,14 +52,16 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
       : detailed ? 'See team training calendar'
       : slot ? `${FOCUS_LABELS[(following ? recoveryFollowing : recoveryFixture) ? 'Conditioning' : resolveTraining(team, plan, trainingFocus, slot)]} practice`
       : (following ? beforeNext : rest) === 'Back-to-back' ? 'No passive rest' : 'Recovery';
+    const hasMeeting = meeting && scheduled?.id === meeting.fixtureId && day === meeting.day;
     const date = matchDate === undefined ? undefined : mode === 'weekly'
-      ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : undefined;
+      ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : hasMeeting ? meeting.date : undefined;
     return {
       date,
       weekday: mode === 'fixture' ? slotLabel(day) : WEEK_DAYS[day],
       shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
-      meeting: meeting && scheduled?.id === meeting.fixtureId && day === meeting.day ? meeting.name : undefined,
+      meeting: hasMeeting ? meeting.name : undefined,
+      meetingTitle: meeting?.title,
     };
   }) : [];
   const note = inProgress ? 'Match in progress' : !fixture

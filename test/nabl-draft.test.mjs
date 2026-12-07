@@ -24,6 +24,7 @@ const { getPlayerContract } = await mod('game/contracts');
 
 
 const { finishDraftYear } = await mod('game/nablDraftRoster');
+const { bookGovernorMeeting, governorEvidence, governorFor, governorOffice, resolveGovernorMeeting, withGovernorOffice } = await mod('game/nablGovernor');
 
 const seed = 72, season = 3;
 const score = (f, winnerTeamId = f.homeTeamId) => ({ fixtureId: f.id, homeTeamId: f.homeTeamId,
@@ -215,4 +216,13 @@ test('skipping the meeting settles a neutral ballot on rollover; a saved explici
 if (process.env.HARDWOOD_COUNCIL_FIXTURE) {
   const passAtOffseason = Array.from({length:100},(_,i)=>i+1).find(i=>hasPassed(i,{ ...councilInput,season }));
   writeFileSync(process.env.HARDWOOD_COUNCIL_FIXTURE,JSON.stringify({ ...snapshot(noDecision), rngSeed:passAtOffseason }));
+}
+
+if (process.env.HARDWOOD_GOVERNOR_BALLOT_FIXTURE) {
+  const prep={season,fixtureId:regularResults[0].fixtureId,day:1,date:21100};
+  const booked=bookGovernorMeeting(governorOffice(noDecision,managed.id),prep,[prep]);
+  const brief={stance:'Support',priority:governorFor(managed.id).priority};
+  const prepared=resolveGovernorMeeting(booked,managed.id,prep,'Attend',brief,governorEvidence(rosterTeam,standings));
+  assert.ok(prepared.last.strength>0);
+  writeFileSync(process.env.HARDWOOD_GOVERNOR_BALLOT_FIXTURE,JSON.stringify(snapshot(withGovernorOffice(noDecision,managed.id,prepared))));
 }
