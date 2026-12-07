@@ -13,6 +13,11 @@ def wait_save(page):
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)
 
 
+def fixture_club(page, side):
+    participant = page.locator('.gm-fixture-club').filter(has=page.get_by_text(side, exact=True))
+    return ' '.join(participant.locator('.club-wordmark').text_content().split())
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
                                  args=['--no-sandbox', '--no-zygote'])
@@ -43,8 +48,10 @@ with sync_playwright() as pw:
             expect(matchday).to_contain_text(f'Current price: £{price}')
         dashboard.click()
         for _ in range(6):
-            if '· Home ·' in page.locator('.match-day-header').inner_text():
+            if fixture_club(page, 'Home') == 'Bristol Breakers':
+                assert fixture_club(page, 'Away') == opponent.split(': ', 1)[1]
                 break
+            assert fixture_club(page, 'Away') == 'Bristol Breakers'
             button(page, 'Quick Sim My Next Game').click()
             finance.click()
             expect(matchday).to_contain_text('0 home games recorded')
@@ -91,6 +98,20 @@ with sync_playwright() as pw:
             expect(matchday).to_contain_text('1 home game recorded')
             assert receipt.inner_text() == observed[mode]
         expect(page.get_by_role('article', name='Player payroll budget')).to_contain_text(original_budget.split('Annual player budget: ')[1].splitlines()[0])
+        if mode == 'quick':
+            # Follow the venue labels through the first road date and compare the actual ledger.
+            for _ in range(22):
+                receipts = matchday.get_by_role('list', name='Matchday receipts')
+                before = receipts.inner_text()
+                dashboard.click()
+                away = fixture_club(page, 'Away') == 'Bristol Breakers'
+                button(page, 'Quick Sim My Next Game').click()
+                finance.click()
+                if away:
+                    assert receipts.inner_text() == before
+                    break
+            else:
+                raise AssertionError('Did not find an away date to verify')
         assert not errors, errors
         page.close()
     assert observed['halftime'] == observed['live'], observed

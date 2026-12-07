@@ -68,7 +68,9 @@ with sync_playwright() as runner:
     assert page.get_by_label('Annual salary (£)').input_value() == ''
 
     button(page,'Staff').click()
+    button(page,'Staff Recruitment').click()
     button(page,'Hire Elin Morgan').click()
+    expect(page.get_by_text('Elin Morgan joined as Physio.')).to_be_visible()
     button(page,'Trade Centre').click()
     form = page.get_by_role('group', name='Propose a player swap')
     form.locator('select').nth(0).select_option('glasgow-giants')

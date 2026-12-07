@@ -31,7 +31,12 @@ def close_panel(dialog, close_name, trigger, motion=True):
       return {closed: !panel.open, clear: !!hit && !panel.contains(hit),
         fading: panel.getAnimations().some(a => a.transitionProperty === 'opacity')};
     }""")
-    assert result == {'closed': True, 'clear': True, 'fading': motion}, result
+    # Older Chromium builds use the instant-close fallback so the outgoing
+    # panel cannot capture pointer or focus input after the native modal closes.
+    can_animate_exit = dialog.evaluate("""() => CSS.supports(
+      '(transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert)'
+    )""")
+    assert result == {'closed': True, 'clear': True, 'fading': motion and can_animate_exit}, result
     expect(trigger).to_be_focused()
 
 
