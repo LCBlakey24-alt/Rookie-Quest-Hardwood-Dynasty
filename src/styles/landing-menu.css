@@ -335,12 +335,12 @@
 }
 .gm-menu-button:hover { border-color: #ff9a4d; }
 .gm-menu-primary { color: #0b1118; background: #ff9a4d; border-color: #ff9a4d; }
-.gm-title-screen :is(button, input, select, h2, h3):focus-visible { outline: 3px solid #ffdd9e; outline-offset: 3px; }
+.gm-title-screen :is(button, input, select, textarea, h2, h3):focus-visible { outline: 3px solid #ffdd9e; outline-offset: 3px; }
 .gm-menu-pane { display: grid; gap: .55rem; max-width: 44rem; }
 .gm-menu-pane :is(h2, h3) { margin: 0; }
 .gm-menu-pane > button { width: fit-content; }
 .gm-menu-pane label { display: grid; gap: .35rem; max-width: 100%; font-weight: 700; }
-.gm-menu-pane :is(select, input) { font: inherit; background: #131d28; color: #f3f5f7; border: 1px solid #54667b; border-radius: 6px; padding: .4em; max-width: 100%; }
+.gm-menu-pane :is(select, input, textarea) { font: inherit; background: #131d28; color: #f3f5f7; border: 1px solid #54667b; border-radius: 6px; padding: .4em; max-width: 100%; }
 .gm-menu-career, .gm-menu-slot { padding: .6rem .85rem; border-left: 2px solid #63dbc7; background: #131d28; }
 .gm-menu-slot p { overflow-wrap: anywhere; }
 .gm-menu-actions { display: flex; flex-wrap: wrap; gap: .55rem; padding-block: .25rem; }
@@ -376,3 +376,5 @@
 .gm-career-name { display: grid; gap: .3rem; width: min(100%, 23rem); font-weight: 750; }
 .gm-career-name input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: #f3f5f7; background: #131d28; border: 1px solid #54667b; border-radius: 6px; padding: .45rem; }
 .gm-menu-button:disabled { opacity: .65; cursor: default; }
+
+.gm-menu-pane textarea { box-sizing: border-box; width: 100%; resize: vertical; }

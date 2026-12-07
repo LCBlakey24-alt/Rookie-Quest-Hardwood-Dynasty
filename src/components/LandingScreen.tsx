@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
-export type TitlePage = 'title' | 'load' | 'settings';
+export type TitlePage = 'title' | 'load' | 'settings' | 'playtest';
+declare const __HARDWOOD_BUILD__: string;
 const displays = ['Normal', 'Compact', 'Ultra', 'TV'] as const;
 type Display = typeof displays[number];
 type Motion = 'Standard' | 'Reduced';
@@ -53,6 +54,9 @@ export function LandingScreen(props: LandingProps) {
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const focus = useRef<HTMLElement>(null);
+  const feedbackField = useRef<HTMLTextAreaElement>(null);
+  const feedbackTemplate = `Hardwood Dynasty browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
+  const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
 
   useEffect(() => { focus.current?.focus({ preventScroll: true }); }, [path]);
@@ -70,6 +74,17 @@ export function LandingScreen(props: LandingProps) {
     setNotice(null);
     setChoice(null);
     setPage(to);
+  }
+
+  async function copyFeedback() {
+    try {
+      await navigator.clipboard.writeText(feedback);
+      setNotice('Feedback copied. Nothing was sent.');
+    } catch {
+      feedbackField.current?.focus();
+      feedbackField.current?.select();
+      setNotice('Automatic copy is unavailable. Copy the selected text using your keyboard or browser.');
+    }
   }
 
   function pick(selection: Choice, suggestedName = '') {
@@ -144,6 +159,7 @@ export function LandingScreen(props: LandingProps) {
               onClick={props.onNewCareer}>New GM Career</button>
             <button className="gm-menu-button" onClick={() => navigate('load')}>Load Game</button>
             <button className="gm-menu-button" onClick={() => navigate('settings')}>Settings</button>
+            <button className="gm-menu-button" onClick={() => navigate('playtest')}>Playtest &amp; feedback</button>
           </section>
         )}
         {page === 'load' && (
@@ -223,6 +239,20 @@ export function LandingScreen(props: LandingProps) {
                 <button className="gm-menu-button" disabled={busy} type="button" onClick={() => navigate('load')}>Cancel</button>
               </div>
             </form>}
+          </section>
+        )}
+        {page === 'playtest' && (
+          <section className="gm-menu-pane" aria-labelledby="playtest-heading">
+            <h2 ref={(node) => { focus.current = node; }} id="playtest-heading" tabIndex={-1}>Browser playtest</h2>
+            <p>Start a GM career, pick a club and play your first game. Then reload and check you can continue where you left off.</p>
+            <p>This early build is free to test. Saves are stored in this browser. Export a backup in Load Game before changing browsers or clearing site data.</p>
+            <label>Feedback <textarea ref={feedbackField} rows={10} maxLength={4000}
+              value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
+            <p>Copy this note to share with whoever invited you to test. Nothing is sent or saved by this form. Don’t include passwords or private information.</p>
+            <div className="gm-menu-actions">
+              <button className="gm-menu-button gm-menu-primary" onClick={() => void copyFeedback()}>Copy feedback</button>
+              <button className="gm-menu-button" onClick={() => navigate('title')}>Back to main menu</button>
+            </div>
           </section>
         )}
         {page === 'settings' && (
