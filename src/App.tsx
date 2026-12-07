@@ -230,6 +230,7 @@ export function App({ initialNamed, storageNotice }: {
   const [latestDevelopmentReport, setLatestDevelopmentReport] = useState<PlayerDevelopmentChange[]>(initialSave?.latestDevelopmentReport ?? []);
   const [tactics, setTactics] = useState<TacticalSettings>(initialSave?.tactics ?? defaultTactics);
   const [savedAt, setSavedAt] = useState<string | null>(initialSave?.savedAt ?? null);
+  const [confirmedKit, setConfirmedKit] = useState(initialSave?.selectedTeamState?.kit);
   const [saveWarning, setSaveWarning] = useState<{ message: string; unsaved: boolean } | null>(null);
   const currentSaveRaw = useRef<string | null>(initialSave ? encodeLocalSeasonSave(initialSave) : null);
   const [routine, setRoutine] = useState<ManagerRoutine>(initialSave?.managerRoutine ?? defaultRoutine);
@@ -412,7 +413,10 @@ export function App({ initialNamed, storageNotice }: {
     if (!id) {
       const write = writeLocalSeason(snapshot);
       currentSaveRaw.current = write.encoded;
-      if (write.primary === 'saved') setSavedAt(snapshot.savedAt);
+      if (write.primary === 'saved') {
+        setSavedAt(snapshot.savedAt);
+        setConfirmedKit(snapshot.selectedTeamState?.kit);
+      }
       setSaveWarning(write.primary === 'failed'
         ? { message: `Career not saved (${write.reason}). Export the current career before closing or reloading.`, unsaved: true }
         : write.backup === 'failed' ? { message: 'Career saved, but the previous backup could not be updated.', unsaved: false } : null);
@@ -427,6 +431,7 @@ export function App({ initialNamed, storageNotice }: {
       if (selected?.id !== id) return;
       try {
         activeSlot.current = await checkpointCareer(selected, snapshot, encoded);
+        setConfirmedKit(snapshot.selectedTeamState?.kit);
         setSavedAt(snapshot.savedAt);
         setSaveWarning(null);
       } catch (error) {
@@ -732,6 +737,7 @@ export function App({ initialNamed, storageNotice }: {
     resetSimulationRng(nextSeed, save.rngCalls);
     currentSaveRaw.current = encodeLocalSeasonSave(save);
     setSavedAt(save.savedAt);
+    setConfirmedKit(save.selectedTeamState?.kit);
     setSaveWarning(null);
     setHasCareer(true);
     resumeCareer();
@@ -1700,7 +1706,7 @@ export function App({ initialNamed, storageNotice }: {
             : openingCampResult.changes.some(change => change.after !== change.before) ? 'skill improvements recorded.' : 'attended; no rating gain.'}</p>
           <button className="secondary-action" onClick={() => setActiveView('Development')}>Review camp results</button>
         </article>}
-        {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
+        {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
 
         {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
           <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>

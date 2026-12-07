@@ -57,7 +57,7 @@ with sync_playwright() as pw:
     studio.get_by_label("Kit pattern").select_option("tide")
     expect(studio.get_by_role("status").filter(has_text="number may be hard to read")).to_be_visible()
     button("Save kits").click()
-    expect(page.get_by_text("Saving career…", exact=True)).to_have_count(0)
+    expect(studio.get_by_role("status")).to_have_text("Kits saved.")
     page.reload()
     button("Continue").click()
     studio.locator("summary").click()

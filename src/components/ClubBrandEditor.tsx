@@ -89,7 +89,10 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
   </fieldset>;
 }
 
-export function ManagedKits({ team, onSave }: { team: KitTeam; onSave: (kit: ClubKit) => void }) {
+export function ManagedKits({ team, confirmedKit, onSave }: {
+  team: KitTeam; confirmedKit?: ClubKit; onSave: (kit: ClubKit) => void;
+}) {
+  const [submitted, setSubmitted] = useState<ClubKit | null>(null);
   const [draft, setDraft] = useState<ClubKit | null>(null);
   const [editing, setEditing] = useState(false);
   return <details className="panel club-kit-preview">
@@ -97,13 +100,18 @@ export function ManagedKits({ team, onSave }: { team: KitTeam; onSave: (kit: Clu
     {editing ? <>
       <ClubKitEditor team={{ ...team, kit: draft ?? team.kit }} onChange={setDraft} />
       <button type="button" className="primary-action" onClick={() => {
-        if (draft) onSave(normalizeClubKit(draft, team.id, team.primaryColor));
+        if (draft) {
+          const kit = normalizeClubKit(draft, team.id, team.primaryColor);
+          setSubmitted(kit);
+          onSave(kit);
+        }
         setEditing(false); setDraft(null);
       }}>Save kits</button>
       <button type="button" className="option-button" onClick={() => { setEditing(false); setDraft(null); }}>Cancel</button>
     </> : <>
       <ClubKits team={team} />
-      <button type="button" className="option-button" onClick={() => setEditing(true)}>Edit kits</button>
+      <button type="button" className="option-button" onClick={() => { setSubmitted(null); setEditing(true); }}>Edit kits</button>
+      {submitted && submitted === confirmedKit && <span role="status">Kits saved.</span>}
     </>}
   </details>;
 }
