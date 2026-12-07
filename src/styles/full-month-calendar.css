@@ -1,0 +1,14 @@
+.full-month-calendar { display: grid; gap: .8rem; min-width: 0; }
+.full-month-toolbar { gap: .55rem; flex-wrap: wrap; }
+.full-month-toolbar h3 { min-width: 9rem; text-align: center; }
+.full-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.full-month-weekday { padding: .22rem .45rem; color: var(--muted, #98a4bc); text-decoration: none; }
+.full-month-cell, .full-month-void { min-width: 0; min-height: 4.05rem; }
+.full-month-cell { display: grid; align-content: start; justify-items: start; gap: .25rem; padding: .4rem; overflow-wrap: anywhere; text-align: left; color: inherit; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.13); }
+.full-month-cell[data-fixture=true] { border-inline-start: 3px solid var(--team-primary, #e2a759); }
+.full-month-cell[data-selected=true] { background: rgba(255,255,255,.095); outline: 2px solid currentColor; outline-offset: -2px; }
+.full-month-cell time { font-weight: 700; }
+.full-month-cell span, .full-month-cell small { font-size: .77rem; line-height: 1.15; }
+.full-month-fixtures ul { margin-block: .3rem; padding-left: 1.2rem; }
+.full-month-fixtures li { margin-block: .35rem; }
+.full-month-fixtures li button { margin-left: .6rem; }

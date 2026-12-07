@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
-import { replyIsVisible, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
+import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
 import { rivalCoreRoster } from '../game/rivalRollover';
 
-export function TradeCentre({ context, onOffer, onConfirm, onWithdraw }: {
+export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, onMedical }: {
   context: TradeContext; onOffer: (terms: TradeTerms) => void; onConfirm: () => void; onWithdraw: () => void;
+  onScout?: () => void; onMedical?: () => void;
 }) {
   const [rivalId, setRival] = useState('');
   const [outgoingId, setOutgoing] = useState('');
@@ -13,6 +14,7 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw }: {
   const windowOpen = tradeWindowOpen(context);
   const offer = history.clubTradeOffer;
   const active = offer && !offer.closed && offer.sent.season === clock.season ? offer : undefined;
+  const refused = offer?.closed === 'rival-withdrew' && offer.sent.season === clock.season ? offer : undefined;
   const arrived = Boolean(active && replyIsVisible(active, clock));
   const isWaiting = Boolean(active && !arrived);
   const approved = Boolean(active && arrived && active.reply.kind === 'accept');
@@ -20,19 +22,52 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw }: {
   const terms = { rivalId, incomingId, outgoingId };
   const preview = rival && outgoingId && incomingId ? tradePreview(context, terms) : null;
   const finalCheck = approved && active ? tradePreview(context, active) : null;
+  const medicalBlock = active ? tradeMedicalBlock(active, clock) : undefined;
+  const eligibleScout = qualifiedTradeReviewer(context.reviewers?.scout);
+  const eligibleMedic = qualifiedTradeReviewer(context.reviewers?.medic);
   return <section className="panel trade-centre">
     <h3>Trade Centre</h3>
     <p className="muted">BSBL · One contracted player each · Through Round {starterTradeRules.throughRound}. No cash, draft picks or cross-league deals.</p>
     {!windowOpen && <p role="status">The trade window is closed or a match is underway.</p>}
+    {refused && <article className="panel" aria-label="Refused medical inspection">
+      <h4>Medical inspection refused</h4>
+      <p>{refused.medical?.by}: {refused.medical?.report}</p>
+      <p role="status">The proposed swap is closed. Both rosters are unchanged.</p>
+    </article>}
     {active && <article className="panel" aria-label="Current offer">
       <h4>{active.rivalName} · {active.rivalGM}</h4>
       <p>{active.outgoingName} for {active.incomingName}</p>
       {isWaiting ? <p role="status">Awaiting their reply · Next simulated day</p> : <>
         <p role="status">{active.reply.kind === 'accept' ? 'Accepted in principle' : active.reply.kind === 'counter' ? 'Counteroffer' : 'Declined'}: {active.reply.reason}</p>
         {active.reply.kind === 'counter' && <p>They asked for {active.reply.outgoingName} instead.</p>}
+        {active.claim && <div>
+          <h5>Rival manager’s claim · Unverified</h5>
+          <p>{active.rivalGM}: “{active.claim.quote}”</p>
+        </div>}
       </>}
+      {approved && <div className="assistant-notes" aria-label="Trade due diligence">
+        {active.scout ? <div className="assistant-note">
+          <strong>Scout report · {active.scout.by}</strong>
+          <span>{active.scout.read} Confidence: {active.scout.confidence}.</span>
+        </div> : onScout && <div className="assistant-note">
+          <strong>Independent scouting</strong>
+          <span>{eligibleScout ? `Ask ${context.reviewers?.scout?.name} to review the claim.` : 'A qualified scout is unavailable.'}</span>
+          <button type="button" className="secondary-action" disabled={!finalCheck?.ok || !eligibleScout} onClick={onScout}>Request scout report</button>
+        </div>}
+        <div className="assistant-note">
+          <strong>Medical inspection{active.medical ? ` · ${active.medical.by}` : ''}</strong>
+          <span>{active.medical?.report ?? 'No inspection. Confirming means you accept the risk of a player arriving with an unknown availability issue.'}</span>
+          {!medicalReviewIsCurrent(active, clock) && onMedical && <>
+            <span>{eligibleMedic
+              ? `Ask ${context.reviewers?.medic?.name} to review readiness. The rival manager can refuse and walk away.`
+              : 'A qualified medical reviewer is unavailable.'}</span>
+            <button type="button" className="secondary-action" disabled={!finalCheck?.ok || !eligibleMedic} onClick={onMedical}>Request medical inspection</button>
+          </>}
+        </div>
+        {medicalBlock && <p className="warning" role="status">{medicalBlock}</p>}
+      </div>}
       <div className="action-row">
-        {approved && <button className="primary-action" type="button" disabled={!finalCheck?.ok} onClick={onConfirm}>Confirm player swap</button>}
+        {approved && <button className="primary-action" type="button" disabled={!finalCheck?.ok || Boolean(medicalBlock)} onClick={onConfirm}>Confirm player swap</button>}
         {arrived && active.reply.kind === 'counter' && <button className="secondary-action" type="button" disabled={!windowOpen} onClick={() => {
           if (active.reply.kind !== 'counter') return;
           setRival(active.rivalId); setIncoming(active.incomingId); setOutgoing(active.reply.outgoingId);

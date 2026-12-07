@@ -1,21 +1,22 @@
 import { useState } from 'react';
-import { createFreeAgentContract } from '../game/freeAgents';
-import { formatMoney } from '../game/contracts';
-import { getScoutReport, recruitmentScouts, scoutFocus, savedShortlist, SHORTLIST_LIMIT, type ScoutFocus } from '../game/recruitment';
+import { PublicRecruitmentStats } from './PublicRecruitmentStats';
+import type { PublicRecruitmentLine } from '../game/publicRecruitment';
+import { getScoutReport, recruitmentScouts, scoutFocus, scoutReportArrived, savedShortlist, SHORTLIST_LIMIT, type ScoutFocus } from '../game/recruitment';
 import { skillLabels } from '../game/playerSkills';
+import type { GMClock } from '../game/gmCommunications';
 import type { StaffDepartment } from '../game/staffDepartment';
-import type { Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 
 export type RecruitmentControls = {
   history: CareerHistory;
   department?: StaffDepartment;
+  clock?: GMClock;
   onShortlist: (id: string) => void;
   onReport: (id: string, scout: string, focus: ScoutFocus) => void;
 };
 
-export function RecruitmentCompare({ market, team, recruitment }: {
-  market: FreeAgentEntry[]; team: Team; recruitment: RecruitmentControls;
+export function RecruitmentCompare({ market, recruitment, publicStats }: {
+  market: FreeAgentEntry[]; recruitment: RecruitmentControls; publicStats: Record<string, PublicRecruitmentLine[]>;
 }) {
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
@@ -52,23 +53,30 @@ export function RecruitmentCompare({ market, team, recruitment }: {
             {scouts.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select></label>
         </div>
-        <p className="muted">The contract figure is a proposed annual wage. Attribute ranges are the scout’s estimates for this focus, not confirmed ratings.</p>
+        <p className="muted">Attribute ranges, background and fitness notes are the scout’s estimates. A fitness note is not medical clearance.</p>
         <div className="recruitment-tables">
           {rows.map((entry) => {
-            const { player, departure } = entry;
-            const report = getScoutReport(recruitment.history, player.id, focus);
-            const contract = createFreeAgentContract(player, team, departure?.annualWage);
+            const { player } = entry;
+            const saved = getScoutReport(recruitment.history, player.id, focus);
+            const pending = Boolean(saved && recruitment.clock && !scoutReportArrived(saved, recruitment.clock));
+            const report = pending ? undefined : saved;
             return <section className="panel recruitment-target" key={player.id} aria-label={player.name}>
               <h4>{player.name}</h4>
-              <p className="muted">{player.position} · Age {player.age} · {formatMoney(contract.annualWage)}/year</p>
+              <p className="muted">{player.position} · Age {player.age}</p>
+              <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />
               <dl>
                 {scoutFocus[focus].map((skill) => {
                   const band = report?.bands.find((row) => row?.skill === skill);
                   return <div key={skill}><dt>{skillLabels[skill]}</dt><dd>{band ? `${band.low}–${band.high}` : 'Not scouted'}</dd></div>;
                 })}
               </dl>
-              {report && <p className="muted">{report.author} · Season {report.season} · after {report.gamesPlayed} club games</p>}
-              <button className="option-button" type="button" disabled={!scout} onClick={() => scout && recruitment.onReport(player.id, scout.id, focus)}
+              {pending && <p role="status">{saved?.author} is scouting. Report due on the next prep step or after your next game.</p>}
+              {report && <>
+                <p className="muted">{report.author} · Season {report.season} · after {report.gamesPlayed} club games</p>
+                {report.background && <p>Scout’s role estimate: {report.background.role} · {report.background.confidence} confidence</p>}
+                {report.health && <p>{report.health.note} · {report.health.confidence} confidence</p>}
+              </>}
+              <button className="option-button" type="button" disabled={!scout || pending} onClick={() => scout && recruitment.onReport(player.id, scout.id, focus)}
                 aria-label={`Request ${focus.toLowerCase()} report for ${player.name}`}>{report ? 'Refresh report' : 'Request report'}</button>
             </section>;
           })}

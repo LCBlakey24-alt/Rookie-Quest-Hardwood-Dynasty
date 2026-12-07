@@ -82,6 +82,8 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   const sortedPerformers = [...latestResult.topPerformers].sort((a, b) => b.points - a.points);
   const topPerformer = sortedPerformers[0];
   const teamFouls = latestResult.teamFouls;
+  const managedExceptions = latestResult.workloadExceptions?.filter(row =>
+    (row.side === 'home' ? latestResult.homeTeamId : latestResult.awayTeamId) === selectedTeamId) ?? [];
   const homeBoxScore = latestResult.homeBoxScore ?? latestResult.topPerformers.filter((player) => player.teamId === homeTeam.id);
   const awayBoxScore = latestResult.awayBoxScore ?? latestResult.topPerformers.filter((player) => player.teamId === awayTeam.id);
 
@@ -169,6 +171,12 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         <SummaryCard label="Matchup Read" value={latestResult.matchupLabel} helper="Pre-game simulation read" />
       </section>
 
+      {managedExceptions.length > 0 && <section className="panel" aria-label="Workload exceptions">
+        <h4>Workload exceptions</h4>
+        <ul>{managedExceptions.map(row => <li key={row.playerId + row.cause + row.cap}>
+          {row.playerName}: {row.minutes} min on a {row.cap} min limit · {row.cause}
+        </li>)}</ul>
+      </section>}
       <section className="result-grid">
         <article className="panel result-detail-panel">
           <div className="panel-header">

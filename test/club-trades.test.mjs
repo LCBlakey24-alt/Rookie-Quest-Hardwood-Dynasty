@@ -7,7 +7,7 @@ after(() => vite.close());
 const mod = (file) => vite.ssrLoadModule('/src/game/' + file + '.ts');
 const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
 const { createEmptyCareerHistory } = await vite.ssrLoadModule('/src/types/careerSave.ts');
-const { tradePreview, submitClubTrade, confirmClubTrade, tradeEmail, replyIsVisible } = await mod('clubTrades');
+const { tradePreview, submitClubTrade, confirmClubTrade, tradeEmail, replyIsVisible, requestTradeScout, requestTradeMedical, tradeMedicalBlock } = await mod('clubTrades');
 const { lockRosterContracts, getPlayerContract, getTeamAnnualWages } = await mod('contracts');
 const { applyRivalRosters } = await mod('rivalMarket');
 const { availableMarket } = await mod('freeAgentMarket');
@@ -102,4 +102,69 @@ test('registration, wage room, existing deals and the live match/deadline block 
     ...getPlayerContract(p, rival), annualWage: 10000000,
   } } : p) };
   assert.match(tradePreview({ ...open, clubs: teams.map((club) => club.id === rival.id ? wealthy : club) }, terms).reason, /wage limit/);
+});
+
+const reviewers = { scout: { name: 'Jalen Reece', ability: 90 }, medic: { name: 'Elsie Medical', ability: 80 } };
+const hiddenInjury = { type: 'Private knee test', severity: 'Minor', gamesRemaining: 3 };
+
+function medicalFixture(desired) {
+  // Use real offer/interest and medical rules to find candidate terms in the stock roster.
+  for (const club of teams.filter(({ id }) => id !== team.id)) for (const incoming of club.roster) for (const outgoing of team.roster) {
+    const offer = submitClubTrade(open, { rivalId: club.id, incomingId: incoming.id, outgoingId: outgoing.id });
+    if (offer?.clubTradeOffer?.reply.kind !== 'accept') continue;
+    const context = { ...open, history: offer, clock: tuesday, reviewers,
+      currentInjury: () => desired === 'failed' ? hiddenInjury : null };
+    const reviewed = requestTradeMedical(context);
+    if (reviewed?.clubTradeOffer.medical?.kind === desired) return { context, reviewed };
+  }
+  assert.fail('no eligible seeded medical case for ' + desired);
+}
+
+test('a seller claim is named and does not expose or depend on private medical evidence; a scout gives an independent qualitative opinion', () => {
+  const hidden = submitClubTrade({ ...open, currentInjury: () => hiddenInjury }, terms);
+  const healthy = submitClubTrade({ ...open, currentInjury: () => null }, terms);
+  assert.deepEqual(hidden, healthy);
+  assert.match(tradeEmail(hidden, tuesday).body, /not independently verified/);
+  assert.equal(tradeEmail(hidden, clock), undefined);
+  assert.notEqual(hidden.clubTradeOffer.claim, undefined);
+  const agreed = { ...open, history: hidden, clock: tuesday, reviewers };
+  assert.equal(requestTradeScout({ ...agreed, reviewers: { scout: { name: 'Unqualified', ability: 30 } } }), null);
+  const review = requestTradeScout(agreed);
+  assert.equal(review.clubTradeOffer.scout.by, 'Jalen Reece');
+  assert.match(review.clubTradeOffer.scout.read, /not a medical clearance/);
+  assert.doesNotMatch(JSON.stringify(review), /Private knee test|gamesRemaining/);
+  assert.equal(requestTradeScout({ ...agreed, history: review }), null);
+  assert.equal(review.completedClubTrades, undefined);
+});
+
+test('a failed or refused medical never transfers players; private injury moves only on an uninspected agreement', () => {
+  const failed = medicalFixture('failed');
+  const refusal = medicalFixture('refused');
+  for (const { context, reviewed } of [failed, refusal]) {
+    assert.equal(confirmClubTrade({ ...context, history: JSON.parse(JSON.stringify(reviewed)) }), null);
+    assert.equal(reviewed.completedClubTrades, undefined);
+    assert.deepEqual(reviewed.rivalRosters, context.history.rivalRosters);
+    assert.equal(context.team.roster.some(({ id }) => id === context.history.clubTradeOffer.incomingId), false);
+    assert.doesNotMatch(JSON.stringify(reviewed), /Private knee test|gamesRemaining/);
+  }
+  assert.equal(refusal.reviewed.clubTradeOffer.closed, 'rival-withdrew');
+  assert.match(tradeEmail(refusal.reviewed, tuesday).body, /refused.*withdrew/);
+  assert.match(tradeEmail(failed.reviewed, tuesday).body, /Not cleared.*No players have moved/);
+  const moved = confirmClubTrade(failed.context);
+  assert.ok(moved);
+  const player = moved.team.roster.find(({ id }) => id === failed.context.history.clubTradeOffer.incomingId);
+  assert.deepEqual(player.injury, hiddenInjury);
+  assert.equal(player.contract.yearsRemaining > 0, true);
+});
+
+test('a saved clean medical permits one trade and stale results require an updated exam', () => {
+  const { context, reviewed } = medicalFixture('cleared');
+  assert.equal(reviewed.clubTradeOffer.medical.by, 'Elsie Medical');
+  const saved = { ...context, history: JSON.parse(JSON.stringify(reviewed)) };
+  assert.ok(confirmClubTrade(saved));
+  const nextRound = { ...saved, round: 2, clock: { ...tuesday, clubGamesPlayed: 1 } };
+  assert.match(tradeMedicalBlock(reviewed.clubTradeOffer, nextRound.clock), /out of date/);
+  assert.equal(confirmClubTrade(nextRound), null);
+  assert.ok(confirmClubTrade({ ...nextRound, history: requestTradeMedical(nextRound) }));
+  assert.equal(requestTradeMedical({ ...context, reviewers: {} }), null);
 });

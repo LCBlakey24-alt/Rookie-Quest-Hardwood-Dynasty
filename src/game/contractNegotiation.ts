@@ -1,10 +1,10 @@
 import type { Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import type { GMClock, GMMessage } from './gmCommunications';
-import { canSignFreeAgent, createFreeAgentContract, validContractTerms, type ContractTerms } from './freeAgents';
+import { canSubmitFreeAgentOffer, createFreeAgentContract, getFreeAgentInterest, validContractTerms, type ContractTerms } from './freeAgents';
 import { availableMarket, replacementWageLimit, signFromMarket } from './freeAgentMarket';
 import { projectOffseasonRoster } from './contractOffseason';
-import { getRivalBid, type RivalBid } from './rivalMarket';
+import { applyRivalRosters, getRivalBid, type RivalBid } from './rivalMarket';
 import { formatMoney } from './contracts';
 
 type NegotiatorReply = { kind: 'accept' | 'decline'; reason: string }
@@ -32,7 +32,8 @@ export function contractNegotiationOpen(offer: ContractOffer, clock: GMClock, ma
 }
 
 export function contractTargets(context: NegotiationContext) {
-  return availableMarket(context.history, context.team);
+  return availableMarket(context.history, context.team,
+    applyRivalRosters(context.clubs, context.history, context.clock.season + Number(context.offseason), context.team.id));
 }
 
 function packageValue(wage: number, years: number, minutes: number, reputation: number, base: number, upside: number, age: number) {
@@ -55,7 +56,7 @@ export function contractOfferPreview(context: NegotiationContext, id: string, te
   if (!entry || blocked || !validContractTerms(terms)) return null;
   const projected = offseason ? projectOffseasonRoster(team).team : team;
   const startsSeason = clock.season + Number(offseason);
-  const offered = canSignFreeAgent(entry.player, projected, offseason, {
+  const offered = canSubmitFreeAgentOffer(entry.player, projected, offseason, {
     lastWage: entry.departure?.annualWage, replacementWageLimit: replacementWageLimit(history, team), negotiatedTerms: terms,
   });
   const rival = getRivalBid(entry, clubs, team, history, startsSeason);
@@ -69,7 +70,7 @@ export function contractOfferPreview(context: NegotiationContext, id: string, te
 }
 
 export function makeContractOffer(context: NegotiationContext, id: string, terms: ContractTerms): CareerHistory | null {
-  const { history, clock } = context;
+  const { history, clock, team } = context;
   const old = history.contractOffer;
   const market = contractTargets(context);
   if (old && old.offseason === context.offseason && contractNegotiationOpen(old, clock, market)
@@ -79,7 +80,9 @@ export function makeContractOffer(context: NegotiationContext, id: string, terms
   const { required, rival } = preview;
   const betterTerms = rival ? `I have competing interest from ${rival.club.name}. I’m weighing wages, years and the role.`
     : 'I’m weighing the wage against the length of the deal and my role.';
-  const reply: NegotiatorReply = terms.annualWage >= required ? {
+  const reply: NegotiatorReply = getFreeAgentInterest(preview.entry.player, team) === 'Unlikely'
+    ? { kind: 'decline', reason: 'I’m not interested in a move to your club at the moment.' }
+    : terms.annualWage >= required ? {
     kind: 'accept', reason: 'Those terms work for me. Let me know when the paperwork is ready.',
   } : terms.annualWage >= required * .78 && required <= 1000000 ? {
     kind: 'counter', reason: betterTerms, terms: { ...terms, annualWage: required },

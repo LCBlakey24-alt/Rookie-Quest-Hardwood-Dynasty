@@ -7,11 +7,13 @@ import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeSchedule
 import { hasPlayIn, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
+import { WorkloadPlanner } from './components/WorkloadPlanner';
+import { normaliseWorkload, type FixtureWorkload } from './game/fixtureWorkload';
 import { TradeCentre } from './components/TradeCentre';
-import { confirmClubTrade, submitClubTrade } from './game/clubTrades';
-import { requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
+import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade } from './game/clubTrades';
+import { recruitmentScouts, requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
 import { MedicalRoom } from './components/MedicalRoom';
-import { medicalAction } from './game/medicalRoom';
+import { medicalAction, medicalProviders } from './game/medicalRoom';
 import { FanConsultationPanel } from './components/GMFanFeed';
 import { recordFanMove, saveFanConsultation } from './game/fanFeed';
 import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
@@ -23,8 +25,8 @@ import { ClubKits } from './components/ClubKits';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
-import { clubFixtureTurnarounds, restBetweenFixtures, scheduledRoundDay } from './game/fixtureCalendar';
-import { prepareRival, recordRivalWorkload } from './game/rivalWorkload';
+import { clubFixtureTurnarounds, fixtureDate, restBetweenFixtures, scheduledRoundDay } from './game/fixtureCalendar';
+import { prepareRival, recordRivalWorkload, rivalInjuryForStaff } from './game/rivalWorkload';
 import { clubThemeProperties, normalizeClubBrand } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
@@ -32,7 +34,7 @@ import { coachPlayProfile } from './game/playbook';
 import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
-import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -72,14 +74,14 @@ import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
-import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
+import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket } from './game/freeAgentMarket';
 import { decodeLocalSeasonSave, encodeLocalSeasonSave, makeLocalSeasonSave, SAVE_VERSION, type LocalSeasonSave, loadLocalSeasonSave, readLocalPreference, writeLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
 import { startNextSeason } from './game/seasonTransition';
 import { OffseasonDevelopment } from './components/OffseasonDevelopment';
-import { applyRivalRosters, clearUnansweredBids, decideMarketOffer, getRivalBid, type MarketChoice } from './game/rivalMarket';
+import { applyRivalRosters, clearUnansweredBids, getRivalBid } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
 import { advancePreparationDay, beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planIndividualTraining, planPractice, PRACTICE_SLOTS, prepareForMatch, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
 import { coversFixture, nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
@@ -153,6 +155,8 @@ export function App({ initialNamed, storageNotice }: {
   const pendingSaveCount = useRef(0);
   const [savingCareer, setSavingCareer] = useState(false);
   const [launchNotice, setLaunchNotice] = useState(storageNotice ?? null);
+  const [workloadFixtureFocus, setWorkloadFixtureFocus] = useState<string>();
+  const [contractTargetId, setContractTargetId] = useState<string>();
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
@@ -283,7 +287,7 @@ export function App({ initialNamed, storageNotice }: {
     ? rosterWithRookies(offseasonRoster.team,availableRookieRights(careerHistory,currentSeason)) : offseasonRoster?.team;
   const nextRosterShortage = Math.max(0, MIN_ROSTER_SIZE - (rookieForecast?.roster.length ?? 0));
   const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
-  const market = availableMarket(marketHistory, selectedTeam);
+  const market = availableMarket(marketHistory, offseasonRoster?.team ?? selectedTeam, effectiveTeams);
   const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
     getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0))]));
   const hasRivalBids = Object.values(activeBids).some(Boolean);
@@ -329,8 +333,21 @@ export function App({ initialNamed, storageNotice }: {
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
   const phoneClock = { season: currentSeason, day: routine.day,
     clubGamesPlayed: results.filter(involvesClub).length + playoffResults.filter(involvesClub).length };
+  const leadScout = [...recruitmentScouts(routine.department)].sort((a,b) => b.scouting - a.scouting)[0];
+  const leadMedic = medicalProviders(routine.department)[0];
   const tradeContext = { team: selectedTeam, clubs: teams, history: careerHistory, clock: phoneClock,
-    round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating };
+    round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating,
+    reviewers: { scout: leadScout && { name: leadScout.name, ability: leadScout.scouting },
+      medic: leadMedic && { name: leadMedic.name, ability: leadMedic.medical } },
+    currentInjury: (clubId: string, playerId: string) => {
+      if (!effectiveTeams.find(club => club.id === clubId)?.roster.some(p => p.id === playerId)) return undefined;
+      const ledger = careerHistory.rivalWorkload;
+      const isKnown = ledger?.season === currentSeason && ledger.injuries && Object.hasOwn(ledger.injuries, playerId);
+      const nextDay = nextFixture && fixtureDays.get(nextFixture.id);
+      const day = nextDay !== undefined && leagueName === 'BSBL' ? nextDay - MATCH_DAY + routine.day : nextDay;
+      return isKnown ? rivalInjuryForStaff(ledger, currentSeason, clubId, playerId, day) : undefined;
+    },
+  };
   const messages = gmMessages(careerHistory, selectedTeam, phoneClock);
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? pendingPlayoffs.find(involvesClub) : undefined;
@@ -343,6 +360,21 @@ export function App({ initialNamed, storageNotice }: {
   const clubFixtures = seasonFixtures.filter(involvesClub);
   const fixtureTurnarounds = clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
   const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : undefined;
+  const workloadPlans = careerHistory.workloadPlans?.season === currentSeason ? careerHistory.workloadPlans : undefined;
+  const recoveryFor = (id: string | undefined) => Boolean(id && Array.isArray(workloadPlans?.recovery) && workloadPlans.recovery.includes(id));
+  const recoveryFixture = recoveryFor(nextFixture?.id);
+  const futureClubFixtures = outstanding.filter(involvesClub);
+  const firstPlanningDate = futureClubFixtures[0] && fixtureDays.get(futureClubFixtures[0].id);
+  const fixturesToPlan = futureClubFixtures.filter((fixture, index) => {
+    const d = fixtureDays.get(fixture.id);
+    return fixture.id === workloadFixtureFocus || (firstPlanningDate !== undefined && d !== undefined ? d <= firstPlanningDate + 6 : index < 3);
+  }).map((fixture) => {
+    const day = fixtureDays.get(fixture.id);
+    const home = fixture.homeTeamId === selectedTeam.id;
+    const rival = getTeam(home ? fixture.awayTeamId : fixture.homeTeamId, effectiveTeams);
+    return { id: fixture.id, label: (day === undefined ? 'Round ' + fixture.round : fixtureDate(day)) + (home ? ' · vs ' : ' · at ') + rival.name,
+      clearDays: fixtureTurnarounds.get(fixture.id) };
+  });
   const shortTurnaround = clearDays !== undefined && clearDays < 3;
   const calendar = buildClubCalendar({
     season: currentSeason, league: leagueName, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
@@ -352,7 +384,8 @@ export function App({ initialNamed, storageNotice }: {
           homeTeamId: pendingMatch.match.home.team.id, awayTeamId: pendingMatch.match.away.team.id, neutralVenue: pendingMatch.match.neutralVenue }
       : nextFixture ?? nextPlayoffFixture,
     previousFixture: nextFixture && clubFixtures.filter((fixture) => fixture.round < nextFixture.round).at(-1),
-    followingFixture: nextFixture && outstanding.find((fixture) => fixture.round > nextFixture.round && involvesClub(fixture)),
+    followingFixture: futureClubFixtures[1],
+    recoveryFixture, recoveryFollowing: recoveryFor(futureClubFixtures[1]?.id),
     inProgress: Boolean(pendingMatch),
   });
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
@@ -386,7 +419,7 @@ export function App({ initialNamed, storageNotice }: {
       && (fixture.homeTeamId === opponent.id || fixture.awayTeamId === opponent.id)).at(-1) : undefined;
   const opponentTurnaround = nextFixture && opponentPreviousFixture
     ? restBetweenFixtures(fixtureDays.get(opponentPreviousFixture.id), fixtureDays.get(nextFixture.id)) : undefined;
-  const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus, clearDays) : null;
+  const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus, clearDays, recoveryFixture) : null;
   const preparedTeam = preparedForOdds?.team ?? selectedTeam;
   const firstFixture = currentSeason === 1 ? openingFixture(seasonFixtures, selectedTeam.id) : undefined;
   const weekChoice = firstFixture && careerHistory.firstWeek?.fixtureId === firstFixture.id ? careerHistory.firstWeek : undefined;
@@ -569,17 +602,6 @@ export function App({ initialNamed, storageNotice }: {
     setCareerHistory(recordFanMove(transfer.history, selectedTeam, transfer.team, playerId, currentSeason));
   }
 
-  function handleSignFreeAgent(playerId: string, choice?: MarketChoice) {
-    if (pendingMatch || simulationLock.current || activeNegotiationId === playerId) return;
-    const transfer = decideMarketOffer(selectedTeam, marketHistory, playerId, teams, currentSeason, Boolean(champion), choice);
-    if (!transfer) return;
-    if (transfer.team !== selectedTeam) {
-      setSelectedTeamState(transfer.team);
-      if (typeof choice === 'number') setRotationPlan(updateRotationMinutes(transfer.team, rotation, playerId, choice));
-    }
-    setCareerHistory(recordFanMove(transfer.history, selectedTeam, transfer.team, playerId, currentSeason));
-  }
-
   function handleChangePlayerPosition(playerId: string, position: Player['position']) {
     setSelectedTeamState((currentTeam) => ({
       ...currentTeam,
@@ -631,9 +653,26 @@ export function App({ initialNamed, storageNotice }: {
     setOfferTeam(customTeam);
   }
 
+  function changeWorkload(fixtureId: string, limits?: FixtureWorkload, mode?: 'normal' | 'recovery') {
+    if (simulationLock.current || !futureClubFixtures.some(({ id }) => id === fixtureId)) return;
+    setCareerHistory((previous) => {
+      const old = previous.workloadPlans?.season === currentSeason ? previous.workloadPlans : undefined;
+      const recovery = new Set(Array.isArray(old?.recovery) ? old.recovery : []);
+      if (mode === 'recovery') recovery.add(fixtureId);
+      else if (mode === 'normal') recovery.delete(fixtureId);
+      const plans = { ...old?.limits };
+      if (limits !== undefined) {
+        const valid = normaliseWorkload(limits, selectedTeam, quarterLength(rules) * regulationPeriods(rules));
+        if (Object.keys(valid).length) plans[fixtureId] = valid;
+        else delete plans[fixtureId];
+      }
+      return { ...previous, workloadPlans: { season: currentSeason, limits: plans, recovery: [...recovery] } };
+    });
+  }
+
   function handleAdvanceDay() {
     if (simulationLock.current || !preparationDue) return;
-    const prepared = advancePreparationDay(selectedTeam, routine, trainingFocus, clearDays);
+    const prepared = advancePreparationDay(selectedTeam, routine, trainingFocus, clearDays, recoveryFixture);
     setSelectedTeamState(prepared.team);
     setRoutine(prepared.routine);
   }
@@ -652,16 +691,16 @@ export function App({ initialNamed, storageNotice }: {
     const homeIsUser = fixture.homeTeamId === selectedTeam.id;
     const awayIsUser = fixture.awayTeamId === selectedTeam.id;
     const fixtureRest = fixtureTurnarounds.get(fixture.id);
-    const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus, fixtureRest) : null;
+    const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus, fixtureRest, recoveryFor(fixture.id)) : null;
     const edge = { ...getPreparationEdge(prepared?.routine.completed ?? []),
       ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const day = fixtureDays.get(fixture.id);
     const home = homeIsUser && prepared ? { team: prepared.team, rotation: lineup }
-      : prepareRival(getTeam(fixture.homeTeamId, state.clubs), state.rivalWorkload, currentSeason, day);
+      : prepareRival(getTeam(fixture.homeTeamId, state.clubs), state.rivalWorkload, currentSeason, day, { injuries: true });
     const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
-      : prepareRival(getTeam(fixture.awayTeamId, state.clubs), state.rivalWorkload, currentSeason, day);
+      : prepareRival(getTeam(fixture.awayTeamId, state.clubs), state.rivalWorkload, currentSeason, day, { injuries: true });
     const match = startMatch(home.team, away.team, {
         homeTactics: homeIsUser ? tactics : defaultTactics,
         awayTactics: awayIsUser ? tactics : defaultTactics,
@@ -678,6 +717,8 @@ export function App({ initialNamed, storageNotice }: {
         collectPlaybook: Boolean(prepared),
         tipOffOnly,
         onCourtFatigue: true,
+        homeWorkload: homeIsUser ? workloadPlans?.limits?.[fixture.id] ?? {} : undefined,
+        awayWorkload: awayIsUser ? workloadPlans?.limits?.[fixture.id] ?? {} : undefined,
         rng: simulationRng,
       },
     );
@@ -692,10 +733,10 @@ export function App({ initialNamed, storageNotice }: {
     if (day !== undefined) {
       let workload = state.rivalWorkload;
       if (match.home.team.id !== selectedTeam.id && result.homeBoxScore?.length) {
-        workload = recordRivalWorkload(workload, currentSeason, day, match.home.team, result.homeBoxScore);
+        workload = recordRivalWorkload(workload, currentSeason, day, match.home.team, result.homeBoxScore, { injuries: true, roster: getTeam(match.home.team.id, state.clubs).roster });
       }
       if (match.away.team.id !== selectedTeam.id && result.awayBoxScore?.length) {
-        workload = recordRivalWorkload(workload, currentSeason, day, match.away.team, result.awayBoxScore);
+        workload = recordRivalWorkload(workload, currentSeason, day, match.away.team, result.awayBoxScore, { injuries: true, roster: getTeam(match.away.team.id, state.clubs).roster });
       }
       state = { ...state, rivalWorkload: workload };
     }
@@ -1049,6 +1090,7 @@ export function App({ initialNamed, storageNotice }: {
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
+        onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
         exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'} />
@@ -1253,11 +1295,13 @@ export function App({ initialNamed, storageNotice }: {
             {preparationDue && (
               <fieldset>
                 <legend>Practice plan</legend>
+                {recoveryFixture && <p>Workload planner: unfinished slots are set to Recovery for this fixture.</p>}
                 {PRACTICE_SLOTS.map(({ slot, day, label }) => {
                   const done = routine.completed.find((entry) => entry.slot === slot);
                   if (routine.day > day) {
                     return <p key={slot}><strong>{label} complete:</strong> {done ? describePractice(done) : 'No session details were recorded in this older save.'}</p>;
                   }
+                  if (recoveryFixture) return <p key={slot}><strong>{label}:</strong> Recovery</p>;
                   if (routine.training === 'staff') {
                     return <p key={slot}><strong>{label}:</strong> {routine.overrides?.practice?.[slot] ? 'Your one-off choice' : 'Training coach currently recommends'}: {FOCUS_LABELS[resolveTraining(selectedTeam, routine, trainingFocus, slot)]}.</p>;
                   }
@@ -1379,19 +1423,20 @@ export function App({ initialNamed, storageNotice }: {
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
         {activeView === 'Free Agents' && <FreeAgentsScreen
-          market={market} team={offseasonRoster?.team ?? selectedTeam}
-          bids={activeBids} decisions={careerHistory.marketDecisions ?? []}
-          wageLimit={replacementWageLimit(careerHistory, selectedTeam)} history={careerHistory.resultArchive} matchInProgress={Boolean(pendingMatch)}
-          nextSeason={offseasonRoster ? currentSeason + 1 : undefined} onSignFreeAgent={handleSignFreeAgent}
-          activeNegotiationId={activeNegotiationId} onOpenOffers={() => setActiveView('Contract Offers')}
-          recruitment={{ history: careerHistory, department: routine.department,
+          market={market} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
+          decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
+          nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
+          publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
+          onOpenOffers={(id) => { setContractTargetId(id); setActiveView('Contract Offers'); }}
+          recruitment={{ history: careerHistory, department: routine.department, clock: phoneClock,
             onShortlist: (id) => setCareerHistory((history) => toggleRecruitmentShortlist(history, market, id)),
             onReport: (playerId, scoutId, focus) => setCareerHistory((history) => requestRecruitmentReport(history, {
               playerId, scoutId, focus, market, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
+              requestedAt: !champion && preparationDue ? phoneClock : undefined,
             })),
           }}
         />}
-        {activeView === 'Contract Offers' && <ContractOffers context={contractContext}
+        {activeView === 'Contract Offers' && <ContractOffers context={contractContext} initialPlayerId={contractTargetId}
           onSubmit={(id, terms) => {
             if (simulationLock.current) return;
             const next = makeContractOffer(contractContext, id, terms);
@@ -1411,6 +1456,8 @@ export function App({ initialNamed, storageNotice }: {
           }} />}
         {activeView === 'Trade Centre' && modernFixtures && <article className="panel"><h3>{leagueName} Trade Centre</h3><p>{isNabl ? 'Draft picks exist in the Draft Room. Trading picks or players is not part of this build.' : 'Club-to-club transfers are not part of this build.'} Free agents and contract offers are available.</p></article>}
         {activeView === 'Trade Centre' && !modernFixtures && <TradeCentre context={tradeContext}
+          onScout={() => { const next = requestTradeScout(tradeContext); if (next) setCareerHistory(next); }}
+          onMedical={() => { const next = requestTradeMedical(tradeContext); if (next) setCareerHistory(next); }}
           onOffer={(terms) => {
             if (simulationLock.current) return;
             const next = submitClubTrade(tradeContext, terms);
@@ -1432,13 +1479,20 @@ export function App({ initialNamed, storageNotice }: {
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
-        {activeView === 'Staff' && (
+        {activeView === 'Staff' && (<>
+          <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}
+            plans={workloadPlans?.limits ?? {}} results={[...results, ...playoffResults]}
+            nextProjection={nextFixture && preparedForOdds ? { id: nextFixture.id, team: preparedForOdds.team,
+              focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
+            recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
+            onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
           <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
-              trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} onChange={setRoutine}
+              trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} recoveryFixture={recoveryFixture}
+              hasWorkloadPlan={Boolean(nextFixture && workloadPlans?.limits?.[nextFixture.id])} onChange={setRoutine}
               openTactics={() => setActiveView('Tactics')} />
           </StaffScreen>
-        )}
+        </>)}
         {activeView === 'Tactics' && (
           <>
           <PlayerRolesPanel team={selectedTeam} clubs={effectiveTeams} tactics={tactics} onChange={setTactics} />
@@ -1463,6 +1517,8 @@ export function App({ initialNamed, storageNotice }: {
             totalRounds={totalRounds}
             leagueName={leagueName}
             season={currentSeason}
+            today={calendar.days[0]?.date}
+            onPlanFixture={(id) => { setWorkloadFixtureFocus(id); setActiveView('Staff'); }}
           />
         )}
         {activeView === 'Results' && firstWeekResult && weekChoice && (

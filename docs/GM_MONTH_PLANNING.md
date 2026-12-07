@@ -1,0 +1,5 @@
+# GM month planning
+
+Schedule > Month view browses the current in-game year, beginning at the current fixture/prep month. Select a date to see the actual scheduled fixtures or finals. My Team and League scopes use the same generated dates as Match Day. Undated playoffs and dates from an unopened next season are not predicted.
+
+Plan workload from a future club fixture. Staff > Workload planner also shows the upcoming seven-day window, starting from the next fixture. Fixture plans survive save and load; they don't change the baseline rotation or another fixture. A minute cap of zero rests that player; auto leaves minutes up to the selected lineup lead. Both Quick Sim and live play follow them. The interface warns about inadequate roster capacity, and forced emergency/overtime minutes show in Results. Live overrides apply only to the match, and cannot remove medical restrictions. The option to prioritise recovery replaces uncompleted practice slots for that game, without changing recurring plans. It replaces individual practice in the same slot too.

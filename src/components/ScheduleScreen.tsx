@@ -1,7 +1,8 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
 import { fixtureDate, fixtureIsoDate, restBetweenFixtures, scheduledRoundDay } from '../game/fixtureCalendar';
 import { coversFixture } from '../game/seasonProgress';
+import { FullMonthCalendar } from './FullMonthCalendar';
 import { TeamLogo } from './TeamLogo';
 import type { Fixture, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -16,9 +17,12 @@ type ScheduleScreenProps = {
   totalRounds: number;
   leagueName: LeagueKey;
   season: number;
+  today?: number;
+  onPlanFixture?: (id: string) => void;
 };
 
-export function ScheduleScreen({ currentRound, fixtures, focusMode, results, selectedTeamId, teams, totalRounds, leagueName, season }: ScheduleScreenProps) {
+export function ScheduleScreen({ currentRound, fixtures, focusMode, results, selectedTeamId, teams, totalRounds, leagueName, season, today, onPlanFixture }: ScheduleScreenProps) {
+  const [mode, setMode] = useState<'list' | 'month'>('list');
   const nextRow = useRef<HTMLElement | null>(null);
   const groupedFixtures = groupFixturesByRound(fixtures);
   const dated = (round: number) => scheduledRoundDay(leagueName, season, round);
@@ -52,6 +56,12 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
         <span className="chip">{playedCount}/{fixtures.length} games played</span>
       </div>
 
+      <div className="option-row" aria-label="Schedule format">
+        <button type="button" className="secondary-action" aria-pressed={mode === 'list'} onClick={() => setMode('list')}>Fixture list</button>
+        <button type="button" className="secondary-action" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Month view</button>
+      </div>
+      {mode === 'month' ? <FullMonthCalendar key={leagueName + ':' + season} fixtures={fixtures} teams={teams}
+        selectedTeamId={selectedTeamId} nextFixture={nextFixture} dateFor={dated} resultFor={resultFor} today={today} onPlanFixture={onPlanFixture} /> : <>
       <section className="schedule-summary-grid">
         <SummaryCard label="Current Round" value={`${currentRound}/${totalRounds}`} helper={`${currentRoundPlayed}/${currentRoundFixtures.length || 0} round fixtures played`} />
         <SummaryCard label="Next Fixture" value={nextFixture ? getFixtureShortLabel(nextFixture, teams) : 'Season Complete'} helper={nextFixture ? (nextDate === undefined ? `Round ${nextFixture.round}` : fixtureDate(nextDate, true)) : 'Regular season finished'} />
@@ -162,6 +172,7 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sel
           })}
         </div>
       </article>
+      </>}
     </section>
   );
 }

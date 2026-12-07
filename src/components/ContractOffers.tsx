@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
-import { contractNegotiationOpen, contractOfferPreview, contractTargets, defaultNegotiatedTerms, offerTermsLabel,
+import { contractNegotiationOpen, contractOfferPreview, contractTargets, offerTermsLabel,
   visibleContractReply, type NegotiationContext } from '../game/contractNegotiation';
 
 const exact = (value: number) => `£${value.toLocaleString('en-GB')}`;
+const blankTerms: ContractTerms = { annualWage: 0, yearsRemaining: 1, promisedMinutes: 18 };
 const roles = { 8: 'Bench depth', 18: 'Rotation', 28: 'Starter minutes' } as const;
 
-export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw }: {
+export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initialPlayerId }: {
   context: NegotiationContext; onSubmit: (id: string, terms: ContractTerms) => void;
-  onConfirm: () => void; onWithdraw: () => void;
+  onConfirm: () => void; onWithdraw: () => void; initialPlayerId?: string;
 }) {
-  const [selection, setSelection] = useState<{ id: string; terms: ContractTerms } | undefined>();
-  const { history, clock, team, offseason, blocked } = context;
-  const market = contractTargets(context);
+  const { history, clock, offseason, blocked } = context;
+  const market = [...contractTargets(context)].sort((a, b) => a.player.name.localeCompare(b.player.name, 'en-GB') || a.player.id.localeCompare(b.player.id));
+  const [selection, setSelection] = useState<{ id: string; terms: ContractTerms } | undefined>(() =>
+    initialPlayerId && market.some(({ player }) => player.id === initialPlayerId) ? { id: initialPlayerId, terms: blankTerms } : undefined);
   const current = history.contractOffer;
   const active = current && current.offseason === offseason && contractNegotiationOpen(current, clock, market) ? current : undefined;
   const waiting = active && !visibleContractReply(active, clock);
@@ -22,7 +24,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw }: {
   const lock = !!blocked || !!waiting || accepted;
   function choosePlayer(id: string) {
     const entry = market.find(({ player }) => player.id === id);
-    setSelection(entry ? { id, terms: defaultNegotiatedTerms(entry, team) } : undefined);
+    setSelection(entry ? { id, terms: blankTerms } : undefined);
   }
   function patch(terms: Partial<ContractTerms>) {
     setSelection((currentSelection) => currentSelection && { ...currentSelection, terms: { ...currentSelection.terms, ...terms } });
@@ -79,8 +81,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw }: {
         {preview ? <>
           <p className="muted">Total: {exact(selection.terms.annualWage * selection.terms.yearsRemaining)} · Projected annual payroll: {exact(preview.offered.projectedWages)}
             {' '}of {exact(preview.offered.wageLimit)} · {preview.offered.reason}</p>
-          <p className="muted">Market wage: {exact(preview.openWage)}/year{preview.rival
-            ? ` · Rival offer: ${preview.rival.club.name}, ${exact(preview.rival.annualWage)}/year and ${preview.rival.minutes} min/game` : ' · No known rival offer'}</p>
+
         </> : <p className="warning">Use whole £1,000 increments and valid terms for an available player.</p>}
       </>}
       <button className="option-button" type="button" disabled={!preview?.offered.approved} onClick={() => selection && onSubmit(selection.id, selection.terms)}>Send contract offer</button>

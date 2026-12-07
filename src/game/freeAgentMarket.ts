@@ -7,10 +7,12 @@ import { getPlayerContract, getTeamAnnualWages, releasePlayer } from './contract
 import { signOffseasonFreeAgent } from './contractOffseason';
 import { signFreeAgent, type ContractTerms } from './freeAgents';
 
-export function availableMarket(history: CareerHistory, team: Team): FreeAgentEntry[] {
+export function availableMarket(history: CareerHistory, team: Team, activeClubs: Team[] = []): FreeAgentEntry[] {
   const saved = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
   const seen = new Set([
+    ...(Array.isArray(history.retiredPlayers) ? history.retiredPlayers.flatMap((row) => row?.playerId ?? []) : []),
     ...team.roster.map((player) => player.id),
+    ...activeClubs.filter((club) => club.id !== team.id).flatMap((club) => club.roster.map((player) => player.id)),
     ...Object.values(history.rivalRosters ?? {}).flatMap((roster) => Array.isArray(roster) ? roster.flatMap((player) => player?.id ?? []) : []),
     ...(Array.isArray(history.rivalSignings) ? history.rivalSignings.flatMap((deal) => deal?.player?.id ?? []) : []),
   ]);

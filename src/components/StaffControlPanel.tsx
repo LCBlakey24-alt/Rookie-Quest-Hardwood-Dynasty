@@ -17,11 +17,13 @@ type Props = {
   trainingFocus: TrainingFocus;
   preparationDue: boolean;
   clearDays?: number;
+  recoveryFixture?: boolean;
+  hasWorkloadPlan?: boolean;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   openTactics: () => void;
 };
 
-export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, onChange, openTactics }: Props) {
+export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, recoveryFixture, hasWorkloadPlan, onChange, openTactics }: Props) {
   const trainingLead = dutyLead(routine.department, 'training').member;
   const lineupLead = dutyLead(routine.department, 'lineup').member;
   const reportLead = resolveReportLead(routine.department, routine.reportLeadId);
@@ -33,12 +35,12 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
   for (const { day, slot } of PRACTICE_SLOTS) {
     if (routine.day > day) continue;
     // Project each intervening day; recommendations can change as players recover.
-    const forecast = forecastUntil(forecastTeam, sandbox, trainingFocus, day, clearDays);
+    const forecast = forecastUntil(forecastTeam, sandbox, trainingFocus, day, clearDays, recoveryFixture);
     forecastTeam = forecast.team;
     sandbox = forecast.routine;
     forecasts.set(slot, recommendTraining(forecastTeam, routine.department));
   }
-  const prepared = preparationDue ? prepareForMatch(team, routine, trainingFocus, clearDays) : null;
+  const prepared = preparationDue ? prepareForMatch(team, routine, trainingFocus, clearDays, recoveryFixture) : null;
   const preparedTeam = prepared?.team ?? team;
   const staffLineup = recommendLineup(preparedTeam, routine.department, clearDays);
   const managerLineup = resolveGameRotation(preparedTeam, rotation);
@@ -106,6 +108,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
         {reportLead?.temperament && <p className="muted"><strong>{reportLead.temperament}:</strong> {reviewStyles[reportLead.temperament].strength} {reviewStyles[reportLead.temperament].tradeoff}</p>}
       </div>
       {!preparationDue ? <p className="muted">No upcoming club fixture. Weekly responsibilities will carry forward.</p> : <>
+        {recoveryFixture && <p>Recovery fixture: unfinished practice slots are set to Recovery. Regular staff choices still apply to later fixtures.</p>}
         <section aria-label="Practice decisions" className="staff-panel">
           <h4>Practice decisions</h4>
           <div className="staff-practice-grid">
@@ -122,7 +125,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
                 <strong>{label}</strong>
                 <p className="muted">{trainer}’s recommendation: {FOCUS_LABELS[forecast]}</p>
                 <label>{delegated ? `${label} one-off choice` : `${label} recurring choice`}
-                  <select value={choice ?? ''} onChange={(event) => {
+                  <select value={choice ?? ''} disabled={recoveryFixture} onChange={(event) => {
                     const value = event.target.value;
                     const focus = isFocus(value) ? value : null;
                     onChange((current) => delegated ? overridePractice(current, slot, focus) : planPractice(current, slot, focus));
@@ -150,6 +153,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
             </button>}
             <button className="secondary-action" onClick={openTactics}>Edit my rotation</button>
           </div>
+          {hasWorkloadPlan && <p className="muted">The minutes below are before the fixture’s rest and minute caps.</p>}
           <div className="staff-comparison-wrap">
             <table className="staff-comparison">
               <caption>Projected fatigue and regulation minutes at tip-off. Higher fatigue means more tired. ★ starts. Staff plans can change if the squad changes.</caption>
@@ -172,10 +176,10 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
   );
 }
 
-function forecastUntil(team: Team, routine: ManagerRoutine, trainingFocus: TrainingFocus, day: number, clearDays?: number) {
+function forecastUntil(team: Team, routine: ManagerRoutine, trainingFocus: TrainingFocus, day: number, clearDays?: number, recoveryFixture?: boolean) {
   let forecast = { team, routine };
   while (forecast.routine.day < day) {
-    forecast = advancePreparationDay(forecast.team, forecast.routine, trainingFocus, clearDays);
+    forecast = advancePreparationDay(forecast.team, forecast.routine, trainingFocus, clearDays, recoveryFixture);
   }
   return forecast;
 }

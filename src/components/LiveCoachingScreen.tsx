@@ -1,16 +1,19 @@
+import { type FixtureWorkload, workloadLimit } from '../game/fixtureWorkload';
+import { quarterLength, regulationPeriods } from '../game/competitionRules';
 import { playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useState } from 'react';
-import { eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal, reducedMotion }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
   onFinal: () => void; reducedMotion: boolean;
+  onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
   const [playing, setPlaying] = useState(false);
@@ -20,6 +23,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [cursor, setCursor] = useState({ minute: -1, count: 0 });
   const [periodView, setPeriodView] = useState(-1);
+  const [workloadPlayer, setWorkloadPlayer] = useState('');
   const time = liveTime(live);
   const warning = !time.remaining;
   const foulBucket = teamFoulBucket(time.index);
@@ -30,6 +34,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const five = selectLiveFive(match, live, live.sides);
   const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   const candidates = eligibleLivePlayers(match, live);
+  const limits = activeWorkload(match, live, live.sides);
+  const minutes = limits ? liveMinutesPlayed(live, live.sides) : null;
+  const regulation = quarterLength(live.rules) * regulationPeriods(live.rules);
   const strain = match.onCourtFatigue ? liveStrainForNextMinute(live, live.sides) : undefined;
   const personalCounts = (['home', 'away'] as const).flatMap((end) => match[end].team.roster.map((player) =>
     ({ player, team: match[end].team.shortName, count: playerFoulCount(live.personalFouls, end, player.id) })))
@@ -42,7 +49,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
   const animating = hidden > 0;
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(livePeriodLabel(shown) + ' ')
-    && (!highlights || /Coaching change:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line)));
+    && (!highlights || /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line)));
   function advance() {
     setCursor({ minute: time.total + 1, count: 0 });
     if (time.remaining === 1) setPlaying(false);
@@ -121,8 +128,30 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
         {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
         {five.map((id, i) => <label key={i}>Slot {i + 1} <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
           {candidates.filter((p) => p.id === id || !five.includes(p.id)).map((p) =>
-            <option key={p.id} value={p.id}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}{strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}</option>)}
+            <option key={p.id} value={p.id} disabled={Boolean(limits && p.id !== id && setLiveFive(match, live, five.map((other, index) => i === index ? p.id : other)) === live)}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}{strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}</option>)}
         </select></label>)}
+        {limits && onWorkload && <details>
+          <summary>Adjust minutes limits</summary>
+          <p className="muted">Changes apply only to this game and return the lineup to automatic. Clear a limit to remove it. Medical limits remain in effect.</p>
+          <label>Player <select value={workloadPlayer} onChange={(e) => setWorkloadPlayer(e.target.value)}>
+            <option value="">Choose a player</option>
+            {match[live.sides].team.roster.map((p) => <option key={p.id} value={p.id}>{p.name} · {minutes?.get(p.id) ?? 0} min
+              {Number.isFinite(workloadLimit(p, limits)) ? ` / ${workloadLimit(p, limits)} cap` : ''}</option>)}
+          </select></label>
+          {workloadPlayer && <label>Match cap <input key={workloadPlayer} type="number" step={1}
+            min={minutes?.get(workloadPlayer) ?? 0} max={Math.max(regulation, minutes?.get(workloadPlayer) ?? 0)}
+            placeholder="Auto" value={limits[workloadPlayer] ?? ''} onChange={(e) => {
+              const next = { ...limits };
+              if (!e.target.value) delete next[workloadPlayer];
+              else if (e.target.validity.valid) next[workloadPlayer] = Number(e.target.value);
+              else return;
+              onWorkload(next);
+            }} /></label>}
+          {workloadPlayer &&
+            <button className="secondary-action" onClick={() => onWorkload({ ...limits, [workloadPlayer]: minutes?.get(workloadPlayer) ?? 0 })}>Rest for the remaining game</button>}
+        </details>}
+        {live.workloadExceptions?.filter((row) => row.side === live.sides).map((row) =>
+          <p role="status" className="muted" key={`${row.playerId}-${row.cause}-${row.cap}`}>{row.cause}: {row.playerName} played {row.minutes} minutes on a {row.cap}-minute limit.</p>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
       <fieldset className="panel" disabled={playing || animating || time.finished}>

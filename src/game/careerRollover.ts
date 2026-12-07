@@ -1,10 +1,10 @@
-import { appearedInBoxScore } from './boxScoreAppearance';
+import { publicBoxScoreStints } from './publicRecruitment';
 import { hasPlayIn, isPlayInGame, usesCompetitionClock } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
 import { calculateStandings } from './calculateStandings';
 import { progressRosterForOffseason } from './offseason';
 import type { SimulatedGameResult } from './simulateGame';
-import type { ArchivedPlayerStint, CareerHistory, CareerPhase, SeasonChampionRecord } from '../types/careerSave';
+import type { CareerHistory, CareerPhase, SeasonChampionRecord } from '../types/careerSave';
 import { createEmptyCareerHistory } from '../types/careerSave';
 import type { PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from '../types/basketball';
 
@@ -155,23 +155,28 @@ export function archiveCompletedSeason(input: {
 }
 
 function archiveOtherStints(results: SimulatedGameResult[], managedId: string, tradedIds: ReadonlySet<string>) {
-  const stints = new Map<string, Map<string, ArchivedPlayerStint>>();
-  for (const game of results) for (const [id, box] of [[game.homeTeamId, game.homeBoxScore], [game.awayTeamId, game.awayBoxScore]] as const) {
-    if (id === managedId) continue;
-    for (const line of box ?? []) {
-      if (line.teamId !== id || !appearedInBoxScore(line) || !tradedIds.has(line.playerId)) continue;
-      const club = stints.get(id) ?? new Map<string, ArchivedPlayerStint>();
-      const totals = club.get(line.playerId) ?? {
-        teamId: id, playerId: line.playerId, clubName: line.teamName || id,
-        games: 0, minutes: 0, points: 0, rebounds: 0, assists: 0,
-      };
-      totals.games++; totals.minutes += line.minutes; totals.points += line.points;
-      totals.rebounds += line.rebounds; totals.assists += line.assists;
-      club.set(line.playerId, totals);
-      stints.set(id, club);
-    }
+  return publicBoxScoreStints(results, tradedIds, managedId);
+}
+
+/** Retain real past box-score totals only for players available after rollover. */
+export function recordPublicFreeAgentBoxScores(
+  history: CareerHistory, season: number, league: SimulatedGameResult[], postseason: SimulatedGameResult[], managedId: string,
+): CareerHistory {
+  const ids = new Set((history.freeAgentMarket ?? []).map(({ player }) => player.id));
+  if (!ids.size) return history;
+  const archive = history.resultArchive.find((entry) => entry.seasonNumber === season);
+  if (!archive) return history;
+  const hasPlayInRows = hasPlayIn(archive.competitionRulesId);
+  const playIn = hasPlayInRows ? postseason.filter(isPlayInGame) : [];
+  const playoffs = hasPlayInRows ? postseason.filter((game) => !isPlayInGame(game)) : postseason;
+  function uniqueStints(games: SimulatedGameResult[], phase: 'league' | 'playoffs' | 'playIn') {
+    const covered = new Set((archive?.otherTradeStints?.[phase] ?? []).map((row) => `${row.teamId}:${row.playerId}`));
+    return publicBoxScoreStints(games, ids, managedId).filter((row) => !covered.has(`${row.teamId}:${row.playerId}`));
   }
-  return [...stints.values()].flatMap((club) => [...club.values()]);
+  const samples = { league: uniqueStints(league, 'league'), playoffs: uniqueStints(playoffs, 'playoffs'), ...(hasPlayInRows ? { playIn: uniqueStints(playIn, 'playIn') } : {}) };
+  if (!samples.league.length && !samples.playoffs.length && !samples.playIn?.length) return history;
+  return { ...history, resultArchive: history.resultArchive.map((entry) =>
+    entry === archive ? { ...entry, publicFreeAgentPlayers: samples } : entry) };
 }
 
 function archiveScore({ fixtureId, neutralVenue, homeTeamId, awayTeamId, homeScore, awayScore, winnerTeamId }: SimulatedGameResult) {

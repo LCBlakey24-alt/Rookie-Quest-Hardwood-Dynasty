@@ -14,7 +14,7 @@ import { projectOffseasonRoster } from './contractOffseason';
 import { advanceStaffPipeline } from './staffDepartment';
 import { normaliseRoutine } from './managerRoutine';
 import { prepareProspectMarket, rollMarketForward } from './freeAgentMarket';
-import { archiveCompletedSeason } from './careerRollover';
+import { archiveCompletedSeason, recordPublicFreeAgentBoxScores } from './careerRollover';
 import type { CareerHistory } from '../types/careerSave';
 import { beginNextWeek, type ManagerRoutine } from './managerRoutine';
 import { createFinalMatchup, getChampion } from './playoffs';
@@ -84,9 +84,10 @@ export function startNextSeason(input: SeasonFinish) {
   const withDraft = isNabl ? finishDraftYear(nextHistory,season) : nextHistory;
   const rolled = input.clubs ? rollRivalClubsForward(withDraft, input.clubs, returning, season + 1) : withDraft;
   const withRookies = isNabl ? placeRivalRookies(rolled,input.clubs ?? [returning],returning,season+1) : rolled;
+  const withPublicStats = recordPublicFreeAgentBoxScores(withRookies, season, regularResults, playoffResults, team.id);
   return {
     season: season + 1,
-    history: { ...withRookies,
+    history: { ...withPublicStats,
       rivalWorkload: undefined,
       competitionRulesId: usesCompetitionClock(rules) ? rules : BSBL_RULES.id },
     team: returning,

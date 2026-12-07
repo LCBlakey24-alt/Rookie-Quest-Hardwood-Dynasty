@@ -1,6 +1,6 @@
 # Free-agent contract offers
 
-Open Contract Offers from the sidebar or Free Agents. Choose one unsigned player, an annual wage in £1,000 increments, a term of one to three seasons, and a promise of 8, 18 or 28 minutes per game. The contract preview distinguishes annual wage, the full deal value, and projected annual payroll against the club's existing board limit. An available rival bid displays its actual team, wage and proposed minutes.
+Open Contract Offers from the sidebar or Free Agents. Choose one unsigned player, an annual wage in £1,000 increments, a term of one to three seasons, and a promise of 8, 18 or 28 minutes per game. The contract preview distinguishes annual wage, the full deal value, and projected annual payroll against the club's existing board limit. The salary field starts blank. A player may mention genuine competition in a reply; the form does not reveal a hidden market wage or a rival’s terms in advance.
 
 The candidate weighs the overall package: salary, stability, expected role, club pull and competing offers. Younger players with room to grow give playing time more weight, and veterans generally value an extra guaranteed year more. Fair offers can be accepted, near misses may get a wage counter on the same term and role, and lowball offers are declined. The GM can load that counter, change the terms, or walk away.
 

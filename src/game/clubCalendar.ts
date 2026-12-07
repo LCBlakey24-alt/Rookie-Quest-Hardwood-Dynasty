@@ -17,10 +17,12 @@ type CalendarInput = {
   followingFixture?: CalendarFixture;
   previousFixture?: Pick<CalendarFixture, 'round'>;
   inProgress?: boolean;
+  recoveryFixture?: boolean;
+  recoveryFollowing?: boolean;
   mode?: 'weekly' | 'fixture';
 };
 
-export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, mode = 'weekly' }: CalendarInput) {
+export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, recoveryFixture, recoveryFollowing, mode = 'weekly' }: CalendarInput) {
   const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
     league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
   const matchDate = dayFor(fixture);
@@ -45,7 +47,7 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
     const kind = !scheduled ? 'pending' : day === MATCH_DAY ? 'fixture' : slot ? 'practice' : 'recovery';
     const label = kind === 'pending' ? 'To be confirmed'
       : kind === 'fixture' ? `${home || scheduled?.neutralVenue ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}${scheduled?.neutralVenue ? ' · Neutral' : ''}`
-      : slot ? `${FOCUS_LABELS[resolveTraining(team, plan, trainingFocus, slot)]} practice`
+      : slot ? `${FOCUS_LABELS[(following ? recoveryFollowing : recoveryFixture) ? 'Conditioning' : resolveTraining(team, plan, trainingFocus, slot)]} practice`
       : (following ? beforeNext : rest) === 'Back-to-back' ? 'No passive rest' : 'Recovery';
     const date = matchDate === undefined ? undefined : mode === 'weekly'
       ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : undefined;

@@ -37,7 +37,10 @@ export type SeasonStandingArchive = {
 // Keep the historical scoreboard, not large replay, practice and box-score payloads.
 export type ArchivedGame = Pick<SimulatedGameResult, 'fixtureId' | 'neutralVenue' | 'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'>;
 
-export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 'games' | 'minutes' | 'points' | 'rebounds' | 'assists'> & { clubName: string };
+export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 'games' | 'minutes' | 'points' | 'rebounds' | 'assists'> & {
+  clubName: string;
+  shootingSample?: { games: number; made: number; attempts: number; threesMade: number; threes: number };
+};
 
 export type SeasonResultArchive = {
   competitionRulesId?: CompetitionRulesId;
@@ -46,6 +49,7 @@ export type SeasonResultArchive = {
   playoffResults: ArchivedGame[];
   playInResults?: ArchivedGame[];
   managedClubPlayers?: { league: SeasonPlayerRow[]; playoffs: SeasonPlayerRow[]; playIn?: SeasonPlayerRow[] };
+  publicFreeAgentPlayers?: { league: ArchivedPlayerStint[]; playoffs: ArchivedPlayerStint[]; playIn?: ArchivedPlayerStint[] };
   otherTradeStints?: { league: ArchivedPlayerStint[]; playoffs: ArchivedPlayerStint[]; playIn?: ArchivedPlayerStint[] };
 };
 
@@ -86,6 +90,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  workloadPlans?: { season: number; limits: Record<string, import('../game/fixtureWorkload').FixtureWorkload>; recovery: string[] };
   rivalWorkload?: import('../game/rivalWorkload').RivalWorkloads;
   competitionRulesId?: CompetitionRulesId;
   collegeBasketball?: CollegeSeason;

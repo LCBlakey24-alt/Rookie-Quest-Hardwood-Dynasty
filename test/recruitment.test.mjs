@@ -13,7 +13,7 @@ const history = createEmptyCareerHistory();
 const id = 'bristol-2';
 const queued = toggleRecruitmentShortlist(history, market, id);
 
-test('search combines name, role and former club with the selected position', () => {
+test('search combines public identity and former club with the selected position', () => {
   assert.equal(filterRecruitmentMarket(market, ' Dante ', 'All')[0].player.id, id);
   assert.equal(filterRecruitmentMarket(market, 'dante', 'C').length, 0);
   assert.ok(filterRecruitmentMarket(market, 'bristol', 'PG').every(({ player }) => player.position === 'PG'));

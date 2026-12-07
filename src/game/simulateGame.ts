@@ -1,3 +1,4 @@
+import { normaliseWorkload, workloadRotation, type FixtureWorkload, type WorkloadException } from './fixtureWorkload';
 import { BSBL_RULES, usesCompetitionClock, quarterLength, regulationPeriods, seededDrawKey, type CompetitionRulesId } from './competitionRules';
 import { createSeededRng } from './rng';
 import { mergePlaybookReports, type PlaybookReport } from './playbookReport';
@@ -57,6 +58,7 @@ export type SimulatedGameResult = {
   quarterScores?: { homeScore: number; awayScore: number }[];
   teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
+  workloadExceptions?: WorkloadException[];
   secondHalfPace?: { home: Pace; away: Pace };
 };
 
@@ -77,6 +79,8 @@ type SimulateGameOptions = {
   tipOffOnly?: boolean;
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
+  homeWorkload?: FixtureWorkload;
+  awayWorkload?: FixtureWorkload;
   homeRotation?: RotationPlan | null;
   awayRotation?: RotationPlan | null;
   homePreparation?: PreparationEdge;
@@ -95,6 +99,7 @@ export type MatchPeriod = {
 };
 
 type MatchSide = {
+  workload?: FixtureWorkload;
   strain?: CourtStrain;
   team: Team;
   rotation: RotationPlan;
@@ -138,14 +143,25 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     tactics: options.awayTactics ?? defaultTactics,
     preparation: options.awayPreparation,
   };
-  const engineVersion = options.engineVersion ?? LATEST_POSSESSION_ENGINE;
+  const effectiveRules = options.competitionRulesId
+    ?? (options.homeWorkload !== undefined || options.awayWorkload !== undefined ? BSBL_RULES.id : undefined);
+  const regulation = quarterLength(effectiveRules) * regulationPeriods(effectiveRules);
+  for (const [side, supplied] of [[home, options.homeWorkload], [away, options.awayWorkload]] as const) {
+    if (supplied === undefined) continue;
+    side.workload = normaliseWorkload(supplied, side.team, regulation);
+    side.rotation = workloadRotation(side.team, side.rotation, side.workload, regulation);
+  }
+  // New workload-aware fixtures always use the shared minute clock. An older
+  // in-progress fixture, already snapshotted, still finishes by its original rules.
+  const engineVersion = home.workload !== undefined || away.workload !== undefined
+    ? LATEST_POSSESSION_ENGINE : options.engineVersion ?? LATEST_POSSESSION_ENGINE;
   const collectPlaybook = options.collectPlaybook === true && engineVersion === 5;
   const collectSpots = options.collectSpots === true && engineVersion === 5;
   const collectImpact = options.collectImpact === true && engineVersion === 5;
   const rareHands = engineVersion === 5;
   const physicalMatchups = engineVersion === 5 && options.physicalMatchups !== false;
   const rimFinishes = physicalMatchups && options.rimFinishes !== false;
-  const useQuickClock = engineVersion === 5 && !options.tipOffOnly && usesCompetitionClock(options.competitionRulesId);
+  const useQuickClock = engineVersion === 5 && !options.tipOffOnly && usesCompetitionClock(effectiveRules);
   const rng = options.rng ?? Math.random;
   const firstHalf = options.tipOffOnly || useQuickClock ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }
     : playPossessionPeriod(periodSide(home, 'first', options.onCourtFatigue), periodSide(away, 'first', options.onCourtFatigue), rng, false, engineVersion,
@@ -154,7 +170,7 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ...(options.onCourtFatigue ? { onCourtFatigue: true } : {}),
     matchupLabel: getOdds(home, away, false, options.neutralVenue).matchupLabel,
     ...(options.neutralVenue ? { neutralVenue: true } : {}),
-    ...(usesCompetitionClock(options.competitionRulesId) ? { competitionRulesId: options.competitionRulesId } : {}),
+    ...(usesCompetitionClock(effectiveRules) ? { competitionRulesId: effectiveRules } : {}),
     ...(collectImpact ? { collectImpact: true } : {}),
     ...(rareHands ? { rareHands: true } : {}),
     ...(physicalMatchups ? { physicalMatchups: true } : {}),
@@ -191,6 +207,7 @@ function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => n
       overtime.length ? mergeLivePeriods(match, overtime) : undefined, overtime),
     quarterScores: quarterScores(state),
     teamFouls: state.teamFouls,
+    ...(state.workloadExceptions?.length ? { workloadExceptions: state.workloadExceptions } : {}),
   };
 }
 

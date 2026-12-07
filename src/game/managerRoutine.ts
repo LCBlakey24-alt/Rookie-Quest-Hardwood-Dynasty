@@ -202,7 +202,7 @@ function passiveRecovery(day: number, clearDays?: number) {
   return clearDays === 2 && day < 4 ? 2 : 1;
 }
 
-export function advancePreparationDay(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, clearDays?: number) {
+export function advancePreparationDay(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, clearDays?: number, recoveryFixture = false) {
   if (routine.day >= MATCH_DAY) return { team, routine };
   const entry = PRACTICE_SLOTS.find(({ day }) => day === routine.day);
   const nextRoutine = { ...routine, day: routine.day + 1 };
@@ -214,7 +214,7 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
     };
   }
   if (routine.completed.some(({ slot }) => slot === entry.slot)) return { team, routine: nextRoutine };
-  const focus = resolveTraining(team, routine, manualFocus, entry.slot);
+  const focus = recoveryFixture ? 'Conditioning' : resolveTraining(team, routine, manualFocus, entry.slot);
   const usual = PRACTICE_EFFECTS[focus];
   // Light recovery work still helps on short notice, but not as much as a full break.
   const change = focus === 'Conditioning' && clearDays !== undefined && clearDays < 3
@@ -231,9 +231,9 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
     return { ...player, form, morale, fatigue };
   });
   const average = (value: number) => Math.round(10 * value / (roster.length || 1)) / 10;
-  const owner = routine.overrides?.practice?.[entry.slot] ? 'manager' as const : routine.training;
+  const owner = recoveryFixture || routine.overrides?.practice?.[entry.slot] ? 'manager' as const : routine.training;
   const staffLead = owner === 'staff' ? dutyLead(routine.department, 'training') : undefined;
-  const individual = entry.day === INDIVIDUAL_DAY && routine.individual
+  const individual = !recoveryFixture && entry.day === INDIVIDUAL_DAY && routine.individual
     ? completeIndividualTraining({ ...team, roster }, routine.individual, dutyLead(routine.department, 'training').member.name)
     : undefined;
   const outcome = {
@@ -251,10 +251,10 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
   ) };
 }
 
-export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, clearDays?: number) {
+export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, clearDays?: number, recoveryFixture = false) {
   let prepared = { team, routine };
   while (prepared.routine.day < MATCH_DAY) {
-    prepared = advancePreparationDay(prepared.team, prepared.routine, manualFocus, clearDays);
+    prepared = advancePreparationDay(prepared.team, prepared.routine, manualFocus, clearDays, recoveryFixture);
   }
   return prepared;
 }

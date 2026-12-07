@@ -50,6 +50,14 @@ export function signFreeAgent(team: Team, player: Player, offseason = false, rul
 }
 
 export function canSignFreeAgent(player: Player, team: Team, offseason = false, rules: SigningRules = {}) {
+  const approval = canSubmitFreeAgentOffer(player, team, offseason, rules);
+  return approval.approved && getFreeAgentInterest(player, team) === 'Unlikely'
+    ? { ...approval, approved: false, reason: 'Player not interested' }
+    : approval;
+}
+
+/** Contract previews expose only our squad and budget constraints, not private player interest. */
+export function canSubmitFreeAgentOffer(player: Player, team: Team, offseason = false, rules: SigningRules = {}) {
   const contract = signingContract(player, team, rules);
   const currentWages = getTeamAnnualWages(team);
   const wageBudget = getSuggestedWageBudget(team);
@@ -67,10 +75,6 @@ export function canSignFreeAgent(player: Player, team: Team, offseason = false, 
 
   if (team.roster.length >= MAX_RECOMMENDED_ROSTER_SIZE) {
     return { approved: false, reason: 'Roster full', ...figures };
-  }
-
-  if (getFreeAgentInterest(player, team) === 'Unlikely') {
-    return { approved: false, reason: 'Player not interested', ...figures };
   }
 
   if (projectedWages > wageLimit) {
