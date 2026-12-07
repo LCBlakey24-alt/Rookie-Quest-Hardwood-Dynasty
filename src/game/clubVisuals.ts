@@ -1,4 +1,4 @@
-import { blend, contrast } from './clubTheme';
+import { clubHeadlines, contrast, type ClubFont } from './clubTheme';
 import type { Player, Team } from '../types/basketball';
 
 export const kitPatterns = {
@@ -7,7 +7,14 @@ export const kitPatterns = {
   fox: 'Shoulder yoke', tide: 'Wave', dragon: 'Rising diagonal', glacier: 'Central stripe',
 } as const;
 export type KitPattern = keyof typeof kitPatterns;
+export const kitSides = ['home', 'away', 'alternate'] as const;
+export type KitSide = typeof kitSides[number];
+export type StripDesign = {
+  base?: string; trim?: string; pattern?: KitPattern; wordmark?: string;
+  font?: ClubFont; number?: string; outline?: string | null;
+};
 export type ClubKit = {
+  strips?: Partial<Record<KitSide, StripDesign>>;
   pattern: KitPattern; away: string; awayPattern?: KitPattern;
   homeText?: string; awayText?: string; homeNumber?: string; awayNumber?: string;
   outline?: string | null;
@@ -75,10 +82,28 @@ export type KitTeam = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 
 const kitText = (value: unknown) => typeof value === 'string'
   ? value.replace(/[^\p{L}\p{N}&' .-]/gu, '').trim().slice(0, 18) : '';
 const optionalColour = (value: unknown) => color(value, '');
+function cleanStrip(raw: StripDesign): StripDesign {
+  const strip: StripDesign = {};
+  for (const key of ['base', 'trim', 'number'] as const) {
+    if (optionalColour(raw[key])) strip[key] = raw[key];
+  }
+  if (raw.number === 'auto') strip.number = 'auto';
+  if (raw.outline === null || raw.outline === 'auto' || optionalColour(raw.outline)) strip.outline = raw.outline;
+  if (raw.pattern && Object.hasOwn(kitPatterns, raw.pattern)) strip.pattern = raw.pattern;
+  if (raw.font && Object.hasOwn(clubHeadlines, raw.font)) strip.font = raw.font;
+  if (kitText(raw.wordmark)) strip.wordmark = kitText(raw.wordmark);
+  return strip;
+}
 export function normalizeClubKit(value: ClubKit | undefined, teamId: string, homeColor: string): ClubKit {
   const home = color(homeColor, '#0b1020');
   const fallbackAway = bestOn(home, '#f3f6fc', '#101827');
+  const strips: Partial<Record<KitSide, StripDesign>> = {};
+  for (const side of kitSides) {
+    const raw = value?.strips?.[side];
+    if (raw && typeof raw === 'object') strips[side] = cleanStrip(raw);
+  }
   return {
+    ...(Object.keys(strips).length ? { strips } : {}),
     pattern: value && Object.hasOwn(kitPatterns, value.pattern) ? value.pattern : stockPatterns[teamId] ?? 'crown',
     away: color(value?.away, fallbackAway),
     ...(value?.awayPattern && Object.hasOwn(kitPatterns, value.awayPattern) ? { awayPattern: value.awayPattern } : {}),
@@ -87,32 +112,28 @@ export function normalizeClubKit(value: ClubKit | undefined, teamId: string, hom
     ...(optionalColour(value?.homeNumber) ? { homeNumber: optionalColour(value?.homeNumber) } : {}),
     ...(optionalColour(value?.awayNumber) ? { awayNumber: optionalColour(value?.awayNumber) } : {}),
     ...(value?.outline === null ? { outline: null } : optionalColour(value?.outline) ? { outline: optionalColour(value?.outline) } : {}),
-
   };
 }
-export function clubStrip(team: KitTeam, side: 'home' | 'away') {
+export function clubStrip(team: KitTeam, side: KitSide) {
   const kit = normalizeClubKit(team.kit, team.id, team.primaryColor);
+  const custom = kit.strips?.[side];
   const home = color(team.primaryColor, '#0b1020');
-  const body = side === 'home' ? home : kit.away;
-  const motif = color(side === 'home' ? team.secondaryColor : home, visibleOn(body));
+  const secondary = color(team.secondaryColor, '#253449');
+  const body = custom?.base ?? (side === 'home' ? home : side === 'away' ? kit.away : secondary);
   const ink = visibleOn(body);
-  const trim = color(team.tertiaryColor, color(team.secondaryColor, ink));
-  const usedMotif = contrast(motif, body) < 1.7 ? ink : motif;
-  const printedMotif = blend(body, usedMotif, .53);
-  const requestedNumber = side === 'home' ? kit.homeNumber : kit.awayNumber;
-  const numberAdjusted = Boolean(requestedNumber && contrast(requestedNumber, body) < 4.5);
-  const number = requestedNumber && !numberAdjusted ? requestedNumber : ink;
-  // The default stroke is a fabric-coloured keyline over the team pattern.
-  const outline = kit.outline === null ? 'none' : kit.outline && contrast(kit.outline, number) >= 2 ? kit.outline : body;
-  const numberUnderlay = outline === 'none' && contrast(number, printedMotif) < 4.5;
-  const overrideWord = side === 'home' ? kit.homeText : kit.awayText;
+  const motif = side === 'home' ? secondary : home;
+  const trim = custom?.trim ?? color(team.tertiaryColor, secondary);
+  const legacyNumber = side === 'home' ? kit.homeNumber : side === 'away' ? kit.awayNumber : undefined;
+  const number = color(custom?.number ?? legacyNumber, ink);
+  const requestedOutline = custom?.outline === undefined ? kit.outline : custom.outline;
+  const outline = requestedOutline === null ? 'none' : color(requestedOutline, body);
+  const previousText = side === 'home' ? kit.homeText : side === 'away' ? kit.awayText : undefined;
   const words = stockWords[team.id];
   const stock = words && team.name === `${words[1]} ${words[0]}`;
   return {
-    pattern: side === 'home' ? kit.pattern : kit.awayPattern ?? kit.pattern, body, motif: usedMotif,
-    trim: contrast(trim, body) < 2 ? ink : trim, text: ink,
-    wordmark: overrideWord || (stock ? (side === 'home' ? words[0] : words[1]) : team.shortName),
-    number, outline, numberAdjusted, numberUnderlay, outlineAdjusted: Boolean(kit.outline && outline !== kit.outline),
+    body, motif, trim, text: ink, number, outline, font: custom?.font ?? team.brand?.font,
+    wordmark: custom?.wordmark || previousText || (stock ? (side === 'away' ? words[1] : words[0]) : team.shortName),
+    pattern: custom?.pattern ?? (side === 'away' ? kit.awayPattern : undefined) ?? kit.pattern,
+    lowContrast: contrast(number, body) < 3 && (outline === 'none' || contrast(outline, body) < 3 || contrast(outline, number) < 3),
   };
-
 }

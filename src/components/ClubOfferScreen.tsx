@@ -44,7 +44,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
           <p className="muted">{team.city}, {team.nation} · {team.playStyle} basketball</p>
         </div>
       </header>
-      <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={team} /></details>
+      <details className="panel club-kit-preview"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} /></details>
       <div className="gm-job-grid">
         <article className="panel gm-job-card">
           <h2>Board and budget</h2>

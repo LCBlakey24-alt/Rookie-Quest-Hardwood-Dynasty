@@ -56,7 +56,7 @@ test('stock wordmarks match the club and every home/away pairing meets the desig
       assert.notEqual(side.wordmark, team.shortName);
       assert.ok(team.name.includes(side.wordmark), team.name);
       assert.ok(contrast(side.text, side.body) >= 4.5, team.name);
-      assert.ok(contrast(side.trim, side.body) >= 2, team.name);
+      assert.equal(side.trim, team.tertiaryColor ?? team.secondaryColor);
     }
     assert.equal(clubTypeface(team.id).family, clubTheme(team).family);
   }
@@ -82,7 +82,7 @@ test('extreme custom palettes keep dark surfaces and readable accents without ch
   }
 });
 
-test('kit lettering, colour picks and separate strips survive save with contrast fallback and optional outline', () => {
+test('kit lettering, colour picks and separate strips survive save with chosen pigments and optional outline', () => {
   const team = { ...teams[0], name: 'Moonlight Ravens', primaryColor: '#fcf3b7', brand: { base: '#fff7aa', font: 'newcastle-knights' },
     kit: { pattern: 'bolt', awayPattern: 'tide', away: '#17172c', homeText: 'RAVENS', awayText: 'Moonlight', homeNumber: '#f9efb1',
       awayNumber: '#f8e982', outline: null } };
@@ -91,7 +91,8 @@ test('kit lettering, colour picks and separate strips survive save with contrast
   assert.deepEqual(saved.brand, team.brand);
   assert.deepEqual(saved.kit, team.kit);
   const home = clubStrip(saved, 'home'), away = clubStrip(saved, 'away');
-  assert.equal(home.numberAdjusted, true);
+  assert.equal(home.lowContrast, true);
+  assert.equal(home.number, team.kit.homeNumber);
   assert.equal(away.number, '#f8e982');
   assert.equal(away.outline, 'none');
   assert.equal(home.wordmark, 'RAVENS');
@@ -99,4 +100,22 @@ test('kit lettering, colour picks and separate strips survive save with contrast
   assert.equal(away.pattern, 'tide');
   const customOutline = { ...saved, kit: { ...saved.kit, outline: '#ffffff' } };
   assert.equal(clubStrip(customOutline, 'home').outline, '#ffffff');
+});
+
+
+test('alternate kit overrides survive a save without changing the home strip, club palette or face', () => {
+  const team = teams[0];
+  const design = { base: '#182327', trim: '#182327', number: '#182327', outline: null, pattern: 'tide',
+    font: 'london-lionsgate', wordmark: 'HARBOUR' };
+  const edited = { ...team, kit: normalizeClubKit({ pattern: 'breakwater', away: '#eceaea',
+    strips: { alternate: design } }, team.id, team.primaryColor) };
+  const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: edited });
+  const restored = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw))).selectedTeamState;
+  const kit = clubStrip(restored, 'alternate');
+  assert.deepEqual([kit.body, kit.trim, kit.number, kit.outline, kit.font, kit.pattern, kit.wordmark],
+    [design.base, design.trim, design.number, 'none', design.font, design.pattern, design.wordmark]);
+  assert.equal(kit.lowContrast, true);
+  assert.deepEqual(clubStrip(restored, 'home'), clubStrip(team, 'home'));
+  assert.deepEqual(portraitRecipe(restored.roster[0]), portraitRecipe(team.roster[0]));
+  assert.equal(clubStrip({ ...team, kit: undefined }, 'alternate').body, team.secondaryColor);
 });

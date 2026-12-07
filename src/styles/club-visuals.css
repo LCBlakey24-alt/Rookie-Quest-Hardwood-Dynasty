@@ -63,9 +63,9 @@
 .roster-table .roster-row :is(.roster-player-cell, .meter-cell) { min-width: 0; }
 .roster-table .roster-row-header :last-child { white-space: nowrap; }
 
-/* Keep the two larger strips comparable side by side on desktop and TV. */
-.club-kit-studio { width: min(100%, 19rem); }
-.club-kit-studio .club-kits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Give each shirt and shorts a full-height column. Narrow panels wrap whole kits. */
+.club-kit-studio { width: min(100%, 29rem); }
+.club-kit-studio .club-kits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 .club-kit-studio .club-kits figure { min-width: 0; }
 
 .club-editor-controls {

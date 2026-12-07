@@ -43,7 +43,7 @@ import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
 import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed } from './sidebarToggle';
-import { ClubKits } from './components/ClubKits';
+import { ManagedKits } from './components/ClubBrandEditor';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
@@ -1686,7 +1686,7 @@ export function App({ initialNamed, storageNotice }: {
             : openingCampResult.changes.some(change => change.after !== change.before) ? 'skill improvements recorded.' : 'attended; no rating gain.'}</p>
           <button className="secondary-action" onClick={() => setActiveView('Development')}>Review camp results</button>
         </article>}
-        {activeView === 'Dashboard' && <details className="panel club-kit-preview"><summary>Home &amp; away kits</summary><ClubKits team={selectedTeam} /></details>}
+        {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
 
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
           <details className="panel gm-first-week-guide"><summary>First-week guide</summary>

@@ -1,6 +1,6 @@
 import { clubTypeface } from '../game/clubTheme';
 import { useId, useState } from 'react';
-import { clubStrip, kitPatterns, type KitPattern, type KitTeam } from '../game/clubVisuals';
+import { clubStrip, kitPatterns, kitSides, type KitPattern, type KitTeam } from '../game/clubVisuals';
 
 export const kitMotifs: Record<KitPattern, string> = {
   breakwater: 'M-8 31 3 16l110 64-14 17Z',
@@ -19,8 +19,6 @@ export const kitMotifs: Record<KitPattern, string> = {
 
 export function ClubKits({ team }: { team: KitTeam }) {
   const id = useId();
-  const typeface = clubTypeface(team.id, team.brand);
-  const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight };
   const [view, setView] = useState<'front' | 'back'>('front');
   return <div className="club-kit-studio">
     <div className="club-kit-perspective" role="group" aria-label="Kit view">
@@ -28,10 +26,12 @@ export function ClubKits({ team }: { team: KitTeam }) {
         aria-pressed={view === face} onClick={() => setView(face)}>{face === 'front' ? 'Front' : 'Back'}</button>)}
     </div>
     <div className="club-kits" role="group" aria-label={`${team.name} kits`}>
-      {(['home', 'away'] as const).map((side) => {
+      {kitSides.map((side) => {
         const k = clubStrip(team, side);
         const clip = `${id}-${side}`;
-        const name = side === 'home' ? 'Home' : 'Away';
+        const name = side[0].toUpperCase() + side.slice(1);
+        const typeface = clubTypeface(team.id, k.font ? { base: '', font: k.font } : team.brand);
+        const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight };
         const neckline = view === 'front' ? 'Q50 21 66 1' : 'Q50 10 66 1';
         const jersey = `M12 6 34 1${neckline}L88 6q-5 26 9 36l-4 23 1 16Q50 86 6 81l1-16-4-23Q17 32 12 6Z`;
         const shorts = 'M12 90Q50 87 88 90L96 141Q77 145 58 142L50 115 42 142Q23 145 4 141Z';
@@ -62,7 +62,6 @@ export function ClubKits({ team }: { team: KitTeam }) {
             <text x="50" y={view === 'front' ? 41 : 32} className="kit-lettering kit-wordmark" style={letterStyle}
               fontSize={textSize} textLength={word.length >= 8 ? 70 : undefined} lengthAdjust="spacingAndGlyphs"
               textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2.5" paintOrder="stroke">{word}</text>
-            {k.numberUnderlay && <rect x="28" y={view === 'front' ? 46 : 39} width="44" height={view === 'front' ? 25 : 31} rx="3" fill={k.body}/>}
             <text x="50" y={view === 'front' ? 68 : 67} className="kit-lettering kit-number" style={letterStyle} fontSize={view === 'front' ? '22' : '31'} textAnchor="middle"
               fill={k.number} stroke={k.outline} strokeWidth="2.7" paintOrder="stroke">24</text>
             <path data-kit-garment="shorts" d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1.7" />

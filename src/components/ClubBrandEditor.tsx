@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { ClubKits } from './ClubKits';
 import { clubFontChoices, clubTheme, clubThemeProperties, contrast, normalizeClubBrand, type ClubBrand, type ClubFont } from '../game/clubTheme';
-import { clubStrip, kitPatterns, type ClubKit, type KitPattern, type KitTeam } from '../game/clubVisuals';
+import { clubStrip, kitPatterns, kitSides, normalizeClubKit, type KitSide, type StripDesign, type ClubKit, type KitPattern, type KitTeam } from '../game/clubVisuals';
 
 type Team = KitTeam & { kit: ClubKit; brand: ClubBrand };
 type ColourKey = 'primaryColor' | 'secondaryColor' | 'tertiaryColor';
@@ -16,18 +17,14 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
 }) {
   const t = clubTheme(team);
   const brand = normalizeClubBrand(team.brand);
-  const home = clubStrip(team, 'home');
-  const away = clubStrip(team, 'away');
-  const kit = team.kit;
-  const patchKit = (partial: Partial<ClubKit>) => onKit({ ...kit, ...partial });
   return <>
     <fieldset className="custom-kit-editor">
       <legend>Club colours &amp; identity</legend>
       <div className="club-editor-controls">
         <Colour label="Base background" value={brand.base} change={(base) => onBrand({ ...brand, base })} />
-        <Colour label="Primary • home shirt & GM accent" value={team.primaryColor} change={(value) => onColour('primaryColor', value)} />
-        <Colour label="Secondary • pattern" value={team.secondaryColor} change={(value) => onColour('secondaryColor', value)} />
-        <Colour label="Tertiary • trim" value={team.tertiaryColor ?? '#f3f5f7'} change={(value) => onColour('tertiaryColor', value)} />
+        <Colour label="Primary • key actions" value={team.primaryColor} change={(value) => onColour('primaryColor', value)} />
+        <Colour label="Secondary • supporting accents" value={team.secondaryColor} change={(value) => onColour('secondaryColor', value)} />
+        <Colour label="Trim • small details" value={team.tertiaryColor ?? '#f3f5f7'} change={(value) => onColour('tertiaryColor', value)} />
         <label>Club font <select value={brand.font ?? ''} onChange={(e) => onBrand({ ...brand, font: (e.target.value || undefined) as ClubFont | undefined })}>
           <option value="">Use league slot font</option>
           {clubFontChoices.map(({ value, family }) => <option key={value} value={value}>{family}</option>)}
@@ -46,31 +43,67 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
         {t.accentAdjusted ? 'GM accent lightened for readability.' : ''}
       </p>}
     </fieldset>
-    <fieldset className="custom-kit-editor">
-      <legend>Kit design</legend>
-      <div className="club-editor-controls">
-        <label>Home kit pattern <select value={kit.pattern} onChange={(e) => patchKit({ pattern: e.target.value as KitPattern })}>
-          {patterns.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
-        <label>Away kit pattern <select value={kit.awayPattern ?? ''} onChange={(e) => patchKit({ awayPattern: (e.target.value || undefined) as KitPattern | undefined })}>
-          <option value="">Match home pattern</option>
-          {patterns.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
-        <Colour label="Away kit colour" value={kit.away} change={(away) => patchKit({ away })} />
-        <label>Home chest text <input maxLength={18} value={kit.homeText ?? ''} placeholder={team.shortName} onChange={(e) => patchKit({ homeText: e.target.value })} /></label>
-        <label>Away chest text <input maxLength={18} value={kit.awayText ?? ''} placeholder={team.shortName} onChange={(e) => patchKit({ awayText: e.target.value })} /></label>
-        <Colour label="Home number colour" value={kit.homeNumber ?? home.number} change={(homeNumber) => patchKit({ homeNumber })} />
-        <Colour label="Away number colour" value={kit.awayNumber ?? away.number} change={(awayNumber) => patchKit({ awayNumber })} />
-        {(kit.homeNumber || kit.awayNumber) && <button type="button" className="option-button" onClick={() => patchKit({ homeNumber: undefined, awayNumber: undefined })}>Auto number colours</button>}
-        <label>Number outline <select value={kit.outline === null ? 'none' : kit.outline ? 'custom' : 'auto'} onChange={(e) => {
-          patchKit({ outline: e.target.value === 'none' ? null : e.target.value === 'custom' ? home.body : undefined });
-        }}><option value="auto">Auto</option><option value="none">None</option><option value="custom">Custom colour</option></select></label>
-        {kit.outline && <Colour label="Number outline colour" value={kit.outline} change={(outline) => patchKit({ outline })} />}
-      </div>
-      {(home.numberAdjusted || away.numberAdjusted || home.outlineAdjusted || away.outlineAdjusted) &&
-        <p className="muted" role="status">Low-contrast number colour or outline adjusted in the affected kit.</p>}
-      {contrast(home.body, away.body) < 3 && <p className="muted" role="status">Home and away may be hard to tell apart. Try a lighter or darker away colour.</p>}
-      <ClubKits team={team} />
-    </fieldset>
+    <ClubKitEditor team={team} onChange={onKit} />
   </>;
+}
+
+export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (kit: ClubKit) => void }) {
+  const [side, setSide] = useState<KitSide>('home');
+  const kit = team.kit ?? normalizeClubKit(undefined, team.id, team.primaryColor);
+  const picked = kit.strips?.[side] ?? {};
+  const strip = clubStrip(team, side);
+  const update = (partial: Partial<StripDesign>) => onChange({
+    ...kit, strips: { ...kit.strips, [side]: { ...picked, ...partial } },
+  });
+  const savedOutline = picked.outline === undefined ? kit.outline : picked.outline;
+  return <fieldset className="custom-kit-editor">
+    <legend>Kit design</legend>
+    <div className="club-editor-controls">
+      <label>Strip <select value={side} onChange={e => setSide(e.target.value as KitSide)}>
+        {kitSides.map(s => <option value={s} key={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+      </select></label>
+      <Colour label="Shirt & shorts colour" value={strip.body} change={base => update({ base })} />
+      <Colour label="Kit trim" value={strip.trim} change={trim => update({ trim })} />
+      <label>Kit pattern <select value={strip.pattern} onChange={e => update({ pattern: e.target.value as KitPattern })}>
+        {patterns.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <label>Chest text <input maxLength={18} value={picked.wordmark ?? strip.wordmark}
+        onChange={e => update({ wordmark: e.target.value })} /></label>
+      <label>Wordmark font <select value={picked.font ?? ''} onChange={e => update({ font: (e.target.value || undefined) as ClubFont | undefined })}>
+        <option value="">Club typeface</option>
+        {clubFontChoices.map(({ value, family }) => <option key={value} value={value}>{family}</option>)}
+      </select></label>
+      <Colour label="Number colour" value={strip.number} change={number => update({ number })} />
+      {(picked.number ?? (side === 'home' ? kit.homeNumber : side === 'away' ? kit.awayNumber : undefined)) &&
+        picked.number !== 'auto' && <button type="button" className="option-button" onClick={() => update({ number: 'auto' })}>Auto number colour</button>}
+      <label>Number outline <select value={savedOutline === null ? 'none' : savedOutline && savedOutline !== 'auto' ? 'custom' : 'auto'} onChange={e =>
+        update({ outline: e.target.value === 'none' ? null : e.target.value === 'custom' ? strip.text : 'auto' })}>
+        <option value="auto">Match shirt</option><option value="none">None</option><option value="custom">Custom colour</option>
+      </select></label>
+      {savedOutline && savedOutline !== 'auto' && <Colour label="Number outline colour" value={savedOutline} change={outline => update({ outline })} />}
+    </div>
+    {strip.lowContrast && <p className="muted" role="status">The number may be hard to read against this shirt.</p>}
+    {contrast(clubStrip(team, 'home').body, clubStrip(team, 'away').body) < 3 &&
+      <p className="muted" role="status">Home and away have similar colours.</p>}
+    <ClubKits team={team} />
+  </fieldset>;
+}
+
+export function ManagedKits({ team, onSave }: { team: KitTeam; onSave: (kit: ClubKit) => void }) {
+  const [draft, setDraft] = useState<ClubKit | null>(null);
+  const [editing, setEditing] = useState(false);
+  return <details className="panel club-kit-preview">
+    <summary>Club kits</summary>
+    {editing ? <>
+      <ClubKitEditor team={{ ...team, kit: draft ?? team.kit }} onChange={setDraft} />
+      <button type="button" className="primary-action" onClick={() => {
+        if (draft) onSave(normalizeClubKit(draft, team.id, team.primaryColor));
+        setEditing(false); setDraft(null);
+      }}>Save kits</button>
+      <button type="button" className="option-button" onClick={() => { setEditing(false); setDraft(null); }}>Cancel</button>
+    </> : <>
+      <ClubKits team={team} />
+      <button type="button" className="option-button" onClick={() => setEditing(true)}>Edit kits</button>
+    </>}
+  </details>;
 }
