@@ -73,12 +73,16 @@ export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege }: {
   onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
 }) {
-  const { scoreboard, movements, marketLeads, collegeLeads } = news;
+  const { scoreboard, movements, marketLeads, collegeLeads, council } = news;
   return <section aria-label="World news">
     <h3>World news</h3>
     <p className="gm-phone-muted">Recorded events and scouting leads are separate from sampled scores in other leagues.</p>
-    {!scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length &&
+    {!scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length && !council &&
       <p>No international reports or recorded scouting leads yet.</p>}
+    {council && <article className="gm-media-card" aria-label="Confirmed league decision">
+      <h4>NABL lottery trial {council.passed ? 'approved' : 'rejected'}</h4>
+      <p>Season {council.season} vote: {council.yes} for, {council.no} against. Season {council.effectiveSeason} will use {council.passed ? 'equal lottery weights' : 'standard weighted entries'}.</p>
+    </article>}
     {scoreboard.length > 0 && <article className="gm-media-card" aria-label="Simulated world scoreboard">
       <h4>Simulated world scoreboard</h4>
       <p>Selected outside-league fixtures follow your season progress. These are simulated snapshots, not full tables or career results.</p>

@@ -1,3 +1,5 @@
+import { NablCouncilPanel } from './components/NablCouncilPanel';
+import { nablLotteryWeights, resolveNablCouncil, type CouncilAdvice } from './game/nablCouncil';
 import { LeagueGovernancePanel } from './components/LeagueGovernancePanel';
 import { MatchdayFinancePanel } from './components/MatchdayFinancePanel';
 import { confirmTicketPrice, nextHomeGate, readGateLedger, runGate, settleGate, standardTicketPrice, ticketPriceFor, type GateReceipt, type TicketPrice } from './game/matchdayFinance';
@@ -1268,6 +1270,13 @@ export function App({ initialNamed, storageNotice }: {
     window.scrollTo(0,0);
   }
 
+  function handleCouncilVote(advice: CouncilAdvice) {
+    if (!isNabl || !champion || pendingMatch || simulationLock.current) return;
+    setCareerHistory(history => resolveNablCouncil(history, {
+      season: currentSeason, seed: rngSeed, clubId: selectedTeam.id, standings, seasonComplete: true, advice,
+    }));
+  }
+
   function handleStartNextSeason() {
     if (!champion || pendingMatch) return;
     const finalTraining = offseasonBlock && offseasonWork(offseasonBlock.end);
@@ -1716,6 +1725,7 @@ export function App({ initialNamed, storageNotice }: {
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}
         />}
         {activeView === 'Draft Room' && isNabl && <NablDraftScreen key={currentSeason} season={currentSeason}
+          lotteryWeights={nablLotteryWeights(careerHistory, currentSeason)}
           proFinished={Boolean(champion)} collegeFinished={collegeDraftFinished} state={draftState} managedId={selectedTeam.id}
           clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} reports={collegeState.reports}
           archive={careerHistory.nablDraftArchive ?? []} rights={careerHistory.nablRookieRights ?? []}
@@ -1723,7 +1733,8 @@ export function App({ initialNamed, storageNotice }: {
           onStart={() => {
             if (!champion || draftState || simulationLock.current) return;
             const draft = startDraft({ season:currentSeason, seed:rngSeed, standings, regularResults:results,
-              playoffResults, collegeSeason:careerHistory.collegeBasketball, previousDrafts:careerHistory.nablDraftArchive });
+              playoffResults, collegeSeason:careerHistory.collegeBasketball, previousDrafts:careerHistory.nablDraftArchive,
+              lotteryWeights:nablLotteryWeights(careerHistory,currentSeason) });
             if (draft) {
               setDraftNotice(null);
               setCareerHistory(history=>({...history,nablDraft:advanceDraft(draft,selectedTeam.id,effectiveTeams)}));
@@ -1928,6 +1939,9 @@ export function App({ initialNamed, storageNotice }: {
             usesBSBLRules={usesBSBLRules}
           />
         ))}
+        {isNabl && (activeView === 'League' || activeView === 'Summary' && champion) &&
+          <NablCouncilPanel key={currentSeason} history={careerHistory} season={currentSeason} complete={Boolean(champion)}
+            busy={isSimulating || Boolean(pendingMatch)} clubNames={new Map(effectiveTeams.map(club => [club.id, club.name]))} onSubmit={handleCouncilVote} />}
         {activeView === 'League' && <LeagueGovernancePanel key={leagueName} league={leagueName} />}
         {activeView === 'Playoffs' && (post ? <NablPlayoffs post={post} league={leagueName} playIn={playInEnabled}
           ready={outstanding.length === 0} gamesLeft={outstanding.length} user={selectedTeam.id}

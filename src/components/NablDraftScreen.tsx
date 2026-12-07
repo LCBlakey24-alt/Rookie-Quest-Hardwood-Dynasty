@@ -1,3 +1,4 @@
+import type { NablLotteryWeights } from '../game/nablCouncil';
 import { useState } from 'react';
 import { collegeClassLabels } from '../data/collegeTeams';
 import type { NABLDraftState } from '../game/nablDraft';
@@ -5,16 +6,19 @@ import type { DraftArchive, RookieRights } from '../game/nablDraftRoster';
 import type { CollegeReport } from '../game/collegeCompetition';
 
 type Props = {
-  season:number; proFinished:boolean; collegeFinished:boolean; state?:NABLDraftState; managedId:string;
+  season:number; lotteryWeights?:NablLotteryWeights; proFinished:boolean; collegeFinished:boolean; state?:NABLDraftState; managedId:string;
   clubNames:ReadonlyMap<string,string>; reports:readonly CollegeReport[]; archive:readonly DraftArchive[];
   rights:readonly RookieRights[]; canClaim:boolean; onClaim:(playerId:string)=>void;
   busy:boolean; notice?:string|null; onStart:()=>void; onPick:(playerId:string)=>void; onAuto:()=>void; openCollege:()=>void;
 };
-export function NablDraftScreen({season,proFinished,collegeFinished,state,managedId,clubNames,reports,archive,rights,canClaim,onClaim,
+export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinished,state,managedId,clubNames,reports,archive,rights,canClaim,onClaim,
   busy,notice,onStart,onPick,onAuto,openCollege}:Props) {
   const [choice,setChoice]=useState('');
   const picked=new Set(state?.selections.map(p=>p.playerId)??[]);
   const next=state?.order[state.selections.length];
+  const lotteryMode = (state ? state.lotteryWeights : lotteryWeights) === 'equal-weight-trial'
+    ? 'Equal-weight trial: all 16 lottery teams have base weight 1. Pick safeguards still apply.'
+    : 'Standard lottery: eligible teams have base weights of 1, 2 or 3.';
   const onClock=next?.teamId===managedId;
   const latest=archive.at(-1);
   const managedRights=rights.filter(row=>row.teamId===managedId);
@@ -22,6 +26,7 @@ export function NablDraftScreen({season,proFinished,collegeFinished,state,manage
   return <section className="league-screen">
     <div className="screen-heading"><div><p className="eyebrow">NABL · Offseason</p><h3>Draft Room</h3></div>
       <span className="chip">Season {season}</span></div>
+    <p role="status" aria-label="Active lottery weights">{lotteryMode}</p>
     {notice&&<p role="status">{notice}</p>}
     {!state&&<article className="panel">
       <h3>Lottery and draft</h3>

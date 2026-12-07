@@ -1,3 +1,4 @@
+import type { NablLotteryWeights } from './nablCouncil';
 import { draftComplete, draftRookie, type NABLDraftSelection, type NABLDraftState } from './nablDraft';
 import { getPlayerContract } from './contracts';
 import { applyRivalRosters } from './rivalMarket';
@@ -5,7 +6,7 @@ import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, RivalSigning } from '../types/careerSave';
 
 export type RookieRights = { teamId:string; player:Player; number:number; season:number };
-export type DraftArchive = { season:number; entryDepartures?:string[]; selections:(NABLDraftSelection & { name:string; school:string })[] };
+export type DraftArchive = { season:number; lotteryWeights?:NablLotteryWeights; entryDepartures?:string[]; selections:(NABLDraftSelection & { name:string; school:string })[] };
 export const NABL_ROSTER_LIMIT = 14;
 
 const validDraft = (draft:NABLDraftState|undefined,season:number) => draft?.season===season&&draftComplete(draft)?draft:undefined;
@@ -49,7 +50,8 @@ export function finishDraftYear(history:CareerHistory,season:number) {
       intakeSeason:season+1, draftClearanceSeason:season } satisfies FreeAgentEntry);
   }
   return {...history,nablDraft:undefined,nablDraftArchive:[...(history.nablDraftArchive??[]),{season,selections,
-    ...(draft.entryRules==='source-v1'?{entryDepartures:draft.prospects.map(p=>p.player.id)}:{})}],
+    ...(draft.entryRules==='source-v1'?{entryDepartures:draft.prospects.map(p=>p.player.id)}:{}),
+    ...(draft.lotteryWeights==='equal-weight-trial'?{lotteryWeights:draft.lotteryWeights}:{})}],
     nablRookieRights:availableRookieRights(history,season),freeAgentMarket:[...pool.values()]};
 }
 

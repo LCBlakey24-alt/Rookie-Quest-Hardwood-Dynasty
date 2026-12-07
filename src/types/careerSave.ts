@@ -1,3 +1,4 @@
+import type { CouncilDecision } from '../game/nablCouncil';
 import type { GateReceipt, TicketSelection } from '../game/matchdayFinance';
 import type { NABLDraftState } from '../game/nablDraft';
 import type { DraftArchive, RookieRights } from '../game/nablDraftRoster';
@@ -105,6 +106,7 @@ export type CareerHistory = {
   competitionRulesId?: CompetitionRulesId;
   collegeBasketball?: CollegeSeason;
   nablDraft?: NABLDraftState;
+  nablCouncil?: CouncilDecision[];
   nablDraftArchive?: DraftArchive[];
   nablRookieRights?: RookieRights[];
   lastCollegeBasketball?: CollegeRecap;

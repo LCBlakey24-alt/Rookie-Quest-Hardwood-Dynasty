@@ -1,3 +1,4 @@
+import type { NablLotteryWeights } from './nablCouncil';
 import { nablInternationalProspects } from '../data/nablInternationalProspects';
 import { nablDraftEntry, type EntryPath } from './nablEntryRules';
 import { collegeTeams } from '../data/collegeTeams';
@@ -24,6 +25,7 @@ export type NABLDraftSelection = NABLDraftPick & { playerId: string };
 export type NABLDraftState = {
   season: number;
   entryRules?: 'source-v1';
+  lotteryWeights?: NablLotteryWeights;
   prospects: NABLDraftProspect[];
   order: NABLDraftPick[];
   selections: NABLDraftSelection[];
@@ -37,6 +39,7 @@ type DraftContext = {
   playoffResults: SimulatedGameResult[];
   collegeSeason: CollegeSeason | undefined;
   previousDrafts?: readonly DraftHistory[];
+  lotteryWeights?: NablLotteryWeights;
 };
 
 const numberFor = (history: DraftHistory | undefined, id: string) =>
@@ -65,7 +68,7 @@ function draftOrder(context: DraftContext): NABLDraftPick[] | null {
   const lotteryEligible = new Set([...nonPlayIn, ...seeds910, ...eliminated78]);
   const pool = reverse.filter((row) => lotteryEligible.has(row.teamId)).map(({teamId}) => ({
     teamId,
-    weight: eliminated78.has(teamId) ? 1 : nonPlayIn.has(teamId) && !relegated.has(teamId) ? 3 : 2,
+    weight: context.lotteryWeights === 'equal-weight-trial' || eliminated78.has(teamId) ? 1 : nonPlayIn.has(teamId) && !relegated.has(teamId) ? 3 : 2,
   }));
   if (pool.length !== 16) return null;
   const last = previousDrafts?.find((draft) => draft.season === season - 1);
@@ -125,7 +128,8 @@ export function startDraft(context: DraftContext): NABLDraftState | null {
       declaredEarly: path === 'international-early', entryPath: path, appearances: 0, points: 0, rebounds: 0, assists: 0 });
   }
   if (prospects.length < order.length) return null;
-  return { season, entryRules: 'source-v1', prospects, order, selections: [] };
+  return { season, entryRules: 'source-v1', ...(context.lotteryWeights === 'equal-weight-trial' ? { lotteryWeights: context.lotteryWeights } : {}),
+    prospects, order, selections: [] };
 }
 
 function cpuValue(prospect: NABLDraftProspect, club: Team | undefined, pickedAtPosition: number, pick: number) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
 
@@ -12,6 +13,17 @@ const { calculateStandings } = await mod('game/calculateStandings');
 const { collegeOverview, collegeScheduleFor, simulateCollegeFixture, collegeCandidates } = await mod('game/collegeCompetition');
 const { nablTables, nablPostseason } = await mod('game/nablPostseason');
 const { startDraft, advanceDraft, draftComplete, draftRookie } = await mod('game/nablDraft');
+const { nablLotteryWeights, resolveNablCouncil, tallyCouncil } = await mod('game/nablCouncil');
+const { NABL_RULES } = await mod('game/competitionRules');
+const { createEmptyCareerHistory } = await mod('types/careerSave');
+const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await mod('game/localSave');
+const { startNextSeason } = await mod('game/seasonTransition');
+const { defaultRoutine } = await mod('game/managerRoutine');
+const { defaultTactics } = await mod('game/tactics');
+const { getPlayerContract } = await mod('game/contracts');
+
+
+const { finishDraftYear } = await mod('game/nablDraftRoster');
 
 const seed = 72, season = 3;
 const score = (f, winnerTeamId = f.homeTeamId) => ({ fixtureId: f.id, homeTeamId: f.homeTeamId,
@@ -136,3 +148,71 @@ test('CPU stops on each human pick, rejects duplicate prospects, resumes cleanly
     assert.ok(signing.contract.annualWage > 0);
   }
 });
+
+const managed = nablTeams[0];
+const rosterTeam = { ...managed, roster: managed.roster.map(player => ({
+  ...player, contract: { ...getPlayerContract(player, managed), yearsRemaining: 2, status: 'Secure' },
+})) };
+const noDecision = { ...createEmptyCareerHistory(), competitionRulesId: NABL_RULES.id };
+const councilInput = { season: season - 1, clubId: managed.id, standings, seasonComplete: true, advice: 'Support' };
+const outcomeFor = (seed, input = councilInput) => resolveNablCouncil(noDecision, { ...input, seed });
+const hasPassed = (seed, input) => tallyCouncil(outcomeFor(seed, input).nablCouncil[0]).passed;
+const passing = Array.from({length:100}, (_,i) => i+1).find(i => hasPassed(i));
+const failing = Array.from({length:100}, (_,i) => i+1).find(i => !hasPassed(i));
+
+test('governors vote once per completed season, and advice influences only one vote', () => {
+  assert.ok(passing && failing, 'A vote must not always pass');
+  assert.equal(outcomeFor(passing, { ...councilInput, seasonComplete: false }), noDecision);
+  assert.equal(outcomeFor(passing, { ...councilInput, standings: standings.slice(1) }), noDecision);
+  const approved = outcomeFor(passing);
+  const previous = approved.nablCouncil[0];
+  assert.equal(previous.votes.length, 30);
+  assert.equal(new Set(previous.votes.map(v => v.clubId)).size, 30);
+  assert.equal(previous.effectiveSeason, season);
+  assert.deepEqual(outcomeFor(passing), approved);
+  assert.equal(resolveNablCouncil(approved, {...councilInput, seed: failing, advice: 'Oppose'}), approved);
+  const independent = Array.from({length:50}, (_,i)=>outcomeFor(i+1).nablCouncil[0])
+    .some(d => d.votes.find(v => v.clubId === managed.id).support === false);
+  assert.ok(independent, 'The club’s owner can vote against the GM');
+  for (const w of [passing, failing]) {
+    const supported = outcomeFor(w).nablCouncil[0], opposed = outcomeFor(w, {...councilInput, advice:'Oppose'}).nablCouncil[0];
+    assert.deepEqual(supported.votes.filter(r=>r.clubId!==managed.id), opposed.votes.filter(r=>r.clubId!==managed.id));
+  }
+});
+
+test('only a successful previous-season ballot changes the order of the actual draft', () => {
+  const active = nablLotteryWeights(outcomeFor(passing), season);
+  assert.equal(active, 'equal-weight-trial');
+  assert.equal(nablLotteryWeights(outcomeFor(passing), season - 1), 'standard');
+  assert.equal(nablLotteryWeights(outcomeFor(passing), season + 1), 'standard');
+  assert.equal(nablLotteryWeights(outcomeFor(failing), season), 'standard');
+  const trial = startDraft({...context, lotteryWeights:active});
+  assert.equal(trial.lotteryWeights, 'equal-weight-trial');
+  assert.notDeepEqual(ids(trial,0,16), ids(baseline,0,16));
+  assert.deepEqual([...ids(trial,0,16)].sort(), [...ids(baseline,0,16)].sort());
+  assert.deepEqual(ids(trial,16,30),ids(baseline,16,30));
+  assert.deepEqual(ids(trial,30,46),ids(trial,0,16).reverse());
+  const archive = finishDraftYear({...noDecision,nablDraft:advanceDraft(trial,'',nablTeams)},season);
+  assert.equal(archive.nablDraftArchive[0].lotteryWeights,'equal-weight-trial');
+});
+
+const rolloverInput = { season, history: noDecision, team: rosterTeam, routine: defaultRoutine, standings, regularResults,
+  playoffResults, remainingRegularGames: 0, matchInProgress: false, clubs:nablTeams, talentSeed: seed };
+const snapshot = history => makeLocalSeasonSave(regularResults, defaultTactics, playoffResults, rosterTeam.id, 'Balanced',
+  null, rosterTeam, [], [], seed, 0, {currentSeason:season, careerPhase:'Offseason', careerHistory:history}, defaultRoutine);
+
+test('skipping the meeting settles a neutral ballot on rollover; a saved explicit recommendation is not overwritten', () => {
+  const automatic = startNextSeason(rolloverInput);
+  assert.ok(automatic);
+  assert.equal(automatic.history.nablCouncil[0].advice,'No recommendation');
+  const voted = outcomeFor(passing,{ ...councilInput, season });
+  const restored = decodeLocalSeasonSave(encodeLocalSeasonSave(snapshot(voted)));
+  const explicit = startNextSeason({ ...rolloverInput, history:restored.careerHistory });
+  assert.deepEqual(explicit.history.nablCouncil,voted.nablCouncil);
+  assert.equal(explicit.season,season+1);
+});
+
+if (process.env.HARDWOOD_COUNCIL_FIXTURE) {
+  const passAtOffseason = Array.from({length:100},(_,i)=>i+1).find(i=>hasPassed(i,{ ...councilInput,season }));
+  writeFileSync(process.env.HARDWOOD_COUNCIL_FIXTURE,JSON.stringify({ ...snapshot(noDecision), rngSeed:passAtOffseason }));
+}

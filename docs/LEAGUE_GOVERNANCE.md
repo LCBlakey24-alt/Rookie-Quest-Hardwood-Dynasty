@@ -28,7 +28,24 @@ Oceania leagues are cross-border, not separate voting systems by nationality.
 | Chinese Premier League | [CBA/federation rules announced for 2026–27](https://www.sport.gov.cn/n20001280/n20067662/n20067613/c30106244/content.html) | Top-flight bottom two and tier-two top two have a promotion/relegation playoff route. This is a future in-game pyramid task, not already playable. |
 | Japan Premier League | [B.LEAGUE licensing reform](https://www.bleague.jp/new-bleague/) | From 2026–27, sporting automatic moves are replaced by admission screening (attendance, revenue and arena). Board checks licences separately. |
 
-## Build order for annual meetings
+## Playable first vote: NABL lottery trial
+
+- After the Finals, open **Summary → Board of Governors meeting**, or see
+  the agenda in **League**. The GM can recommend support, opposition, or
+  neither. Only their club's independent governor factors that advice in;
+  the league's other 29 votes come from its saved seed and final table.
+- The fictional prototype uses 16 of 30 for this ordinary motion, not a
+  claim about the exact NBA playing- or draft-rule approval threshold.
+  The ballot is recorded once. If not opened, rollover holds the ballot
+  without a recommendation.
+- A pass sets all 16 lottery teams' base draw weights to 1 during the
+  **following** season's draft (not the one currently open), for one
+  year only. Eligibility, bottom-three protection, repeat-pick rules and
+  two-round order logic stay in place. A rejection retains standard
+  weights for the following season. The outcomes reach World News and
+  the Draft Room shows the rule in force.
+
+## Further build order for annual meetings
 
 1. **North America first.** Add agenda, committee, club recommendation,
    owner/governor ballot, published result and effective season as distinct

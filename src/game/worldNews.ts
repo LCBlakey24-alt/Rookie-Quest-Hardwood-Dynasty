@@ -1,3 +1,4 @@
+import { councilDecisions, tallyCouncil } from './nablCouncil';
 import { allStockClubs, competitions, fixturesForLeague, type LeagueKey } from '../data/competitions';
 import { collegeTeams } from '../data/collegeTeams';
 import type { Fixture, Team } from '../types/basketball';
@@ -8,7 +9,7 @@ import { quarterLength, regulationPeriods, seededDrawKey } from './competitionRu
 import { createSeededRng } from './rng';
 
 type WorldNewsHistory = Pick<CareerHistory, 'iberianLastMovement' | 'iberianPyramid' |
-  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs'>;
+  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil'>;
 
 type WorldScore = {
   id: string; league: LeagueKey; competition: string; region: string; round: number; season: number;
@@ -17,6 +18,7 @@ type WorldScore = {
 
 export type WorldNews = {
   scoreboard: WorldScore[];
+  council?: { season: number; effectiveSeason: number; passed: boolean; yes: number; no: number };
   movements: { id: string; club: string; direction: 'Promoted' | 'Relegated'; destination: string; season: number }[];
   marketLeads: { id: string; name: string; formerClub: string; location: string; departure: 'Released' | 'Expired'; season?: number }[];
   collegeLeads: { id: string; name: string; school: string; points: number; rebounds: number; assists: number; season: number }[];
@@ -95,6 +97,8 @@ export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: 
 export function worldNews({ history, team, league, season, eligibleMarket = [], collegeSeed, worldSeed, worldProgress }: WorldNewsInput): WorldNews {
   const news: WorldNews = { scoreboard: worldScoreboard(league, season, worldSeed, worldProgress),
     movements: [], marketLeads: [], collegeLeads: [] };
+  const decision = councilDecisions(history.nablCouncil).find(row => row.season <= season);
+  if (decision) news.council = { season: decision.season, effectiveSeason: decision.effectiveSeason, ...tallyCouncil(decision) };
   const stored = history.iberianLastMovement, membership = history.iberianPyramid;
   if (stored && membership?.season === stored.season + 1 && stored.season >= 1 && stored.season < season &&
     Array.isArray(stored.moves) && Array.isArray(membership.IBL) && Array.isArray(membership.IB2)) {

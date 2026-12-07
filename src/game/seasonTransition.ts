@@ -1,3 +1,4 @@
+import { resolveNablCouncil } from './nablCouncil';
 import { rollMatchdaySeason } from './matchdayFinance';
 import { settleClubBudget } from './clubBudgets';
 import { applyRivalRosters } from './rivalMarket';
@@ -65,7 +66,10 @@ export function startNextSeason(input: SeasonFinish) {
   const leavingBritishClub = input.dismissed === true && (rules === undefined || rules === BSBL_RULES.id);
   if (!leavingBritishClub && rosterWithRookies(projection.team,rights).roster.length < MIN_ROSTER_SIZE) return null;
   const { offseasonCamp, collegeBasketball, ...retained } = history;
-  const settledHistory:CareerHistory = retained;
+  const settledHistory: CareerHistory = isNabl ? resolveNablCouncil(retained, {
+    season, seed: input.talentSeed ?? history.talentSeed ?? 0, clubId: team.id, standings,
+    seasonComplete: true, advice: 'No recommendation',
+  }) : retained;
   const collegeRecap = recapCollegeSeason(collegeBasketball);
   if (collegeRecap) settledHistory.lastCollegeBasketball = collegeRecap;
   else if (collegeBasketball) settledHistory.collegeBasketball = collegeBasketball;
