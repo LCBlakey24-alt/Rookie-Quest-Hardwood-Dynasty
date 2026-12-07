@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<title>North American Basketball League</title>
-<path fill="#b5d7ff" d="m3 18 25 5-7 10-13-5Zm8 15 14 3 3 7-11-3Zm10 11 10 3 2 7-7-5Z"/>
-<path fill="#fc886c" d="M39 8l4.9 13 14.5.6-10.9 9.2 3.8 14-12.5-7.8-12.2 8.2 3.4-14.2-10.9-9.1 14.7-.8Z"/>
-<path fill="#b5d7ff" d="m41 42 6 3-13 15 2-13Z"/>
+  <title>North American Basketball League</title>
+  <!-- Court stripes feed into the west point of a north star. -->
+  <path fill="#142336" stroke="#c6e2f8" stroke-width="2.2" stroke-linejoin="round" d="m4 19 24 2 9-18 4 17 19-1-12 12 4 17-12-5-10 16-4-13-10-4-4-8-5-1Z"/>
+  <path fill="#acd5f2" d="m7 23 24 2-4 5-18-3zm5 8 12 2 2 6-10-3zm7 10 9 2 4 8-11-6Z"/>
+  <path fill="#fa936e" d="m36 10 3.3 15.5L55 23l-12 10.8 4.6 10.4-10.8-5.6-8 12.6-.4-15.6-9.4-4.8 13-3.9Z"/>
+  <path fill="#f5e3bb" d="m36 10 .4 20-8 5.6 3.6-8.7Z"/>
 </svg>

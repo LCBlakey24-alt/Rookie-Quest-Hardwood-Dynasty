@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ClubWordmark } from './ClubWordmark';
 import { ClubKits } from './ClubKits';
 import { clubFontChoices, clubTheme, clubThemeProperties, contrast, normalizeClubBrand, type ClubBrand, type ClubFont } from '../game/clubTheme';
 import { clubStrip, kitPatterns, kitSides, normalizeClubKit, type KitSide, type StripDesign, type ClubKit, type KitPattern, type KitTeam } from '../game/clubVisuals';
@@ -32,7 +33,7 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
       </div>
       <section className="club-branded gm-palette-preview" style={clubThemeProperties(team)} aria-label="GM palette preview">
         <div className="hero-card"><div><p className="eyebrow club-eyebrow">GM preview</p>
-          <h3 className="club-identity-heading">{team.name}</h3></div></div>
+          <h3 className="club-identity-heading"><ClubWordmark team={team} /></h3></div></div>
         <div className="gm-palette-preview-body" data-club-surface="panel">
           <span className="nav-item active">Dashboard</span>
           <span className="primary-action">Match day</span>

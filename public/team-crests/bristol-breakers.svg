@@ -1,11 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <title>Bristol Breakers crest</title>
-  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" transform="translate(0 2)" fill="#050B16" stroke="#050B16" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" fill="#111C32" stroke="#FF8E3C" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M18 24 64 12 110 24v39c0 23-19 43-46 54C37 106 18 86 18 63Z" transform="translate(64 64) scale(.9) translate(-64 -64)" fill="none" stroke="#FFE4BC" stroke-opacity=".5" stroke-width="1.4" stroke-linejoin="round"/>
-  <path d="M25 57a39 39 0 0 1 78 0" fill="none" stroke="#FFE4BC" stroke-opacity=".10" stroke-width="3"/>
-  <g><path fill="#FF8E3C" d="M35 74c6-20 17-35 36-38 12-2 25 6 26 19-9-7-20-8-26-2-7 7-2 16 10 17 7 1 13-1 19-6l-4 17c-11 10-24 13-39 9-8-2-16-5-29-3Z"/>
- <path d="M29 87c12-7 24-6 38 0 10 4 19 3 29-2" fill="none" stroke="#FFE4BC" stroke-width="5" stroke-linecap="round"/>
- <path fill="#FFE4BC" d="M56 48c10-10 21-11 31-5-12-1-20 3-24 9Z"/>
- <circle cx="44" cy="58" r="3" fill="#FFE4BC"/></g>
+  <g transform="scale(1.333333)">
+  <path d="M8 15 47 4l41 11-2 39c-2 17-17 29-39 39C25 83 12 71 10 54Z" fill="#101c2a" stroke="#10151d" stroke-width="3"/>
+  <path d="m10 16 37-10 39 10-2 38c-2 15-17 28-37 37-21-10-33-21-35-37Z" fill="#162438" stroke="#f58b37" stroke-width="3.6"/>
+  <!-- The suspended deck and twin towers follow the shoulder of the crest. -->
+  <path fill="#f5d4a7" d="M17 30v-2q5-1 10-9v-3l4-1v5q17 14 34 0v-5l4 1v3q4 7 10 9v2q-5-1-10-7v9h-4v-8q-15 11-34 0v8h-4v-9q-5 6-10 7Zm0 4 62-1v3l-62 2Z"/>
+  <!-- The curling breaker cuts across the shield and breaks its rim. -->
+  <path d="M8 71c8-10 13-23 25-31 10-7 21-9 30-5 7 3 11 9 11 17-6-5-11-7-17-5-7 2-11 8-8 14 4 8 22 8 39-9-3 17-16 28-33 29-18 1-25-12-47-10Z" fill="#ff983d" stroke="#101c2a" stroke-width="3.4" stroke-linejoin="round"/>
+  <path fill="#ffdb9e" d="M17 65c11-11 15-24 31-28 8-2 16 0 21 6-15-6-22 0-31 9l4-8c-9 6-16 16-25 21Z"/>
+  <path fill="#a54722" d="M29 64c10 0 17 7 29 7 9 0 16-3 23-8-8 10-19 15-29 13-10-2-14-8-23-12Z"/>
+  <path fill="#ffe3b4" d="M28 76c8 0 14 5 20 7l8 1-9 4Z"/>
+  </g>
 </svg>

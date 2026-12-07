@@ -41,3 +41,24 @@ test('old generated shields adopt the club mark while uploaded artwork stays on 
   assert.match(rendered('/uploaded-crest.webp'), /src="\/uploaded-crest.webp"/);
   assert.doesNotMatch(rendered('/uploaded-crest.webp'), /data-club-crest/);
 });
+
+test('NABL team colours, customised saves and the Orlando one-ink mark resolve independently', async () => {
+  const { nablTeams } = await server.ssrLoadModule('/src/data/nabl.ts');
+  const { clubTypeface } = await server.ssrLoadModule('/src/game/clubTheme.ts');
+  const { decodeLocalSeasonSave, encodeLocalSeasonSave } = await server.ssrLoadModule('/src/game/localSave.ts');
+  assert.equal(new Set(nablTeams.map(team => team.secondaryColor + team.tertiaryColor)).size, 30);
+  const team = nablTeams.find(team => team.id === 'nabl-orl');
+  assert.equal(clubTypeface(team.id).family, 'Chakra Petch');
+  const old = { ...team, secondaryColor: '#111827', tertiaryColor: '#e2e8f0',
+    brand: { base: '#192922', font: 'london-lionsgate' }, kit: { pattern: 'tide', away: '#faf6e8' } };
+  const raw = { version: 12, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
+  const saved = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(JSON.stringify(raw)))).selectedTeamState;
+  assert.equal(clubStrip(saved, 'home').trim, old.tertiaryColor);
+  assert.equal(clubStrip(saved, 'alternate').body, old.secondaryColor);
+  assert.deepEqual(saved.brand, old.brand);
+  const mono = logoSrc => renderToStaticMarkup(createElement(TeamLogo, {
+    club: team, teamId: team.id, teamName: team.name, logoSrc, variant: 'mono',
+  }));
+  assert.match(mono(team.logoUrl), /background-color:currentColor;mask:/);
+  assert.match(mono('/uploaded.svg'), /src="\/uploaded.svg"/);
+});

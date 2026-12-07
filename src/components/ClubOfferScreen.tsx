@@ -1,3 +1,4 @@
+import { ClubWordmark } from './ClubWordmark';
 import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import type { BoardEmployment } from '../game/boardEmployment';
@@ -40,7 +41,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
         <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} decorative />
         <div>
           <p className="eyebrow club-eyebrow">GM career · Club offer</p>
-          <h1 ref={title} tabIndex={-1} className="club-identity-title">{team.name}</h1>
+          <h1 ref={title} tabIndex={-1} className="club-identity-title"><ClubWordmark team={team} /></h1>
           <p className="muted">{team.city}, {team.nation} · {team.playStyle} basketball</p>
         </div>
       </header>

@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<title>British Super Basketball League</title>
-<path fill="#f6c676" d="M5 19 16 25 20 11 29 22 32 7 36 22 45 11 49 25 60 19 55 33H10Z"/>
-<path fill="#79c9dc" d="M11 37h10c.8 8.8 3.8 15.6 9.2 21C20.6 55 14.5 48.4 11 37Zm14 0h15c-1 9-3.7 15.7-7.5 20.6C27.8 52 25.8 45.8 25 37Zm19 0h10c-3.3 11.4-10 18.4-19 21 5.2-6.3 8-13.3 9-21Z"/>
+  <title>British Super Basketball League</title>
+  <!-- Three tapering uprights crown a divided basketball. -->
+  <path fill="#13232e" stroke="#f6c676" stroke-width="2.2" stroke-linejoin="round" d="M5 15 16 20 20 8l9 10 3-15 5 15 9-10 3 12 10-5-4 21c-2 11-11 20-23 25C20 56 11 47 9 36Z"/>
+  <path fill="#f6c676" d="m10 21 9 5 2-10 8 10 3-13 4 13 8-10 2 10 9-5-4 11H14Z"/>
+  <path fill="#8ededb" d="M14 36h8c.8 8 3.5 13.8 7.2 19.2C21.8 51.7 16.7 45.7 14 36Zm12 0h12c-.8 8.2-3.1 14.3-6 19.4-3.4-5.4-5.2-11.7-6-19.4Zm16 0h8c-2.2 8.3-7.9 15.6-15.3 19.3C38.3 49.8 40.7 43 42 36Z"/>
 </svg>

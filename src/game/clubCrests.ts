@@ -64,24 +64,45 @@ export function clubInsignia(name: string) {
 const header = '<svg xmlns="http://www.w3.org/2000/svg" data-club-crest="1"';
 export const clubCrestPrefix = 'data:image/svg+xml,' + encodeURIComponent(header);
 
+// The orbital trail and clipped ball share the same silhouette from header to table.
+function orlandoComet(variant: CrestVariant, field: string, ink: string, light: string) {
+  const comet = 'M7 67c13-18 25-28 41-35 2-10 10-17 21-17 13 0 22 10 21 22-1 11-10 19-22 20C52 67 32 77 7 83l20-16L4 76l30-25z';
+  const seam = 'M63 20c-4 5-6 10-6 16l-5 2c0-8 4-15 11-18Zm8 1c7 1 12 6 14 12-7-1-13-4-18-8Zm-8 9c5 5 12 8 21 9-2 7-9 12-17 12-4-6-5-13-4-21Zm-7 13 5-2c0 4 1 8 3 11l-12 6 4-7-27 14Z';
+  if (variant === 'mono') return `<path d="${comet} ${seam}" fill-rule="evenodd" fill="#f4f4ed"/>`;
+  const badge = variant === 'badge';
+  return (badge ? `<path d="m48 4 36 12 7 24-9 29-34 23L9 72l-2-31 9-23Z" fill="${field}" stroke="${ink}" stroke-width="3"/><path d="M16 39 35 19l16-5-12 7z" fill="${ink}" opacity=".6"/>` : '') +
+    `<path d="${comet}" fill="${ink}" stroke="${field}" stroke-width="4" stroke-linejoin="round"/><path d="${seam}" fill="${light}"/>` +
+    (badge ? `<path d="m27 76 22-8-7 7 13-4-8 8-18 2Z" fill="${light}"/>` : '');
+}
+
 export function clubCrestImage(team: CrestClub, variant: CrestVariant = 'badge') {
-  const art = insignias[clubInsignia(team.name) ?? 'compass'];
+  const motif = clubInsignia(team.name) ?? 'compass';
+  const art = insignias[motif];
   const primary = pigment(team.primaryColor, '#4067a2');
   const secondary = pigment(team.secondaryColor, '#172132');
-  const field = blend(secondary, '#0c131b', .65);
-  const ink = contrast(primary, field) < 3 ? blend(primary, '#ffffff', .5) : primary;
-  const light = blend(ink, '#ffffff', .75);
+  const field = blend(secondary, '#0c131b', .52);
+  let ink = primary;
+  for (let step = 1; contrast(ink, field) < 3 && step <= 10; step++) ink = blend(primary, '#ffffff', step / 10);
+  const light = blend(ink, '#ffffff', .82);
+  if (team.id === 'nabl-orl' && motif === 'comet') {
+    const xml = `${header} viewBox="0 0 96 96">${orlandoComet(variant, field, ink, light)}</svg>`;
+    return 'data:image/svg+xml,' + encodeURIComponent(xml);
+  }
   const frame = outlines[seededDrawKey(team.id, 'club-crest-frame-v1') % outlines.length];
   const code = team.shortName.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
-  const full = variant === 'badge';
-  const mono = variant === 'mono';
-  const icon = `<path d="${art.body}" fill-rule="evenodd" fill="${light}"/>` +
-    (art.detail ? `<path d="${art.detail}" fill-rule="evenodd" fill="${ink}"/>` : '');
-  const stamp = `<path d="${art.body} ${art.detail ?? ''}" fill-rule="evenodd" fill="#f4f4ed"/>`;
-  const mark = mono ? stamp : `<path d="${frame}" fill="${field}" stroke="${ink}" stroke-width="${full ? 5 : 7}"/>` +
-    (full ? `<path d="${frame}" fill="none" stroke="${light}" stroke-width="1.3" transform="translate(4.3 4.3) scale(.91)"/>` : '') +
-    `<g transform="${full ? 'translate(16 10) scale(2)' : 'translate(14 13) scale(2.1)'}">${icon}</g>` +
-    (full ? `<path d="M27 71h42l-5 12H32z" fill="${ink}"/><text x="48" y="80.5" fill="${contrast('#111923', ink) >= 4.5 ? '#111923' : '#fff'}" font-family="sans-serif" font-weight="900" font-size="10" letter-spacing="1" text-anchor="middle">${code}</text>` : '');
-  const xml = `${header} viewBox="${mono ? '0 0 32 32' : '0 0 96 96'}">${mark}</svg>`;
+  let mark: string;
+  if (variant === 'mono') {
+    mark = `<path d="${art.body} ${art.detail ?? ''}" fill-rule="evenodd" fill="#f4f4ed"/>`;
+  } else {
+    const full = variant === 'badge';
+    const base = `<path d="${frame}" fill="${field}" stroke="${ink}" stroke-width="${full ? 4 : 7}"/>`;
+    const icon = `<path d="${art.body}" fill-rule="evenodd" fill="${light}"/>` +
+      (art.detail ? `<path d="${art.detail}" fill-rule="evenodd" fill="${ink}"/>` : '');
+    // Broad field division and an inset nameplate are reserved for the full crest.
+    const division = full ? `<clipPath id="field"><path d="${frame}" transform="translate(3.8 3.8) scale(.92)"/></clipPath><g clip-path="url(#field)"><path d="M2 43 96 9v12L2 56Z" fill="${ink}" opacity=".22"/><path d="M2 58 96 24v2L2 60Z" fill="${ink}"/><path d="M1 71h94v22H1Z" fill="${ink}"/></g>` : '';
+    const nameplate = full ? `<text x="48" y="81" fill="${contrast('#101923', ink) >= 4.5 ? '#101923' : '#fff'}" font-family="sans-serif" font-weight="900" font-size="11" letter-spacing="1.5" text-anchor="middle">${code}</text>` : '';
+    mark = base + division + `<g transform="${full ? 'translate(18 8) scale(1.9)' : 'translate(13 12) scale(2.2)'}">${icon}</g>` + nameplate;
+  }
+  const xml = `${header} viewBox="${variant === 'mono' ? '0 0 32 32' : '0 0 96 96'}">${mark}</svg>`;
   return 'data:image/svg+xml,' + encodeURIComponent(xml);
 }

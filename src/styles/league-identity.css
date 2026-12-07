@@ -75,3 +75,22 @@
 @media (forced-colors: active) {
   .competition-choice[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+
+.competition-choice-type strong, .competition-heading h3 {
+  font-family: var(--league-display);
+  font-weight: var(--league-weight);
+  letter-spacing: var(--league-tracking);
+}
+.competition-directory .competition-choice[aria-pressed="true"] {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--league-accent) 15%, #101823), #18232e 85%);
+  box-shadow: inset 3px 0 var(--league-accent);
+  border-color: color-mix(in srgb, var(--league-accent) 70%, #263642);
+}
+.competition-choice-check, .competition-heading-lockup .eyebrow { color: var(--league-accent); }
+.competition-heading-lockup {
+  padding-inline-start: .65rem;
+  border-inline-start: 3px solid var(--league-accent);
+}
+:root:not([data-high-contrast="true"]) .gm-career-view .competition-heading .competition-heading-lockup .eyebrow {
+  color: var(--league-accent) !important;
+}

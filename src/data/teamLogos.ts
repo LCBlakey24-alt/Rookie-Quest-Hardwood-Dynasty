@@ -10,7 +10,7 @@ export type TeamLogoEntry = {
 const stockMarks: Record<string, { colour: string; path: string }> = {
   'birmingham-blaze': { colour: '#ff7764', path: 'M12 2c1 4 7 6 8 11 1 5-3 9-8 9S3 19 4 14c0-2 2-5 4-7 0 3 1 4 2 4 2-2 2-5 2-9Zm0 11a3.5 3.5 0 1 0 .01 0Z' },
   'brighton-waves': { colour: '#60e3cf', path: 'M9 6a4 4 0 1 1 8 0 4 4 0 0 1-8 0ZM2 15c4-6 8-7 12-4 3 2 5 2 8-1l-1 5c-3 3-6 3-10 1-3-2-5-1-9 2Zm1 5c3-3 6-3 9-1 3 1 6 1 9-1-1 4-5 5-9 4-4-2-5-2-9-2Z' },
-  'bristol-breakers': { colour: '#ff8e3c', path: 'M2 18C4 9 8 3 14 3c4 0 7 2 8 6-3-2-6-2-8 0-2 3 0 5 3 5 2 0 4-1 5-2l-1 5c-3 3-7 4-12 2-2-1-5-2-7-1Z' },
+  'bristol-breakers': { colour: '#ff8e3c', path: 'M3 6h2l1-4 2-.5v2c3 2 5 2 8 0v-2l2 .5 1 4h2v2H3Zm5 0h8v-1c-3 1-5 1-8 0ZM1 19C5 14 6 8 13 8c4 0 7 2 7 6-3-2-6-3-8 0-2 4 4 6 11 0-1 6-5 9-11 8-4-1-6-4-11-3Z' },
   'cardiff-dragons': { colour: '#ff787b', path: 'm3 5 5 2 4-4 7-1-1 4 4 4-3 4-5-1-3 3 1 6-6-2-3-5 1-4-2-2 3-1Zm10 3 1 2 3-2Z' },
   'glasgow-giants': { colour: '#64d388', path: 'm3 4 4 3h10l4-3 1 7-3 4-1 4-6 3-6-3-1-4-3-4Zm2 7 2 3 4-1-1-1Zm14 0-5 1-1 1 4 1Zm-10 5 1 2h4l1-2Z' },
   'leeds-lightning': { colour: '#63d8ff', path: 'M16 1 3 14l7-1-3 10L22 8l-9 1Z' },

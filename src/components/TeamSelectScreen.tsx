@@ -1,3 +1,4 @@
+import { ClubWordmark } from './ClubWordmark';
 import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import { ClubBrandEditor } from './ClubBrandEditor';
@@ -141,7 +142,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                 <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={76} className="team-select-logo" />
                 <div>
                   <p className="eyebrow">{team.nation}</p>
-                  <h3>{team.name}</h3>
+                  <h3><ClubWordmark team={team} /></h3>
                   <span className="muted">{team.city} · Founded {team.foundedYear}</span>
                 </div>
               </div>

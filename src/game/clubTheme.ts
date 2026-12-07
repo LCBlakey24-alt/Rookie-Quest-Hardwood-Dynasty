@@ -1,3 +1,4 @@
+import { nablIdentity } from '../data/nablIdentity';
 import type { CSSProperties } from 'react';
 import type { Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
@@ -62,6 +63,7 @@ export function clubTypeface(teamId: string, brand?: ClubBrand) {
   const explicit = brand?.font;
   if (explicit && Object.hasOwn(clubHeadlines, explicit)) return clubHeadlines[explicit];
   if (Object.hasOwn(clubHeadlines, teamId)) return clubHeadlines[teamId as ClubFont];
+  if (Object.hasOwn(nablIdentity, teamId)) return clubHeadlines[nablIdentity[teamId][2]];
   // Generated league slots have stable, hyphenated IDs. Unknown placeholders keep neutral type.
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)+$/i.test(teamId)) return neutral;
   const index = seededDrawKey(teamId, 'club-display-font') % clubFontChoices.length;
@@ -112,5 +114,6 @@ export function clubThemeProperties(team: ClubColours): CSSProperties {
     '--club-heading-weight': String(theme.weight),
     '--club-heading-tracking': theme.tracking,
     '--club-heading-case': theme.casing,
+    '--club-wordmark-slant': ['Barlow Condensed', 'Chakra Petch', 'Teko'].includes(theme.family) ? '-6deg' : '0deg',
   } as CSSProperties;
 }

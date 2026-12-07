@@ -145,3 +145,30 @@
 .club-branded .positive { color: var(--hd-success) !important; }
 .club-branded .warning { color: var(--hd-warning) !important; }
 .club-branded .injury { color: var(--hd-injury) !important; }
+
+/* Wordmarks use the display face for the nickname and a compact city signature. */
+.club-wordmark { display: inline-block; max-width: 100%; vertical-align: middle; line-height: 1; }
+.club-wordmark-place {
+  display: block;
+  color: var(--club-accent);
+  font: 750 max(.74rem, .36em)/1.1 Inter, system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  margin-block-end: .26em;
+}
+.club-wordmark-name {
+  display: inline-block;
+  max-width: 100%;
+  transform: skewX(var(--club-wordmark-slant, 0deg));
+  transform-origin: center;
+  padding-inline: .035em;
+}
+.club-wordmark-compact .club-wordmark-place {
+  display: inline;
+  font: inherit;
+  font-size: .76em;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+}

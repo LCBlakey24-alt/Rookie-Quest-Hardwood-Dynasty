@@ -7,17 +7,25 @@ import '../styles/league-identity.css';
 type Competition = LeagueKey | 'college';
 
 // Iberian tiers share their fan and lettering. Each other competition uses its own silhouette.
-const leagueFonts = {
-  BSBL: 'birmingham-blaze', NABL: 'glasgow-giants', IBL: 'leicester-foxes', IB2: 'leicester-foxes',
-  ECL: 'london-lionsgate', FPL: 'bristol-breakers', GBL: 'leeds-lightning', IPL: 'london-lionsgate',
-  TSL: 'cardiff-dragons', LPL: 'newcastle-knights', HBL: 'sheffield-steel', BPL: 'brighton-waves',
-  APL: 'bristol-breakers', OPS: 'brighton-waves', KPL: 'leeds-lightning', CPL: 'manchester-titans',
-  JPL: 'glasgow-giants', college: 'sheffield-steel',
-} satisfies Record<Competition, ClubFont>;
+const identities = {
+  BSBL: ['birmingham-blaze', '#f6c676'], NABL: ['glasgow-giants', '#acd5f2'],
+  IBL: ['leicester-foxes', '#ff9865'], IB2: ['leicester-foxes', '#da9dff'],
+  ECL: ['london-lionsgate', '#9ba7ff'], FPL: ['bristol-breakers', '#87bcff'],
+  GBL: ['leeds-lightning', '#ffc44e'], IPL: ['london-lionsgate', '#82e0ba'],
+  TSL: ['cardiff-dragons', '#ff897e'], LPL: ['newcastle-knights', '#a7e48c'],
+  HBL: ['sheffield-steel', '#80d9f6'], BPL: ['brighton-waves', '#ffd76d'],
+  APL: ['bristol-breakers', '#a1d8ff'], OPS: ['brighton-waves', '#58dcd2'],
+  KPL: ['leeds-lightning', '#b4b3ff'], CPL: ['manchester-titans', '#fc987c'],
+  JPL: ['glasgow-giants', '#ff8e99'], college: ['sheffield-steel', '#f3d895'],
+} satisfies Record<Competition, [ClubFont, string]>;
 
-function lettering(league: Competition): CSSProperties {
-  const face = clubHeadlines[leagueFonts[league]];
-  return { fontFamily: `"${face.family}", system-ui, sans-serif`, fontWeight: face.weight, letterSpacing: face.tracking };
+function identityStyle(league: Competition): CSSProperties {
+  const [key, ink] = identities[league];
+  const face = clubHeadlines[key];
+  return {
+    '--league-display': `"${face.family}", system-ui, sans-serif`,
+    '--league-weight': face.weight, '--league-tracking': face.tracking, '--league-accent': ink,
+  } as CSSProperties;
 }
 
 export function LeagueMark({ league, size = 40 }: { league: Competition; size?: number }) {
@@ -37,7 +45,7 @@ export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choos
     {leagueGroups.map(({ zone, keys }) => <fieldset key={zone} className="competition-region">
       <legend>{zone}</legend>
       <div className="competition-region-list">{keys.map(key => <button key={key} type="button"
-        className="competition-choice" aria-pressed={selected === key} aria-label={`${key} · ${competitions[key].region}`}
+        className="competition-choice" style={identityStyle(key)} aria-pressed={selected === key} aria-label={`${key} · ${competitions[key].region}`}
         title={competitions[key].title} onClick={event => {
           choose(key);
           if (document.body.classList.contains('controller-input')) {
@@ -50,7 +58,7 @@ export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choos
           }
         }}>
         <LeagueMark league={key} size={35} />
-        <span className="competition-choice-type"><strong style={lettering(key)}>{key}</strong><small>{competitions[key].region}</small></span>
+        <span className="competition-choice-type"><strong>{key}</strong><small>{competitions[key].region}</small></span>
         {selected === key && <Check className="competition-choice-check" size={12} strokeWidth={3} aria-hidden="true" />}
       </button>)}</div>
     </fieldset>)}
@@ -60,12 +68,12 @@ export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choos
 export function CompetitionHeading({ league, eyebrow, title, detail, status }: {
   league: Competition; eyebrow?: string; title: string; detail?: string; status?: ReactNode;
 }) {
-  return <div className="screen-heading competition-heading">
+  return <div className="screen-heading competition-heading" style={identityStyle(league)}>
     <div className="competition-heading-lockup">
       <LeagueMark league={league} size={48} />
       <div>
         <p className="eyebrow">{eyebrow ?? (league === 'college' ? 'US College Basketball' : competitions[league].title)}</p>
-        <h3 style={lettering(league)}>{title}</h3>
+        <h3>{title}</h3>
         {detail && <p className="muted">{detail}</p>}
       </div>
     </div>

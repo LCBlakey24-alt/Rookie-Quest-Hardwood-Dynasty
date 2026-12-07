@@ -1,3 +1,4 @@
+import { ClubWordmark } from './ClubWordmark';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { clubThemeProperties } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
@@ -32,7 +33,7 @@ export function MatchScoreboard({ label, home, away, children, animateScores = f
         <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} className="broadcast-crest" size={48} variant="small" decorative />
         <div className="broadcast-identity">
           <small>{end}</small>
-          <span className="broadcast-name">{team.name}</span>
+          <span className="broadcast-name"><ClubWordmark team={team} compact /></span>
           <abbr aria-hidden="true" className="broadcast-abbr" title={team.name}>{team.shortName || team.name}</abbr>
         </div>
       </div>

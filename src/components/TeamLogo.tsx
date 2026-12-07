@@ -59,15 +59,23 @@ export function TeamLogo({
   const initials = useMemo(() => getInitials(teamName), [teamName]);
   const fallbackBackground = useMemo(() => getFallbackGradient(teamId ?? teamName), [teamId, teamName]);
 
-  const mark = !logoSrc && variant !== 'badge' ? getStockMark(teamId) : undefined;
+  const shipped = teamId && logoSrc === getTeamLogoPath(teamId);
+  const mark = (!logoSrc || shipped) && variant !== 'badge' ? getStockMark(teamId) : undefined;
   if (mark) return (
     <svg viewBox="0 0 24 24" width={size} height={size} className={className}
       style={{ flexShrink: 0 }} role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined}
       aria-label={decorative ? undefined : `${teamName} crest`}>
-      {variant === 'small' && <rect width="24" height="24" rx="4" fill="#111c2b" />}
-      <path fill={variant === 'mono' ? 'currentColor' : mark.colour} fillRule="evenodd" d={mark.path} />
+      <path fill={variant === 'mono' ? 'currentColor' : mark.colour} fillRule="evenodd" d={mark.path}
+        stroke={variant === 'small' ? '#121b25' : undefined} strokeWidth="1" strokeLinejoin="round" paintOrder="stroke" />
     </svg>
   );
+
+  if (variant === 'mono' && logoPath?.startsWith(clubCrestPrefix)) {
+    return <span className={className} role={decorative ? undefined : 'img'}
+      aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `${teamName} crest`}
+      style={{ width: size, height: size, flexShrink: 0, display: 'inline-block', backgroundColor: 'currentColor',
+        mask: `url("${logoPath}") center / contain no-repeat` }} />;
+  }
 
   if (!logoPath || failedPath === logoPath) {
     return (

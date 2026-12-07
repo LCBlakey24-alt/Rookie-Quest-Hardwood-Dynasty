@@ -1,4 +1,5 @@
 import { seededDrawKey } from '../game/competitionRules';
+import { nablIdentity } from './nablIdentity';
 import { clubCrestImage } from '../game/clubCrests';
 import { seedShootingRatings } from '../game/playerSkills';
 import type { Fixture, Player, Team } from '../types/basketball';
@@ -45,11 +46,11 @@ const archetypes = ['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Bi
 
 export const nablTeams: Team[] = nablClubs.map((club, index) => {
   const reputation = 64 + seededDrawKey(club.id, 'reputation') % 22;
-  const secondaryColor = '#111827';
+  const [secondaryColor, tertiaryColor] = nablIdentity[club.id];
   const name = `${club.city} ${club.nickname}`;
   return {
     ...club, name, nation: club.city === 'Toronto' ? 'Canada' : 'United States',
-    secondaryColor, tertiaryColor: '#e2e8f0', reputation, foundedYear: 1965 + (index * 11) % 39,
+    secondaryColor, tertiaryColor, reputation, foundedYear: 1965 + (index * 11) % 39,
     identity: `${club.conference} Conference · ${club.division} Division`, championships: reputation >= 79 ? (index % 4) + 1 : 0,
     historicPlayers: [], legacyStory: `${club.city} competes in the ${club.division} Division.`,
     playStyle: ['Balanced Team Basketball', 'Transition Scoring', 'Star-led Half Court', 'Three-Point Heavy', 'Defence and Rebounding'][index % 5],
