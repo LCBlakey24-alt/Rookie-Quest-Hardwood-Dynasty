@@ -27,7 +27,7 @@ export function NablDraftScreen({season,proFinished,collegeFinished,state,manage
       <h3>Lottery and draft</h3>
       <p>{!proFinished?'Finish the NABL Finals to open this year’s draft.'
         :!collegeFinished?'Finish the current college championship to lock the prospect class.'
-        :'The college class is ready. Run the lottery to set the two-round order.'}</p>
+        :'The college and overseas entry list is ready. Run the lottery to set the two-round order.'}</p>
       {proFinished&&!collegeFinished&&<button className="secondary-action" onClick={openCollege}>Open College Basketball</button>}
       <button className="primary-action" disabled={busy||!proFinished||!collegeFinished} onClick={onStart}>Run lottery and open draft</button>
     </article>}
@@ -36,7 +36,7 @@ export function NablDraftScreen({season,proFinished,collegeFinished,state,manage
         <p><strong>{next?`Pick ${next.number} · Round ${next.round} · ${name(next.teamId)} on the clock`:'Draft complete'}</strong></p>
         <p>{state.selections.length} of {state.order.length} selections made. Drafted players join when next season starts, subject to roster space.</p>
         {onClock&&<>
-          <label>Available college player <select aria-label="Available college player" value={choice} onChange={e=>setChoice(e.target.value)}>
+          <label>Available draft player <select aria-label="Available draft player" value={choice} onChange={e=>setChoice(e.target.value)}>
             <option value="">Choose a player</option>
             {state.prospects.filter(p=>!picked.has(p.player.id)).map(p=><option key={p.player.id} value={p.player.id}>
               {p.player.name} · {p.player.position} · {p.school}
@@ -47,12 +47,13 @@ export function NablDraftScreen({season,proFinished,collegeFinished,state,manage
         </>}
       </article>
       <article className="panel">
-        <h3>College class</h3>
-        <div className="table-scroll"><table className="nabl-table"><thead><tr><th>Prospect</th><th>College</th><th>Class</th><th>GP</th><th>PTS / REB / AST</th><th>Scout report</th></tr></thead><tbody>
+        <h3>Draft class</h3>
+        {state.entryRules && <p className="muted">College and overseas entry routes. The table uses played box scores; overseas ratings have no recorded college sample.</p>}
+        <div className="table-scroll"><table className="nabl-table"><thead><tr><th>Prospect</th><th>Source</th><th>Entry</th><th>GP</th><th>PTS / REB / AST</th><th>Scout report</th></tr></thead><tbody>
           {state.prospects.filter(p=>!picked.has(p.player.id)||p.player.id===choice).slice(0,30).map(p=>{
             const report=reports.find(r=>r.playerId===p.player.id);
             return <tr key={p.player.id}><th scope="row">{p.player.name} · {p.player.position}</th><td>{p.school}</td>
-              <td>{collegeClassLabels[p.classYear-1]}{p.declaredEarly?' · Early entry':''}</td><td>{p.appearances}</td>
+              <td>{p.classYear ? collegeClassLabels[p.classYear-1] : 'International'}{p.declaredEarly?' · Early entry':p.entryPath?' · Automatic':''}</td><td>{p.appearances}</td>
               <td>{p.appearances?[p.points,p.rebounds,p.assists].map(n=>(n/p.appearances).toFixed(1)).join(' / '):'—'}</td>
               <td>{report?`${report.low}–${report.high} · ${report.author}`:'Not scouted'}</td></tr>;
           })}

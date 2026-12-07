@@ -3,6 +3,7 @@ import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
 import { makeAppearance } from './clubVisuals';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
+import { isNABLRules } from './competitionRules';
 import { seedShootingRatings } from './playerSkills';
 
 const positions: Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
@@ -88,7 +89,9 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       const position = [...positions].sort((a, b) => depth(a) - depth(b))[0];
       const id = `rival-${club.id}-${season}-${index}`;
       if (used.has(id) || pool.has(id)) continue;
-      const age = 19 + Math.floor(rng() * 14);
+      // NABL core emergency replacements are fictional previously eligible
+      // veterans; the real new-prospect route is the separate draft.
+      const age = isNABLRules(history.competitionRulesId) ? 24 + Math.floor(rng() * 9) : 19 + Math.floor(rng() * 14);
       const primary = !next.some((p) => p.position === position && p.role === 'Starter');
       const overall = Math.max(57, Math.min(85, Math.round(52 + club.reputation * .22 + rng() * 13 + (primary ? 3 : -1))));
       const potential = Math.min(92, overall + (age <= 23 ? 6 + Math.floor(rng() * 11) : 2 + Math.floor(rng() * 5)));

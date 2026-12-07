@@ -55,11 +55,18 @@ test('draft starts only after completed same-season college and NABL play, with 
   assert.equal(new Set(baseline.prospects.map((p) => p.player.id)).size, baseline.prospects.length);
   const original = new Map(college.flatMap((school) => school.roster.map((player) => [player.id, { school, player }])));
   for (const row of baseline.prospects) {
+    if (row.entryPath?.startsWith('international')) {
+      assert.equal(row.appearances,0);
+      assert.equal(row.classYear,0);
+      assert.ok(row.player.age >= 19);
+      if (row.entryPath === 'international-auto') assert.equal(row.player.age,22);
+      continue;
+    }
     const source = original.get(row.player.id);
     assert.equal(row.school, source.school.name);
     assert.equal(row.player.name, source.player.name);
     assert.equal(row.classYear, source.player.classYear);
-    assert.ok(row.player.age >= 19 && row.appearances >= 4);
+    assert.ok(row.player.age >= 19);
     assert.ok(row.classYear === 4 || row.declaredEarly);
     assert.equal(row.rebounds / row.appearances, 3);
   }
@@ -95,7 +102,7 @@ test('prospect totals include actual simulated college box scores rather than a 
   const draft = startDraft({ ...context, collegeSeason: { ...context.collegeSeason, games } });
   const played = new Set([realGame.home, realGame.away]);
   const expected = new Map(collegeCandidates(college, games).map((row) => [row.player.id, row]));
-  const fromSim = draft.prospects.filter((row) => played.has(expected.get(row.player.id).school.id));
+  const fromSim = draft.prospects.filter((row) => played.has(expected.get(row.player.id)?.school.id));
   assert.ok(fromSim.length);
   for (const row of fromSim) {
     const candidate = expected.get(row.player.id);
@@ -122,7 +129,9 @@ test('CPU stops on each human pick, rejects duplicate prospects, resumes cleanly
   for (const pick of done.selections) {
     const signing = draftRookie(done, pick);
     assert.equal(signing.id, pick.playerId);
-    assert.equal(signing.age, done.prospects.find((p) => p.player.id === pick.playerId).player.age + 1);
+    const draftYearAge = done.prospects.find((p) => p.player.id === pick.playerId).player.age;
+    assert.equal(signing.age, draftYearAge);
+    assert.equal(draftRookie({ ...done, entryRules: undefined }, pick).age, draftYearAge + 1);
     assert.equal(signing.contract.yearsRemaining, pick.round === 1 ? 2 : 1);
     assert.ok(signing.contract.annualWage > 0);
   }

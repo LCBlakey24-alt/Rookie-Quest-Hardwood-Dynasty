@@ -1,3 +1,5 @@
+import { nablInternationalProspects } from '../data/nablInternationalProspects';
+import { nablDraftEntry, type EntryPath } from './nablEntryRules';
 import { collegeTeams } from '../data/collegeTeams';
 import type { Player, Standing, Team } from '../types/basketball';
 import { collegeCandidates, collegeOverview, collegeScheduleFor, type CollegeSeason } from './collegeCompetition';
@@ -11,6 +13,7 @@ export type NABLDraftProspect = {
   school: string;
   classYear: number;
   declaredEarly: boolean;
+  entryPath?: EntryPath;
   appearances: number;
   points: number;
   rebounds: number;
@@ -20,11 +23,12 @@ export type NABLDraftPick = { number: number; round: 1 | 2; teamId: string };
 export type NABLDraftSelection = NABLDraftPick & { playerId: string };
 export type NABLDraftState = {
   season: number;
+  entryRules?: 'source-v1';
   prospects: NABLDraftProspect[];
   order: NABLDraftPick[];
   selections: NABLDraftSelection[];
 };
-type DraftHistory = Pick<NABLDraftState, 'season' | 'selections'>;
+type DraftHistory = Pick<NABLDraftState, 'season' | 'selections'> & { entryDepartures?: readonly string[] };
 type DraftContext = {
   season: number;
   seed: number;
@@ -91,27 +95,37 @@ export function startDraft(context: DraftContext): NABLDraftState | null {
   if (collegeSeason?.season !== season || previousDrafts?.some((draft) => draft.season === season)) return null;
   const order = draftOrder(context);
   if (!order) return null;
-  const departures = previousDrafts?.flatMap((draft) => draft.selections
-    .map(({ playerId }) => ({ playerId, season: draft.season })));
+  const departures = previousDrafts?.flatMap(draft => [...new Set([
+    ...draft.selections.map(row => row.playerId), ...(draft.entryDepartures ?? []),
+  ])].map(playerId => ({ playerId, season: draft.season })));
   const schools = collegeTeams(season, seed, departures);
   if (!collegeOverview(schools, collegeScheduleFor(schools, season), collegeSeason.games).champion) return null;
   const previouslySelected = new Set(departures?.map(({ playerId }) => playerId));
   const prospects: NABLDraftProspect[] = [];
   for (const row of collegeCandidates(schools, collegeSeason.games)) {
-    const { classYear, entrySeason: _entrySeason, ...player } = row.player;
-    void _entrySeason;
-    if (player.age < 19 || row.appearances < 4 || previouslySelected.has(player.id)) continue;
-    // In this college-only prototype all eligible seniors can enter. Early entrants need
-    // strong tools, production and the deterministic decision to declare; undrafted early
-    // entrants may return and declare again, but a selected player cannot re-enter.
-    const declaredEarly = classYear < 4 && player.potential >= 88 && row.points >= row.appearances * 8
-      && seededDrawKey(`${seed}:${season}`, player.id) % 3 === 0;
-    if (classYear !== 4 && !declaredEarly) continue;
-    prospects.push({ player, school: row.school.name, classYear, declaredEarly,
+    const { classYear, entrySeason, ...player } = row.player;
+    if (previouslySelected.has(player.id)) continue;
+    // Performance influences a fictional decision to declare, not the eligibility rule.
+    const likelyToDeclare = classYear < 4 && player.potential >= 88 && row.points >= Math.max(1, row.appearances) * 8
+      && seededDrawKey(seed + ':' + season, player.id) % 3 === 0;
+    const path = nablDraftEntry({ ageInDraftYear: player.age, fullProSeasonsSinceSchool: season - entrySeason + 1,
+      attendedUSCollege: true, finishedUSHighSchool: true, usCollegeClassGraduated: classYear === 4,
+      hasRemainingCollegeEligibility: classYear < 4, declaredDaysBefore: likelyToDeclare ? 64 : undefined,
+      withdrew: seededDrawKey(seed + ':' + season, player.id + ':withdraw') % 7 === 0 });
+    if (!path) continue;
+    prospects.push({ player, school: row.school.name, classYear, declaredEarly: path === 'college-early', entryPath: path,
       appearances: row.appearances, points: row.points, rebounds: row.rebounds, assists: row.assists });
   }
+  for (const row of nablInternationalProspects(season, seed)) {
+    if (previouslySelected.has(row.player.id)) continue;
+    const path = nablDraftEntry({ ageInDraftYear: row.player.age, yearsPlayingWhileBasedOutsideUS: 3,
+      attendedUSCollege: false, finishedUSHighSchool: false, declaredDaysBefore: row.declaredDaysBefore, withdrew: row.withdrew });
+    if (!path) continue;
+    prospects.push({ player: row.player, school: row.origin + ' · Overseas pathway', classYear: 0,
+      declaredEarly: path === 'international-early', entryPath: path, appearances: 0, points: 0, rebounds: 0, assists: 0 });
+  }
   if (prospects.length < order.length) return null;
-  return { season, prospects, order, selections: [] };
+  return { season, entryRules: 'source-v1', prospects, order, selections: [] };
 }
 
 function cpuValue(prospect: NABLDraftProspect, club: Team | undefined, pickedAtPosition: number, pick: number) {
@@ -119,7 +133,7 @@ function cpuValue(prospect: NABLDraftProspect, club: Team | undefined, pickedAtP
   const [first, second] = (club?.roster ?? []).filter((row) => row.position === player.position)
     .map((row) => row.overall).sort((a,b) => b - a);
   const need = Math.max(0, (84 - (first ?? 60)) * 0.29 + (75 - (second ?? 60)) * 0.35 - pickedAtPosition * 11);
-  const production = (points + 0.55 * rebounds + 0.7 * assists) / appearances;
+  const production = (points + 0.55 * rebounds + 0.7 * assists) / Math.max(1, appearances);
   const variation = (seededDrawKey(`${club?.id ?? 'nabl'}:${pick}`, player.id) % 100) / 40;
   return player.overall * 0.58 + player.potential * 0.42 + production * 0.33 + need + variation;
 }
@@ -179,7 +193,7 @@ export function draftRookie(state: NABLDraftState, selection: NABLDraftSelection
   const prospect = state.prospects.find((row) => row.player.id === selection.playerId);
   if (!prospect) return undefined;
   const firstRound = selection.round === 1;
-  return { ...prospect.player, age: prospect.player.age + 1, role: 'Prospect', developmentProgress: 0,
+  return { ...prospect.player, age: prospect.player.age + (state.entryRules ? 0 : 1), role: 'Prospect', developmentProgress: 0,
     contract: { annualWage: firstRound ? 140000 - (selection.number - 1) * 2000 : 66000,
       yearsRemaining: firstRound ? 2 : 1, status: firstRound ? 'Secure' : 'Expiring' } };
 }

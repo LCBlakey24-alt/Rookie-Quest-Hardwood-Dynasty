@@ -67,6 +67,7 @@ export type ManagerCareerRecord = {
 
 export type FreeAgentEntry = {
   player: Player;
+  draftClearanceSeason?: number;
   intakeSeason?: number;
   rivalDepartureSeason?: number;
   departure?: { club: string; clubId?: string; kind: 'Released' | 'Expired'; annualWage: number };

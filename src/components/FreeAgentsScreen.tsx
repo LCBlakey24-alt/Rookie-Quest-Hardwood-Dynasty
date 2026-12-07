@@ -1,3 +1,5 @@
+import { recruitmentRules } from '../data/recruitmentRules';
+import type { LeagueKey } from '../data/competitions';
 import { useMemo, useState } from 'react';
 import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
 import { filterRecruitmentMarket, shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
@@ -9,6 +11,7 @@ import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../typ
 
 type FreeAgentsScreenProps = {
   market: FreeAgentEntry[];
+  league?: LeagueKey;
   activeNegotiationId?: string;
   onOpenOffers: (playerId?: string) => void;
   recruitment: RecruitmentControls;
@@ -20,7 +23,7 @@ type FreeAgentsScreenProps = {
   nextSeason?: number;
 };
 
-export function FreeAgentsScreen({ market, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ market, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
@@ -44,6 +47,10 @@ export function FreeAgentsScreen({ market, team, history, publicGames, matchInPr
           <button type="button" className="secondary-action" onClick={() => onOpenOffers()}>Open Contract Offers</button></div>
       </div>
 
+      {league && <details className="panel"><summary>How players enter this league</summary>
+        <p>{recruitmentRules[league].pathway}</p>
+        <p className="muted">{recruitmentRules[league].inGame}</p>
+      </details>}
       <RecruitmentCompare market={market} recruitment={recruitment} publicStats={publicStats} />
       {decisions.length > 0 && <article className="panel" aria-label="Recent market decisions">
         <h3>Recent market decisions</h3>

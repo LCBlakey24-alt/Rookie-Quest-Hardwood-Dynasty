@@ -5,7 +5,7 @@ import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, RivalSigning } from '../types/careerSave';
 
 export type RookieRights = { teamId:string; player:Player; number:number; season:number };
-export type DraftArchive = { season:number; selections:(NABLDraftSelection & { name:string; school:string })[] };
+export type DraftArchive = { season:number; entryDepartures?:string[]; selections:(NABLDraftSelection & { name:string; school:string })[] };
 export const NABL_ROSTER_LIMIT = 14;
 
 const validDraft = (draft:NABLDraftState|undefined,season:number) => draft?.season===season&&draftComplete(draft)?draft:undefined;
@@ -39,15 +39,17 @@ export function finishDraftYear(history:CareerHistory,season:number) {
     return {...selection,name:prospect?.player.name??selection.playerId,school:prospect?.school??'College'};
   });
   const registered=new Set(selections.map(row=>row.playerId));
-  // Undrafted seniors enter the usual pool rather than disappearing. Underclassmen retain eligibility and stay at school.
+  // New classes publish final entrants only. Undrafted final entrants can sign;
+  // simulated withdrawals never enter this list. Legacy draft snapshots keep their old handoff.
   const pool=new Map((history.freeAgentMarket??[]).map(entry=>[entry.player.id,entry]));
   registered.forEach(id=>pool.delete(id));
-  for(const prospect of draft.prospects.filter(p=>p.classYear===4&&!registered.has(p.player.id))) {
+  for(const prospect of draft.prospects.filter(p=>(draft.entryRules==='source-v1'||p.classYear===4)&&!registered.has(p.player.id))) {
     if(pool.has(prospect.player.id))continue;
-    pool.set(prospect.player.id, { player: { ...prospect.player, age:prospect.player.age+1, role:'Prospect', contract:undefined },
-      intakeSeason:season+1 } satisfies FreeAgentEntry);
+    pool.set(prospect.player.id, { player: { ...prospect.player, age:prospect.player.age+(draft.entryRules?0:1), role:'Prospect', contract:undefined },
+      intakeSeason:season+1, draftClearanceSeason:season } satisfies FreeAgentEntry);
   }
-  return {...history,nablDraft:undefined,nablDraftArchive:[...(history.nablDraftArchive??[]),{season,selections}],
+  return {...history,nablDraft:undefined,nablDraftArchive:[...(history.nablDraftArchive??[]),{season,selections,
+    ...(draft.entryRules==='source-v1'?{entryDepartures:draft.prospects.map(p=>p.player.id)}:{})}],
     nablRookieRights:availableRookieRights(history,season),freeAgentMarket:[...pool.values()]};
 }
 

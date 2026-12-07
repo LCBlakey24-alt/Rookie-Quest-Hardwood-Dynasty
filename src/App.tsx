@@ -242,8 +242,9 @@ export function App({ initialNamed, storageNotice }: {
   const totalRounds = seasonFixtures.at(-1)!.round;
   const rotation = normaliseRotation(selectedTeam, rotationPlan);
   const collegeSeed = rngSeed;
-  const collegeDepartures = useMemo(() => careerHistory.nablDraftArchive?.flatMap(draft =>
-    draft.selections.map(({playerId})=>({playerId,season:draft.season}))) ?? [], [careerHistory.nablDraftArchive]);
+  const collegeDepartures = useMemo(() => careerHistory.nablDraftArchive?.flatMap(draft => [...new Set([
+    ...draft.selections.map(({playerId})=>playerId), ...(draft.entryDepartures ?? []),
+  ])].map(playerId=>({playerId,season:draft.season}))) ?? [], [careerHistory.nablDraftArchive]);
   const collegeYear = activeCollegeYear(careerHistory.collegeBasketball,currentSeason);
   const collegePrograms = useMemo(() => activeView === 'College Basketball' && isNabl
     ? collegeTeams(collegeYear, collegeSeed, collegeDepartures) : [], [activeView, isNabl, collegeYear, collegeSeed, collegeDepartures]);
@@ -1568,7 +1569,7 @@ export function App({ initialNamed, storageNotice }: {
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
         {activeView === 'Free Agents' && <FreeAgentsScreen
-          market={market} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
+          market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
           publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}

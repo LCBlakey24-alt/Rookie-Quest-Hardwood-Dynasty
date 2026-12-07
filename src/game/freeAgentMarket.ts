@@ -1,5 +1,6 @@
 import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
+import { isNABLRules } from './competitionRules';
 import { teams } from '../data/teams';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
@@ -8,8 +9,11 @@ import { signOffseasonFreeAgent } from './contractOffseason';
 import { signFreeAgent, type ContractTerms } from './freeAgents';
 
 export function availableMarket(history: CareerHistory, team: Team, activeClubs: Team[] = []): FreeAgentEntry[] {
-  const saved = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
+  const saved: FreeAgentEntry[] = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
+  const nabl = isNABLRules(history.competitionRulesId);
+  const reservedRookieIds = nabl && Array.isArray(history.nablRookieRights) ? history.nablRookieRights.flatMap(row => row?.player?.id ?? []) : [];
   const seen = new Set([
+    ...reservedRookieIds,
     ...(Array.isArray(history.retiredPlayers) ? history.retiredPlayers.flatMap((row) => row?.playerId ?? []) : []),
     ...team.roster.map((player) => player.id),
     ...activeClubs.filter((club) => club.id !== team.id).flatMap((club) => club.roster.map((player) => player.id)),
@@ -21,6 +25,11 @@ export function availableMarket(history: CareerHistory, team: Team, activeClubs:
     if (typeof player?.id !== 'string' || !player.id || typeof player.name !== 'string' ||
       !Number.isFinite(player.overall) || !Number.isFinite(player.potential) || !Number.isFinite(player.age) ||
       !Number.isFinite(player.form) || !Number.isFinite(player.morale) || seen.has(player.id)) return false;
+    // New unsigned prospects cannot bypass the NABL draft. Existing pros who
+    // were released/expired and established opening veterans need no migration.
+    if (nabl && player.age < 19) return false;
+    if (nabl && !entry.departure && (/^(intake-|col-|nabl-overseas-)/.test(player.id) || entry.intakeSeason)
+      && !Number.isInteger(entry.draftClearanceSeason)) return false;
     seen.add(player.id);
     return true;
   });
@@ -85,7 +94,7 @@ export function prepareProspectMarket(history: CareerHistory, team: Team, nextSe
   const talentSeed = history.talentSeed ?? seed;
   const market = availableMarket(history, team).filter(({ player }) => !playerRetiresThisOffseason(player));
   return { ...history, talentSeed, prospectIntakeSeason: nextSeason, freeAgentMarket: [
-    ...market, ...generateProspectClass(nextSeason, talentSeed).map((player) => ({ player, intakeSeason: nextSeason })),
+    ...market, ...(isNABLRules(history.competitionRulesId) ? [] : generateProspectClass(nextSeason, talentSeed).map((player) => ({ player, intakeSeason: nextSeason }))),
   ] };
 }
 
