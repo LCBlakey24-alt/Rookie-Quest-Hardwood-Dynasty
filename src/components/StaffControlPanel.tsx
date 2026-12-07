@@ -16,11 +16,12 @@ type Props = {
   rotation: RotationPlan;
   trainingFocus: TrainingFocus;
   preparationDue: boolean;
+  clearDays?: number;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   openTactics: () => void;
 };
 
-export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, onChange, openTactics }: Props) {
+export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, onChange, openTactics }: Props) {
   const trainingLead = dutyLead(routine.department, 'training').member;
   const lineupLead = dutyLead(routine.department, 'lineup').member;
   const reportLead = resolveReportLead(routine.department, routine.reportLeadId);
@@ -32,16 +33,16 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
   for (const { day, slot } of PRACTICE_SLOTS) {
     if (routine.day > day) continue;
     // Project each intervening day; recommendations can change as players recover.
-    const forecast = forecastUntil(forecastTeam, sandbox, trainingFocus, day);
+    const forecast = forecastUntil(forecastTeam, sandbox, trainingFocus, day, clearDays);
     forecastTeam = forecast.team;
     sandbox = forecast.routine;
     forecasts.set(slot, recommendTraining(forecastTeam, routine.department));
   }
-  const prepared = preparationDue ? prepareForMatch(team, routine, trainingFocus) : null;
+  const prepared = preparationDue ? prepareForMatch(team, routine, trainingFocus, clearDays) : null;
   const preparedTeam = prepared?.team ?? team;
-  const staffLineup = recommendLineup(preparedTeam, routine.department);
+  const staffLineup = recommendLineup(preparedTeam, routine.department, clearDays);
   const managerLineup = resolveGameRotation(preparedTeam, rotation);
-  const matchLineup = resolveLineup(preparedTeam, rotation, routine);
+  const matchLineup = resolveLineup(preparedTeam, rotation, routine, clearDays);
   const staffPicking = routine.lineup === 'staff' && !routine.overrides?.lineup;
   const byPlayer = (plan: RotationPlan) => new Map(plan.map((entry) => [entry.playerId, entry]));
   const staffEntries = byPlayer(staffLineup);
@@ -151,17 +152,17 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
           </div>
           <div className="staff-comparison-wrap">
             <table className="staff-comparison">
-              <caption>Projected regulation minutes at tip-off. ★ starts. Staff plans can change if the squad changes.</caption>
-              <thead><tr><th scope="col">Player</th><th scope="col">My plan</th><th scope="col">{coach}’s plan</th><th scope="col">Scheduled</th></tr></thead>
+              <caption>Projected fatigue and regulation minutes at tip-off. Higher fatigue means more tired. ★ starts. Staff plans can change if the squad changes.</caption>
+              <thead><tr><th scope="col">Player</th><th scope="col">Fatigue / 99</th><th scope="col">My plan</th><th scope="col">{coach}’s plan</th><th scope="col">Scheduled</th></tr></thead>
               <tbody>{matchLineup.map((entry) => {
                 const player = preparedTeam.roster.find(({ id }) => id === entry.playerId);
                 const cell = (row?: typeof entry) => row ? `${row.minutes}${row.isStarter ? ' ★' : ''}` : '—';
                 return <tr key={entry.playerId}>
                   <th scope="row">{player?.name ?? entry.playerId}{player?.injury && <small> · Injured</small>}</th>
-                  <td>{cell(managerEntries.get(entry.playerId))}</td><td>{cell(staffEntries.get(entry.playerId))}</td><td>{cell(entry)}</td>
+                  <td>{player ? (player.fatigue ?? 0) : '—'}</td><td>{cell(managerEntries.get(entry.playerId))}</td><td>{cell(staffEntries.get(entry.playerId))}</td><td>{cell(entry)}</td>
                 </tr>;
               })}</tbody>
-              <tfoot><tr><th scope="row">Total minutes</th>{[managerLineup, staffLineup, matchLineup].map((plan, index) =>
+              <tfoot><tr><th scope="row">Total minutes</th><td>—</td>{[managerLineup, staffLineup, matchLineup].map((plan, index) =>
                 <td key={index}>{plan.reduce((sum, entry) => sum + entry.minutes, 0)}</td>)}</tr></tfoot>
             </table>
           </div>
@@ -171,10 +172,10 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
   );
 }
 
-function forecastUntil(team: Team, routine: ManagerRoutine, trainingFocus: TrainingFocus, day: number) {
+function forecastUntil(team: Team, routine: ManagerRoutine, trainingFocus: TrainingFocus, day: number, clearDays?: number) {
   let forecast = { team, routine };
   while (forecast.routine.day < day) {
-    forecast = advancePreparationDay(forecast.team, forecast.routine, trainingFocus);
+    forecast = advancePreparationDay(forecast.team, forecast.routine, trainingFocus, clearDays);
   }
   return forecast;
 }

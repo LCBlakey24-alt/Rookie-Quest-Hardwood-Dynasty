@@ -49,8 +49,26 @@ export function fixtureIsoDate(day: number) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function restBetweenFixtures(previous: number | undefined, next: number | undefined) {
+export function clearDaysBetweenFixtures(previous: number | undefined, next: number | undefined) {
   if (previous === undefined || next === undefined || next <= previous) return undefined;
-  const days = next - previous - 1;
+  return next - previous - 1;
+}
+
+export function restBetweenFixtures(previous: number | undefined, next: number | undefined) {
+  const days = clearDaysBetweenFixtures(previous, next);
+  if (days === undefined) return undefined;
   return days === 0 ? 'Back-to-back' : `${days} clear day${days === 1 ? '' : 's'}`;
+}
+
+/** Managed club fixtures are already in round order. Keys keep repeat opponents and playoffs distinct. */
+export function clubFixtureTurnarounds(league: LeagueKey, season: number, fixtures: readonly { id: string; round: number }[]) {
+  const days = new Map<string, number>();
+  let previous: number | undefined;
+  for (const fixture of fixtures) {
+    const date = scheduledRoundDay(league, season, fixture.round);
+    const clear = clearDaysBetweenFixtures(previous, date);
+    if (clear !== undefined) days.set(fixture.id, clear);
+    previous = date;
+  }
+  return days;
 }

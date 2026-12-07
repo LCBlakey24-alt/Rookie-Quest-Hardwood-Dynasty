@@ -150,12 +150,12 @@ export function recommendTraining(team: Team, department?: StaffDepartment): Tra
   return needRecovery ? 'Conditioning' : policy === 'attack' ? 'Offense' : policy === 'defence' ? 'Defense' : 'Balanced';
 }
 
-export function resolveLineup(team: Team, planned: RotationPlan, routine: ManagerRoutine): RotationPlan {
+export function resolveLineup(team: Team, planned: RotationPlan, routine: ManagerRoutine, clearDays?: number): RotationPlan {
   if (routine.lineup === 'manager' || routine.overrides?.lineup) return resolveGameRotation(team, planned);
-  return recommendLineup(team, routine.department);
+  return recommendLineup(team, routine.department, clearDays);
 }
 
-export function recommendLineup(team: Team, department?: StaffDepartment): RotationPlan {
+export function recommendLineup(team: Team, department?: StaffDepartment, clearDays?: number): RotationPlan {
   const policy = dutyLead(department, 'lineup').policy;
   function selectionScore(player: Team['roster'][number]) {
     if (policy === 'youth') return player.overall + (player.age <= 23 ? Math.min(4, Math.max(0, (player.potential - player.overall) * 0.3)) : 0);
@@ -166,11 +166,13 @@ export function recommendLineup(team: Team, department?: StaffDepartment): Rotat
       : (big ? skills.protect : skills.perimeter);
     return player.overall * 0.65 + fit * 0.35;
   }
+  const rush = clearDays === undefined ? 0 : Math.max(0, 3 - clearDays) / 3;
   const evaluated = {
     ...team,
     roster: team.roster.map((player) => ({
       ...player,
       overall: selectionScore(player) - ((player.fatigue ?? 0) * 0.10)
+        - Math.max(0, (player.fatigue ?? 0) - 40) * 0.15 * rush
         - (player.injury?.severity === 'Major' ? 40 : player.injury?.severity === 'Minor' ? 20 : player.injury ? 8 : 0),
     })),
   };
@@ -192,19 +194,31 @@ export const PRACTICE_EFFECTS: Record<TrainingFocus, Pick<PracticeEffect, 'form'
   Conditioning: { form: 0, morale: 0, fatigue: -5 },
 };
 
-export function advancePreparationDay(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus) {
+// A prep slot is a decision, not necessarily a day of rest. Three clear days
+// preserve the previous model; shorter gaps remove some passive recovery.
+function passiveRecovery(day: number, clearDays?: number) {
+  if (clearDays === undefined || clearDays >= 3) return 2;
+  if (clearDays === 0) return 0;
+  return clearDays === 2 && day < 4 ? 2 : 1;
+}
+
+export function advancePreparationDay(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, clearDays?: number) {
   if (routine.day >= MATCH_DAY) return { team, routine };
   const entry = PRACTICE_SLOTS.find(({ day }) => day === routine.day);
   const nextRoutine = { ...routine, day: routine.day + 1 };
   if (!entry) {
+    const recovery = passiveRecovery(routine.day, clearDays);
     return {
-      team: { ...team, roster: team.roster.map((player) => ({ ...player, fatigue: Math.max(0, (player.fatigue ?? 0) - 2) })) },
+      team: recovery === 0 ? team : { ...team, roster: team.roster.map((player) => ({ ...player, fatigue: Math.max(0, (player.fatigue ?? 0) - recovery) })) },
       routine: nextRoutine,
     };
   }
   if (routine.completed.some(({ slot }) => slot === entry.slot)) return { team, routine: nextRoutine };
   const focus = resolveTraining(team, routine, manualFocus, entry.slot);
-  const change = PRACTICE_EFFECTS[focus];
+  const usual = PRACTICE_EFFECTS[focus];
+  // Light recovery work still helps on short notice, but not as much as a full break.
+  const change = focus === 'Conditioning' && clearDays !== undefined && clearDays < 3
+    ? { ...usual, fatigue: -(2 + clearDays) } : usual;
   const total = { form: 0, morale: 0, fatigue: 0 };
   const roster = team.roster.map((player) => {
     if (player.injury && focus !== 'Conditioning') return player;
@@ -237,10 +251,10 @@ export function advancePreparationDay(team: Team, routine: ManagerRoutine, manua
   ) };
 }
 
-export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus) {
+export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus: TrainingFocus, clearDays?: number) {
   let prepared = { team, routine };
   while (prepared.routine.day < MATCH_DAY) {
-    prepared = advancePreparationDay(prepared.team, prepared.routine, manualFocus);
+    prepared = advancePreparationDay(prepared.team, prepared.routine, manualFocus, clearDays);
   }
   return prepared;
 }

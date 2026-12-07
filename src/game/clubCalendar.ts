@@ -45,7 +45,8 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
     const kind = !scheduled ? 'pending' : day === MATCH_DAY ? 'fixture' : slot ? 'practice' : 'recovery';
     const label = kind === 'pending' ? 'To be confirmed'
       : kind === 'fixture' ? `${home || scheduled?.neutralVenue ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}${scheduled?.neutralVenue ? ' · Neutral' : ''}`
-      : slot ? `${FOCUS_LABELS[resolveTraining(team, plan, trainingFocus, slot)]} practice` : 'Recovery';
+      : slot ? `${FOCUS_LABELS[resolveTraining(team, plan, trainingFocus, slot)]} practice`
+      : (following ? beforeNext : rest) === 'Back-to-back' ? 'No passive rest' : 'Recovery';
     const date = matchDate === undefined ? undefined : mode === 'weekly'
       ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : undefined;
     return {

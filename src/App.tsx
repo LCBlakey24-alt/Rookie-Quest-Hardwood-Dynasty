@@ -23,6 +23,7 @@ import { ClubKits } from './components/ClubKits';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
+import { clubFixtureTurnarounds } from './game/fixtureCalendar';
 import { clubThemeProperties, normalizeClubBrand } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
@@ -337,6 +338,9 @@ export function App({ initialNamed, storageNotice }: {
   const activeNegotiationId = currentOffer && currentOffer.offseason === contractContext.offseason
     && contractNegotiationOpen(currentOffer, phoneClock, market) ? currentOffer.playerId : undefined;
   const clubFixtures = seasonFixtures.filter(involvesClub);
+  const fixtureTurnarounds = clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
+  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : undefined;
+  const shortTurnaround = clearDays !== undefined && clearDays < 3;
   const calendar = buildClubCalendar({
     season: currentSeason, league: leagueName, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
@@ -373,7 +377,7 @@ export function App({ initialNamed, storageNotice }: {
   const scheduleFixtures = focusMode === 'My Team' ? clubFixtures : seasonFixtures;
   const nextHomeTeam = nextFixture ? getTeam(nextFixture.homeTeamId, effectiveTeams) : null;
   const nextAwayTeam = nextFixture ? getTeam(nextFixture.awayTeamId, effectiveTeams) : null;
-  const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus) : null;
+  const preparedForOdds = nextFixture ? prepareForMatch(selectedTeam, routine, trainingFocus, clearDays) : null;
   const preparedTeam = preparedForOdds?.team ?? selectedTeam;
   const firstFixture = currentSeason === 1 ? openingFixture(seasonFixtures, selectedTeam.id) : undefined;
   const weekChoice = firstFixture && careerHistory.firstWeek?.fixtureId === firstFixture.id ? careerHistory.firstWeek : undefined;
@@ -381,7 +385,7 @@ export function App({ initialNamed, storageNotice }: {
   const firstWeekResult = firstFixture && weekChoice && weekChoice.choice !== 'skip' && !weekChoice.reviewed ? results.find(
     (result) => coversFixture(result, firstFixture),
   ) : undefined;
-  const normalPreview = resolveLineup(preparedTeam, rotation, routine);
+  const normalPreview = resolveLineup(preparedTeam, rotation, routine, clearDays);
   const previewLineup = nextFixture
     ? lineupForOpeningChoice(preparedTeam, normalPreview, nextFixture.id, weekChoice, routine.department, rotation)
     : normalPreview;
@@ -620,7 +624,7 @@ export function App({ initialNamed, storageNotice }: {
 
   function handleAdvanceDay() {
     if (simulationLock.current || !preparationDue) return;
-    const prepared = advancePreparationDay(selectedTeam, routine, trainingFocus);
+    const prepared = advancePreparationDay(selectedTeam, routine, trainingFocus, clearDays);
     setSelectedTeamState(prepared.team);
     setRoutine(prepared.routine);
   }
@@ -637,10 +641,11 @@ export function App({ initialNamed, storageNotice }: {
   function startFixture(fixture: Fixture, state: ReturnType<typeof createBatchState>, tipOffOnly = false) {
     const homeIsUser = fixture.homeTeamId === selectedTeam.id;
     const awayIsUser = fixture.awayTeamId === selectedTeam.id;
-    const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus) : null;
+    const fixtureRest = fixtureTurnarounds.get(fixture.id);
+    const prepared = homeIsUser || awayIsUser ? prepareForMatch(state.managedTeam, state.routine, trainingFocus, fixtureRest) : null;
     const edge = { ...getPreparationEdge(prepared?.routine.completed ?? []),
       ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
-    const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine),
+    const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const match = startMatch(
       homeIsUser && prepared ? prepared.team : getTeam(fixture.homeTeamId, state.clubs),
@@ -1190,6 +1195,12 @@ export function App({ initialNamed, storageNotice }: {
         {activeView === 'Dashboard' && (
           <article className="panel" aria-label="Manager routine">
             <h3>Club routine</h3>
+            {shortTurnaround && <div className="assistant-note" aria-label="Short turnaround">
+              <strong>{clearDays === 0 ? 'Back-to-back' : `${clearDays} clear day${clearDays === 1 ? '' : 's'} before tip-off`}</strong>
+              <span>Less time to recover before this game. {routine.lineup === 'staff' && !routine.overrides?.lineup
+                ? 'Your lineup coach gives more weight to fatigue.' : 'Your planned rotation stays in your control.'}</span>
+              <button className="secondary-action" onClick={() => setActiveView('Staff')}>View projected fatigue and minutes</button>
+            </div>}
             <p>Training and lineups can be handled by you or your staff. Match shortcuts run any remaining preparation automatically.</p>
             <div className="option-row">
               <button className="secondary-action" onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'staff', lineup: 'staff' }))}>Quick management</button>
@@ -1232,7 +1243,7 @@ export function App({ initialNamed, storageNotice }: {
             )}
             {preparationDue && (
               <>
-                <p>Preparation: {calendar.position} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : 'Recovery'}</p>
+                <p>Preparation: {calendar.position} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : clearDays === 0 ? 'No passive rest' : 'Recovery'}</p>
                 <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={handleAdvanceDay}>{leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>
                 <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
                 {selectedTeam.roster.some((player) => player.injury?.medical) &&
@@ -1391,7 +1402,7 @@ export function App({ initialNamed, storageNotice }: {
         {activeView === 'Staff' && (
           <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
-              trainingFocus={trainingFocus} preparationDue={preparationDue} onChange={setRoutine}
+              trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} onChange={setRoutine}
               openTactics={() => setActiveView('Tactics')} />
           </StaffScreen>
         )}
