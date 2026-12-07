@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { calculateStaffBudget, calculateUsedStaffBudget, type StaffRole } from '../game/staffManagement';
-import { departmentMembers, type StaffDepartment } from '../game/staffDepartment';
+import { candidatesForDepartment, departmentMembers, type StaffDepartment, type StaffNegotiation, type StaffTerms } from '../game/staffDepartment';
 import { staffMarketRows, type StaffMarketFilters, type StaffMarketSort } from '../game/staffMarket';
 import { staffRatingLabels, staffRoles, type StaffSkill } from '../game/staffRatings';
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import type { Team } from '../types/basketball';
+import { StaffOfferPanel } from './StaffOfferPanel';
 import '../styles/staff-market.css';
 
 const departments = ['Coaching', 'Scouting', 'Performance', 'Front office'] as const;
@@ -12,8 +13,10 @@ const skillOptions = Object.entries(staffRatingLabels) as [StaffSkill, string][]
 const skillLabel = (key: StaffSkill, label: string) => key === 'scouting' ? 'Scouting ability' : label;
 const money = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
-export function StaffMarket({ team, department, employedElsewhere, onHire }: {
-  team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; onHire: (candidateId: string) => void;
+export function StaffMarket({ team, department, employedElsewhere, season, blocked, onHire,onOffer,onConfirm,onWithdraw }: {
+  team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; season?:number; blocked?:boolean;
+  onHire: (candidateId: string) => void;
+  onOffer?:(id:string,terms:StaffTerms)=>void; onConfirm?:(offer:StaffNegotiation)=>void; onWithdraw?:(id:string)=>void;
 }) {
   const [sort, setSort] = useState<StaffMarketSort>('wage');
   const [query, setQuery] = useState('');
@@ -23,6 +26,11 @@ export function StaffMarket({ team, department, employedElsewhere, onHire }: {
   const [minimum, setMinimum] = useState(70);
   const [hireableOnly, setHireableOnly] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string>();
+  const [editor,setEditor] = useState<string>();
+  const offer=department?.offer?.season===season ? department?.offer : undefined;
+  const editId=editor??offer?.candidateId;
+  const target=editId&&!department?.hires.includes(editId)&&!employedElsewhere?.has(editId)
+    ? candidatesForDepartment(department).find(row=>row.id===editId):undefined;
   const staff = departmentMembers(department);
   const budget = calculateStaffBudget(team);
   const used = calculateUsedStaffBudget(staff);
@@ -34,8 +42,14 @@ export function StaffMarket({ team, department, employedElsewhere, onHire }: {
       <div><p className="eyebrow">{team.name}</p><h3>Staff Recruitment</h3></div>
       <span className="chip">{staff.length}/{budget.maxStaffSlots} posts filled · {money(Math.max(0, budget.annualBudget - used))} remaining</span>
     </header>
-    <p className="muted">Hire for the candidate’s listed job. Annual wages count against the separate staff allowance, not club cash.</p>
+    <p className="muted">Hire at the listed wage, or negotiate a different job, wage and term. Annual wages use the separate staff allowance.</p>
     {confirmed && <p role="status">{confirmed.name} joined as {confirmed.role}.</p>}
+    {target&&onOffer&&onConfirm&&<StaffOfferPanel key={target.id} team={team} department={department} season={season} blocked={Boolean(blocked)} candidate={target}
+      offer={offer?.candidateId===target.id?offer:undefined} onSubmit={terms=>onOffer(target.id,terms)}
+      onConfirm={deal=>{onConfirm(deal);setConfirmedId(target.id);}} onClose={()=>{
+        if(offer?.candidateId===target.id)onWithdraw?.(target.id);
+        setEditor(undefined);
+      }} />}
     <div className="staff-market-filters">
       <label>Search staff <input type="search" placeholder="Name or role" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <label>Department <select aria-label="Department" value={area ?? ''} onChange={(event) => {
@@ -98,8 +112,10 @@ export function StaffMarket({ team, department, employedElsewhere, onHire }: {
             {sort in staffRatingLabels && sort !== 'scouting' && <td>{ratings[sort as StaffSkill]}</td>}
             {skill && skill !== 'scouting' && skill !== sort && <td>{ratings[skill]}</td>}
             <td>
-              <button type="button" className="secondary-action" aria-label={`Hire ${candidate.name}`} disabled={!approval.canHire}
-                onClick={() => { onHire(candidate.id); setConfirmedId(candidate.id); }}>Hire</button>
+              <button type="button" className="secondary-action" aria-label={`Hire ${candidate.name}`} disabled={blocked||!approval.canHire}
+                onClick={() => { onHire(candidate.id); setConfirmedId(candidate.id); }}>Hire</button>{' '}
+              {onOffer&&<button type="button" className="secondary-action" aria-label={`Make offer to ${candidate.name}`}
+                disabled={blocked||approval.remainingSlots<1} onClick={()=>setEditor(candidate.id)}>Make offer</button>}
               {!approval.canHire && <small className="warning">{approval.remainingSlots === 0 ? 'No open staff posts' : 'Over staff allowance'}</small>}
             </td>
           </tr>;

@@ -1,4 +1,4 @@
-import { normaliseDepartment, type StaffDepartment } from './staffDepartment';
+import { expireStaffContracts, normaliseDepartment, type StaffDepartment } from './staffDepartment';
 import { establishMarketBaseline, replacementWageLimit } from './freeAgentMarket';
 import { startBoardEmployment, type BoardEmployment } from './boardEmployment';
 import { getTeamAnnualWages } from './contracts';
@@ -18,20 +18,21 @@ export function previewClubAppointment(history: CareerHistory, club: Team, seaso
   return { payroll, limit, signingRoom: Math.max(0, limit - payroll), backedCeiling, boardTarget };
 }
 
-export function formerClubDepartment(history: CareerHistory, clubId: string) {
-  return normaliseDepartment(history.formerClubStaff?.[clubId]);
+export function formerClubDepartment(history: CareerHistory, clubId: string, season?:number) {
+  const department=normaliseDepartment(history.formerClubStaff?.[clubId]);
+  return season===undefined?department:expireStaffContracts(department,season).department;
 }
 
-export function formerClubHireIds(history: CareerHistory, managedClubId: string) {
+export function formerClubHireIds(history: CareerHistory, managedClubId: string, season?: number) {
   return new Set(Object.keys(history.formerClubStaff ?? {}).filter(id => id !== managedClubId)
-    .flatMap(id => formerClubDepartment(history, id)?.hires ?? []));
+    .flatMap(id => formerClubDepartment(history, id, season)?.hires ?? []));
 }
 
 export function transferClubOffice(history: CareerHistory, former: Team, next: Team, employment: BoardEmployment,
   formerDepartment?: StaffDepartment): CareerHistory {
   const { roster: formerRoster, ...formerIdentity } = former;
   const signed = new Set(next.roster.map(({ id }) => id));
-  const departedStaff = normaliseDepartment(formerDepartment);
+  const departedStaff = normaliseDepartment(formerDepartment && { ...formerDepartment,offer:undefined });
   const formerClubStaff = { ...history.formerClubStaff };
   delete formerClubStaff[next.id];
   if (departedStaff) formerClubStaff[former.id] = departedStaff;

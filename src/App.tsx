@@ -1342,7 +1342,7 @@ export function App({ initialNamed, storageNotice }: {
     const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling);
     if (appointment === employment) return;
     const team = lockRosterContracts(club);
-    const returningDepartment = formerClubDepartment(careerHistory, team.id);
+    const returningDepartment = formerClubDepartment(careerHistory, team.id, currentSeason);
     setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment, routine.department));
     setSelectedTeamId(team.id);
     setSelectedTeamState(team);
@@ -1378,7 +1378,8 @@ export function App({ initialNamed, storageNotice }: {
     if (!next) return;
     const exits = next.departedPlayerNames.length ? ` Expiring players leaving: ${next.departedPlayerNames.join(', ')}.` : '';
     const retirements = [...next.retiredPlayerNames, ...next.retiredStaffNames];
-    const goodbye = retirements.length ? ` Retiring: ${retirements.join(', ')}.` : '';
+    const goodbye = (retirements.length ? ` Retiring: ${retirements.join(', ')}.` : '') +
+      (next.expiredStaffNames.length ? ` Staff deals ending: ${next.expiredStaffNames.join(', ')}.` : '');
     const collegeCarry = careerHistory.collegeBasketball && !recapCollegeSeason(careerHistory.collegeBasketball)
       ? ' Your unfinished college season and scouting are kept.' : '';
     const skippedDraft = isNabl && !draftState ? ' This pro season’s draft will be skipped.' : '';
@@ -1962,8 +1963,9 @@ export function App({ initialNamed, storageNotice }: {
               focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
             recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
             onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
-          <StaffScreen team={selectedTeam} routine={routine} onChange={setRoutine}
-            employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id)}>
+          <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} season={currentSeason+Number(Boolean(champion))}
+            blocked={isSimulating||Boolean(pendingMatch)}
+            employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
               trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} recoveryFixture={recoveryFixture}
               datedPreparedTeam={detailedThisFixture ? preparedForOdds?.team : undefined}

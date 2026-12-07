@@ -128,6 +128,7 @@ export function startNextSeason(input: SeasonFinish) {
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),
     retiredStaffNames: staff.retiredStaff,
+    expiredStaffNames: staff.expiredStaff,
     routine: beginNextWeek(normaliseRoutine({ ...routine, department: staff.department })),
   };
 }

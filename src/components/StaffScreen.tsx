@@ -10,7 +10,8 @@ import {
   getStaffTaskQuality,
   type StaffMember,
 } from '../game/staffManagement';
-import { departmentMembers, dutyLead, hireStaff, releaseStaff, staffBriefForTeam, candidatesForDepartment } from '../game/staffDepartment';
+import { departmentMembers, dutyLead, hireStaff, releaseStaff, staffBriefForTeam, candidatesForDepartment, employedStaffCandidates, normaliseDepartment } from '../game/staffDepartment';
+import { confirmStaffOffer, submitStaffOffer } from '../game/staffOffers';
 import type { ManagerRoutine } from '../game/managerRoutine';
 import type { Team } from '../types/basketball';
 
@@ -19,14 +20,17 @@ type StaffScreenProps = {
   routine: ManagerRoutine;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   children: ReactNode;
+  season: number;
+  blocked?: boolean;
   employedElsewhere?: ReadonlySet<string>;
 };
 
-export function StaffScreen({ team, routine, onChange, children, employedElsewhere }: StaffScreenProps) {
+export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, blocked }: StaffScreenProps) {
   const [recruiting, setRecruiting] = useState(false);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
   const staffCandidates = candidatesForDepartment(routine.department);
+  const employed = employedStaffCandidates(routine.department);
   const budget = calculateStaffBudget(team);
   const usedBudget = calculateUsedStaffBudget(staff);
   const budgetRemaining = Math.max(0, budget.annualBudget - usedBudget);
@@ -43,8 +47,20 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
 
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}
-    <StaffMarket team={team} department={routine.department} employedElsewhere={employedElsewhere}
-      onHire={(id) => onChange((current) => ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere) }))} />
+    <StaffMarket team={team} department={routine.department} employedElsewhere={employedElsewhere} season={season} blocked={blocked}
+      onHire={(id) => onChange((current) => blocked ? current : ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere) }))}
+      onOffer={(id,terms)=>onChange(current=>{
+        if (blocked) return current;
+        const department=submitStaffOffer({team,department:current.department,season,employedElsewhere},id,terms);
+        return department?{...current,department}:current;
+      })}
+      onConfirm={(offer)=>onChange(current=>{
+        if (blocked) return current;
+        const department=confirmStaffOffer({team,department:current.department,season,employedElsewhere},offer);
+        return department?{...current,department}:current;
+      })}
+      onWithdraw={(id)=>onChange(current=>!blocked&&current.department?.offer?.candidateId===id
+        ? {...current,department:normaliseDepartment({...current.department,offer:undefined})}:current)} />
   </section>;
 
   return (
@@ -79,7 +95,9 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
         </div>
         <div className="staff-card-grid">
           {staff.map((member) => {
-            const hire = staffCandidates.find(({ id }) => id === member.id);
+            const hire = employed.find(({ id }) => id === member.id);
+            const contract = routine.department?.contracts?.[member.id];
+            const listed = staffCandidates.find(({ id }) => id === member.id)?.role;
             const duties = (['training', 'lineup'] as const).filter((duty) => dutyLead(routine.department, duty).member.id === member.id);
             const scout = (member.role === 'Head Scout' || member.role === 'International Scout' || member.role === 'Recruitment Scout')
               && (member.personality === 'Win Now' ? leadPlayer : developmentPlayer);
@@ -89,6 +107,8 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
                 ...duties.map((duty) => duty === 'training' ? 'Practice adviser' : 'Lineup adviser'),
                 ...(resolveReportLead(routine.department, routine.reportLeadId)?.id === member.id ? ['Post-game report lead'] : []),
               ]}>
+              {contract && <p className="muted">Contract: Season {contract.startsIn} through Season {contract.endsAfter}.
+                {listed!==member.role && ` Primary profession: ${listed}.`}</p>}
               {hire && (releaseId === member.id ? <>
                 <p className="muted">Release this hire? Practice or lineup duties return to the starter staff. Recurring match reviews stop if this person writes them.</p>
                 <button className="secondary-action" onClick={() => {
