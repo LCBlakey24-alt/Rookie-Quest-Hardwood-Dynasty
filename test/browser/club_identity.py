@@ -1,5 +1,6 @@
 """Check club identity at its actual display sizes, across careers and navigation."""
 import os
+import re
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -30,12 +31,12 @@ with sync_playwright() as pw:
         page.get_by_role('button', name=f'View club offer: {club}', exact=True).click()
         page.get_by_role('button', name='Accept job', exact=True).click()
 
-        heading = page.get_by_role('heading', name=club, exact=True)
-        expect(heading).to_be_visible()
-        assert family in heading.evaluate('(el) => getComputedStyle(el).fontFamily')
         header = page.locator('.gm-club-header')
+        heading = header.get_by_role('heading', name=club, exact=True)
+        expect(heading).to_be_visible()
+        expect(heading).to_have_css('font-family', re.compile(re.escape(family)))
         calendar = page.get_by_role('region', name='Club calendar')
-        assert header.locator('img').evaluate('(img) => img.complete && img.naturalWidth > 0')
+        header.locator('img').evaluate('(img) => img.decode()')
         expect(calendar.locator('li')).to_have_count(7)
         expect(calendar.locator('[aria-current="date"]')).to_contain_text('Today')
         decision = page.locator('.gm-first-week-guide summary')

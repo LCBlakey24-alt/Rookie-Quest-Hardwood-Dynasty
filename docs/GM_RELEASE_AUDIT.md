@@ -2,6 +2,8 @@
 
 **Audit date: 6 December 2026.** Scope: the desktop/TV GM game, not the Rookie Quest showcase site. “Working in draft” means it exists on the code under review, not that it is on the public game. “Missing” is intentional scope rather than a failed feature. Use this as the shared Codex/Claude backlog instead of treating older slice documents as the current status.
 
+The subsequent [release candidate playtest](VERTICAL_SLICE_CAREER_LOOP.md) records the Bristol and Orlando Season 2 checks on draft PR #167. The deployment and branch references below describe the 6 December audit.
+
 ## Which build is which
 
 - [Public game](https://hoop-dynasty-manager.vercel.app/): Vercel shows production READY on [main commit 70cead7](https://github.com/LCBlakey24-alt/Rookie-Quest-Hardwood-Dynasty/commit/70cead758e82a0a68f6d39bdbe2a85663f2c6e43), the GM job-offer release (#134). The public URL did not open in the test browser; the deployment and alias are verified, interactive availability is not.
