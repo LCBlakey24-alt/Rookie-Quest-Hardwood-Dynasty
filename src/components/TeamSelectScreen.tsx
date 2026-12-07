@@ -75,7 +75,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
     setCustomTertiaryColor(selectedTeam.tertiaryColor ?? '#38bdf8');
     const kit = normalizeClubKit(selectedTeam.kit, selectedTeam.id, selectedTeam.primaryColor);
     setCustomKit(kit);
-    setCustomBrand(normalizeClubBrand(selectedTeam.brand));
+    setCustomBrand(normalizeClubBrand(selectedTeam.brand, selectedTeam));
     setCustomLogoUrl(selectedTeam.logoUrl);
     setCustomMiniLogoUrl(selectedTeam.miniLogoUrl);
     setUploadError(null);

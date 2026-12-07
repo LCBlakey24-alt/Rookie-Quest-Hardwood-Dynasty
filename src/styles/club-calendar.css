@@ -145,3 +145,17 @@ body:has(.gm-calendar) { overflow-y: auto; }
 .schedule-screen .schedule-jump { width: fit-content; }
 
 .gm-calendar-days .gm-calendar-meeting { color: #f2cd83; font-weight: 650; }
+
+.gm-calendar-review {
+  margin-inline-start: .6rem;
+  background: transparent;
+  border: 0;
+  padding: .2em;
+  color: var(--club-accent, #ffb260);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.gm-first-week-guide summary small { margin-inline-start: .4rem; color: #c9d2dd; font-weight: 400; }

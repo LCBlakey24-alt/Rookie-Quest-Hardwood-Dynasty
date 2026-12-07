@@ -20,17 +20,10 @@
       opacity 160ms ease;
   }
 
-  .content-area > *,
-  .landing-screen > *,
-  .screen-heading,
-  .dashboard-grid,
-  .result-grid,
-  .roster-summary-grid,
-  .league-summary-grid,
-  .playoff-summary-grid,
-  .season-summary-grid,
-  .team-select-grid {
-    animation: hdm-soft-enter 220ms ease both;
+  .app-shell > .content-area > :not(.gm-club-header, .gm-calendar),
+  .gm-title-menu, .gm-menu-pane, .gm-setup-page > section,
+  .live-coaching-page > .live-coaching {
+    animation: hdm-view-fade 150ms ease-out;
   }
 }
 
@@ -161,15 +154,9 @@ body {
   text-shadow: 0 0 16px rgba(34, 197, 94, 0.18);
 }
 
-@keyframes hdm-soft-enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes hdm-view-fade {
+  from { opacity: .35; }
+  to { opacity: 1; }
 }
 
 @media (max-width: 760px) {
@@ -187,5 +174,13 @@ body {
   .panel::before,
   .hero-card::before {
     opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

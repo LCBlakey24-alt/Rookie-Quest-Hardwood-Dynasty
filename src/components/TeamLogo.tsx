@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { getTeamLogoPath } from '../data/teamLogos';
+import { getStockMark, getTeamLogoPath } from '../data/teamLogos';
 
 type TeamLogoProps = {
   teamId?: string;
@@ -8,6 +8,7 @@ type TeamLogoProps = {
   size?: number;
   className?: string;
   decorative?: boolean;
+  variant?: 'badge' | 'small' | 'mono';
 };
 
 function getInitials(name: string) {
@@ -40,11 +41,22 @@ export function TeamLogo({
   size = 48,
   className = '',
   decorative = false,
+  variant = size <= 34 ? 'small' : 'badge',
 }: TeamLogoProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
   const logoPath = logoSrc ?? (teamId ? getTeamLogoPath(teamId) : null);
   const initials = useMemo(() => getInitials(teamName), [teamName]);
   const fallbackBackground = useMemo(() => getFallbackGradient(teamId ?? teamName), [teamId, teamName]);
+
+  const mark = !logoSrc && variant !== 'badge' ? getStockMark(teamId) : undefined;
+  if (mark) return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className}
+      style={{ flexShrink: 0 }} role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : `${teamName} crest`}>
+      {variant === 'small' && <rect width="24" height="24" rx="4" fill="#111c2b" />}
+      <path fill={variant === 'mono' ? 'currentColor' : mark.colour} fillRule="evenodd" d={mark.path} />
+    </svg>
+  );
 
   if (!logoPath || failedPath === logoPath) {
     return (

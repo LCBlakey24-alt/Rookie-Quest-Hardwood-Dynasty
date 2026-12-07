@@ -19,6 +19,8 @@ The Latin WOFF2 faces are self-hosted and used only for display headings. Body t
 
 ## Application
 
-Each stock BSBL slot has one distinctive headline face. The title menu remains neutral. The selected club offer previews its style; after acceptance the managed club's primary and secondary colours tint the hero and sidebar. The navigational and action accent is lightened where needed for contrast. It does not recolour box-score ratings or result semantics. Player files, match engine, schedules and save formats are unchanged. A custom club uses its chosen colours and the existing league slot's display face as the initial default.
+Each original BSBL club has an assigned display face. Other playable league slots select a packaged face from their persistent club ID, so changes to the club name, season and roster preserve its typography. A custom club can override its slot’s face and each kit can override the club wordmark font.
+
+The club offer, dashboard, kit previews and current-career menu all use the same identity. An unconfigured dashboard gets a dark tint from the club colours. Explicit base choices are retained in the save. The interface adjusts bright backgrounds and low-contrast accents while keeping roster, scouting and financial panels neutral.
 
 Sources: [Fontsource repository](https://github.com/fontsource/fontsource) and [Google Fonts self-hosting guidance](https://github.com/google/fonts#self-hosting). Check each included licence individually.

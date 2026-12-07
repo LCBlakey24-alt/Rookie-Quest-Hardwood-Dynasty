@@ -84,7 +84,14 @@
 }
 
 /* Accent and headline branding stay within a managed club or its offer preview. */
-.club-branded :is(.club-identity-heading, .club-identity-title, .screen-heading h3, .gm-profile h2) {
+/* Semantic state colours are shared by every club. */
+:root {
+  --hd-success: #82e2ad;
+  --hd-warning: #ffd18b;
+  --hd-injury: #ffabb3;
+}
+.club-branded { font-variant-numeric: tabular-nums; }
+.club-branded :is(.club-identity-heading, .club-identity-title) {
   font-family: var(--club-heading-font);
   font-weight: var(--club-heading-weight);
   letter-spacing: var(--club-heading-tracking);
@@ -128,9 +135,13 @@
 }
 .club-branded .roster-profile-link { text-decoration-color: var(--club-accent); }
 
-/* Colour roles: base on the big surfaces, primary on selected controls, secondary in the hero/kit. */
+.club-branded .gm-club-record { border-inline-start-color: color-mix(in srgb, var(--club-trim) 55%, var(--club-ink)); }
 .club-branded.app-shell, .club-branded > .content-area, .club-branded.content-area { background: var(--club-canvas, #050505) !important; }
 .club-branded [data-club-surface="panel"] { background: var(--club-slate); }
-.app-shell[data-custom-brand="true"] > .content-area > .panel:not(.hero-card) {
+.app-shell.club-branded > .content-area > .panel:not(.hero-card) {
   background: var(--club-slate) !important;
 }
+
+.club-branded .positive { color: var(--hd-success) !important; }
+.club-branded .warning { color: var(--hd-warning) !important; }
+.club-branded .injury { color: var(--hd-injury) !important; }

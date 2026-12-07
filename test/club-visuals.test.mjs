@@ -119,3 +119,19 @@ test('alternate kit overrides survive a save without changing the home strip, cl
   assert.deepEqual(portraitRecipe(restored.roster[0]), portraitRecipe(team.roster[0]));
   assert.equal(clubStrip({ ...team, kit: undefined }, 'alternate').body, team.secondaryColor);
 });
+
+test('unconfigured overseas clubs keep a stable packaged font and tinted canvas on neutral panels', async () => {
+  const { nablTeams } = await server.ssrLoadModule('/src/data/nabl.ts');
+  const { clubTheme, clubFontChoices, normalizeClubBrand } = await server.ssrLoadModule('/src/game/clubTheme.ts');
+  const themes = nablTeams.map(clubTheme);
+  assert.ok(new Set(themes.map(theme => theme.family)).size > 1);
+  assert.ok(new Set(themes.map(theme => theme.canvas)).size > 1);
+  assert.equal(new Set(themes.map(theme => theme.slate)).size, 1);
+  for (const club of nablTeams) {
+    const theme = clubTheme(club);
+    assert.ok(clubFontChoices.some(font => font.family === theme.family));
+    assert.equal(clubTheme({ ...club, name: 'Renamed' }).family, theme.family);
+    assert.equal(normalizeClubBrand(undefined, club).base, theme.canvas);
+    assert.equal(clubTheme({ ...club, brand: { base: '#111322', font: 'london-lionsgate' } }).family, 'Cinzel');
+  }
+});

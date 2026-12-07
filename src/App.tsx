@@ -323,6 +323,11 @@ export function App({ initialNamed, storageNotice }: {
   }, [focusMode]);
 
   useEffect(() => {
+    document.body.classList.toggle('reduced-motion', motionMode === 'Reduced');
+    writeLocalPreference('hoop-dynasty-motion-mode', motionMode);
+  }, [motionMode]);
+
+  useEffect(() => {
     document.body.style.setProperty('--team-primary', selectedTeam.primaryColor);
     document.body.style.setProperty('--team-secondary', selectedTeam.secondaryColor);
     document.body.style.setProperty('--team-tertiary', selectedTeam.tertiaryColor ?? '#38bdf8');
@@ -832,7 +837,7 @@ export function App({ initialNamed, storageNotice }: {
       logoUrl: input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
       miniLogoUrl: input.miniLogoUrl,
       kit: normalizeClubKit(input.kit, baseTeam.id, input.primaryColor),
-      brand: normalizeClubBrand(input.brand),
+      brand: normalizeClubBrand(input.brand, input),
       reputation: tierReputation,
       identity: `${input.tier} tier expansion club`,
       legacyStory: `${input.name} are a newly-controlled custom franchise slot.`,
@@ -1451,7 +1456,7 @@ export function App({ initialNamed, storageNotice }: {
 
   if (activeView === 'Landing') {
     return <LandingScreen initialPage={titlePage}
-      current={hasCareer ? { club: selectedTeam.name, season: currentSeason,
+      current={hasCareer ? { team: selectedTeam, season: currentSeason,
         phase: pendingMatch ? 'Paused match' : careerPhase, savedAt: saveWarning?.unsaved ? null : savedAt,
         saving: savingCareer, warning: saveWarning?.message } : null}
       activeName={activeCareerName} activeId={activeSlot.current?.id} storageNotice={launchNotice ?? undefined}
@@ -1640,9 +1645,21 @@ export function App({ initialNamed, storageNotice }: {
             }} />
         </header>
         <ClubCalendar calendar={calendar}
+          openStaff={activeView === 'Staff' ? undefined : () => setActiveView('Staff')}
           openSchedule={activeView === 'Schedule' || activeView === 'Playoffs' ? undefined
             : () => setActiveView(careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule')} />
         {saveStatus}
+        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
+          <details className="panel gm-first-week-guide"><summary>
+            {weekChoice ? 'Opening lineup · plan saved' : 'Set your opening lineup'} <small>First-week guide</small>
+          </summary>
+            <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
+              opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
+              plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
+              choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
+              play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
+          </details>
+        )}
         {activeView === 'Dashboard' && (
           <MatchDayPanel
             currentRound={currentRound}
@@ -1682,15 +1699,6 @@ export function App({ initialNamed, storageNotice }: {
         </article>}
         {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
 
-        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
-          <details className="panel gm-first-week-guide"><summary>First-week guide</summary>
-            <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
-              opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
-              plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
-              choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
-              play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
-          </details>
-        )}
         {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
           <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
         )}

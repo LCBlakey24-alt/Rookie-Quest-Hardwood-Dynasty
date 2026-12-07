@@ -380,3 +380,14 @@
 .gm-menu-pane textarea { box-sizing: border-box; width: 100%; resize: vertical; }
 
 body:has(.gm-employment-page) { overflow-y: auto; }
+
+.gm-title-brand { border-top: .22rem solid var(--club-accent, #ff9a4d); padding-top: .9rem; }
+.gm-title-brand .eyebrow { color: #c1cbd7; }
+.gm-menu-career { display: flex; align-items: center; gap: .75rem; color: var(--club-accent, #ff9a4d); border-color: currentColor; }
+.gm-menu-club { font-family: var(--club-heading-font, inherit); font-weight: var(--club-heading-weight, 750); }
+.gm-menu-primary { background: var(--club-accent, #ff9a4d); border-color: var(--club-accent, #ff9a4d); }
+.gm-title-menu .gm-menu-button:hover { border-color: var(--club-accent, #ff9a4d); }
+@media (min-width: 56rem) {
+  .gm-title-frame:has(.gm-title-menu) { grid-template-columns: 1fr 1fr; align-items: start; gap: 2.5rem; }
+  .gm-title-frame:has(.gm-title-menu) .gm-title-brand h1 { font-size: clamp(3rem, 5vw, 4.2rem); }
+}

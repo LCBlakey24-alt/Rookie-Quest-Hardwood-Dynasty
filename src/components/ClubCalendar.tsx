@@ -17,14 +17,17 @@ function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
   </ol>;
 }
 
-export function ClubCalendar({ calendar, openSchedule, compact }: { calendar: Calendar; openSchedule?: () => void; compact?: boolean }) {
+export function ClubCalendar({ calendar, openSchedule, openStaff, compact }: { calendar: Calendar; openSchedule?: () => void; openStaff?: () => void; compact?: boolean }) {
   const { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount } = calendar;
   const header = <><CalendarDays size={17} aria-hidden="true" /><strong>Season {season} · {position}</strong></>;
   const match = matchDate !== undefined && <span className="gm-calendar-fixture-date">
     Game <time dateTime={fixtureIsoDate(matchDate)}>{fixtureDate(matchDate, true)}</time>
     {rest === 'Back-to-back' ? ' · Back-to-back' : beforeNext === 'Back-to-back' ? ' · Next game the following day' : ''}
   </span>;
-  const staffDeadline = staffDeadlineCount>0 && <span className="gm-calendar-note">Season end: {staffDeadlineCount} staff {staffDeadlineCount===1?'deal ends':'deals end'}</span>;
+  const staffDeadline = staffDeadlineCount > 0 && <span className="gm-calendar-note">
+    Season end: {staffDeadlineCount} staff {staffDeadlineCount === 1 ? 'deal ends' : 'deals end'}
+    {openStaff && <button type="button" className="gm-calendar-review" onClick={openStaff}>Review staff deals</button>}
+  </span>;
   if (compact) return <details className="gm-calendar gm-calendar-compact">
     <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.meeting ? `${days[0].meetingTitle ?? 'Board'}: ${days[0].meeting}` : days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
     <CalendarDaysList days={days} mode={mode} />

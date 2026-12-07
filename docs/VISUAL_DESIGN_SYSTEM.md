@@ -1,242 +1,35 @@
 # Hardwood Dynasty Visual Design System
 
-This document defines the target visual direction for Hardwood Dynasty.
+GM Mode puts the club, the career calendar and pending decisions first. Match nights use broadcast score graphics. The front office uses compact neutral panels for contracts, scouting and finances.
 
-It is based on the approved design-board direction: a premium dark basketball management interface with broadcast graphics, court-orange action styling, blue analytics, gold legacy moments, and strong club identity.
+The established Midnight Broadcast direction combines a dark arena palette on match night with a quieter front office. Blue can identify analytics and gold can identify championship and club history records.
 
-## Design Name
+## Club colours and type
 
-Midnight Broadcast.
+| Club setting | Interface use |
+| --- | --- |
+| Base | Dashboard canvas. Darken the interface surface when the chosen colour would obscure the text. |
+| Primary | Active navigation and key actions. Use the contrast-tested interface accent on dark panels. |
+| Secondary | Supporting accents in the club header and match presentation. |
+| Trim | Small details such as the divider beside the club record. |
 
-## Design Goal
+Keep the original kit choices in the save. Derive interface colours in `src/game/clubTheme.ts`. Use text as well as colour for injuries, warnings and positive outcomes. The meaning and colour of these states stay consistent across clubs.
 
-Hardwood Dynasty should feel like a Steam-quality basketball management game, not a generic website dashboard.
+Use the club display face for the club name, wordmark and jersey. Menus, scouting reports, financial tables and the game clock use the interface font with tabular numerals. Use a full badge at header size, a simplified motif in table rows and a one-colour mark where the artwork must take the foreground colour. Keep uploaded club identity assets when present.
 
-The target feeling is:
+| Shared state | Text colour on a dark surface |
+| --- | --- |
+| Success | `#82e2ad` |
+| Warning | `#ffd18b` |
+| Injury | `#ffabb3` |
 
-- Premium sports broadcast package.
-- Basketball operations room.
-- Club command centre.
-- Data-rich management sim.
-- Dark arena atmosphere.
+## Opening menu and dashboard
 
-Every screen should feel like the player is making club decisions inside a living basketball world.
+The menu offers New GM Career, Load Game and Settings. A current career adds Continue and shows the club and season. Feedback stays in its own menu entry.
 
-## Core Visual Pillars
+Lead the dashboard with the managed crest, club name and record. The next row shows the compact seven-day calendar, or fixture preparation slots where the league uses them. Keep the game mark small in the corner or footer. Surface genuine decisions such as an unanswered player, a staff deal nearing expiry or the next fixture. Allow the GM to inspect the evidence, delegate or leave the choice open.
 
-### 1. Dark Arena Foundation
-
-Use deep navy, near-black, and subtle arena lighting as the base.
-
-The app should feel like the lights are low, the court is glowing, and the manager is working inside a professional sports environment.
-
-### 2. Court Orange Action
-
-Orange is the main interaction colour.
-
-Use it for:
-
-- Continue career.
-- Simulate fixture.
-- Start next season.
-- Active navigation.
-- Primary screen actions.
-- Important call-to-action buttons.
-
-### 3. Broadcast Blue Data
-
-Blue is the analysis/scouting/data colour.
-
-Use it for:
-
-- Win probability.
-- Matchup labels.
-- Scouting reports.
-- Analytics.
-- Data visualisations.
-- Secondary highlights.
-
-### 4. Championship Gold Legacy
-
-Gold is the prestige colour.
-
-Use it for:
-
-- Playoffs.
-- Champions.
-- Trophy cards.
-- Offseason completion.
-- Board prestige.
-- Club history.
-- Legacy screens.
-
-### 5. Team Colours as Local Accents
-
-Team colours should support the global theme, not replace it.
-
-Use team colours for:
-
-- Crest frames.
-- Match cards.
-- Scoreboard strips.
-- Small glows.
-- Team header edges.
-- Selected club identity panels.
-
-Avoid full-screen team-colour backgrounds.
-
-## Colour Tokens
-
-```css
-:root {
-  --hd-bg-main: #050A12;
-  --hd-bg-panel: #0B1220;
-  --hd-bg-raised: #111827;
-  --hd-bg-soft: rgba(15, 23, 42, 0.84);
-
-  --hd-primary: #F97316;
-  --hd-primary-dark: #C2410C;
-  --hd-primary-soft: rgba(249, 115, 22, 0.16);
-
-  --hd-secondary: #38BDF8;
-  --hd-secondary-dark: #0369A1;
-  --hd-secondary-soft: rgba(56, 189, 248, 0.14);
-
-  --hd-tertiary: #D4AF37;
-  --hd-tertiary-muted: #A8872D;
-  --hd-tertiary-soft: rgba(212, 175, 55, 0.16);
-
-  --hd-text-main: #F8FAFC;
-  --hd-text-muted: #94A3B8;
-  --hd-text-faint: #64748B;
-
-  --hd-border-soft: rgba(255, 255, 255, 0.08);
-  --hd-border-strong: rgba(255, 255, 255, 0.16);
-
-  --hd-success: #22C55E;
-  --hd-warning: #F59E0B;
-  --hd-danger: #EF4444;
-}
-```
-
-## Typography
-
-Recommended font stack:
-
-### Headings
-
-Rajdhani or Bebas Neue.
-
-Use for:
-
-- Main menu title.
-- Screen titles.
-- Big stat numbers.
-- Scoreboards.
-- Team names.
-
-Suggested:
-
-```css
---hd-font-heading: 'Rajdhani', 'Arial Narrow', sans-serif;
-```
-
-### Body
-
-Inter.
-
-Use for:
-
-- Screen text.
-- Tables.
-- Buttons.
-- Inbox notes.
-- Player reports.
-
-Suggested:
-
-```css
---hd-font-body: 'Inter', system-ui, sans-serif;
-```
-
-### Data / Numbers
-
-JetBrains Mono or DIN-style condensed font.
-
-Use for:
-
-- Scores.
-- Records.
-- Ratings.
-- Wages.
-- Table data.
-
-Suggested:
-
-```css
---hd-font-data: 'JetBrains Mono', monospace;
-```
-
-## Layout Principles
-
-Every screen should follow this basic hierarchy:
-
-1. Screen header.
-2. Primary command panel.
-3. Summary strip.
-4. Main content grid.
-5. Detailed table/list.
-6. Assistant notes or contextual decisions.
-
-The user should always know:
-
-- What is happening?
-- What matters most?
-- What should I do next?
-
-## Main Menu Target
-
-The Main Menu should feel like a game launch screen.
-
-Required layout:
-
-- Large Hardwood Dynasty logo/title.
-- Dark court/arena background.
-- Left-side vertical menu.
-- Continue Career.
-- New Franchise.
-- Load Save.
-- Settings.
-- Credits.
-- Current save card.
-- Version label.
-
-Target vibe:
-
-A coach standing courtside before a season starts.
-
-## Dashboard Target
-
-The Dashboard is the manager hub.
-
-Required layout:
-
-- Club header.
-- Current season/phase/round.
-- Next fixture command card.
-- Staff recommendation card.
-- Board confidence.
-- Record.
-- League position.
-- Recent result.
-- Inbox snapshot.
-- Team leaders or squad risk.
-
-The main action should usually be one of:
-
-- Review Rotation.
-- Adjust Tactics.
-- Simulate Fixture.
+The dashboard can also show league position, board confidence, results, squad risk and staff opinions. Keep supporting detail one click away.
 
 ## Roster Target
 
@@ -291,7 +84,7 @@ Show:
 - Quarter progress.
 - Scoreline.
 - Momentum/flow.
-- Optional speed controls.
+- Pause and Slow, Medium and Fast playback.
 
 ### Step 3: Post-Match Report
 
@@ -322,36 +115,9 @@ Required layout:
 
 ## Component System
 
-### Panels
+### Panels and actions
 
-Use deep panel backgrounds with subtle borders and glow.
-
-Target style:
-
-- Dark gradient.
-- Soft border.
-- Rounded corners.
-- Slight elevation.
-- Optional team-colour edge glow.
-
-### Buttons
-
-Primary button:
-
-- Orange fill.
-- Strong contrast.
-- Used for main game actions.
-
-Secondary button:
-
-- Dark background.
-- Blue or soft border.
-- Used for review/adjust actions.
-
-Danger button:
-
-- Red border/fill.
-- Used for reset/delete/release.
+Use quiet, readable panel surfaces with restrained borders. Give the primary action and current navigation item the managed club’s readable accent. Use a neutral treatment for secondary actions and labelled semantic colours for a decision that carries a risk.
 
 ### Chips / Badges
 
@@ -384,46 +150,12 @@ Required:
 
 ## Motion
 
-Motion should be subtle.
+Fade the changing view over 120–180 ms. Keep the persistent header and calendar still. Short panels and the phone rise and fade over 180–220 ms and return focus to their opening control. A typing indicator requires a scheduled reply. Keep every control usable throughout a transition and honour both the game setting and the system’s reduced-motion preference.
 
-Use:
+On match night, briefly highlight the changed score and show the newest possession first. Mark quarter breaks with a short banner and keep a readable period label. Allow pause, substitutions and tactical changes when the competition rules permit. Playback speed controls presentation timing independently of simulation.
 
-- Light screen entry.
-- Button press feedback.
-- Hover states on desktop.
-- Reduced motion support.
+## Implementation order
 
-Avoid:
-
-- Constant looping effects.
-- Heavy blur everywhere.
-- Large animations on mobile.
-
-## Implementation Order
-
-Visual implementation should happen in this order:
-
-1. Add design tokens CSS.
-2. Redesign Main Menu / Landing.
-3. Redesign Dashboard.
-4. Redesign Roster table/player panel.
-5. Redesign Tactics with court layout.
-6. Add Matchday flow.
-7. Add Offseason visual phase.
-
-## Rule for Future UI Changes
-
-Do not make random isolated visual tweaks.
-
-Every UI change should support one of these goals:
-
-- clearer decision-making
-- stronger basketball identity
-- better Steam-game feel
-- better readability
-- better club identity
-- better matchday/offseason presentation
-
-## Final Target
-
-Hardwood Dynasty should look like a premium basketball management game: dark, sharp, readable, cinematic, data-rich, and clearly built around club decisions.
+1. Exercise the existing Bristol opening menu, dashboard and live scoreboard. Repeat with a contrasting club.
+2. Reuse shared theme, scoreboard, table, focus and motion rules across desktop, mobile and TV. Use the same save format and match rules for all three.
+3. Check full, small and one-colour club marks at their actual sizes, and inspect kits including the shorts. Preserve the player’s face when a transfer changes the jersey. Defer detailed artwork, 3D highlights and cinematic intros until the career flow is reliable.

@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
+import { clubThemeProperties } from '../game/clubTheme';
+import { TeamLogo } from './TeamLogo';
+import type { Team } from '../types/basketball';
+
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest';
 declare const __HARDWOOD_BUILD__: string;
 const displays = ['Normal', 'Compact', 'Ultra', 'TV'] as const;
@@ -11,7 +15,7 @@ type Focus = 'My Team' | 'League';
 
 type LandingProps = {
   initialPage: TitlePage;
-  current: { club: string; season: number; phase: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
+  current: { team: Team; season: number; phase: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
   activeName: string | null;
   activeId?: string;
   storageNotice?: string;
@@ -137,21 +141,25 @@ export function LandingScreen(props: LandingProps) {
 
   return (
     <main className="landing-screen gm-title-screen">
-      <div className="gm-title-frame">
+      <div className="gm-title-frame" style={props.current ? clubThemeProperties(props.current.team) : undefined}>
         <header className="gm-title-brand">
           <p className="eyebrow">Rookie Quest Games</p>
           <h1>Hardwood Dynasty</h1>
-          <p>Take charge. Build a contender.</p>
         </header>
         {page === 'title' && (
           <section className="gm-title-menu" aria-label="Main menu">
             {props.current && <>
               <button ref={(node) => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>Continue</button>
               <div className="gm-menu-career">
-                <strong>{props.activeName ?? props.current.club}</strong>
-                <p>{props.activeName ? `${props.current.club} · ` : ''}Season {props.current.season} · {props.current.phase} · {dateLabel(props.current.savedAt)}</p>
-                {props.current.saving && <p role="status">Saving career…</p>}
-                {props.current.warning && <p role="status">{props.current.warning}</p>}
+                <TeamLogo teamId={props.current.team.id} teamName={props.current.team.name}
+                  logoSrc={props.current.team.miniLogoUrl ?? props.current.team.logoUrl} size={32} variant="mono" decorative />
+                <div>
+                  <strong className="gm-menu-club">{props.current.team.name}</strong>
+                  {props.activeName && props.activeName !== props.current.team.name && <p>{props.activeName}</p>}
+                  <p>Season {props.current.season} · {props.current.phase} · {dateLabel(props.current.savedAt)}</p>
+                  {props.current.saving && <p role="status">Saving career…</p>}
+                  {props.current.warning && <p role="status">{props.current.warning}</p>}
+                </div>
               </div>
             </>}
             <button ref={!props.current ? (node) => { focus.current = node; } : undefined}
@@ -194,7 +202,7 @@ export function LandingScreen(props: LandingProps) {
                   </div>
                 </section>
               ))}
-              {props.current && <button className="gm-menu-button" disabled={busy} onClick={() => pick({ kind: 'copy' }, props.activeName ? `${props.activeName.slice(0, 52)} (Copy)` : props.current!.club)}>Make a named copy of current career</button>}
+              {props.current && <button className="gm-menu-button" disabled={busy} onClick={() => pick({ kind: 'copy' }, props.activeName ? `${props.activeName.slice(0, 52)} (Copy)` : props.current!.team.name)}>Make a named copy of current career</button>}
               {Object.values(legacy).some((entry) => entry.state !== 'empty') && <details className="gm-menu-slot" open={!props.activeId && cards?.length === 0}>
                 <summary>Older browser saves</summary>
                 {(['current', 'backup'] as const).map((slot) => {

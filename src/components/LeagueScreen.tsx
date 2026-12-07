@@ -122,7 +122,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
               <div className={standing.teamId === userTeamId ? 'standings-table-row user-team' : 'standings-table-row'} key={standing.teamId}>
                 <span className="standings-rank">{rank}</span>
                 <div className="standings-team-cell">
-                  <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={34} className="team-table-logo" />
+                  <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-table-logo" />
                   <div>
                     <strong>{standing.teamName}</strong>
                     <span>{standing.nation} · {getTableStatus(rank, standings.length)}</span>
@@ -197,7 +197,7 @@ function MiniTeamList({ logoSources, standings, startRank = 1 }: MiniTeamListPro
       {standings.map((standing, index) => (
         <div className="league-mini-row" key={standing.teamId}>
           <span>{startRank + index}</span>
-          <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={26} className="team-mini-logo" />
+          <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-mini-logo" />
           <strong>{standing.shortName}</strong>
           <em>{standing.wins}-{standing.losses}</em>
         </div>

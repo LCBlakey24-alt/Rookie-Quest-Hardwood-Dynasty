@@ -16,7 +16,7 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
   onBrand: (brand: ClubBrand) => void; onKit: (kit: ClubKit) => void;
 }) {
   const t = clubTheme(team);
-  const brand = normalizeClubBrand(team.brand);
+  const brand = normalizeClubBrand(team.brand, team);
   return <>
     <fieldset className="custom-kit-editor">
       <legend>Club colours &amp; identity</legend>
@@ -26,7 +26,7 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
         <Colour label="Secondary • supporting accents" value={team.secondaryColor} change={(value) => onColour('secondaryColor', value)} />
         <Colour label="Trim • small details" value={team.tertiaryColor ?? '#f3f5f7'} change={(value) => onColour('tertiaryColor', value)} />
         <label>Club font <select value={brand.font ?? ''} onChange={(e) => onBrand({ ...brand, font: (e.target.value || undefined) as ClubFont | undefined })}>
-          <option value="">Use league slot font</option>
+          <option value="">Use club default</option>
           {clubFontChoices.map(({ value, family }) => <option key={value} value={value}>{family}</option>)}
         </select></label>
       </div>

@@ -289,7 +289,7 @@ function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPositi
     <div className="roster-row">
       <div className="roster-player-cell">
         <button type="button" className="roster-profile-link" data-profile-player={player.id} onClick={() => onSelectPlayer(player.id)}><PlayerPortrait player={player} team={team} decorative />{player.name}</button>
-        <span>{player.archetype} · {getPlayerStatusTag(player)}</span>
+        <span>{player.archetype} · <span className={player.injury ? 'injury' : undefined}>{getPlayerStatusTag(player)}</span></span>
       </div>
       <span className="position-pill">
         <select aria-label={`Position for ${player.name}`} value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>
