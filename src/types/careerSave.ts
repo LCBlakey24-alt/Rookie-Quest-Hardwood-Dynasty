@@ -130,6 +130,9 @@ export type CareerHistory = {
   marketDecisions?: MarketDecision[];
   freeAgentMarket?: FreeAgentEntry[];
   replacementWageLimit?: number;
+  clubBudgetVersion?: 1;
+  leagueBudgetGrowth?: Partial<Record<CompetitionRulesId, number>>;
+  clubBudgetAward?: { clubId: string; rules: CompetitionRulesId };
   champions: SeasonChampionRecord[];
   standingsArchive: SeasonStandingArchive[];
   resultArchive: SeasonResultArchive[];

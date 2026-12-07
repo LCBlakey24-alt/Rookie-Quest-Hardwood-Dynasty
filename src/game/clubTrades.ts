@@ -4,7 +4,7 @@ import type { Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
 import { careerRng, generatedPersonName } from './careerPipeline';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
-import { availableMarket, replacementWageLimit } from './freeAgentMarket';
+import { availableMarket, baseReplacementWageLimit, replacementWageLimit } from './freeAgentMarket';
 import { getSuggestedWageBudget } from './freeAgents';
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
@@ -209,7 +209,7 @@ export function confirmClubTrade(context: TradeContext) {
   return { team: moved, history: { ...history,
     rivalRosters: { ...history.rivalRosters, [rivalId]: preview.nextRivalCore.roster },
     freeAgentMarket: availableMarket(history, team).filter(({ player }) => player.id !== outgoingId && player.id !== incomingId),
-    replacementWageLimit: replacementWageLimit(history, team),
+    replacementWageLimit: baseReplacementWageLimit(history, team),
     completedClubTrades: [...recent, completed],
     clubTradeOffer: { ...offer, closed: 'completed' as const },
   } };

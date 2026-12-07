@@ -1,3 +1,5 @@
+import { openingClubBudget } from './game/clubBudgets';
+import { getSigningWageLimit } from './game/freeAgents';
 import { NablDraftScreen } from './components/NablDraftScreen';
 import { advanceDraft, draftComplete, startDraft } from './game/nablDraft';
 import { availableRookieRights, claimRookie, NABL_ROSTER_LIMIT, rosterWithRookies } from './game/nablDraftRoster';
@@ -162,7 +164,8 @@ function openingBoardHistory(history: CareerHistory, team: Team, season: number,
   }
   const count = fixturesForLeague('BSBL', season).filter(f => f.homeTeamId === team.id || f.awayTeamId === team.id).length;
   const hadMatches = games.some(f => f.homeTeamId === team.id || f.awayTeamId === team.id);
-  return { ...history, boardEmployment: { ...startBoardEmployment(team, season, count),
+  return { ...history, boardEmployment: { ...startBoardEmployment(team, season, count, undefined, history.clubBudgetVersion === 1
+    ? getSigningWageLimit(team, replacementWageLimit(history, team)) : undefined),
     ...(hadMatches ? { protectedFirstSeason: true as const } : {}) } };
 }
 
@@ -714,7 +717,7 @@ export function App({ initialNamed, storageNotice }: {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: openingBoardHistory(establishMarketBaseline({
-        ...createEmptyCareerHistory(), competitionRulesId: competitions[leagueForClub(team.id)].id }, team), team, 1, []),
+        ...createEmptyCareerHistory(), competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),
       rngSeed: generateSeed() || 1, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
@@ -1223,7 +1226,9 @@ export function App({ initialNamed, storageNotice }: {
     const club = effectiveTeams.find(team => team.id === id);
     if (!club || club.roster.length < MIN_ROSTER_SIZE) return;
     const games = seasonFixtures.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).length;
-    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games);
+    const offerHistory = establishMarketBaseline({ ...careerHistory, replacementWageLimit: undefined }, club);
+    const budget = careerHistory.clubBudgetVersion === 1 ? getSigningWageLimit(club, replacementWageLimit(offerHistory, club)) : undefined;
+    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget);
     if (appointment === employment) return;
     const team = lockRosterContracts(club);
     setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment));
@@ -1271,7 +1276,8 @@ export function App({ initialNamed, storageNotice }: {
         days: Object.fromEntries(Object.entries(train.days ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)),
         individual: Object.fromEntries(Object.entries(train.individual ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)) };
       const nextBoard = boardFinal
-        ? startBoardEmployment(next.team, next.season, clubGameCount, boardFinal) : undefined;
+        ? startBoardEmployment(next.team, next.season, clubGameCount, boardFinal, next.history.clubBudgetVersion === 1
+          ? getSigningWageLimit(next.team, replacementWageLimit(next.history, next.team)) : undefined) : undefined;
       const nextHistory = { ...next.history, teamTraining: retainedTraining, boardEmployment: nextBoard,
         ...(boardFinal ? { boardReviews: [...(next.history.boardReviews ?? []), { clubId: selectedTeam.id, clubName: selectedTeam.name,
           season: currentSeason, review: boardFinal.review, wins: boardFinal.wins, targetWins: boardFinal.targetWins, ledger: boardFinal.ledger }] } : {}) };
@@ -1341,9 +1347,10 @@ export function App({ initialNamed, storageNotice }: {
         {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
         {setupError && <p role="alert">{setupError}</p>}
       </div>
-      {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} saving={setupSaving}
+      {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[setupLeague].id} saving={setupSaving}
         boardBrief={setupLeague === 'BSBL' ? startBoardEmployment(offerTeam, 1,
-          fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length) : undefined}
+          fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
+          undefined, openingClubBudget(offerTeam, competitions.BSBL.id).limit) : undefined}
         accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
         back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
       <div hidden={Boolean(offerTeam)}>
@@ -1353,7 +1360,7 @@ export function App({ initialNamed, storageNotice }: {
               onClick={() => { setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false); }}>{key} · {competitions[key].region}</button>)}
           </fieldset>)}
         </div>
-        <TeamSelectScreen key={setupLeague} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
+        <TeamSelectScreen key={setupLeague} leagueName={setupLeague} rules={competitions[setupLeague].id} selectedTeamId={competitions[setupLeague].teams[0].id}
           teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
           onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
       </div>

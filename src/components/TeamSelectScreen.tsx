@@ -1,3 +1,5 @@
+import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
+import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import { ClubBrandEditor } from './ClubBrandEditor';
 import { normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
 import { normalizeClubKit, type ClubKit } from '../game/clubVisuals';
@@ -13,6 +15,7 @@ type TeamSelectScreenProps = {
   selectedTeamId: string;
   teams: Team[];
   leagueName?: string;
+  rules?: CompetitionRulesId;
   returnFocusClubId?: string | null;
   returnToCustom?: boolean;
   onSelectTeam: (teamId: string) => void;
@@ -32,7 +35,7 @@ type TeamSelectScreenProps = {
   }) => void;
 };
 
-export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
+export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', rules = BSBL_RULES.id, onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -146,6 +149,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', o
           const profile = getTeamProfile(team.id);
           const difficulty = getDifficultyLabel(team);
           const identityTag = getIdentityTag(team);
+          const budget = openingClubBudget(team, rules);
 
           return (
             <article className={isSelected ? 'panel team-select-card selected' : 'panel team-select-card'} key={team.id}>
@@ -175,6 +179,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', o
                 <span>{difficulty}</span>
                 <span>{identityTag}</span>
                 <span>REP {team.reputation}</span>
+                <span>Annual player budget {budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</span>
                 <span>{team.championships} Titles</span>
               </div>
 

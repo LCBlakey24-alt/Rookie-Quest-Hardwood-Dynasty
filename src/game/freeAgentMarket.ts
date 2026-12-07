@@ -1,3 +1,4 @@
+import { activeClubBudget } from './clubBudgets';
 import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
 import { isNABLRules } from './competitionRules';
@@ -35,7 +36,7 @@ export function availableMarket(history: CareerHistory, team: Team, activeClubs:
   });
 }
 
-export function replacementWageLimit(history: CareerHistory, team: Team) {
+export function baseReplacementWageLimit(history: CareerHistory, team: Team) {
   const limit = history.replacementWageLimit;
   if (typeof limit === 'number' && Number.isFinite(limit) && limit >= 0) return limit;
   // Old saves predate recorded opening payroll. Use the stock club as a fixed legacy baseline, not today's roster.
@@ -43,11 +44,15 @@ export function replacementWageLimit(history: CareerHistory, team: Team) {
   return stock ? getTeamAnnualWages(stock) : 0;
 }
 
+export function replacementWageLimit(history: CareerHistory, team: Team) {
+  return Math.max(baseReplacementWageLimit(history, team), activeClubBudget(team, history)?.modelLimit ?? 0);
+}
+
 export function establishMarketBaseline(history: CareerHistory, team: Team): CareerHistory {
   // A legacy save may already have negotiated salaries; record its commitments just once.
   const limit = history.replacementWageLimit;
   if (typeof limit === 'number' && Number.isFinite(limit) && limit >= 0) return history;
-  return { ...history, replacementWageLimit: Math.max(getTeamAnnualWages(team), replacementWageLimit(history, team)) };
+  return { ...history, replacementWageLimit: Math.max(getTeamAnnualWages(team), history.clubBudgetVersion === 1 ? 0 : baseReplacementWageLimit(history, team)) };
 }
 
 function recordDepartures(market: FreeAgentEntry[], players: Player[], team: Team, kind: 'Released' | 'Expired') {
@@ -71,7 +76,7 @@ export function releaseToMarket(team: Team, history: CareerHistory, playerId: st
     team: next,
     history: { ...history,
       freeAgentMarket: recordDepartures(availableMarket(history, team), [player], team, 'Released'),
-      replacementWageLimit: replacementWageLimit(history, team),
+      replacementWageLimit: baseReplacementWageLimit(history, team),
     },
   };
 }
@@ -85,7 +90,7 @@ export function signFromMarket(team: Team, history: CareerHistory, playerId: str
   const candidate = plannedMinutes === undefined ? entry.player : { ...entry.player, plannedMinutes };
   const next = offseason ? signOffseasonFreeAgent(team, candidate, rules) : signFreeAgent(team, candidate, false, rules);
   if (next === team) return null;
-  return { team: next, history: { ...history, freeAgentMarket: pool.filter(({ player }) => player.id !== playerId), replacementWageLimit: limit } };
+  return { team: next, history: { ...history, freeAgentMarket: pool.filter(({ player }) => player.id !== playerId), replacementWageLimit: baseReplacementWageLimit(history, team) } };
 }
 
 /** The same class is visible before signing or rolling over; accepted offers don't regenerate it. */
@@ -107,6 +112,6 @@ export function rollMarketForward(history: CareerHistory, team: Team, next: Team
     ...history,
     freeAgentMarket: nextSeason ? withDepartures.map((entry) => ({ ...entry, player: ageCareerPlayer(entry.player) })) : withDepartures,
     // Existing commitments can be replaced, but approved emergency or renewal spend cannot grow the allowance.
-    replacementWageLimit: Math.min(replacementWageLimit(history, team), Math.max(getTeamAnnualWages(team), getTeamAnnualWages(next))),
+    replacementWageLimit: Math.min(baseReplacementWageLimit(history, team), Math.max(getTeamAnnualWages(team), getTeamAnnualWages(next))),
   };
 }

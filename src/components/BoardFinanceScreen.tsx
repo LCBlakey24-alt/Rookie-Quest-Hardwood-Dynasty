@@ -1,3 +1,6 @@
+import { activeClubBudget, budgetMoney } from '../game/clubBudgets';
+import { replacementWageLimit } from '../game/freeAgentMarket';
+import { getSigningWageLimit } from '../game/freeAgents';
 import { formatMoney, getPayrollReleaseOptions, getTeamAnnualWages } from '../game/contracts';
 import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
@@ -30,7 +33,11 @@ type FinanceSnapshot = {
 export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
-  const finance = employment ? { ...model, wageBudget: employment.wageBudget } : model;
+  const history = careerState?.careerHistory;
+  const budget = history && activeClubBudget(selectedTeam, history);
+  const signingLimit = history && budget ? getSigningWageLimit(selectedTeam, replacementWageLimit(history, selectedTeam)) : undefined;
+  const exact = (value: number) => budgetMoney(value, prototypeUnits);
+  const finance = employment || signingLimit !== undefined ? { ...model, wageBudget: employment?.wageBudget ?? signingLimit ?? model.wageBudget } : model;
   const expectations = createBoardExpectations(selectedTeam, standings.length);
   const wageUsage = Math.round((finance.currentWages / finance.wageBudget) * 100);
   const wageStatus = finance.currentWages > finance.wageBudget ? 'Over budget'
@@ -50,13 +57,27 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <h3>{selectedTeam.name} club office</h3>
           <p className="muted">Board confidence, contract wages and modelled season finances.</p>
           <p className="muted">{prototypeUnits
-            ? 'Prototype finance units (FU). No local currency, exchange rate or league-specific scaling is modelled. Contract screens still use the shared £ display.'
-            : 'Prototype finance figures shown in £. Projection balances and budgets are estimates, not a transaction ledger.'}</p>
+            ? (budget ? 'Prototype finance units (FU). No local currency or exchange rate is modelled. Some older screens still use the shared £ display.'
+              : 'Prototype finance units (FU). No local currency, exchange rate or league-specific scaling is modelled. Contract screens still use the shared £ display.')
+            : 'Prototype finance figures shown in £. Forecasts are estimates, not a transaction ledger.'}</p>
         </div>
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
 
       <CareerStatusPanel careerState={careerState} />
+      {budget && signingLimit !== undefined && <article className="panel" aria-label="Player payroll budget">
+        <div className="panel-header"><div><p className="eyebrow">Recruitment</p><h3>Player payroll budget</h3></div>
+          <span className="chip">{exact(Math.max(0, signingLimit - finance.currentWages))} room / yr</span></div>
+        <ul>
+          <li>Annual player budget: {exact(signingLimit)}</li>
+          <li>Already committed: {exact(finance.currentWages)} / yr</li>
+          <li>League and club base: {exact(budget.base)} / yr</li>
+          <li>League backing: {exact(budget.leagueBacking)} ({budget.growth}%)</li>
+          <li>Last season’s club performance award: {exact(budget.performanceBonus)}</li>
+          {employment && <li>Separate board wage target: {exact(employment.wageBudget)} / yr</li>}
+        </ul>
+        <p className="muted">Finish in the top quarter to earn a one-season award. League backing grows if at least 30% of regular-season games finish within eight points.</p>
+      </article>}
       {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
       {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
         <h3>Board wage action</h3>
@@ -152,7 +173,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <div className="box-score-list full-box-score-list">
             <FinanceRow label="Projected Revenue" value={displayMoney(finance.projectedRevenue)} helper="Estimated from reputation, table position and past titles" />
             <FinanceRow label="Projected Costs" value={displayMoney(finance.projectedCosts)} helper="Contract wages plus modelled costs based on squad size" />
-            <FinanceRow label="Wage Budget" value={displayMoney(finance.wageBudget)} helper={employment ? 'Fixed by the board at the start of the season' : 'Modelled budget based on club reputation'} />
+            <FinanceRow label="Wage Budget" value={displayMoney(finance.wageBudget)} helper={employment ? 'Fixed by the board at the start of the season' : budget ? 'Approved limit for annual squad wages' : 'Modelled budget based on club reputation'} />
             <FinanceRow label="Current Contract Wages" value={displayMoney(finance.currentWages)} helper="Calculated from player contracts" />
           </div>
         </article>

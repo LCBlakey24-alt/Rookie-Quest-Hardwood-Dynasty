@@ -1,9 +1,10 @@
+import { budgetMoney } from '../game/clubBudgets';
+import { isBSBLRules } from '../game/competitionRules';
 import { useState } from 'react';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
 import { contractNegotiationOpen, contractOfferPreview, contractTargets, offerTermsLabel,
   visibleContractReply, type NegotiationContext } from '../game/contractNegotiation';
 
-const exact = (value: number) => `£${value.toLocaleString('en-GB')}`;
 const blankTerms: ContractTerms = { annualWage: 0, yearsRemaining: 1, promisedMinutes: 18 };
 const roles = { 8: 'Bench depth', 18: 'Rotation', 28: 'Starter minutes' } as const;
 
@@ -12,6 +13,11 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
   onConfirm: () => void; onWithdraw: () => void; initialPlayerId?: string;
 }) {
   const { history, clock, offseason, blocked } = context;
+  const prototypeUnits = history.clubBudgetVersion === 1 && !isBSBLRules(history.competitionRulesId);
+  const exact = (value: number) => budgetMoney(value, prototypeUnits);
+  const describeTerms = (terms: ContractTerms) => prototypeUnits
+    ? `${exact(terms.annualWage)}/year · ${terms.yearsRemaining} year${terms.yearsRemaining === 1 ? '' : 's'} · ${terms.promisedMinutes} min/game`
+    : offerTermsLabel(terms);
   const market = [...contractTargets(context)].sort((a, b) => a.player.name.localeCompare(b.player.name, 'en-GB') || a.player.id.localeCompare(b.player.id));
   const [selection, setSelection] = useState<{ id: string; terms: ContractTerms } | undefined>(() =>
     initialPlayerId && market.some(({ player }) => player.id === initialPlayerId) ? { id: initialPlayerId, terms: blankTerms } : undefined);
@@ -37,11 +43,11 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
     {blocked && <p role="status">Offers are unavailable until the club can advance its week or enters the offseason.</p>}
     {current && (active || current.closed === 'signed') && <article className="panel" aria-label="Negotiation status">
       <h4>{current.playerName}</h4>
-      <p>{offerTermsLabel(current.terms)} · {exact(current.terms.annualWage * current.terms.yearsRemaining)} total</p>
+      <p>{describeTerms(current.terms)} · {exact(current.terms.annualWage * current.terms.yearsRemaining)} total</p>
       {current.closed === 'signed' ? <p role="status">Signed · Starts Season {current.startsSeason}</p> :
         waiting ? <p role="status">Awaiting the player’s reply · Next simulated day</p> : <>
           <p role="status">{current.reply.kind === 'accept' ? 'Accepted in principle' : current.reply.kind === 'counter' ? 'Counteroffer' : 'Declined'}: {current.reply.reason}</p>
-          {current.reply.kind === 'counter' && <p>Player’s terms: {offerTermsLabel(current.reply.terms)}</p>}
+          {current.reply.kind === 'counter' && <p>Player’s terms: {describeTerms(current.reply.terms)}</p>}
         </>}
       {active && <div className="action-row">
         {accepted && <button className="primary-action" type="button"
@@ -66,7 +72,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
       </div>
       {selection && <>
         <div className="option-row contract-term-inputs">
-          <label>Annual salary (£) <input type="number" min={1000} max={1000000} step={1000} value={selection.terms.annualWage || ''}
+          <label>Annual salary ({prototypeUnits ? 'FU' : '£'}) <input type="number" min={1000} max={1000000} step={1000} value={selection.terms.annualWage || ''}
             onChange={(event) => patch({ annualWage: Number(event.target.value) })} /></label>
           <label>Contract length <select value={selection.terms.yearsRemaining}
             onChange={(event) => patch({ yearsRemaining: Number(event.target.value) as ContractTerms['yearsRemaining'] })}>
@@ -82,7 +88,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
           <p className="muted">Total: {exact(selection.terms.annualWage * selection.terms.yearsRemaining)} · Projected annual payroll: {exact(preview.offered.projectedWages)}
             {' '}of {exact(preview.offered.wageLimit)} · {preview.offered.reason}</p>
 
-        </> : <p className="warning">Use whole £1,000 increments and valid terms for an available player.</p>}
+        </> : <p className="warning">Use whole {exact(1000)} increments and valid terms for an available player.</p>}
       </>}
       <button className="option-button" type="button" disabled={!preview?.offered.approved} onClick={() => selection && onSubmit(selection.id, selection.terms)}>Send contract offer</button>
     </fieldset>

@@ -63,7 +63,7 @@ export function canSubmitFreeAgentOffer(player: Player, team: Team, offseason = 
   const wageBudget = getSuggestedWageBudget(team);
   const projectedWages = currentWages + contract.annualWage;
   const standardLimit = Math.floor(wageBudget * 1.08);
-  const wageLimit = Math.max(standardLimit, rules.replacementWageLimit ?? 0);
+  const wageLimit = getSigningWageLimit(team, rules.replacementWageLimit);
   const figures = { projectedWages, wageBudget, wageLimit };
 
   if (rules.negotiatedTerms && !validContractTerms(rules.negotiatedTerms)) {
@@ -84,7 +84,11 @@ export function canSubmitFreeAgentOffer(player: Player, team: Team, offseason = 
     return { approved: false, reason: 'Board blocks wages above the signing limit', ...figures };
   }
 
-  return { approved: true, reason: projectedWages > standardLimit ? 'Board approval: replaces existing wage spend' : 'Board approval granted', ...figures };
+  return { approved: true, reason: projectedWages > standardLimit ? 'Board approval: within the club’s signing allowance' : 'Board approval granted', ...figures };
+}
+
+export function getSigningWageLimit(team: Team, approvedLimit = 0) {
+  return Math.max(Math.floor(getSuggestedWageBudget(team) * 1.08), approvedLimit);
 }
 
 export function getSuggestedWageBudget(team: Team) {

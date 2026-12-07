@@ -1,3 +1,5 @@
+import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
+import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import type { BoardEmployment } from '../game/boardEmployment';
 import { ClubKits } from './ClubKits';
 import { clubThemeProperties } from '../game/clubTheme';
@@ -8,11 +10,10 @@ import { dutyLead } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
 import { TeamLogo } from './TeamLogo';
 
-const money = (amount: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(amount);
-
-export function ClubOfferScreen({ team, saving, accept, back, boardBrief }: {
+export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules = BSBL_RULES.id }: {
   team: Team;
   boardBrief?: BoardEmployment;
+  rules?: CompetitionRulesId;
   saving: boolean;
   accept: (routine: ManagerRoutine, name: string) => void;
   back: () => void;
@@ -22,6 +23,8 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief }: {
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
+  const money = (value: number) => budgetMoney(value, rules !== BSBL_RULES.id);
+  const budget = openingClubBudget(team, rules);
   const trainingLead = dutyLead(undefined, 'training').member;
   const lineupLead = dutyLead(undefined, 'lineup').member;
   const routine = startingManagement(preset, reviewer || null);
@@ -47,16 +50,19 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief }: {
           <h2>Board and budget</h2>
           {boardBrief
             ? <p><strong>Board brief:</strong> {boardBrief.targetWins} wins from {boardBrief.totalGames} regular-season games.
-              Player wage ceiling {money(boardBrief.wageBudget)}.{boardBrief.academyGoal && ' Promote one academy player.'}</p>
+              Separate board wage target {money(boardBrief.wageBudget)}.{boardBrief.academyGoal && ' Promote one academy player.'}</p>
             : <><p><strong>{offer.ownerObjective.title}</strong> · Target: top {offer.ownerObjective.targetRank} in the regular season.</p>
               <p className="muted">{offer.ownerObjective.summary}</p></>}
           <dl className="gm-job-list">
-            <div><dt>Player wages</dt><dd>{money(offer.playerWages)} / yr</dd></div>
+            <div><dt>Annual player budget</dt><dd>{money(budget.limit)}</dd></div>
+            <div><dt>Already committed</dt><dd>{money(budget.payroll)} / yr</dd></div>
+            <div><dt>Room for new wages</dt><dd>{money(budget.room)} / yr</dd></div>
+            {boardBrief && <div><dt>Room before the board’s wage target</dt><dd>{money(Math.max(0, Math.min(budget.limit, boardBrief.wageBudget) - budget.payroll))} / yr</dd></div>}
             <div><dt>Staff wages / allowance</dt><dd>{money(offer.staffWages)} / {money(offer.staffBudget.annualBudget)}</dd></div>
             <div><dt>Staff hiring budget left</dt><dd>{money(offer.staffHeadroom)}</dd></div>
             <div><dt>Open staff posts</dt><dd>{Math.max(0, offer.staffBudget.maxStaffSlots - offer.currentStaff.length)}</dd></div>
           </dl>
-          <p className="muted">The staff allowance is separate from player wages.</p>
+          <p className="muted">Wage room is not cash. Roster limits and player agreement still apply. Staff has a separate allowance.</p>
         </article>
         <article className="panel gm-job-card">
           <h2>Who you’re taking over</h2>

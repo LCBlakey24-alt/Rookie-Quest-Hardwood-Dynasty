@@ -68,7 +68,7 @@ function reviewWages(board: BoardEmployment, payroll: number, played: number, le
   return prior;
 }
 
-export function startBoardEmployment(team: Team, season: number, totalGames: number, previous?: BoardEmployment): BoardEmployment {
+export function startBoardEmployment(team: Team, season: number, totalGames: number, previous?: BoardEmployment, backedCeiling?: number): BoardEmployment {
   if (previous?.outOfWork || (previous?.clubId === team.id && previous.season === season)) return previous;
   const payroll = getTeamAnnualWages(team);
   const targetWins = Math.max(1, Math.round(totalGames * targetRate(team.reputation)));
@@ -76,7 +76,7 @@ export function startBoardEmployment(team: Team, season: number, totalGames: num
   // next year. Otherwise inherited payroll always starts below its own ceiling.
   const recoveryBrief = previous?.clubId === team.id && previous.season === season - 1
     && previous.played === previous.totalGames && previous.wins <= previous.targetWins - 2;
-  const ordinaryBudget = Math.round(payroll * (recoveryBrief ? .94 : 1.06));
+  const ordinaryBudget = recoveryBrief ? Math.round(payroll * .94) : backedCeiling ?? Math.round(payroll * 1.06);
   const carriedWageCeiling = previous?.clubId === team.id && previous.season === season - 1
     && previous.wageReview?.status === 'Deferred' && previous.payroll > previous.wageBudget
     ? previous.wageBudget : undefined;
@@ -192,10 +192,10 @@ export function applyBoardJob(board: BoardEmployment, clubs: readonly Team[], cl
   return {...board,applications:[...board.applications,{clubId,status,reason:vacancy.description}]};
 }
 
-export function acceptBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string, season: number, totalGames: number): BoardEmployment {
+export function acceptBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string, season: number, totalGames: number, backedCeiling?: number): BoardEmployment {
   const team = clubs.find((c) => c.id === clubId);
   if (!team || !board.outOfWork || season !== board.season + 1 || currentBoardApplication(board, clubId)?.status !== 'Offered') return board;
-  const brief = startBoardEmployment(team,season,totalGames);
+  const brief = startBoardEmployment(team,season,totalGames,undefined,backedCeiling);
   return {...brief,appointments:[...board.appointments,{clubId,season,formerClubId:board.clubId}],
     applications:[...board.applications.filter((row) => row.status === 'Accepted'),{clubId,status:'Accepted',reason:'Appointment confirmed.'}]};
 }
