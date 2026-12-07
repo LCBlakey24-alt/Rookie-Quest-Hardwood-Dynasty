@@ -3,7 +3,10 @@ import { getTeamAnnualWages } from './contracts';
 import type { SimulatedGameResult } from './simulateGame';
 
 const reviews = ['Settling in','Secure','Warning','Review','Praised','Dismissed'] as const;
-const kinds = ['Brief','Warning','Review','Praise','Dismissal'] as const;
+const kinds = ['Brief','Warning','Review','Praise','Dismissal','Wage warning','Wage review','Wage praise'] as const;
+const wageStates = ['Open','Missed','Cleared'] as const;
+export const wageRecoveryGames = 3;
+export type BoardWageReview = { openedAt: number; deadline: number; status: typeof wageStates[number] };
 const decisions = ['Offered','Declined','Accepted'] as const;
 export type BoardReview = typeof reviews[number];
 export type BoardLedgerEntry = { game: number; kind: typeof kinds[number]; message: string };
@@ -13,19 +16,57 @@ export type BoardVacancy = { clubId: string; teamName: string; description: stri
 export type BoardEmployment = {
   clubId: string; season: number; totalGames: number; targetWins: number; wageBudget: number; academyGoal: boolean;
   confidence: number; review: BoardReview; played: number; wins: number; payroll: number; academyPromoted: boolean;
-  ledger: BoardLedgerEntry[]; protectedFirstSeason?: true; outOfWork?: true; applications: BoardApplication[]; appointments: BoardAppointment[];
+  ledger: BoardLedgerEntry[]; wageReview?: BoardWageReview; protectedFirstSeason?: true; outOfWork?: true; applications: BoardApplication[]; appointments: BoardAppointment[];
 };
 const bounded = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const targetRate = (rep: number) => rep >= 82 ? .68 : rep >= 74 ? .55 : .40;
+const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+export const materialWageOverage = (ceiling: number) => Math.max(10_000, Math.ceil(ceiling * .05));
+const severeWageOverage = (ceiling: number) => Math.max(20_000, Math.ceil(ceiling * .10));
+
+function reviewWages(board: BoardEmployment, payroll: number, played: number, ledger: BoardLedgerEntry[]) {
+  const prior = board.wageReview;
+  const over = payroll - board.wageBudget;
+  if (!prior) {
+    if (over < materialWageOverage(board.wageBudget) || played + wageRecoveryGames > board.totalGames) return undefined;
+    const deadline = played + wageRecoveryGames;
+    ledger.push({ game: played, kind: 'Wage warning', message:
+      `Player payroll is ${pounds.format(over)} above the board ceiling. Get it to ${pounds.format(board.wageBudget)} or below before the end of league game ${deadline}.` });
+    return { openedAt: played, deadline, status: 'Open' } satisfies BoardWageReview;
+  }
+  if (over <= 0 && prior.status !== 'Cleared') {
+    ledger.push({ game: played, kind: 'Wage praise', message: prior.status === 'Missed'
+      ? 'Player payroll is back within the board ceiling. The earlier missed deadline remains on record.'
+      : 'You brought the player payroll back inside the board ceiling by the deadline.' });
+    return { ...prior, status: 'Cleared' } satisfies BoardWageReview;
+  }
+  // Returning to surplus does not restart the clock on the same warning.
+  if (prior.status === 'Cleared' && over >= materialWageOverage(board.wageBudget)) {
+    const status = played >= prior.deadline ? 'Missed' : 'Open';
+    if (!ledger.some(row => row.kind === 'Wage review')) ledger.push({ game: played, kind: 'Wage review', message:
+      `Player payroll is back above the ceiling. The original game ${prior.deadline} deadline still applies.` });
+    return { ...prior, status } satisfies BoardWageReview;
+  }
+  if (prior.status === 'Open' && played >= prior.deadline) {
+    ledger.push({ game: played, kind: 'Wage review', message:
+      `The game ${prior.deadline} payroll deadline has passed. Player wages are still over the ceiling.` });
+    return { ...prior, status: 'Missed' } satisfies BoardWageReview;
+  }
+  return prior;
+}
 
 export function startBoardEmployment(team: Team, season: number, totalGames: number, previous?: BoardEmployment): BoardEmployment {
   if (previous?.outOfWork || (previous?.clubId === team.id && previous.season === season)) return previous;
   const payroll = getTeamAnnualWages(team);
   const targetWins = Math.max(1, Math.round(totalGames * targetRate(team.reputation)));
-  const wageBudget = Math.round(payroll * 1.06);
+  // A board can retain the manager after a missed brief but require savings
+  // next year. Otherwise inherited payroll always starts below its own ceiling.
+  const recoveryBrief = previous?.clubId === team.id && previous.season === season - 1
+    && previous.played === previous.totalGames && previous.wins <= previous.targetWins - 2;
+  const wageBudget = Math.round(payroll * (recoveryBrief ? .94 : 1.06));
   const academyGoal = team.reputation < 74;
   return { clubId: team.id, season, totalGames, targetWins, wageBudget, academyGoal, confidence: 70, review: 'Settling in', played: 0, wins: 0,
-    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${targetWins} wins from ${totalGames} games; annual player wage ceiling £${wageBudget.toLocaleString('en-GB')}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
+    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${recoveryBrief ? 'The board kept you on after last season’s shortfall but reduced the wage ceiling. ' : ''}${targetWins} wins from ${totalGames} games; annual player wage ceiling ${pounds.format(wageBudget)}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
     applications: previous?.applications.filter((row) => row.status === 'Accepted') ?? [],
     appointments: previous?.appointments ?? [{clubId:team.id,season}] };
 }
@@ -70,19 +111,33 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   if (academyPromoted && board.academyGoal && !board.academyPromoted) {
     ledger.push({game:games.length,kind:'Praise',message:'The board welcomes the promotion of an academy player to the senior squad.'});
   }
+  const wageReview = reviewWages(board, payroll, games.length, ledger);
+  if (wageReview?.status === 'Open') {
+    confidence = Math.max(20, confidence - 5);
+    if (review !== 'Review') review = 'Warning';
+  } else if (wageReview?.status === 'Missed') {
+    confidence = Math.max(20, confidence - 12);
+    review = 'Review';
+  }
   const finished = seasonEnded && games.length === board.totalGames;
-  if (finished && !board.protectedFirstSeason && warning !== undefined && warning <= board.totalGames - 3 && wins / board.totalGames <= .36
-    && board.targetWins - wins >= Math.max(4, Math.ceil(board.totalGames * .20))) {
+  const financialDismissal = wageReview?.status === 'Missed' && payroll - board.wageBudget >= severeWageOverage(board.wageBudget);
+  const resultsDismissal = warning !== undefined && warning <= board.totalGames - 3 && wins / board.totalGames <= .36
+    && board.targetWins - wins >= Math.max(4, Math.ceil(board.totalGames * .20));
+  if (finished && !board.protectedFirstSeason && (resultsDismissal || financialDismissal)) {
     review = 'Dismissed';
     confidence = Math.min(confidence, 28);
-    ledger.push({game:games.length,kind:'Dismissal',message:`Contract ended: ${wins} wins from ${board.totalGames}, against a ${board.targetWins}-win brief and a prior formal warning.`});
+    ledger.push({game:games.length,kind:'Dismissal',message: financialDismissal ? `Contract ended: player wages remained ${pounds.format(payroll - board.wageBudget)} over the ceiling after the game ${wageReview.deadline} deadline.`
+      : `Contract ended: ${wins} wins from ${board.totalGames}, against a ${board.targetWins}-win brief and a prior formal warning.`});
   } else if (finished) {
-    if (wins >= board.targetWins) review = 'Praised';
+    if (wins >= board.targetWins && wageReview?.status !== 'Missed') review = 'Praised';
     const metWages = payroll <= board.wageBudget;
     const summary = `Season review: ${wins} of ${board.targetWins} target wins; ${metWages ? 'player wages stayed within the current ceiling at the review' : 'player wages are over the ceiling'}.`;
-    if (!ledger.some(row => row.message === summary)) ledger.push({game:games.length,kind:wins >= board.targetWins ? 'Praise' : 'Review',message:summary});
+    if (!ledger.some(row => row.message === summary)) ledger.push({game:games.length,kind:wins >= board.targetWins && wageReview?.status !== 'Missed' ? 'Praise' : 'Review',message:summary});
   }
-  return { ...board, confidence, review, wins, played:games.length, payroll, academyPromoted, ledger,
+  // Avoid storing duplicate transitions if the GM repeatedly goes back over the line.
+  const unique = ledger.filter((row, i) => ledger.findIndex(other => other.kind === row.kind
+    && (row.kind.startsWith('Wage ') || other.game === row.game && other.message === row.message)) === i);
+  return { ...board, confidence, review, wins, played:games.length, payroll, academyPromoted, ledger: unique, ...(wageReview ? { wageReview } : {}),
     ...(review === 'Dismissed' ? {outOfWork:true as const} : {}) };
 }
 
@@ -135,6 +190,9 @@ export function normaliseBoardEmployment(raw: unknown): BoardEmployment | undefi
       || typeof b.academyPromoted !== 'boolean' || typeof b.academyGoal !== 'boolean'
       || (b.protectedFirstSeason !== undefined && b.protectedFirstSeason !== true)
       || (b.outOfWork !== undefined && b.outOfWork !== true) || (b.outOfWork === true) !== (b.review === 'Dismissed')
+      || (b.wageReview !== undefined && (!b.wageReview || !wageStates.includes(b.wageReview.status)
+        || !n(b.wageReview.openedAt,0,b.played) || !n(b.wageReview.deadline,b.wageReview.openedAt + wageRecoveryGames,b.totalGames)
+        || b.wageReview.deadline !== b.wageReview.openedAt + wageRecoveryGames))
       || !Array.isArray(b.ledger) || !b.ledger.length || b.ledger.length > 12 || !b.ledger.every((row) => row && kinds.includes(row.kind) && n(row.game,0,b.played) && s(row.message))
       || !Array.isArray(b.applications) || !b.applications.every((row) => row && s(row.clubId) && decisions.includes(row.status) && s(row.reason))
       || !Array.isArray(b.appointments) || !b.appointments.length || !b.appointments.every((row) => row && s(row.clubId) && n(row.season,1,b.season) && (row.formerClubId === undefined || s(row.formerClubId)))) return undefined;

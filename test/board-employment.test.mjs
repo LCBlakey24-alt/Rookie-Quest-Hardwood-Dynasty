@@ -155,3 +155,68 @@ if(process.env.HARDWOOD_REHIRE_FIXTURE){
   {currentSeason:4,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
  writeFileSync(process.env.HARDWOOD_REHIRE_FIXTURE,JSON.stringify(save));
 }
+
+function budgetFixture() {
+ const brief=startBoardEmployment(team,1,22);
+ const candidate=team.roster.find(player=>player.role==='Depth' || player.role==='Rotation');
+ assert.ok(candidate && team.roster.length>8);
+ const overTeam={...team, roster:team.roster.map(p=>p.id===candidate.id?{...p,name:'Wage Test Reserve',
+  contract:{annualWage:590_000,yearsRemaining:2,status:'Secure'}}:p)};
+ const trimmed={...overTeam,roster:overTeam.roster.filter(p=>p.id!==candidate.id)};
+ return {brief,overTeam,trimmed};
+}
+
+test('payroll warning has a fixed game deadline, and actual recovery earns praise',()=>{
+ const {brief,overTeam,trimmed}=budgetFixture();
+ const opened=reviewBoardEmployment(brief,overTeam,games(8,8));
+ assert.deepEqual(opened.wageReview,{openedAt:8,deadline:11,status:'Open'});
+ const loaded=normaliseBoardEmployment(JSON.parse(JSON.stringify(opened)));
+ const stillOpen=reviewBoardEmployment(loaded,overTeam,games(10,10));
+ assert.equal(stillOpen.wageReview.deadline,11);
+ assert.equal(stillOpen.ledger.filter(e=>e.kind==='Wage warning').length,1);
+ const recovered=reviewBoardEmployment(stillOpen,trimmed,games(10,10));
+ assert.equal(recovered.wageReview.status,'Cleared');
+ assert.equal(recovered.ledger.filter(e=>e.kind==='Wage praise').length,1);
+ assert.ok(recovered.confidence>stillOpen.confidence);
+ assert.equal(reviewBoardEmployment(recovered,overTeam,games(12,12)).wageReview.deadline,11);
+});
+
+test('serious, uncorrected wage breach can cost a successful GM the job, but later recovery prevents financial dismissal',()=>{
+ const {brief,overTeam,trimmed}=budgetFixture();
+ const warned=reviewBoardEmployment(brief,overTeam,games(6,6));
+ const missed=reviewBoardEmployment(warned,overTeam,games(10,10));
+ assert.equal(missed.wageReview.status,'Missed');
+ assert.equal(missed.outOfWork,undefined);
+ assert.equal(missed.review,'Review');
+ assert.match(reviewBoardEmployment(missed,overTeam,games(22,22),true).ledger.at(-1).message,/player wages remained/);
+ assert.equal(reviewBoardEmployment(missed,overTeam,games(22,22),true).outOfWork,true);
+ const lateRecovery=reviewBoardEmployment(missed,trimmed,games(22,22),true);
+ assert.equal(lateRecovery.outOfWork,undefined);
+ assert.equal(lateRecovery.wageReview.status,'Cleared');
+ assert.ok(lateRecovery.ledger.some(e=>e.kind==='Wage praise' && /earlier missed/.test(e.message)));
+ assert.equal(reviewBoardEmployment(brief,overTeam,games(20,20)).wageReview,undefined);
+ assert.equal(reviewBoardEmployment({...missed,protectedFirstSeason:true},overTeam,games(22,22),true).outOfWork,undefined);
+});
+
+test('a retained GM who missed the wins brief can enter the next season on a lower wage ceiling',()=>{
+ const {brief,trimmed}=budgetFixture();
+ const settled=reviewBoardEmployment(brief,team,games(22,10),true);
+ assert.equal(settled.outOfWork,undefined);
+ const newTerm=startBoardEmployment(trimmed,2,22,settled);
+ assert.ok(newTerm.wageBudget < newTerm.payroll);
+ assert.match(newTerm.ledger[0].message,/kept you on/);
+ const warned=reviewBoardEmployment(newTerm,trimmed,[]);
+ assert.deepEqual(warned.wageReview,{openedAt:0,deadline:3,status:'Open'});
+});
+
+if(process.env.HARDWOOD_WAGE_FIXTURE){
+ const {writeFileSync}=await import('node:fs');
+ const namedId=team.roster.find(p=>p.role==='Rotation').id;
+ const current={...team,roster:team.roster.map(p=>p.id===namedId?{...p,name:'Wage Test Reserve'}:p)};
+ const previous=reviewBoardEmployment(startBoardEmployment(current,1,22),current,games(22,10),true);
+ const brief=startBoardEmployment(current,2,22,previous);
+ const history={...createEmptyCareerHistory(),competitionRulesId:competitions.BSBL.id,boardEmployment:brief};
+ const save=makeLocalSeasonSave([],defaultTactics,[],current.id,'Balanced',null,current,[],[],813,0,
+  {currentSeason:2,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
+ writeFileSync(process.env.HARDWOOD_WAGE_FIXTURE,JSON.stringify(save));
+}

@@ -20,7 +20,7 @@ export function BoardEmploymentPanel({ clubName, board }: { clubName: string; bo
     <ol className="assistant-notes" aria-label="Board correspondence" style={{ listStyle: 'none', padding: 0 }}>
       {board.ledger.slice(-8).reverse().map(({ game, kind, message }, index) => (
         <li key={`${game}-${kind}-${index}`} className="assistant-note">
-          <strong>{kind} · {game === 0 ? 'Opening brief' : `After game ${game}`}</strong>
+          <strong>{kind} · {game === 0 ? 'Before league game 1' : `After league game ${game}`}</strong>
           <span>{message}</span>
         </li>
       ))}

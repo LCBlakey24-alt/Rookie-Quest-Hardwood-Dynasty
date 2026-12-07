@@ -1,4 +1,4 @@
-import { formatMoney, getTeamAnnualWages } from '../game/contracts';
+import { canReleasePlayer, formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
 import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
 import type { BoardEmployment } from '../game/boardEmployment';
@@ -8,6 +8,7 @@ import { CareerStatusPanel } from './CareerStatusPanel';
 type BoardFinanceScreenProps = {
   boardConfidence: number;
   employment?: BoardEmployment;
+  onReviewContracts?: () => void;
   careerState?: CareerState;
   selectedTeam: Team;
   standings: Standing[];
@@ -24,7 +25,7 @@ type FinanceSnapshot = {
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, employment, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, careerState, selectedTeam, standings, userStanding, prototypeUnits = false }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
   const finance = employment ? { ...model, wageBudget: employment.wageBudget } : model;
@@ -35,6 +36,11 @@ export function BoardFinanceScreen({ boardConfidence, employment, careerState, s
   const displayMoney = prototypeUnits ? formatFinanceUnits : formatMoney;
   const projectedProfit = finance.projectedRevenue - finance.projectedCosts;
   const spendingRoom = Math.max(0, finance.wageBudget - finance.currentWages);
+  const releasable = employment && employment.payroll > employment.wageBudget
+    ? selectedTeam.roster.filter(player => canReleasePlayer(selectedTeam, player.id).approved)
+      .map(player => ({ id: player.id, name: player.name, saving: getPlayerContract(player, selectedTeam).annualWage }))
+      .filter(player => player.saving > 0).sort((a, b) => b.saving - a.saving).slice(0, 3) : [];
+  const amounts = new Intl.NumberFormat('en-GB', { style:'currency', currency:'GBP', maximumFractionDigits:0 });
 
   return (
     <section className="roster-screen">
@@ -52,6 +58,19 @@ export function BoardFinanceScreen({ boardConfidence, employment, careerState, s
 
       <CareerStatusPanel careerState={careerState} />
       {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
+      {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
+        <h3>Board wage action</h3>
+        <p>{employment.wageReview.status === 'Cleared' ? 'Payroll recovery cleared.'
+          : employment.wageReview.status === 'Missed' ? `Deadline missed · league game ${employment.wageReview.deadline}.`
+          : `Deadline: end of league game ${employment.wageReview.deadline} · ${employment.wageReview.deadline - employment.played} league games left.`}</p>
+        {employment.payroll > employment.wageBudget && <><p>Free up <strong>{amounts.format(employment.payroll - employment.wageBudget)}</strong> a year in current player wages to get within the board ceiling.</p>
+          {releasable.length > 0 ? <ul>{releasable.map(player => <li key={player.id}>{player.name} · release saves {amounts.format(player.saving)} a year</li>)}</ul>
+            : <p>No player can be released under the current roster and contract rules.</p>}
+          <p className="muted">Missing the deadline lowers confidence. A serious unresolved overage can cost you the job at season close.</p>
+          {onReviewContracts && <button className="secondary-action" onClick={onReviewContracts}>Review contracts</button>}
+        </>}
+      </article>}
+
       {Boolean(careerState?.careerHistory.boardReviews?.length) && <details className="panel">
         <summary>Past board reviews</summary>
         <ul>{careerState?.careerHistory.boardReviews?.slice(-6).reverse().map(record => (

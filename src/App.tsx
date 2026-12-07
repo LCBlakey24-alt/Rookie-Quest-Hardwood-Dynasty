@@ -273,7 +273,9 @@ export function App({ initialNamed, storageNotice }: {
   const fixtureDays = useMemo(() => new Map(seasonFixtures.map(({ id, round }) =>
     [id, scheduledRoundDay(leagueName, currentSeason, round)])), [seasonFixtures, leagueName, currentSeason]);
   const totalRounds = seasonFixtures.at(-1)!.round;
-  const rotation = normaliseRotation(selectedTeam, rotationPlan);
+  // A roster release can invalidate the old stored plan. Keep its normalized
+  // replacement stable so the checkpoint effect settles after that release.
+  const rotation = useMemo(() => normaliseRotation(selectedTeam, rotationPlan), [selectedTeam, rotationPlan]);
   const collegeSeed = rngSeed;
   const collegeDepartures = useMemo(() => careerHistory.nablDraftArchive?.flatMap(draft => [...new Set([
     ...draft.selections.map(({playerId})=>playerId), ...(draft.entryDepartures ?? []),
@@ -354,6 +356,18 @@ export function App({ initialNamed, storageNotice }: {
   }, [leagueName, boardStored, selectedTeam, currentSeason, clubGameCount, results, academyPromoted]);
   const boardFinal = employment && champion && !employment.outOfWork
     ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted }) : undefined;
+  // Keep the first wage deadline even if the player never reloads or visits Board & Finance.
+  useEffect(() => {
+    if (!employment?.wageReview || employment.outOfWork || !hasCareer) return;
+    const notice = employment.wageReview;
+    setCareerHistory(history => {
+      const prior = history.boardEmployment;
+      if (prior?.clubId !== employment.clubId || prior.season !== employment.season) return history;
+      const old = prior.wageReview;
+      if (old?.status === notice.status && old.deadline === notice.deadline && old.openedAt === notice.openedAt) return history;
+      return { ...history, boardEmployment: employment };
+    });
+  }, [employment, hasCareer]);
   const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select';
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   useEffect(() => {
@@ -518,7 +532,9 @@ export function App({ initialNamed, storageNotice }: {
     tiredCount > 0 ? `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` : null,
     injuredCount > 0 ? `${injuredCount} injury case${injuredCount === 1 ? '' : 's'} need minute protection` : null,
     developmentReady > 0 ? `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` : null,
-    employment?.review === 'Warning' || employment?.review === 'Review' ? 'The board has formally raised concerns. Read its review in Board & Finance.'
+    employment?.wageReview?.status === 'Open' ? `Board payroll deadline: end of league game ${employment.wageReview.deadline}.`
+      : employment?.wageReview?.status === 'Missed' ? 'Board payroll deadline missed. Review contracts and bring wages back under the ceiling.'
+      : employment?.review === 'Warning' || employment?.review === 'Review' ? 'The board has formally raised concerns. Read its review in Board & Finance.'
       : !employment && boardConfidence < 55 ? 'Board confidence is below 55%' : null,
   ].filter(Boolean) as string[];
   const seasonObjective = employment ? { title: 'Board win target', targetRank: 0,
@@ -1771,7 +1787,7 @@ export function App({ initialNamed, storageNotice }: {
           }} />}
         {activeView === 'Board & Finance' && <>
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
-            careerState={{ currentSeason, careerPhase, careerHistory }} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
+            careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding} />
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
