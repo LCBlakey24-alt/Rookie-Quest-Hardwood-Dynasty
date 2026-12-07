@@ -55,6 +55,7 @@ import { ClubOfferScreen } from './components/ClubOfferScreen';
 import { coachPlayProfile } from './game/playbook';
 import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
+import { MatchScoreboard } from './components/MatchScoreboard';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
@@ -1526,18 +1527,11 @@ export function App({ initialNamed, storageNotice }: {
         <article className="panel" aria-labelledby="half-time-heading">
           <p className="eyebrow">{pendingMatch.playoff ? isPlayInGame(pendingMatch) ? 'Play-In' : 'Playoffs' : 'Regular season'}{pendingMatch.match.neutralVenue && ' · Neutral court'}</p>
           <h1 id="half-time-heading">Half-time</h1>
-          <div className="halftime-scoreboard" aria-label="Half-time score">
-            {([[home.team, firstHalf.homeScore, homeLeader], [away.team, firstHalf.awayScore, awayLeader]] as const).map(([club, score, leader]) => (
-              <div className="halftime-score" key={club.id}>
-                <div className="match-day-club">
-                  <TeamLogo teamId={club.id} teamName={club.name} logoSrc={club.logoUrl ?? club.miniLogoUrl} size={44} decorative />
-                  <span>{club.name}</span>
-                </div>
-                <strong>{score}</strong>
-                {leader && <small>{leader.playerName} leads · {leader.points} pts</small>}
-              </div>
-            ))}
-          </div>
+          <MatchScoreboard label="Half-time score"
+            home={{ team: home.team, score: firstHalf.homeScore, detail: homeLeader && `${homeLeader.playerName} leads · ${homeLeader.points} pts` }}
+            away={{ team: away.team, score: firstHalf.awayScore, detail: awayLeader && `${awayLeader.playerName} leads · ${awayLeader.points} pts` }}>
+            <span>Interval</span><strong>HT</strong>
+          </MatchScoreboard>
           <p><strong>Current pace:</strong> {mySide.tactics.pace}. A change applies to the rest of this game only.</p>
           <p className="muted">Faster pace tends to raise scoring for both teams. Slower pace reduces it. Your first-half stats and regular tactics won’t change.</p>
           <div className="option-row">

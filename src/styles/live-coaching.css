@@ -44,3 +44,98 @@
   gap: .4rem 1rem;
   font-variant-numeric: tabular-nums;
 }
+
+.broadcast-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.6rem, auto) minmax(0, 1fr);
+  color: #eff4fa;
+  background: #142030;
+  border: 1px solid #45546a;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.broadcast-team, .broadcast-clock {
+  display: grid;
+  align-content: center;
+  gap: .25rem;
+  min-width: 0;
+  padding: .65rem clamp(.45rem, 1.9vw, 1.3rem);
+}
+.broadcast-team {
+  border-block-start: .23rem solid var(--club-accent);
+  background: linear-gradient(110deg, var(--club-hero-primary), var(--club-ink));
+}
+.broadcast-team[data-side="away"] { text-align: end; }
+.broadcast-team[data-side="away"] .broadcast-club { flex-direction: row-reverse; }
+.broadcast-club { display: flex; align-items: center; gap: .5rem; }
+.broadcast-club > div { min-width: 0; }
+.broadcast-club small, .broadcast-clock span {
+  display: block;
+  color: #c3cedc;
+  font-size: .72rem;
+  line-height: 1.3;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.broadcast-name {
+  display: block;
+  font: var(--club-heading-weight) clamp(.98rem, 2.1vw, 1.65rem)/1.08 var(--club-heading-font);
+  letter-spacing: var(--club-heading-tracking);
+  text-transform: var(--club-heading-case);
+  overflow-wrap: anywhere;
+}
+.broadcast-team > strong { font-size: clamp(2.3rem, 5.5vw, 4rem); line-height: 1; }
+.broadcast-clock { text-align: center; background: #0b1118; }
+.broadcast-clock h1 { margin: 0; font-size: 1rem; line-height: 1.15; }
+.broadcast-clock strong { font-size: clamp(1.35rem, 3vw, 2.4rem); line-height: 1; }
+.live-coaching-page .live-coaching { display: grid; overflow: visible; }
+.live-coaching-page .broadcast-desk { background: #0b1118; }
+.live-clock-controls { padding: .45rem .6rem; border: 1px solid #3b4a5f; border-top: 0; }
+.live-clock-controls .option-row { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; }
+.live-clock-controls .option-row button { width: auto; margin: 0; padding-inline: .85rem; }
+.live-coaching fieldset { grid-template-columns: minmax(0, 1fr); }
+.live-coaching-page :is(select, input[type="number"]) {
+  color-scheme: dark;
+  color: #eff4fa;
+  background: #202e40;
+  border: 1px solid #516279;
+}
+.live-coaching-page .result-grid > fieldset { align-content: start; }
+.live-coaching-page .broadcast-desk .secondary-action { border: 1px solid #516279 !important; }
+.live-clock-controls :is(button, select) { min-height: 2.75rem; }
+.live-coaching .broadcast-feed { background: #111b28; border: 1px solid #334255; padding: .65rem .8rem; min-width: 0; }
+.broadcast-feed-header { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1rem; }
+.broadcast-feed-header h2 { margin-inline-end: auto; font-size: 1.1rem; }
+.broadcast-feed .live-feed { overflow-anchor: none; max-height: 6.5rem; padding: .15rem 0; list-style: none; }
+.broadcast-feed .live-feed li { margin: 0; border-block-start: 1px solid #334255; padding: .32rem .2rem; color: #bdc9d9; }
+.broadcast-feed .live-feed li:first-child { color: #f3f6fa; font-weight: 700; }
+.live-coaching .broadcast-break { padding: .5rem .75rem; border-inline-start: .2rem solid var(--club-accent); background: #233146; }
+.coaching-hint a { color: var(--club-accent); text-underline-offset: .16em; }
+.broadcast-stats > summary { cursor: pointer; font-weight: 700; }
+.broadcast-stats .tactics-summary-row { margin: .5rem 0; }
+@media (min-height: 650px) and (min-width: 701px) {
+  .live-coaching-page > .gm-calendar { position: relative; }
+  .live-coaching-page .broadcast-desk { position: sticky; top: 0; z-index: 10; }
+  .live-coaching-page :is(fieldset, input, select, button, summary) { scroll-margin-top: 14rem; }
+}
+@media (max-width: 540px) {
+  .broadcast-board { grid-template-columns: minmax(0, 1fr) minmax(4.15rem, auto) minmax(0, 1fr); }
+  .broadcast-club { display: grid; justify-items: start; gap: .2rem; }
+  .broadcast-team[data-side="away"] .broadcast-club { justify-items: end; }
+  .broadcast-clock { padding-inline: .25rem; }
+  .broadcast-clock h1 { font-size: .87rem; }
+  .live-clock-controls .option-row { flex-wrap: wrap; }
+  .live-clock-controls :is(button, select) { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-coaching[data-reduced-motion="false"] .score-change { animation: broadcast-score 330ms ease-out; }
+  .live-coaching[data-reduced-motion="false"] .broadcast-break { animation: broadcast-break 800ms ease-out; }
+}
+@keyframes broadcast-score { from { color: #ffdc92; text-shadow: 0 0 .25em #ffe5a6; } }
+@keyframes broadcast-break { from { background-color: #41546a; } }
+
+@media (min-height: 580px) and (max-width: 700px) {
+  .live-coaching .broadcast-desk { display: contents; }
+  .broadcast-desk .broadcast-board { position: sticky; top: 0; z-index: 10; }
+  .live-coaching-page :is(fieldset, input, select, button, summary) { scroll-margin-top: 11rem; }
+}
