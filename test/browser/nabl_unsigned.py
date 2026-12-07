@@ -31,6 +31,6 @@ with sync_playwright() as pw:
     button('Draft Room').click()
     expect(button('Sign ' + player['name'])).to_have_count(0)
     button('Roster').click()
-    expect(page.get_by_text(player['name'], exact=True)).to_be_visible()
+    expect(button(player['name'])).to_be_visible()
     assert not errors, errors
     print('Draft Room shows the aged player; signing survives reload in Roster.')
