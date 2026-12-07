@@ -62,7 +62,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
-import { departmentMembers, dutyLead } from './game/staffDepartment';
+import { departmentMembers, dutyLead, staffDealsEnding } from './game/staffDepartment';
 import { StaffScreen } from './components/StaffScreen';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { BoardDirectorsPanel } from './components/BoardDirectorsPanel';
@@ -445,7 +445,9 @@ export function App({ initialNamed, storageNotice }: {
       return isKnown ? rivalInjuryForStaff(ledger, currentSeason, clubId, playerId, day) : undefined;
     },
   };
-  const messages = gmMessages(careerHistory, selectedTeam, phoneClock);
+  const staffReviewDue = !employment?.outOfWork && (careerPhase !== 'Regular Season' || clubGameCount-phoneClock.clubGamesPlayed<=3);
+  const staffDeadlineCount = staffReviewDue ? staffDealsEnding(routine.department,currentSeason).length : 0;
+  const messages = gmMessages(careerHistory, selectedTeam, phoneClock,{department:routine.department,due:staffReviewDue});
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? pendingPlayoffs.find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
@@ -555,7 +557,7 @@ export function App({ initialNamed, storageNotice }: {
     detailed: detailedThisFixture,
     meeting: nextBoardMeeting ? { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name }
       : upcomingBriefing && { ...upcomingBriefing, name:governorFor(selectedTeam.id).name, title:'Governor' },
-    inProgress: Boolean(pendingMatch),
+    inProgress: Boolean(pendingMatch), staffDeadlineCount,
   });
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
@@ -1634,6 +1636,7 @@ export function App({ initialNamed, storageNotice }: {
             onOpenCollege={isNabl ? () => setActiveView('College Basketball') : undefined}
             onOpenTrade={() => setActiveView('Trade Centre')}
             onOpenContract={() => setActiveView('Contract Offers')}
+            onOpenStaff={() => setActiveView('Staff')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
             onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
@@ -1963,7 +1966,7 @@ export function App({ initialNamed, storageNotice }: {
               focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
             recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
             onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
-          <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} season={currentSeason+Number(Boolean(champion))}
+          <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}

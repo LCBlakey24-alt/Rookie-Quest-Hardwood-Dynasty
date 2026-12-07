@@ -100,3 +100,46 @@ test('season rollover removes expired contracts and frees posts, without expirin
   assert.equal(formerClubDepartment(archive,team.id,2).contracts[id].role,scout.role);
   assert.equal(formerClubDepartment(archive,team.id,3),undefined);
 });
+
+test('quick hires get a dated term; a full Bristol department can renew an incumbent without counting a second post',()=>{
+  const dated=hireStaff(team,undefined,id,undefined,1);
+  assert.equal(dated.contracts[id].endsAfter,1);
+  assert.deepEqual(advanceStaffPipeline(dated,[],2,17).expiredStaff,['Elin Morgan']);
+  const renewalCtx={team,season:2,renewal:true};
+  const offered=submitStaffOffer({...renewalCtx,department:dated},id,scout);
+  assert.equal(offered.offer.reply,'Counter');
+  assert.equal(offered.offer.counter.years,2);
+  const restored=reload(offered);
+  const signed=confirmStaffOffer({...renewalCtx,department:restored},restored.offer);
+  const saved=reload(signed);
+  assert.equal(saved.hires.length,1);
+  assert.equal(saved.contracts[id].role,'Physio');
+  assert.equal(saved.renewals[id].role,'Recruitment Scout');
+  assert.ok(medicalProviders(saved).some(row=>row.id===id));
+  assert.ok(recruitmentScouts(saved).every(row=>row.id!==id));
+  assert.equal(submitStaffOffer({...renewalCtx,department:saved},id,scout),undefined);
+  assert.equal(advanceStaffPipeline(offered,[],2,17).department.offer,undefined);
+  const rolled=advanceStaffPipeline(saved,[],2,17);
+  assert.deepEqual(rolled.expiredStaff,[]);
+  assert.equal(rolled.department.contracts[id].endsAfter,3);
+  assert.equal(rolled.department.renewals,undefined);
+  assert.ok(recruitmentScouts(rolled.department).some(row=>row.id===id));
+  assert.ok(medicalProviders(rolled.department).every(row=>row.id!==id));
+  const archive={...createEmptyCareerHistory(),formerClubStaff:{[team.id]:saved}};
+  assert.equal(formerClubDepartment(archive,team.id,2).contracts[id].role,scout.role);
+  assert.ok(formerClubHireIds(archive,'other',3).has(id));
+  assert.ok(!formerClubHireIds(archive,'other',4).has(id));
+});
+
+test('renewal warnings have stable inbox identities, and stop once a renewal is signed',async()=>{
+  const {gmMessages}=await load('game/gmCommunications');
+  const dated=hireStaff(team,undefined,id,undefined,1);
+  const clock={season:1,day:0,clubGamesPlayed:20};
+  const view=(department,due)=>gmMessages(createEmptyCareerHistory(),team,clock,{department,due});
+  assert.deepEqual(view(dated,false),[]);
+  assert.ok(view(dated,true)[0].staffLink);
+  assert.equal(view(dated,true)[0].id,view(reload(dated),true)[0].id);
+  const ctx={team,season:2,renewal:true,department:dated};
+  const offered=submitStaffOffer(ctx,id,scout);
+  assert.deepEqual(view(confirmStaffOffer({...ctx,department:offered},offered.offer),true),[]);
+});

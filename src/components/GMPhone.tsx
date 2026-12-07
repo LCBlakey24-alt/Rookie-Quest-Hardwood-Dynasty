@@ -17,9 +17,9 @@ type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 
-export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege }: {
+export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege }: {
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: Person[]; clock: GMClock; dayLabel: string;
-  onOpenTrade: () => void; onOpenContract: () => void;
+  onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
   onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
@@ -151,6 +151,8 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             <h3 ref={heading} tabIndex={-1}>{currentEmail.subject}</h3>
             <p className="gm-phone-muted">{currentEmail.sender}<br />{currentEmail.date}</p>
             <p>{currentEmail.body}</p>
+            {currentEmail.staffLink && <button type="button" className="gm-media-verify"
+              onClick={() => { dialog.current?.close(); onOpenStaff(); }}>Open Club Staff</button>}
             {currentEmail.contractLink && <button type="button" className="gm-media-verify"
               onClick={() => { dialog.current?.close(); onOpenContract(); }}>Open Contract Offers</button>}
             {currentEmail.tradeLink && <button type="button" className="gm-media-verify"

@@ -1,4 +1,4 @@
-import { candidatesForDepartment, departmentMembers, type StaffCandidate, type StaffDepartment } from './staffDepartment';
+import { candidatesForDepartment, departmentMembers, expireStaffContracts, type StaffCandidate, type StaffDepartment } from './staffDepartment';
 import { calculateStaffBudget, canHireStaffMember, type StaffRole } from './staffManagement';
 import { roleFit, staffRatings, type StaffSkill } from './staffRatings';
 import type { Team } from '../types/basketball';
@@ -13,10 +13,12 @@ export type StaffMarketFilters = {
   hireableOnly?: boolean;
   employedElsewhere?: ReadonlySet<string>;
   sort?: StaffMarketSort;
+  season?:number;
 };
 
 export function staffMarketRows(team: Team, department?: StaffDepartment, filters: StaffMarketFilters = {}) {
   const staff = departmentMembers(department);
+  const projected=filters.season===undefined?staff:departmentMembers(expireStaffContracts(department,filters.season).department);
   const hired = new Set(staff.map(({ id }) => id));
   const budget = calculateStaffBudget(team);
   const term = filters.query?.trim().toLocaleLowerCase('en-GB');
@@ -26,7 +28,9 @@ export function staffMarketRows(team: Team, department?: StaffDepartment, filter
       || (term && ![candidate.name, candidate.role, candidate.department].join(' ').toLocaleLowerCase('en-GB').includes(term))) return [];
     const ratings = staffRatings(candidate);
     if (filters.skill && typeof filters.minimum === 'number' && ratings[filters.skill] < filters.minimum) return [];
-    const approval = canHireStaffMember(staff, candidate, budget);
+    const today=canHireStaffMember(staff,candidate,budget);
+    const next=canHireStaffMember(projected,candidate,budget);
+    const approval=today.canHire?next:today;
     if (filters.hireableOnly && !approval.canHire) return [];
     return [{ candidate, ratings, approval, primaryFit: roleFit(candidate, candidate.role).score,
       scoutFit: roleFit(candidate, 'Recruitment Scout').score }];

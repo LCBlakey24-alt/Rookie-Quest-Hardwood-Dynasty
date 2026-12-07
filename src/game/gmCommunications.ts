@@ -4,6 +4,7 @@ import type { Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { campPersonality, type CampResult } from './developmentCamps';
 import { mediaTip, visibleMediaCase } from './gmMedia';
+import { staffDealsEnding, type StaffDepartment } from './staffDepartment';
 import { formatMoney } from './contracts';
 
 export type Channel = 'Email' | 'Texts';
@@ -27,7 +28,7 @@ export type GMCommunications = {
 };
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
-  mediaLink?: true; tradeLink?: true; contractLink?: true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
+  mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
 function campEmail(report: CampResult): GMMessage {
@@ -55,13 +56,19 @@ function campText(report: CampResult, team: Team): GMMessage {
     } };
 }
 
-export function gmMessages(history: CareerHistory, team: Team, clock: GMClock) {
+export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}) {
   const item = visibleMediaCase(history, clock);
   const out: GMMessage[] = item ? [mediaTip(item)] : [];
   const correspondence = tradeEmail(history, clock);
   if (correspondence) out.unshift(correspondence);
   const contract = contractEmail(history, team, clock);
   if (contract) out.unshift(contract);
+  const staffDue=staffReview?.due?staffDealsEnding(staffReview.department,clock.season):[];
+  for (const member of staffDue) out.unshift({id:`staff-expiry-${team.id}-${clock.season}-${member.id}`,
+    channel:'Email',sender:'Club Office',date:`Season ${clock.season} · Contract review`,
+    subject:`${member.name}: staff contract ending`,
+    body:`${member.name}’s ${member.role} contract ends after Season ${clock.season}. Confirm a renewal before starting next season to retain them.`,
+    staffLink:true});
   const records = Array.isArray(history.campResults) ? history.campResults : [];
   for (const report of [...records].reverse()) {
     if (!report || report.season >= clock.season) continue;

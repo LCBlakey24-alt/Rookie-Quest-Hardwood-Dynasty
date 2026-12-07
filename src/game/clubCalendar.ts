@@ -19,12 +19,13 @@ type CalendarInput = {
   inProgress?: boolean;
   detailed?: boolean;
   meeting?: { fixtureId: string; day: number; name: string; title?: string; date?: number };
+  staffDeadlineCount?:number;
   recoveryFixture?: boolean;
   recoveryFollowing?: boolean;
   mode?: 'weekly' | 'fixture';
 };
 
-export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, mode = 'weekly' }: CalendarInput) {
+export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly' }: CalendarInput) {
   const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
     league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
   const matchDate = dayFor(fixture);
@@ -67,5 +68,5 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
   const note = inProgress ? 'Match in progress' : !fixture
     ? phase === 'Offseason' ? 'New fixtures begin next season' : 'No club fixture confirmed'
     : followingFixture || currentDay === 0 ? null : 'Calendar shown through the confirmed fixture';
-  return { season, position, days, note, mode, matchDate, rest, beforeNext };
+  return { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount };
 }

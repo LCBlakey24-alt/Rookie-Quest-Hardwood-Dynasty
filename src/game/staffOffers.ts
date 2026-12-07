@@ -1,4 +1,4 @@
-import { candidatesForDepartment, departmentMembers, normaliseDepartment, staffTermsValid,
+import { candidatesForDepartment, departmentMembers, employedStaffCandidates, expireStaffContracts, normaliseDepartment, staffTermsValid,
   type StaffCandidate, type StaffDepartment, type StaffNegotiation, type StaffTerms } from './staffDepartment';
 import { calculateStaffBudget, canHireStaffMember } from './staffManagement';
 import { roleFit, roleInterest, staffRatings, staffRoleProfiles } from './staffRatings';
@@ -33,33 +33,55 @@ export function offerLike(candidate:StaffCandidate,terms:StaffTerms) {
     reason:terms.years<minYears?'I’d need at least two seasons guaranteed to switch departments.':'I’m interested, but I’d need a higher annual wage.'};
 }
 
-type Context = { team:Team; department?:StaffDepartment; season:number; employedElsewhere?:ReadonlySet<string> };
+type Context = { team:Team; department?:StaffDepartment; season:number; employedElsewhere?:ReadonlySet<string>; renewal?:true };
 function candidateAtMarket(ctx:Context,id:string) {
   return ctx.employedElsewhere?.has(id)||ctx.department?.hires.includes(id) ? undefined :
     candidatesForDepartment(ctx.department).find(row=>row.id===id);
 }
-export function staffOfferApproval(team:Team,department:StaffDepartment|undefined,candidate:StaffCandidate,terms:StaffTerms) {
+export function staffRenewalCandidate(department:StaffDepartment|undefined,id:string,startSeason:number) {
+  if (department?.contracts?.[id]?.endsAfter!==startSeason-1 || department?.renewals?.[id]) return undefined;
+  const source=candidatesForDepartment(department).find(row=>row.id===id);
+  if (source && 'age' in source && typeof source.age==='number' && source.age>=66) return undefined;
+  return employedStaffCandidates(department).find(row=>row.id===id);
+}
+function targetFor(ctx:Context,id:string) {
+  if (ctx.employedElsewhere?.has(id)) return undefined;
+  return ctx.renewal ? staffRenewalCandidate(ctx.department,id,ctx.season) : candidateAtMarket(ctx,id);
+}
+export function staffOfferApproval(team:Team,department:StaffDepartment|undefined,candidate:StaffCandidate,terms:StaffTerms,
+    startSeason?:number,renewal?:true) {
   if (!staffTermsValid(terms)) return { ok:false, reason:'Enter a valid wage and a one- to three-season term.' };
-  const approval=canHireStaffMember(departmentMembers(department),{...candidate,salary:terms.salary},calculateStaffBudget(team));
-  return { ok:approval.canHire, reason:approval.canHire?'Within the annual staff allowance.':
-    approval.remainingSlots<1?'No staff posts are open.':'This wage exceeds the staff allowance.' };
+  const budget=calculateStaffBudget(team);
+  const proposal={...candidate,salary:terms.salary};
+  const approvals=Array.from({length:startSeason===undefined?1:terms.years},(_,offset)=>{
+    const projected=startSeason===undefined?department:expireStaffContracts(department,startSeason+offset).department;
+    return canHireStaffMember(departmentMembers(projected).filter(member=>!renewal||member.id!==candidate.id),proposal,budget);
+  });
+  const approval=approvals.find(row=>!row.canHire)??approvals[0];
+  const active=renewal?approval:canHireStaffMember(departmentMembers(department),proposal,budget);
+  return {ok:approval.canHire&&active.canHire,reason:approval.canHire&&active.canHire?'Within the annual staff allowance.':
+    Math.min(approval.remainingSlots,active.remainingSlots)<1?'No staff posts are open.':'This wage exceeds the staff allowance.'};
 }
 
 export function submitStaffOffer(ctx:Context,candidateId:string,terms:StaffTerms):StaffDepartment|undefined {
-  const candidate=candidateAtMarket(ctx,candidateId);
+  const candidate=targetFor(ctx,candidateId);
   if (!candidate||!staffTermsValid(terms)||!Number.isSafeInteger(ctx.season)||ctx.season<1||ctx.season+terms.years>7000||
-    !staffOfferApproval(ctx.team,ctx.department,candidate,terms).ok) return undefined;
-  const offer:StaffNegotiation={candidateId,season:ctx.season,terms,...offerLike(candidate,terms)};
+    !staffOfferApproval(ctx.team,ctx.department,candidate,terms,ctx.season,ctx.renewal).ok) return undefined;
+  const offer:StaffNegotiation={candidateId,season:ctx.season,terms,...offerLike(candidate,terms),...(ctx.renewal?{renewal:true}:{})};
   return normaliseDepartment({...ctx.department,hires:ctx.department?.hires??[],offer});
 }
 
 export function confirmStaffOffer(ctx:Context, expected:StaffNegotiation):StaffDepartment|undefined {
   const offer=ctx.department?.offer;
-  if (!offer||offer!==expected||offer.season!==ctx.season||offer.reply==='Declined') return undefined;
+  if (!offer||offer!==expected||offer.season!==ctx.season||offer.renewal!==ctx.renewal||offer.reply==='Declined') return undefined;
   const terms=offer.reply==='Counter'?offer.counter:offer.terms;
-  const target=candidateAtMarket(ctx,offer.candidateId);
-  if (!target||!staffTermsValid(terms)||!staffOfferApproval(ctx.team,ctx.department,target,terms).ok||
+  const target=targetFor(ctx,offer.candidateId);
+  if (!target||!staffTermsValid(terms)||!staffOfferApproval(ctx.team,ctx.department,target,terms,ctx.season,ctx.renewal).ok||
     offerLike(target,terms).reply!=='Accepted') return undefined;
-  return normaliseDepartment({...ctx.department,hires:[...(ctx.department?.hires??[]),target.id],offer:undefined,
-    contracts:{...ctx.department?.contracts,[target.id]:{role:terms.role,salary:terms.salary,startsIn:ctx.season,endsAfter:ctx.season+terms.years-1}}});
+  const contract={role:terms.role,salary:terms.salary,startsIn:ctx.season,endsAfter:ctx.season+terms.years-1};
+  return ctx.renewal
+    ? normaliseDepartment({...ctx.department,hires:ctx.department?.hires??[],offer:undefined,
+      renewals:{...ctx.department?.renewals,[target.id]:contract}})
+    : normaliseDepartment({...ctx.department,hires:[...(ctx.department?.hires??[]),target.id],offer:undefined,
+      contracts:{...ctx.department?.contracts,[target.id]:contract}});
 }

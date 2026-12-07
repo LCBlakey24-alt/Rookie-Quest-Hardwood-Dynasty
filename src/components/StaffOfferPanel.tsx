@@ -7,8 +7,8 @@ import type { Team } from '../types/basketball';
 const pounds = (n:number)=>'£'+n.toLocaleString('en-GB');
 const contractYears = (n:number)=>n===1?'1 season':`${n} seasons`;
 
-export function StaffOfferPanel({ team, department, candidate, offer, season, blocked, onSubmit,onConfirm,onClose }: {
-  team:Team; department?:StaffDepartment; candidate:StaffCandidate; offer?:StaffNegotiation; season?:number; blocked:boolean;
+export function StaffOfferPanel({ team, department, candidate, offer, season, renewal, blocked, onSubmit,onConfirm,onClose }: {
+  team:Team; department?:StaffDepartment; candidate:StaffCandidate; offer?:StaffNegotiation; season?:number; renewal?:true; blocked:boolean;
   onSubmit:(terms:StaffTerms)=>void; onConfirm:(offer:StaffNegotiation)=>void; onClose:()=>void;
 }) {
   const heading=useRef<HTMLHeadingElement>(null);
@@ -17,13 +17,13 @@ export function StaffOfferPanel({ team, department, candidate, offer, season, bl
   const [salary,setSalary]=useState(String(offer?.terms.salary??candidate.salary));
   const [length,setLength]=useState(offer?.terms.years??1);
   const terms={role,salary:Number(salary),years:length};
-  const approval=staffOfferApproval(team,department,candidate,terms);
+  const approval=staffOfferApproval(team,department,candidate,terms,season,renewal);
   const replyTerms=offer?.reply==='Counter'?offer.counter:offer?.reply==='Accepted'?offer.terms:undefined;
-  const replyApproval=replyTerms && staffOfferApproval(team,department,candidate,replyTerms);
+  const replyApproval=replyTerms && staffOfferApproval(team,department,candidate,replyTerms,season,renewal);
   const interest=roleInterest(candidate,role);
   return <article className="panel staff-offer" aria-label="Staff contract offer">
-    <h4 ref={heading} tabIndex={-1}>Offer a contract: {candidate.name}</h4>
-    <p>Listed job: {candidate.role} · {pounds(candidate.salary)} a year.{season && ` The term starts in Season ${season}.`}</p>
+    <h4 ref={heading} tabIndex={-1}>{renewal?'Renew contract:':'Offer a contract:'} {candidate.name}</h4>
+    <p>{renewal?'Current job:':'Listed job:'} {candidate.role} · {pounds(candidate.salary)} a year.{season && ` The term starts in Season ${season}.`}</p>
     <div className="staff-market-filters">
       <label>Offered job <select aria-label="Offered job" value={role} onChange={e=>setRole(e.target.value as HiringRole)}>
         {hiringRoles.map(item=><option key={item}>{item}</option>)}</select></label>
@@ -45,7 +45,7 @@ export function StaffOfferPanel({ team, department, candidate, offer, season, bl
         <span>{replyTerms.role} · {pounds(replyTerms.salary)}/year · {contractYears(replyTerms.years)}</span>
         {replyApproval&&!replyApproval.ok&&<span className="warning">{replyApproval.reason}</span>}
         <button type="button" className="secondary-action" disabled={blocked||!replyApproval?.ok} onClick={()=>onConfirm(offer)}>
-          {offer.reply==='Counter'?'Accept counteroffer and hire':'Confirm staff hire'}
+          {renewal?(offer.reply==='Counter'?'Accept counteroffer and renew':'Confirm renewal'):(offer.reply==='Counter'?'Accept counteroffer and hire':'Confirm staff hire')}
         </button>
       </>}
     </div>}

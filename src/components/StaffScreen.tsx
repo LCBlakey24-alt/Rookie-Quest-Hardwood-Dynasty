@@ -1,6 +1,7 @@
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
+import { StaffOfferPanel } from './StaffOfferPanel';
 import { StaffMarket } from './StaffMarket';
 import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
@@ -11,7 +12,7 @@ import {
   type StaffMember,
 } from '../game/staffManagement';
 import { departmentMembers, dutyLead, hireStaff, releaseStaff, staffBriefForTeam, candidatesForDepartment, employedStaffCandidates, normaliseDepartment } from '../game/staffDepartment';
-import { confirmStaffOffer, submitStaffOffer } from '../game/staffOffers';
+import { confirmStaffOffer, staffRenewalCandidate, submitStaffOffer } from '../game/staffOffers';
 import type { ManagerRoutine } from '../game/managerRoutine';
 import type { Team } from '../types/basketball';
 
@@ -21,11 +22,12 @@ type StaffScreenProps = {
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   children: ReactNode;
   season: number;
+  currentSeason: number;
   blocked?: boolean;
   employedElsewhere?: ReadonlySet<string>;
 };
 
-export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, blocked }: StaffScreenProps) {
+export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, currentSeason, blocked }: StaffScreenProps) {
   const [recruiting, setRecruiting] = useState(false);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
@@ -40,6 +42,14 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
   const staffOpinions = leadPlayer ? staff.slice(0, 3).map((member) => createStaffOpinion(leadPlayer, member)) : [];
   const developmentOpinions = developmentPlayer ? staff.slice(0, 2).map((member) => createStaffOpinion(developmentPlayer, member)) : [];
 
+  const [renewId,setRenewId]=useState<string>();
+  const renewSeason=currentSeason+1;
+  const renewalOffer=routine.department?.offer?.renewal && routine.department.offer.season===renewSeason
+    ? routine.department.offer : undefined;
+  const renewTarget=staffRenewalCandidate(routine.department,renewId??renewalOffer?.candidateId??'',renewSeason);
+  const expiring=employed.filter(member=>routine.department?.contracts?.[member.id]?.endsAfter===currentSeason
+    && !routine.department?.renewals?.[member.id]);
+
   const staffNavigation = <nav className="staff-market-nav" aria-label="Staff pages">
     <button type="button" className={recruiting ? 'option-button' : 'option-button active'} aria-pressed={!recruiting} onClick={() => setRecruiting(false)}>Club Staff</button>
     <button type="button" className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting} onClick={() => setRecruiting(true)}>Staff Recruitment</button>
@@ -48,7 +58,7 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}
     <StaffMarket team={team} department={routine.department} employedElsewhere={employedElsewhere} season={season} blocked={blocked}
-      onHire={(id) => onChange((current) => blocked ? current : ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere) }))}
+      onHire={(id) => onChange((current) => blocked ? current : ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere, season) }))}
       onOffer={(id,terms)=>onChange(current=>{
         if (blocked) return current;
         const department=submitStaffOffer({team,department:current.department,season,employedElsewhere},id,terms);
@@ -81,6 +91,23 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
         <SummaryCard label="Open Slots" value={staffSlotsRemaining.toString()} helper="Available staff posts" />
       </section>
 
+      {expiring.length>0 && <p className="warning">Deals ending after Season {currentSeason}: {expiring.map(member=>member.name).join(', ')}.</p>}
+      {renewTarget && <StaffOfferPanel key={renewTarget.id} team={team} department={routine.department} candidate={renewTarget}
+        season={renewSeason} renewal blocked={Boolean(blocked)}
+        offer={renewalOffer?.candidateId===renewTarget.id?renewalOffer:undefined}
+        onSubmit={terms=>onChange(current=>{
+          if (blocked) return current;
+          const department=submitStaffOffer({team,department:current.department,season:renewSeason,renewal:true,employedElsewhere},renewTarget.id,terms);
+          return department?{...current,department}:current;
+        })}
+        onConfirm={offer=>onChange(current=>{
+          if (blocked) return current;
+          const department=confirmStaffOffer({team,department:current.department,season:renewSeason,renewal:true,employedElsewhere},offer);
+          return department?{...current,department}:current;
+        })}
+        onClose={()=>{setRenewId(undefined);onChange(current=>!blocked&&current.department?.offer?.renewal
+          &&current.department.offer.candidateId===renewTarget.id
+          ? {...current,department:normaliseDepartment({...current.department,offer:undefined})}:current);}} />}
       {children}
 
       <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
@@ -97,6 +124,7 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
           {staff.map((member) => {
             const hire = employed.find(({ id }) => id === member.id);
             const contract = routine.department?.contracts?.[member.id];
+            const renewal = routine.department?.renewals?.[member.id];
             const listed = staffCandidates.find(({ id }) => id === member.id)?.role;
             const duties = (['training', 'lineup'] as const).filter((duty) => dutyLead(routine.department, duty).member.id === member.id);
             const scout = (member.role === 'Head Scout' || member.role === 'International Scout' || member.role === 'Recruitment Scout')
@@ -109,8 +137,11 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
               ]}>
               {contract && <p className="muted">Contract: Season {contract.startsIn} through Season {contract.endsAfter}.
                 {listed!==member.role && ` Primary profession: ${listed}.`}</p>}
+              {renewal && <p className="muted">Renewal signed: {renewal.role}, £{renewal.salary.toLocaleString()}/year, Season {renewal.startsIn}–{renewal.endsAfter}.</p>}
+              {hire && staffRenewalCandidate(routine.department,member.id,renewSeason)&&<button type="button" className="secondary-action"
+                disabled={blocked} onClick={()=>{setRenewId(member.id);}}>Renew {member.name}</button>}
               {hire && (releaseId === member.id ? <>
-                <p className="muted">Release this hire? Practice or lineup duties return to the starter staff. Recurring match reviews stop if this person writes them.</p>
+                <p className="muted">Release this hire? Practice or lineup duties return to the starter staff. Recurring match reviews stop if this person writes them. {renewal && "Their signed renewal will also be cancelled."}</p>
                 <button className="secondary-action" onClick={() => {
                   onChange((current) => ({ ...current, department: releaseStaff(current.department, member.id),
                     ...(current.reportLeadId === member.id ? { reportLeadId: undefined } : {}) }));

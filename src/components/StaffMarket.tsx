@@ -27,7 +27,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
   const [hireableOnly, setHireableOnly] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string>();
   const [editor,setEditor] = useState<string>();
-  const offer=department?.offer?.season===season ? department?.offer : undefined;
+  const offer=department?.offer?.season===season&&!department?.offer?.renewal ? department?.offer : undefined;
   const editId=editor??offer?.candidateId;
   const target=editId&&!department?.hires.includes(editId)&&!employedElsewhere?.has(editId)
     ? candidatesForDepartment(department).find(row=>row.id===editId):undefined;
@@ -35,14 +35,14 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
   const budget = calculateStaffBudget(team);
   const used = calculateUsedStaffBudget(staff);
   const confirmed = staff.find(({ id }) => id === confirmedId);
-  const rows = staffMarketRows(team, department, { sort, query, department: area, role, skill, minimum, hireableOnly, employedElsewhere });
+  const rows = staffMarketRows(team, department, { sort, query, department: area, role, skill, minimum, hireableOnly, employedElsewhere, season });
 
   return <section className="panel staff-market" aria-label="Staff Recruitment">
     <header className="panel-header">
       <div><p className="eyebrow">{team.name}</p><h3>Staff Recruitment</h3></div>
       <span className="chip">{staff.length}/{budget.maxStaffSlots} posts filled · {money(Math.max(0, budget.annualBudget - used))} remaining</span>
     </header>
-    <p className="muted">Hire at the listed wage, or negotiate a different job, wage and term. Annual wages use the separate staff allowance.</p>
+    <p className="muted">Hire for one season at the listed wage, or negotiate a different job, wage and term. Annual wages use the separate staff allowance.</p>
     {confirmed && <p role="status">{confirmed.name} joined as {confirmed.role}.</p>}
     {target&&onOffer&&onConfirm&&<StaffOfferPanel key={target.id} team={team} department={department} season={season} blocked={Boolean(blocked)} candidate={target}
       offer={offer?.candidateId===target.id?offer:undefined} onSubmit={terms=>onOffer(target.id,terms)}

@@ -18,15 +18,17 @@ function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
 }
 
 export function ClubCalendar({ calendar, openSchedule, compact }: { calendar: Calendar; openSchedule?: () => void; compact?: boolean }) {
-  const { season, position, days, note, mode, matchDate, rest, beforeNext } = calendar;
+  const { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount } = calendar;
   const header = <><CalendarDays size={17} aria-hidden="true" /><strong>Season {season} · {position}</strong></>;
   const match = matchDate !== undefined && <span className="gm-calendar-fixture-date">
     Game <time dateTime={fixtureIsoDate(matchDate)}>{fixtureDate(matchDate, true)}</time>
     {rest === 'Back-to-back' ? ' · Back-to-back' : beforeNext === 'Back-to-back' ? ' · Next game the following day' : ''}
   </span>;
+  const staffDeadline = staffDeadlineCount>0 && <span className="gm-calendar-note">Season end: {staffDeadlineCount} staff {staffDeadlineCount===1?'deal ends':'deals end'}</span>;
   if (compact) return <details className="gm-calendar gm-calendar-compact">
     <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.meeting ? `${days[0].meetingTitle ?? 'Board'}: ${days[0].meeting}` : days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
     <CalendarDaysList days={days} mode={mode} />
+    {staffDeadline}
   </details>;
   return <section className={`gm-calendar gm-calendar-strip${days.length ? ' gm-calendar-has-days' : ''}`} aria-label="Club calendar">
     <div className="gm-calendar-header">
@@ -35,6 +37,7 @@ export function ClubCalendar({ calendar, openSchedule, compact }: { calendar: Ca
       {openSchedule && <button type="button" className="gm-calendar-open" onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}
+    {staffDeadline}
     {note && <span className="gm-calendar-note">{note}</span>}
   </section>;
 }

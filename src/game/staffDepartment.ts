@@ -10,10 +10,10 @@ export type StaffTerms = { role: HiringRole; salary: number; years: number };
 export type StaffEmploymentContract = { role: HiringRole; salary: number; startsIn: number; endsAfter: number };
 export type StaffNegotiation = {
   candidateId: string; season: number; terms: StaffTerms; reply: 'Accepted'|'Counter'|'Declined';
-  counter?: StaffTerms; reason: string;
+  counter?: StaffTerms; renewal?: true; reason: string;
 };
 export type StaffDepartment = { hires: string[]; training?: string; lineup?: string; pipeline?: PipelineCandidate[];
-  contracts?: Record<string,StaffEmploymentContract>; offer?: StaffNegotiation };
+  contracts?: Record<string,StaffEmploymentContract>; renewals?: Record<string,StaffEmploymentContract>; offer?: StaffNegotiation };
 type Policy = 'attack' | 'defence' | 'recovery' | 'youth';
 type Brief = {
   department: 'Coaching' | 'Scouting' | 'Performance' | 'Front office';
@@ -112,11 +112,13 @@ function validContract(contract?: StaffEmploymentContract): contract is StaffEmp
   return Boolean(contract&&hiringRoles.includes(contract.role)&&staffSalaryValid(contract.salary)&&seasonValid(contract.startsIn)
     &&seasonValid(contract.endsAfter)&&contract.endsAfter>=contract.startsIn&&contract.endsAfter<contract.startsIn+3);
 }
-function validOffer(offer:StaffNegotiation|undefined,candidates:Candidate[],hires:string[]): offer is StaffNegotiation {
+function validOffer(offer:StaffNegotiation|undefined,candidates:Candidate[],hires:string[],contracts:Record<string,StaffEmploymentContract>,renewals:Record<string,StaffEmploymentContract>): offer is StaffNegotiation {
   return Boolean(offer&&seasonValid(offer.season)&&staffTermsValid(offer.terms)&&typeof offer.reason==='string'&&offer.reason.length<=180
     &&['Accepted','Counter','Declined'].includes(offer.reply)&&(!offer.counter&&offer.reply!=='Counter'
       || offer.reply==='Counter'&&staffTermsValid(offer.counter)&&offer.counter.role===offer.terms.role)
-    &&!hires.includes(offer.candidateId)&&candidates.some(row=>row.id===offer.candidateId));
+    &&(offer.renewal===true
+      ? Boolean(hires.includes(offer.candidateId)&&contracts[offer.candidateId]?.endsAfter===offer.season-1&&!renewals[offer.candidateId])
+      : offer.renewal===undefined&&!hires.includes(offer.candidateId))&&candidates.some(row=>row.id===offer.candidateId));
 }
 
 const tasksForRole: Record<HiringRole,StaffTask[]> = {
@@ -147,12 +149,31 @@ export function employedStaffCandidates(department?: StaffDepartment) {
     .map(row=>hiredProfile(row,department?.contracts?.[row.id]));
 }
 
+export function staffDealsEnding(department:StaffDepartment|undefined,season:number) {
+  return employedStaffCandidates(department)
+    .filter(({id})=>department?.contracts?.[id]?.endsAfter===season&&!department?.renewals?.[id]);
+}
+
 export function expireStaffContracts(department:StaffDepartment|undefined,season:number) {
   if (!department?.contracts) return { department, expired:[] as string[] };
-  const expired=employedStaffCandidates(department).filter(({id})=>(department.contracts?.[id]?.endsAfter??Infinity)<season);
-  if(!expired.length) return {department,expired:[] as string[]};
-  const ids=new Set(expired.map(row=>row.id));
-  return {department:normaliseDepartment({...department,hires:department.hires.filter(id=>!ids.has(id))}),expired:expired.map(row=>row.name)};
+  const expired:string[]=[];
+  const hires:string[]=[];
+  const contracts={...department.contracts};
+  const renewals={...department.renewals};
+  let changed=false;
+  for (const member of employedStaffCandidates(department)) {
+    const id=member.id, renewal=renewals[id];
+    if (renewal && renewal.startsIn<=season) {
+      contracts[id]=renewal;
+      delete renewals[id];
+      changed=true;
+    }
+    if ((contracts[id]?.endsAfter??Infinity)<season) {
+      expired.push(member.name);
+      changed=true;
+    } else hires.push(id);
+  }
+  return {department:changed?normaliseDepartment({...department,hires,contracts,renewals}):department,expired};
 }
 
 
@@ -204,10 +225,14 @@ export function normaliseDepartment(value?: StaffDepartment | null): StaffDepart
   const hires = Array.isArray(value?.hires) ? candidates.filter(({ id }) => value.hires.includes(id)
     &&(!value.contracts||!Object.hasOwn(value.contracts,id)||validContract(value.contracts[id]))).map(({ id }) => id) : [];
   const contracts=Object.fromEntries(hires.flatMap(id=>validContract(value?.contracts?.[id])?[[id,value.contracts[id]]]:[]));
-  const offer=validOffer(value?.offer,candidates,hires)?value.offer:undefined;
+  const renewals=Object.fromEntries(hires.flatMap(id=>{
+    const renewal=value?.renewals?.[id];
+    return validContract(renewal)&&contracts[id]?.endsAfter===renewal.startsIn-1?[[id,renewal]]:[];
+  }));
+  const offer=validOffer(value?.offer,candidates,hires,contracts,renewals)?value.offer:undefined;
   if (!hires.length && !pipeline.length && !offer) return undefined;
   const next: StaffDepartment = { hires, ...(pipeline.length ? { pipeline } : {}),
-    ...(Object.keys(contracts).length?{contracts}:{}),...(offer?{offer}:{}) };
+    ...(Object.keys(contracts).length?{contracts}:{}),...(Object.keys(renewals).length?{renewals}:{}),...(offer?{offer}:{}) };
   for (const duty of ['training', 'lineup'] as const) {
     const id = value?.[duty];
     if (hires.includes(id ?? '') && employedStaffCandidates(next).some((member) => member.id === id && member.duties.includes(duty))) next[duty] = id;
@@ -230,12 +255,19 @@ export function dutyLead(department: StaffDepartment | undefined, duty: StaffDut
 }
 
 export function hireStaff(team: Team, department: StaffDepartment | undefined, candidateId: string,
-  employedElsewhere?: ReadonlySet<string>) {
-  if (employedElsewhere?.has(candidateId)) return department;
+  employedElsewhere?: ReadonlySet<string>, startsIn?: number) {
+  if (employedElsewhere?.has(candidateId) || startsIn !== undefined && !seasonValid(startsIn)) return department;
   const staff = departmentMembers(department);
+  const projected = startsIn===undefined ? staff : departmentMembers(expireStaffContracts(department,startsIn).department);
   const target = candidatesForDepartment(department).find(({ id }) => id === candidateId);
-  if (!target || staff.some(({ id }) => id === candidateId) || !canHireStaffMember(staff, target, calculateStaffBudget(team)).canHire) return department;
-  return normaliseDepartment({ ...department, hires: [...(department?.hires ?? []), candidateId] });
+  if (!target || staff.some(({ id }) => id === candidateId) || !canHireStaffMember(staff, target, calculateStaffBudget(team)).canHire
+    || !canHireStaffMember(projected, target, calculateStaffBudget(team)).canHire) return department;
+  const contract = startsIn !== undefined && target.role !== 'General Manager'
+    ? { role: target.role, salary: target.salary, startsIn, endsAfter: startsIn } : undefined;
+  return normaliseDepartment({
+    ...department, hires: [...(department?.hires ?? []), candidateId],
+    ...(contract ? { contracts: { ...department?.contracts, [candidateId]: contract } } : {}),
+  });
 }
 
 export function releaseStaff(department: StaffDepartment | undefined, id: string) {
