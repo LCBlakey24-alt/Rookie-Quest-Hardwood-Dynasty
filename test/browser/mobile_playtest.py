@@ -41,6 +41,13 @@ with sync_playwright() as pw:
         page.get_by_role('button', name='Tactics', exact=True).tap()
         expect(nav).not_to_be_visible()
         expect(page.get_by_text('Bench Rotation', exact=True)).to_be_visible()
+        minutes = page.get_by_role('spinbutton', name='Dante Vale expected minutes')
+        minutes.tap()
+        bounds = minutes.bounding_box()
+        assert bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= width + 1, bounds
+        assert bounds['height'] >= 44, bounds
+        minutes.fill('27')
+        expect(minutes).to_have_value('27')
         assert layout(page)['scrollWidth'] == width
         page.get_by_role('button', name='Career menu', exact=True).tap()
         page.get_by_role('button', name='Dashboard', exact=True).tap()

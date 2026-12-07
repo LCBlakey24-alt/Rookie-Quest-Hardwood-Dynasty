@@ -1,5 +1,7 @@
 /* Target the narrow browser playtest; leave the desktop/TV layout in place. */
 .gm-mobile-menu { display: none; }
+:is(.rotation-manager-minutes, .rotation-manager-fatigue) { display: contents; }
+:is(.rotation-manager-minutes, .rotation-manager-fatigue) > span { display: none; }
 
 @media (max-width: 700px) {
   body { min-width: 0; min-height: 100dvh; overflow-y: auto; }
@@ -40,4 +42,15 @@
   .halftime-scoreboard { gap: .4rem; }
   .halftime-scoreboard .halftime-score { min-width: 0; padding: .45rem; }
   .live-coaching-page .live-coaching label { flex-wrap: wrap; }
+  .rotation-manager-table { overflow-x: visible; }
+  .rotation-manager-table .roster-row:not(.roster-row-header) {
+    min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(3.25rem, auto) minmax(4.5rem, auto);
+    gap: .35rem .55rem; padding: .6rem; background: #101927;
+  }
+  .rotation-manager-table .roster-row-header { display: none; }
+  .rotation-manager-table .roster-player-cell { overflow-wrap: anywhere; }
+  .rotation-manager-table .roster-row > button { min-height: 44px; width: 100%; }
+  .rotation-manager-table :is(.rotation-manager-minutes, .rotation-manager-fatigue) { display: grid; gap: .2rem; min-width: 0; }
+  .rotation-manager-table :is(.rotation-manager-minutes, .rotation-manager-fatigue) > span { display: block; }
+  .rotation-manager-table .minutes-input { width: 100%; min-height: 44px; }
 }

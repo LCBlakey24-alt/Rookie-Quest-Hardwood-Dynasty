@@ -160,7 +160,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
           </div>
         )}
 
-        <div className="roster-table">
+        <div className="roster-table rotation-manager-table">
           <div className="roster-row roster-row-header">
             <span>Player</span>
             <span>Pos</span>
@@ -186,7 +186,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
                 >
                   {entry.isStarter ? 'Starter' : 'Bench'}
                 </button>
-                <input
+                <label className="rotation-manager-minutes"><span>Minutes</span><input
                   aria-label={`${player.name} expected minutes`}
                   className="minutes-input"
                   max={maxMinutes}
@@ -194,8 +194,8 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
                   onChange={(event) => handleMinutesChange(player.id, Number(event.target.value))}
                   type="number"
                   value={entry.minutes}
-                />
-                <Meter value={player.fatigue ?? 0} />
+                /></label>
+                <div className="rotation-manager-fatigue"><span>Fatigue</span><Meter value={player.fatigue ?? 0} /></div>
               </div>
             );
           })}
