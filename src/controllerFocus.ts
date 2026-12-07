@@ -2,11 +2,21 @@ type Direction = 'up' | 'down' | 'left' | 'right';
 const focusable = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
 function moveFocus(direction: Direction) {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active.matches('.gm-calendar-days') &&
+      (direction === 'left' || direction === 'right') && active.scrollWidth > active.clientWidth) {
+    const day = active.firstElementChild;
+    if (day) {
+      const before = active.scrollLeft;
+      const step = day.getBoundingClientRect().width + (parseFloat(getComputedStyle(active).columnGap) || 0);
+      active.scrollLeft += direction === 'left' ? -step : step;
+      if (Math.abs(active.scrollLeft - before) > .5) return;
+    }
+  }
   const scope = document.querySelector('dialog:modal') ?? document;
   const controls = Array.from(scope.querySelectorAll<HTMLElement>(focusable)).filter(el =>
     el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert],[hidden]') &&
     el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible');
-  const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !controls.includes(active)) {
     controls[0]?.focus();
     return;

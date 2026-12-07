@@ -63,7 +63,7 @@ import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Activity, Banknote, BarChart3, CalendarDays, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
 import { departmentMembers, dutyLead, staffDealsEnding } from './game/staffDepartment';
@@ -1563,10 +1563,10 @@ export function App({ initialNamed, storageNotice }: {
   function jumpToMatchDay(event: MouseEvent<HTMLAnchorElement>) {
     const content = dashboardContent.current;
     const matchDay = content?.querySelector<HTMLElement>('#match-day');
-    const calendar = content?.querySelector('.gm-calendar');
-    if (!matchDay || !calendar) return;
+    if (!content || !matchDay) return;
     event.preventDefault();
-    const target = matchDayScrollTop(matchDay.getBoundingClientRect().top, window.scrollY, calendar.getBoundingClientRect().height);
+    const clearance = parseFloat(getComputedStyle(content).getPropertyValue('--gm-calendar-clearance')) || 0;
+    const target = matchDayScrollTop(matchDay.getBoundingClientRect().top, window.scrollY, clearance);
     matchDay.focus({ preventScroll: true });
     window.scrollTo({ top: target, behavior: 'instant' });
   }
@@ -1626,13 +1626,13 @@ export function App({ initialNamed, storageNotice }: {
       <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
         <header className="hero-card gm-club-header">
           <TeamLogo club={selectedTeam} teamId={selectedTeam.id} teamName={selectedTeam.name}
-            logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={42} decorative />
+            logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={64} decorative />
           <div className="gm-club-title">
             <h2 className="club-identity-heading">{selectedTeam.name}</h2>
             <p className="gm-league-caption"><LeagueMark league={leagueName} size={17} />{competitions[leagueName].title}{isNabl && ` · ${getNablClub(selectedTeam.id)?.conference}`} · {selectedTeam.nation}</p>
           </div>
           {userStanding && <dl className="gm-club-record">
-            <div><dt>Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
+            <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
           <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={leagueName === 'BSBL' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
@@ -1659,9 +1659,13 @@ export function App({ initialNamed, storageNotice }: {
             : () => setActiveView(careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule')} />
         {saveStatus}
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
-          <details className="panel gm-first-week-guide"><summary>
-            {weekChoice ? 'Opening lineup · plan saved' : 'Set your opening lineup'} <small>First-week guide</small>
-          </summary>
+          <details className="panel gm-first-week-guide">
+            <summary>
+              <span className="gm-decision-icon" aria-hidden="true">{weekChoice ? <Check /> : <ClipboardList />}</span>
+              <span className="gm-decision-title">{weekChoice ? 'Opening lineup · plan saved' : 'Set your opening lineup'}</span>
+              <span className="gm-decision-context">{firstFixture.neutralVenue ? 'Neutral court' : nextHomeTeam.id === selectedTeam.id ? 'Home' : 'Away'} · {nextHomeTeam.id === selectedTeam.id ? nextAwayTeam.name : nextHomeTeam.name}</span>
+              <ChevronDown className="gm-decision-disclosure" aria-hidden="true" size={18} />
+            </summary>
             <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
               opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
               plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
@@ -1695,7 +1699,7 @@ export function App({ initialNamed, storageNotice }: {
             simKeyEvent={simKeyEvent}
             simNotice={simNotice}
             setSimKeyEvent={setSimKeyEvent}
-            selectedTeamId={selectedTeam.id} totalRounds={totalRounds} leagueName={leagueName}
+            totalRounds={totalRounds} leagueName={leagueName}
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
         )}
@@ -2197,7 +2201,6 @@ type MatchDayPanelProps = {
   simKeyEvent: SimKeyEvent;
   simNotice: string | null;
   setSimKeyEvent: (event: SimKeyEvent) => void;
-  selectedTeamId: string;
   totalRounds: number;
   leagueName: string;
   hasRivalBids: boolean;
@@ -2215,12 +2218,19 @@ function HardwoodSignature() {
   </div>;
 }
 
+function FixtureClub({ team, label }: { team: Team; label: string }) {
+  return <span className="gm-fixture-club" style={clubThemeProperties(team)}>
+    <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={48} decorative />
+    <span className="gm-fixture-identity"><small>{label}</small><span>{team.name}</span></span>
+  </span>;
+}
+
 function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
   nextMatchupOdds, opponentName, opponentTurnaround, tactics, simKeyEvent, simNotice, setSimKeyEvent,
-  selectedTeamId, totalRounds, leagueName, hasRivalBids, openFreeAgents,
+  totalRounds, leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
     <article id="match-day" className="panel match-day-panel" aria-labelledby="match-day-label" tabIndex={-1}>
@@ -2229,11 +2239,11 @@ function MatchDayPanel({
       {nextFixture && nextHomeTeam && nextAwayTeam ? (
         <>
           <div className="match-day-header">
-            <p className="muted">Round {nextFixture.round} of {totalRounds} · {nextHomeTeam.id === selectedTeamId ? 'Home' : 'Away'} · {leagueName} regular season</p>
-            <h2>
-              <span className="match-day-club"><TeamLogo club={nextHomeTeam} teamId={nextHomeTeam.id} teamName={nextHomeTeam.name} logoSrc={nextHomeTeam.logoUrl ?? nextHomeTeam.miniLogoUrl} size={52} decorative />{nextHomeTeam.name}</span>
-              <span className="match-day-versus">vs</span>
-              <span className="match-day-club"><TeamLogo club={nextAwayTeam} teamId={nextAwayTeam.id} teamName={nextAwayTeam.name} logoSrc={nextAwayTeam.logoUrl ?? nextAwayTeam.miniLogoUrl} size={52} decorative />{nextAwayTeam.name}</span>
+            <p className="muted">Round {nextFixture.round} of {totalRounds} · {leagueName} regular season{nextFixture.neutralVenue && ' · Neutral court'}</p>
+            <h2 className="gm-fixture-pairing">
+              <FixtureClub team={nextHomeTeam} label={nextFixture.neutralVenue ? 'Listed home' : 'Home'} />
+              <span className="gm-fixture-versus">vs</span>
+              <FixtureClub team={nextAwayTeam} label={nextFixture.neutralVenue ? 'Listed away' : 'Away'} />
             </h2>
             <div className="tactics-summary-row">
               {opponentTurnaround && <span aria-label="Opponent schedule">{opponentName}: {opponentTurnaround}</span>}
