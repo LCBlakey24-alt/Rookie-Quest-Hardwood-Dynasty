@@ -27,3 +27,5 @@
 .league-chooser fieldset { display: flex; flex-wrap: wrap; gap: 0.38rem; align-content: start; padding: 0.45rem; border: 1px solid rgba(148,163,184,0.26); }
 .league-chooser legend { padding-inline: 0.4rem; color: #bec9e0; }
 .league-chooser button[aria-pressed="true"] { border-color: #86a9ed; background: #1d3558; }
+
+.stats-table-scroll { max-width: 100%; overflow-x: auto; font-variant-numeric: tabular-nums; }

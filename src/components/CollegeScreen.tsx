@@ -1,3 +1,4 @@
+import { StatsTable } from './StatsTable';
 import { useMemo, useState } from 'react';
 import { collegeClassLabels, collegeConferences, type CollegeTeam } from '../data/collegeTeams';
 import { collegeCandidates, collegeOverview, collegeWinner, type CollegeCandidate, type CollegeFixture, type CollegeSeason, type CollegeRecap } from '../game/collegeCompetition';
@@ -52,11 +53,11 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
           onChange={(e)=>setConference(e.target.value as typeof collegeConferences[number])}>
           {collegeConferences.map(c=><option key={c}>{c}</option>)}
         </select></label>
-        <div className="table-scroll"><table className={tableClass}><thead><tr><th>College</th><th>Conf. W–L</th><th>Overall W–L</th></tr></thead>
-          <tbody>{view.conference.filter(r=>r.team.conference===conference).map(r=>{
+        <StatsTable label={`${conference} college standings`} columns={['College', 'Conf. W–L', 'Overall W–L']}>
+          {view.conference.filter(r=>r.team.conference===conference).map(r=>{
             const overall=view.natural.find(x=>x.team.id===r.team.id)!;
             return <tr key={r.team.id}><th scope="row">{r.team.name}</th><td>{r.wins}–{r.played-r.wins}</td><td>{overall.wins}–{overall.played-overall.wins}</td></tr>;
-          })}</tbody></table></div>
+          })}</StatsTable>
       </article>
       <article className="panel">
         <h3>Recent scores</h3>
@@ -109,9 +110,8 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
         </select></label>}
       </div>
       {!selection.length&&<p>No players match the selected filters.</p>}
-      {selection.length>0&&<div className="table-scroll"><table className={tableClass}><thead><tr>
-        <th>Player</th><th>College</th><th>Year</th><th>GP</th><th>PTS / REB / AST</th><th>Watch</th><th>Scout</th>
-      </tr></thead><tbody>{selection.slice(0,30).map(row=>{
+      {selection.length>0&&<StatsTable label="College prospect board" columns={['Player', 'College', 'Year', 'GP', 'PTS / REB / AST', 'Watch', 'Scout']}>
+        {selection.slice(0,30).map(row=>{
         const {player,school:club,appearances}=row;
         const watched=state.watch.includes(player.id);
         const report=state.reports.find(r=>r.playerId===player.id);
@@ -124,7 +124,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
             {watched&&availableScout&&appeared(appearances,report?.reviewedGames)&&
               <button className="secondary-action" aria-label={`Scout ${player.name}`} disabled={busy} onClick={()=>scout(row,availableScout)}>{report?'Refresh':'Request'}</button>}</td>
         </tr>;
-      })}</tbody></table></div>}
+      })}</StatsTable>}
       {selection.length>30&&<p className="muted">Showing 30 of {selection.length}. Pick a school to narrow the list.</p>}
     </article>}
   </section>;

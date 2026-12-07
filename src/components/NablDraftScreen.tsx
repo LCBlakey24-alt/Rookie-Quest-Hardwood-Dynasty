@@ -1,3 +1,4 @@
+import { StatsTable } from './StatsTable';
 import type { NablLotteryWeights } from '../game/nablCouncil';
 import { useState } from 'react';
 import { collegeClassLabels } from '../data/collegeTeams';
@@ -57,7 +58,7 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
       <article className="panel">
         <h3>Draft class</h3>
         {state.entryRules && <p className="muted">College and overseas entry routes. The table uses played box scores; overseas ratings have no recorded college sample.</p>}
-        <div className="table-scroll"><table className="nabl-table"><thead><tr><th>Prospect</th><th>Source</th><th>Entry</th><th>GP</th><th>PTS / REB / AST</th><th>Scout report</th></tr></thead><tbody>
+        <StatsTable label="Draft class" columns={['Prospect', 'Source', 'Entry', 'GP', 'PTS / REB / AST', 'Scout report']}>
           {state.prospects.filter(p=>!picked.has(p.player.id)||p.player.id===choice).slice(0,30).map(p=>{
             const report=reports.find(r=>r.playerId===p.player.id);
             return <tr key={p.player.id}><th scope="row">{p.player.name} · {p.player.position}</th><td>{p.school}</td>
@@ -65,7 +66,7 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
               <td>{p.appearances?[p.points,p.rebounds,p.assists].map(n=>(n/p.appearances).toFixed(1)).join(' / '):'—'}</td>
               <td>{report?`${report.low}–${report.high} · ${report.author}`:'Not scouted'}</td></tr>;
           })}
-        </tbody></table></div>
+        </StatsTable>
       </article>
       <article className="panel">
         <h3>Draft order and results</h3>

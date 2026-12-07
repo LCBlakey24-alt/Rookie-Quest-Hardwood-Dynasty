@@ -1,3 +1,4 @@
+import { StatsTable } from './StatsTable';
 import type { SeriesPostseason } from '../game/europePostseason';
 import { getNablClub, nablConferences } from '../data/nabl';
 import type { nablTables } from '../game/nablPostseason';
@@ -15,14 +16,13 @@ export function NablLeague({ tables, completed, user }: {
     </article>
     <div className="nabl-conferences">{nablConferences.map((side) => <article className="panel" key={side}>
       <h3>{side} Conference</h3>
-      <div className="table-scroll"><table className="nabl-table"><thead><tr>
-        <th scope="col">Seed</th><th scope="col">Club</th><th scope="col">Division</th><th scope="col">W</th><th scope="col">L</th>
-        <th scope="col">PCT</th><th scope="col">{completed === 1230 ? 'Position' : 'Projected'}</th></tr></thead><tbody>
+      <StatsTable label={`${side} conference standings`}
+        columns={['Seed', 'Club', 'Division', 'W', 'L', 'PCT', completed === 1230 ? 'Position' : 'Projected']}>
         {tables[side].map((row, i) => <tr key={row.teamId} aria-current={row.teamId === user ? 'true' : undefined}>
           <td>{row.played ? i + 1 : '—'}</td><th scope="row">{row.teamName}{row.teamId === user ? ' · Your club' : ''}</th>
           <td>{getNablClub(row.teamId)?.division}</td><td>{row.wins}</td><td>{row.losses}</td><td>{row.winPercentage.toFixed(3)}</td>
           <td>{!row.played ? '—' : i < 6 ? 'Playoffs' : i < 10 ? 'Play-In' : 'Outside'}</td></tr>)}
-      </tbody></table></div>
+      </StatsTable>
     </article>)}</div>
   </section>;
 }
