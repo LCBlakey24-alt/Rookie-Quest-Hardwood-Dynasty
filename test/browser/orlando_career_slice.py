@@ -77,7 +77,7 @@ def verify_opening_game(page, champion, player_name):
     button(page, 'Dashboard').click()
     button(page, 'Quick Sim My Next Game').click()
     button(page, 'Results').click()
-    score = page.locator('.result-score-layout')
+    score = page.get_by_role('region', name='Final score', exact=True)
     expect(score).to_contain_text('Orlando Comets', ignore_case=True)
     opening_result = score.inner_text()
     resume(page)
