@@ -13,7 +13,8 @@ type Brief = {
   duties: StaffDuty[];
   policy?: Policy;
 };
-type Candidate = StaffMember & Brief;
+export type StaffCandidate = StaffMember & Brief;
+type Candidate = StaffCandidate;
 type PipelineCandidate = Candidate & { age: number; arrived: number; formerPlayerId?: string };
 
 function candidate(id: string, name: string, role: StaffMember['role'], salary: number,
@@ -34,7 +35,7 @@ export const staffCandidates: Candidate[] = [
     { department: 'Coaching', description: 'Runs defensive sessions and favours strong perimeter defenders and rim protectors.', duties: ['training', 'lineup'], policy: 'defence' }),
   candidate('staff-farah-ali', 'Farah Ali', 'Shooting Coach', 19000, 'Data Driven',
     { development: 83, tacticalKnowledge: 70, analytics: 76 },
-    { department: 'Coaching', description: 'Runs attack sessions and flags shooting-zone strengths. Individual skill drills are future work.', duties: ['training'], policy: 'attack' }),
+    { department: 'Coaching', description: 'Runs attack sessions and flags shooting-zone strengths. Can lead eligible team drills.', duties: ['training'], policy: 'attack' }),
   candidate('staff-izzy-hughes', 'Izzy Hughes', 'Assistant Coach', 21000, 'Youth Focused',
     { evaluation: 69, development: 78, tacticalKnowledge: 72 },
     { department: 'Coaching', description: 'Breaks close lineup calls toward younger players with room to develop.', duties: ['lineup'], policy: 'youth' }),
@@ -46,7 +47,7 @@ export const staffCandidates: Candidate[] = [
     { department: 'Performance', description: 'Available for assessments and supervised recovery in the Medical Room.', duties: [] }),
   candidate('staff-lucia-costa', 'Lucia Costa', 'International Scout', 21000, 'Data Driven',
     { scouting: 87, evaluation: 73, analytics: 76 },
-    { department: 'Scouting', description: 'Can write free-agent reports. Overseas scouting waits for playable international leagues.', duties: [] }),
+    { department: 'Scouting', description: 'Writes named scouting reports for eligible recruitment targets.', duties: [] }),
   candidate('staff-malik-barnes', 'Malik Barnes', 'Recruitment Scout', 18500, 'Win Now',
     { scouting: 80, evaluation: 75, negotiation: 63 },
     { department: 'Scouting', description: 'Can write free-agent reports and offers a win-now view of current players.', duties: [] }),
@@ -58,8 +59,43 @@ export const staffCandidates: Candidate[] = [
     { department: 'Front office', description: 'Flags expiring player deals. Does not sign, sell or negotiate.', duties: [] }),
 ];
 
+const marketProfiles: Record<Exclude<StaffMember['role'], 'General Manager'>, { brief: Brief; primary: (rating: number) => Partial<StaffMember> }> = {
+  'Assistant Coach': { brief: { department: 'Coaching', description: 'Advises on lineups and leads eligible team sessions.', duties: ['training', 'lineup'] }, primary: (r) => ({ tacticalKnowledge: r, evaluation: r - 2 }) },
+  'Offensive Coordinator': { brief: { department: 'Coaching', description: 'Plans attacking sessions and favours players who can create or finish shots.', duties: ['training', 'lineup'], policy: 'attack' }, primary: (r) => ({ tacticalKnowledge: r, development: r - 4 }) },
+  'Defensive Coordinator': { brief: { department: 'Coaching', description: 'Runs defensive sessions and favours strong perimeter defenders and rim protectors.', duties: ['training', 'lineup'], policy: 'defence' }, primary: (r) => ({ tacticalKnowledge: r, evaluation: r - 6 }) },
+  'Development Coach': { brief: { department: 'Coaching', description: 'Leads development sessions and favours younger players in close selection decisions.', duties: ['training', 'lineup'], policy: 'youth' }, primary: (r) => ({ development: r, evaluation: r - 5 }) },
+  'Shooting Coach': { brief: { department: 'Coaching', description: 'Helps plan attacking sessions, leads team drills and reviews shooting-zone strengths.', duties: ['training'], policy: 'attack' }, primary: (r) => ({ development: r, tacticalKnowledge: r - 7 }) },
+  'Strength & Conditioning Coach': { brief: { department: 'Performance', description: 'Plans physical preparation and recovery; eligible staff support supervised rehab.', duties: ['training'], policy: 'recovery' }, primary: (r) => ({ medical: r, development: r - 6 }) },
+  'Physio': { brief: { department: 'Performance', description: 'Assesses injuries and supports supervised recovery in the Medical Room.', duties: [] }, primary: (r) => ({ medical: r, evaluation: r - 5 }) },
+  'Head Scout': { brief: { department: 'Scouting', description: 'Writes named scouting reports with estimates of player strengths and weaknesses.', duties: [] }, primary: (r) => ({ scouting: r, evaluation: r - 2 }) },
+  'Recruitment Scout': { brief: { department: 'Scouting', description: 'Writes named reports to compare available players before making an offer.', duties: [] }, primary: (r) => ({ scouting: r, evaluation: r - 6 }) },
+  'International Scout': { brief: { department: 'Scouting', description: 'Writes named reports for eligible targets in the recruitment pool.', duties: [] }, primary: (r) => ({ scouting: r, evaluation: r - 4 }) },
+  'Data Analyst': { brief: { department: 'Front office', description: 'Reports available shooting-zone strengths without changing lineups or tactics.', duties: [] }, primary: (r) => ({ analytics: r, evaluation: r - 5 }) },
+  'Contracts Specialist': { brief: { department: 'Front office', description: 'Flags expiring player deals. The GM still makes the final contract decisions.', duties: [] }, primary: (r) => ({ negotiation: r, evaluation: r - 8 }) },
+};
+
+// Keep v1 generation order append-only so a saved staff ID keeps its original profile.
+const extendedMarket = (() => {
+  const rng = careerRng('staff-recruitment-market-v1');
+  const used = new Set([...staffCandidates, ...starterStaffPool].map(({ name }) => name));
+  const personalities = ['Balanced', 'Data Driven', 'Youth Focused', 'Win Now', 'Conservative', 'Aggressive'] as const;
+  return (Object.entries(marketProfiles) as [keyof typeof marketProfiles, typeof marketProfiles[keyof typeof marketProfiles]][])
+    .flatMap(([role, profile]) => [65, 74, 85].map((base, tier) => {
+      let name: string;
+      do name = generatedPersonName(rng); while (used.has(name));
+      used.add(name);
+      const rating = base + Math.floor(rng() * 8);
+      const cost = [12500, 16500, 21500][tier] + 500 * Math.floor(rng() * 5);
+      const id = `staff-market-v1-${role.toLowerCase().replace(/[^a-z]+/g, '-')}-${tier + 1}`;
+      return candidate(id, name, role, cost, personalities[Math.floor(rng() * personalities.length)],
+        { analytics: Math.min(95, rating - 6 + Math.floor(rng() * 9)), ...profile.primary(rating) }, profile.brief);
+    }));
+})();
+
+const baseMarket = [...staffCandidates, ...extendedMarket];
+
 export function candidatesForDepartment(department?: StaffDepartment): Candidate[] {
-  return [...staffCandidates, ...(department?.pipeline ?? [])];
+  return [...baseMarket, ...(department?.pipeline ?? [])];
 }
 
 export function advanceStaffPipeline(department: StaffDepartment | undefined, retiring: Player[], season: number, seed: number) {
@@ -91,7 +127,7 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
 const starterLead: Record<StaffDuty, StaffMember> = { training: starterStaffPool[2], lineup: starterStaffPool[0] };
 
 export function normaliseDepartment(value?: StaffDepartment | null): StaffDepartment | undefined {
-  const ids = new Set(staffCandidates.map(({ id }) => id));
+  const ids = new Set(baseMarket.map(({ id }) => id));
   const pipeline = Array.isArray(value?.pipeline) ? value.pipeline.filter((member) => {
     if (!member || typeof member.id !== 'string' || !/^staff-(intake|alumni)-/.test(member.id) || ids.has(member.id)
       || typeof member.name !== 'string' || !Number.isInteger(member.age) || !Number.isInteger(member.arrived)
@@ -100,7 +136,7 @@ export function normaliseDepartment(value?: StaffDepartment | null): StaffDepart
     ids.add(member.id);
     return true;
   }) : [];
-  const candidates = [...staffCandidates, ...pipeline];
+  const candidates = [...baseMarket, ...pipeline];
   const hires = Array.isArray(value?.hires) ? candidates.filter(({ id }) => value.hires.includes(id)).map(({ id }) => id) : [];
   if (!hires.length && !pipeline.length) return undefined;
   const next: StaffDepartment = { hires, ...(pipeline.length ? { pipeline } : {}) };

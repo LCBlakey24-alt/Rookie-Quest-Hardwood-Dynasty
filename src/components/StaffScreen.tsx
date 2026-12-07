@@ -1,11 +1,11 @@
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
+import { StaffMarket } from './StaffMarket';
 import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
   calculateStaffBudget,
   calculateUsedStaffBudget,
-  canHireStaffMember,
   createStaffOpinion,
   getStaffTaskQuality,
   type StaffMember,
@@ -22,12 +22,10 @@ type StaffScreenProps = {
 };
 
 export function StaffScreen({ team, routine, onChange, children }: StaffScreenProps) {
-  const [filter, setFilter] = useState('All departments');
+  const [recruiting, setRecruiting] = useState(false);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
   const staffCandidates = candidatesForDepartment(routine.department);
-  const available = staffCandidates.filter(({ id, department }) =>
-    !routine.department?.hires.includes(id) && (filter === 'All departments' || filter === department));
   const budget = calculateStaffBudget(team);
   const usedBudget = calculateUsedStaffBudget(staff);
   const budgetRemaining = Math.max(0, budget.annualBudget - usedBudget);
@@ -37,15 +35,27 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
   const staffOpinions = leadPlayer ? staff.slice(0, 3).map((member) => createStaffOpinion(leadPlayer, member)) : [];
   const developmentOpinions = developmentPlayer ? staff.slice(0, 2).map((member) => createStaffOpinion(developmentPlayer, member)) : [];
 
+  const staffNavigation = <nav className="staff-market-nav" aria-label="Staff pages">
+    <button type="button" className={recruiting ? 'option-button' : 'option-button active'} aria-pressed={!recruiting} onClick={() => setRecruiting(false)}>Club Staff</button>
+    <button type="button" className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting} onClick={() => setRecruiting(true)}>Staff Recruitment</button>
+  </nav>;
+
+  if (recruiting) return <section className="staff-screen">
+    {staffNavigation}
+    <StaffMarket team={team} department={routine.department}
+      onHire={(id) => onChange((current) => ({ ...current, department: hireStaff(team, current.department, id) }))} />
+  </section>;
+
   return (
     <section className="staff-screen">
+      {staffNavigation}
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Club Staff</p>
           <h3>{team.name} backroom team</h3>
           <p className="muted">Review your staff, delegate practice and lineups, and make the final call.</p>
         </div>
-        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span> <a href="#staff-ratings" className="secondary-action">Staff ratings &amp; role fit</a> <a href="#staff-market" className="secondary-action">Browse staff market</a></div>
+        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span> <a href="#staff-ratings" className="secondary-action">Staff ratings &amp; role fit</a></div>
       </div>
 
       <section className="roster-summary-grid">
@@ -124,38 +134,6 @@ export function StaffScreen({ team, routine, onChange, children }: StaffScreenPr
         </article>
       </section>
 
-      <article id="staff-market" className="panel staff-panel">
-        <div className="panel-header">
-          <div><p className="eyebrow">Recruitment</p><h3>Staff market</h3></div>
-          <label>Department <select value={filter} onChange={(event) => setFilter(event.target.value)}>
-            {['All departments', 'Coaching', 'Scouting', 'Performance', 'Front office'].map((name) =>
-              <option key={name} value={name}>{name}</option>)}
-          </select></label>
-        </div>
-        <p className="muted">Hire within the staff allowance and available posts. Hire decisions are always yours. New coaches can be assigned above. Eligible medical staff also work in the Medical Room. Staff wages do not yet debit club cash.</p>
-        <div className="staff-hire-grid">
-          {available.map((candidate) => {
-            const allowed = canHireStaffMember(staff, candidate, budget);
-            return <div className="staff-hire-card" key={candidate.id}>
-              <div><strong>{candidate.name}</strong><span>{candidate.role} · {candidate.personality}</span></div>
-              <span>{candidate.description}</span>
-              {'formerPlayerId' in candidate && typeof candidate.formerPlayerId === 'string' && <span className="chip">Former player</span>}
-              <span className="muted">{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Advisory only'}</span>
-              <span>Match Review {reportStaffSnapshot(candidate).review}/100 · {staffReviewStyle(candidate.id)} · £{candidate.salary.toLocaleString()}/yr</span>
-              <details>
-                <summary>Review style trade-off</summary>
-                <p>{reviewStyles[staffReviewStyle(candidate.id)].strength} {reviewStyles[staffReviewStyle(candidate.id)].tradeoff}</p>
-              </details>
-              {!allowed.canHire && <span className="warning">{staffSlotsRemaining === 0 ? 'No open staff posts' : 'Over staff allowance'}</span>}
-              <button className="secondary-action" disabled={!allowed.canHire} onClick={() =>
-                onChange((current) => ({ ...current, department: hireStaff(team, current.department, candidate.id) }))}>
-                Hire {candidate.name}
-              </button>
-            </div>;
-          })}
-        </div>
-        {!available.length && <p className="muted">No available candidates in this department.</p>}
-      </article>
     </section>
   );
 }
