@@ -49,6 +49,21 @@ with sync_playwright() as pw:
     expect(choices.first).to_be_hidden()
     expect(page.locator('[data-club-offer]').first).to_be_focused()
     page.set_viewport_size({'width': 1280, 'height': 800})
+    for league, club, alternate, trim in [
+        ('BSBL · Great Britain', 'Bristol Breakers', '#0B1020', '#FFE3B4'),
+        ('FPL · France', 'Paris Signal', '#613628', '#EDCD93'),
+    ]:
+        button(league).click()
+        button('View club offer: ' + club).click()
+        page.get_by_text('Home, away & alternate kits', exact=True).click()
+        offer = page.get_by_role('region', name='Club offer')
+        assert offer.evaluate("el => getComputedStyle(el).getPropertyValue('--club-trim').trim()") == trim
+        kits = offer.locator('figure[data-kit-body]')
+        expect(kits).to_have_count(3)
+        expect(kits.last).to_have_attribute('data-kit-body', alternate)
+        for garment in kits.locator('[data-kit-garment]').all():
+            expect(garment).to_have_attribute('stroke', trim)
+        button('Back to clubs').click()
     button('NABL · US & Canada').click()
     button('View club offer: Orlando Comets').click()
     button('Accept job').click()
@@ -67,6 +82,19 @@ with sync_playwright() as pw:
         expect(emblem).to_have_attribute('src', '/league-marks/conferences/' + name.lower().replace(' ', '-') + '.svg')
         college_assets.append(emblem.evaluate('async img => { await img.decode(); return img.src; }'))
     assert len(set(college_assets)) == len(college_assets) == 16
+    button('Prospect board').click()
+    school = page.get_by_role('combobox', name='Prospect school')
+    for name, face in [('Portland ME Foundry College', 'Teko'), ('Providence Cyclones College', 'Cinzel')]:
+        school.select_option(label=name)
+        heading = page.get_by_role('heading', name=name, exact=True)
+        expect(heading).to_be_visible()
+        wordmark = heading.locator('.club-wordmark-name')
+        assert face in wordmark.evaluate('el => getComputedStyle(el).fontFamily')
+        emblem = page.locator('.college-school-heading img')
+        assert emblem.evaluate('async img => { await img.decode(); return img.naturalWidth > 0; }')
+    school.select_option(label='All colleges')
+    expect(page.get_by_role('heading', name='College prospect board', exact=True)).to_be_visible()
+    expect(page.locator('.college-school-heading')).to_have_count(0)
     assert not errors, errors
     browser.close()
-    print('17 selectable professional league marks, the college circuit and 16 conference emblems passed.')
+    print('17 pro league marks, Bristol and Paris strips, all conference emblems and selected school wordmarks passed.')

@@ -1,3 +1,4 @@
+import { collegeSupportingColours } from './clubSupportingColours';
 import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
 import { createSeasonFixtures } from './fixtures';
@@ -42,7 +43,8 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
     const id = `col-${group+1}-${slot+1}`;
     const shortName = `U${(i+1).toString(36).toUpperCase().padStart(2,'0')}`;
     const nickname = nicknames[(i*7 + group)%nicknames.length];
-    const primaryColor = palette[(slot + 3*group) % palette.length], secondaryColor='#101b2d';
+    const primaryColor = palette[(slot + 3*group) % palette.length];
+    const [secondaryColor, tertiaryColor] = collegeSupportingColours(conference, slot);
     const reputation = 57+seededDrawKey(id,'program')%29;
     const name = `${locality} ${nickname} College`;
     // Four staggered recruiting places age together. Graduating players make room for the next intake.
@@ -65,7 +67,7 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
       }),classYear:year,entrySeason};
     });
     return {id,name,conference,city:locality,shortName,nation:'United States',primaryColor,secondaryColor,
-      tertiaryColor:'#dbeafe',reputation,roster,logoUrl:clubCrestImage({ id, name, shortName, primaryColor, secondaryColor }),
+      tertiaryColor,reputation,roster,logoUrl:clubCrestImage({ id, name, shortName, primaryColor, secondaryColor }),
       identity:conference,playStyle:'Balanced Team Basketball',foundedYear:1901+(i*17)%67,championships:0,
       historicPlayers:[],legacyStory:`${name} competes in the ${conference}.`,record:{wins:0,losses:0}};
   }));

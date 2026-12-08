@@ -10,7 +10,7 @@ import type { ManagerRoutine } from '../game/managerRoutine';
 import { dutyLead } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
 import { TeamLogo } from './TeamLogo';
-import { PlayerPortrait } from './PlayerPortrait';
+import { PlayerPortrait, PlayerPortraitName } from './PlayerPortrait';
 import { LeagueMark } from './LeagueIdentity';
 import { leagueForRules } from '../data/competitions';
 import '../styles/club-offer.css';
@@ -25,6 +25,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
 }) {
   const [name, setName] = useState(team.name);
   const [preset, setPreset] = useState<ManagementPreset>('hands-on');
+  const [squadOpen, setSquadOpen] = useState(false);
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
@@ -96,6 +97,12 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
                 <div className="offer-rating"><b>{player.overall} <small>OVR</small></b>{prospect?.id === player.id && <span>{player.potential} POT</span>}</div>
               </li>)}
             </ul>
+            <details className="offer-disclosure" onToggle={event => setSquadOpen(event.currentTarget.open)}>
+              <summary>Full squad ({team.roster.length})</summary>
+              {squadOpen && <ul className="offer-roster">{team.roster.map(player => <li key={player.id}>
+                <PlayerPortraitName player={player} team={team} position />
+              </li>)}</ul>}
+            </details>
             <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} /></details>
           </section>
         </div>

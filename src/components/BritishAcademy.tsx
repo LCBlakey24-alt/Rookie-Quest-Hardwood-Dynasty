@@ -1,3 +1,4 @@
+import { PlayerPortraitName } from './PlayerPortrait';
 import { useState } from 'react';
 import { ACADEMY_DEAL_WAGE, ACADEMY_DEAL_YEARS, ACADEMY_FINAL_AGE, ACADEMY_SENIOR_MIN_AGE,
   academyPromotionStatus, academyScouts, type BritishAcademyState } from '../game/britishAcademy';
@@ -41,7 +42,7 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
         const check = academyPromotionStatus(academy, team, player.id, season, wageLimit);
         return <article className="box-score-row" key={player.id} aria-label={player.name}>
           <div>
-            <strong>{player.name}</strong>
+            <PlayerPortraitName player={player} team={team} />
             <span>{player.position} · Age {player.age} · Joined academy Season {intakeSeason}</span>
             {report ? <details open>
               <summary>{report.coach} · Season {report.season} scouting report</summary>

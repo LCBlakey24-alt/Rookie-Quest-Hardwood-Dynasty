@@ -1,3 +1,4 @@
+import { PlayerPortraitName } from './PlayerPortrait';
 import { recruitmentRules } from '../data/recruitmentRules';
 import type { LeagueKey } from '../data/competitions';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -87,7 +88,7 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
             const shortlisted = shortlist.includes(player.id);
             return <div className="box-score-row" key={player.id}>
               <div>
-                <strong>{player.name}</strong>
+                <PlayerPortraitName player={player} />
                 <span>Age {player.age} · {player.position} · Unsigned</span>
                 {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
                 <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />

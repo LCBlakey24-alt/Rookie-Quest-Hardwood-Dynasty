@@ -1,3 +1,4 @@
+import { nationalSupportingColours } from './clubSupportingColours';
 import { nationalFormats, nationalKeys, type NationalKey } from './nationalFormats';
 import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
@@ -66,11 +67,12 @@ function createTeams(key: NationalKey): Team[] {
     const shortName = `${city.normalize('NFKD').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase()}${(i+1).toString(36).toUpperCase()}`;
     const draw = (field: string) => seededDrawKey(id, field);
     const reputation = 63 + draw('rep') % 25;
-    const primaryColor = colours[(i + tag.charCodeAt(0)) % colours.length], secondaryColor = '#111a2b';
+    const primaryColor = colours[(i + tag.charCodeAt(0)) % colours.length];
+    const [secondaryColor, tertiaryColor] = nationalSupportingColours(key, i);
     const style = styles[draw('style') % styles.length];
     const nation = key === 'OPS' ? city === 'Auckland' ? 'New Zealand' : 'Australia' : key === 'FPL' && city === 'Monaco' ? 'Monaco' : nationalFormats[key].region;
     return {
-      id, city, name, shortName, nation, primaryColor, secondaryColor, reputation,
+      id, city, name, shortName, nation, primaryColor, secondaryColor, tertiaryColor, reputation,
       identity: nationalDivision(id) ? `${nationalDivision(id)} Division` : style, playStyle: style,
       foundedYear: 1959 + draw('founded') % 52, championships: reputation > 81 ? draw('titles') % 5 : 0,
       historicPlayers: [], legacyStory: `${city} franchise in the ${nationalFormats[key].title}.`,

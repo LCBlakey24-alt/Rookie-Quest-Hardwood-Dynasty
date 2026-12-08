@@ -74,3 +74,12 @@
   .offer-objective { border: 0; border-block-start: 1px solid #677684; padding: .55rem 0 0; }
 }
 :root:is([data-text-size="150"], [data-text-size="200"]) .offer-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+
+.offer-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .55rem 1rem;
+  margin: .7rem 0 .3rem;
+  padding: 0;
+  list-style: none;
+}

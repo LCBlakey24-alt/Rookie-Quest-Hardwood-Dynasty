@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { after, test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,6 +15,41 @@ const { clubStrip } = await server.ssrLoadModule('/src/game/clubVisuals.ts');
 const { createPlaceholderCrest } = await server.ssrLoadModule('/src/game/clubIdentity.ts');
 const { getStockMark } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { TeamLogo } = await server.ssrLoadModule('/src/components/TeamLogo.tsx');
+
+test('every professional and college team has a distinct game palette and a bundled display face', async () => {
+  const { clubTheme, clubFontChoices } = await server.ssrLoadModule('/src/game/clubTheme.ts');
+  const families = new Set(clubFontChoices.map(choice => choice.family));
+  const schools = collegeTeams(1, 17);
+  const palettes = new Map();
+  for (const club of [...allStockClubs, ...schools]) {
+    const { canvas, primary, secondary, trim, family } = clubTheme(club);
+    const key = [canvas, primary, secondary, trim].join('/').toLowerCase();
+    assert.ok(!palettes.has(key), `${club.name} shares its colours with ${palettes.get(key)}`);
+    palettes.set(key, club.name);
+    assert.ok(families.has(family), `${club.name} uses an unbundled face`);
+    assert.equal(clubStrip(club, 'home').body, primary);
+    assert.equal(clubStrip(club, 'alternate').body, secondary);
+    assert.equal(trim, club.tertiaryColor);
+    for (const side of ['home', 'away', 'alternate']) assert.equal(clubStrip(club, side).trim, trim);
+    if (getStockMark(club.id)) {
+      const badge = await readFile(new URL(`../public/team-crests/${club.id}.svg`, import.meta.url), 'utf8');
+      assert.ok(badge.toLowerCase().includes(trim.toLowerCase()), `${club.name} trim should match its badge`);
+    }
+  }
+  // The next college intake changes the roster independently of school identity.
+  assert.deepEqual(schools.map(clubTheme), collegeTeams(7, 99).map(clubTheme));
+});
+
+test('a managed club saved before national teams received trim retains its kit colours', async () => {
+  const { decodeLocalSeasonSave, encodeLocalSeasonSave } = await server.ssrLoadModule('/src/game/localSave.ts');
+  const paris = allStockClubs.find(club => club.id === 'fpl-01');
+  const old = { ...paris, secondaryColor: '#111a2b', tertiaryColor: undefined };
+  const raw = { version: 12, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
+  const saved = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(JSON.stringify(raw)))).selectedTeamState;
+  assert.notEqual(paris.secondaryColor, old.secondaryColor);
+  assert.equal(clubStrip(saved, 'home').trim, old.secondaryColor);
+  assert.equal(clubStrip(saved, 'alternate').body, old.secondaryColor);
+});
 
 test('all professional and college club slots resolve to a named motif or an existing original British badge', () => {
   const fullMarks = new Set();

@@ -121,3 +121,18 @@
 :root:not([data-high-contrast="true"]) .gm-career-view .competition-heading .competition-heading-lockup .eyebrow {
   color: var(--league-accent) !important;
 }
+
+.college-school-heading {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding-inline-start: .7rem;
+  border-inline-start: 3px solid var(--club-trim-rule);
+}
+.college-school-heading .eyebrow { margin: 0 0 .35rem; }
+.college-school-heading h3 {
+  margin: 0;
+  font: var(--club-heading-weight) clamp(1.35rem, 2.5vw, 2rem)/1.05 var(--club-heading-font);
+  letter-spacing: var(--club-heading-tracking);
+  text-transform: var(--club-heading-case);
+}

@@ -1,4 +1,7 @@
-import { ClubTableName } from './TeamLogo';
+import { PlayerPortraitName } from './PlayerPortrait';
+import { ClubTableName, TeamLogo } from './TeamLogo';
+import { ClubWordmark } from './ClubWordmark';
+import { clubThemeProperties } from '../game/clubTheme';
 import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import { useMemo, useState } from 'react';
@@ -25,6 +28,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
   const scouts=recruitmentScouts(department);
   const availableScout=scouts.find(s=>s.id===scoutId)?.id??scouts[0]?.id??'';
   const idMap=useMemo(()=>new Map(teams.map(t=>[t.id,t])),[teams]);
+  const selectedSchool=idMap.get(school);
   const view=useMemo(()=>collegeOverview(teams,schedule,state.games),[teams,schedule,state.games]);
   const candidates=useMemo(()=>section==='Prospect board'?collegeCandidates(teams,state.games):[],[section,teams,state.games]);
   const selection=candidates.filter(({player,school:club})=>(school==='all'||school===club.id)
@@ -98,7 +102,12 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
       </article>
     </>}
     {section==='Prospect board'&&<article className="panel">
-      <h3>College prospect board</h3>
+      {selectedSchool ? <header className="college-school-heading" style={clubThemeProperties(selectedSchool)}>
+        <TeamLogo club={selectedSchool} teamId={selectedSchool.id} teamName={selectedSchool.name} logoSrc={selectedSchool.logoUrl} size={48} decorative />
+        <div><p className="eyebrow">Prospect board</p>
+          <h3 aria-label={selectedSchool.name}><ClubWordmark team={selectedSchool} /></h3>
+        </div>
+      </header> : <h3>College prospect board</h3>}
       {previous?.reports?.length ? <details><summary>Archived scout reports · season {previous.season}</summary>
         <ul>{previous.reports.map(report=><li key={report.playerId}>{report.name}: {report.low}–{report.high} · {report.author} · {report.reviewedGames} games</li>)}</ul>
       </details> : null}
@@ -121,7 +130,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
         const {player,school:club,appearances}=row;
         const watched=state.watch.includes(player.id);
         const report=state.reports.find(r=>r.playerId===player.id);
-        return <tr key={player.id}><th scope="row">{player.name} · {player.position}</th><td>{club.name}</td>
+        return <tr key={player.id}><th scope="row"><PlayerPortraitName player={player} team={club} position /></th><td>{club.name}</td>
           <td>{collegeClassLabels[player.classYear-1]} · {player.age}</td><td>{appearances}</td>
           <td>{appearances?[row.points,row.rebounds,row.assists].map(n=>(n/appearances).toFixed(1)).join(' / '):'—'}</td>
           <td><button className="secondary-action" aria-label={`${watched?'Unwatch':'Watch'} ${player.name}`} onClick={()=>watch(player.id)}

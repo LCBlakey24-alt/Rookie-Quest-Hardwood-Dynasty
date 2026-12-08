@@ -48,18 +48,24 @@ const armBinding = 'M15 116q-2 16-15 28m105-28q2 16 15 28';
 
 type PortraitProps = {
   player: Player;
-  team: KitTeam;
+  team?: KitTeam;
   decorative?: boolean;
   compact?: boolean;
   kitSide?: KitSide;
 };
 
+// Unattached players wear a plain training vest until they join a club.
+const trainingVest = {
+  body: '#394654', trim: '#a7b3be', motif: '#394654', text: '#ffffff',
+  pattern: 'pillars', wordmark: '', font: undefined,
+} as const;
+
 export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home' }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
-  const jersey = clubStrip(team, kitSide);
-  const typeface = clubTypeface(team.id, jersey.font ? { base: '', font: jersey.font } : team.brand);
+  const jersey = team ? clubStrip(team, kitSide) : trainingVest;
+  const typeface = clubTypeface(team?.id ?? '', jersey.font ? { base: '', font: jersey.font } : team?.brand);
   const plate = portraitPlate(player, compact);
   const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
   const loaded = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
@@ -192,9 +198,9 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
       <path d={uniform} fill={`url(#${id}-cloth)`}/>
       <path d="m26 113 7 31m61-31-7 31" stroke="#121722" strokeWidth="1.6" opacity=".28"/>
-      <text x="60" y="140" textAnchor="middle" fill={jersey.text} stroke={jersey.body} strokeWidth="1.5" paintOrder="stroke"
+      {jersey.wordmark && <text x="60" y="140" textAnchor="middle" fill={jersey.text} stroke={jersey.body} strokeWidth="1.5" paintOrder="stroke"
         fontSize="10.6" fontWeight={typeface.weight} letterSpacing={typeface.tracking} fontFamily={`"${typeface.family}", system-ui, sans-serif`}
-        textLength={jersey.wordmark.length > 8 ? 58 : undefined} lengthAdjust="spacingAndGlyphs">{jersey.wordmark.toUpperCase()}</text>
+        textLength={jersey.wordmark.length > 8 ? 58 : undefined} lengthAdjust="spacingAndGlyphs">{jersey.wordmark.toUpperCase()}</text>}
     </g>
     <g fill="none">
       <path d={armBinding} stroke={jersey.trim} strokeWidth="2.8"/><path d={knitCollar} stroke={jersey.trim} strokeWidth="3.1"/>
@@ -202,3 +208,11 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     </g>
   </svg>;
 });
+
+
+export function PlayerPortraitName({ player, team, position = false }: Pick<PortraitProps, 'player' | 'team'> & { position?: boolean }) {
+  return <span className="scouting-player-name">
+    <PlayerPortrait player={player} team={team} compact decorative />
+    <strong>{player.name}{position && ` · ${player.position}`}</strong>
+  </span>;
+}

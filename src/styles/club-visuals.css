@@ -88,3 +88,14 @@
 .gm-palette-preview .club-identity-heading { margin: 0; font-size: clamp(1.3rem, 3vw, 1.9rem); }
 .gm-palette-preview-body { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem; }
 .gm-palette-preview-body :is(.nav-item,.primary-action) { width: auto; margin: 0; padding: .3rem .55rem; cursor: default; }
+
+.scouting-player-name, .box-score-row .scouting-player-name {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: 1.25;
+}
+.scouting-player-name .player-portrait { width: 2.1rem; height: auto; aspect-ratio: 5 / 6; border-color: #647587; border-radius: 2px; }

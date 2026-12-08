@@ -335,9 +335,11 @@ export function App({ initialNamed, storageNotice }: {
     ...draft.selections.map(({playerId})=>playerId), ...(draft.entryDepartures ?? []),
   ])].map(playerId=>({playerId,season:draft.season}))) ?? [], [careerHistory.nablDraftArchive]);
   const collegeYear = activeCollegeYear(careerHistory.collegeBasketball,currentSeason);
-  const collegePrograms = useMemo(() => activeView === 'College Basketball' && isNabl
-    ? collegeTeams(collegeYear, collegeSeed, collegeDepartures) : [], [activeView, isNabl, collegeYear, collegeSeed, collegeDepartures]);
-  const collegeSchedule = useMemo(() => collegePrograms.length ? collegeScheduleFor(collegePrograms, collegeYear) : [], [collegePrograms, collegeYear]);
+  const draftState = isNabl && careerHistory.nablDraft?.season === currentSeason ? careerHistory.nablDraft : undefined;
+  const showCollegePrograms = isNabl && (activeView === 'College Basketball' || (activeView === 'Draft Room' && Boolean(draftState)));
+  const collegePrograms = useMemo(() => showCollegePrograms
+    ? collegeTeams(collegeYear, collegeSeed, collegeDepartures) : [], [showCollegePrograms, collegeYear, collegeSeed, collegeDepartures]);
+  const collegeSchedule = useMemo(() => activeView === 'College Basketball' && collegePrograms.length ? collegeScheduleFor(collegePrograms, collegeYear) : [], [activeView, collegePrograms, collegeYear]);
   const collegeState = collegeSeasonFor(careerHistory.collegeBasketball, collegeYear);
   const [collegeNotice, setCollegeNotice] = useState<string | null>(null);
   const [draftNotice,setDraftNotice] = useState<string | null>(null);
@@ -392,7 +394,6 @@ export function App({ initialNamed, storageNotice }: {
   const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
   const champion = outstanding.length === 0 ? (post ? post.champion : getChampion(standings, playoffResults)) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
-  const draftState = isNabl && careerHistory.nablDraft?.season === currentSeason ? careerHistory.nablDraft : undefined;
   const draftPending = Boolean(draftState && !draftComplete(draftState));
   const collegeDraftFinished = Boolean(recapCollegeSeason(careerHistory.collegeBasketball)?.season === currentSeason);
   const rookieForecast = offseasonRoster && isNabl
@@ -1878,7 +1879,7 @@ export function App({ initialNamed, storageNotice }: {
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}
         />}
-        {activeView === 'Draft Room' && isNabl && <NablDraftScreen key={currentSeason} season={currentSeason}
+        {activeView === 'Draft Room' && isNabl && <NablDraftScreen key={currentSeason} programs={collegePrograms} season={currentSeason}
           lotteryWeights={nablLotteryWeights(careerHistory, currentSeason)}
           proFinished={Boolean(champion)} collegeFinished={collegeDraftFinished} state={draftState} managedId={selectedTeam.id}
           clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} reports={collegeState.reports}

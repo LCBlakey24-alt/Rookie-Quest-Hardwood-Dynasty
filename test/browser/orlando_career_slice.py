@@ -46,6 +46,10 @@ def complete_draft(page):
     available.select_option(index=1)
     player_id = available.input_value()
     player_name = available.locator('option:checked').inner_text().split(' · ')[0]
+    selected_portrait = page.locator('.draft-selected-player svg.player-portrait')
+    expect(selected_portrait).to_be_visible()
+    face = [selected_portrait.get_attribute(key) for key in ('data-face-recipe', 'data-face-detail')]
+    assert all(face)
     button(page, 'Draft selected player').click()
     resume(page)
     button(page, 'Draft Room').click()
@@ -60,10 +64,10 @@ def complete_draft(page):
     button(page, 'Start Season 2').click()
     expect(page.get_by_role('region', name='Club calendar')).to_contain_text('Season 2', timeout=30000)
     resume(page)
-    return player_id, player_name
+    return player_id, player_name, face
 
 
-def verify_opening_game(page, champion, player_name):
+def verify_opening_game(page, champion, player_name, face):
     button(page, 'Draft Room').click()
     expect(page.get_by_role('heading', name='Last completed draft · Season 1')).to_be_visible()
     page.get_by_text('View completed selections', exact=True).click()
@@ -73,7 +77,9 @@ def verify_opening_game(page, champion, player_name):
     button(page, 'College Basketball').click()
     expect(page.get_by_text(f'Season 1 winner: {champion}.', exact=True)).to_be_visible()
     button(page, 'Roster').click()
-    expect(button(page, player_name)).to_be_visible()
+    rookie = button(page, player_name).locator('svg.player-portrait')
+    expect(rookie).to_be_visible()
+    assert [rookie.get_attribute(key) for key in ('data-face-recipe', 'data-face-detail')] == face
     button(page, 'Dashboard').click()
     button(page, 'Quick Sim My Next Game').click()
     button(page, 'Results').click()
@@ -118,8 +124,8 @@ with sync_playwright() as playwright:
     page.get_by_label('Career name').fill('Orlando draft QA')
     button(page, 'Accept job').click()
     college_champion = finish_seasons(page)
-    selected_id, selected_name = complete_draft(page)
-    verify_opening_game(page, college_champion, selected_name)
+    selected_id, selected_name, rookie_face = complete_draft(page)
+    verify_opening_game(page, college_champion, selected_name, rookie_face)
     verify_export(page, selected_id)
     assert not errors, errors
     print(f'{college_champion} won the college championship. All 60 selections, Orlando rookie {selected_name} '

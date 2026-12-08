@@ -1,22 +1,25 @@
+import { PlayerPortraitName } from './PlayerPortrait';
 import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import type { NablLotteryWeights } from '../game/nablCouncil';
-import { useState } from 'react';
-import { collegeClassLabels } from '../data/collegeTeams';
+import { useMemo, useState } from 'react';
+import { collegeClassLabels, type CollegeTeam } from '../data/collegeTeams';
 import type { NABLDraftState } from '../game/nablDraft';
 import { unsignedPlayerForSeason, type DraftArchive, type RookieRights } from '../game/nablDraftRoster';
 import type { CollegeReport } from '../game/collegeCompetition';
 
 type Props = {
-  season:number; lotteryWeights?:NablLotteryWeights; proFinished:boolean; collegeFinished:boolean; state?:NABLDraftState; managedId:string;
+  programs:readonly CollegeTeam[]; season:number; lotteryWeights?:NablLotteryWeights; proFinished:boolean; collegeFinished:boolean; state?:NABLDraftState; managedId:string;
   clubNames:ReadonlyMap<string,string>; reports:readonly CollegeReport[]; archive:readonly DraftArchive[];
   rights:readonly RookieRights[]; canClaim:boolean; onClaim:(playerId:string)=>void;
   busy:boolean; notice?:string|null; onStart:()=>void; onPick:(playerId:string)=>void; onAuto:()=>void; openCollege:()=>void;
 };
-export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinished,state,managedId,clubNames,reports,archive,rights,canClaim,onClaim,
+export function NablDraftScreen({programs,season,lotteryWeights,proFinished,collegeFinished,state,managedId,clubNames,reports,archive,rights,canClaim,onClaim,
   busy,notice,onStart,onPick,onAuto,openCollege}:Props) {
   const [choice,setChoice]=useState('');
+  const schools = useMemo(() => new Map(programs.map(school => [school.name, school])), [programs]);
   const picked=new Set(state?.selections.map(p=>p.playerId)??[]);
+  const chosen = state?.prospects.find(p => p.player.id === choice && !picked.has(choice));
   const next=state?.order[state.selections.length];
   const lotteryMode = (state ? state.lotteryWeights : lotteryWeights) === 'equal-weight-trial'
     ? 'Equal-weight trial: all 16 lottery teams have base weight 1. Pick safeguards still apply.'
@@ -51,6 +54,7 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
               {p.player.name} · {p.player.position} · {p.school}
             </option>)}
           </select></label>{' '}
+          {chosen && <p className="draft-selected-player"><PlayerPortraitName player={chosen.player} team={schools.get(chosen.school)} position /></p>}
           <button className="primary-action" disabled={busy||!choice||picked.has(choice)} onClick={()=>{onPick(choice);setChoice('');}}>Draft selected player</button>{' '}
           <button className="secondary-action" disabled={busy} onClick={onAuto}>Auto-pick remaining selections</button>
         </>}
@@ -61,7 +65,7 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
         <StatsTable label="Draft class" columns={['Prospect', 'Source', 'Entry', 'GP', 'PTS / REB / AST', 'Scout report']}>
           {state.prospects.filter(p=>!picked.has(p.player.id)||p.player.id===choice).slice(0,30).map(p=>{
             const report=reports.find(r=>r.playerId===p.player.id);
-            return <tr key={p.player.id}><th scope="row">{p.player.name} · {p.player.position}</th><td>{p.school}</td>
+            return <tr key={p.player.id}><th scope="row"><PlayerPortraitName player={p.player} team={schools.get(p.school)} position /></th><td>{p.school}</td>
               <td>{p.classYear ? collegeClassLabels[p.classYear-1] : 'International'}{p.declaredEarly?' · Early entry':p.entryPath?' · Automatic':''}</td><td>{p.appearances}</td>
               <td>{p.appearances?[p.points,p.rebounds,p.assists].map(n=>(n/p.appearances).toFixed(1)).join(' / '):'—'}</td>
               <td>{report?`${report.low}–${report.high} · ${report.author}`:'Not scouted'}</td></tr>;
@@ -80,7 +84,7 @@ export function NablDraftScreen({season,lotteryWeights,proFinished,collegeFinish
     {managedRights.length>0&&<article className="panel">
       <h3>Unsigned draft rights</h3>
       <p>A roster spot is required to sign. Your club keeps the rights until the player signs or retires.</p>
-      <ul>{managedRights.map(row=><li key={row.player.id}>{row.player.name} · Age {row.player.age} · Pick {row.number} · Season {row.season}{' '}
+      <ul>{managedRights.map(row=><li key={row.player.id}><PlayerPortraitName player={row.player} /> · Age {row.player.age} · Pick {row.number} · Season {row.season}{' '}
         <button className="secondary-action" disabled={busy||!canClaim} onClick={()=>onClaim(row.player.id)}>Sign {row.player.name}</button>
       </li>)}</ul>
     </article>}

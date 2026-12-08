@@ -144,8 +144,8 @@ test('unconfigured overseas clubs keep a stable packaged font and tinted canvas 
 test('media-day head plates follow the exact player through reload and transfer, while a different seed keeps its own face', async () => {
   const { portraitPlate } = await server.ssrLoadModule('/src/game/clubVisuals.ts');
   const { nablTeams } = await server.ssrLoadModule('/src/data/nabl.ts');
-  const amari = nablTeams.find(t => t.id === 'nabl-orl').roster.find(p => p.id === 'nabl-orl-p1');
-  const players = [...teams[0].roster, amari];
+  const orlando = nablTeams.find(t => t.id === 'nabl-orl');
+  const players = [...teams[0].roster, ...orlando.roster];
   assert.equal(new Set(players.map(player => portraitPlate(player))).size, players.length);
   for (const player of players) {
     const file = player.name.toLowerCase().replaceAll(' ', '-');
@@ -182,4 +182,22 @@ test('unconfigured international kits have stable varied patterns and a separate
       assert.equal(clubStrip({ ...team, kit: { pattern: 'crown', away: '#fefefe' } }, side).pattern, 'crown');
     }
   }
+});
+
+test('every opening pro and college player has individual facial features that survive changing clubs', async () => {
+  const { allStockClubs } = await server.ssrLoadModule('/src/data/competitions.ts');
+  const { collegeTeams } = await server.ssrLoadModule('/src/data/collegeTeams.ts');
+  const { portraitTexture } = await server.ssrLoadModule('/src/game/clubVisuals.ts');
+  const clubs = [...allStockClubs, ...collegeTeams(1, 123)];
+  const faces = new Set();
+  for (const club of clubs) {
+    for (const player of club.roster) {
+      const face = p => JSON.stringify([portraitRecipe(p), portraitTexture(p)]);
+      const signature = face(player);
+      assert.ok(!faces.has(signature), 'Repeated face on ' + club.name + ': ' + player.name);
+      faces.add(signature);
+      assert.equal(face({ ...player, age: player.age + 1, teamId: 'new-club' }), signature);
+    }
+  }
+  assert.equal(faces.size, clubs.reduce((n, club) => n + club.roster.length, 0));
 });
