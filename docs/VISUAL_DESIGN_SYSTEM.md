@@ -61,6 +61,10 @@ The final report reuses the scoreboard. A two-row table shows saved quarter or h
 
 ## Club colours and type
 
+In **New GM Career → Create a custom club**, the font gallery sets the club name in each of the twelve bundled display families. The kit editor shows the selected shirt’s chest text in the same collection. Each strip starts with the club face and can keep a separate choice. [Club font collection](art/club-font-collection.webp)
+
+Players can start with Harbour Blue, Court Plum, Forest Gold, Red Brick, Ice Blue or Midnight Copper, edit all four colours, and restore the custom colours they were trying before a preset. The front office preview uses the same crest, wordmark, surfaces and action colour as the job offer and career. [Colour editor](art/club-colour-editor.webp) · [Two custom GM dashboards](art/custom-club-dashboards.webp)
+
 | Club setting | Interface use |
 | --- | --- |
 | Base | Dashboard canvas. Darken the interface surface when the chosen colour would obscure the text. |
