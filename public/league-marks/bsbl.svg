@@ -1,7 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <title>British Super Basketball League</title>
-  <!-- Three tapering uprights crown a divided basketball. -->
-  <path fill="#13232e" stroke="#f6c676" stroke-width="2.2" stroke-linejoin="round" d="M5 15 16 20 20 8l9 10 3-15 5 15 9-10 3 12 10-5-4 21c-2 11-11 20-23 25C20 56 11 47 9 36Z"/>
-  <path fill="#f6c676" d="m10 21 9 5 2-10 8 10 3-13 4 13 8-10 2 10 9-5-4 11H14Z"/>
-  <path fill="#8ededb" d="M14 36h8c.8 8 3.5 13.8 7.2 19.2C21.8 51.7 16.7 45.7 14 36Zm12 0h12c-.8 8.2-3.1 14.3-6 19.4-3.4-5.4-5.2-11.7-6-19.4Zm16 0h8c-2.2 8.3-7.9 15.6-15.3 19.3C38.3 49.8 40.7 43 42 36Z"/>
+  <style>
+    .compact { display: none; }
+    @media (max-width: 28px) {
+      .full { display: none; }
+      .compact { display: inline; }
+    }
+  </style>
+  <g class="full">
+    <!-- Three tapering uprights crown a divided basketball. -->
+    <path fill="#13232e" stroke="#f6c676" stroke-width="2.2" stroke-linejoin="round" d="M5 15 16 20 20 8l9 10 3-15 5 15 9-10 3 12 10-5-4 21c-2 11-11 20-23 25C20 56 11 47 9 36Z"/>
+    <path fill="#f6c676" d="m10 21 9 5 2-10 8 10 3-13 4 13 8-10 2 10 9-5-4 11H14Z"/>
+    <path fill="#8ededb" d="M14 36h8c.8 8 3.5 13.8 7.2 19.2C21.8 51.7 16.7 45.7 14 36Zm12 0h12c-.8 8.2-3.1 14.3-6 19.4-3.4-5.4-5.2-11.7-6-19.4Zm16 0h8c-2.2 8.3-7.9 15.6-15.3 19.3C38.3 49.8 40.7 43 42 36Z"/>
+  </g>
+  <g class="compact">
+    <!-- At caption size the crown, crossbar and three ball panels each get a clear edge. -->
+    <path fill="#f6c676" d="m5 14 17 10 10-21 10 21 17-10-6 18H11Z"/>
+    <path fill="#8ededb" d="M11 37h10c1 8 4 16 7 21-9-4-15-12-17-21Zm15 0h12c-1 8-3 15-6 20-3-5-5-12-6-20Zm17 0h10c-2 9-8 17-17 21 3-5 6-13 7-21Z"/>
+  </g>
 </svg>

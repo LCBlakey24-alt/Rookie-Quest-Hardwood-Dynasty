@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import { competitions, leagueGroups, type LeagueKey } from '../data/competitions';
 import { clubHeadlines, type ClubFont } from '../game/clubTheme';
 import '../styles/league-identity.css';
@@ -24,7 +24,7 @@ function identityStyle(league: Competition): CSSProperties {
   const face = clubHeadlines[key];
   return {
     '--league-display': `"${face.family}", system-ui, sans-serif`,
-    '--league-weight': face.weight, '--league-tracking': face.tracking, '--league-accent': ink,
+    '--league-weight': face.weight, '--league-tracking': face.tracking, '--league-case': face.casing, '--league-accent': ink,
   } as CSSProperties;
 }
 
@@ -33,35 +33,66 @@ export function LeagueMark({ league, size = 40 }: { league: Competition; size?: 
     width={size} height={size} alt="" aria-hidden="true" />;
 }
 
+export function LeagueTitle({ league }: { league: LeagueKey }) {
+  return <span className="league-title" style={identityStyle(league)}>{competitions[league].title}</span>;
+}
+
 export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choose: (key: LeagueKey) => void }) {
   const directory = useRef<HTMLDivElement>(null);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => {
-    if (document.body.classList.contains('controller-input')) {
-      directory.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
-    }
+    if (directory.current?.closest('[hidden]')) return;
+    const compact = disclosure.current?.getClientRects().length;
+    const entry = compact ? disclosure.current : directory.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    entry?.focus({ preventScroll: true });
   }, []);
 
+  function selectLeague(key: LeagueKey, event: MouseEvent<HTMLButtonElement>) {
+    const previousFocus = document.activeElement;
+    const compact = Boolean(disclosure.current?.getClientRects().length);
+    choose(key);
+    setExpanded(false);
+    if (compact || event.detail === 0) {
+      requestAnimationFrame(() => {
+        const group = directory.current;
+        if (group && !group.closest('[hidden]') && (document.activeElement === previousFocus || document.activeElement === document.body)) {
+          group.closest('.career-market-layout')?.querySelector<HTMLButtonElement>('[data-club-offer]')?.focus();
+        }
+      });
+    }
+  }
+
   return <div ref={directory} className="league-chooser competition-directory" role="group" aria-label="Choose a league">
-    {leagueGroups.map(({ zone, keys }) => <fieldset key={zone} className="competition-region">
-      <legend>{zone}</legend>
-      <div className="competition-region-list">{keys.map(key => <button key={key} type="button"
-        className="competition-choice" style={identityStyle(key)} aria-pressed={selected === key} aria-label={`${key} · ${competitions[key].region}`}
-        title={competitions[key].title} onClick={event => {
-          choose(key);
-          if (document.body.classList.contains('controller-input')) {
-            const button = event.currentTarget;
-            requestAnimationFrame(() => {
-              if (document.activeElement === button) {
-                directory.current?.parentElement?.querySelector<HTMLButtonElement>('[data-club-offer]')?.focus();
-              }
-            });
-          }
-        }}>
-        <LeagueMark league={key} size={35} />
-        <span className="competition-choice-type"><strong>{key}</strong><small>{competitions[key].region}</small></span>
-        {selected === key && <Check className="competition-choice-check" size={12} strokeWidth={3} aria-hidden="true" />}
-      </button>)}</div>
-    </fieldset>)}
+    <h2 className="competition-directory-title">Competitions</h2>
+    <button className="competition-disclosure" type="button" ref={disclosure} style={identityStyle(selected)}
+      aria-label="Change league" aria-describedby="competition-current" aria-expanded={expanded} aria-controls="competition-regions"
+      onClick={event => {
+        setExpanded(!expanded);
+        if (!expanded && event.detail === 0) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === disclosure.current) {
+              directory.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+            }
+          });
+        }
+      }}>
+      <LeagueMark league={selected} size={35} />
+      <span className="competition-choice-type" id="competition-current"><strong>{selected}</strong><small>{competitions[selected].region}</small></span>
+      <span className="competition-disclosure-action">Change league <ChevronDown size={16} aria-hidden="true" /></span>
+    </button>
+    <div id="competition-regions" className="competition-regions" data-expanded={expanded}>
+      {leagueGroups.map(({ zone, keys }) => <fieldset key={zone} className="competition-region">
+        <legend>{zone}</legend>
+        <div className="competition-region-list">{keys.map(key => <button key={key} type="button"
+          className="competition-choice" style={identityStyle(key)} aria-pressed={selected === key} aria-label={`${key} · ${competitions[key].region}`}
+          title={competitions[key].title} onClick={event => selectLeague(key, event)}>
+          <LeagueMark league={key} size={35} />
+          <span className="competition-choice-type"><strong>{key}</strong><small>{competitions[key].region}</small></span>
+          {selected === key && <Check className="competition-choice-check" size={12} strokeWidth={3} aria-hidden="true" />}
+        </button>)}</div>
+      </fieldset>)}
+    </div>
   </div>;
 }
 

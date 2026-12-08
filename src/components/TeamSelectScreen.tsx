@@ -1,6 +1,9 @@
 import { ClubWordmark } from './ClubWordmark';
 import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
-import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
+import { BSBL_RULES, quarterLength, regulationPeriods } from '../game/competitionRules';
+import { competitions, type LeagueKey } from '../data/competitions';
+import { ArrowRight } from 'lucide-react';
+import { LeagueMark, LeagueTitle } from './LeagueIdentity';
 import { ClubBrandEditor } from './ClubBrandEditor';
 import { clubThemeProperties, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
 import { normalizeClubKit, type ClubKit } from '../game/clubVisuals';
@@ -15,8 +18,7 @@ import type { Team } from '../types/basketball';
 type TeamSelectScreenProps = {
   selectedTeamId: string;
   teams: Team[];
-  leagueName?: string;
-  rules?: CompetitionRulesId;
+  leagueName: LeagueKey;
   returnFocusClubId?: string | null;
   returnToCustom?: boolean;
   onSelectTeam: (teamId: string) => void;
@@ -36,7 +38,7 @@ type TeamSelectScreenProps = {
   }) => void;
 };
 
-export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', rules = BSBL_RULES.id, onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
+export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -56,6 +58,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
     if (returnFocusClubId) (returnToCustom ? customOfferButton.current : clubButtons.current[returnFocusClubId])?.focus();
   }, [returnFocusClubId, returnToCustom]);
 
+  const competition = competitions[leagueName];
+  const rules = competition.id;
   const highestReputation = [...teams].sort((a, b) => b.reputation - a.reputation)[0];
   const mostHistoric = [...teams].sort((a, b) => b.championships - a.championships)[0];
   const bestRebuild = [...teams].sort((a, b) => a.reputation - b.reputation || a.championships - b.championships)[0];
@@ -81,8 +85,6 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
     setCustomMiniLogoUrl(selectedTeam.miniLogoUrl);
     setUploadError(null);
   }, [selectedTeam]);
-
-
 
   async function handleUpload(file: File | null, setter: (value: string | undefined) => void) {
     if (!file) return;
@@ -113,41 +115,116 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
 
   return (
     <section className="team-select-screen">
-      <div className="screen-heading">
-        <div>
-          <h2>Choose your {leagueName} team</h2>
+      <header className="career-market-masthead" data-league={leagueName}>
+        <LeagueMark league={leagueName} size={82} />
+        <div className="career-market-intro">
+          <p>GM career <span aria-hidden="true">/</span> {competition.region}</p>
+          <h1><LeagueTitle league={leagueName} /></h1>
+          <ul aria-label="Competition format">
+            <li>{teams.length} clubs</li>
+            <li>{regulationPeriods(rules)} × {quarterLength(rules)} min quarters</li>
+            {leagueName === 'BSBL' && <li>British academy</li>}
+            {leagueName === 'NABL' && <li>College draft</li>}
+            {rules !== BSBL_RULES.id && <li>Budgets in finance units (FU)</li>}
+          </ul>
         </div>
-        <span className="chip">{teams.length} clubs</span>
+      </header>
+
+      <div className="career-market-tools">
+        <h2>Choose your club</h2>
+        <details className="club-comparison">
+          <summary>Compare starting clubs</summary>
+          <dl>
+            <div><dt>Highest reputation</dt><dd>{highestReputation.name} · {highestReputation.reputation}</dd></div>
+            <div><dt>Most titles</dt><dd>{mostHistoric.name} · {mostHistoric.championships}</dd></div>
+            <div><dt>Lowest reputation</dt><dd>{bestRebuild.name} · {bestRebuild.reputation}</dd></div>
+          </dl>
+        </details>
+        <details className="club-custom-setup" open={returnToCustom || undefined}>
+          <summary>Create a custom club</summary>
+          <div className="option-row" style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>
+            {(['Top', 'Mid', 'Bottom'] as const).map((tier) => (
+              <button
+                className={customTier === tier ? 'option-button active' : 'option-button'}
+                key={tier} aria-pressed={customTier === tier}
+                onClick={() => setCustomTier(tier)}
+              >
+                Start {tier}
+              </button>
+            ))}
+          </div>
+          <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
+            <button className="secondary-action" disabled={preparingCrest} onClick={() => {
+              const club = suggestClub(generateSeed());
+              setCustomName(club.name);
+              setCustomCity(club.city);
+              setCustomShortName(club.shortName);
+              setCustomPrimaryColor(club.primaryColor);
+              setCustomSecondaryColor(club.secondaryColor);
+              setCustomTertiaryColor(club.tertiaryColor);
+              setCustomKit((kit) => ({ ...kit, away: normalizeClubKit(undefined, '', club.primaryColor).away }));
+              setCustomLogoUrl(undefined);
+              setCustomMiniLogoUrl(undefined);
+            }}>Generate Club Identity</button>
+            <p className="muted">Your club takes the {selectedTeam.name} league slot. You can upload your own crest below.</p>
+            <div className="option-row" style={{ marginTop: '0.5rem' }}>
+              <label>Club name <input value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder="Club name" /></label>
+              <label>City <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" /></label>
+              <label>3-letter code <input value={customShortName} onChange={(event) => setCustomShortName(event.target.value.toUpperCase().slice(0, 3))} placeholder="3-letter code" /></label>
+            </div>
+            <ClubBrandEditor team={{ id: selectedTeam.id, city: trimmedCity, name: trimmedName || 'Custom club', shortName: sanitizedShortName || selectedTeam.shortName,
+              primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
+              kit: customKit, brand: customBrand }}
+              onColour={(key, colour) => ({
+                primaryColor: setCustomPrimaryColor, secondaryColor: setCustomSecondaryColor, tertiaryColor: setCustomTertiaryColor,
+              })[key](colour)}
+              onBrand={setCustomBrand} onKit={setCustomKit} />
+            <div className="option-row" style={{ marginTop: '0.5rem' }}>
+              <label className="muted">Main Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
+              <label className="muted">Mini Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
+            </div>
+            {preparingCrest && <span role="status">Preparing crest for the career save…</span>}
+            {uploadError && <span className="warning">{uploadError}</span>}
+          </div>
+          <button
+            className="secondary-action"
+            ref={customOfferButton}
+            disabled={preparingCrest || !trimmedName || !trimmedCity || !isValidShortName}
+            onClick={() => onCreateCustomTeam({
+              baseTeamId: selectedTeam.id,
+              name: trimmedName || `${selectedTeam.city} Custom`,
+              city: trimmedCity || selectedTeam.city,
+              shortName: sanitizedShortName || selectedTeam.shortName,
+              tier: customTier,
+              primaryColor: customPrimaryColor,
+              secondaryColor: customSecondaryColor,
+              tertiaryColor: customTertiaryColor,
+              logoUrl: customLogoUrl,
+              miniLogoUrl: customMiniLogoUrl,
+              kit: customKit,
+              brand: customBrand,
+            })}
+          >
+            Review custom club offer
+          </button>
+        </details>
       </div>
 
-      <details className="club-comparison">
-        <summary>Compare starting clubs</summary>
-        <dl>
-          <div><dt>Highest reputation</dt><dd>{highestReputation.name} · {highestReputation.reputation}</dd></div>
-          <div><dt>Most titles</dt><dd>{mostHistoric.name} · {mostHistoric.championships}</dd></div>
-          <div><dt>Lowest reputation</dt><dd>{bestRebuild.name} · {bestRebuild.reputation}</dd></div>
-        </dl>
-      </details>
-
-      <section className="team-select-grid">
+      <section className="team-select-grid" aria-label="Starting clubs">
         {teams.map((team) => {
-          const isSelected = selectedTeamId === team.id;
           const profile = getTeamProfile(team.id);
-          const difficulty = getDifficultyLabel(team);
           const budget = openingClubBudget(team, rules);
 
           return (
-            <article className={isSelected ? 'panel team-select-card selected' : 'panel team-select-card'} key={team.id} style={clubThemeProperties(team)}>
+            <article className="panel team-select-card" key={team.id} style={clubThemeProperties(team)}>
               <div className="team-select-card-header">
-                <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={76} className="team-select-logo" />
+                <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} className="team-select-logo" decorative />
                 <div>
-                  <p className="eyebrow">{team.nation}</p>
                   <h3><ClubWordmark team={team} /></h3>
-                  <span className="muted">{team.city} · Founded {team.foundedYear}</span>
+                  <span className="club-basketball-style">{team.playStyle}</span>
                 </div>
               </div>
 
-              <p className="club-basketball-style">{team.playStyle} · {difficulty}</p>
               <dl className="club-job-facts">
                 <div><dt>Annual player budget</dt><dd>{budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</dd></div>
                 <div><dt>Reputation</dt><dd>{team.reputation}</dd></div>
@@ -155,6 +232,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
               </dl>
               <details className="club-background">
                 <summary>Club background</summary>
+                <p>{team.city}, {team.nation} · Founded {team.foundedYear}</p>
                 <p>{team.identity}</p><p>{team.legacyStory}</p>
                 {profile && <div className="team-profile-mini">
                   <strong>{profile.arena}</strong><span>{profile.motto}</span><span>{profile.fanCulture}</span>
@@ -163,92 +241,15 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName = 'BSBL', r
                 {team.historicPlayers.length > 0 && <p>Club icons · {team.historicPlayers.join(' · ')}</p>}
               </details>
 
-              <button className={isSelected ? 'primary-action' : 'secondary-action'}
+              <button className="secondary-action club-offer-link"
                 ref={(node) => { clubButtons.current[team.id] = node; }}
                 data-club-offer aria-label={`View club offer: ${team.name}`} onClick={() => onSelectTeam(team.id)}>
-                View club offer
+                View club offer <ArrowRight size={16} aria-hidden="true" />
               </button>
-              {isSelected && (
-                <details className="club-custom-setup" open={returnToCustom || undefined}>
-                  <summary>Create a custom club</summary>
-                  <div className="option-row" style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>
-                    {(['Top', 'Mid', 'Bottom'] as const).map((tier) => (
-                      <button
-                        className={customTier === tier ? 'option-button active' : 'option-button'}
-                        key={tier}
-                        onClick={() => setCustomTier(tier)}
-                      >
-                        Start {tier}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
-                    <button className="secondary-action" disabled={preparingCrest} onClick={() => {
-                      const club = suggestClub(generateSeed());
-                      setCustomName(club.name);
-                      setCustomCity(club.city);
-                      setCustomShortName(club.shortName);
-                      setCustomPrimaryColor(club.primaryColor);
-                      setCustomSecondaryColor(club.secondaryColor);
-                      setCustomTertiaryColor(club.tertiaryColor);
-                      setCustomKit((kit) => ({ ...kit, away: normalizeClubKit(undefined, '', club.primaryColor).away }));
-                      setCustomLogoUrl(undefined);
-                      setCustomMiniLogoUrl(undefined);
-                    }}>Generate Club Identity</button>
-                    <p className="muted">The new club takes over this league slot and gets a simple initials crest unless you add your own logo.</p>
-                    <div className="option-row" style={{ marginTop: '0.5rem' }}>
-                      <input value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder="Club name" />
-                      <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" />
-                      <input value={customShortName} onChange={(event) => setCustomShortName(event.target.value.toUpperCase().slice(0, 3))} placeholder="3-letter code" />
-                    </div>
-                    <ClubBrandEditor team={{ id: team.id, city: trimmedCity, name: trimmedName || 'Custom club', shortName: sanitizedShortName || team.shortName,
-                      primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
-                      kit: customKit, brand: customBrand }}
-                      onColour={(key, colour) => ({
-                        primaryColor: setCustomPrimaryColor, secondaryColor: setCustomSecondaryColor, tertiaryColor: setCustomTertiaryColor,
-                      })[key](colour)}
-                      onBrand={setCustomBrand} onKit={setCustomKit} />
-                    <div className="option-row" style={{ marginTop: '0.5rem' }}>
-                      <label className="muted">Main Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomLogoUrl)} /></label>
-                      <label className="muted">Mini Logo <input type="file" accept="image/*" disabled={preparingCrest} onChange={(event) => handleUpload(event.target.files?.[0] ?? null, setCustomMiniLogoUrl)} /></label>
-                    </div>
-                    {preparingCrest && <span role="status">Preparing crest for the career save…</span>}
-                    {uploadError && <span className="warning">{uploadError}</span>}
-                  </div>
-                  <button
-                    className="secondary-action"
-                    ref={customOfferButton}
-                    disabled={preparingCrest || !trimmedName || !trimmedCity || !isValidShortName}
-                    onClick={() => onCreateCustomTeam({
-                      baseTeamId: team.id,
-                      name: trimmedName || `${team.city} Custom`,
-                      city: trimmedCity || team.city,
-                      shortName: sanitizedShortName || team.shortName,
-                      tier: customTier,
-                      primaryColor: customPrimaryColor,
-                      secondaryColor: customSecondaryColor,
-                      tertiaryColor: customTertiaryColor,
-                      logoUrl: customLogoUrl,
-                      miniLogoUrl: customMiniLogoUrl,
-                      kit: customKit,
-                      brand: customBrand,
-                    })}
-                  >
-                    Review custom club offer
-                  </button>
-                </details>
-              )}
             </article>
           );
         })}
       </section>
     </section>
   );
-}
-
-function getDifficultyLabel(team: Team) {
-  if (team.reputation >= 78) return 'Win Now';
-  if (team.reputation >= 70) return 'Playoff Push';
-  if (team.reputation >= 64) return 'Builder';
-  return 'Hard Rebuild';
 }

@@ -1,8 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <title>North American Basketball League</title>
-  <!-- Court stripes feed into the west point of a north star. -->
-  <path fill="#142336" stroke="#c6e2f8" stroke-width="2.2" stroke-linejoin="round" d="m4 19 24 2 9-18 4 17 19-1-12 12 4 17-12-5-10 16-4-13-10-4-4-8-5-1Z"/>
-  <path fill="#acd5f2" d="m7 23 24 2-4 5-18-3zm5 8 12 2 2 6-10-3zm7 10 9 2 4 8-11-6Z"/>
-  <path fill="#fa936e" d="m36 10 3.3 15.5L55 23l-12 10.8 4.6 10.4-10.8-5.6-8 12.6-.4-15.6-9.4-4.8 13-3.9Z"/>
-  <path fill="#f5e3bb" d="m36 10 .4 20-8 5.6 3.6-8.7Z"/>
+  <style>
+    .compact { display: none; }
+    @media (max-width: 28px) {
+      .full { display: none; }
+      .compact { display: inline; }
+    }
+  </style>
+  <g class="full">
+    <!-- Court stripes feed into the west point of a north star. -->
+    <path fill="#142336" stroke="#c6e2f8" stroke-width="2.2" stroke-linejoin="round" d="m4 19 24 2 9-18 4 17 19-1-12 12 4 17-12-5-10 16-4-13-10-4-4-8-5-1Z"/>
+    <path fill="#acd5f2" d="m7 23 24 2-4 5-18-3zm5 8 12 2 2 6-10-3zm7 10 9 2 4 8-11-6Z"/>
+    <path fill="#fa936e" d="m36 10 3.3 15.5L55 23l-12 10.8 4.6 10.4-10.8-5.6-8 12.6-.4-15.6-9.4-4.8 13-3.9Z"/>
+    <path fill="#f5e3bb" d="m36 10 .4 20-8 5.6 3.6-8.7Z"/>
+  </g>
+  <g class="compact">
+    <!-- Broader trails and a solid star stay distinct in a one-line league caption. -->
+    <path fill="#acd5f2" d="m3 19 28 3-6 7-19-4Zm5 12 16 4 3 7-14-5Zm9 13 12 3 4 8-12-6Z"/>
+    <path fill="#fa936e" d="m38 4 4 17 18-3-13 14 6 15-14-6-10 16-1-19-10-7 14-5Z"/>
+  </g>
 </svg>

@@ -1,82 +1,109 @@
 .league-mark { display: block; flex: none; object-fit: contain; }
 .league-chooser.competition-directory {
-  display: grid;
-  grid-template-columns: minmax(0, 2.85fr) repeat(3, minmax(0, 1fr));
-  gap: .75rem;
-  margin: .75rem 0 1.1rem;
-  align-items: start;
-}
-.competition-directory .competition-region {
-  min-width: 0;
   display: block;
-  border: 0;
-  border-top: 1px solid #47515e;
-  padding: .42rem 0 0;
+  align-self: start;
+  min-width: 0;
   margin: 0;
 }
+.competition-directory-title {
+  margin: 0 0 .8rem;
+  font: 750 1.04rem/1.25 Inter, system-ui, sans-serif;
+}
+.competition-regions { display: grid; gap: .85rem; }
+.competition-directory .competition-region {
+  display: block;
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid #394855;
+  margin: 0;
+  padding: .38rem 0 0;
+}
 .competition-directory legend {
-  padding: 0 .45rem 0 0;
-  color: #c7d3df;
-  font-size: .73rem;
+  padding: 0 .5rem 0 0;
+  color: #afbdcb;
+  font-size: .75rem;
   font-weight: 700;
-  letter-spacing: .085em;
+  letter-spacing: .075em;
   text-transform: uppercase;
 }
-.competition-region-list { display: grid; gap: .28rem; }
-.competition-region:first-child .competition-region-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.competition-choice {
+.competition-region-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .28rem; }
+.competition-choice, .competition-disclosure {
+  position: relative;
   display: flex;
   align-items: center;
-  position: relative;
   min-width: 0;
-  min-height: 3.1rem;
-  gap: .45rem;
-  padding: .38rem .45rem;
-  background: #141c28;
-  border: 1px solid #333f4d;
+  min-height: max(42px, 3.15rem);
+  gap: .42rem;
+  padding: .38rem .43rem;
+  background: #151e29;
+  border: 1px solid #303c48;
   border-radius: 3px;
-  color: #f1f4f8;
+  color: #eef3f8;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   font: inherit;
 }
-.competition-directory .competition-choice:hover { border-color: #91a1b4; }
-.competition-directory .competition-choice[aria-pressed="true"] {
-  background: #253344;
-  border-color: #eac796;
-  box-shadow: inset 2px 0 #eac796;
+.competition-directory .competition-choice:hover, .competition-disclosure:hover { border-color: #8b9bab; }
+.competition-choice .league-mark { width: clamp(24px, 1.85rem, 35px); height: auto; }
+.competition-choice-type { min-width: 0; display: grid; }
+.competition-choice-type strong { font-size: 1.1rem; line-height: 1; }
+.competition-choice-type small {
+  color: #c2ced8;
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.14;
+  margin-top: .19rem;
+  overflow-wrap: anywhere;
 }
-.competition-choice-type { min-width: 0; display: grid; align-content: center; }
-.competition-choice-type strong { font-size: 1.02rem; line-height: 1; }
-.competition-choice-type small { font: 500 .73rem/1.15 system-ui,sans-serif; margin-top: .18rem; color: #c8d2de; }
-.competition-choice-check { position: absolute; top: 1px; right: 3px; color: #ffe0a7; font-size: .72rem; }
+.competition-choice-check { position: absolute; top: 1px; right: 2px; width: .7rem; }
+.competition-disclosure { display: none; }
 .competition-heading-lockup { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .competition-heading-lockup > div { min-width: 0; }
 .gm-club-title .gm-league-caption .league-mark { display: inline-block; vertical-align: -0.28em; margin-inline-end: .27em; }
 .college-conference-select { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
 .college-conference-select img { object-fit: contain; }
-@media (max-width: 1100px) {
-  .league-chooser.competition-directory { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 701px) and (max-width: 950px) {
+  .competition-regions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .competition-region:first-child { grid-column: 1/-1; }
   .competition-region:first-child .competition-region-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .league-chooser.competition-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-  .competition-region:first-child .competition-region-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .competition-choice .league-mark { width: 27px; height: 27px; }
+  .competition-directory-title { display: none; }
+  .competition-disclosure {
+    display: flex;
+    width: 100%;
+    padding: .55rem .72rem;
+    border-inline-start: 3px solid var(--league-accent);
+  }
+  .competition-disclosure-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: end;
+    gap: .3rem;
+    margin-inline-start: auto;
+    font-size: .9rem;
+    font-weight: 650;
+  }
+  .competition-disclosure[aria-expanded="true"] .competition-disclosure-action svg { transform: rotate(180deg); }
+  .competition-regions { margin: .65rem 0 0; }
+  .competition-regions[data-expanded="false"] { display: none; }
+  .competition-region-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
 }
-@media (max-width: 450px) {
-  .league-chooser.competition-directory { display: block; }
-  .competition-directory .competition-region { margin-bottom: .45rem; }
-  .competition-region-list, .competition-region:first-child .competition-region-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .competition-choice { gap: .25rem; padding: .32rem; }
-  .competition-choice-type small { font-size: .72rem; }
+@media (forced-colors: none) {
+  :root[data-high-contrast="true"] .competition-choice[aria-pressed="true"] .league-mark {
+    background: #15202b;
+    border-radius: 2px;
+  }
+  :root[data-high-contrast="true"] .competition-choice[aria-pressed="true"] :is(small, .competition-choice-check) {
+    color: #202d38 !important;
+  }
 }
 @media (forced-colors: active) {
   .competition-choice[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
 
-.competition-choice-type strong, .competition-heading h3 {
+.league-title { text-transform: var(--league-case); }
+.league-title, .competition-choice-type strong, .competition-heading h3 {
   font-family: var(--league-display);
   font-weight: var(--league-weight);
   letter-spacing: var(--league-tracking);

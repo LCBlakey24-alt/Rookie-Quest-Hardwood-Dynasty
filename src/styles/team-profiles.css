@@ -30,23 +30,148 @@
   vertical-align: middle;
 }
 
-.team-select-screen > .screen-heading { margin-block: 1.25rem .3rem; }
-.team-select-screen > .screen-heading h2 { margin: 0; font-size: 1.65rem; }
-.club-comparison { margin: .4rem 0 1rem; }
-.club-comparison summary, .team-select-card summary { cursor: pointer; font-size: .92em; padding-block: .3rem; }
-.club-comparison dl { display: flex; gap: 1.4rem; flex-wrap: wrap; }
-.club-comparison dd, .club-job-facts dd { margin: .2rem 0 0; font-weight: 700; }
-.club-comparison dt, .club-job-facts dt { font-size: .82em; color: #b5c0cb; }
-.team-select-screen .team-select-grid { align-items: start; }
-.team-select-screen .team-select-card {
-  gap: .6rem; border: 1px solid #34424e; border-top: 3px solid var(--club-accent);
-  background: linear-gradient(125deg, var(--club-hero-primary), #111923 65%);
+
+/* Starting clubs share a quiet ledger beneath each club's own crest and type. */
+.career-market-layout:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
 }
-.team-select-card .team-select-card-header h3 { margin: .12rem 0; font-size: 1.55rem; line-height: 1.1; }
+@media (min-width: 951px) {
+  .career-market-layout:not([hidden]) { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); }
+}
+.career-market-layout .team-select-screen { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+.career-market-masthead {
+  --venue: url("/art/title-arena.webp");
+  display: flex;
+  align-items: center;
+  gap: clamp(.75rem, 2vw, 1.5rem);
+  min-height: 13rem;
+  padding: 1.3rem clamp(.8rem, 2vw, 1.8rem);
+  border: 1px solid #485560;
+  background: linear-gradient(90deg, #0b141df5, #0b141de6 26%, #0b141d80 60%, #0b141d12 88%),
+    var(--venue) center / cover no-repeat, #16212c;
+}
+.career-market-masthead[data-league="BSBL"] { --venue: url("/art/bsbl-arena.webp"); }
+.career-market-masthead[data-league="NABL"] { --venue: url("/art/nabl-arena.webp"); }
+.career-market-masthead > .league-mark { width: clamp(3.4rem, 6vw, 6rem); height: auto; }
+.career-market-intro { min-width: 0; }
+.career-market-intro > p {
+  margin: 0 0 .45rem;
+  font: 680 .82rem/1.2 Inter, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: #e3e9ee;
+}
+.career-market-intro > p span { margin-inline: .22em; color: #9dafbb; }
+.career-market-intro h1 {
+  margin: 0;
+  max-width: 24ch;
+  font: 800 clamp(2.1rem, 3.65vw, 3.9rem)/.98 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: #fff;
+}
+.career-market-intro ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1.15rem;
+  margin: .9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #edf3f7;
+  font-size: .94rem;
+  font-weight: 570;
+}
+.career-market-intro li + li { padding-inline-start: .8rem; border-inline-start: 1px solid #91a0a8; }
+.gm-setup-bar > button.secondary-action { width: auto; padding-inline: .75rem; border: 1px solid #485763; }
+.career-market-tools {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: .4rem 1rem;
+  padding-block: .35rem;
+  border-bottom: 1px solid #37434f;
+}
+.career-market-tools h2 { margin: 0 auto 0 0; font-size: 1.4rem; letter-spacing: -.035em; }
+.career-market-tools details { min-width: 0; }
+.career-market-tools details[open] { flex-basis: 100%; }
+.career-market-layout summary { cursor: pointer; }
+.career-market-tools summary { padding: .5rem .2rem; font-size: .91rem; color: #dfe7ed; }
+.career-market-tools .club-custom-setup[open] { background: #151e28; padding: .7rem 1rem; }
+.club-custom-setup .option-row { flex-wrap: wrap; }
+.club-custom-setup .option-row label { display: grid; gap: .3rem; min-width: 0; max-width: 100%; }
+.club-custom-setup input { min-width: 0; max-width: 100%; }
+.club-comparison dl { display: flex; gap: .7rem 1.5rem; flex-wrap: wrap; }
+.club-comparison dd, .club-job-facts dd { margin: .2rem 0 0; font-weight: 700; }
+.club-comparison dt, .club-job-facts dt { font-size: .83rem; color: #c5d0da; }
+
+.team-select-screen .team-select-grid {
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .8rem;
+}
+.team-select-screen .team-select-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding: 0;
+  gap: 0;
+  min-width: 0;
+  border: 1px solid #384551;
+  background: #141e28;
+}
+.team-select-screen .team-select-card::before { content: none; }
+.team-select-screen .team-select-card:focus-within { border-color: var(--club-accent); }
+.team-select-card .team-select-card-header {
+  grid-column: 1 / -1;
+  gap: .9rem;
+  min-height: 6.75rem;
+  padding: .85rem 1rem;
+  border-top: 3px solid var(--club-accent);
+  background: linear-gradient(105deg, var(--club-hero-primary), var(--club-hero-secondary) 85%);
+}
 .team-select-card-header > div { min-width: 0; overflow-wrap: anywhere; }
-.team-select-card .club-basketball-style { font-size: .93em; color: #e1e6ea; margin: .2rem 0; }
-.club-job-facts { display: flex; gap: .85rem; flex-wrap: wrap; margin: 0; padding: .6rem 0; border-block: 1px solid #47535e; }
-.club-job-facts dd { font-variant-numeric: tabular-nums; }
-.team-select-card :is(.club-background,.club-custom-setup) { min-width: 0; }
-.team-select-card .club-background p { margin: .4rem 0; }
-.team-select-card .club-custom-setup { border-top: 1px solid #46515e; }
+.team-select-card .team-select-card-header h3 { margin: 0 0 .3rem; font-size: 1.85rem; line-height: 1; }
+.team-select-card .club-basketball-style { font-size: .92rem; color: #e0e7ed; }
+.club-job-facts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.05fr) minmax(0, .7fr);
+  gap: .45rem;
+  padding: .85rem 0;
+  margin: 0 .85rem;
+  border-bottom: 1px solid #394754;
+}
+.club-job-facts dd { font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+.team-select-card .club-background { min-width: 0; margin: .28rem .2rem .28rem .85rem; }
+.team-select-card .club-background[open] { grid-column: 1 / -1; margin-inline: .85rem; }
+.team-select-card .club-background p { margin: .55rem 0; line-height: 1.45; }
+.club-background summary { padding-block: .6rem; color: #c9d3dc; font-size: .87rem; }
+.team-select-card .club-offer-link {
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: .38rem;
+  justify-self: end; min-height: 44px; margin: .25rem .45rem .25rem 0;
+  font-size: .93rem; padding: .4rem; text-align: end;
+  border: 1px solid transparent; background: transparent; color: var(--club-accent);
+}
+.club-background[open] + .club-offer-link { grid-column: 1 / -1; }
+.team-select-card .club-offer-link:hover { border-color: var(--club-accent); }
+.club-offer-link svg { flex: none; }
+.career-market-layout :is(button, summary):focus-visible { outline: 3px solid #ffe29d; outline-offset: 1px; }
+@media (max-width: 700px) {
+  .career-market-layout:not([hidden]) { gap: .55rem; }
+  .career-market-masthead {
+    min-height: 8.6rem; gap: .6rem; padding: .8rem .65rem;
+    background-image: linear-gradient(90deg, #09121bf2, #09121be0 60%, #09121b90), var(--venue);
+  }
+  .career-market-intro h1 { font-size: 1.88rem; }
+  .career-market-intro ul { font-size: .85rem; margin-top: .55rem; gap: .25rem .5rem; }
+  .career-market-intro li + li { padding-inline-start: .45rem; }
+  .career-market-tools { column-gap: .8rem; }
+  .career-market-tools h2 { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  .career-market-masthead, .team-select-card .team-select-card-header { background: Canvas; }
+}
+:root[data-high-contrast="true"] :is(.career-market-masthead, .team-select-card-header) {
+  background: #090d12;
+}

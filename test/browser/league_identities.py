@@ -12,25 +12,42 @@ with sync_playwright() as pw:
     button = lambda name: page.get_by_role('button', name=name, exact=True)
     button('New GM Career').click()
     directory = page.get_by_role('group', name='Choose a league')
-    choices = directory.get_by_role('button')
-    marks = directory.locator('img')
+    choices = directory.locator('.competition-choice')
+    disclosure = button('Change league')
+    expect(disclosure).to_be_hidden()
+    marks = choices.locator('img')
     sources = marks.evaluate_all("""async images => {
         await Promise.all(images.map(image => image.decode()));
         return images.map(image => image.getAttribute('src'));
     }""")
     assert len(set(sources)) == len(sources) == 17
     for choice in choices.all():
-        key = choice.get_attribute('aria-label').split(' · ')[0]
+        title = choice.get_attribute('title')
         choice.click()
         expect(choice).to_have_attribute('aria-pressed', 'true')
-        expect(page.get_by_role('heading', name=f'Choose your {key} team')).to_be_visible()
+        heading = page.get_by_role('heading', name=title, level=1, exact=True)
+        expect(heading).to_be_visible()
+        family = choice.locator('strong').evaluate('el => getComputedStyle(el).fontFamily')
+        assert heading.locator('.league-title').evaluate('el => getComputedStyle(el).fontFamily') == family
+        expect(page.get_by_role('heading', name='Choose your club', level=2, exact=True)).to_be_visible()
     for width in (1280, 390, 320):
         page.set_viewport_size({'width': width, 'height': 800})
+        if width <= 700:
+            expect(disclosure).to_be_visible()
+            if disclosure.get_attribute('aria-expanded') == 'false':
+                expect(choices.first).to_be_hidden()
+                disclosure.click()
+            expect(disclosure).to_have_attribute('aria-expanded', 'true')
+        expect(choices.first).to_be_visible()
         assert directory.evaluate('d => d.scrollWidth <= d.clientWidth + 1')
         for choice in choices.all():
             box = choice.bounding_box()
             assert box['x'] >= 0 and box['x'] + box['width'] <= width + 1
             assert box['height'] >= 42
+    button('IBL · Spain & Andorra').click()
+    expect(disclosure).to_have_attribute('aria-expanded', 'false')
+    expect(choices.first).to_be_hidden()
+    expect(page.locator('[data-club-offer]').first).to_be_focused()
     page.set_viewport_size({'width': 1280, 'height': 800})
     button('NABL · US & Canada').click()
     button('View club offer: Orlando Comets').click()

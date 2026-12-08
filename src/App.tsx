@@ -729,6 +729,7 @@ export function App({ initialNamed, storageNotice }: {
     setSetupError(null);
     setOfferTeam(null);
     setReturnClubId(null);
+    setReturnToCustom(false);
     setActiveView('Team Select');
   }
 
@@ -831,6 +832,7 @@ export function App({ initialNamed, storageNotice }: {
   function handleSelectTeam(teamId: string) {
     setReturnClubId(null);
     setSetupError(null);
+    setReturnToCustom(false);
     setOfferTeam(lockRosterContracts(getTeam(teamId)));
   }
 
@@ -894,6 +896,7 @@ export function App({ initialNamed, storageNotice }: {
     });
     setReturnClubId(null);
     setSetupError(null);
+    setReturnToCustom(true);
     setOfferTeam(customTeam);
   }
 
@@ -1527,12 +1530,12 @@ export function App({ initialNamed, storageNotice }: {
           fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
           undefined, openingClubBudget(offerTeam, competitions.BSBL.id).limit) : undefined}
         accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
-        back={() => { setReturnToCustom(Boolean(offerTeam.brand)); setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
-      <div hidden={Boolean(offerTeam)}>
+        back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
+      <div className="career-market-layout" hidden={Boolean(offerTeam)}>
         <LeagueChooser selected={setupLeague} choose={key => {
           setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false);
         }} />
-        <TeamSelectScreen key={setupLeague} leagueName={setupLeague} rules={competitions[setupLeague].id} selectedTeamId={competitions[setupLeague].teams[0].id}
+        <TeamSelectScreen key={setupLeague} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
           teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
           onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
       </div>

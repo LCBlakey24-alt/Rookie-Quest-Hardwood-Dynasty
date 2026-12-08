@@ -25,6 +25,9 @@ def exercise(browser, club, league, size, density, side, text_size=100):
     page.get_by_role('combobox', name='Text size', exact=True).select_option(str(text_size))
     button(page, 'Back to main menu').click()
     button(page, 'New GM Career').click()
+    change_league = button(page, 'Change league')
+    if change_league.is_visible():
+        change_league.click()
     button(page, league).click()
     button(page, f'View club offer: {club}').click()
     strips = page.get_by_role('region', name='Club offer').locator('.club-kits figure').evaluate_all(
