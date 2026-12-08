@@ -95,7 +95,8 @@ export function portraitTexture(player: Pick<Player, 'id' | 'appearance'>) {
   const seed = appearanceSeed(player);
   const pick = (tag: string, max: number) => hash(`${seed}:portrait-detail-v1:${tag}`) % max;
   return { cheek: pick('cheek', 4), freckles: pick('freckles', 7) === 0, likeness: pick('likeness', 10),
-    ear: pick('ear', 4), hairline: pick('hairline', 5), stubble: pick('stubble', 4) === 0 };
+    ear: pick('ear', 4), hairline: pick('hairline', 5), stubble: pick('stubble', 4) === 0,
+    eyeSpacing: pick('eye spacing', 5), noseLength: pick('nose length', 5), lipFullness: pick('lip fullness', 5) };
 }
 
 const stockWords: Record<string, readonly [string, string]> = {

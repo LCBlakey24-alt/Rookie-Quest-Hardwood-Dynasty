@@ -10,7 +10,9 @@ The title is the most atmospheric screen. An original courtside arena image carr
 
 The 17 professional leagues and US College Basketball each have an original competition mark. The two Iberian divisions share a family resemblance. The 16 college conferences have secondary marks in the college standings. Use league identities in selection, standings and the draft room, and keep the managed club at the top of the GM dashboard. [League identities](art/competition-identities.webp) · [College conference emblems](art/college-conferences.webp)
 
-All 290 professional clubs and 96 colleges have crests. Bristol’s original bridge-and-wave badge and Orlando’s orbital comet each have a full badge, a small icon and a single-ink mark. The remaining clubs retain their British badge or share the drawn nickname and frame system. The 30 North American pro teams each have a selected display face, secondary colour and trim. The BSBL and NABL have new competition emblems. Club settings retain authority over saved colours, strip designs and uploaded crests. [Bristol and Orlando at game size](art/club-wordmarks.webp)
+All 290 professional clubs and 96 colleges have crests and distinct four-colour schemes. Each team has a wordmark face from the 12 fonts bundled with the game. The 12 British and 30 North American professional clubs have individually selected faces. The other teams have stable assignments from the same collection. Menus, scouting reports and statistical tables use the interface font. [Club and college identities](art/stock-team-identities.webp)
+
+Bristol’s original bridge-and-wave badge and Orlando’s orbital comet each have a full badge, a small icon and a single-ink mark. The remaining clubs retain their British badge or share the drawn nickname and frame system. The 30 North American pro teams each have a selected display face, secondary colour and trim. The BSBL and NABL have new competition emblems. Club settings retain authority over saved colours, strip designs and uploaded crests. [Bristol and Orlando at game size](art/club-wordmarks.webp)
 
 ## Choosing a GM job
 
@@ -22,7 +24,9 @@ Club cards show playing style, annual player budget, reputation and championship
 
 ## Player media day and uniform artwork
 
-All ten players on Bristol’s original roster and Orlando’s Amari Avery have individual media-day portraits. Each portrait belongs to a player ID and their original appearance seed. It follows the player through reloads, ageing and transfers. Other players use their saved features to draw their face. The game uses that same illustration while an individual image loads or if it is unavailable. [Bristol’s full squad](art/bristol-player-portraits.webp)
+The opening professional rosters contain 3,456 players, and the 96 colleges have 960. Each has an individual face generated from a stable appearance seed. Bristol’s ten and Orlando’s twelve also have original photographic-style media-day headshots, matched to the player and seed. The illustration appears while the packaged headshot loads and also covers a missing image. [Bristol’s squad](art/bristol-player-portraits.webp) · [Orlando’s squad](art/orlando-player-portraits.webp) · [Illustrated players](art/generated-player-portraits.webp)
+
+The full squad opens from a club’s job offer. The British academy, college prospect board, unsigned market and North American draft room show the same faces used on the senior roster. A college player can wear school colours on draft night and then the signing club’s kit as a rookie. Unsigned players and overseas draft entrants wear a plain training vest.
 
 The game draws the jersey separately. Roster and general rotation views use the current club’s home strip. Live substitutions use the home or away strip for that fixture, as do the scoring leaders on the match report. Home, away and alternate kit previews include jersey and shorts. [Live lineup](art/bristol-live-lineup.webp) · [Bristol and Orlando kit previews](art/player-and-kit-art.webp)
 

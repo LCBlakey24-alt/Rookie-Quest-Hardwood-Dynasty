@@ -30,10 +30,43 @@ const hairStyles = [
   'M28 76V46Q27 25 52 24Q77 21 89 38L93 78 84 82 82 49Q67 46 55 33Q51 45 39 48L37 81Z M67 22Q63 10 77 9Q92 11 86 24Z',
   'M30 65 27 44Q30 24 54 22Q79 19 90 38L92 69 85 77 83 44Q64 32 40 43L37 76Z',
 ];
+// Crown, parting and light follow each saved style's silhouette. Multiple locks
+// share a path so a long scouting list can render them without a node per strand.
+const hairTexture = [
+  // Bare scalp
+  { grooves: '', ridges: '' },
+  // Close fade
+  { grooves: 'M32 50q1-14 13-19m-9 15q6-13 19-17m-11 12q9-9 22-11m-4 8q10-6 19-4',
+    ridges: 'M34 42q3-7 9-11m0 6q5-6 13-8m1 5q5-3 11-4m2 4q5-2 9-1' },
+  // Brushed high top
+  { grooves: 'M27 41q5-15 18-17t20-8m-35 33q5-15 19-18t23-13m-25 22q11-8 23-8t18-8m-16 15q10-4 17-2',
+    ridges: 'M30 34q7-12 16-12m-10 15q6-9 16-11t14-7m-16 17q6-5 14-6t15-7m-8 11q6 0 11-4' },
+  // Tight coils
+  { grooves: 'M30 39q0-7 6-6t7-5q4-5 9-1t9-6q7-4 12 3t10-2m-49 25q1-9 8-7t9-5q5-5 10 0t9-4q6-2 10 3t8-3',
+    ridges: 'M31 33q2-6 7-5m4-2q4-7 10-3m6-3q4-6 10-1m4 4q3-4 7-2m-46 20q3-5 7-3m5-3q2-5 7-3m7 1q2-5 7-3m7 3q3-3 6-1' },
+  // Loose curls
+  { grooves: 'M27 42q6-2 8-9t12-9q5-1 3-9m-17 29q10-1 12-7t12-9q7-3 6-11m-10 23q7 0 10-7t10-6q4 0 5-5m-4 20q4-7 10-8t7-6',
+    ridges: 'M31 32q3-7 8-6m0 10q7-1 8-8m-3-4q5-6 10-3m-4 12q6 0 8-8m5 0q2-6 8-6m0 15q2-7 9-6m4 8q3-4 6-4' },
+  // Centre part
+  { grooves: 'M55 22q0 11-13 16t-9 20m22-30q-2 11-13 15t-7 13m27-34q2 11 16 17t8 18m-22-32q5 9 16 12t9 12',
+    ridges: 'M50 25q-1 6-11 11t-8 13m22-16q-3 8-11 11m26-18q4 8 14 12m-15-5q4 8 14 12t5 8' },
+  // Side sweep
+  { grooves: 'M29 47q7-18 28-20t25-8m-51 34q9-15 24-17t29-11m-41 20q9-4 19-6t21-10m-3 10q7 6 7 15',
+    ridges: 'M32 36q10-13 26-14m-20 16q8-8 22-10t18-6m-31 17q6-4 18-6t14-6m4 13q4 4 5 9' },
+  // Textured twists
+  { grooves: 'M24 41q9 0 12-12t8-11m-11 30q10-3 11-12t8-17m-8 29q8-3 11-15t10-16m-5 28q8-5 11-16t9-14m-6 32q7-6 8-15t7-14m-4 30q5-4 7-13',
+    ridges: 'M29 38q5-4 6-10m5 11q3-3 5-10m6 11q5-6 5-13m7 12q5-6 6-13m6 15q5-6 5-12m6 14q3-4 4-9' },
+  // Tied knot
+  { grooves: 'M31 52q2-18 19-21t20-9m-34 28q4-11 13-14t20-8m-8 4q8 10 19 12t10 14m-27-30q10 10 18 11t10 12m-23-30q3-8 11-10m-4 12q6-2 10-8',
+    ridges: 'M34 42q5-9 15-11m1 3q9-3 14-7m-30 27q3-10 7-13m27-10q5 6 14 8m-8-4q8 3 10 7m-13-24q3-4 8-5m-1 9q4-1 6-4' },
+  // Long crop
+  { grooves: 'M32 67q-4-18 1-28t20-14m-16 39q-4-17 3-26m4 7q2-9 13-13t14-11m-13 14q11-1 18-6m0 1q12 8 11 23t4 21m-8-28q4 10 4 20',
+    ridges: 'M32 47q0-12 10-17m-6 32q-2-16 3-23m8-3q4-5 11-7m3 5q8-1 13-5m7 8q5 5 5 12m3 7q0 6 2 12' },
+];
 const beardStyles = [
   '',
   'M44 79Q54 72 59 77Q65 73 76 79L75 82 60 80 45 82Z',
-  'M51 88Q60 90 69 88L70 97 60 102 50 96Z',
+  'M51 89q4 2 9 2t9-2l-.7 5.5q-1.3 5-8.2 7-6-.8-8.5-5.3Z',
   'M44 79Q54 72 60 77 66 73 76 79L74 82 61 80 45 82ZM52 88H68L72 95 60 103 48 95Z',
   'M35 69 43 85 52 92H68L77 85 85 69 83 86Q74 103 60 105 46 103 37 86Z',
   'M34 67q3 7 6 9l5 8q5-1 8-4l7-1 7 1 8 3 6-9 5-8-1 16q-2 12-14 19l-10 4q-13-2-22-13-5-7-5-15Z',
@@ -77,8 +110,11 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const hairRoot = blend(hair, '#242028', .48);
   const headScale = [1, 1.045, .96, 1.06, .975][a.face];
   const earSize = [1, .89, 1.06, .95, 1.12][a.face] + (detail.ear - 1.5) * .035;
-  const eyeOpen = [2.2, 1.6, 2.6, 1.95][a.eyes];
-  const eyeOffset = (a.brow - 2) * .24;
+  const eyeOpen = [2.65, 2.05, 3, 2.45][a.eyes];
+  const browArch = [1.6, 3.1, 2.3, 1, 2.7][a.brow];
+  const eyeOffset = (a.brow - 2) * .24 + (detail.eyeSpacing - 2) * .53;
+  const noseLength = 1 + (detail.noseLength - 2) * .045;
+  const lipFullness = 1 + (detail.lipFullness - 2) * .12;
   const noseWidth = 3.9 + a.nose * .63;
   const mouthWidth = [9.6, 11.7, 10.3, 12.2][a.mouth];
   const lip = blend(light, '#923e40', .46);
@@ -92,6 +128,9 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
       <radialGradient id={`${id}-skin`} cx=".36" cy=".34" r=".73" fx=".29" fy=".27">
         <stop stopColor={keyLight}/><stop offset=".35" stopColor={light}/><stop offset=".76" stopColor={shade}/><stop offset="1" stopColor={shadow}/>
       </radialGradient>
+      <radialGradient id={`${id}-cheek`} fx=".42" fy=".43">
+        <stop stopColor={keyLight} stopOpacity=".55"/><stop offset="1" stopColor={keyLight} stopOpacity="0"/>
+      </radialGradient>
       <linearGradient id={`${id}-neck`} x1=".12" y1=".8" x2=".85" y2=".13">
         <stop stopColor={light}/><stop offset=".35" stopColor={shade}/><stop offset=".69" stopColor={shadow}/><stop offset="1" stopColor={reflected}/>
       </linearGradient>
@@ -102,7 +141,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
         <stop stopColor={blend(hair,shade,.48)}/><stop offset=".49" stopColor={blend(hairRoot,hair,.25)}/><stop offset="1" stopColor={hairRoot}/>
       </linearGradient>
       <pattern id={`${id}-whiskers`} width="3.35" height="2.85" patternUnits="userSpaceOnUse">
-        <path d="m.3.4.36.95m1.34-.05.2.64" stroke={keyLight} strokeWidth=".48" strokeLinecap="round" opacity=".37"/>
+        <path d="m.3.4.36.95m1.34-.05.2.64" stroke={keyLight} strokeWidth=".46" strokeLinecap="round" opacity=".29"/>
         <path d="m1.35.17.24.6" stroke={hairRoot} strokeWidth=".58" strokeLinecap="round" opacity=".65"/>
       </pattern>
       <linearGradient id={`${id}-cloth`} x2="1" y2=".25">
@@ -130,14 +169,17 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
         <g clipPath={`url(#${id}-head)`}>
           <path d="M31 54q6-13 11-17-4 15 0 20l-4 11 2 10 9 12 9 8 8 6-14 2-22-13Z" fill={shadow} opacity=".16"/>
           <path d="M86 43q3 8-4 14l-6 3 5 7-6 7 2 10-6 11-9 10 24-5 7-34Z" fill={shadow} opacity=".17"/>
-          <path d="M84 52q4 15-1 31l-11 15-6 2 10-10 4-9Z" fill={reflected} opacity=".58"/>
-          <path d="M39 71q4-3 11-2l5 5-7 4-8-2Z" fill={keyLight} opacity=".27"/>
-          <path d="M68 73q6-5 13-5l-3 6-9 4Z" fill={keyLight} opacity=".27"/>
+          <path d="M84 52q4 15-1 31-3 8-12 14 7-8 9-15Z" fill={reflected} opacity=".36"/>
+          <g fill={`url(#${id}-cheek)`}>
+            <ellipse cx="46" cy="72" rx={8 + detail.cheek * .65} ry="6"/>
+            <ellipse cx="74" cy="72" rx="8.5" ry="5" opacity=".72"/>
+            <ellipse cx="53" cy="45" rx="12" ry="8" opacity=".55"/>
+            <ellipse cx="59" cy="96" rx="7" ry="3.5" opacity=".55"/>
+          </g>
           <path d={`M38 77q7 2 ${13+detail.cheek} 15l-10-6Zm44-2-9 11-4 8 11-10Z`} fill={shadow} opacity=".11"/>
           <path d="M42 72q5-1 10 1m17 0q4-2 9-2" fill="none" stroke={keyLight} opacity=".35" strokeWidth=".82" strokeLinecap="round"/>
           <path d="M47 79q-3.5 3.7-4 8m30-9q4 3.4 4 8.3" stroke={shade} strokeWidth=".88" opacity=".54" fill="none" strokeLinecap="round"/>
           <path d="M43 91q7 8 14 9m7 .2q6-1 11-6" stroke={keyLight} strokeWidth=".9" opacity=".28" fill="none"/>
-          <path d="M47 39q10-6 19-2l-11 3-9 5Z" fill={keyLight} opacity=".25"/>
           {detail.freckles && <g fill="#632d26" opacity=".56">
             {[[43,72],[45,75],[48,71],[51,73],[54,72],[57,71],[61,72],[65,71],[70,71],[74,73],[76,75],[79,72]].map(([x,y],i) =>
               <circle key={x} cx={x} cy={y} r={i%3===0 ? '.66' : '.45'}/>)}
@@ -146,11 +188,10 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
           {detail.likeness === 1 && <path d="m42 70 3 6" stroke="#efbdb4" opacity=".62" strokeWidth=".95" strokeLinecap="round"/>}
         </g>
         {hairStyles[a.hair] && <path d={hairStyles[a.hair]} fill={`url(#${id}-hair)`}/>}
-        {a.hair > 0 && <g clipPath={`url(#${id}-hairline)`} fill="none" stroke="#dfded6" strokeLinecap="round">
-          {a.hair === 4 || a.hair === 7
-            ? Array.from({ length: 23 }, (_, i) => <path key={i} d={`M${27 + (i%8)*8 + (Math.floor(i/8)%2)*3} ${25+Math.floor(i/8)*6}q2-4 4-2`} strokeOpacity={.09 + (i%3)*.04} strokeWidth="1.5"/>)
-            : Array.from({ length: 7 }, (_, i) => <path key={i} d={`M${28+i*4} ${48-i*2.7}q11-16 29-18`} strokeOpacity={i%2 ? '.12' : '.18'} strokeWidth={a.hair===1 ? '.65' : '1.05'}/>)}
-          <path d={`M33 53Q44 ${38-detail.hairline} 62 40T89 51`} stroke={shadow} opacity=".36" strokeWidth="2.8"/>
+        {a.hair > 0 && <g clipPath={`url(#${id}-hairline)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d={hairTexture[a.hair].grooves} stroke={blend(hair, '#0c1016', .47)} strokeWidth="1.85" opacity=".55"/>
+          <path d={hairTexture[a.hair].ridges} stroke={blend(hair, '#c5cbd2', .42)} strokeWidth="1.1" opacity=".54"/>
+          <path d={`M32 55q9-12 18-14t16 ${-detail.hairline}q13 0 23 11`} stroke={hairRoot} opacity=".34" strokeWidth="1.8"/>
         </g>}
         {a.hair === 0 && detail.stubble && <path d="M34 52q0-23 25-25 23 0 27 19l-2 6-4-10-6-4-29 4-8 10Z" fill={hair} opacity=".18"/>}
         {[false, true].map(right => {
@@ -160,27 +201,30 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
           return <g key={eyeId} transform={`translate(${x} 63.5) scale(${right ? -1 : 1} 1)`}>
             <clipPath id={eyeId}><path d={eye}/></clipPath>
             <path d="M-8-4Q-2-9 7-5l-1 6Q0-3-7 2Z" fill={shadow} opacity=".28"/>
-            <path d={`M-7.8 -5.1q3-4 ${8+a.brow*.3} -3l6.4 2.5-.6 2.2-5.7-1.4q-4.2-1.1-8.1 1.2Z`} fill={hairRoot} opacity=".88"/>
+            <path d={`M-8.1 -4.7Q-6.2 ${-6.6-browArch} -1.9 ${-6.9-browArch}q3.7.4 8.4 2.95L6 -3.6Q1.4 ${-4.65-browArch} -2.3 ${-4.6-browArch}q-2.9 0-5.8 2.4Z`} fill={hairRoot} opacity=".88"/>
             <path d="m-5.7-5.9 2.6-.9m1.2-.35 1.8.1m1.1.2 1.8.6" stroke={hair} strokeOpacity=".59" strokeWidth=".66" fill="none" strokeLinecap="round"/>
             <g clipPath={`url(#${eyeId})`}>
               <path d={eye} fill={blend(light, '#d9d8d3', .67)}/>
               <circle cy="-.3" r="2.42" fill={iris[a.iris]}/>
               <circle cy="-.3" r="1.28" fill="#1a1720"/>
-              <circle cx={right ? '.7' : '-.7'} cy="-1.1" r=".57" fill="#fff"/>
+              <circle cx={right ? '.7' : '-.7'} cy="-.85" r=".63" fill="#fff"/>
             </g>
             <path d={`M-6.3 .3Q-1 ${-eyeOpen*1.67} 6.1 0`} stroke={shadow} strokeWidth="1.14" fill="none" strokeLinecap="round"/>
             <path d="M-6.5 3.2q4.6 2.5 8.6 1" stroke={shadow} strokeOpacity=".45" strokeWidth=".7" fill="none"/>
           </g>;
         })}
-        <path d={`M59 60q-.3 9 ${-noseWidth} 14 1.5 5 7.4 4.2l3.8-2.2-4.7-2.3Z`} fill={shade} opacity=".53"/>
-        <path d={`M59.4 63q-.4 7 ${-noseWidth+.8} 11.6l3.3 1.4 3.5-1`} fill="none" stroke={keyLight} strokeWidth="1.3" strokeOpacity=".65" strokeLinecap="round"/>
-        <path d={`M${58.4-noseWidth} 76q1.3-2.1 3.2.1m${noseWidth+.3}-.1q1.7-1.9 3.1-.3`} fill="none" stroke={shadow} strokeWidth="1.45" strokeLinecap="round"/>
+        <g transform={`translate(0 ${60 * (1 - noseLength)}) scale(1 ${noseLength})`}>
+          <path d={`M59 60q-.3 9 ${-noseWidth} 14 1.5 5 7.4 4.2l3.8-2.2-4.7-2.3Z`} fill={shade} opacity=".53"/>
+          <path d={`M59.4 63q-.4 7 ${-noseWidth+.8} 11.6l3.3 1.4 3.5-1`} fill="none" stroke={keyLight} strokeWidth="1.3" strokeOpacity=".65" strokeLinecap="round"/>
+          <path d={`M${58.4-noseWidth} 76q1.3-2.1 3.2.1m${noseWidth+.3}-.1q1.7-1.9 3.1-.3`} fill="none" stroke={shadow} strokeWidth="1.45" strokeLinecap="round"/>
+        </g>
+        <path d="M58 79.5q-.3 2.7-1.4 3.5m5.2-3.4q.1 2 1.2 3" fill="none" stroke={shade} strokeWidth=".82" strokeLinecap="round" opacity=".62"/>
         {beardStyles[a.beard] && <g>
           <path d={beardStyles[a.beard]} fill={`url(#${id}-beard)`} opacity={a.beard===4 ? '.65' : '.91'}/>
           <path d={beardStyles[a.beard]} fill={`url(#${id}-whiskers)`}/>
         </g>}
         {detail.stubble && a.beard < 4 && <path d="M37 79q2 13 13 20 13 10 27-4l6-12-10 9-11 6-11-3Z" fill={hair} opacity=".14"/>}
-        <g transform={`translate(60 86.5) scale(${mouthWidth/10} 1)`}>
+        <g transform={`translate(60 86.5) scale(${mouthWidth/10} ${lipFullness})`}>
           <path d={`M-10 -.2Q-5 ${-2-a.mouth*.45} -2 -2.4L0-1.6l2-1q3.8 1.1 8 2.4Q1 2.1-10-.2Z`} fill={blend(lip, shadow, .38)}/>
           <path d="M-9.8 0Q.2 1.8 9.8 0 6 4.4.3 4.1-5 3.9-9.8 0Z" fill={lip}/>
           <path d="M-9.6.1q5 .9 9.4.6Q5.4 1.4 9.6 0" fill="none" stroke={shadow} strokeWidth="1.1" strokeLinecap="round"/>
