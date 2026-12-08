@@ -292,8 +292,16 @@ function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPositi
   return (
     <div className="roster-row">
       <div className="roster-player-cell">
-        <button type="button" className="roster-profile-link" data-profile-player={player.id} onClick={() => onSelectPlayer(player.id)}><PlayerPortrait player={player} team={team} decorative />{player.name}</button>
-        <span>{player.archetype} · <span className={player.injury ? 'injury' : undefined}>{getPlayerStatusTag(player)}</span></span>
+        <button type="button" className="roster-profile-link" data-profile-player={player.id}
+          aria-label={player.name} aria-describedby={`roster-note-${player.id}`} onClick={() => onSelectPlayer(player.id)}>
+          <PlayerPortrait player={player} team={team} compact decorative />
+          <span className="roster-player-copy">
+            <strong>{player.name}</strong>
+            <small id={`roster-note-${player.id}`}>
+              {player.archetype} · <span className={player.injury ? 'injury' : undefined}>{getPlayerStatusTag(player)}</span>
+            </small>
+          </span>
+        </button>
       </div>
       <span className="position-pill">
         <select aria-label={`Position for ${player.name}`} value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>

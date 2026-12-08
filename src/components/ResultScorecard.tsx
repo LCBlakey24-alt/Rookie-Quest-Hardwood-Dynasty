@@ -7,13 +7,13 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
 import '../styles/result-scorecard.css';
 
-function ScoringLeaders({ team, box }: { team: Team; box: PlayerBoxScore[] }) {
+function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]; side: 'home' | 'away' }) {
   const high = Math.max(...box.map(player => player.points));
   if (!(high > 0)) return null;
   const leaders = box.filter(player => player.points === high);
   const portrait = leaders.length === 1 && team.roster.find(player => player.id === leaders[0].playerId);
   return <div className="result-scoring-leader">
-    {portrait ? <PlayerPortrait player={portrait} team={team} decorative /> :
+    {portrait ? <PlayerPortrait player={portrait} team={team} kitSide={side} compact decorative /> :
       <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={32} decorative />}
     <div><small>{team.shortName}</small><strong>{leaders.map(player => player.playerName).join(' / ')}</strong></div>
     <span><b>{high}</b> PTS</span>
@@ -57,8 +57,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       </section>}
       {leaders && <section className="result-leaders" aria-labelledby="result-scorers-heading">
         <h3 id="result-scorers-heading">Leading scorers</h3>
-        <ScoringLeaders team={home} box={homeBoxScore} />
-        <ScoringLeaders team={away} box={awayBoxScore} />
+        <ScoringLeaders team={home} box={homeBoxScore} side="home" />
+        <ScoringLeaders team={away} box={awayBoxScore} side="away" />
       </section>}
     </div>}
   </article>;

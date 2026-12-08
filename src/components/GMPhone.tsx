@@ -236,7 +236,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
 
 function PhoneAvatar({ person, team }: { person: Person; team: Team }) {
   return <span className="gm-phone-avatar" aria-hidden="true">
-    {person.player ? <PlayerPortrait player={person.player} team={team} decorative />
+    {person.player ? <PlayerPortrait player={person.player} team={team} compact decorative />
       : person.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}
   </span>;
 }
