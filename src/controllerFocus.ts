@@ -22,6 +22,12 @@ function focusCareerArea(area: 'menu' | 'screen') {
 
 function moveFocus(direction: Direction) {
   const active = document.activeElement;
+  if (direction === 'down' && active instanceof HTMLLegendElement && active.tabIndex === -1) {
+    // Enter the selected coaching panel, even when the sticky scoreboard overlaps its legend.
+    const controls = active.closest('fieldset')?.querySelectorAll<HTMLElement>(focusable);
+    const first = Array.from(controls ?? []).find(usable);
+    if (first) { first.focus(); return; }
+  }
   if (active instanceof HTMLElement && active.matches('.gm-calendar-days') &&
       (direction === 'left' || direction === 'right') && active.scrollWidth > active.clientWidth) {
     const day = active.firstElementChild;

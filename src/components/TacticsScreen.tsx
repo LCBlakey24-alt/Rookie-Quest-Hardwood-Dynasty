@@ -1,3 +1,4 @@
+import { PlayerPortrait } from './PlayerPortrait';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { findPlayPair, playbookCall, playNotes, type CoachPlayProfile } from '../game/playbook';
 import {
@@ -163,8 +164,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         <div className="roster-table rotation-manager-table">
           <div className="roster-row roster-row-header">
             <span>Player</span>
-            <span>Pos</span>
-            <span>Role</span>
+            <span>Squad role</span>
             <span>Starter</span>
             <span>Minutes</span>
             <span>Fatigue</span>
@@ -174,13 +174,15 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
             const entry = getRotationEntry(rotation, player.id)!;
             return (
               <div className="roster-row" key={player.id}>
-                <div className="roster-player-cell">
-                  <strong>{player.name}</strong>
-                  <span>{player.archetype}</span>
+                <div className="rotation-player-id">
+                  <PlayerPortrait player={player} team={team} compact decorative />
+                  <div><strong>{player.name}</strong><small>{player.position} · {player.archetype}</small></div>
                 </div>
-                <span className="position-pill">{player.position}</span>
                 <span className={`role-pill role-${player.role.toLowerCase()}`}>{player.role}</span>
                 <button
+                  type="button"
+                  aria-label={`${entry.isStarter ? 'Starter' : 'Bench'} · ${player.name}`}
+                  aria-pressed={entry.isStarter}
                   className={entry.isStarter ? 'option-button active' : 'option-button'}
                   onClick={() => handleStarterToggle(player.id, !entry.isStarter)}
                 >

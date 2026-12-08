@@ -260,15 +260,17 @@
 }
 .live-coaching .result-grid legend { float: left; width: 100%; padding: 0 0 .55rem; }
 .live-coaching .result-grid label { display: grid; grid-template-columns: minmax(4.5em, .4fr) minmax(0, 1fr); align-items: center; gap: .45rem; }
-.live-coaching .result-grid label.live-five-slot { grid-template-columns: auto auto minmax(0, 1fr); }
-.court-position {
-  min-width: 2rem;
-  padding: .3rem .16rem;
-  text-align: center;
-  color: var(--club-accent);
-  background: var(--club-hero-primary);
-  font: 800 1.05rem/1 "Barlow Condensed", system-ui, sans-serif;
+.live-coaching .result-grid label.live-five-slot {
+  grid-template-columns: 2.85rem minmax(0, 1fr);
+  grid-template-areas: "portrait caption" "portrait choice";
+  gap: .13rem .65rem;
+  padding-block: .23rem;
+  border-bottom: 1px solid #354452;
 }
+.live-five-slot .player-portrait { grid-area: portrait; width: 100%; height: auto; aspect-ratio: 5 / 6; border-color: #596c7c; }
+.live-slot-caption { grid-area: caption; font-size: .8rem; line-height: 1.2; color: #bccbd5; }
+.live-slot-caption strong { color: var(--club-accent); margin-inline-end: .36em; }
+.live-five-slot select { grid-area: choice; width: 100%; min-width: 0; max-width: 100%; }
 .live-coaching :is(.broadcast-feed, .result-grid) .muted { color: #b8c7d3; }
 .live-coaching .result-grid p { font-size: .91rem; }
 .live-set-play span { grid-column: 2; font-size: .9rem; }
@@ -332,7 +334,7 @@
 }
 @media (min-width: 701px) and (min-height: 650px) {
   :root:not([data-text-size="150"], [data-text-size="200"]) .live-coaching-page .broadcast-desk { position: sticky; top: 0; z-index: 10; }
-  .live-coaching-page :is(fieldset, input, select, button, summary) { scroll-margin-top: 15rem; }
+  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: 15rem; }
 }
 @media (max-width: 700px) {
   .live-coaching-page.content-area { grid-template-columns: minmax(0, 1fr); padding: 6px; gap: .4rem; }
@@ -355,14 +357,16 @@
 }
 @media (max-width: 700px) and (min-height: 580px) {
   .live-coaching-page .broadcast-desk .broadcast-board { position: sticky; top: 0; z-index: 10; }
-  .live-coaching-page :is(fieldset, input, select, button, summary) { scroll-margin-top: 11rem; }
+  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: 11rem; }
 }
 @media (max-width: 480px) {
   .coaching-hint { margin-inline-start: 0; }
   :root:is([data-text-size="150"],[data-text-size="200"]) .broadcast-feed .live-feed li { grid-template-columns: 1fr; }
   :root:is([data-text-size="150"],[data-text-size="200"]) .live-coaching .result-grid label { grid-template-columns: 1fr; }
-  :root:is([data-text-size="150"],[data-text-size="200"]) .live-coaching .result-grid label.live-five-slot { grid-template-columns: auto minmax(0, 1fr); }
-  :root:is([data-text-size="150"],[data-text-size="200"]) .live-five-slot select { grid-column: 1 / -1; }
+  :root:is([data-text-size="150"], [data-text-size="200"]) .live-coaching .result-grid label.live-five-slot {
+    grid-template-columns: 2.15rem minmax(0, 1fr);
+    grid-template-areas: "portrait caption" "choice choice";
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .live-coaching[data-reduced-motion="false"] .score-change {

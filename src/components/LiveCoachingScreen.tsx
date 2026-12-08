@@ -1,6 +1,7 @@
 import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { leagueForRules } from '../data/competitions';
 import { type FixtureWorkload, workloadLimit } from '../game/fixtureWorkload';
+import { PlayerPortrait } from './PlayerPortrait';
 import { MatchScoreboard } from './MatchScoreboard';
 import { isCollegeRules, isNABLRules, quarterLength, regulationPeriods } from '../game/competitionRules';
 import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
@@ -189,13 +190,25 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         : <p className="muted">No recorded events to show for this period yet.</p>}
     </section>
     <div className="result-grid">
-      <fieldset id="live-lineup" tabIndex={-1} className="panel" disabled={watching || time.finished}>
-        <legend>Lineup for the next minute</legend>
+      <fieldset className="panel" disabled={watching || time.finished}>
+        <legend id="live-lineup" tabIndex={-1}>Lineup for the next minute</legend>
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
-        {five.map((id, i) => <label key={i} className="live-five-slot"><span className="court-position" aria-hidden="true">{candidates.find((player) => player.id === id)?.position}</span><span>Slot {i + 1}</span> <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
-          {candidates.filter((p) => p.id === id || !five.includes(p.id)).map((p) =>
-            <option key={p.id} value={p.id} disabled={Boolean(limits && p.id !== id && setLiveFive(match, live, five.map((other, index) => i === index ? p.id : other)) === live)}>{p.name} · {p.position}{live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}{p.injury ? ' · Injured' : ''}{strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}</option>)}
-        </select></label>)}
+        {five.map((id, i) => {
+          const player = candidates.find(candidate => candidate.id === id);
+          return <label key={i} className="live-five-slot">
+            {player && <PlayerPortrait player={player} team={match[live.sides].team} kitSide={live.sides} compact decorative />}
+            <span className="live-slot-caption"><strong>{player?.position}</strong> Slot {i + 1}</span>
+            <select aria-label={`Slot ${i + 1}`} value={id} onChange={event => onFive(five.map((other, index) => index === i ? event.target.value : other))}>
+              {candidates.filter(p => p.id === id || !five.includes(p.id)).map(p =>
+                <option key={p.id} value={p.id} disabled={Boolean(limits && p.id !== id && setLiveFive(match, live, five.map((other, index) => i === index ? p.id : other)) === live)}>
+                  {p.name} · {p.position}{p.id !== id ? ' · Bench' : ''}
+                  {live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}
+                  {p.injury ? ' · Injured' : ''}
+                  {strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}
+                </option>)}
+            </select>
+          </label>;
+        })}
         {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
         {limits && onWorkload && <details>
           <summary>Adjust minutes limits</summary>
@@ -221,8 +234,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           <p role="status" className="muted" key={`${row.playerId}-${row.cause}-${row.cap}`}>{row.cause}: {row.playerName} played {row.minutes} minutes on a {row.cap}-minute limit.</p>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
-      <fieldset id="live-tactics" tabIndex={-1} className="panel" disabled={watching || time.finished}>
-        <legend>Tactics for the next minute or quarter</legend>
+      <fieldset className="panel" disabled={watching || time.finished}>
+        <legend id="live-tactics" tabIndex={-1}>Tactics for the next minute or quarter</legend>
         {live.adjustment && <p className="muted" role="status" aria-label="Plan familiarity">
           {adjustment.attack || adjustment.defence
             ? `Adjusting: ${[adjustment.attack ? `offence ${adjustment.attack} min` : '', adjustment.defence ? `defence ${adjustment.defence} min` : ''].filter(Boolean).join(' · ')}. Execution takes a temporary hit.`

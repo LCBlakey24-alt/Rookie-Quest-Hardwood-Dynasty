@@ -79,3 +79,20 @@
 .gm-career-view .league-table-panel .nabl-table :is(th, td):not(:nth-child(2)) { text-align: end; }
 .gm-career-view .league-table-panel .nabl-table th[scope=row] { font-size: 1em; letter-spacing: normal; }
 .gm-career-view .league-table-panel .standings-team-cell span { font-weight: 450; }
+
+/* The editable rotation has five columns; the scouting roster has nine. */
+.rotation-player-id { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.rotation-player-id :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.rotation-player-id small { color: var(--office-muted); margin-top: .14rem; font-size: .8rem; }
+.rotation-player-id .player-portrait { width: 2.65rem; height: auto; aspect-ratio: 5 / 6; border-color: #596c7c; }
+@media (min-width: 701px) {
+  .roster-table.rotation-manager-table .roster-row {
+    grid-template-columns: minmax(11rem, 2.3fr) minmax(5rem, 1fr) minmax(5.75rem, 1fr) minmax(4.2rem, .7fr) minmax(5.15rem, 1fr);
+    min-width: 35rem;
+  }
+}
+@media (max-width: 700px) {
+  .rotation-manager-table .roster-row:not(.roster-row-header) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rotation-manager-table .rotation-player-id { grid-column: span 2; }
+  .rotation-manager-table .role-pill { max-width: 100%; overflow-wrap: anywhere; }
+}
