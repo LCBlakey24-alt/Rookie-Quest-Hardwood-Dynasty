@@ -14,13 +14,24 @@ All 290 professional clubs and 96 colleges have crests. Bristol’s original bri
 
 ## Player media day and uniform artwork
 
-The game builds the head and home jersey separately. The saved appearance seed supplies the features of the illustrated head. Mason Reid and Amari Avery have individually illustrated head plates keyed to their original player and appearance. The plates ship with the game in `public/art/portraits/`. Recruitment, ageing, a club transfer or a new jersey leave the head choice intact. A different seed or an unavailable plate uses the procedural illustration. The home, away and alternate previews carry the club’s colours, type and badge through to the shirt binding, panels and shorts. [Bristol and Orlando player and kit previews](art/player-and-kit-art.webp)
+All ten players on Bristol’s original roster and Orlando’s Amari Avery have individual media-day portraits. Each portrait belongs to a player ID and their original appearance seed. It follows the player through reloads, ageing and transfers. Other players use their saved features to draw their face. The game uses that same illustration while an individual image loads or if it is unavailable. [Bristol’s full squad](art/bristol-player-portraits.webp)
 
-For a new individual portrait, generate a single studio-lit head and full neck on transparency. Match the existing player’s skin, features, hair and facial hair. Use a level camera and eyes facing forward. Leave the shoulders, jersey and club colours to the game. Trim the transparent border, keep the aspect ratio, and review the result on both the small roster row and the player dossier. The two original plates were produced using the built-in image generator and encoded locally as transparent WebP.
+The game draws the jersey separately. Roster and general rotation views use the current club’s home strip. Live substitutions use the home or away strip for that fixture, as do the scoring leaders on the match report. Home, away and alternate kit previews include jersey and shorts. [Live lineup](art/bristol-live-lineup.webp) · [Bristol and Orlando kit previews](art/player-and-kit-art.webp)
+
+For each head, match the player’s saved features, hair, facial hair and starting age. Use the built-in image generator for one front-facing, eye-level media-day portrait on transparency, with a soft upper-left studio light. Include the whole head and neck to the collar line. Trim the transparent border, preserve the aspect ratio and export a transparent WebP to `public/art/portraits/`. The game supplies the shoulders and jersey. Run `python scripts/portrait_thumbnails.py` with Pillow to rebuild the 144 px compact images. Check the actual roster tile, substitution and dossier crops. The larger source is reserved for the dossier.
 
 | Player | Individual art brief |
 | --- | --- |
 | Mason Reid | A 22-year-old wing with medium, warm brown skin, high cheeks, a silver-dyed buzz cut with dark roots, a separate moustache and chin goatee, and green-hazel eyes. A trace of a smile. |
+| Kai Mercer | Warm cinnamon complexion, shaved scalp, grey-blue eyes, freckles and a short ash beard. |
+| Dante Vale | Fair complexion, a sandy crop, hazel eyes and a full blond beard. |
+| Owen Stroud | Dark complexion, centre-parted twists, grey-green eyes and a close chinstrap beard. |
+| Theo Banks | Umber complexion, dark low fade, full beard and a small mark on his left cheek. |
+| Archie Voss | Golden curls, amber eyes and a shaped full beard. |
+| Kian Porter | Swept auburn hair, blue-grey eyes and a fine moustache. |
+| Ellis Ford | Auburn locs tied up in a topknot and a small chin patch. |
+| Ruben Scott | Silver hair swept back, grey-blue eyes and a short jaw beard. |
+| Jamie Vale | Dark textured crop, freckles and a clean-shaven face. |
 | Amari Avery | A 31-year-old guard with a deep brown complexion, a tapered face, short dark coils in a low fade, a shaped moustache and chin goatee, and warm brown eyes. A composed, appraising expression. |
 
 ## Bristol from the front office to the final score
