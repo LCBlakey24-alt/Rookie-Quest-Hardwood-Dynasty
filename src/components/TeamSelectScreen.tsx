@@ -7,6 +7,7 @@ import { LeagueMark, LeagueTitle } from './LeagueIdentity';
 import { ClubBrandEditor } from './ClubBrandEditor';
 import { clubThemeProperties, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
 import { normalizeClubKit, type ClubKit } from '../game/clubVisuals';
+import { clubCrestImage } from '../game/clubCrests';
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
@@ -31,7 +32,7 @@ type TeamSelectScreenProps = {
     primaryColor: string;
     secondaryColor: string;
     tertiaryColor: string;
-    logoUrl?: string;
+    logoUrl: string;
     miniLogoUrl?: string;
     kit: NonNullable<Team['kit']>;
     brand: NonNullable<Team['brand']>;
@@ -81,8 +82,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
     const kit = normalizeClubKit(selectedTeam.kit, selectedTeam.id, selectedTeam.primaryColor);
     setCustomKit(kit);
     setCustomBrand(normalizeClubBrand(selectedTeam.brand, selectedTeam));
-    setCustomLogoUrl(selectedTeam.logoUrl);
-    setCustomMiniLogoUrl(selectedTeam.miniLogoUrl);
+    setCustomLogoUrl(undefined);
+    setCustomMiniLogoUrl(undefined);
     setUploadError(null);
   }, [selectedTeam]);
 
@@ -113,6 +114,13 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
     );
   }
 
+  const identity = {
+    id: selectedTeam.id, name: trimmedName || 'Custom club', city: trimmedCity,
+    shortName: sanitizedShortName || selectedTeam.shortName, brand: customBrand, kit: customKit,
+    primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
+  };
+  const customTeam = { ...identity, logoUrl: customLogoUrl ?? clubCrestImage(identity), miniLogoUrl: customMiniLogoUrl };
+
   return (
     <section className="team-select-screen">
       <header className="career-market-masthead" data-league={leagueName}>
@@ -140,7 +148,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
             <div><dt>Lowest reputation</dt><dd>{bestRebuild.name} · {bestRebuild.reputation}</dd></div>
           </dl>
         </details>
-        <details className="club-custom-setup" open={returnToCustom || undefined}>
+        <details className="club-custom-setup club-branded" style={clubThemeProperties(customTeam)} open={returnToCustom || undefined}>
           <summary>Create a custom club</summary>
           <div className="option-row" style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>
             {(['Top', 'Mid', 'Bottom'] as const).map((tier) => (
@@ -153,7 +161,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
               </button>
             ))}
           </div>
-          <div className="assistant-note" style={{ marginBottom: '0.75rem' }}>
+          <div className="club-custom-editor">
             <button className="secondary-action" disabled={preparingCrest} onClick={() => {
               const club = suggestClub(generateSeed());
               setCustomName(club.name);
@@ -162,6 +170,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
               setCustomPrimaryColor(club.primaryColor);
               setCustomSecondaryColor(club.secondaryColor);
               setCustomTertiaryColor(club.tertiaryColor);
+              setCustomBrand(current => ({ ...current, base: normalizeClubBrand(undefined, club).base }));
               setCustomKit((kit) => ({ ...kit, away: normalizeClubKit(undefined, '', club.primaryColor).away }));
               setCustomLogoUrl(undefined);
               setCustomMiniLogoUrl(undefined);
@@ -172,9 +181,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
               <label>City <input value={customCity} onChange={(event) => setCustomCity(event.target.value)} placeholder="City" /></label>
               <label>3-letter code <input value={customShortName} onChange={(event) => setCustomShortName(event.target.value.toUpperCase().slice(0, 3))} placeholder="3-letter code" /></label>
             </div>
-            <ClubBrandEditor team={{ id: selectedTeam.id, city: trimmedCity, name: trimmedName || 'Custom club', shortName: sanitizedShortName || selectedTeam.shortName,
-              primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
-              kit: customKit, brand: customBrand }}
+            <ClubBrandEditor team={customTeam}
               onColour={(key, colour) => ({
                 primaryColor: setCustomPrimaryColor, secondaryColor: setCustomSecondaryColor, tertiaryColor: setCustomTertiaryColor,
               })[key](colour)}
@@ -199,7 +206,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
               primaryColor: customPrimaryColor,
               secondaryColor: customSecondaryColor,
               tertiaryColor: customTertiaryColor,
-              logoUrl: customLogoUrl,
+              logoUrl: customTeam.logoUrl,
               miniLogoUrl: customMiniLogoUrl,
               kit: customKit,
               brand: customBrand,

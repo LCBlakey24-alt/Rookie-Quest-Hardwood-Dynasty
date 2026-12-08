@@ -165,9 +165,11 @@ export function clubStrip(team: KitTeam, side: KitSide) {
   const words = stockWords[team.id];
   const stock = words && team.name === `${words[1]} ${words[0]}`;
   const printedName = team.name.replace(/ College$/, '');
-  const namedClub = !words && team.city && printedName.startsWith(team.city + ' ') && clubInsignia(team.name);
-  const location = stock ? words[1] : namedClub ? team.city : undefined;
-  const nickname = stock ? words[0] : namedClub ? printedName.slice(team.city!.length + 1) : undefined;
+  const city = team.city?.trim();
+  const usesCityName = city && printedName.startsWith(city + ' ') &&
+    (team.brand || (!words && clubInsignia(team.name)));
+  const location = stock ? words[1] : usesCityName ? city : undefined;
+  const nickname = stock ? words[0] : usesCityName ? printedName.slice(city.length + 1) : undefined;
   return {
     body, motif, trim, text: ink, number, outline, font: custom?.font ?? team.brand?.font,
     wordmark: custom?.wordmark || previousText || (side === 'away' ? location : nickname) || team.shortName,

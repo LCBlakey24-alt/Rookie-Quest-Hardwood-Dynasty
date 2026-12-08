@@ -64,6 +64,10 @@ test('stock wordmarks match the club and every home/away pairing meets the desig
   const p = generateProspectClass(8, 123)[0];
   assert.deepEqual(portraitTexture(p), portraitTexture(ageCareerPlayer(p)));
   assert.equal(clubStrip({ ...teams[0], name: 'Custom team', shortName: 'ABC' }, 'home').wordmark, 'ABC');
+  const created = { ...teams[0], name: 'Spilsby Stags', city: 'Spilsby', shortName: 'STG', brand: { base: '#2a182d' } };
+  assert.equal(clubStrip(created, 'home').wordmark, 'Stags');
+  assert.equal(clubStrip(created, 'away').wordmark, 'Spilsby');
+  assert.equal(clubStrip({ ...created, kit: { ...created.kit, homeText: 'Original wordmark' } }, 'home').wordmark, 'Original wordmark');
 });
 
 test('extreme custom palettes keep dark surfaces and readable accents without changing picked kit colours', async () => {
@@ -77,7 +81,7 @@ test('extreme custom palettes keep dark surfaces and readable accents without ch
     assert.equal(t.primary, primaryColor);
     assert.equal(clubStrip(team, 'home').body, primaryColor);
     assert.ok(contrast('#f3f5f7', t.canvas) >= 12);
-    for (const surface of [t.ink, t.slate, t.heroPrimary, t.heroSecondary, blend(t.ink,t.accent,.09)]) {
+    for (const surface of [t.canvas, t.ink, t.slate, t.supportingSurface, t.heroPrimary, t.heroSecondary, blend(t.ink,t.accent,.09)]) {
       assert.ok(contrast(t.accent,surface)>=4.5, JSON.stringify({ base, primaryColor, secondaryColor, surface, accent:t.accent }));
     }
   }

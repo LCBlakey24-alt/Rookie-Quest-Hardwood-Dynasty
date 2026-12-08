@@ -108,7 +108,7 @@ body,
 .nav-item.active,
 .primary-action,
 .option-button.active {
-  color: #f97316 !important;
+  color: var(--club-accent, #f97316) !important;
 }
 
 .chip,

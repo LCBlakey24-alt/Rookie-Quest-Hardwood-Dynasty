@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
+import { ClubFontPicker } from './ClubFontPicker';
 import { ClubKits } from './ClubKits';
-import { clubFontChoices, clubTheme, clubThemeProperties, contrast, normalizeClubBrand, type ClubBrand, type ClubFont } from '../game/clubTheme';
+import { ClubSchemePicker } from './ClubSchemePicker';
+import { clubTheme, clubThemeProperties, contrast, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
 import { clubStrip, kitPatterns, kitSides, normalizeClubKit, type KitSide, type StripDesign, type ClubKit, type KitPattern, type KitTeam } from '../game/clubVisuals';
 
 type Team = KitTeam & { kit: ClubKit; brand: ClubBrand };
@@ -21,28 +24,39 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
   return <>
     <fieldset className="custom-kit-editor">
       <legend>Club colours &amp; identity</legend>
-      <div className="club-editor-controls">
-        <Colour label="Base background" value={brand.base} change={(base) => onBrand({ ...brand, base })} />
-        <Colour label="Primary • key actions" value={team.primaryColor} change={(value) => onColour('primaryColor', value)} />
-        <Colour label="Secondary • supporting accents" value={team.secondaryColor} change={(value) => onColour('secondaryColor', value)} />
-        <Colour label="Trim • small details" value={team.tertiaryColor ?? '#f3f5f7'} change={(value) => onColour('tertiaryColor', value)} />
-        <label>Club font <select value={brand.font ?? ''} onChange={(e) => onBrand({ ...brand, font: (e.target.value || undefined) as ClubFont | undefined })}>
-          <option value="">Use club default</option>
-          {clubFontChoices.map(({ value, family }) => <option key={value} value={value}>{family}</option>)}
-        </select></label>
-      </div>
-      <section className="club-branded gm-palette-preview" style={clubThemeProperties(team)} aria-label="GM palette preview">
-        <div className="hero-card"><div><p className="eyebrow club-eyebrow">GM preview</p>
-          <h3 className="club-identity-heading"><ClubWordmark team={team} /></h3></div></div>
-        <div className="gm-palette-preview-body" data-club-surface="panel">
-          <span className="nav-item active">Dashboard</span>
-          <span className="primary-action">Match day</span>
+      <div className="club-identity-workspace">
+        <div className="club-identity-options">
+          <ClubSchemePicker colours={{ base: brand.base, primaryColor: team.primaryColor, secondaryColor: team.secondaryColor, tertiaryColor: team.tertiaryColor ?? '#f3f5f7' }}
+            apply={colours => {
+              onBrand({ ...brand, base: colours.base });
+              onColour('primaryColor', colours.primaryColor);
+              onColour('secondaryColor', colours.secondaryColor);
+              onColour('tertiaryColor', colours.tertiaryColor);
+            }} />
+          <div className="club-editor-controls">
+            <Colour label="Base background" value={brand.base} change={(base) => onBrand({ ...brand, base })} />
+            <Colour label="Primary • key actions" value={team.primaryColor} change={(value) => onColour('primaryColor', value)} />
+            <Colour label="Secondary • supporting accents" value={team.secondaryColor} change={(value) => onColour('secondaryColor', value)} />
+            <Colour label="Trim • small details" value={team.tertiaryColor ?? '#f3f5f7'} change={(value) => onColour('tertiaryColor', value)} />
+            <ClubFontPicker team={team} value={brand.font} onChange={font => onBrand({ ...brand, font })} />
+          </div>
         </div>
-      </section>
-      {(t.baseAdjusted || t.accentAdjusted) && <p className="muted" role="status">
-        {t.baseAdjusted ? 'GM background darkened for readability. ' : ''}
-        {t.accentAdjusted ? 'GM accent lightened for readability.' : ''}
-      </p>}
+        <section className="club-branded gm-palette-preview" style={clubThemeProperties(team)} aria-label="GM palette preview">
+          <p className="club-preview-caption">Front office preview</p>
+          <div className="hero-card">
+            <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={56} decorative />
+            <h3 className="club-identity-heading"><ClubWordmark team={team} /></h3>
+          </div>
+          <div className="gm-palette-preview-body" data-club-surface="panel">
+            <span className="nav-item active">Dashboard</span>
+            <span className="primary-action">Match day</span>
+          </div>
+          {(t.baseAdjusted || t.accentAdjusted) && <p className="muted" role="status">
+            {t.baseAdjusted && 'The page background uses a darker shade for readability. '}
+            {t.accentAdjusted && 'Menus use a lighter primary colour for readability.'}
+          </p>}
+        </section>
+      </div>
     </fieldset>
     <ClubKitEditor team={team} onChange={onKit} />
   </>;
@@ -70,10 +84,7 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
       </select></label>
       <label>Chest text <input maxLength={18} value={picked.wordmark ?? strip.wordmark}
         onChange={e => update({ wordmark: e.target.value })} /></label>
-      <label>Wordmark font <select value={picked.font ?? ''} onChange={e => update({ font: (e.target.value || undefined) as ClubFont | undefined })}>
-        <option value="">Club typeface</option>
-        {clubFontChoices.map(({ value, family }) => <option key={value} value={value}>{family}</option>)}
-      </select></label>
+      <ClubFontPicker team={team} value={picked.font} jerseyText={strip.wordmark} onChange={font => update({ font })} />
       <Colour label="Number colour" value={strip.number} change={number => update({ number })} />
       {(picked.number ?? (side === 'home' ? kit.homeNumber : side === 'away' ? kit.awayNumber : undefined)) &&
         picked.number !== 'auto' && <button type="button" className="option-button" onClick={() => update({ number: 'auto' })}>Auto number colour</button>}

@@ -1,0 +1,27 @@
+.club-scheme-picker { container-type: inline-size; margin-block: .55rem 1rem; }
+.club-scheme-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem; margin-bottom: .5rem; }
+.club-scheme-heading h3 { margin: 0; font: 700 1rem/1.3 Inter, system-ui, sans-serif; }
+.club-scheme-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; color: #c9d6de; font-size: .9rem; }
+.club-scheme-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.club-scheme-choice {
+  display: grid; gap: .48rem; align-content: space-between; min-width: 0; min-height: 44px;
+  padding: .55rem .65rem; border: 1px solid #52606e; background: #17212b; color: #f4f6f7;
+  font: 640 .93rem/1.2 Inter, system-ui, sans-serif; text-align: start; cursor: pointer;
+}
+.club-scheme-name { display: flex; align-items: center; justify-content: space-between; gap: .25rem; overflow-wrap: anywhere; }
+.club-scheme-name svg { flex: none; }
+.club-scheme-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; height: .72rem; }
+.club-scheme-swatches i { border: 1px solid #ffffff35; }
+.club-scheme-choice[aria-pressed="true"] { border-color: currentColor; background: #283645; }
+.club-scheme-choice:hover, .club-scheme-restore:hover { border-color: #f1c58e; }
+.club-scheme-restore { padding: .35rem .55rem; border: 1px solid #586878; background: #17212b; color: #edf2f6; cursor: pointer; font: inherit; font-size: .9rem; }
+.club-scheme-restore[aria-disabled="true"] { color: #bdc8d1; border-color: #465460; cursor: default; }
+@container (max-width: 33rem) {
+  .club-scheme-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 17rem) {
+  .club-scheme-choices { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .club-scheme-swatches i { forced-color-adjust: none; border-color: #aaa; }
+}

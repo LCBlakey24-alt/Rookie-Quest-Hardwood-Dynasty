@@ -101,7 +101,6 @@ import { EuropeLeague } from './components/EuropeLeague';
 import { nablPostseason, nablTables } from './game/nablPostseason';
 import { NablLeague, NablPlayoffs } from './components/NablCompetition';
 import { calculateStandings } from './game/calculateStandings';
-import { createPlaceholderCrest } from './game/clubIdentity';
 import { calculateBoardConfidence } from './game/boardConfidence';
 import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
 import { formerClubDepartment, formerClubHireIds, previewClubAppointment, transferClubOffice } from './game/clubAppointment';
@@ -864,7 +863,7 @@ export function App({ initialNamed, storageNotice }: {
     primaryColor: string;
     secondaryColor: string;
     tertiaryColor: string;
-    logoUrl?: string;
+    logoUrl: string;
     miniLogoUrl?: string;
     kit: NonNullable<Team['kit']>;
     brand: NonNullable<Team['brand']>;
@@ -881,7 +880,7 @@ export function App({ initialNamed, storageNotice }: {
       primaryColor: input.primaryColor,
       secondaryColor: input.secondaryColor,
       tertiaryColor: input.tertiaryColor,
-      logoUrl: input.logoUrl ?? createPlaceholderCrest(input.shortName, input.primaryColor, input.secondaryColor),
+      logoUrl: input.logoUrl,
       miniLogoUrl: input.miniLogoUrl,
       kit: normalizeClubKit(input.kit, baseTeam.id, input.primaryColor),
       brand: normalizeClubBrand(input.brand, input),
@@ -1518,7 +1517,8 @@ export function App({ initialNamed, storageNotice }: {
   }
 
   if (activeView === 'Team Select') return (
-    <main className="gm-setup-page">
+    <main className="gm-setup-page" data-club-offer-open={offerTeam ? true : undefined}
+      style={offerTeam ? clubThemeProperties(offerTeam) : undefined}>
       <div className="gm-setup-bar">
         <button className="secondary-action" disabled={setupSaving} data-controller-back={offerTeam ? undefined : true} onClick={() => openMainMenu()}>Back to main menu</button>
         <ControllerHints back />

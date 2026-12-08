@@ -127,13 +127,13 @@
 .gm-media-actions button:disabled { opacity: .58; cursor: not-allowed; }
 
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open] {
+  body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open] {
     animation: gm-panel-open var(--hd-panel-duration, 200ms) var(--hd-ease-out, ease-out);
   }
 
   /* Keep only the painting of the closed panel alive. Native close restores focus immediately. */
   @supports (transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert) {
-    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog) {
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog) {
       --panel-time: var(--hd-panel-duration, 200ms);
       opacity: 0;
       transform: translateY(.45rem);
@@ -143,29 +143,29 @@
         transform var(--panel-time) var(--hd-ease-out, ease-out),
         display var(--panel-time) allow-discrete, overlay var(--panel-time) allow-discrete;
     }
-    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open] {
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open] {
       animation: none;
       opacity: 1;
       transform: none;
       interactivity: auto;
       pointer-events: auto;
     }
-    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)::backdrop {
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)::backdrop {
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--hd-panel-duration, 200ms) var(--hd-ease-out, ease-out),
         display var(--hd-panel-duration, 200ms) allow-discrete, overlay var(--hd-panel-duration, 200ms) allow-discrete;
     }
-    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open]::backdrop {
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open]::backdrop {
       opacity: 1;
       pointer-events: auto;
     }
     @starting-style {
-      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open] {
+      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open] {
         opacity: 0;
         transform: translateY(.45rem);
       }
-      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog)[open]::backdrop { opacity: 0; }
+      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open]::backdrop { opacity: 0; }
     }
   }
 }

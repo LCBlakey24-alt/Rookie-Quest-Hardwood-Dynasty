@@ -28,7 +28,7 @@ type ClubColours = Pick<Team, 'id' | 'primaryColor' | 'secondaryColor' | 'tertia
 const neutral = font('system-ui', 800, '-.02em');
 const ink = '#0b1118';
 const slate = '#131d28';
-const accentSurface = '#273140'; // Upper bound for the dark surfaces that carry coloured text.
+const accentSurface = '#273140'; // Neutral controls can carry club-coloured text.
 const chalk = '#f3f5f7';
 const getHex = (colour: unknown, fallback: string) => typeof colour === 'string' && /^#[\da-f]{6}$/i.test(colour) ? colour : fallback;
 
@@ -81,21 +81,33 @@ export function clubTheme(team: ClubColours) {
   for (let step = 1; step <= 20 && contrast(chalk, canvas) < 12; step++) {
     canvas = blend(rawBase, '#080a10', step / 20);
   }
-  const surface = ink;
+  const surface = blend(ink, canvas, .45);
   const panel = slate;
-  const heroPrimary = blend(surface, primary, .18);
-  const heroSecondary = blend(surface, secondary, .10);
-  const navSurface = blend(surface, accentSurface, .16);
+  // Darken the team inks on the masthead so pale interface text still reads across the gradient.
+  const heroPrimary = blend(surface, primary, .22);
+  const heroSecondary = blend(surface, secondary, .24);
+  const supportingSurface = blend(panel, secondary, .17);
+  const trimRule = blend(surface, trim, .72);
   let accent = primary;
-  const backgrounds = [accentSurface, heroPrimary, heroSecondary, surface, panel, navSurface];
+  const backgrounds = [canvas, accentSurface, heroPrimary, heroSecondary, surface, panel, supportingSurface];
   const activeNav = (accentColour: string) => blend(surface, accentColour, .09);
   for (let step = 1; step <= 20 && [...backgrounds, activeNav(accent)].some((bg) => contrast(accent, bg) < 4.5); step++) {
     accent = blend(primary, chalk, step / 20);
   }
   return {
     ...display, primary, secondary, trim, accent, ink: surface, slate: panel, canvas, rawBase,
-    heroPrimary, heroSecondary, baseAdjusted: Boolean(team.brand && rawBase !== canvas), accentAdjusted: accent !== primary,
+    heroPrimary, heroSecondary, supportingSurface, trimRule, baseAdjusted: Boolean(team.brand && rawBase !== canvas), accentAdjusted: accent !== primary,
   };
+}
+
+export function clubTypefaceProperties(display: ReturnType<typeof clubTypeface>): CSSProperties {
+  return {
+    '--club-heading-font': `"${display.family}", system-ui, sans-serif`,
+    '--club-heading-weight': String(display.weight),
+    '--club-heading-tracking': display.tracking,
+    '--club-heading-case': display.casing,
+    '--club-wordmark-slant': ['Barlow Condensed', 'Chakra Petch', 'Teko'].includes(display.family) ? '-6deg' : '0deg',
+  } as CSSProperties;
 }
 
 export function clubThemeProperties(team: ClubColours): CSSProperties {
@@ -106,14 +118,12 @@ export function clubThemeProperties(team: ClubColours): CSSProperties {
     '--club-hero-primary': theme.heroPrimary,
     '--club-hero-secondary': theme.heroSecondary,
     '--club-slate': theme.slate,
+    '--club-support-surface': theme.supportingSurface,
+    '--club-trim-rule': theme.trimRule,
     '--club-primary': theme.primary,
     '--club-secondary': theme.secondary,
     '--club-trim': theme.trim,
     '--club-accent': theme.accent,
-    '--club-heading-font': `"${theme.family}", system-ui, sans-serif`,
-    '--club-heading-weight': String(theme.weight),
-    '--club-heading-tracking': theme.tracking,
-    '--club-heading-case': theme.casing,
-    '--club-wordmark-slant': ['Barlow Condensed', 'Chakra Petch', 'Teko'].includes(theme.family) ? '-6deg' : '0deg',
+    ...clubTypefaceProperties(theme),
   } as CSSProperties;
 }

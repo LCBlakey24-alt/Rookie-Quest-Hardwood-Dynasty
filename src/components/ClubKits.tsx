@@ -23,9 +23,10 @@ export const kitMotifs: Record<KitPattern, string> = {
 // Place the club's simplified mark as a sewn patch. A custom upload keeps its own colours.
 function shirtEmblem(team: KitTeam) {
   const saved = team.miniLogoUrl ?? team.logoUrl;
-  if (saved && !saved.startsWith(clubCrestPrefix) &&
-    saved !== createPlaceholderCrest(team.shortName, team.primaryColor, team.secondaryColor)) {
-    return <image href={saved} width="24" height="24"/>;
+  if (saved) {
+    const generated = saved.startsWith(clubCrestPrefix) ||
+      saved === createPlaceholderCrest(team.shortName, team.primaryColor, team.secondaryColor);
+    return <image href={generated ? clubCrestImage(team, 'small') : saved} width="24" height="24"/>;
   }
   const mark = getStockMark(team.id);
   return mark ? <path d={mark.path} fill="currentColor" fillRule="evenodd"/> :
