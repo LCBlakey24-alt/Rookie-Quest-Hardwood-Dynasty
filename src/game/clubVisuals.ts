@@ -20,7 +20,9 @@ export type ClubKit = {
   homeText?: string; awayText?: string; homeNumber?: string; awayNumber?: string;
   outline?: string | null;
 };
-export type PlayerAppearance = { version: 1; seed: number };
+export type PlayerAppearance = { version: 1; seed: number } | {
+  version: 2; seed: number; detailSeed: number; reserve?: number;
+};
 
 const stockPatterns: Record<string, KitPattern> = {
   'bristol-breakers': 'breakwater', 'london-lionsgate': 'crown', 'manchester-titans': 'pillars',
@@ -43,7 +45,7 @@ export const makeAppearance = (key: string): PlayerAppearance => ({ version: 1, 
 
 function appearanceSeed(player: Pick<Player, 'id' | 'appearance'>) {
   const a = player.appearance;
-  return a?.version === 1 && Number.isInteger(a.seed) && a.seed >= 0 && a.seed <= 0xffffffff
+  return (a?.version === 1 || a?.version === 2) && Number.isInteger(a.seed) && a.seed >= 0 && a.seed <= 0xffffffff
     ? a.seed : makeAppearance(player.id).seed;
 }
 
@@ -75,6 +77,7 @@ const portraitPlates: Record<string, { seed: number; filename: string }> = {
 };
 
 export function portraitPlate(player: Pick<Player, 'id' | 'appearance'>, compact = false) {
+  if (player.appearance?.version === 2) return undefined;
   const plate = portraitPlates[player.id];
   return plate?.seed === appearanceSeed(player) ? `${import.meta.env.BASE_URL}art/portraits/${compact ? 'compact/' : ''}${plate.filename}` : undefined;
 }

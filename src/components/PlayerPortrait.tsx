@@ -1,3 +1,4 @@
+import { useStudioPortrait } from './useStudioPortrait';
 import { memo, useId, useState } from 'react';
 import type { Player } from '../types/basketball';
 import { blend, clubTypeface } from '../game/clubTheme';
@@ -99,10 +100,11 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const detail = portraitTexture(player);
   const jersey = team ? clubStrip(team, kitSide) : trainingVest;
   const typeface = clubTypeface(team?.id ?? '', jersey.font ? { base: '', font: jersey.font } : team?.brand);
-  const plate = portraitPlate(player, compact);
+  const studio = useStudioPortrait(player.appearance, compact);
+  const plate = studio?.url ?? portraitPlate(player, compact);
   const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
   const loaded = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
-  const [light, shade] = skin[a.skin];
+  const [light, shade] = studio?.skin ?? skin[a.skin];
   const shadow = blend(shade, '#251b22', .28);
   const reflected = blend(shade, '#aebec5', .35);
   const keyLight = blend(light, '#ffe8c8', .25);
@@ -120,6 +122,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const lip = blend(light, '#923e40', .46);
   return <svg viewBox="0 0 120 144" className="player-portrait" role={decorative ? undefined : 'img'}
     aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `Portrait of ${player.name}`}
+    data-portrait-kind={studio?.kind} data-portrait-key={studio?.key}
     data-face-recipe={Object.values(a).join('-')} data-face-detail={Object.values(detail).join('-')} data-kit-body={jersey.body}>
     <defs>
       <linearGradient id={`${id}-studio`} x1="0" y1="0" x2="1" y2="1">
@@ -156,7 +159,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     <path d="M0 0h76L0 87Z" fill="#e2ece2" opacity=".05"/>
     <path d="M120 0v144H31l78-79Z" fill="#0e1723" opacity=".21"/>
     <path d={shoulders} fill={`url(#${id}-neck)`}/>
-    {!loaded && <g data-portrait-layer="illustration">
+    {(!studio || studio.failed || loaded === false) && !loaded && <g data-portrait-layer="illustration">
       <path d="M45 96q13 12 30 2l2 6q-13 5-15 15-16-6-17-23Z" fill={shadow} opacity=".62"/>
       <path d="M17 118q12-5 22-10 4 7 12 13-18-6-29 4Z" fill={keyLight} opacity=".42"/>
       <g transform={`translate(${60*(1-headScale)} -1) scale(${headScale} 1)`}>
@@ -233,8 +236,10 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
         <path d="M54 94q6 2 12-.4" fill="none" stroke={shadow} strokeWidth="1.2" opacity=".4"/>
       </g>
     </g>}
-    {plate && loaded !== false && <image key={plate} href={plate} x="18" y="7" width="84" height="119"
-      preserveAspectRatio="xMidYMid meet" opacity={loaded ? 1 : 0}
+    {studio && !studio.failed && loaded === undefined && <path aria-hidden="true"
+      d="M32 64Q29 26 59 25Q91 25 88 59L86 78Q80 99 61 103Q39 100 34 80Z" fill="#334554"/>}
+    {plate && loaded !== false && <image key={plate} href={plate} x={studio ? 5 : 18} y="7" width={studio ? 110 : 84} height="119"
+      preserveAspectRatio={studio ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
       onLoad={() => setResolvedPlate({ path: plate, loaded: true })}
       onError={() => setResolvedPlate({ path: plate, loaded: false })} />}
     <path d={uniform} fill={jersey.body}/>

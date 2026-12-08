@@ -26,6 +26,43 @@ Club cards show playing style, annual player budget, reputation and championship
 
 The opening professional rosters contain 3,456 players, and the 96 colleges have 960. Each has an individual face generated from a stable appearance seed. Bristol’s ten and Orlando’s twelve also have original photographic-style media-day headshots, matched to the player and seed. The illustration appears while the packaged headshot loads and also covers a missing image. [Bristol’s squad](art/bristol-player-portraits.webp) · [Orlando’s squad](art/orlando-player-portraits.webp) · [Illustrated players](art/generated-player-portraits.webp)
 
+### Career headshot studio
+
+The ten named opening free agents in a new career have individual photographic portraits. Fourteen more original headshots are reserved for new domestic and overseas cohorts over seven seasons. The headshot studio creates further faces offline using the same 660 px photographic source material. Each player stores two small identity numbers and, where applicable, a reserve number. Clubs supply the jersey. The career never stores a growing collection of image files. [Compare studio portraits at dossier size](art/career-portrait-studio.webp) · [See the complete reserve bank](art/headshot-bank.webp)
+
+The studio combines photographic eye, nose and lower-face regions registered to real pupil and nose landmarks, then shapes the jaw, cheekbones, forehead, eye spacing, nose and lips. The small roster image and large profile use the same proportions. The 24 original models provide the hair and facial-hair silhouettes, so these styles can recur. The starting professional squads keep their existing art. Loading an older career preserves the appearance of players already present, including an intake already prepared during the offseason.
+
+For the reserve shoot, the built-in image generator produced one fictional athlete at a time, looking into the lens under the same soft upper-left media-day lighting as Bristol and Orlando. Every source includes the entire hairline, ears and neck on transparency, ready for the game’s jersey.
+
+| Plate | Casting brief |
+| --- | --- |
+| 01 | Young adult, deep brown skin, short black coils, clean-shaven |
+| 02 | Fair and freckled, copper waves, light ginger stubble |
+| 03 | Warm tan complexion, straight black side part, clean-shaven |
+| 04 | Olive complexion, thick dark curls, close beard |
+| 05 | Deep brown skin, pulled-back cornrows, clean-shaven |
+| 06 | Light olive skin, shaved scalp, full black beard |
+| 07 | Medium brown skin, close curls and a fine moustache |
+| 08 | Fair complexion, sandy blond crop, clean-shaven |
+| 09 | Rich dark skin, tall coily top, short chin goatee |
+| 10 | Tan complexion, dark hair tied low, stubble |
+| 11 | Warm brown skin, thick brows, dark wavy sweep |
+| 12 | Deep brown skin, shaved scalp and a boxed beard |
+| 13 | Dark warm brown complexion, close fade, short sculpted beard |
+| 14 | Pale and freckled, short ginger buzz, copper moustache |
+| 15 | Warm tan complexion, wavy black fringe and undercut |
+| 16 | Olive complexion, close dark waves, clean-shaven |
+| 17 | Rich dark skin, loose twists, fine moustache |
+| 18 | Light olive complexion, curly high top and widow’s peak |
+| 19 | Medium brown skin, shaved head, shaped full beard |
+| 20 | Fair complexion, blond hair tied back and light stubble |
+| 21 | Deep dark skin, short waves, clean-shaven |
+| 22 | Warm olive complexion, salt-and-pepper crop and compact beard |
+| 23 | Golden brown skin, voluminous curls and a neat goatee |
+| 24 | Dark brown complexion, medium afro, clean-shaven |
+
+The masters are in `public/art/portraits/reserve/`. The five facial landmarks for each image are in `scripts/portrait-landmarks.json`. Run `python scripts/portrait_studio.py` with Pillow, NumPy and SciPy to rebuild the aligned feature sheets, 144 px assets and geometry. The shipped game reads the packaged images and runs its renderer in the browser. Keep the original files, geometry and selection rules of a shipped studio version together so that saved identities can be reconstructed.
+
 The full squad opens from a club’s job offer. The British academy, college prospect board, unsigned market and North American draft room show the same faces used on the senior roster. A college player can wear school colours on draft night and then the signing club’s kit as a rookie. Unsigned players and overseas draft entrants wear a plain training vest.
 
 The game draws the jersey separately. Roster and general rotation views use the current club’s home strip. Live substitutions use the home or away strip for that fixture, as do the scoring leaders on the match report. Home, away and alternate kit previews include jersey and shorts. [Live lineup](art/bristol-live-lineup.webp) · [Bristol and Orlando kit previews](art/player-and-kit-art.webp)

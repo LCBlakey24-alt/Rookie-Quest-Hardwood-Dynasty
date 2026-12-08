@@ -1,3 +1,4 @@
+import type { CareerPortraits } from '../game/careerPortraits';
 import type { CouncilDecision } from '../game/nablCouncil';
 import type { GateReceipt, TicketSelection } from '../game/matchdayFinance';
 import type { NABLDraftState } from '../game/nablDraft';
@@ -133,6 +134,7 @@ export type CareerHistory = {
   medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;
   rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
+  portraitCohort?: CareerPortraits;
   prospectIntakeSeason?: number;
   talentSeed?: number;
   retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];

@@ -1,3 +1,5 @@
+import { entrantPortrait } from '../game/portraitCohorts';
+import type { CareerPortraits } from '../game/careerPortraits';
 import type { Player } from '../types/basketball';
 import { seededDrawKey } from '../game/competitionRules';
 import { careerRng, generatedPersonName } from '../game/careerPipeline';
@@ -7,14 +9,14 @@ const roles = ['Floor General','Sharpshooter','Two-Way Wing','Stretch Big','Rim 
 const positions = ['PG','SG','SF','PF','C'] as const;
 
 /** A separate fictional feeder pool for this save, not real athletes or licensed club registrations. */
-export function nablInternationalProspects(season: number, seed: number) {
+export function nablInternationalProspects(season: number, seed: number, portraits?: CareerPortraits) {
   const draftYear = 2026 + season;
   return [19,20,21,22].flatMap(age => origins.map((origin,i) => {
     const id = 'nabl-overseas-' + (draftYear - age) + '-' + i;
     const rng = careerRng(seed + ':' + id);
     const overall = 65 + Math.floor(rng()*13) + (age - 19);
     const player: Player = {
-      id, name: generatedPersonName(rng), position: positions[i % 5], age, role:'Prospect', archetype:roles[i%5],
+      id, ...entrantPortrait(id, season - (age - 19), portraits), name: generatedPersonName(rng), position: positions[i % 5], age, role:'Prospect', archetype:roles[i%5],
       overall, potential: Math.min(96,overall + 6 + Math.floor(rng()*9)), form: 66, morale: 70,
     };
     const draw = seededDrawKey(seed + ':' + season, id + ':entry');

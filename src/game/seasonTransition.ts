@@ -9,7 +9,8 @@ import { draftComplete } from './nablDraft';
 import { availableRookieRights, finishDraftYear, placeRivalRookies, rosterWithRookies } from './nablDraftRoster';
 import { MIN_ROSTER_SIZE } from './contracts';
 import { careerRng, generatedPersonName } from './careerPipeline';
-import { makeAppearance } from './clubVisuals';
+import { entrantPortrait } from './portraitCohorts';
+import type { CareerPortraits } from './careerPortraits';
 import { seedShootingRatings } from './playerSkills';
 import { recapCollegeSeason } from './collegeCompetition';
 import { nationalKeyForRules } from '../data/nationalFormats';
@@ -80,7 +81,7 @@ export function startNextSeason(input: SeasonFinish) {
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
     : { team: projection.team, history: consolidated };
   const projected = rosterWithRookies(camp.team,rights,season+1);
-  const returning = leavingBritishClub ? fillCaretakerRoster(projected, season + 1, history.talentSeed ?? input.talentSeed ?? 0) : projected;
+  const returning = leavingBritishClub ? fillCaretakerRoster(projected, season + 1, history.talentSeed ?? input.talentSeed ?? 0, history.portraitCohort) : projected;
   const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
   const iberianClubs = iberianTier ? (input.clubs ?? [...competitions.IBL.teams, ...competitions.IB2.teams]) : undefined;
   const moved = iberianTier && iberianClubs ? settleIberianPyramid({
@@ -134,7 +135,7 @@ export function startNextSeason(input: SeasonFinish) {
 }
 
 
-function fillCaretakerRoster(team: Team, season: number, seed: number): Team {
+function fillCaretakerRoster(team: Team, season: number, seed: number, portraits?: CareerPortraits): Team {
   if (team.roster.length >= MIN_ROSTER_SIZE) return team;
   const positions: Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
   const roster = [...team.roster];
@@ -143,7 +144,7 @@ function fillCaretakerRoster(team: Team, season: number, seed: number): Team {
     const position = [...positions].sort((a, b) => roster.filter(p => p.position === a).length - roster.filter(p => p.position === b).length)[0];
     const id = `caretaker-${team.id}-${season}-${roster.length}`;
     const overall = 56 + Math.floor(rng() * 8);
-    const player: Player = { id, name: generatedPersonName(rng), appearance: makeAppearance(id), age: 21 + Math.floor(rng() * 9),
+    const player: Player = { id, name: generatedPersonName(rng), ...entrantPortrait(id, season, portraits, id), age: 21 + Math.floor(rng() * 9),
       position, overall, potential: overall + 4, role: 'Rotation', archetype: 'Two-Way Wing', form: 65, morale: 65, fatigue: 0,
       contract: { annualWage: 27000, yearsRemaining: 1, status: 'Expiring' } };
     roster.push(seedShootingRatings(player));

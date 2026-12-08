@@ -1,7 +1,7 @@
 import type { Player, Position, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
-import { makeAppearance } from './clubVisuals';
+import { entrantPortrait } from './portraitCohorts';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import { isNABLRules } from './competitionRules';
 import { seedShootingRatings } from './playerSkills';
@@ -100,7 +100,7 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
         1000 * Math.round((overall - 36) * (primary ? 2.7 : 1.55)), budget - payroll - reserved));
       const yearsRemaining = age <= 24 ? 3 : 2;
       next.push(seedShootingRatings({
-        id, name: generatedPersonName(rng), appearance: makeAppearance(id), age, position, overall, potential,
+        id, name: generatedPersonName(rng), ...entrantPortrait(id, season, history.portraitCohort, id), age, position, overall, potential,
         role: primary ? 'Starter' : age <= 21 ? 'Prospect' : 'Rotation', archetype: types[positions.indexOf(position)],
         morale: 70, form: 70, fatigue: 0, contract: { annualWage, yearsRemaining, status: 'Secure' },
       }));

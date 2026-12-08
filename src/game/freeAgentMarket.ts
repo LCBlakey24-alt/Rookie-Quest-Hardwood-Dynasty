@@ -1,6 +1,7 @@
 import { activeClubBudget } from './clubBudgets';
 import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
+import { makeCareerAppearance, type CareerPortraits } from './careerPortraits';
 import { isNABLRules } from './competitionRules';
 import { teams } from '../data/teams';
 import type { Player, Team } from '../types/basketball';
@@ -8,6 +9,10 @@ import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { getPlayerContract, getTeamAnnualWages, releasePlayer } from './contracts';
 import { signOffseasonFreeAgent } from './contractOffseason';
 import { signFreeAgent, type ContractTerms } from './freeAgents';
+
+export function openingFreeAgentMarket(portraits: CareerPortraits): FreeAgentEntry[] {
+  return freeAgents.map(player => ({ player: { ...player, appearance: makeCareerAppearance(player.id, portraits) } }));
+}
 
 export function availableMarket(history: CareerHistory, team: Team, activeClubs: Team[] = []): FreeAgentEntry[] {
   const saved: FreeAgentEntry[] = Array.isArray(history.freeAgentMarket) ? history.freeAgentMarket : freeAgents.map((player) => ({ player }));
@@ -99,7 +104,7 @@ export function prepareProspectMarket(history: CareerHistory, team: Team, nextSe
   const talentSeed = history.talentSeed ?? seed;
   const market = availableMarket(history, team).filter(({ player }) => !playerRetiresThisOffseason(player));
   return { ...history, talentSeed, prospectIntakeSeason: nextSeason, freeAgentMarket: [
-    ...market, ...(isNABLRules(history.competitionRulesId) ? [] : generateProspectClass(nextSeason, talentSeed).map((player) => ({ player, intakeSeason: nextSeason }))),
+    ...market, ...(isNABLRules(history.competitionRulesId) ? [] : generateProspectClass(nextSeason, talentSeed, history.portraitCohort).map((player) => ({ player, intakeSeason: nextSeason }))),
   ] };
 }
 

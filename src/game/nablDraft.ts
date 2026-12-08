@@ -1,6 +1,7 @@
 import type { NablLotteryWeights } from './nablCouncil';
 import { nablInternationalProspects } from '../data/nablInternationalProspects';
 import { nablDraftEntry, type EntryPath } from './nablEntryRules';
+import type { CareerPortraits } from './careerPortraits';
 import { collegeTeams } from '../data/collegeTeams';
 import type { Player, Standing, Team } from '../types/basketball';
 import { collegeCandidates, collegeOverview, collegeScheduleFor, type CollegeSeason } from './collegeCompetition';
@@ -32,6 +33,7 @@ export type NABLDraftState = {
 };
 type DraftHistory = Pick<NABLDraftState, 'season' | 'selections'> & { entryDepartures?: readonly string[] };
 type DraftContext = {
+  portraits?: CareerPortraits;
   season: number;
   seed: number;
   standings: Standing[];
@@ -101,7 +103,7 @@ export function startDraft(context: DraftContext): NABLDraftState | null {
   const departures = previousDrafts?.flatMap(draft => [...new Set([
     ...draft.selections.map(row => row.playerId), ...(draft.entryDepartures ?? []),
   ])].map(playerId => ({ playerId, season: draft.season })));
-  const schools = collegeTeams(season, seed, departures);
+  const schools = collegeTeams(season, seed, departures, context.portraits);
   if (!collegeOverview(schools, collegeScheduleFor(schools, season), collegeSeason.games).champion) return null;
   const previouslySelected = new Set(departures?.map(({ playerId }) => playerId));
   const prospects: NABLDraftProspect[] = [];
@@ -119,7 +121,7 @@ export function startDraft(context: DraftContext): NABLDraftState | null {
     prospects.push({ player, school: row.school.name, classYear, declaredEarly: path === 'college-early', entryPath: path,
       appearances: row.appearances, points: row.points, rebounds: row.rebounds, assists: row.assists });
   }
-  for (const row of nablInternationalProspects(season, seed)) {
+  for (const row of nablInternationalProspects(season, seed, context.portraits)) {
     if (previouslySelected.has(row.player.id)) continue;
     const path = nablDraftEntry({ ageInDraftYear: row.player.age, yearsPlayingWhileBasedOutsideUS: 3,
       attendedUSCollege: false, finishedUSHighSchool: false, declaredDaysBefore: row.declaredDaysBefore, withdrew: row.withdrew });

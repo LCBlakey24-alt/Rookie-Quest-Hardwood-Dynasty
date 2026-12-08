@@ -1,4 +1,6 @@
 import { collegeSupportingColours } from './clubSupportingColours';
+import { entrantPortrait } from '../game/portraitCohorts';
+import type { CareerPortraits } from '../game/careerPortraits';
 import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
 import { createSeasonFixtures } from './fixtures';
@@ -36,7 +38,7 @@ export type CollegePlayer = Player & { classYear: CollegeClass; entrySeason: num
 export type CollegeTeam = Omit<Team,'roster'> & { conference: typeof collegeConferences[number]; roster: CollegePlayer[] };
 
 export type CollegeDeparture = { playerId:string; season:number };
-export function collegeTeams(season: number, universeSeed: number, departures: readonly CollegeDeparture[] = []): CollegeTeam[] {
+export function collegeTeams(season: number, universeSeed: number, departures: readonly CollegeDeparture[] = [], portraits?: CareerPortraits): CollegeTeam[] {
   const declared = new Map(departures.map(({playerId,season}) => [playerId,season]));
   return collegeConferences.flatMap((conference, group) => campuses[conference].split('|').map((locality, slot) => {
     const i = group * 6 + slot;
@@ -61,7 +63,7 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
       const overall=62 + (j<5?4:0) + Math.floor((reputation-57)/7) + (year-1)*2 + n('ability')%9;
       const possible=overall+4+n('growth')%12;
       return {...seedShootingRatings({
-        id:playerId,name:`${given[n('given')%given.length]} ${families[n('family')%families.length]}`,
+        id:playerId, ...entrantPortrait(playerId, entrySeason, portraits), name:`${given[n('given')%given.length]} ${families[n('family')%families.length]}`,
         position:positions[j%5],age:17+year+n('birthday')%2,role:j<5?'Starter':'Rotation',archetype:archetypes[j],
         overall,potential:Math.min(96,possible),morale:68+n('morale')%17,form:63+n('form')%16,
       }),classYear:year,entrySeason};

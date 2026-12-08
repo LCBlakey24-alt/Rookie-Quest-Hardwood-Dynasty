@@ -107,7 +107,9 @@ import { formerClubDepartment, formerClubHireIds, previewClubAppointment, transf
 import { BoardEmploymentPanel, EmploymentJobCentre } from './components/BoardEmploymentPanel';
 import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
-import { availableMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
+import { resumePortraitCohort } from './game/portraitCohorts';
+import type { CareerPortraits } from './game/careerPortraits';
+import { availableMarket, openingFreeAgentMarket, establishMarketBaseline, prepareProspectMarket, releaseToMarket, replacementWageLimit } from './game/freeAgentMarket';
 import { decodeLocalSeasonSave, encodeLocalSeasonSave, makeLocalSeasonSave, SAVE_VERSION, type LocalSeasonSave, loadLocalSeasonSave, readLocalPreference, writeLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
@@ -200,7 +202,7 @@ export function App({ initialNamed, storageNotice }: {
 }) {
   const [startingSave] = useState(() => {
     const loaded = initialNamed?.save ?? loadLocalSeasonSave();
-    return loaded && validCareerClub(loaded) ? loaded : null;
+    return loaded && validCareerClub(loaded) ? resumePortraitCohort(loaded) : null;
   });
   const initialSave = startingSave;
   const initialTeamId = initialSave?.selectedTeamId ?? DEFAULT_TEAM_ID;
@@ -338,7 +340,7 @@ export function App({ initialNamed, storageNotice }: {
   const draftState = isNabl && careerHistory.nablDraft?.season === currentSeason ? careerHistory.nablDraft : undefined;
   const showCollegePrograms = isNabl && (activeView === 'College Basketball' || (activeView === 'Draft Room' && Boolean(draftState)));
   const collegePrograms = useMemo(() => showCollegePrograms
-    ? collegeTeams(collegeYear, collegeSeed, collegeDepartures) : [], [showCollegePrograms, collegeYear, collegeSeed, collegeDepartures]);
+    ? collegeTeams(collegeYear, collegeSeed, collegeDepartures, careerHistory.portraitCohort) : [], [showCollegePrograms, collegeYear, collegeSeed, collegeDepartures, careerHistory.portraitCohort]);
   const collegeSchedule = useMemo(() => activeView === 'College Basketball' && collegePrograms.length ? collegeScheduleFor(collegePrograms, collegeYear) : [], [activeView, collegePrograms, collegeYear]);
   const collegeState = collegeSeasonFor(careerHistory.collegeBasketball, collegeYear);
   const [collegeNotice, setCollegeNotice] = useState<string | null>(null);
@@ -749,7 +751,8 @@ export function App({ initialNamed, storageNotice }: {
     setSimNotice('Save exported.');
   }
 
-  function applyCareer(save: LocalSeasonSave, selection: CareerSelection | null, name: string | null) {
+  function applyCareer(loaded: LocalSeasonSave, selection: CareerSelection | null, name: string | null) {
+    const save = resumePortraitCohort(loaded);
     activeSlot.current = selection;
     setActiveCareerName(name);
     setLaunchNotice(null);
@@ -810,11 +813,14 @@ export function App({ initialNamed, storageNotice }: {
     setupLock.current = true;
     setSetupSaving(true);
     setSetupError(null);
+    const seed = generateSeed() || 1;
+    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: openingBoardHistory(establishMarketBaseline({
-        ...createEmptyCareerHistory(), competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),
-      rngSeed: generateSeed() || 1, rngCalls: 0,
+        ...createEmptyCareerHistory(), portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
+        competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),
+      rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
       tactics: defaultTactics, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
@@ -1888,7 +1894,7 @@ export function App({ initialNamed, storageNotice }: {
           canClaim={selectedTeam.roster.length<NABL_ROSTER_LIMIT} busy={isSimulating} notice={draftNotice}
           onStart={() => {
             if (!champion || draftState || simulationLock.current) return;
-            const draft = startDraft({ season:currentSeason, seed:rngSeed, standings, regularResults:results,
+            const draft = startDraft({ season:currentSeason, seed:rngSeed, portraits:careerHistory.portraitCohort, standings, regularResults:results,
               playoffResults, collegeSeason:careerHistory.collegeBasketball, previousDrafts:careerHistory.nablDraftArchive,
               lotteryWeights:nablLotteryWeights(careerHistory,currentSeason) });
             if (draft) {
@@ -1936,17 +1942,17 @@ export function App({ initialNamed, storageNotice }: {
           }}
         >
           {leagueName === 'BSBL' && <BritishAcademy
-          academy={academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed)} team={selectedTeam}
+          academy={academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed, careerHistory.portraitCohort)} team={selectedTeam}
           season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
           blocked={isSimulating || Boolean(pendingMatch || champion)}
           onScout={(id, scoutId) => {
             if (simulationLock.current || pendingMatch || champion) return;
             setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(
-              academyFor(previous.britishAcademy, selectedTeam, currentSeason, previous.talentSeed ?? rngSeed), id, scoutId, routine.department) }));
+              academyFor(previous.britishAcademy, selectedTeam, currentSeason, previous.talentSeed ?? rngSeed, previous.portraitCohort), id, scoutId, routine.department) }));
           }}
           onPromote={(id) => {
             if (simulationLock.current || pendingMatch || champion) return;
-            const change = promoteAcademyProspect(academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed),
+            const change = promoteAcademyProspect(academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed, careerHistory.portraitCohort),
               selectedTeam, id, currentSeason, replacementWageLimit(careerHistory, selectedTeam));
             if (!change) return;
             setSelectedTeamState(change.team);

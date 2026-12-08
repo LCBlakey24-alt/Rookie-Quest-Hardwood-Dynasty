@@ -1,6 +1,7 @@
 import type { Player, Position, Team } from '../types/basketball';
 import { careerRng, generatedPersonName } from './careerPipeline';
-import { makeAppearance } from './clubVisuals';
+import { entrantPortrait } from './portraitCohorts';
+import type { CareerPortraits } from './careerPortraits';
 import { canSubmitFreeAgentOffer } from './freeAgents';
 import { playerSkills, seedShootingRatings } from './playerSkills';
 import { recruitmentScouts } from './recruitment';
@@ -25,7 +26,7 @@ export type BritishAcademyState = {
   promotions: { playerId: string; name: string; season: number }[];
 };
 
-function clubIntake(team: Team, season: number, seed: number): AcademyProspect[] {
+function clubIntake(team: Team, season: number, seed: number, portraits?: CareerPortraits): AcademyProspect[] {
   const rng = careerRng(`british-academy:${seed}:${team.id}:${season}`);
   const used = new Set<string>();
   const shift = Math.floor(rng() * positions.length);
@@ -39,13 +40,13 @@ function clubIntake(team: Team, season: number, seed: number): AcademyProspect[]
     return { intakeSeason: season, player: seedShootingRatings({
       id, name, age, position: positions[offset], archetype: archetypes[offset], role: 'Prospect',
       overall: base, potential: Math.min(89, base + 10 + Math.floor(rng() * 15)),
-      form: 65, morale: 69, fatigue: 0, appearance: makeAppearance(`${seed}:${id}`),
+      form: 65, morale: 69, fatigue: 0, ...entrantPortrait(id, season, portraits, `${seed}:${id}`),
     }) };
   });
 }
 
 /** Seeded fictional academy cohort; never consumes the match random stream. */
-export function academyFor(state: BritishAcademyState | undefined, team: Team, season: number, seed: number): BritishAcademyState {
+export function academyFor(state: BritishAcademyState | undefined, team: Team, season: number, seed: number, portraits?: CareerPortraits): BritishAcademyState {
   const past = state?.clubId === team.id && Array.isArray(state.prospects) &&
     Array.isArray(state.promotions) && Array.isArray(state.reports) && state.season <= season ? state : undefined;
   const ownedIds = new Set(team.roster.map(({ id }) => id));
@@ -56,8 +57,8 @@ export function academyFor(state: BritishAcademyState | undefined, team: Team, s
       if (!prospect?.player?.id || ownedIds.has(prospect.player.id)) return [];
       const age = prospect.player.age + season - past.season;
       return age <= ACADEMY_FINAL_AGE ? [{ ...prospect, player: { ...prospect.player, age } }] : [];
-    }), ...(past.season < season ? clubIntake(team, season, seed) : [])]
-    : clubIntake(team, season, seed);
+    }), ...(past.season < season ? clubIntake(team, season, seed, portraits) : [])]
+    : clubIntake(team, season, seed, portraits);
   const available = prospects.filter(({ player }) => !ownedIds.has(player.id));
   const activeIds = new Set(available.map(({ player }) => player.id));
   return { clubId: team.id, season, prospects: available, promotions,
