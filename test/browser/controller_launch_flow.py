@@ -1,5 +1,6 @@
 """Use standard-mapped pad input from launch to a new career, without a mouse or keyboard."""
 import os
+import re
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.environ.get('GAME_URL', 'http://127.0.0.1:4173')
@@ -108,8 +109,123 @@ def exercise(browser, width, height, pad_id, glyph, motion):
     page.close()
     print(f'{width}×{height}, {pad_id}: launch, settings, returning focus, offer, career and reload passed.', flush=True)
 
+
+def navigate_to(target, press, limit):
+    for _ in range(limit):
+        if target.evaluate('el => el === document.activeElement'):
+            break
+        press()
+    expect(target).to_be_focused()
+
+
+def check_orlando_pad(browser):
+    page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.add_init_script(PAD.replace('__ID__', repr('Xbox Wireless Controller')))
+    page.goto(URL)
+    def button(name):
+        return page.get_by_role('button', name=name, exact=True)
+    def hit(index):
+        page.evaluate('args => window.padInput(args)', [index, 0])
+    expect(button('New GM Career')).to_be_focused()
+    hit(0)
+    expect(button('BSBL · Great Britain')).to_be_focused()
+    navigate_to(button('NABL · US & Canada'), lambda: hit(13), 10)
+    hit(0)
+    expect(button('View club offer: Boston Foundry')).to_be_focused()
+    navigate_to(button('View club offer: New York Sentinels'), lambda: hit(15), 3)
+    target = button('View club offer: Orlando Comets')
+    navigate_to(target, lambda: hit(13), 20)
+    hit(0)
+    expect(page.get_by_role('heading', name='Orlando Comets', exact=True)).to_be_focused()
+    hit(1)
+    expect(target).to_be_focused()
+    expect(button('NABL · US & Canada')).to_have_attribute('aria-pressed', 'true')
+    assert not errors, errors
+    page.close()
+    print('1280×720 Xbox pad: Britain to North America, Orlando offer and return to originating club passed.', flush=True)
+
+
+def check_narrow_directory(browser):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(URL)
+    def button(name):
+        return page.get_by_role('button', name=name, exact=True)
+    def fits():
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
+    button('Settings').click()
+    page.get_by_role('combobox', name='Text size', exact=True).select_option('150')
+    button('Back to main menu').click()
+    button('New GM Career').press('Enter')
+    change = page.get_by_role('button', name=re.compile('Change league', re.I))
+    expect(change).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(button('New GM Career')).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(change).to_be_focused()
+    league = button('NABL · US & Canada')
+    expect(league).not_to_be_visible()
+    expect(button('View club offer: Bristol Breakers')).to_be_visible()
+    fits()
+    custom = page.get_by_text('Create a custom club', exact=True)
+    custom.press('Enter')
+    club_name = page.get_by_placeholder('Club name', exact=True)
+    club_name.fill('Harbour Five')
+    review = button('Review custom club offer')
+    review.press('Enter')
+    expect(page.get_by_role('heading', name='Harbour Five', exact=True)).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(review).to_be_focused()
+    expect(club_name).to_have_value('Harbour Five')
+    fits()
+    custom.press('Enter')
+    change.press('Enter')
+    expect(league).to_be_visible()
+    page.set_viewport_size({'width': 320, 'height': 700})
+    fits()
+    navigate_to(league, lambda: page.keyboard.press('Tab'), 18)
+    page.keyboard.press('Enter')
+    expect(page.get_by_role('button', name='View club offer: Boston Foundry')).to_be_focused()
+    expect(league).not_to_be_visible()
+    fits()
+    target = button('View club offer: Orlando Comets')
+    navigate_to(target, lambda: page.keyboard.press('Tab'), 50)
+    card = page.get_by_role('article').filter(has=target)
+    amount = card.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd').inner_text()
+    assert re.fullmatch(r'[\d,]+ FU', amount), amount
+    page.keyboard.press('Enter')
+    offer = page.get_by_role('region', name='Club offer')
+    expect(offer.get_by_role('heading', name='Orlando Comets', exact=True)).to_be_focused()
+    budget = offer.get_by_role('region', name='Opening budget')
+    budget.get_by_text('Budget breakdown', exact=True).press('Enter')
+    quoted = budget.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd')
+    expect(quoted).to_be_visible()
+    expect(quoted).to_have_text(amount)
+    fits()
+    page.keyboard.press('Escape')
+    expect(target).to_be_focused()
+    expect(page.get_by_role('heading', name='North American Basketball League', exact=True)).to_be_visible()
+    expect(league).not_to_be_visible()
+    page.keyboard.press('Enter')
+    navigate_to(button('Accept job'), lambda: page.keyboard.press('Tab'), 14)
+    page.keyboard.press('Enter')
+    expect(page.locator('.gm-club-header')).to_contain_text('Orlando Comets')
+    button('Career menu').press('Enter')
+    button('Board & Finance').press('Enter')
+    expect(page.get_by_role('article', name='Player payroll budget')).to_contain_text(f'Annual player budget: {amount}')
+    assert not errors, errors
+    page.close()
+    print('Keyboard: 390px and 320px at 150% type, league choice, Orlando offer, return focus and accepted budget passed.', flush=True)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
     exercise(browser,1920,1080,'Xbox Wireless Controller','letters','no-preference')
     exercise(browser,1280,720,'DualSense Wireless Controller','symbols','reduce')
+    check_orlando_pad(browser)
+    check_narrow_directory(browser)
     browser.close()
