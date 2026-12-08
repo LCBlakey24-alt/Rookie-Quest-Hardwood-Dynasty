@@ -61,6 +61,17 @@ const portraitPlates: Record<string, { seed: number; filename: string }> = {
   'bristol-9': { seed: 3380137934, filename: 'ruben-scott.webp' },
   'bristol-10': { seed: 2828439616, filename: 'jamie-vale.webp' },
   'nabl-orl-p1': { seed: 1100995253, filename: 'amari-avery.webp' },
+  'nabl-orl-p2': { seed: 790515390, filename: 'jaden-rhodes.webp' },
+  'nabl-orl-p3': { seed: 3405729977, filename: 'omar-dalton.webp' },
+  'nabl-orl-p4': { seed: 2647463919, filename: 'damon-ulmer.webp' },
+  'nabl-orl-p5': { seed: 2764694882, filename: 'kareem-graves.webp' },
+  'nabl-orl-p6': { seed: 2706494042, filename: 'reuben-young.webp' },
+  'nabl-orl-p7': { seed: 3285376154, filename: 'emery-jensen.webp' },
+  'nabl-orl-p8': { seed: 769796755, filename: 'lorenzo-dacosta.webp' },
+  'nabl-orl-p9': { seed: 2746637061, filename: 'tariq-mccrae.webp' },
+  'nabl-orl-p10': { seed: 4118237561, filename: 'harlan-parker.webp' },
+  'nabl-orl-p11': { seed: 596547528, filename: 'micah-price.webp' },
+  'nabl-orl-p12': { seed: 1601033071, filename: 'bennett-baxter.webp' },
 };
 
 export function portraitPlate(player: Pick<Player, 'id' | 'appearance'>, compact = false) {
