@@ -50,13 +50,22 @@ function appearanceSeed(player: Pick<Player, 'id' | 'appearance'>) {
 // Authored media-day plates depict these exact identities. Regenerated and legacy
 // players still use the same saved appearance seed as the procedural portrait.
 const portraitPlates: Record<string, { seed: number; filename: string }> = {
+  'bristol-1': { seed: 1311357853, filename: 'kai-mercer.webp' },
+  'bristol-2': { seed: 1295331365, filename: 'dante-vale.webp' },
   'bristol-3': { seed: 4024315386, filename: 'mason-reid.webp' },
+  'bristol-4': { seed: 2180596135, filename: 'owen-stroud.webp' },
+  'bristol-5': { seed: 804645438, filename: 'theo-banks.webp' },
+  'bristol-6': { seed: 1385735449, filename: 'archie-voss.webp' },
+  'bristol-7': { seed: 2021929386, filename: 'kian-porter.webp' },
+  'bristol-8': { seed: 4188095861, filename: 'ellis-ford.webp' },
+  'bristol-9': { seed: 3380137934, filename: 'ruben-scott.webp' },
+  'bristol-10': { seed: 2828439616, filename: 'jamie-vale.webp' },
   'nabl-orl-p1': { seed: 1100995253, filename: 'amari-avery.webp' },
 };
 
-export function portraitPlate(player: Pick<Player, 'id' | 'appearance'>) {
+export function portraitPlate(player: Pick<Player, 'id' | 'appearance'>, compact = false) {
   const plate = portraitPlates[player.id];
-  return plate?.seed === appearanceSeed(player) ? `${import.meta.env.BASE_URL}art/portraits/${plate.filename}` : undefined;
+  return plate?.seed === appearanceSeed(player) ? `${import.meta.env.BASE_URL}art/portraits/${compact ? 'compact/' : ''}${plate.filename}` : undefined;
 }
 
 export function portraitRecipe(player: Pick<Player, 'id' | 'appearance'>) {

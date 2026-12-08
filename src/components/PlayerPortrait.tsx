@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import type { Player } from '../types/basketball';
 import { blend, clubTypeface } from '../game/clubTheme';
-import { clubStrip, portraitPlate, portraitRecipe, portraitTexture, type KitTeam } from '../game/clubVisuals';
+import { clubStrip, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
 import { kitMotifs } from './ClubKits';
 
 const skin = [
@@ -46,15 +46,23 @@ const uniform = 'M0 144q13-12 15-28l18-8 6-2q6 12 21 18 15-6 21-18l6 2 18 8q2 16
 const knitCollar = 'M39 106q6 12 21 18 15-6 21-18';
 const armBinding = 'M15 116q-2 16-15 28m105-28q2 16 15 28';
 
-export function PlayerPortrait({ player, team, decorative = false }: { player: Player; team: KitTeam; decorative?: boolean }) {
+type PortraitProps = {
+  player: Player;
+  team: KitTeam;
+  decorative?: boolean;
+  compact?: boolean;
+  kitSide?: KitSide;
+};
+
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home' }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
-  const jersey = clubStrip(team, 'home');
+  const jersey = clubStrip(team, kitSide);
   const typeface = clubTypeface(team.id, jersey.font ? { base: '', font: jersey.font } : team.brand);
-  const plate = portraitPlate(player);
-  const [failedPlate, setFailedPlate] = useState<string>();
-  const usePlate = plate && failedPlate !== plate;
+  const plate = portraitPlate(player, compact);
+  const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
+  const loaded = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
   const [light, shade] = skin[a.skin];
   const shadow = blend(shade, '#251b22', .28);
   const reflected = blend(shade, '#aebec5', .35);
@@ -103,7 +111,7 @@ export function PlayerPortrait({ player, team, decorative = false }: { player: P
     <path d="M0 0h76L0 87Z" fill="#e2ece2" opacity=".05"/>
     <path d="M120 0v144H31l78-79Z" fill="#0e1723" opacity=".21"/>
     <path d={shoulders} fill={`url(#${id}-neck)`}/>
-    {!usePlate && <g>
+    {!loaded && <g data-portrait-layer="illustration">
       <path d="M45 96q13 12 30 2l2 6q-13 5-15 15-16-6-17-23Z" fill={shadow} opacity=".62"/>
       <path d="M17 118q12-5 22-10 4 7 12 13-18-6-29 4Z" fill={keyLight} opacity=".42"/>
       <g transform={`translate(${60*(1-headScale)} -1) scale(${headScale} 1)`}>
@@ -175,7 +183,10 @@ export function PlayerPortrait({ player, team, decorative = false }: { player: P
         <path d="M54 94q6 2 12-.4" fill="none" stroke={shadow} strokeWidth="1.2" opacity=".4"/>
       </g>
     </g>}
-    {usePlate && <image href={plate} x="18" y="7" width="84" height="119" preserveAspectRatio="xMidYMid meet" onError={() => setFailedPlate(plate)}/>}
+    {plate && loaded !== false && <image key={plate} href={plate} x="18" y="7" width="84" height="119"
+      preserveAspectRatio="xMidYMid meet" opacity={loaded ? 1 : 0}
+      onLoad={() => setResolvedPlate({ path: plate, loaded: true })}
+      onError={() => setResolvedPlate({ path: plate, loaded: false })} />}
     <path d={uniform} fill={jersey.body}/>
     <g clipPath={`url(#${id}-jersey)`}>
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
@@ -190,4 +201,4 @@ export function PlayerPortrait({ player, team, decorative = false }: { player: P
       <path d={knitCollar} stroke={jersey.body} strokeWidth=".7"/>
     </g>
   </svg>;
-}
+});

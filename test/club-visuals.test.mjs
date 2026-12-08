@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
 const server = await createServer({ configFile: false, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] },
@@ -139,9 +140,17 @@ test('unconfigured overseas clubs keep a stable packaged font and tinted canvas 
 test('media-day head plates follow the exact player through reload and transfer, while a different seed keeps its own face', async () => {
   const { portraitPlate } = await server.ssrLoadModule('/src/game/clubVisuals.ts');
   const { nablTeams } = await server.ssrLoadModule('/src/data/nabl.ts');
-  const mason = teams[0].roster.find(p => p.id === 'bristol-3');
   const amari = nablTeams.find(t => t.id === 'nabl-orl').roster.find(p => p.id === 'nabl-orl-p1');
-  for (const [player, file] of [[mason, 'mason-reid'], [amari, 'amari-avery']]) {
+  const players = [...teams[0].roster, amari];
+  assert.equal(new Set(players.map(player => portraitPlate(player))).size, players.length);
+  for (const player of players) {
+    const file = player.name.toLowerCase().replaceAll(' ', '-');
+    const compact = portraitPlate(player, true);
+    assert.ok(compact.endsWith('/art/portraits/compact/' + file + '.webp'));
+    const thumbnail = readFileSync(new URL('../public' + compact, import.meta.url));
+    const dossier = readFileSync(new URL('../public' + portraitPlate(player), import.meta.url));
+    assert.equal(thumbnail.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(thumbnail.length < dossier.length);
     const plate = portraitPlate(player);
     assert.ok(plate.endsWith('/art/portraits/' + file + '.webp'));
     const signed = { ...player, age: player.age + 3, appearance: makeAppearance(player.id) };
@@ -149,7 +158,9 @@ test('media-day head plates follow the exact player through reload and transfer,
     const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
     const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw)));
     assert.equal(portraitPlate(resumed.selectedTeamState.roster.find(p => p.id === player.id)), plate);
-    assert.equal(portraitPlate({ ...player, appearance: makeAppearance(player.id + '-alternate') }), undefined);
+    const other = { ...player, appearance: makeAppearance(player.id + '-alternate') };
+    assert.equal(portraitPlate(other), undefined);
+    assert.equal(portraitPlate(other, true), undefined);
   }
   assert.equal(portraitPlate({ id: 'future-draft-player', appearance: makeAppearance('bristol-3') }), undefined);
 });
