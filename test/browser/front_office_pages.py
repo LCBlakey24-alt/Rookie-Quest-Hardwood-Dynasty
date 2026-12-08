@@ -23,7 +23,9 @@ def check_club(browser, club, league, width, height, tv):
     button('Accept job').click()
 
     menu = page.get_by_role('navigation', name='Main navigation')
+    expect(menu).to_be_visible()
     tabs = menu.locator('button:enabled').evaluate_all('(buttons) => buttons.map(b => b.getAttribute("aria-label"))')
+    assert len(tabs) - 1 == (19 if club == 'Orlando Comets' else 17), (club, tabs)
     assert page.evaluate("async () => (await document.fonts.load('500 16px Inter')).length > 0")
     for tab in tabs:
         if tab == 'Main menu':
