@@ -435,7 +435,8 @@ export function App({ initialNamed, storageNotice }: {
   }, [employment, hasCareer]);
   const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select';
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
-  useEffect(() => {
+  // Show the pending checkpoint in the same frame as the decision it records.
+  useLayoutEffect(() => {
     if (!careerOpen) return;
     if (skipCareerWrite.current) {
       skipCareerWrite.current = false;

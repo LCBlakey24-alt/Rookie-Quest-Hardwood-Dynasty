@@ -23,14 +23,36 @@ with sync_playwright() as pw:
     button('Import and continue').click()
     button('Draft Room').click()
     expect(page.get_by_text(f"{player['name']} · Age {player['age'] + 3}", exact=False)).to_be_visible()
+    right_row = page.get_by_role('listitem').filter(has=button('Sign ' + player['name']))
+    portrait = right_row.locator('svg.player-portrait')
+    expect(portrait).to_be_visible()
+    face = [portrait.get_attribute(key) for key in ('data-face-recipe', 'data-face-detail')]
+    expect(portrait.locator('text')).to_have_count(0)
+    # A very fast checkpoint can finish before the next Playwright call. Inspect
+    # the first rendered state that acknowledges signing, then wait for completion.
+    page.evaluate("""() => {
+        const rights = [...document.querySelectorAll('h3')].find(h => h.textContent === 'Unsigned draft rights');
+        const observer = new MutationObserver(() => {
+            if (rights.isConnected) return;
+            window.signingShowedSave = [...document.querySelectorAll('[role="status"]')]
+                .some(status => status.textContent === 'Saving career…');
+            observer.disconnect();
+        });
+        observer.observe(document.body, {childList: true, subtree: true});
+    }""")
     button('Sign ' + player['name']).click()
     expect(page.get_by_role('heading', name='Unsigned draft rights')).to_have_count(0)
+    assert page.evaluate('window.signingShowedSave'), 'The signing appeared before the save indicator'
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)
+    expect(page.locator('.save-status[role=alert]')).to_have_count(0)
     page.reload()
     button('Continue').click()
     button('Draft Room').click()
     expect(button('Sign ' + player['name'])).to_have_count(0)
     button('Roster').click()
-    expect(button(player['name'])).to_be_visible()
+    signed = button(player['name']).locator('svg.player-portrait')
+    expect(signed).to_be_visible()
+    assert [signed.get_attribute(key) for key in ('data-face-recipe', 'data-face-detail')] == face
+    expect(signed.locator('text')).to_have_count(1)
     assert not errors, errors
     print('Draft Room shows the aged player; signing survives reload in Roster.')
