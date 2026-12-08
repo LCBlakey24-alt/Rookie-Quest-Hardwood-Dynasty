@@ -12,6 +12,14 @@ The 17 professional leagues and US College Basketball each have an original comp
 
 All 290 professional clubs and 96 colleges have crests. Bristol’s original bridge-and-wave badge and Orlando’s orbital comet each have a full badge, a small icon and a single-ink mark. The remaining clubs retain their British badge or share the drawn nickname and frame system. The 30 North American pro teams each have a selected display face, secondary colour and trim. The BSBL and NABL have new competition emblems. Club settings retain authority over saved colours, strip designs and uploaded crests. [Bristol and Orlando at game size](art/club-wordmarks.webp)
 
+## Choosing a GM job
+
+The desktop and TV club directory keeps the four competition regions beside the clubs. Selecting a league with a keyboard or controller focuses its first offer. A phone shows a single **Change league** control above the clubs. Every league uses the same display face here and in its standings. The British crown and North American star simplify below 29 px. [British club directory](art/british-club-directory.webp) · [North American club directory](art/north-american-club-directory.webp)
+
+The British and North American backdrops are fictional venue illustrations created with the built-in image generator. The British brief called for a close-seated, single-tier hall with steel trusses and warm afternoon light. The North American brief called for several tiers, a centre-hung scoreboard and a cool blue upper bowl. Both use a courtside view with dark space on the left for live text. The other competitions use the existing title arena. [British hall](../public/art/bsbl-arena.webp) · [North American arena](../public/art/nabl-arena.webp)
+
+Club cards show playing style, annual player budget, reputation and championships. Opening an offer brings the board objective, spare player and staff wages, squad and delegation choices together. Detailed budgets and all three kits expand in place. Returning takes the GM to the club they opened, including an edited custom club. [Bristol job offer](art/bristol-gm-offer.webp)
+
 ## Player media day and uniform artwork
 
 All ten players on Bristol’s original roster and Orlando’s Amari Avery have individual media-day portraits. Each portrait belongs to a player ID and their original appearance seed. It follows the player through reloads, ageing and transfers. Other players use their saved features to draw their face. The game uses that same illustration while an individual image loads or if it is unavailable. [Bristol’s full squad](art/bristol-player-portraits.webp)
