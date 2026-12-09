@@ -3,6 +3,7 @@ import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
 import { StaffOfferPanel } from './StaffOfferPanel';
 import { StaffMarket } from './StaffMarket';
+import { StaffPortrait } from './StaffPortrait';
 import { StaffRatingsPanel } from './StaffRatingsPanel';
 import {
   calculateStaffBudget,
@@ -130,7 +131,7 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
             const scout = (member.role === 'Head Scout' || member.role === 'International Scout' || member.role === 'Recruitment Scout')
               && (member.personality === 'Win Now' ? leadPlayer : developmentPlayer);
             const report = staffBriefForTeam(member, team) ?? (scout ? createStaffOpinion(scout, member).summary : undefined);
-            return <StaffCard member={member} key={member.id} summary={report} brief={hire?.description}
+            return <StaffCard team={team} member={member} key={member.id} summary={report} brief={hire?.description}
               duties={[
                 ...duties.map((duty) => duty === 'training' ? 'Practice adviser' : 'Lineup adviser'),
                 ...(resolveReportLead(routine.department, routine.reportLeadId)?.id === member.id ? ['Post-game report lead'] : []),
@@ -200,8 +201,8 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
   );
 }
 
-function StaffCard({ member, summary, brief, duties, children }: {
-  member: StaffMember; summary?: string; brief?: string; duties: string[]; children?: ReactNode;
+function StaffCard({ member, team, summary, brief, duties, children }: {
+  member: StaffMember; team: Team; summary?: string; brief?: string; duties: string[]; children?: ReactNode;
 }) {
   const style = staffReviewStyle(member.id);
   const bestTask = [...member.assignedTasks].sort((a, b) => getStaffTaskQuality(member, b) - getStaffTaskQuality(member, a))[0];
@@ -209,9 +210,12 @@ function StaffCard({ member, summary, brief, duties, children }: {
   return (
     <div className="staff-card">
       <div className="staff-card-header">
-        <div>
-          <strong>{member.name}</strong>
-          <span>{member.role} · {member.personality}</span>
+        <div className="staff-card-identity">
+          <StaffPortrait member={member} team={team} />
+          <div>
+            <strong>{member.name}</strong>
+            <span>{member.role} · {member.personality}</span>
+          </div>
         </div>
         <em>£{member.salary.toLocaleString()}</em>
       </div>

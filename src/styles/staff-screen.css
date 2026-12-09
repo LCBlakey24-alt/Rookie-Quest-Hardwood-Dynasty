@@ -196,3 +196,6 @@
 }
 
 .staff-report-assignment p { margin: 0.45rem 0 0; }
+
+.staff-card-identity { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.staff-card-identity .player-portrait { width: 2.6rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }

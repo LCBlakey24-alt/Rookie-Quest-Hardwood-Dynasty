@@ -14,3 +14,10 @@
 .staff-market-table details { margin-top: .25rem; }
 .staff-market-table details ul { columns: 2; margin: .3rem 0; padding-left: 1.1rem; }
 .staff-market-table details p { margin: .3rem 0; }
+
+/* Outranks the stacked td layout above, which turns direct spans into blocks. */
+.staff-market-table td:first-child > .staff-candidate-id { display: flex; align-items: center; gap: .55rem; }
+.staff-candidate-id strong { margin: 0; }
+.staff-candidate-id .player-portrait { flex: 0 0 auto; width: 2.4rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }
+.staff-offer-heading { display: flex; align-items: center; gap: .55rem; }
+.staff-offer-heading .player-portrait { width: 2.5rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }

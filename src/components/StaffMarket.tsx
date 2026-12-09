@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { StaffPortrait } from './StaffPortrait';
 import { calculateStaffBudget, calculateUsedStaffBudget, type StaffRole } from '../game/staffManagement';
 import { candidatesForDepartment, departmentMembers, type StaffDepartment, type StaffNegotiation, type StaffTerms } from '../game/staffDepartment';
 import { staffMarketRows, type StaffMarketFilters, type StaffMarketSort } from '../game/staffMarket';
@@ -27,17 +28,30 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
   const [hireableOnly, setHireableOnly] = useState(false);
   const [confirmedId, setConfirmedId] = useState<string>();
   const [editor,setEditor] = useState<string>();
+  const market = useRef<HTMLElement>(null);
+  const returnTo = useRef<string | undefined>(undefined);
   const offer=department?.offer?.season===season&&!department?.offer?.renewal ? department?.offer : undefined;
   const editId=editor??offer?.candidateId;
   const target=editId&&!department?.hires.includes(editId)&&!employedElsewhere?.has(editId)
     ? candidatesForDepartment(department).find(row=>row.id===editId):undefined;
+  // Closing an offer hands keyboard and controller focus back to the candidate's
+  // own row, instead of dropping it and leaving the GM to find their place again.
+  useLayoutEffect(() => {
+    if (target || !returnTo.current) return;
+    const id = returnTo.current;
+    returnTo.current = undefined;
+    const origin = [...market.current?.querySelectorAll<HTMLButtonElement>('[data-offer-candidate]') ?? []]
+      .find(button => button.dataset.offerCandidate === id && !button.disabled);
+    origin?.focus();
+    origin?.scrollIntoView?.({ block: 'nearest' });
+  }, [target]);
   const staff = departmentMembers(department);
   const budget = calculateStaffBudget(team);
   const used = calculateUsedStaffBudget(staff);
   const confirmed = staff.find(({ id }) => id === confirmedId);
   const rows = staffMarketRows(team, department, { sort, query, department: area, role, skill, minimum, hireableOnly, employedElsewhere, season });
 
-  return <section className="panel staff-market" aria-label="Staff Recruitment">
+  return <section className="panel staff-market" aria-label="Staff Recruitment" ref={market}>
     <header className="panel-header">
       <div><p className="eyebrow">{team.name}</p><h3>Staff Recruitment</h3></div>
       <span className="chip">{staff.length}/{budget.maxStaffSlots} posts filled · {money(Math.max(0, budget.annualBudget - used))} remaining</span>
@@ -48,6 +62,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
       offer={offer?.candidateId===target.id?offer:undefined} onSubmit={terms=>onOffer(target.id,terms)}
       onConfirm={deal=>{onConfirm(deal);setConfirmedId(target.id);}} onClose={()=>{
         if(offer?.candidateId===target.id)onWithdraw?.(target.id);
+        returnTo.current = target.id;
         setEditor(undefined);
       }} />}
     <div className="staff-market-filters">
@@ -98,7 +113,10 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
           const style = staffReviewStyle(candidate.id);
           return <tr key={candidate.id}>
             <td>
-              <strong>{candidate.name}</strong>
+              <span className="staff-candidate-id">
+                <StaffPortrait member={candidate} team={team} />
+                <strong>{candidate.name}</strong>
+              </span>
               <small>{candidate.role} · {candidate.department}</small>
               <span>{candidate.description}</span>
               <small>{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Not assignable to practice or lineups'}</small>
@@ -114,7 +132,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
             <td>
               <button type="button" className="secondary-action" aria-label={`Hire ${candidate.name}`} disabled={blocked||!approval.canHire}
                 onClick={() => { onHire(candidate.id); setConfirmedId(candidate.id); }}>Hire</button>{' '}
-              {onOffer&&<button type="button" className="secondary-action" aria-label={`Make offer to ${candidate.name}`}
+              {onOffer&&<button type="button" className="secondary-action" aria-label={`Make offer to ${candidate.name}`} data-offer-candidate={candidate.id}
                 disabled={blocked||approval.remainingSlots<1} onClick={()=>setEditor(candidate.id)}>Make offer</button>}
               {!approval.canHire && <small className="warning">{approval.remainingSlots === 0 ? 'No open staff posts' : 'Over staff allowance'}</small>}
             </td>

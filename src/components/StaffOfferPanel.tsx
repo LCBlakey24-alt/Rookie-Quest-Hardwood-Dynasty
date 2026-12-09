@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StaffPortrait } from './StaffPortrait';
 import { hiringRoles, type HiringRole, type StaffCandidate, type StaffDepartment, type StaffNegotiation, type StaffTerms } from '../game/staffDepartment';
 import { staffOfferApproval } from '../game/staffOffers';
 import { roleFit, roleInterest } from '../game/staffRatings';
@@ -22,7 +23,9 @@ export function StaffOfferPanel({ team, department, candidate, offer, season, re
   const replyApproval=replyTerms && staffOfferApproval(team,department,candidate,replyTerms,season,renewal);
   const interest=roleInterest(candidate,role);
   return <article className="panel staff-offer" aria-label="Staff contract offer">
-    <h4 ref={heading} tabIndex={-1}>{renewal?'Renew contract:':'Offer a contract:'} {candidate.name}</h4>
+    <h4 ref={heading} tabIndex={-1} className="staff-offer-heading">
+      <StaffPortrait member={candidate} team={team} />
+      {renewal?'Renew contract:':'Offer a contract:'} {candidate.name}</h4>
     <p>{renewal?'Current job:':'Listed job:'} {candidate.role} · {pounds(candidate.salary)} a year.{season && ` The term starts in Season ${season}.`}</p>
     <div className="staff-market-filters">
       <label>Offered job <select aria-label="Offered job" value={role} onChange={e=>setRole(e.target.value as HiringRole)}>

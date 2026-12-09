@@ -1,4 +1,5 @@
 import { careerRng, generatedPersonName, staffAptitude } from './careerPipeline';
+import type { PlayerAppearance } from './clubVisuals';
 import { getExpiringPlayers } from './contracts';
 import type { Player, Team } from '../types/basketball';
 import { playerSkills } from './playerSkills';
@@ -23,7 +24,7 @@ type Brief = {
 };
 export type StaffCandidate = StaffMember & Brief;
 type Candidate = StaffCandidate;
-type PipelineCandidate = Candidate & { age: number; arrived: number; formerPlayerId?: string };
+type PipelineCandidate = Candidate & { age: number; arrived: number; formerPlayerId?: string; appearance?: PlayerAppearance };
 
 function candidate(id: string, name: string, role: StaffMember['role'], salary: number,
   personality: StaffMember['personality'], ratings: Partial<StaffMember>, brief: Brief): Candidate {
@@ -183,14 +184,14 @@ export function candidatesForDepartment(department?: StaffDepartment): Candidate
 
 export function advanceStaffPipeline(department: StaffDepartment | undefined, retiring: Player[], season: number, seed: number) {
   const rng = careerRng(`staff:${seed}:${season}`);
-  const make = (id: string, name: string, scout: boolean, rating: number, age: number, formerPlayerId?: string): PipelineCandidate => ({
+  const make = (id: string, name: string, scout: boolean, rating: number, age: number, formerPlayerId?: string, appearance?: PlayerAppearance): PipelineCandidate => ({
     ...candidate(id, name, scout ? 'Recruitment Scout' : 'Assistant Coach', 15000 + Math.max(0, rating - 66) * 350,
       scout ? 'Data Driven' : 'Youth Focused',
       scout ? { scouting: rating, evaluation: rating - 4, analytics: rating - 6 } : { development: rating, tacticalKnowledge: rating - 3 },
       scout
         ? { department: 'Scouting', description: 'Talent evaluation and a second opinion on your prospects.', duties: [] }
         : { department: 'Coaching', description: 'Supports lineup decisions with an eye for player development.', duties: ['lineup'], policy: 'youth' }),
-    age, arrived: season, formerPlayerId,
+    age, arrived: season, formerPlayerId, ...(appearance ? { appearance } : {}),
   });
   const fresh = [false, true].map((scout, i) => make(`staff-intake-${season}-${i}`, generatedPersonName(rng), scout,
     65 + Math.floor(rng() * 18), 29 + Math.floor(rng() * 20)));
@@ -198,7 +199,8 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
     const { teaching, spottingTalent } = staffAptitude(player);
     const scout = spottingTalent > teaching;
     const rating = Math.max(teaching, spottingTalent);
-    return rating < 72 ? [] : [make(`staff-alumni-${player.id}`, player.name, scout, rating, player.age, player.id)];
+    // His media-day face follows him onto the staff (see StaffPortrait).
+    return rating < 72 ? [] : [make(`staff-alumni-${player.id}`, player.name, scout, rating, player.age, player.id, player.appearance)];
   });
   const expiring=expireStaffContracts(department,season);
   department=expiring.department;
