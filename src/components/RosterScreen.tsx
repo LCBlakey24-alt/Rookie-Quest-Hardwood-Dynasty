@@ -1,5 +1,6 @@
 import { appearedInBoxScore } from '../game/boxScoreAppearance';
 import { PlayerPortrait } from './PlayerPortrait';
+import { useDossierWarmup } from './useStudioPortrait';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
@@ -289,11 +290,12 @@ type RosterRowProps = {
 
 function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
   const stats = getPlayerAverages(player.id, results);
+  const warmup = useDossierWarmup(player.appearance);
   return (
     <div className="roster-row">
       <div className="roster-player-cell">
         <button type="button" className="roster-profile-link" data-profile-player={player.id}
-          aria-label={player.name} aria-describedby={`roster-note-${player.id}`} onClick={() => onSelectPlayer(player.id)}>
+          aria-label={player.name} aria-describedby={`roster-note-${player.id}`} onClick={() => onSelectPlayer(player.id)} {...warmup}>
           <PlayerPortrait player={player} team={team} compact decorative />
           <span className="roster-player-copy">
             <strong>{player.name}</strong>

@@ -2,8 +2,15 @@ import geometry from '../data/studioGeometry.json';
 import { studioPlatePath, studioRecipe, type StudioAppearance } from './careerPortraits';
 
 const sources = new Map<string, Promise<HTMLImageElement>>();
-const compactHeads = new Map<string, Promise<Blob>>();
-const profileHeads = new Map<string, Promise<Blob>>();
+// One shared, decoded object URL per rendered head. Portraits that remount
+// (returning to a roster, browsing dossiers) reuse it instead of creating and
+// decoding a new image, so a known face paints in its first frame.
+export type StudioHead = { promise: Promise<string>; url?: string; users: number; cached: boolean };
+const compactHeads = new Map<string, StudioHead>();
+const profileHeads = new Map<string, StudioHead>();
+// A squad, a shortlist and the dossiers a GM flicks between all stay warm.
+export const COMPACT_HEAD_LIMIT = 100;
+export const PROFILE_HEAD_LIMIT = 32;
 
 function loadImage(path: string) {
   const cached = sources.get(path);
@@ -31,6 +38,14 @@ function influence(distance: number) {
 }
 
 type Face = ReturnType<typeof studioRecipe>;
+
+// Eye donors replace the eyes and lids, never the brows. The base photograph's
+// brows belong to its own hair colour and hairline, and a donor brow blended
+// over them reads as a double or mistinted eyebrow. Every plate is registered
+// so its brows end about 0.18 pupil spacings above the eye line and its upper
+// lids start about 0.1 below that. Fade the donor in across that bare skin.
+export const BROW_CLEARANCE = .17;
+export const LID_TOP = .1;
 type Geometry = typeof geometry[number];
 
 // Inverse-map the photograph once. Distances are measured in pupil spacings
@@ -82,7 +97,7 @@ function shapePortrait(source: ImageData, face: Face, g: Geometry) {
   return dst;
 }
 
-async function studioImage(plate: number, compact: boolean, features = false) {
+async function studioImage(plate: number, compact: boolean, features: boolean | 3 = false) {
   try {
     return { image: await loadImage(studioPlatePath(plate, compact, features)), native: true };
   } catch {
@@ -92,8 +107,11 @@ async function studioImage(plate: number, compact: boolean, features = false) {
 
 async function render(face: Face, compact: boolean) {
   const g = geometry[face.plate];
-  const [baseSource, patchSource] = await Promise.all([
+  // The third-donor atlas is fetched only when this face was cast from it.
+  const extra = face.eyes === 3 || face.nose === 3 || face.mouth === 3;
+  const [baseSource, patchSource, extraSource] = await Promise.all([
     studioImage(face.plate, compact), studioImage(face.plate, compact, true),
+    extra ? studioImage(face.plate, compact, 3) : undefined,
   ]);
   const patches = patchSource.image;
   // Give input, navigation and painting a turn between simultaneously visible cards.
@@ -104,13 +122,33 @@ async function render(face: Face, compact: boolean) {
   c.drawImage(baseSource.image, 0, 0, c.canvas.width, height);
   const atlasWidth = Math.max(g.eyes[2],g.nose[2],g.mouth[2]);
   const atlasHeight = 2*(g.eyes[3]+g.nose[3]+g.mouth[3]);
-  const stamp = (region: number[], variant: number, top: number) => {
+  const extraHeight = g.eyes[3]+g.nose[3]+g.mouth[3];
+  const stamp = (region: number[], variant: number, top: number, keepBrows = false) => {
     if (variant === 0) return;
     const [x,y,w,h] = region;
-    c.drawImage(patches,0,(top+(variant-1)*h)*patches.height/atlasHeight,w*patches.width/atlasWidth,h*patches.height/atlasHeight,
-      x*c.canvas.width/g.width,y*c.canvas.height/g.height,w*c.canvas.width/g.width,h*c.canvas.height/g.height);
+    // Variants 1 and 2 are stacked in the two-variant atlas; the single third
+    // donor of each feature sits at the matching band of the -features2 atlas.
+    const source = variant === 3 && extraSource ? extraSource.image : patches;
+    const sourceTop = variant === 3 ? top/2 : top+(variant-1)*h;
+    const sourceHeight = variant === 3 ? extraHeight : atlasHeight;
+    const from = [0,sourceTop*source.height/sourceHeight,w*source.width/atlasWidth,h*source.height/sourceHeight] as const;
+    const yScale = c.canvas.height/g.height;
+    const to = [x*c.canvas.width/g.width,y*yScale,w*c.canvas.width/g.width,h*yScale] as const;
+    if (!keepBrows) {
+      c.drawImage(source,...from,...to);
+      return;
+    }
+    const layer = canvas2d(Math.ceil(to[2]), Math.ceil(to[3]));
+    layer.drawImage(source,...from,0,0,to[2],to[3]);
+    const fade = layer.createLinearGradient(0,(g.eyeY-BROW_CLEARANCE*g.eyeDistance)*yScale-to[1],0,(g.eyeY-LID_TOP*g.eyeDistance)*yScale-to[1]);
+    fade.addColorStop(0,'rgba(0,0,0,0)');
+    fade.addColorStop(1,'#000');
+    layer.globalCompositeOperation = 'destination-in';
+    layer.fillStyle = fade;
+    layer.fillRect(0,0,layer.canvas.width,layer.canvas.height);
+    c.drawImage(layer.canvas,to[0],to[1]);
   };
-  stamp(g.eyes,face.eyes,0);
+  stamp(g.eyes,face.eyes,0,true);
   stamp(g.nose,face.nose,2*g.eyes[3]);
   stamp(g.mouth,face.mouth,2*(g.eyes[3]+g.nose[3]));
   const pixels=shapePortrait(c.getImageData(0,0,c.canvas.width,c.canvas.height),face,g);
@@ -118,31 +156,73 @@ async function render(face: Face, compact: boolean) {
   canvas.putImageData(pixels,0,0);
   const blob = await new Promise<Blob>((resolve,reject) => canvas.canvas.toBlob(value =>
     value ? resolve(value) : reject(new Error('Portrait encoding failed')), 'image/png'));
-  return { blob, native: baseSource.native && patchSource.native };
+  return { blob, native: baseSource.native && patchSource.native && (extraSource?.native ?? true) };
 }
 
-export function getStudioHead(a: StudioAppearance, compact: boolean) {
-  const key = a.seed + '/' + a.detailSeed;
+function headKey(a: StudioAppearance) {
+  return (a.faces ? a.faces + ':' : '') + a.seed + '/' + a.detailSeed;
+}
+
+function revokeUnused(head: StudioHead) {
+  if (head.cached || head.users || !head.url) return;
+  URL.revokeObjectURL(head.url);
+  head.url = undefined;
+}
+
+function retire(cache: Map<string, StudioHead>, key: string, head: StudioHead) {
+  if (cache.get(key) === head) cache.delete(key);
+  head.cached = false;
+  revokeUnused(head);
+}
+
+function decode(url: string) {
+  const image = new Image();
+  image.src = url;
+  return image.decode().catch(() => undefined);
+}
+
+/** The ready URL of a head that is already rendered, for a portrait's first frame. */
+export function peekStudioHead(a: StudioAppearance, compact: boolean) {
+  return (compact ? compactHeads : profileHeads).get(headKey(a))?.url;
+}
+
+/** Render (or reuse) a head and keep its URL alive until releaseStudioHead. */
+export function holdStudioHead(a: StudioAppearance, compact: boolean): StudioHead {
+  const key = headKey(a);
   const cache = compact ? compactHeads : profileHeads;
-  const hit = cache.get(key);
-  if (hit) {
+  let head = cache.get(key);
+  if (head) {
     cache.delete(key);
-    cache.set(key,hit);
-    return hit;
+    cache.set(key, head);
+  } else {
+    const entry: StudioHead = { promise: Promise.resolve(''), users: 0, cached: true };
+    entry.promise = render(studioRecipe(a), compact).then(async ({ blob, native }) => {
+      const url = URL.createObjectURL(blob);
+      entry.url = url;
+      await decode(url);
+      // A cross-resolution fallback can serve this visit. Retry the native art
+      // on the next visit even if the substitute rendered successfully.
+      if (!native) retire(cache, key, entry);
+      return url;
+    }).catch(error => {
+      retire(cache, key, entry);
+      throw error;
+    });
+    cache.set(key, entry);
+    const limit = compact ? COMPACT_HEAD_LIMIT : PROFILE_HEAD_LIMIT;
+    for (const [oldKey, old] of cache) {
+      if (cache.size <= limit) break;
+      retire(cache, oldKey, old);
+    }
+    head = entry;
   }
-  const pending = render(studioRecipe(a),compact).then(({ blob, native }) => {
-    // A cross-resolution fallback can serve this visit. Retry the native art
-    // on the next visit even if the substitute rendered successfully.
-    if (!native && cache.get(key) === pending) cache.delete(key);
-    return blob;
-  }).catch(error => {
-    if (cache.get(key) === pending) cache.delete(key);
-    throw error;
-  });
-  cache.set(key,pending);
-  const limit = compact ? 100 : 8;
-  if (cache.size>limit) cache.delete(cache.keys().next().value!);
-  return pending;
+  head.users++;
+  return head;
+}
+
+export function releaseStudioHead(head: StudioHead) {
+  head.users = Math.max(0, head.users - 1);
+  revokeUnused(head);
 }
 
 export function studioSkin(plate: number) {

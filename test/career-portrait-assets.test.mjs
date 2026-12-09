@@ -38,5 +38,11 @@ test('every version-one studio template ships with full and compact transparent 
     assert.equal(atlas.width, Math.max(g.eyes[2],g.nose[2],g.mouth[2]));
     assert.equal(atlas.height,2*(g.eyes[3]+g.nose[3]+g.mouth[3]));
     assert.ok(Math.abs(small.width-atlas.width*144/660)<=.51 && Math.abs(small.height-atlas.height*144/660)<=.51);
+    // The third-donor atlas holds one extra variant of each feature.
+    const extra = webp(key+'-features2.webp');
+    const extraSmall = webp('compact/'+key+'-features2.webp');
+    assert.equal(extra.width, atlas.width);
+    assert.equal(extra.height, g.eyes[3]+g.nose[3]+g.mouth[3]);
+    assert.ok(Math.abs(extraSmall.width-extra.width*144/660)<=.51 && Math.abs(extraSmall.height-extra.height*144/660)<=.51);
   }
 });

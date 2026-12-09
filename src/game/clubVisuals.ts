@@ -21,7 +21,10 @@ export type ClubKit = {
   outline?: string | null;
 };
 export type PlayerAppearance = { version: 1; seed: number } | {
-  version: 2; seed: number; detailSeed: number; reserve?: number;
+  // faces marks an identity cast from the third-donor atlases. It widens the
+  // donor pool for careers begun after those shipped; appearances without it
+  // keep their original recipe maths so every saved face is preserved.
+  version: 2; seed: number; detailSeed: number; reserve?: number; faces?: 3;
 };
 
 const stockPatterns: Record<string, KitPattern> = {

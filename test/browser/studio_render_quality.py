@@ -104,7 +104,7 @@ with sync_playwright() as runner:
     assert restored.size == original.size and restored.tobytes() == original.tobytes()
 
     # Keep game data and import validation intact; prescribe ten identities to
-    # exercise otherwise rare combinations and a full dossier cache eviction.
+    # exercise otherwise rare combinations and a full squad of dossier visits.
     button(page, 'Main menu').click()
     button(page, 'Load Game').click()
     with page.expect_download() as download:
@@ -146,9 +146,11 @@ with sync_playwright() as runner:
         if n == names[3]:
             with_mouth[n] = png(portrait)
         button(page, 'Back to roster').click()
+    # Browsing a whole squad keeps every dossier face warm: the first player
+    # is shown again from the shared cache, identical and without re-rendering.
     before = page.evaluate('window.fullHeadEncodes')
     assert png(open_dossier(page, names[0])).tobytes() == full[0].tobytes()
-    assert page.evaluate('window.fullHeadEncodes') == before + 1
+    assert page.evaluate('window.fullHeadEncodes') == before
 
     # Each resolution can supply the other one's missing pixels. Revisit
     # without a page reload to ensure a successful substitute was not cached.

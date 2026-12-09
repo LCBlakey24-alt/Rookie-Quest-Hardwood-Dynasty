@@ -1,7 +1,7 @@
 import type { PlayerAppearance } from './clubVisuals';
 import { seededDrawKey } from './competitionRules';
 
-export type CareerPortraits = { version: 1; seed: number; firstSeason: number };
+export type CareerPortraits = { version: 1; seed: number; firstSeason: number; faces?: 3 };
 export type StudioAppearance = Extract<PlayerAppearance, { version: 2 }>;
 const studioSize = 24;
 // Cast the ten named free agents once so their identities agree across universes.
@@ -37,12 +37,15 @@ export function makeCareerAppearance(id: string, cohort: CareerPortraits): Studi
   const key = (namedFreeAgent ? 'opening-free-agent' : cohort.seed) + ':' + id;
   const seed = seededDrawKey(key, 'studio-face-v1');
   const detailSeed = seededDrawKey(key, 'studio-anatomy-v1');
-  return reserve === undefined ? { version: 2, seed, detailSeed } : { version: 2, seed, detailSeed, reserve };
+  const bank = cohort.faces === 3 ? { faces: 3 as const } : undefined;
+  return reserve === undefined ? { version: 2, seed, detailSeed, ...bank }
+    : { version: 2, seed, detailSeed, reserve, ...bank };
 }
 
 export function isStudioAppearance(a?: PlayerAppearance): a is StudioAppearance {
   return a?.version === 2 && [a.seed, a.detailSeed].every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)
-    && (a.reserve === undefined || (Number.isInteger(a.reserve) && a.reserve >= 0 && a.reserve < studioSize));
+    && (a.reserve === undefined || (Number.isInteger(a.reserve) && a.reserve >= 0 && a.reserve < studioSize))
+    && (a.faces === undefined || a.faces === 3);
 }
 
 export function studioRecipe(a: StudioAppearance) {
@@ -50,17 +53,21 @@ export function studioRecipe(a: StudioAppearance) {
   const draw = (label: string) => seededDrawKey(key, label);
   const variation = (label: string) => (draw(label) / 0xffffffff) * 2 - 1;
   const plate = a.reserve ?? (draw('head') % studioSize);
-  const eyes = draw('eye donor') % 3;
+  // Donor 3 lives in the third-donor atlases, cast only for careers begun
+  // after they shipped. Earlier identities keep the maths they were saved with.
+  const donors = a.faces ?? 2;
+  const eyes = draw('eye donor') % (donors + 1);
   // A generated face always includes a new photographic feature.
-  const nose = eyes === 0 ? 1 + draw('nose donor') % 2 : draw('nose donor') % 3;
-  const mouth = draw('lower face donor') % 3;
+  const nose = eyes === 0 ? 1 + draw('nose donor') % donors : draw('nose donor') % (donors + 1);
+  const mouth = draw('lower face donor') % (donors + 1);
   return { plate, eyes, nose, mouth, jaw: variation('jaw'), cheeks: variation('cheeks'), forehead: variation('forehead'),
     eyeSpacing: variation('eye spacing'), eyeHeight: variation('eye height'), noseWidth: variation('nose width'),
     noseLength: variation('nose length'), mouthWidth: variation('mouth width'), chin: variation('chin'),
     lipHeight: variation('lip height') };
 }
 
-export function studioPlatePath(index: number, compact: boolean, features = false) {
-  const file = String(index + 1).padStart(2, '0') + (features ? '-features' : '') + '.webp';
+export function studioPlatePath(index: number, compact: boolean, features: boolean | 3 = false) {
+  const suffix = features === 3 ? '-features2' : features ? '-features' : '';
+  const file = String(index + 1).padStart(2, '0') + suffix + '.webp';
   return `${import.meta.env.BASE_URL}art/portraits/reserve/${compact ? 'compact/' : ''}${file}`;
 }

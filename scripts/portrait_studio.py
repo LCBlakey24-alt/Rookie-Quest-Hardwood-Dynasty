@@ -2,6 +2,7 @@
 
 Run from any directory with Pillow, NumPy and SciPy after updating the landmarks.
 This is an art preparation step. The shipped game only reads WebPs and geometry.
+Then run portrait_eye_retouch.py to clear a donor lock from two eye patches.
 """
 import json
 from pathlib import Path

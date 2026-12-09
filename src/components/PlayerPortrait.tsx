@@ -80,8 +80,22 @@ const uniform = 'M0 144q13-12 15-28l18-8 6-2q6 12 21 18 15-6 21-18l6 2 18 8q2 16
 const knitCollar = 'M39 106q6 12 21 18 15-6 21-18';
 const armBinding = 'M15 116q-2 16-15 28m105-28q2 16 15 28';
 
+// Plates that have already painted. A portrait that remounts with one shows it
+// in its first frame instead of fading it in again from a blank head.
+const settledPlates = new Set<string>();
+function settle(path: string, loaded: boolean) {
+  if (!loaded) {
+    settledPlates.delete(path);
+    return;
+  }
+  settledPlates.add(path);
+  if (settledPlates.size > 600) settledPlates.delete(settledPlates.values().next().value!);
+}
+
+export type PortraitSubject = Pick<Player, 'id' | 'name' | 'appearance'>;
+
 type PortraitProps = {
-  player: Player;
+  player: PortraitSubject;
   team?: KitTeam;
   decorative?: boolean;
   compact?: boolean;
@@ -103,7 +117,8 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const studio = useStudioPortrait(player.appearance, compact);
   const plate = studio?.url ?? portraitPlate(player, compact);
   const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
-  const loaded = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
+  const resolved = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
+  const loaded = resolved ?? (plate && (studio?.decoded || settledPlates.has(plate)) ? true : undefined);
   const [light, shade] = studio?.skin ?? skin[a.skin];
   const shadow = blend(shade, '#251b22', .28);
   const reflected = blend(shade, '#aebec5', .35);
@@ -240,8 +255,8 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
       d="M32 64Q29 26 59 25Q91 25 88 59L86 78Q80 99 61 103Q39 100 34 80Z" fill="#334554"/>}
     {plate && loaded !== false && <image key={plate} href={plate} x={studio ? 5 : 18} y="7" width={studio ? 110 : 84} height="119"
       preserveAspectRatio={studio ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
-      onLoad={() => setResolvedPlate({ path: plate, loaded: true })}
-      onError={() => setResolvedPlate({ path: plate, loaded: false })} />}
+      onLoad={() => { settle(plate, true); setResolvedPlate({ path: plate, loaded: true }); }}
+      onError={() => { settle(plate, false); setResolvedPlate({ path: plate, loaded: false }); }} />}
     <path d={uniform} fill={jersey.body}/>
     <g clipPath={`url(#${id}-jersey)`}>
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
@@ -259,7 +274,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
 });
 
 
-export function PlayerPortraitName({ player, team, position = false }: Pick<PortraitProps, 'player' | 'team'> & { position?: boolean }) {
+export function PlayerPortraitName({ player, team, position = false }: { player: PortraitSubject & Pick<Player, 'position'>; team?: PortraitProps['team']; position?: boolean }) {
   return <span className="scouting-player-name">
     <PlayerPortrait player={player} team={team} compact decorative />
     <strong>{player.name}{position && ` · ${player.position}`}</strong>
