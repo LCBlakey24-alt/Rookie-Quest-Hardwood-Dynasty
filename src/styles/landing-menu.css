@@ -417,22 +417,24 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 .hd-launch-command { min-width: 0; }
 .hd-wordmark {
-  display: flex; flex-direction: column; align-items: flex-start;
-  width: fit-content; margin: 0; color: #f5f0e4;
+  display: block; width: fit-content; margin: 0; color: #f5f0e4;
+  /* The font size keeps every existing breakpoint working: the crest scales in em. */
   font: 800 clamp(4.35rem, min(11.25vw, 16vh), 10.8rem)/.84 "Barlow Condensed", Impact, sans-serif;
-  text-transform: uppercase; letter-spacing: -.028em; transform: skewX(-7deg); transform-origin: bottom left;
 }
-.hd-wordmark-hardwood { font-size: .69em; margin-left: .04em; letter-spacing: .025em; }
-.hd-wordmark-dynasty { margin-top: .045em; color: var(--launch-gold, #ffae67); }
-.hd-wordmark-dynasty::after {
-  content: ''; display: inline-block; vertical-align: .045em; width: .23em; height: .68em; margin-left: .045em;
-  background: repeating-linear-gradient(135deg, #ffaf6c 0 .047em, transparent .047em .092em);
+.hd-wordmark-logo {
+  /* Never taller than ~28% of the screen: the TV layout must keep a returning
+     club, every main action and Skip inside a 720px viewport. */
+  display: block; height: 2.3em; max-height: 28vh; width: auto; max-width: min(92vw, 48rem);
+  object-fit: contain; object-position: left bottom;
+  filter: drop-shadow(0 .05em .32em rgb(4 8 14 / .62));
 }
-@media (forced-colors: none) {
-  :root:not([data-high-contrast="true"]) .hd-launch .hd-wordmark-dynasty {
-    background: linear-gradient(171deg, #ffe0ae 8%, #f4b577 46%, #da8e4e 81%);
-    background-clip: text; color: transparent;
-  }
+@media (forced-colors: active) {
+  .hd-wordmark-logo { background: #000; }
+}
+/* The crest artwork carries the name visually; keep it as real heading text. */
+.hd-wordmark-text {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
 }
 /* Wide highlight, separated glyph and a fixed arrow lane read from the couch. */
 .gm-title-menu {

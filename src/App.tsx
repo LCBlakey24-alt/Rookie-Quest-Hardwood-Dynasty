@@ -2265,12 +2265,7 @@ type MatchDayPanelProps = {
 
 function HardwoodSignature() {
   return <div className="gm-game-signature">
-    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="3" y="5" width="18" height="14" rx="1" />
-      <path d="M12 5v14M3 9h4v6H3m18-6h-4v6h4" />
-      <circle cx="12" cy="12" r="2.5" />
-    </svg>
-    <span>Hardwood Dynasty</span>
+    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-logo.webp`} alt="Hardwood Dynasty" />
   </div>;
 }
 

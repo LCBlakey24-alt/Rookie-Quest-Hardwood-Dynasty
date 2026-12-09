@@ -62,9 +62,9 @@ function StudioSignature() {
 }
 
 function GameWordmark() {
-  return <h1 className="hd-wordmark" aria-label="Hardwood Dynasty">
-    <span className="hd-wordmark-hardwood">Hardwood</span>{' '}
-    <span className="hd-wordmark-dynasty">Dynasty</span>
+  return <h1 className="hd-wordmark">
+    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-logo.webp`} alt="" />
+    <span className="hd-wordmark-text">Hardwood Dynasty</span>
   </h1>;
 }
 

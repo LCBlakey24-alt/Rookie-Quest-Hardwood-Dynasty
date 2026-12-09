@@ -106,6 +106,7 @@ body:has(.gm-calendar) { overflow-y: auto; }
   font-size: .72rem;
   font-weight: 700;
 }
+.gm-game-signature img { height: 3.1em; width: auto; opacity: .88; }
 
 /* Cells keep a readable measure. Narrow windows and larger type pan the strip. */
 .gm-calendar-strip {

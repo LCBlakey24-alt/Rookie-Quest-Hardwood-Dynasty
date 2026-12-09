@@ -1,3 +1,5 @@
+<img src="public/art/hardwood-dynasty-logo.webp" alt="Hardwood Dynasty" width="420">
+
 # Hardwood Dynasty
 
 A fictional basketball management game prototype.
