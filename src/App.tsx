@@ -82,6 +82,7 @@ import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
 import { MatchResultScreen } from './components/MatchResultScreen';
+import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
@@ -132,7 +133,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 
 import { createEmptyCareerHistory, type CareerHistory } from './types/careerSave';
 
-type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training';
+type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -171,7 +172,7 @@ const navGroups = [
     { label: 'League', icon: Trophy, enabled: true },
     { label: 'Playoffs', icon: Medal, enabled: true },
     { label: 'Summary', icon: FileText, enabled: true },
-    { label: 'Analytics', icon: BarChart3, enabled: false },
+    { label: 'Analytics', icon: BarChart3, enabled: true },
   ] },
 ] as const;
 
@@ -2175,6 +2176,9 @@ export function App({ initialNamed, storageNotice }: {
           {!(detailedTraining?.enabled && (detailedThisFixture || champion)) && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
             onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />}
         </>}
+        {activeView === 'Analytics' && (
+          <AnalyticsScreen results={[...results, ...playoffResults]} teams={effectiveTeams} userTeamId={selectedTeam.id} />
+        )}
         {activeView === 'Summary' && (
           <>
             {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} />}

@@ -2,13 +2,13 @@ import { shotChartData } from '../game/shotChart';
 import type { ShotLine } from '../game/playerSkills';
 import { CourtDiagram, courtPositions } from './CourtDiagram';
 
-export function GameShotChart({ shooting }: { shooting?: ShotLine }) {
+export function GameShotChart({ shooting, title = 'Game shot chart' }: { shooting?: ShotLine; title?: string }) {
   const chart = shotChartData(shooting);
   if (!chart) return <p>Exact shot locations were not tracked for this appearance.</p>;
   if (!chart.covered) return <p>{chart.broadAttempts ? 'No field-goal attempts had a recorded location for this appearance.' : 'No field-goal attempts in this appearance.'}</p>;
   return (
-    <section className="gm-game-shot-chart" aria-label="Game shot chart">
-      <h4>Game shot chart</h4>
+    <section className="gm-game-shot-chart" aria-label={title}>
+      <h4>{title}</h4>
       <p>{chart.covered} of {chart.broadAttempts} field-goal attempts located · O made · X missed. Markers are grouped by court spot, not exact coordinates.</p>
       <div className="gm-court-layout">
         <CourtDiagram>

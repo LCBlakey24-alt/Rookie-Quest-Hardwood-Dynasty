@@ -41,6 +41,10 @@ Measured through the real BSBL quick-clock path (workloads + competition rules),
 
 After (seeded, N=160 per scenario): equal teams average 109 points, margin 9.8, 34% of games within 5, 8% blowouts; best-vs-worst favourite ~95% (exactly the documented cap) with mean margin ~17; a ~3.5-OVR gap gives the favourite ~80%. A new seeded regression suite (`test/match-balance.test.mjs`) locks these bands through the quick-clock path. Tests that relied on exact engine-5 streams or on strict isolation (free throws changing nothing downstream — impossible once the engine reads the scoreboard) now pin `engineVersion: 5` explicitly, which keeps their original byte-exact expectations meaningful.
 
+## Gameplay: Analytics screen (was the last "Soon" stub)
+
+The Analytics nav entry is now a real screen, computed entirely from stored results so it always agrees with the Results screen and adds nothing to the save: season profile with league ranks and a win/loss margin strip, the four factors (attack and defence vs the league average), a player value board from the possession-impact ledger (points created vs points given straight back, coached fixtures only — the screen says so), and a season shot profile with the aggregated court shot chart for fixtures that tracked exact spots. Pure maths lives in `src/game/seasonAnalytics.ts` with its own unit suite (`test/season-analytics.test.mjs`), including a guard that the aggregation can never mutate stored results (the shot-line merge returns one operand by reference when the other is empty, so the module always seeds a fresh line).
+
 ## Deliberately not done
 
 A persistent cross-session head cache (storing rendered faces in browser cache storage) was considered and rejected: restored pixels would bypass the renderer's art-fallback guarantees, and any future art change that forgot a version bump would silently serve stale faces — the exact identity-drift bug class this project guards hardest against. The in-memory cache already removes all in-session jank.
@@ -48,7 +52,7 @@ A persistent cross-session head cache (storing rendered faces in browser cache s
 ## Verification state
 
 - All 18 GM screens were swept with a console/page-error listener (Dashboard through Playoffs, Staff Recruitment included): zero errors.
-- `npm test`: **381/381** (378 after the portrait work + 3 new match-balance calibration tests; 7 existing tests re-pinned or version-pinned for engine 6 as described above).
+- `npm test`: **385/385** (378 after the portrait work + 3 new match-balance calibration tests; 7 existing tests re-pinned or version-pinned for engine 6 as described above).
 - Browser suite on the final build: career_portrait_studio, studio_render_quality, scouting_portraits, lineup_portraits (3 configs), staff_recruitment, staff_offers, kits_and_focus, controller_launch_flow, title_sequence, and the new gm_portrait_browsing all pass. (`staff_club_transition` needs its pre-existing `HARDWOOD_STAFF_RETURN_FIXTURE` env fixture — not a regression.)
 - 48 third-donor faces were rendered through the real pipeline at dossier and roster size and inspected: single brows, no stray locks, coherent beards, collars meeting necks.
 
