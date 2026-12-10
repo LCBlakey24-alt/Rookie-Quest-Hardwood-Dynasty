@@ -37,12 +37,12 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
     const table = rosterPane.current?.querySelector('.roster-table');
     if (table) table.scrollLeft = tableLeft;
     origin?.focus({ preventScroll: true });
-    window.scrollTo(left, top);
+    document.querySelector('.content-area')?.scrollTo(left, top);
   }, [selectedPlayer]);
 
   function openProfile(id: string) {
     returnTo.current = {
-      id, top: window.scrollY, left: window.scrollX, tableLeft: rosterPane.current?.querySelector('.roster-table')?.scrollLeft ?? 0,
+      id, top: document.querySelector('.content-area')?.scrollTop ?? 0, left: document.querySelector('.content-area')?.scrollLeft ?? 0, tableLeft: rosterPane.current?.querySelector('.roster-table')?.scrollLeft ?? 0,
     };
     setSelectedPlayerId(id);
   }

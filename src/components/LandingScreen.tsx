@@ -1,3 +1,5 @@
+import { DynastyBrand } from './DynastyBrand';
+import { ArrowUpRight, FolderOpen, Settings2, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 
@@ -72,17 +74,19 @@ export function LandingScreen(props: LandingProps) {
   }
 
   return (
-    <main className="landing-screen gm-title-screen">
+    <main className={`landing-screen gm-title-screen gm-title-${page}`}>
+      <div className="title-arena" aria-hidden="true"><div className="arena-court"><div className="court-circle" /><div className="court-key court-key-left" /><div className="court-key court-key-right" /></div><span className="arena-word">DYNASTY</span></div>
+      <div className="title-topline"><span>ROOKIE QUEST GAMES</span><span>BASKETBALL MANAGEMENT · BUILD 0.1</span></div>
       <div className="gm-title-frame">
         <header className="gm-title-brand">
-          <p className="eyebrow">Rookie Quest Games</p>
-          <h1>Hardwood Dynasty</h1>
-          <p>Take charge. Build a contender.</p>
+          <p className="eyebrow">THE GAME IS YOURS TO BUILD</p>
+          <h1 aria-label="Hardwood Dynasty"><DynastyBrand /></h1>
+          <p>Build a contender. Leave a legacy.</p>
         </header>
         {page === 'title' && (
           <section className="gm-title-menu" aria-label="Main menu">
             {props.current && <>
-              <button ref={(node) => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}>Continue</button>
+              <button ref={(node) => { focus.current = node; }} className="gm-menu-button gm-menu-primary" onClick={props.onContinue}><span>Continue career</span><Play size={19} aria-hidden="true" /></button>
               <div className="gm-menu-career">
                 <strong>{props.current.club}</strong>
                 <p>Season {props.current.season} · {props.current.phase} · {dateLabel(props.current.savedAt)}</p>
@@ -91,9 +95,9 @@ export function LandingScreen(props: LandingProps) {
             </>}
             <button ref={!props.current ? (node) => { focus.current = node; } : undefined}
               className={`gm-menu-button${props.current ? '' : ' gm-menu-primary'}`}
-              onClick={() => occupied ? navigate('new') : props.onNewCareer()}>New GM Career</button>
-            <button className="gm-menu-button" onClick={() => navigate('load')}>Load Game</button>
-            <button className="gm-menu-button" onClick={() => navigate('settings')}>Settings</button>
+              onClick={() => occupied ? navigate('new') : props.onNewCareer()}><span>New GM Career</span><ArrowUpRight size={21} aria-hidden="true" /></button>
+            <button className="gm-menu-button" onClick={() => navigate('load')}><span>Load Game</span><FolderOpen size={19} aria-hidden="true" /></button>
+            <button className="gm-menu-button" onClick={() => navigate('settings')}><span>Settings</span><Settings2 size={19} aria-hidden="true" /></button>
           </section>
         )}
         {page === 'new' && (
@@ -172,6 +176,8 @@ export function LandingScreen(props: LandingProps) {
         )}
         {notice && <p className="gm-menu-notice" role="status">{notice}</p>}
       </div>
+      {page === 'title' && <aside className="title-story"><span className="title-story-index">01 / THE FRONT OFFICE</span><h2>A club.<br />A vision.<br /><em>Your dynasty.</em></h2><p>Scout the talent. Shape the system.<br />Make every possession matter.</p><div className="title-story-rule" /><span>12 CLUBS · ONE CHAMPIONSHIP</span></aside>}
+      <footer className="title-footer"><span>HARDWOOD DYNASTY</span><span>LOCAL CAREER · AUTO-SAVE</span><span>GM EDITION / EARLY DEVELOPMENT</span></footer>
     </main>
   );
 }

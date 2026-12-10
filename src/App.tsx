@@ -1,3 +1,4 @@
+import { DynastyBrand } from './components/DynastyBrand';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
 import { coachPlayProfile } from './game/playbook';
@@ -148,6 +149,7 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    document.querySelector('.content-area')?.scrollTo(0, 0);
   }, [activeView, isAtHalfTime]);
 
   useEffect(() => {
@@ -796,16 +798,32 @@ export function App() {
     <main className="app-shell">
       {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day">Skip to match day</a>}
       <aside className="sidebar">
-        <div className="brand-lockup">
-          <div className="brand-mark">
-            <TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name} logoSrc={selectedTeam.miniLogoUrl ?? selectedTeam.logoUrl} size={28} />
-          </div>
-          <div>
-            <p className="eyebrow">Prototype 0.1</p>
-            <h1>Hardwood Dynasty</h1>
-          </div>
-        </div>
+        <div className="brand-lockup"><DynastyBrand compact /></div>
+        <div className="sidebar-club"><TeamLogo teamId={selectedTeam.id} teamName={selectedTeam.name} logoSrc={selectedTeam.miniLogoUrl ?? selectedTeam.logoUrl} size={32} /><div><strong>{selectedTeam.shortName}</strong><span>Season {currentSeason} · Club office</span></div></div>
 
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.label;
+            return (
+              <button
+                className={isActive ? 'nav-item active' : 'nav-item'}
+                disabled={!item.enabled}
+                aria-label={item.label}
+                title={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                key={item.label}
+                onClick={() => item.enabled && setActiveView(item.label as ActiveView)}
+              >
+                <Icon size={16} />
+                <span className="nav-label">{item.label}</span>
+                {!item.enabled && <span className="soon-pill">Soon</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <details className="sidebar-preferences"><summary>Display & preferences</summary>
         <div className="density-switcher panel">
           <p className="eyebrow">Display</p>
           <div className="option-row">
@@ -851,42 +869,16 @@ export function App() {
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Main navigation">
-          <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeView === item.label;
-            return (
-              <button
-                className={isActive ? 'nav-item active' : 'nav-item'}
-                disabled={!item.enabled}
-                aria-label={item.label}
-                aria-current={isActive ? 'page' : undefined}
-                key={item.label}
-                onClick={() => item.enabled && setActiveView(item.label as ActiveView)}
-              >
-                <Icon size={16} />
-                <span className="nav-label">{item.label}</span>
-                {!item.enabled && <span className="soon-pill">Soon</span>}
-              </button>
-            );
-          })}
-        </nav>
-        <article className="panel" style={{ marginTop: '0.6rem' }}>
-          <p className="eyebrow">Quick Help</p>
-          <div className="assistant-notes">
-            <div className="assistant-note"><strong>OVR</strong><span>Current player level right now.</span></div>
-            <div className="assistant-note"><strong>POT</strong><span>Projected ceiling with development.</span></div>
-            <div className="assistant-note"><strong>Board Confidence</strong><span>Low confidence increases pressure and risk.</span></div>
-          </div>
-        </article>
+          <p><strong>OVR</strong> · Current player level.<br /><strong>POT</strong> · Projected development ceiling.<br /><strong>Board confidence</strong> · Low confidence increases job pressure.</p>
+        </details>
+        <div className="sidebar-edition">ROOKIE QUEST GAMES <span>BUILD 0.1</span></div>
       </aside>
 
-      <section className="content-area">
+      <section className="content-area" aria-label={`${activeView} workspace`} tabIndex={-1}>
         {saveStatus}
         <header className="hero-card">
           <div>
-            <p className="eyebrow">British Super Basketball League · {selectedTeam.nation} · Season {currentSeason}</p>
+            <p className="eyebrow">{activeView} <span className="header-divider">/</span> Season {currentSeason} · {selectedTeam.nation}</p>
             <h2>{selectedTeam.name}</h2>
             <p className="hero-copy">{selectedTeam.identity}. Built for {selectedTeam.playStyle.toLowerCase()} basketball.</p>
           </div>
@@ -900,16 +892,6 @@ export function App() {
           </div>
         </header>
 
-        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
-          <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
-            opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
-            plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
-            choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
-            play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
-        )}
-        {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
-          <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
-        )}
         {activeView === 'Dashboard' && (
           <MatchDayPanel
             currentRound={currentRound}
@@ -937,6 +919,17 @@ export function App() {
             selectedTeamId={selectedTeam.id} totalRounds={totalRounds}
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
+        )}
+
+        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
+          <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
+            opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
+            plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
+            choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
+            play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
+        )}
+        {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
+          <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
         )}
 
         {activeView === 'Dashboard' && (

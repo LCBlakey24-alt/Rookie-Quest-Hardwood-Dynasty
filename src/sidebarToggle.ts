@@ -55,6 +55,7 @@ function updateToggleVisibility() {
     document.body.classList.toggle('sidebar-is-collapsed', shouldCollapse);
   }
 
+  setAttributeIfChanged(button, 'aria-expanded', String(!document.body.classList.contains('sidebar-is-collapsed')));
   const nextText = document.body.classList.contains('sidebar-is-collapsed') ? '›' : '‹';
   if (button.textContent !== nextText) {
     button.textContent = nextText;
@@ -68,6 +69,7 @@ function createSidebarToggle() {
   button.setAttribute('aria-label', 'Toggle sidebar navigation');
 
   const setButtonText = () => {
+    setAttributeIfChanged(button, 'aria-expanded', String(!document.body.classList.contains('sidebar-is-collapsed')));
     const nextText = document.body.classList.contains('sidebar-is-collapsed') ? '›' : '‹';
     if (button.textContent !== nextText) {
       button.textContent = nextText;

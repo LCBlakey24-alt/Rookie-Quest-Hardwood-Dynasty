@@ -38,7 +38,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
     sectionButtons.current[value]?.focus();
   }
   useLayoutEffect(() => {
-    window.scrollTo(0, 0);
+    document.querySelector('.content-area')?.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, []);
 
