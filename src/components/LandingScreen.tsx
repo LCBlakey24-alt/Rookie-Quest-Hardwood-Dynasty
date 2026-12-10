@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, ChevronsRight, FolderOpen, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
+import { SoloCareerScreen } from './SoloCareerScreen';
+import { UserRound, ChevronRight, ChevronsRight, FolderOpen, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -10,7 +11,7 @@ import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
 
-export type TitlePage = 'title' | 'load' | 'settings' | 'playtest';
+export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo';
 declare const __HARDWOOD_BUILD__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
@@ -189,6 +190,8 @@ export function LandingScreen(props: LandingProps) {
     });
   }
 
+  if (page === 'solo') return <SoloCareerScreen back={() => navigate('title')} />;
+
   return (
     <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`} onKeyDown={event => {
       if (intro && event.key === 'Escape') { event.preventDefault(); setIntro(false); }
@@ -211,7 +214,7 @@ export function LandingScreen(props: LandingProps) {
       </div>}
       <div className="gm-title-frame" inert={intro} style={props.current ? clubThemeProperties(props.current.team) : undefined}>
         <header className="hd-studio-bar"><StudioSignature />
-          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">GM Mode</span></div>
+          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Dynasty'}</span></div>
         </header>
         {page === 'title' ? <div className="hd-launch-layout">
           <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
@@ -249,6 +252,9 @@ export function LandingScreen(props: LandingProps) {
               </button>
               <button id="hd-title-settings" className="gm-menu-button" onClick={() => navigate('settings')}>
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
+              </button>
+              <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
+                <UserRound aria-hidden="true" size={18} />Solo Player Career<ChevronRight aria-hidden="true" size={20} />
               </button>
             </section>
           </div>

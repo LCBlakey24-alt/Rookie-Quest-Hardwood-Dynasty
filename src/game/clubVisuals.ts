@@ -8,6 +8,7 @@ export const kitPatterns = {
   fox: 'Shoulder yoke', tide: 'Wave', dragon: 'Rising diagonal', glacier: 'Central stripe',
 } as const;
 export type KitPattern = keyof typeof kitPatterns;
+export const hasRoundCollar = (pattern: KitPattern) => ['tide', 'outlaw', 'glacier', 'pillars', 'crown'].includes(pattern);
 export const kitSides = ['home', 'away', 'alternate'] as const;
 export type KitSide = typeof kitSides[number];
 export type StripDesign = {

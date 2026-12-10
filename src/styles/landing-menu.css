@@ -646,3 +646,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .hd-launch-layout { padding-block: .85rem; }
   .gm-title-menu { margin-top: .9rem; }
 }
+@media (max-height: 50rem) and (min-width: 47.01rem) {
+  .density-tv .hd-launch-layout:has(.gm-menu-career) { padding-block: .4rem; }
+  .density-tv .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 17vh; width: auto; }
+}

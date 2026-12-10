@@ -1,0 +1,58 @@
+.solo-screen { min-height: 100svh; color: #f4f5f7; background: linear-gradient(110deg,#091018fa 45%,#101b27ed), url('/art/title-arena.webp') center/cover fixed; font-family: Inter, system-ui, sans-serif; color-scheme: dark; }
+.solo-wrap { width: min(100%, 64rem); margin: auto; padding: clamp(1rem,3vw,2.5rem); }
+.solo-back { display: inline-flex; align-items: center; gap: .4rem; background: transparent; color: #d4dde5; border: 0; min-height: 44px; cursor: pointer; }
+.solo-heading { border-bottom: 1px solid #42515d; margin-bottom: 1.2rem; padding-block: .65rem 1rem; }
+.solo-heading p, .solo-fixture > p, .solo-card-top, .solo-name small { margin: 0; font: 750 .8rem/1.4 system-ui,sans-serif; text-transform: uppercase; letter-spacing: .08em; color: #d9c295; }
+.solo-heading h1 { margin: .12rem 0; font: 800 clamp(2.5rem,5vw,4rem)/1 "Barlow Condensed", system-ui,sans-serif; text-transform: uppercase; }
+.solo-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0,1.25fr); align-items: start; gap: 1rem; }
+.solo-card { overflow: hidden; border: 1px solid #46525d; background: #111c28; border-top: 4px solid var(--club-accent); }
+.solo-card-top, .solo-name { padding: .75rem 1rem; background: linear-gradient(110deg,var(--club-ink),#13202b); }
+.solo-card-top { display: flex; gap: .65rem; align-items: center; color: #ecf2f7; text-transform: none; letter-spacing: .02em; }
+.solo-portrait { position: relative; isolation: isolate; display: grid; place-items: end center; background: linear-gradient(0deg,#111b28df,#111b28a8),url('/art/bsbl-arena.webp') center/cover; }
+.solo-portrait > span { position: absolute; inset: 0 auto auto .5rem; font: 800 clamp(5rem,9vw,9rem)/1 "Barlow Condensed",sans-serif; color: #ffffff25; }
+.solo-portrait > .player-portrait { width: min(100%,17rem); height: auto; aspect-ratio: 5/6; border: none; background: none; border-radius: 0; z-index: 1; }
+.solo-portrait .player-portrait > path:nth-of-type(-n+3) { opacity: 0; }
+.solo-name { border-top: 1px solid #536374; overflow-wrap: anywhere; }
+.solo-name strong { display: block; color: white; font: var(--club-heading-weight) clamp(1.6rem,3vw,2.9rem)/1.15 var(--club-heading-font); }
+.solo-panel, .solo-detail, .solo-saves { padding: clamp(.8rem,2vw,1.35rem); background: #141f2a; border: 1px solid #3e4e5e; }
+.solo-panel h2, .solo-saves h2 { margin: 0 0 .65rem; font: 750 1.55rem/1.15 "Barlow Condensed",system-ui,sans-serif; }
+.solo-screen label { display: grid; align-content: start; gap: .28rem; color: #d9e0e8; font-size: .9rem; font-weight: 650; min-width: 0; }
+.solo-screen :is(select,input) { min-width: 0; width: 100%; min-height: 44px; padding: .45rem .6rem; color: #f3f5f8; background: #0d1620; border: 1px solid #526374; font: inherit; }
+.solo-create, .solo-prep { display: grid; gap: .95rem; }
+.solo-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
+.solo-faces { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .3rem; border: 0; margin: 0; padding: 0; }
+.solo-faces legend { margin-bottom: .4rem; font-weight: 650; font-size: .9rem; }
+.solo-faces button { min-width: 0; min-height: 44px; padding: .15rem .15rem 0; background: #243443; border: 1px solid #4c6274; cursor: pointer; }
+.solo-faces button[aria-pressed=true] { border: 2px solid var(--club-accent); background: #374856; }
+.solo-faces img { display: block; width: 100%; height: 4rem; object-fit: contain; object-position: bottom; }
+.solo-primary, .solo-saves button { display: inline-flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .7rem .9rem; min-height: 46px; font: inherit; font-weight: 750; cursor: pointer; }
+.solo-primary { background: #f1cc88; color: #1b1812; border: 1px solid #f8db9c; }
+.solo-primary:disabled { opacity: .5; }
+.solo-screen :is(button,select,input,summary):focus-visible { outline: 3px solid #ffda8d; outline-offset: 2px; }
+.solo-stats { display: flex; flex-wrap: wrap; gap: .7rem 1.3rem; padding-bottom: .9rem; margin: 0; border-bottom: 1px solid #415263; }
+.solo-stats dt, .solo-fixture small, .solo-prep small, .solo-log small { color: #bdcbd8; font-size: .85rem; }
+.solo-stats dd { margin: 0; font: 750 1.8rem/1.1 "Barlow Condensed",sans-serif; }
+.solo-fixture { margin-block: 1rem; }
+.solo-fixture div { display: flex; align-items: center; gap: .55rem; margin-block: .4rem; }
+.solo-fixture h2 { margin: 0; }
+.solo-prep small { margin-top: -.6rem; }
+.solo-last, .solo-detail, .solo-saves { margin-block: .9rem; }
+.solo-last { border-top: 1px solid #415263; padding-top: .8rem; }
+.solo-last p { margin: 0; }
+.solo-detail summary { cursor: pointer; font-weight: 700; }
+.solo-saves button { flex-wrap: wrap; margin: .25rem; border: 1px solid #536478; background: #1c2937; color: #e9f0f5; }
+.solo-saves span { color: #c2cfdb; font-size: .85rem; }
+.solo-log { margin: .7rem 0 0; padding: 0; list-style: none; }
+.solo-log li { display: flex; flex-wrap: wrap; gap: .35rem 1rem; border-top: 1px solid #354554; padding: .6rem 0; }
+.solo-log small { margin-left: auto; }
+@media(max-width: 660px) {
+  .solo-grid { grid-template-columns: minmax(0,1fr); }
+  .solo-portrait > .player-portrait { width: 9rem; }
+  .solo-fields { grid-template-columns: minmax(0,1fr); }
+  .solo-faces { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media(forced-colors: active) { .solo-faces button[aria-pressed=true] { outline: 3px solid Highlight; } }
+.solo-game-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: stretch; }
+.solo-quick { padding: .65rem .8rem; border: 1px solid #536477; background: #1d2b3a; color: #edf2f5; cursor: pointer; font: inherit; }
+.solo-half { display: grid; gap: .4rem; padding: .8rem; margin-block: .7rem; background: #0c151f; border-inline-start: 3px solid var(--club-accent); }
+.solo-half strong { font: 750 1.8rem/1.1 "Barlow Condensed",sans-serif; }

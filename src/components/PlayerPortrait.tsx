@@ -1,8 +1,9 @@
 import { useStudioPortrait } from './useStudioPortrait';
-import { memo, useId, useState } from 'react';
+import { makeCareerAppearance } from '../game/careerPortraits';
+import { memo, useId, useMemo, useState } from 'react';
 import type { Player } from '../types/basketball';
 import { blend, clubTypeface } from '../game/clubTheme';
-import { clubStrip, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
+import { clubStrip, hasRoundCollar, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
 import { kitMotifs } from './ClubKits';
 
 const skin = [
@@ -76,8 +77,6 @@ const beardStyles = [
 // The same media-day crop is used from the small roster tile to the player dossier.
 const backboard = 'M0 0h120v144H0Z';
 const shoulders = 'M0 144v-9q3-13 18-20l16-7q10-4 11-14v-6h30v6q1 11 11 14l16 7q15 7 18 20v9Z';
-const uniform = 'M0 144q13-12 15-28l18-8 6-2q6 12 21 18 15-6 21-18l6 2 18 8q2 16 15 28Z';
-const knitCollar = 'M39 106q6 12 21 18 15-6 21-18';
 const armBinding = 'M15 116q-2 16-15 28m105-28q2 16 15 28';
 
 // Plates that have already painted. A portrait that remounts with one shows it
@@ -92,6 +91,19 @@ function settle(path: string, loaded: boolean) {
   if (settledPlates.size > 600) settledPlates.delete(settledPlates.values().next().value!);
 }
 
+// These media-day photographs also belong to a featured player in each of six leagues.
+const featuredPhotos: Record<string, number> = {
+  'fpl-01-p1': 0, 'gbl-01-p2': 1, 'jpl-01-p1': 2, 'ops-01-p3': 3, 'bpl-01-p1': 4, 'apl-01-p2': 5,
+};
+const mediaSkin = [
+  ['#754e36', '#65422d'], ['#ae8568', '#976f57'], ['#af8566', '#906b53'],
+  ['#966a4a', '#845c3f'], ['#7c533a', '#65422c'], ['#b18669', '#9a735a'],
+];
+const alternateHair: Record<number, string> = {
+  2: 'M30 62 27 43 30 23 35 17 78 16 86 21 91 44 88 63 82 51 80 41 42 40 36 49 35 62Z',
+  4: 'M30 68Q22 62 28 54Q19 45 26 38Q20 28 31 25Q30 15 42 16Q47 7 58 13Q70 4 78 14Q90 10 91 23Q102 24 96 36Q103 48 94 51L90 67 83 63 81 44Q69 48 59 39Q49 47 37 44L36 65Z',
+  7: 'M28 67 27 42Q28 21 51 18Q78 13 90 34L94 56 91 76 86 66 83 44 81 62 77 58 76 40 69 51 66 47 67 34 57 46 52 48 55 34 43 50 40 49 43 39 36 52 33 73Z',
+};
 export type PortraitSubject = Pick<Player, 'id' | 'name' | 'appearance'>;
 
 type PortraitProps = {
@@ -100,6 +112,7 @@ type PortraitProps = {
   decorative?: boolean;
   compact?: boolean;
   kitSide?: KitSide;
+  mediaFace?: number;
 };
 
 // Unattached players wear a plain training vest until they join a club.
@@ -108,18 +121,32 @@ const trainingVest = {
   pattern: 'pillars', wordmark: '', font: undefined,
 } as const;
 
-export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home' }: PortraitProps) {
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
   const jersey = team ? clubStrip(team, kitSide) : trainingVest;
+  const neck = hasRoundCollar(jersey.pattern) ? 'c4 21 38 21 42 0' : 'q6 12 21 18 15-6 21-18';
+  const uniform = `M0 144q13-12 15-28l18-8 6-2${neck}l6 2 18 8q2 16 15 28Z`;
+  const knitCollar = 'M39 106' + neck;
   const typeface = clubTypeface(team?.id ?? '', jersey.font ? { base: '', font: jersey.font } : team?.brand);
-  const studio = useStudioPortrait(player.appearance, compact);
-  const plate = studio?.url ?? portraitPlate(player, compact);
+  const photo = mediaFace ?? (player.appearance ? undefined : featuredPhotos[player.id]);
+  // National rosters number their players in the original lineup. Casting from the
+  // permanent ID keeps the same face when a player changes clubs or kit.
+  const appearance = useMemo(() => {
+    if (player.appearance || photo !== undefined) return player.appearance;
+    if (/^[a-z]{3}-\d{2}-p[123]$/.test(player.id)) {
+      return makeCareerAppearance(player.id, { version: 1, seed: 2026, firstSeason: 1, faces: 3 });
+    }
+  }, [player.id, player.appearance, photo]);
+  const studio = useStudioPortrait(appearance, compact);
+  const photoPath = photo === undefined ? undefined : `${import.meta.env.BASE_URL}art/portraits/rookies/${compact ? 'compact/' : ''}${photo + 1}.webp`;
+  const plate = photoPath ?? studio?.url ?? portraitPlate(player, compact);
+  const hairShape = (a.brow % 2 === 0 && alternateHair[a.hair]) || hairStyles[a.hair];
   const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
   const resolved = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
   const loaded = resolved ?? (plate && (studio?.decoded || settledPlates.has(plate)) ? true : undefined);
-  const [light, shade] = studio?.skin ?? skin[a.skin];
+  const [light, shade] = (photo === undefined ? studio?.skin : mediaSkin[photo]) ?? skin[a.skin];
   const shadow = blend(shade, '#251b22', .28);
   const reflected = blend(shade, '#aebec5', .35);
   const keyLight = blend(light, '#ffe8c8', .25);
@@ -137,7 +164,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const lip = blend(light, '#923e40', .46);
   return <svg viewBox="0 0 120 144" className="player-portrait" role={decorative ? undefined : 'img'}
     aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `Portrait of ${player.name}`}
-    data-portrait-kind={studio?.kind} data-portrait-key={studio?.key}
+    data-portrait-kind={photoPath ? 'media-day' : studio?.kind} data-portrait-key={studio?.key}
     data-face-recipe={Object.values(a).join('-')} data-face-detail={Object.values(detail).join('-')} data-kit-body={jersey.body}>
     <defs>
       <linearGradient id={`${id}-studio`} x1="0" y1="0" x2="1" y2="1">
@@ -167,7 +194,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
         <stop offset=".55" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#080b13" stopOpacity=".47"/>
       </linearGradient>
       <clipPath id={`${id}-head`}><path d={faceShapes[a.face]}/></clipPath>
-      <clipPath id={`${id}-hairline`}><path d={hairStyles[a.hair] || 'M0 0Z'}/></clipPath>
+      <clipPath id={`${id}-hairline`}><path d={hairShape || 'M0 0Z'}/></clipPath>
       <clipPath id={`${id}-jersey`}><path d={uniform}/></clipPath>
     </defs>
     <path d={backboard} fill={`url(#${id}-studio)`}/>
@@ -205,7 +232,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
           {detail.likeness === 0 && <circle cx="73.5" cy="79" r=".95" fill="#482b28" opacity=".68"/>}
           {detail.likeness === 1 && <path d="m42 70 3 6" stroke="#efbdb4" opacity=".62" strokeWidth=".95" strokeLinecap="round"/>}
         </g>
-        {hairStyles[a.hair] && <path d={hairStyles[a.hair]} fill={`url(#${id}-hair)`}/>}
+        {hairShape && <path d={hairShape} fill={`url(#${id}-hair)`}/>}
         {a.hair > 0 && <g clipPath={`url(#${id}-hairline)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={hairTexture[a.hair].grooves} stroke={blend(hair, '#0c1016', .47)} strokeWidth="1.85" opacity=".55"/>
           <path d={hairTexture[a.hair].ridges} stroke={blend(hair, '#c5cbd2', .42)} strokeWidth="1.1" opacity=".54"/>
@@ -253,8 +280,8 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     </g>}
     {studio && !studio.failed && loaded === undefined && <path aria-hidden="true"
       d="M32 64Q29 26 59 25Q91 25 88 59L86 78Q80 99 61 103Q39 100 34 80Z" fill="#334554"/>}
-    {plate && loaded !== false && <image key={plate} href={plate} x={studio ? 5 : 18} y="7" width={studio ? 110 : 84} height="119"
-      preserveAspectRatio={studio ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
+    {plate && loaded !== false && <image key={plate} href={plate} x={studio || photoPath ? 5 : 18} y="7" width={studio || photoPath ? 110 : 84} height="119"
+      preserveAspectRatio={studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
       onLoad={() => { settle(plate, true); setResolvedPlate({ path: plate, loaded: true }); }}
       onError={() => { settle(plate, false); setResolvedPlate({ path: plate, loaded: false }); }} />}
     <path d={uniform} fill={jersey.body}/>
@@ -262,6 +289,11 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
       <path d={uniform} fill={`url(#${id}-cloth)`}/>
       <path d="m26 113 7 31m61-31-7 31" stroke="#121722" strokeWidth="1.6" opacity=".28"/>
+      {team && !compact && <g aria-hidden="true">
+        <path d="M81 116h10v5l-5 3-5-3Z" fill={jersey.body} stroke={jersey.trim} strokeWidth=".6"/>
+        <text x="86" y="120.7" textAnchor="middle" fontSize="3.1" fontWeight="750" fill={jersey.text}>{team.shortName}</text>
+      </g>}
+      <path d="m27 112 5-2m-4.4 3.6 5-2" fill="none" stroke={jersey.trim} strokeWidth=".72"/>
       {jersey.wordmark && <text x="60" y="140" textAnchor="middle" fill={jersey.text} stroke={jersey.body} strokeWidth="1.5" paintOrder="stroke"
         fontSize="10.6" fontWeight={typeface.weight} letterSpacing={typeface.tracking} fontFamily={`"${typeface.family}", system-ui, sans-serif`}
         textLength={jersey.wordmark.length > 8 ? 58 : undefined} lengthAdjust="spacingAndGlyphs">{jersey.wordmark.toUpperCase()}</text>}

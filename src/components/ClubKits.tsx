@@ -3,7 +3,7 @@ import { resolveClubCrest } from '../game/resolveClubCrest';
 import { clubCrestImage } from '../game/clubCrests';
 import { clubTypeface } from '../game/clubTheme';
 import { useId, useState } from 'react';
-import { clubStrip, kitPatterns, kitSides, type KitPattern, type KitTeam } from '../game/clubVisuals';
+import { clubStrip, hasRoundCollar, kitPatterns, kitSides, type KitPattern, type KitTeam } from '../game/clubVisuals';
 
 export const kitMotifs: Record<KitPattern, string> = {
   breakwater: 'M-8 31 3 16l110 64-14 17Z',
@@ -34,15 +34,12 @@ const shortPiping = 'M19 95q-1 21-9 45m71-45q1 21 9 45';
 const upperHem = 'M12 78q38 4 76 0';
 const shortHem = 'M9 138q15 4 33 .2m16 0q17 3.8 33-.2';
 
-export function ClubKits({ team }: { team: KitTeam }) {
+export function ClubKits({ team, player }: { team: KitTeam; player?: { name: string; number: string } }) {
   const id = useId();
   const [view, setView] = useState<'front' | 'back'>('front');
   const emblem = shirtEmblem(team);
   const sponsor = sponsorFor(team.id);
   const isFront = view === 'front';
-  const neckline = isFront ? 'Q37 12 42 15l8 4 8-4q6-3 9-12' : 'Q50 11 67 3';
-  const collar = `M33 3${neckline}`;
-  const jersey = `M19 8 33 3${neckline}L81 8q-2 18 10 28l-4 20 1 24q-38 6-76 0l1-24-4-20Q21 26 19 8Z`;
   return <div className="club-kit-studio">
     <div className="club-kit-perspective" role="group" aria-label="Kit view">
       {(['front', 'back'] as const).map((face) => <button className="option-button" type="button" key={face}
@@ -51,11 +48,16 @@ export function ClubKits({ team }: { team: KitTeam }) {
     <div className="club-kits" role="group" aria-label={`${team.name} kits`}>
       {kitSides.map((side) => {
         const k = clubStrip(team, side);
+        const roundNeck = hasRoundCollar(k.pattern);
+        const neckline = isFront ? (roundNeck ? 'C38 20 62 20 67 3' : 'Q37 12 42 15l8 5 8-5q6-3 9-12') : 'Q50 11 67 3';
+        const collar = `M33 3${neckline}`;
+        const jersey = `M19 8 33 3${neckline}L81 8q-2 18 10 28l-4 20 1 24q-38 6-76 0l1-24-4-20Q21 26 19 8Z`;
         const clip = `${id}-${side}`;
         const name = side[0].toUpperCase() + side.slice(1);
         const typeface = clubTypeface(team.id, k.font ? { base: '', font: k.font } : team.brand);
         const letterStyle = { fontFamily: `"${typeface.family}", system-ui, sans-serif`, fontWeight: typeface.weight, letterSpacing: typeface.tracking };
-        const word = (isFront ? k.wordmark : team.shortName).toUpperCase();
+        const backName = player?.name.trim().split(/\s+/).at(-1) ?? team.shortName;
+        const word = (isFront ? k.wordmark : backName).toUpperCase();
         const textSize = word.length >= 8 ? 11 : 13;
         return <figure key={side} data-pattern={k.pattern} data-kit-body={k.body}>
           <svg viewBox="-2 -3 104 151" width="130" height="189" role="img" aria-label={`${name} kit: ${kitPatterns[k.pattern]}, ${view} view`}>
@@ -77,6 +79,7 @@ export function ClubKits({ team }: { team: KitTeam }) {
             <g clipPath={`url(#${clip})`}>
               <path d={kitMotifs[k.pattern]} fill={k.motif} opacity=".81"/>
               <path d={sideInserts} fill={k.motif}/>
+              <path d="M18 11 34 5m32 0 16 6M16 13 32 7m36 0 14 6" stroke={k.trim} fill="none" strokeWidth=".65" opacity=".88"/>
               <path d="m10 35 11 9-4 35m73-44-11 9 4 35" stroke={k.trim} strokeWidth="1.4" fill="none"/>
               <path d="m18 48 5 15-5 14 2-13Zm60 3-5 14 4 12-1-12ZM36 76l-6 7h-4Zm32 2 8 4-5 1Z" fill="#0c1320" opacity=".14"/>
               <path d={jersey} fill={`url(#${clip}-shade)`}/>
@@ -99,10 +102,11 @@ export function ClubKits({ team }: { team: KitTeam }) {
               fontSize={textSize} textLength={word.length >= 7 ? 62 : undefined} lengthAdjust="spacingAndGlyphs"
               textAnchor="middle" fill={k.text} stroke={k.body} strokeWidth="2" paintOrder="stroke">{word}</text>
             <text x="50" y={isFront ? 69 : 67} className="kit-lettering kit-number" style={letterStyle} fontSize={isFront ? 26 : 35} textAnchor="middle"
-              fill={k.number} stroke={k.outline} strokeWidth="2" paintOrder="stroke">24</text>
+              fill={k.number} stroke={k.outline} strokeWidth="2" paintOrder="stroke">{player?.number ?? 24}</text>
             <path data-kit-garment="shorts" d={shorts} fill={k.body} stroke={k.trim} strokeWidth="1"/>
             <g clipPath={`url(#${clip}-shorts)`}>
               <path d="M8 93h12q0 25-8 45l6 4-11 2Zm84 0H80q0 25 8 45l-6 4 11 2Z" fill={k.motif}/>
+              <path d={kitMotifs[k.pattern]} transform="translate(0 90) scale(1 .57)" fill={k.motif} opacity=".48"/>
               <path d={shortPiping} fill="none" stroke={k.trim} strokeWidth="1.7"/>
               <path d="M22 98q1 18-5 34l8-15-2-11Zm51 0q-1 10 1 14l5 18-3-23Zm-23 4-4 10 3 14 2-8 4-6Z" fill="#0a1017" opacity=".19"/>
               <path d={shorts} fill={`url(#${clip}-shade)`}/>
@@ -113,6 +117,10 @@ export function ClubKits({ team }: { team: KitTeam }) {
               <path d={shortHem} stroke={k.trim} strokeWidth=".95" fill="none"/>
               <path d={shortHem} transform="translate(0 1.5)" stroke="#fff" opacity=".53" strokeWidth=".52" strokeDasharray="1 .95" fill="none"/>
             </g>
+            {isFront && <g aria-hidden="true" transform="translate(20 72)">
+              <rect width="10" height="4.7" rx=".45" fill="#dedacb" stroke="#38382e" strokeWidth=".35"/>
+              <path d="M1 1.2h8m-8 1h4m1 0h3m-8 1h6" stroke="#4b504c" strokeWidth=".4"/>
+            </g>}
             {isFront && <g transform="translate(68 124) scale(.32)" color={k.text}>{emblem}</g>}
           </svg>
           <figcaption><strong>{name}</strong><span aria-hidden="true" className="kit-swatches">
