@@ -368,3 +368,6 @@
 .gm-job-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .gm-job-footer p { flex-basis: 100%; }
 .gm-job :is(button, input, select, h1):focus-visible { outline: 3px solid #ffdd9e; outline-offset: 3px; }
+
+.gm-publisher { display: flex; align-items: center; gap: .55rem; }
+.gm-title-logo { display: block; width: min(100%, 285px); height: auto; }

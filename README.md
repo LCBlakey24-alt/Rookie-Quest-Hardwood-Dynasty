@@ -1,5 +1,7 @@
 # Hardwood Dynasty
 
+<img src="public/branding/hardwood-dynasty/hardwood-dynasty-logo.webp" alt="Hardwood Dynasty" width="285">
+
 A fictional basketball management game prototype.
 
 ## Vision

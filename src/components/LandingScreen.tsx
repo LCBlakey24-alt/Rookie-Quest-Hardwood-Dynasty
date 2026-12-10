@@ -75,8 +75,8 @@ export function LandingScreen(props: LandingProps) {
     <main className="landing-screen gm-title-screen">
       <div className="gm-title-frame">
         <header className="gm-title-brand">
-          <p className="eyebrow">Rookie Quest Games</p>
-          <h1>Hardwood Dynasty</h1>
+          <p className="eyebrow gm-publisher"><img src={import.meta.env.BASE_URL + 'branding/hardwood-dynasty/rookie-quest-games-symbol.webp'} width="28" height="28" alt="" />Rookie Quest Games</p>
+          <h1><img className="gm-title-logo" src={import.meta.env.BASE_URL + 'branding/hardwood-dynasty/hardwood-dynasty-logo.webp'} width="800" height="403" alt="Hardwood Dynasty" /></h1>
           <p>Take charge. Build a contender.</p>
         </header>
         {page === 'title' && (
