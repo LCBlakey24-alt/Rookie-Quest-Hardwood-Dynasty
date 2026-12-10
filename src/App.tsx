@@ -83,6 +83,7 @@ import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, read
 import { LeagueScreen } from './components/LeagueScreen';
 import { MatchResultScreen } from './components/MatchResultScreen';
 import { AnalyticsScreen } from './components/AnalyticsScreen';
+import { LeagueLeadersPanel } from './components/LeagueLeadersPanel';
 import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
@@ -2122,6 +2123,7 @@ export function App({ initialNamed, storageNotice }: {
           <NablCouncilPanel key={currentSeason} history={careerHistory} season={currentSeason} complete={Boolean(champion)}
             busy={isSimulating || Boolean(pendingMatch)} clubNames={new Map(effectiveTeams.map(club => [club.id, club.name]))}
             clubId={selectedTeam.id} onOpenBriefing={()=>setActiveView('Board & Finance')} onSubmit={handleCouncilVote} />}
+        {activeView === 'League' && <LeagueLeadersPanel results={results} standings={standings} userTeamId={selectedTeam.id} />}
         {activeView === 'League' && <LeagueGovernancePanel key={leagueName} league={leagueName} />}
         {activeView === 'Playoffs' && (post ? <NablPlayoffs post={post} league={leagueName} playIn={playInEnabled}
           ready={outstanding.length === 0} gamesLeft={outstanding.length} user={selectedTeam.id}
@@ -2207,6 +2209,7 @@ export function App({ initialNamed, storageNotice }: {
             <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />
             <SeasonSummaryScreen
               gamesPlayed={results.length}
+              results={results}
               playoffResults={playoffResults}
               standings={goalStandings}
               teams={effectiveTeams}

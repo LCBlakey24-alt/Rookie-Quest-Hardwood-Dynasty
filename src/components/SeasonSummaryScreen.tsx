@@ -1,10 +1,12 @@
 import { isPlayInGame } from '../game/competitionRules';
+import { mvpRace } from '../game/leagueLeaders';
 import { getChampion, type PlayoffSeed } from '../game/playoffs';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
 
 type SeasonSummaryScreenProps = {
   gamesPlayed: number;
+  results?: SimulatedGameResult[]; // Regular-season games, for performance-based awards.
   playoffResults: SimulatedGameResult[];
   standings: Standing[];
   totalGames: number;
@@ -13,7 +15,7 @@ type SeasonSummaryScreenProps = {
   bracket?: { league: string; cutoff: number; field?: Standing[]; playIn: boolean; champion: PlayoffSeed | null; qualified: boolean };
 };
 
-export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, totalGames, userTeamId, teams, bracket }: SeasonSummaryScreenProps) {
+export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, standings, totalGames, userTeamId, teams, bracket }: SeasonSummaryScreenProps) {
   const league = bracket?.league ?? 'BSBL';
   const playoffGames = bracket?.playIn ? playoffResults.filter((game) => !isPlayInGame(game)).length : playoffResults.length;
   const playInGames = playoffResults.length - playoffGames;
@@ -26,7 +28,7 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
   const userTeam = teams.find((team) => team.id === userTeamId);
   const championTeam = teams.find((team) => team.id === champion?.standing.teamId);
   const seasonVerdict = getSeasonVerdict(Boolean(champion), bracket ? bracket.qualified : Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
-  const awards = getSeasonAwards(teams, champion?.standing.teamId);
+  const awards = getSeasonAwards(teams, standings, champion?.standing.teamId, results);
 
   if (!champion) {
     return (
@@ -99,8 +101,8 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
             <span className="chip">Immersion</span>
           </div>
           <div className="assistant-notes">
-            <SeasonNote title="MVP" body={`${awards.mvp.player} (${awards.mvp.team}) · OVR ${awards.mvp.overall}`} />
-            <SeasonNote title="Defensive Player" body={`${awards.dpoy.player} (${awards.dpoy.team}) · Morale ${awards.dpoy.morale}`} />
+            <SeasonNote title="MVP" body={awards.mvp} />
+            <SeasonNote title="Best Defence" body={awards.bestDefence} />
             <SeasonNote title="Most Improved" body={`${awards.mip.player} (${awards.mip.team}) · POT ${awards.mip.potential}`} />
             <SeasonNote title="Champion Coach" body={awards.championCoach} />
           </div>
@@ -182,16 +184,24 @@ export function SeasonSummaryScreen({ gamesPlayed, playoffResults, standings, to
   );
 }
 
-function getSeasonAwards(teams: Team[], championTeamId?: string) {
+function getSeasonAwards(teams: Team[], standings: Standing[], championTeamId?: string, results?: SimulatedGameResult[]) {
   const rosterRows = teams.flatMap((team) => team.roster.map((player) => ({ team: team.shortName, player })));
-  const mvp = [...rosterRows].sort((a, b) => b.player.overall - a.player.overall)[0];
-  const dpoy = [...rosterRows].sort((a, b) => b.player.morale - a.player.morale || b.player.form - a.player.form)[0];
+  // The MVP is the season actually played: nightly production scaled by team
+  // success, from the stored box scores. Rosters only break a total absence
+  // of recorded games (an imported save with results stripped).
+  const [raceLeader] = results?.length ? mvpRace(results, standings, 1) : [];
+  const fallbackMvp = [...rosterRows].sort((a, b) => b.player.overall - a.player.overall)[0];
+  const mvp = raceLeader
+    ? `${raceLeader.name} (${raceLeader.teamName}) · ${(raceLeader.points / raceLeader.games).toFixed(1)} pts, ${(raceLeader.rebounds / raceLeader.games).toFixed(1)} reb, ${(raceLeader.assists / raceLeader.games).toFixed(1)} ast on a ${Math.round(100 * raceLeader.winShare)}% team`
+    : `${fallbackMvp.player.name} (${fallbackMvp.team}) · OVR ${fallbackMvp.player.overall}`;
+  const defence = [...standings].filter((standing) => standing.played > 0)
+    .sort((a, b) => a.pointsAgainst / a.played - b.pointsAgainst / b.played)[0];
   const mip = [...rosterRows].sort((a, b) => b.player.potential - a.player.potential || (b.player.developmentProgress ?? 0) - (a.player.developmentProgress ?? 0))[0];
   const championCoachTeam = teams.find((team) => team.id === championTeamId);
 
   return {
-    mvp: { player: mvp.player.name, team: mvp.team, overall: mvp.player.overall },
-    dpoy: { player: dpoy.player.name, team: dpoy.team, morale: dpoy.player.morale },
+    mvp,
+    bestDefence: defence ? `${defence.teamName} · ${(defence.pointsAgainst / defence.played).toFixed(1)} points conceded per game` : 'No completed games.',
     mip: { player: mip.player.name, team: mip.team, potential: mip.player.potential },
     championCoach: championCoachTeam ? `${championCoachTeam.name} staff win Coach of the Year momentum award.` : 'Champion pending.',
   };

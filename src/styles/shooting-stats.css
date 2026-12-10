@@ -156,3 +156,44 @@
 
 .analytics-margin-win { fill: #4ade80; }
 .analytics-margin-loss { fill: #fb7185; }
+
+/* League leaders */
+.league-leaders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.9rem;
+}
+
+.league-leader-board h4 {
+  margin: 0 0 0.4rem;
+}
+
+.league-leader-list {
+  margin: 0;
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.league-leader-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'name value' 'team value';
+  column-gap: 0.6rem;
+  align-items: center;
+}
+
+.league-leader-name { grid-area: name; }
+
+.league-leader-team {
+  grid-area: team;
+  font-size: 0.78rem;
+}
+
+.league-leader-list strong { grid-area: value; }
+
+.league-leader-mine .league-leader-name,
+tr.league-leader-mine td,
+tr.league-leader-mine th {
+  color: #fdba74;
+}

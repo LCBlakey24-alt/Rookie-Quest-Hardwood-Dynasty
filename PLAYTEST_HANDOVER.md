@@ -45,6 +45,10 @@ After (seeded, N=160 per scenario): equal teams average 109 points, margin 9.8, 
 
 The Analytics nav entry is now a real screen, computed entirely from stored results so it always agrees with the Results screen and adds nothing to the save: season profile with league ranks and a win/loss margin strip, the four factors (attack and defence vs the league average), a player value board from the possession-impact ledger (points created vs points given straight back, coached fixtures only — the screen says so), and a season shot profile with the aggregated court shot chart for fixtures that tracked exact spots. Pure maths lives in `src/game/seasonAnalytics.ts` with its own unit suite (`test/season-analytics.test.mjs`), including a guard that the aggregation can never mutate stored results (the shot-line merge returns one operand by reference when the other is empty, so the module always seeds a fresh line).
 
+## Gameplay: league leaders, MVP race and honest season awards
+
+The League screen now carries an individual season race, read straight out of stored box scores so every simulated fixture counts: top-five boards for scoring, rebounding, playmaking and efficiency (qualification scales with the busiest schedule; the efficiency board needs eight attempts a night so tiny hot streaks can't top it), and a transparent MVP race — nightly production (points + 1.2 × rebounds + 1.7 × assists) scaled by the club's winning percentage, with the formula printed on the table. Your own players are highlighted. The Season Summary's awards stop being placeholders: the MVP is the race winner with their real stat line (falling back to ratings only when a save carries no results), and the morale-based "Defensive Player" is replaced by Best Defence, the club conceding fewest points per game. Maths in `src/game/leagueLeaders.ts` with its own suite (`test/league-leaders.test.mjs`): traded players' rows follow their newest club, cameo games can't lead rate boards, and the MVP blend is pinned.
+
 ## Deliberately not done
 
 A persistent cross-session head cache (storing rendered faces in browser cache storage) was considered and rejected: restored pixels would bypass the renderer's art-fallback guarantees, and any future art change that forgot a version bump would silently serve stale faces — the exact identity-drift bug class this project guards hardest against. The in-memory cache already removes all in-session jank.
@@ -52,7 +56,7 @@ A persistent cross-session head cache (storing rendered faces in browser cache s
 ## Verification state
 
 - All 18 GM screens were swept with a console/page-error listener (Dashboard through Playoffs, Staff Recruitment included): zero errors.
-- `npm test`: **385/385** (378 after the portrait work + 3 new match-balance calibration tests; 7 existing tests re-pinned or version-pinned for engine 6 as described above).
+- `npm test`: **388/388** (378 after the portrait work + 3 new match-balance calibration tests; 7 existing tests re-pinned or version-pinned for engine 6 as described above).
 - Browser suite on the final build: career_portrait_studio, studio_render_quality, scouting_portraits, lineup_portraits (3 configs), staff_recruitment, staff_offers, kits_and_focus, controller_launch_flow, title_sequence, and the new gm_portrait_browsing all pass. (`staff_club_transition` needs its pre-existing `HARDWOOD_STAFF_RETURN_FIXTURE` env fixture — not a regression.)
 - 48 third-donor faces were rendered through the real pipeline at dossier and roster size and inspected: single brows, no stray locks, coherent beards, collars meeting necks.
 
