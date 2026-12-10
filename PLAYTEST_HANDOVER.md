@@ -19,6 +19,7 @@
 | Blank-face frames returning to roster / revisiting dossiers | 37–55 blank roster frames per run at 4× CPU; repeat dossier up to 504 ms | **0** blank frames at 4×; repeat dossiers avg ~115 ms, max 147 ms (shared decoded head cache: squad + 32 dossiers stay warm) |
 | Slow first dossier open | avg 421 ms at 4× | hover/focus pre-render: avg 174 ms with a 300 ms dwell |
 | Staff offer close dropped keyboard focus to `<body>` | focus lost, scroll jumped | focus returns to the candidate's button, scrolled into view (fixed in `efa55c8`) |
+| First dossier visit still rendered on demand | avg 421 ms at 4×, 12 blank frames | the roster quietly pre-renders the whole squad's dossier faces during browser idle time: after a few seconds on the roster, first visits avg 116 ms with **0** blank frames; even browsing immediately improves to avg 181 ms, 1 blank frame |
 
 Focus and scroll in the roster were already solid (10/10 before and after). No stale previous-person faces were ever observed (and the playtest now watches every frame for them).
 
@@ -30,9 +31,14 @@ Focus and scroll in the roster were already solid (10/10 before and after). No s
 - Docs updated: `docs/PLAYER_PORTRAITS_AND_KITS.md` now documents the studio engine, the brow rule, the third-donor gating and how to add plates.
 - Note: your 2D-overlay idea (base heads + feature overlays) already exists in-game as the version-1 SVG portrait layer, which remains the fallback for legacy appearances.
 
+## Deliberately not done
+
+A persistent cross-session head cache (storing rendered faces in browser cache storage) was considered and rejected: restored pixels would bypass the renderer's art-fallback guarantees, and any future art change that forgot a version bump would silently serve stale faces — the exact identity-drift bug class this project guards hardest against. The in-memory cache already removes all in-session jank.
+
 ## Verification state
 
-- `npm test`: **377/377** (368 baseline + 9 new: head cache ×4, third-donor gating ×3, staff identity ×2; asset test extended for the new atlases).
+- All 18 GM screens were swept with a console/page-error listener (Dashboard through Playoffs, Staff Recruitment included): zero errors.
+- `npm test`: **378/378** (368 baseline + 10 new: head cache and squad warmup ×5, third-donor gating ×3, staff identity ×2; asset test extended for the new atlases).
 - Browser suite on the final build: career_portrait_studio, studio_render_quality, scouting_portraits, lineup_portraits (3 configs), staff_recruitment, staff_offers, kits_and_focus, controller_launch_flow, title_sequence, and the new gm_portrait_browsing all pass. (`staff_club_transition` needs its pre-existing `HARDWOOD_STAFF_RETURN_FIXTURE` env fixture — not a regression.)
 - 48 third-donor faces were rendered through the real pipeline at dossier and roster size and inspected: single brows, no stray locks, coherent beards, collars meeting necks.
 

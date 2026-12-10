@@ -68,6 +68,10 @@ with sync_playwright() as runner:
     page.add_init_script(r"""{
       window.fullHeadEncodes = 0;
       window.skippedLowerFaces = 0;
+      // Park the roster's quiet squad warm-up: this test needs each full-size
+      // render and art request to happen exactly when a dossier asks for it.
+      window.requestIdleCallback = () => 0;
+      window.cancelIdleCallback = () => {};
       // Skip just the lower-face photographic layer for a control rendering
       // of the same player. All saved anatomy, eyes, nose and kit stay intact.
       const drawImage = CanvasRenderingContext2D.prototype.drawImage;

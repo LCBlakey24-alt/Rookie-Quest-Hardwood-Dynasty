@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isStudioAppearance, studioPlatePath, studioRecipe } from '../game/careerPortraits';
+import { isStudioAppearance, studioPlatePath, studioRecipe, type StudioAppearance } from '../game/careerPortraits';
 import { holdStudioHead, peekStudioHead, releaseStudioHead, studioSkin } from '../game/studioRenderer';
 import type { PlayerAppearance } from '../game/clubVisuals';
 
@@ -44,6 +44,42 @@ export function useStudioPortrait(appearance: PlayerAppearance | undefined, comp
     decoded: reserve === undefined && Boolean(url),
     failed: reserve === undefined && result?.key === cacheKey && !result.url,
   };
+}
+
+// While a squad list is open, quietly render each member's dossier head in
+// turn during browser idle time. Opening any profile then paints its full-size
+// face in the first frame, even without a hover first. The profile cache holds
+// a whole squad, so warming never evicts a face that is on screen.
+export function startSquadWarmup(players: { appearance?: PlayerAppearance }[]) {
+  const queue = players.map(player => player.appearance)
+    .filter((a): a is StudioAppearance => isStudioAppearance(a) && a.reserve === undefined);
+  let stopped = false;
+  let handle = 0;
+  const idle = (run: () => void) => window.requestIdleCallback
+    ? window.requestIdleCallback(() => run()) : window.setTimeout(run, 300);
+  const rest = (id: number) => window.cancelIdleCallback
+    ? window.cancelIdleCallback(id) : window.clearTimeout(id);
+  const step = () => {
+    const appearance = queue.shift();
+    if (!appearance || stopped) return;
+    const head = holdStudioHead(appearance, false);
+    // One face at a time: the next render waits for this one and for idle.
+    head.promise.catch(() => undefined).then(() => {
+      releaseStudioHead(head);
+      if (!stopped && queue.length) handle = idle(step);
+    });
+  };
+  handle = idle(step);
+  return () => { stopped = true; rest(handle); };
+}
+
+export function useSquadWarmup(players: { appearance?: PlayerAppearance }[]) {
+  const key = players.map(({ appearance: a }) => isStudioAppearance(a) && a.reserve === undefined
+    ? `${a.faces ?? ''}:${a.seed}/${a.detailSeed}` : '').join('|');
+  useEffect(() => startSquadWarmup(players),
+    // The joined identity key tracks exactly the faces worth warming.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key]);
 }
 
 /** Render a player's dossier head ahead of time without keeping it alive. */

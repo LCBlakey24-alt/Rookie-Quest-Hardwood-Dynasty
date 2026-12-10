@@ -117,3 +117,29 @@ test('third-donor faces stamp from the -features2 atlas; established faces never
     [plate + '-features.webp', plate + '-features2.webp']);
   assert.equal(stats.gradients.length, 1, 'Third-donor eyes still fade in below the base brows');
 });
+
+test('a squad list quietly prepares every dossier head once during idle time', async () => {
+  globalThis.window = { requestIdleCallback: run => setTimeout(run, 0), cancelIdleCallback: clearTimeout };
+  const { startSquadWarmup } = await vite.ssrLoadModule('/src/components/useStudioPortrait.ts');
+  const squad = Array.from({ length: 8 }, () => ({ appearance: face() }));
+  const skipped = [{ appearance: { version: 1, seed: 5 } }, {}, { appearance: { ...face(), reserve: 3 } }];
+  const stop = startSquadWarmup([...squad, ...skipped]);
+  for (let waited = 0; stats.encodes < 8 && waited < 5000; waited += 20) await new Promise(r => setTimeout(r, 20));
+  await new Promise(r => setTimeout(r, 40));
+  assert.equal(stats.encodes, 8, 'One render per squad member with a generated face');
+  for (const { appearance } of squad) {
+    assert.ok(peekStudioHead(appearance, false), 'Warm face ready for a first frame');
+    const head = holdStudioHead(appearance, false);
+    assert.equal(await head.promise, peekStudioHead(appearance, false));
+    releaseStudioHead(head);
+  }
+  assert.equal(stats.encodes, 8, 'Opening a warmed dossier re-renders nothing');
+  stop();
+
+  // Leaving the roster stops the quiet work before the next face begins.
+  const cancelled = startSquadWarmup(Array.from({ length: 4 }, () => ({ appearance: face() })));
+  cancelled();
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(stats.encodes, 8, 'A cancelled warmup renders nothing');
+  delete globalThis.window;
+});

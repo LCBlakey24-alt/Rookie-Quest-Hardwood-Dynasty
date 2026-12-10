@@ -1,6 +1,6 @@
 import { appearedInBoxScore } from '../game/boxScoreAppearance';
 import { PlayerPortrait } from './PlayerPortrait';
-import { useDossierWarmup } from './useStudioPortrait';
+import { useDossierWarmup, useSquadWarmup } from './useStudioPortrait';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
@@ -42,6 +42,9 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
     origin?.focus({ preventScroll: true });
     window.scrollTo(left, top);
   }, [selectedPlayer]);
+
+  // Dossier faces for the whole squad are prepared while the GM reads the list.
+  useSquadWarmup(team.roster);
 
   function openProfile(id: string) {
     returnTo.current = {
