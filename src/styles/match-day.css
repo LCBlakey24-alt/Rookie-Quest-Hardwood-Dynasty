@@ -82,14 +82,6 @@
 .halftime-screen .primary-action { color: #142133; background: #ffb260; border: 1px solid #ffcf9c; }
 .halftime-screen .primary-action:not(:disabled):hover { color: #142133; background: #ffc483; }
 
-/* Keep the important legacy prototype resets off the two match-day surfaces only. */
-.panel.match-day-panel { background: linear-gradient(106deg, #132033, #0c1522 62%) !important; }
-.match-day-panel .primary-action,
-.halftime-screen .primary-action { background: #ffb260 !important; color: #142133 !important; }
-.match-day-panel .primary-action:not(:disabled):hover,
-.halftime-screen .primary-action:not(:disabled):hover { background: #ffc483 !important; }
-.match-day-panel .secondary-action { background: #1c2c40 !important; color: #f1f6fa !important; }
-.halftime-screen .panel { background: #101b2c !important; }
 @media (min-width: 981px) {
   body.density-tv :is(.match-day-shortcuts, [aria-label="Manager routine"]) select {
     font: inherit;

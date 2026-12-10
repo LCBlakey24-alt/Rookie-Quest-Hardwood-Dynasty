@@ -1,3 +1,4 @@
+import { clubThemeStyle } from '../data/clubBrands';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { clubOffer, managementPresets, startingManagement, type ManagementPreset } from '../game/clubOffer';
 import type { ManagerRoutine } from '../game/managerRoutine';
@@ -27,7 +28,7 @@ export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
   }, []);
 
   return (
-    <section className="gm-job" aria-label="Club offer">
+    <section className="gm-job club-theme" style={clubThemeStyle(team)} aria-label="Club offer">
       <header className="gm-job-heading">
         <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} decorative />
         <div>

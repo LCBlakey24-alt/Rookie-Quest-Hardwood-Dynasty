@@ -29,3 +29,13 @@ The first target is a small but working loop:
 ## Project roadmap
 
 [Current milestones](docs/ROADMAP.md) · [Global leagues and club growth](docs/GLOBAL_LEAGUES_AND_CLUB_GROWTH.md) · [Text-first Player Career](docs/PLAYER_CAREER.md)
+
+## Design and verification
+
+[Midnight Broadcast review](docs/BROADCAST_DESIGN_REVIEW.md) describes the current visual system, fixes and remaining release work.
+
+- `npm ci` installs the locked dependencies.
+- `npm test` runs the game tests and production build.
+- `npx playwright install chromium` then `npm run test:ui` checks navigation, viewport containment, player-profile return position and career persistence. Set `CHROMIUM_PATH` to use a system Chromium instead.
+
+[Club identities](docs/CLUB_IDENTITIES.md) lists every club’s crest, display font and home palette, including how the GM interface adopts saved custom colors.

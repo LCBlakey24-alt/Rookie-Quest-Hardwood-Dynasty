@@ -1,3 +1,4 @@
+import { clubThemeStyle } from '../data/clubBrands';
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
@@ -85,7 +86,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
       <section className="team-select-screen">
         <div className="screen-heading">
           <div>
-            <p className="eyebrow">New Save Setup</p>
+            <p className="eyebrow">GM Career</p>
             <h3>No teams available</h3>
             <p className="muted">Team data could not be loaded.</p>
           </div>
@@ -98,34 +99,37 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
     <section className="team-select-screen">
       <div className="screen-heading">
         <div>
-          <p className="eyebrow">New Save Setup</p>
+          <p className="eyebrow">GM Career</p>
           <h3>Choose your BSBL team</h3>
-          <p className="muted">Pick a club with its own arena, culture, rivalries and basketball identity.</p>
         </div>
         <span className="chip">{teams.length} clubs</span>
       </div>
 
-      <section className="roster-summary-grid">
-        <SummaryCard label="Selected" value={selectedTeam.shortName} helper={selectedTeam.name} />
-        <SummaryCard label="Highest Rep" value={highestReputation.shortName} helper={`${highestReputation.name} · REP ${highestReputation.reputation}`} />
-        <SummaryCard label="Most Historic" value={mostHistoric.shortName} helper={`${mostHistoric.championships} historical titles`} />
-        <SummaryCard label="Rebuild Pick" value={bestRebuild.shortName} helper={`${bestRebuild.name} · ${getDifficultyLabel(bestRebuild)}`} />
-      </section>
+      <details className="club-selection-guide">
+        <summary>Compare club ambitions</summary>
+        <section className="roster-summary-grid">
+          <SummaryCard label="Selected" value={selectedTeam.shortName} helper={selectedTeam.name} />
+          <SummaryCard label="Highest Rep" value={highestReputation.shortName} helper={`${highestReputation.name} · REP ${highestReputation.reputation}`} />
+          <SummaryCard label="Most Historic" value={mostHistoric.shortName} helper={`${mostHistoric.championships} historical titles`} />
+          <SummaryCard label="Rebuild Pick" value={bestRebuild.shortName} helper={`${bestRebuild.name} · ${getDifficultyLabel(bestRebuild)}`} />
+        </section>
 
-      <article className="panel result-detail-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Club Selection Guide</p>
-            <h3>Pick your story</h3>
+        <article className="panel result-detail-panel">
+          <div className="panel-header">
+            <div>
+              <p className="eyebrow">Club Selection Guide</p>
+              <h3>Pick your story</h3>
+            </div>
+            <span className="chip">Manager setup</span>
           </div>
-          <span className="chip">Manager setup</span>
-        </div>
-        <div className="assistant-notes">
-          <GuideNote title="Win now" body="Choose a high-reputation club if you want pressure, better players and immediate expectations." />
-          <GuideNote title="Build slowly" body="Choose a low-reputation club if you want a harder rebuild with more room to create a legacy." />
-          <GuideNote title="Style first" body="Pick based on play style if you care more about identity than difficulty." />
-        </div>
-      </article>
+          <div className="assistant-notes">
+            <GuideNote title="Win now" body="Choose a high-reputation club if you want pressure, better players and immediate expectations." />
+            <GuideNote title="Build slowly" body="Choose a low-reputation club if you want a harder rebuild with more room to create a legacy." />
+            <GuideNote title="Style first" body="Pick based on play style if you care more about identity than difficulty." />
+          </div>
+        </article>
+
+      </details>
 
       <section className="team-select-grid">
         {teams.map((team) => {
@@ -135,48 +139,33 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
           const identityTag = getIdentityTag(team);
 
           return (
-            <article className={isSelected ? 'panel team-select-card selected' : 'panel team-select-card'} key={team.id}>
-              <div className="team-select-card-header">
-                <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={76} className="team-select-logo" />
-                <div>
-                  <p className="eyebrow">{team.nation}</p>
-                  <h3>{team.name}</h3>
-                  <span className="muted">{team.city} · Founded {team.foundedYear}</span>
+            <article className={isSelected ? 'panel team-select-card club-theme selected' : 'panel team-select-card club-theme'} style={clubThemeStyle(team)} key={team.id}>
+              <header className="club-selection-banner">
+                <div className="club-banner-meta">
+                  <span>{team.nation}</span>
+                  <span className="club-palette" aria-hidden="true"><i /><i /><i /></span>
                 </div>
-              </div>
-
-              <p className="team-select-copy">{team.identity}</p>
-              <p className="muted">{team.legacyStory}</p>
-
-              {profile && (
-                <div className="team-profile-mini">
-                  <strong>{profile.arena}</strong>
-                  <span>{profile.motto}</span>
-                  <span>{profile.fanCulture}</span>
-                  <span>Rivals: {profile.rivalries.join(' · ')}</span>
-                </div>
-              )}
-
-              <div className="team-select-meta">
+                <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={120} decorative />
+                <h3>{team.name}</h3>
+              </header>
+              <div className="club-selection-facts">
+                <strong>{difficulty}</strong>
                 <span>{team.playStyle}</span>
-                <span>{difficulty}</span>
-                <span>{identityTag}</span>
-                <span>REP {team.reputation}</span>
-                <span>{team.championships} Titles</span>
               </div>
-
-              <div className="assistant-note" style={{ marginBottom: '1rem' }}>
-                <strong>Club Icons</strong>
-                <span>{team.historicPlayers.join(' · ')}</span>
-              </div>
-
+              <details className="club-selection-history">
+                <summary>Club profile</summary>
+                <p>Founded {team.foundedYear}. {team.legacyStory}</p>
+                {profile && <p><strong>{profile.arena}</strong><br />{profile.fanCulture}<br />Rivals: {profile.rivalries.join(' · ')}</p>}
+                <p>{identityTag} · Reputation {team.reputation} · Titles {team.championships}</p>
+                <p>Club icons: {team.historicPlayers.join(' · ')}</p>
+              </details>
               <button className={isSelected ? 'primary-action' : 'secondary-action'}
                 ref={(node) => { clubButtons.current[team.id] = node; }}
                 aria-label={`View club offer: ${team.name}`} onClick={() => onSelectTeam(team.id)}>
                 View club offer
               </button>
               {isSelected && (
-                <>
+                <details className="club-customize"><summary>Create a custom club</summary>
                   <div className="option-row" style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>
                     {(['Top', 'Mid', 'Bottom'] as const).map((tier) => (
                       <button
@@ -237,7 +226,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                   >
                     Review custom club offer
                   </button>
-                </>
+                </details>
               )}
             </article>
           );
