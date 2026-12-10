@@ -31,6 +31,16 @@ Focus and scroll in the roster were already solid (10/10 before and after). No s
 - Docs updated: `docs/PLAYER_PORTRAITS_AND_KITS.md` now documents the studio engine, the brow rule, the third-donor gating and how to add plates.
 - Note: your 2D-overlay idea (base heads + feature overlays) already exists in-game as the version-1 SVG portrait layer, which remains the fallback for legacy appearances.
 
+## Gameplay: possession engine version 6 (competitive balance)
+
+Measured through the real BSBL quick-clock path (workloads + competition rules), engine 5 produced implausible basketball: equal teams averaged 119 points each with a mean margin of 16.4, 37% of equal games were 20+ blowouts, and the league's best team beat its worst ~99% of the time with a +29 mean margin — violating the design doc's "no team is ever a 0% or 100% chance" rule. Engine 6 adds three things, all gated so versions 3/4/5 finish paused fixtures byte-identically:
+
+- **Game flow**: the engine reads the scoreboard. A side protecting a lead past 8 points coasts slightly; the side chasing lifts; a flat settle term brings totals to believable 40-minute scores. Live coaching passes the cumulative score into each minute; the halves path carries the first-half score into the second.
+- **Per-game team form**: each side draws a small bell-shaped shooting-touch offset once per fixture (±5% shot chance at the extremes), shared by every shot that night — hot and cold nights are how real upsets happen. Clock fixtures (Quick Sim and Coach Live) draw it from the shared possession stream on the first minute so both modes reconcile exactly; the bare halves path draws it at tip-off. It serializes with the fixture, so paused matches resume with the touch they tipped off with.
+- **Split rating sensitivity**: shooting skill keeps most of its bite (×.8 — development and stars stay felt; the +10pp-per-36-rating-points shooting guarantee still passes), while the grind terms that stack across every possession (turnovers, contests, rebounds) are damped to ×.5.
+
+After (seeded, N=160 per scenario): equal teams average 109 points, margin 9.8, 34% of games within 5, 8% blowouts; best-vs-worst favourite ~95% (exactly the documented cap) with mean margin ~17; a ~3.5-OVR gap gives the favourite ~80%. A new seeded regression suite (`test/match-balance.test.mjs`) locks these bands through the quick-clock path. Tests that relied on exact engine-5 streams or on strict isolation (free throws changing nothing downstream — impossible once the engine reads the scoreboard) now pin `engineVersion: 5` explicitly, which keeps their original byte-exact expectations meaningful.
+
 ## Deliberately not done
 
 A persistent cross-session head cache (storing rendered faces in browser cache storage) was considered and rejected: restored pixels would bypass the renderer's art-fallback guarantees, and any future art change that forgot a version bump would silently serve stale faces — the exact identity-drift bug class this project guards hardest against. The in-memory cache already removes all in-session jank.
@@ -38,7 +48,7 @@ A persistent cross-session head cache (storing rendered faces in browser cache s
 ## Verification state
 
 - All 18 GM screens were swept with a console/page-error listener (Dashboard through Playoffs, Staff Recruitment included): zero errors.
-- `npm test`: **378/378** (368 baseline + 10 new: head cache and squad warmup ×5, third-donor gating ×3, staff identity ×2; asset test extended for the new atlases).
+- `npm test`: **381/381** (378 after the portrait work + 3 new match-balance calibration tests; 7 existing tests re-pinned or version-pinned for engine 6 as described above).
 - Browser suite on the final build: career_portrait_studio, studio_render_quality, scouting_portraits, lineup_portraits (3 configs), staff_recruitment, staff_offers, kits_and_focus, controller_launch_flow, title_sequence, and the new gm_portrait_browsing all pass. (`staff_club_transition` needs its pre-existing `HARDWOOD_STAFF_RETURN_FIXTURE` env fixture — not a regression.)
 - 48 third-donor faces were rendered through the real pipeline at dossier and roster size and inspected: single brows, no stray locks, coherent beards, collars meeting necks.
 

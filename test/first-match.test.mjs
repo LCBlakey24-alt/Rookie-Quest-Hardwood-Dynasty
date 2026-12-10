@@ -745,7 +745,9 @@ test('individual free throws alter makes without adding trips or changing field 
   let attempts = 0, lowMakes = 0, highMakes = 0;
   for (let i = 1; i <= 180; i++) {
     const seed = Math.imul(i, 2654435761) >>> 0;
-    const play = (team) => startMatch(team, london, { rng: createSeededRng(seed) }).firstHalf;
+    // Engine 5: version 6 reads the scoreboard, so an extra made free throw
+    // legitimately changes later possessions; exact isolation only holds here.
+    const play = (team) => startMatch(team, london, { rng: createSeededRng(seed), engineVersion: 5 }).firstHalf;
     const x = play(low), y = play(high);
     assert.deepEqual(x.awayBoxScore, y.awayBoxScore);
     for (let j = 0; j < x.homeBoxScore.length; j++) {
@@ -1466,7 +1468,7 @@ test('weak-hand gaps raise preference and a better press can force the weaker ha
 });
 
 test('engine 5 uses location reads in live play and resumes its own results deterministically', () => {
-  const match = startMatch(bristol, london, { rng: createSeededRng(9881) });
+  const match = startMatch(bristol, london, { rng: createSeededRng(9881), engineVersion: 5 });
   assert.equal(match.engineVersion, 5);
   const restored = JSON.parse(JSON.stringify(match));
   assert.deepEqual(finishMatch(restored, createSeededRng(997)), finishMatch(match, createSeededRng(997)));
@@ -2086,7 +2088,8 @@ test('true two-handed dribbling is authored for one stock player and about 1% of
 test('new fixtures pin the rare-hands model and older paused v5 fixtures keep their old outcomes', () => {
   const manchester = teams.find((team) => team.id.startsWith('manchester'));
   const newcastle = teams.find((team) => team.id.startsWith('newcastle'));
-  const game = startMatch(manchester, newcastle, { rng: createSeededRng(422), physicalMatchups: false, collectSpots: true,
+  // Engine 5: these fingerprints pin the engine-5 rare-hands stream a paused save relies on.
+  const game = startMatch(manchester, newcastle, { rng: createSeededRng(422), engineVersion: 5, physicalMatchups: false, collectSpots: true,
     collectImpact: true, collectPlaybook: true, enablePlaybook: true });
   assert.equal(JSON.parse(JSON.stringify(game)).rareHands, true);
   // The pre-change fixture has the same first-half fingerprint; remove the new flag to represent its saved shape.

@@ -199,6 +199,14 @@ export function previewLiveAdjustment(match: MatchAtBreak, live: LiveCoaching) {
 export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: () => number, silent = false): LiveCoaching {
   const time = liveTime(state);
   if (time.finished) return state;
+  if ((match.engineVersion ?? 0) >= 6 && match.home.form === undefined) {
+    // Engine 6 draws tonight's team shooting touch from the shared possession
+    // stream on the first minute, so Quick Sim and Coach Live consume the same
+    // draws and reconcile exactly. The values live on the fixture snapshot, so
+    // a paused match resumes with the touch it tipped off with.
+    match.home.form = (rng() + rng() - 1) * .05;
+    match.away.form = (rng() + rng() - 1) * .05;
+  }
   const periods = [...state.periods];
   if (!time.remaining) periods.push(blank());
   const index = periods.length - 1;
@@ -270,8 +278,9 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     benchOrder: { home: benchOrder('home'), away: benchOrder('away') },
     finalFive: { home: homeFive, away: awayFive },
   } : undefined;
-  const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 ? 5 : 4, match.collectShotQuality !== false, {
+  const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 || match.engineVersion === 6 ? match.engineVersion : 4, match.collectShotQuality !== false, {
     possessionsPerSide, neutralVenue: match.neutralVenue, fouls: foulWindow, personal, collegeFouls: isCollegeRules(state.rules),
+    gameScore: { home: time.home, away: time.away },
     penalty: penalty ? (side) => {
       const due = penalty.counts[side] >= (index < 4 ? 4 : 3) || (inLastTwo && penalty.late[side] >= 1);
       penalty.counts[side]++;
@@ -280,7 +289,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     } : undefined, trackOnCourtPair: match.collectLivePair, observe: silent ? undefined : (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }),
-  }, match.collectImpact && match.engineVersion === 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
+  }, match.collectImpact && (match.engineVersion === 5 || match.engineVersion === 6) ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
   const updateStrain = (end: End, side: Side) => {
     const played = new Set(part[box(end)].filter((p) => p.minutes > 0 || p.appeared).map((p) => p.playerId));
     return Object.fromEntries(side.team.roster.map((p) => [p.id,

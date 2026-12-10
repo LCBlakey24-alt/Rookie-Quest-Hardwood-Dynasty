@@ -44,20 +44,20 @@ test('a completely tied final table has a reproducible draw irrespective of inpu
 });
 
 test('two tied overtimes trigger a third full period, with all player points and minutes reconciled', () => {
-  const rng = createSeededRng(6);
+  const rng = createSeededRng(1986);
   // Emulate the previously released draft's saved BSBL half before the shared Quick Sim clock.
   const match = { ...startMatch(teams[0], teams[1], { rng }), competitionRulesId: BSBL_RULES.id };
   const result = finishMatch(JSON.parse(JSON.stringify(match)), rng);
   assert.equal(result.competitionRulesId, BSBL_RULES.id);
   assert.equal(result.firstHalf.homeScore + result.secondHalf.homeScore, result.firstHalf.awayScore + result.secondHalf.awayScore);
-  assert.deepEqual(result.overtimePeriods, [{ homeScore: 15, awayScore: 15 }, { homeScore: 13, awayScore: 13 }, { homeScore: 12, awayScore: 16 }]);
-  assert.equal(result.awayScore - result.homeScore, 4);
+  assert.deepEqual(result.overtimePeriods, [{ homeScore: 14, awayScore: 14 }, { homeScore: 15, awayScore: 15 }, { homeScore: 7, awayScore: 16 }]);
+  assert.equal(result.awayScore - result.homeScore, 9);
   for (const side of ['home', 'away']) {
     const box = result[side + 'BoxScore'];
     assert.equal(box.reduce((sum, p) => sum + p.minutes, 0), 275);
     assert.equal(box.reduce((sum, p) => sum + p.points, 0), result[side + 'Score']);
   }
-  const legacy = simulateGame(teams[0], teams[1], { rng: createSeededRng(6) });
+  const legacy = simulateGame(teams[0], teams[1], { rng: createSeededRng(1986) });
   assert.equal(legacy.overtimePeriods, undefined);
   assert.equal(legacy.homeBoxScore.reduce((sum, p) => sum + p.minutes, 0), 225);
 });
@@ -144,7 +144,8 @@ test('existing paused games retain legacy behaviour and overtime adds to the Q4 
 
 
 test('the fifth personal foul replaces the player in the same minute without changing the other manual slots', () => {
-  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  // Engine 5 keeps this seed's foul sequence exact; the foul-out path itself is version-independent.
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, engineVersion: 5, competitionRulesId: BSBL_RULES.id });
   let live = startLiveCoaching(match, 'home');
   const five = selectLiveFive(match, live, 'home');
   live = setLiveFive(match, live, five);
@@ -195,7 +196,8 @@ test('live foul totals reach the final box score without carrying into another f
 });
 
 test('a last-minute reserve keeps their appearance and rebound even with zero whole minutes', () => {
-  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
+  // Engine 5 keeps this seed's rebound and foul-out sequence exact; the accounting is version-independent.
+  const match = startMatch(teams[0], teams[1], { tipOffOnly: true, engineVersion: 5, competitionRulesId: BSBL_RULES.id });
   let live = startLiveCoaching(match, 'home');
   const five = selectLiveFive(match, live, 'home');
   live = setLiveFive(match, live, five);

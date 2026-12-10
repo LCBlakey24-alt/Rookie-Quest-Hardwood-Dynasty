@@ -105,6 +105,7 @@ type MatchSide = {
   rotation: RotationPlan;
   tactics: TacticalSettings;
   preparation?: PreparationEdge;
+  form?: number; // Engine 6: tonight's whole-game shooting touch, drawn once at tip-off.
 };
 
 export type MatchAtBreak = {
@@ -155,17 +156,27 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   // in-progress fixture, already snapshotted, still finishes by its original rules.
   const engineVersion = home.workload !== undefined || away.workload !== undefined
     ? LATEST_POSSESSION_ENGINE : options.engineVersion ?? LATEST_POSSESSION_ENGINE;
-  const collectPlaybook = options.collectPlaybook === true && engineVersion === 5;
-  const collectSpots = options.collectSpots === true && engineVersion === 5;
-  const collectImpact = options.collectImpact === true && engineVersion === 5;
-  const rareHands = engineVersion === 5;
-  const physicalMatchups = engineVersion === 5 && options.physicalMatchups !== false;
+  const collectPlaybook = options.collectPlaybook === true && engineVersion >= 5;
+  const collectSpots = options.collectSpots === true && engineVersion >= 5;
+  const collectImpact = options.collectImpact === true && engineVersion >= 5;
+  const rareHands = engineVersion >= 5;
+  const physicalMatchups = engineVersion >= 5 && options.physicalMatchups !== false;
   const rimFinishes = physicalMatchups && options.rimFinishes !== false;
-  const useQuickClock = engineVersion === 5 && !options.tipOffOnly && usesCompetitionClock(effectiveRules);
+  const useQuickClock = engineVersion >= 5 && !options.tipOffOnly && usesCompetitionClock(effectiveRules);
   const rng = options.rng ?? Math.random;
+  if (engineVersion >= 6 && !options.tipOffOnly && !useQuickClock) {
+    // Teams run hot and cold for a whole night. A sum of two draws gives each
+    // side a small bell-shaped shooting-touch offset shared by every shot of
+    // this fixture, so an underdog whose threes keep falling can genuinely
+    // take a game it would usually lose. Clock fixtures (Quick Sim and Coach
+    // Live) draw this on their first minute instead, keeping both modes on
+    // identical possession streams.
+    home.form = (rng() + rng() - 1) * .05;
+    away.form = (rng() + rng() - 1) * .05;
+  }
   const firstHalf = options.tipOffOnly || useQuickClock ? { homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [] }
     : playPossessionPeriod(periodSide(home, 'first', options.onCourtFatigue), periodSide(away, 'first', options.onCourtFatigue), rng, false, engineVersion,
-      options.collectShotQuality !== false, undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
+      options.collectShotQuality !== false, engineVersion >= 6 ? { gameScore: { home: 0, away: 0 } } : undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
   const match: MatchAtBreak = { engineVersion, home, away, firstHalf,
     ...(options.onCourtFatigue ? { onCourtFatigue: true } : {}),
     matchupLabel: getOdds(home, away, false, options.neutralVenue).matchupLabel,
@@ -178,7 +189,7 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ...(collectSpots ? { collectSpots: true } : {}),
     ...(collectPlaybook ? { collectPlaybook: true } : {}),
     ...(collectPlaybook && (options.tipOffOnly || useQuickClock) && options.enablePlaybook ? { collectLivePair: true } : {}),
-    ...(options.enablePlaybook && engineVersion === 5 ? { playbookEnabled: true } : {}),
+    ...(options.enablePlaybook && engineVersion >= 5 ? { playbookEnabled: true } : {}),
     ...(options.collectShotQuality === false ? { collectShotQuality: false } : {}) };
   if (!useQuickClock) return match;
   let clock = startLiveCoaching(match, 'home');
@@ -233,9 +244,9 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
-  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && (version === 3 || version === 4 || version === 5);
-  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5
-    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, undefined, match.collectImpact && version === 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
+  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && (version === 3 || version === 4 || version === 5 || version === 6);
+  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5 || version === 6
+    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, version === 6 ? { gameScore: period === 'second' ? { home: firstHalf.homeScore, away: firstHalf.awayScore } : { home: 0, away: 0 } } : undefined, match.collectImpact && version >= 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;
