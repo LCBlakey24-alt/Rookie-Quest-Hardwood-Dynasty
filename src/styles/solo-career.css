@@ -56,3 +56,19 @@
 .solo-quick { padding: .65rem .8rem; border: 1px solid #536477; background: #1d2b3a; color: #edf2f5; cursor: pointer; font: inherit; }
 .solo-half { display: grid; gap: .4rem; padding: .8rem; margin-block: .7rem; background: #0c151f; border-inline-start: 3px solid var(--club-accent); }
 .solo-half strong { font: 750 1.8rem/1.1 "Barlow Condensed",sans-serif; }
+.solo-offseason, .solo-history { margin-block: 1.25rem; }
+.solo-offseason > header { padding: .85rem 1rem; background: #182532; border-block-start: 2px solid var(--club-accent); }
+.solo-offseason header p, .solo-offer-label { margin: 0; color: #dfcfaa; font: 750 .8rem/1.5 system-ui,sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+.solo-offseason h2, .solo-history h2 { margin: 0 0 .3rem; font: 750 1.75rem/1.15 "Barlow Condensed",system-ui,sans-serif; }
+.solo-offseason header span { color: #c9d5df; }
+.solo-offer-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14.5rem),1fr)); gap: .65rem; margin-block: .65rem; }
+.solo-offer { min-width: 0; display: flex; flex-direction: column; padding: .85rem; background: #131e29; border: 1px solid #43515f; border-top: 3px solid var(--club-accent); }
+.solo-offer-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; }
+.solo-offer-label span { color: #bac9d6; }
+.solo-offer-club { display: flex; gap: .6rem; align-items: center; padding-block: .8rem; min-height: 5rem; }
+.solo-offer-club h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-family: var(--club-heading-font); }
+.solo-offer dl { display: grid; gap: .45rem; margin: 0 0 .85rem; border-block-start: 1px solid #415162; padding-block-start: .65rem; }
+.solo-offer dt { font-size: .8rem; color: #c2d0dd; }
+.solo-offer dd { margin: .02rem 0 0; font-weight: 650; }
+.solo-offer button { margin-top: auto; }
+.solo-history .solo-stats { margin-top: 1rem; }
