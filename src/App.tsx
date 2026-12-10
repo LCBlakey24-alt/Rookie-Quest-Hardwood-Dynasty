@@ -1,5 +1,5 @@
 import { ClubWordmark } from './components/ClubWordmark';
-import { LeagueChooser, LeagueMark } from './components/LeagueIdentity';
+import { LeagueMark } from './components/LeagueIdentity';
 import { NablCouncilPanel } from './components/NablCouncilPanel';
 import { GovernorBriefingPanel } from './components/GovernorBriefingPanel';
 import { bookGovernorMeeting, governorEvidence, governorFor, governorOffice, governorSlots, resolveGovernorMeeting, withGovernorOffice,
@@ -1529,31 +1529,32 @@ export function App({ initialNamed, storageNotice }: {
       focus={focusMode} onFocus={setFocusMode} />;
   }
 
-  if (activeView === 'Team Select') return (
-    <main className="gm-setup-page" data-club-offer-open={offerTeam ? true : undefined}
-      style={offerTeam ? clubThemeProperties(offerTeam) : undefined}>
-      <div className="gm-setup-bar">
-        <button className="secondary-action" disabled={setupSaving} data-controller-back={offerTeam ? undefined : true} onClick={() => openMainMenu()}>Back to main menu</button>
-        <ControllerHints back />
-        {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
-        {setupError && <p role="alert">{setupError}</p>}
-      </div>
-      {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[setupLeague].id} saving={setupSaving}
-        boardBrief={setupLeague === 'BSBL' ? startBoardEmployment(offerTeam, 1,
-          fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
-          undefined, openingClubBudget(offerTeam, competitions.BSBL.id).limit) : undefined}
-        accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
-        back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
-      <div className="career-market-layout" hidden={Boolean(offerTeam)}>
-        <LeagueChooser selected={setupLeague} choose={key => {
-          setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false);
-        }} />
-        <TeamSelectScreen key={setupLeague} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
-          teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
-          onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
-      </div>
-    </main>
-  );
+  if (activeView === 'Team Select') {
+    const offerLeague = offerTeam ? leagueForClub(offerTeam.id) : setupLeague;
+    return (
+      <main className="gm-setup-page" data-club-offer-open={offerTeam ? true : undefined}
+        style={offerTeam ? clubThemeProperties(offerTeam) : undefined}>
+        <div className="gm-setup-bar">
+          <button className="secondary-action" disabled={setupSaving} data-controller-back={offerTeam ? undefined : true} onClick={() => openMainMenu()}>Back to main menu</button>
+          <ControllerHints back />
+          {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
+          {setupError && <p role="alert">{setupError}</p>}
+        </div>
+        {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[offerLeague].id} saving={setupSaving}
+          boardBrief={offerLeague === 'BSBL' ? startBoardEmployment(offerTeam, 1,
+            fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
+            undefined, openingClubBudget(offerTeam, competitions.BSBL.id).limit) : undefined}
+          accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
+          back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
+        <div className="career-market-layout" hidden={Boolean(offerTeam)}>
+          <TeamSelectScreen leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
+            chooseLeague={key => { setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false); }}
+            teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
+            onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
+        </div>
+      </main>
+    );
+  }
 
   if (employment?.outOfWork) {
     return <EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}

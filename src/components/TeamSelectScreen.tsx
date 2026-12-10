@@ -1,9 +1,9 @@
 import { ClubWordmark } from './ClubWordmark';
 import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, quarterLength, regulationPeriods } from '../game/competitionRules';
-import { competitions, type LeagueKey } from '../data/competitions';
-import { ArrowRight } from 'lucide-react';
-import { LeagueMark, LeagueTitle } from './LeagueIdentity';
+import { competitions, leagueKeys, type LeagueKey } from '../data/competitions';
+import { ArrowRight, Bookmark, Search, X } from 'lucide-react';
+import { LeagueChooser, LeagueMark, LeagueTitle } from './LeagueIdentity';
 import { ClubBrandEditor } from './ClubBrandEditor';
 import { clubThemeProperties, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
 import { normalizeClubKit, type ClubKit } from '../game/clubVisuals';
@@ -13,6 +13,7 @@ import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TeamLogo } from './TeamLogo';
+import { findStartingClubs, readClubShortlist, saveClubShortlist, startingClubDirectory } from '../game/startingClubDirectory';
 import { getTeamProfile } from '../data/teamProfiles';
 import type { Team } from '../types/basketball';
 
@@ -39,7 +40,7 @@ type TeamSelectScreenProps = {
   }) => void;
 };
 
-export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTeam, onCreateCustomTeam, returnFocusClubId, returnToCustom }: TeamSelectScreenProps) {
+function LeagueSetup({ selectedTeamId, teams, leagueName, onCreateCustomTeam, returnFocusClubId, returnToCustom }: Omit<TeamSelectScreenProps, 'onSelectTeam'>) {
   const [customTier, setCustomTier] = useState<'Top' | 'Mid' | 'Bottom'>('Mid');
   const [customName, setCustomName] = useState('');
   const [customCity, setCustomCity] = useState('');
@@ -54,9 +55,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preparingCrest, setPreparingCrest] = useState(false);
   const customOfferButton = useRef<HTMLButtonElement | null>(null);
-  const clubButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   useLayoutEffect(() => {
-    if (returnFocusClubId) (returnToCustom ? customOfferButton.current : clubButtons.current[returnFocusClubId])?.focus();
+    if (returnFocusClubId && returnToCustom) customOfferButton.current?.focus();
   }, [returnFocusClubId, returnToCustom]);
 
   const competition = competitions[leagueName];
@@ -122,7 +122,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
   const customTeam = { ...identity, logoUrl: customLogoUrl ?? clubCrestImage(identity), miniLogoUrl: customMiniLogoUrl };
 
   return (
-    <section className="team-select-screen">
+    <>
       <header className="career-market-masthead" data-league={leagueName}>
         <LeagueMark league={leagueName} size={82} />
         <div className="career-market-intro">
@@ -217,8 +217,84 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
         </details>
       </div>
 
+    </>
+  );
+}
+
+const pageSize = 18;
+
+export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: (key: LeagueKey) => void }) {
+  const { teams, leagueName, chooseLeague, onSelectTeam, returnFocusClubId, returnToCustom } = props;
+  const [query, setQuery] = useState('');
+  const [shortlistOnly, setShortlistOnly] = useState(false);
+  const [saved, setSaved] = useState(readClubShortlist);
+  const [limit, setLimit] = useState(pageSize);
+  const bookmarks = useRef<Record<string, HTMLButtonElement | null>>({});
+  const search = useRef<HTMLInputElement>(null);
+  const shortlistButton = useRef<HTMLButtonElement>(null);
+  const clubButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const inSearch = Boolean(query.trim()) && !shortlistOnly;
+  const worldwide = inSearch || shortlistOnly;
+  const matches = shortlistOnly ? startingClubDirectory.filter(({ team }) => saved.includes(team.id))
+    : inSearch ? findStartingClubs(query) : teams.map(team => ({ team, league: leagueName }));
+  const visible = inSearch ? matches.slice(0, limit) : matches;
+
+  useLayoutEffect(() => {
+    if (returnFocusClubId && !returnToCustom) clubButtons.current[returnFocusClubId]?.focus();
+  }, [returnFocusClubId, returnToCustom]);
+
+  function changeQuery(value: string) {
+    setQuery(value);
+    setLimit(pageSize);
+    setShortlistOnly(false);
+  }
+  function toggleSaved(id: string) {
+    const next = saved.includes(id) ? saved.filter(value => value !== id) : [...saved, id];
+    setSaved(next);
+    saveClubShortlist(next);
+    if (shortlistOnly) {
+      const index = visible.findIndex(({ team }) => team.id === id);
+      const neighbor = visible[index + 1] ?? visible[index - 1];
+      const nextButton = neighbor ? bookmarks.current[neighbor.team.id] : shortlistButton.current;
+      nextButton?.focus();
+    }
+  }
+  function showMoreClubs() {
+    const firstNew = matches[visible.length];
+    setLimit(limit + pageSize);
+    if (firstNew) requestAnimationFrame(() => clubButtons.current[firstNew.team.id]?.focus());
+  }
+
+  return <>
+    <LeagueChooser selected={leagueName} worldwide={worldwide} choose={key => { changeQuery(''); chooseLeague(key); }} />
+    <section className="team-select-screen">
+      <div className="league-setup-contents" hidden={worldwide}>
+        <LeagueSetup key={leagueName} {...props} />
+      </div>
+      {worldwide && <header className="career-market-masthead club-directory-masthead">
+        <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} width="76" height="80" alt="" />
+        <div className="career-market-intro">
+          <p>GM career <span aria-hidden="true">/</span> World basketball</p>
+          <h1>{shortlistOnly ? 'Your shortlist' : 'Club search'}</h1>
+          <ul><li>{startingClubDirectory.length} clubs</li><li>{leagueKeys.length} leagues</li></ul>
+        </div>
+      </header>}
+      <div className="club-finder">
+        <label className="club-search"><Search size={19} aria-hidden="true" />
+          <input ref={search} type="search" aria-label="Search all clubs" placeholder="Search all clubs, cities or leagues"
+            value={shortlistOnly ? '' : query} onChange={event => changeQuery(event.target.value)} />
+        </label>
+        {inSearch && <button className="club-search-clear" type="button" aria-label="Clear club search"
+          onClick={() => { changeQuery(''); search.current?.focus(); }}><X size={18} aria-hidden="true" /></button>}
+        <button ref={shortlistButton} type="button" className="shortlist-switch" aria-pressed={shortlistOnly}
+          onClick={() => setShortlistOnly(!shortlistOnly)}><Bookmark size={18} aria-hidden="true" /> Shortlist <b>{saved.length}</b></button>
+      </div>
+      {worldwide && <p className="club-result-count" role="status">{shortlistOnly
+        ? saved.length ? `${saved.length} shortlisted ${saved.length === 1 ? 'club' : 'clubs'}` : 'Your shortlist is empty. Bookmark a club to compare its job here.'
+        : matches.length ? `Showing ${visible.length} of ${matches.length} matching ${matches.length === 1 ? 'club' : 'clubs'}` : 'No matching clubs. Try another club, city or league.'}</p>}
       <section className="team-select-grid" aria-label="Starting clubs">
-        {teams.map((team) => {
+        {visible.map(({ team, league }) => {
+          const rules = competitions[league].id;
           const profile = getTeamProfile(team.id);
           const budget = openingClubBudget(team, rules);
 
@@ -227,13 +303,21 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
               <div className="team-select-card-header">
                 <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} className="team-select-logo" decorative />
                 <div>
+                  {worldwide && <small className="club-result-league">{league} · {competitions[league].region}</small>}
                   <h3><ClubWordmark team={team} /></h3>
                   <span className="club-basketball-style">{team.playStyle}</span>
                 </div>
+                <button type="button" className="club-bookmark"
+                  ref={node => { bookmarks.current[team.id] = node; }} aria-label={`Shortlist ${team.name}`}
+                  title={saved.includes(team.id) ? 'Remove from shortlist' : 'Add to shortlist'}
+                  aria-pressed={saved.includes(team.id)} onClick={() => toggleSaved(team.id)}>
+                  <Bookmark size={18} aria-hidden="true" />
+                </button>
               </div>
 
-              <dl className="club-job-facts">
+              <dl className="club-job-facts" data-comparing={shortlistOnly || undefined}>
                 <div><dt>Annual player budget</dt><dd>{budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</dd></div>
+                {shortlistOnly && <div><dt>Room for signings</dt><dd>{budgetMoney(budget.room, rules !== BSBL_RULES.id)}</dd></div>}
                 <div><dt>Reputation</dt><dd>{team.reputation}</dd></div>
                 <div><dt>Titles</dt><dd>{team.championships}</dd></div>
               </dl>
@@ -257,6 +341,8 @@ export function TeamSelectScreen({ selectedTeamId, teams, leagueName, onSelectTe
           );
         })}
       </section>
+      {inSearch && visible.length < matches.length && <button className="secondary-action club-load-more" type="button"
+        onClick={showMoreClubs}>Show more clubs</button>}
     </section>
-  );
+  </>;
 }

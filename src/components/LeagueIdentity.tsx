@@ -35,7 +35,7 @@ export function LeagueTitle({ league }: { league: LeagueKey }) {
   return <span className="league-title" style={identityStyle(league)}>{competitions[league].title}</span>;
 }
 
-export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choose: (key: LeagueKey) => void }) {
+export function LeagueChooser({ selected, worldwide, choose }: { selected: LeagueKey; worldwide: boolean; choose: (key: LeagueKey) => void }) {
   const directory = useRef<HTMLDivElement>(null);
   const disclosure = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -70,24 +70,26 @@ export function LeagueChooser({ selected, choose }: { selected: LeagueKey; choos
         if (!expanded && event.detail === 0) {
           requestAnimationFrame(() => {
             if (document.activeElement === disclosure.current) {
-              directory.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+              const choices = directory.current;
+              const entry = choices?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? choices?.querySelector<HTMLButtonElement>('.competition-choice');
+              entry?.focus();
             }
           });
         }
       }}>
-      <LeagueMark league={selected} size={35} />
-      <span className="competition-choice-type" id="competition-current"><strong>{selected}</strong><small>{competitions[selected].region}</small></span>
+      {worldwide ? <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} width="35" height="35" alt="" /> : <LeagueMark league={selected} size={35} />}
+      <span className="competition-choice-type" id="competition-current"><strong>{worldwide ? 'All leagues' : selected}</strong><small>{worldwide ? 'World basketball' : competitions[selected].region}</small></span>
       <span className="competition-disclosure-action">Change league <ChevronDown size={16} aria-hidden="true" /></span>
     </button>
     <div id="competition-regions" className="competition-regions" data-expanded={expanded}>
       {leagueGroups.map(({ zone, keys }) => <fieldset key={zone} className="competition-region">
         <legend>{zone}</legend>
         <div className="competition-region-list">{keys.map(key => <button key={key} type="button"
-          className="competition-choice" style={identityStyle(key)} aria-pressed={selected === key} aria-label={`${key} · ${competitions[key].region}`}
+          className="competition-choice" style={identityStyle(key)} aria-pressed={!worldwide && selected === key} aria-label={`${key} · ${competitions[key].region}`}
           title={competitions[key].title} onClick={event => selectLeague(key, event)}>
           <LeagueMark league={key} size={35} />
           <span className="competition-choice-type"><strong>{key}</strong><small>{competitions[key].region}</small></span>
-          {selected === key && <Check className="competition-choice-check" size={12} strokeWidth={3} aria-hidden="true" />}
+          {!worldwide && selected === key && <Check className="competition-choice-check" size={12} strokeWidth={3} aria-hidden="true" />}
         </button>)}</div>
       </fieldset>)}
     </div>

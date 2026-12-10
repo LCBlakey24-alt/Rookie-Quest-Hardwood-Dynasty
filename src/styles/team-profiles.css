@@ -175,3 +175,41 @@
 :root[data-high-contrast="true"] :is(.career-market-masthead, .team-select-card-header) {
   background: #090d12;
 }
+
+.league-setup-contents:not([hidden]) { display: contents; }
+.league-setup-contents[hidden] { display: none; }
+.club-directory-masthead > img { object-fit: contain; max-width: 17%; }
+.club-finder {
+  display: flex; align-items: stretch; flex-wrap: wrap; gap: .45rem;
+}
+.club-search {
+  display: flex; align-items: center; flex: 1 1 14rem; gap: .65rem; min-width: 0;
+  background: #111c28; color: #b9c7d4; border: 1px solid #465463; padding-inline: .85rem;
+}
+.club-search input {
+  flex: 1; min-width: 0; width: 100%; min-height: 44px; padding: .55rem 0;
+  border: 0; background: transparent; color: #f5f5f1; font: inherit;
+}
+.club-search input::placeholder { color: #bdc8d3; }
+.club-search:focus-within { outline: 2px solid #ffe29d; outline-offset: 1px; }
+.club-search input:focus-visible { outline: 0; }
+.club-search svg, .shortlist-switch svg { flex: none; }
+.club-search-clear, .shortlist-switch, .club-bookmark {
+  display: inline-flex; justify-content: center; align-items: center; gap: .5rem;
+  min-width: 44px; min-height: 44px; padding: .45rem .7rem;
+  font: inherit; color: #f1f3f4; background: #172432; border: 1px solid #526170; cursor: pointer;
+}
+.shortlist-switch b { padding: .05rem .42rem; background: #2c3c4c; font-variant-numeric: tabular-nums; }
+.shortlist-switch[aria-pressed="true"] { border-color: #dfbc73; color: #ffe1a3; }
+.club-bookmark { align-self: flex-start; margin-inline-start: auto; padding: 0; flex: none; }
+.club-bookmark[aria-pressed="true"] { color: var(--club-accent); border-color: currentColor; }
+:is(.club-bookmark, .shortlist-switch)[aria-pressed="true"] svg { fill: currentColor; }
+.club-result-league { display: block; margin-bottom: .35rem; color: #d4dee8; font: 650 .76rem/1.2 system-ui; }
+.club-result-count { margin: 0; color: #c8d2db; }
+.club-job-facts[data-comparing] { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: .75rem; }
+.club-job-facts dd { overflow-wrap: anywhere; }
+.club-load-more { justify-self: center; min-height: 44px; }
+@media (max-width: 480px) {
+  .club-search { flex-basis: 70%; }
+  .team-select-card .team-select-card-header { gap: .55rem; padding-inline: .65rem; }
+}
