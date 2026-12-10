@@ -52,3 +52,37 @@
   --gm-teal: var(--club-accent);
 }
 .club-theme .gm-profile-button { font-family: var(--club-font); font-weight: var(--club-font-weight); }
+
+.gm-setup-bar > .secondary-action { width: auto; }
+.club-selection-guide { margin-block: .75rem; }
+.club-selection-guide > summary, .club-selection-history > summary, .club-customize > summary { cursor: pointer; padding-block: .55rem; }
+.club-selection-guide > summary { color: var(--hd-muted); }
+.team-select-grid { align-items: start; }
+.team-select-card.club-theme { gap: .65rem; border-top-width: 1px; }
+.club-selection-banner {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+  margin: -1.25rem -1.25rem .35rem;
+  padding: .85rem 1.1rem 1.05rem;
+  overflow: hidden;
+  border-bottom: 3px solid var(--club-primary);
+  background: linear-gradient(122deg, var(--hd-panel), var(--club-selected) 67%, var(--hd-bg));
+}
+.club-selection-banner::before, .club-selection-banner::after {
+  content: ''; position: absolute; z-index: -1; width: 42%; height: 180%; top: -25%;
+  transform: skewX(-27deg); border-inline: 1px solid var(--club-highlight); opacity: .14;
+}
+.club-selection-banner::before { left: 8%; }
+.club-selection-banner::after { right: -15%; background: var(--club-secondary); }
+.club-banner-meta { display: flex; justify-content: space-between; width: 100%; color: var(--club-accent); text-transform: uppercase; font-size: .7rem; letter-spacing: .1em; }
+.team-select-card.club-theme .club-selection-banner h3 { text-align: center; color: #fff; font-size: clamp(1.4rem, 2vw, 2rem); margin: 0; }
+.club-selection-facts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem; }
+.club-selection-facts strong { color: var(--club-highlight); }
+.club-selection-facts span, .club-selection-history { color: var(--hd-muted); }
+.club-selection-history { border-bottom: 1px solid var(--hd-line); }
+.club-selection-history p { margin: .55rem 0; }
+.club-theme .hero-card .team-badge { background: transparent; flex-shrink: 0; }
+@media (max-width: 600px) { .club-theme .hero-card .team-badge img { max-width: 48px; max-height: 48px; } }

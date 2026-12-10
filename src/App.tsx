@@ -888,7 +888,7 @@ export function App() {
               teamId={selectedTeam.id}
               teamName={selectedTeam.name}
               logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl}
-              size={44}
+              size={70}
             />
           </div>
         </header>

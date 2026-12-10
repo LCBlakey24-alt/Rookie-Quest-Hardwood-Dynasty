@@ -1,5 +1,7 @@
 # Club identities
 
+![The twelve BSBL clubs with their crests, home colors and display fonts](images/club-identities.webp)
+
 Every stock BSBL club has an original crest, a unique local display font and its own palette. The selected club's saved colors drive the GM workspace, sidebar, surfaces, action buttons and selected states. Titles, navigation, buttons and section labels use its display font; reports and statistical data retain the readable body font. The publisher's Hardwood Dynasty lockup remains its own brand.
 
 | Club | Primary / secondary | Display font | Direction |
