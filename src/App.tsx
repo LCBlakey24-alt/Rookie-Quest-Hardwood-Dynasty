@@ -1,3 +1,4 @@
+import { clubThemeStyle } from './data/clubBrands';
 import { DynastyBrand } from './components/DynastyBrand';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
@@ -745,7 +746,7 @@ export function App() {
 
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
-    return <main className="content-area halftime-screen live-coaching-page">
+    return <main className="content-area halftime-screen live-coaching-page club-theme" style={clubThemeStyle(selectedTeam)} data-club={selectedTeam.id}>
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
@@ -762,7 +763,7 @@ export function App() {
     const homeLeader = leader(firstHalf.homeBoxScore);
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
-      <main className="content-area halftime-screen" style={{ maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+      <main className="content-area halftime-screen club-theme" style={{ ...clubThemeStyle(selectedTeam), maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
         <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
         {saveStatus}
         <article className="panel" aria-labelledby="half-time-heading">
@@ -795,7 +796,7 @@ export function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell club-theme" style={clubThemeStyle(selectedTeam)} data-club={selectedTeam.id}>
       {activeView === 'Dashboard' && <a className="match-day-skip" href="#match-day">Skip to match day</a>}
       <aside className="sidebar">
         <div className="brand-lockup"><DynastyBrand compact /></div>

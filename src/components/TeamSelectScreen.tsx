@@ -1,3 +1,4 @@
+import { clubBrand, clubThemeStyle } from '../data/clubBrands';
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
@@ -135,7 +136,7 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
           const identityTag = getIdentityTag(team);
 
           return (
-            <article className={isSelected ? 'panel team-select-card selected' : 'panel team-select-card'} key={team.id}>
+            <article className={isSelected ? 'panel team-select-card club-theme selected' : 'panel team-select-card club-theme'} style={clubThemeStyle(team)} key={team.id}>
               <div className="team-select-card-header">
                 <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={76} className="team-select-logo" />
                 <div>
@@ -145,6 +146,10 @@ export function TeamSelectScreen({ selectedTeamId, teams, onSelectTeam, onCreate
                 </div>
               </div>
 
+              <div className="club-brand-strip" aria-label={`${team.name} identity`}>
+                <span className="club-palette" aria-label="Club colors"><i /><i /><i /></span>
+                <span>{clubBrand(team.id).style}</span>
+              </div>
               <p className="team-select-copy">{team.identity}</p>
               <p className="muted">{team.legacyStory}</p>
 

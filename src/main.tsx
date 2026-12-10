@@ -19,6 +19,8 @@ import './styles/match-day.css';
 import './styles/shooting-stats.css';
 import './styles/live-coaching.css';
 import './styles/broadcast.css';
+import './styles/club-fonts.css';
+import './styles/club-theme.css';
 
 initialiseSidebarToggle();
 

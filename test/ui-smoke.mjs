@@ -60,8 +60,47 @@ try {
     }
     await context.close();
   }
+  const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
+  const { clubBrands } = await server.ssrLoadModule('/src/data/clubBrands.ts');
+  const palettes = new Set();
+  for (const team of teams) {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('http://127.0.0.1:4174');
+    await page.getByRole('button', { name: 'New GM Career', exact: true }).click();
+    const offerButton = page.getByRole('button', { name: `View club offer: ${team.name}`, exact: true });
+    const card = offerButton.locator('xpath=ancestor::article[1]');
+    assert((await card.locator('h3').evaluate(node => getComputedStyle(node).fontFamily)).includes(clubBrands[team.id].font));
+    assert(await card.locator('img').first().evaluate(node => node.complete && node.naturalWidth > 0));
+    await offerButton.click();
+    await page.getByRole('button', { name: 'Accept job', exact: true }).click();
+    const font = clubBrands[team.id];
+    const loaded = await page.evaluate(async ({ font, weight }) => (await document.fonts.load(`${weight} 24px "HD ${font}"`)).length, font);
+    assert(loaded > 0, `${team.name} font must load from local assets`);
+    const appearance = await page.locator('.app-shell').evaluate(node => ({
+      primary: getComputedStyle(node).getPropertyValue('--club-primary').trim(),
+      background: getComputedStyle(node).backgroundColor,
+      font: getComputedStyle(node.querySelector('.hero-card h2')).fontFamily,
+    }));
+    assert.equal(appearance.primary, team.primaryColor);
+    const actionBackground = await page.getByRole('button', { name: 'Coach Live', exact: true }).evaluate(node => getComputedStyle(node).backgroundColor);
+    const expectedRGB = `rgb(${[1,3,5].map(index => parseInt(team.primaryColor.slice(index,index + 2),16)).join(', ')})`;
+    assert.equal(actionBackground, expectedRGB, `${team.name} match action must use the club palette`);
+    assert(appearance.font.includes(font.font));
+    palettes.add(appearance.background);
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue career', exact: true }).click();
+    assert.equal(await page.locator('.app-shell').getAttribute('data-club'), team.id);
+    assert.equal(await page.locator('.app-shell').evaluate(node => getComputedStyle(node).getPropertyValue('--club-primary').trim()),team.primaryColor);
+    await page.getByRole('button', { name: 'Main menu', exact: true }).click();
+    assert.equal(await page.locator('.gm-title-screen').evaluate(node => getComputedStyle(node).getPropertyValue('--club-font')), '', 'Team theme must not leak into the title screen');
+    await context.close();
+  }
+  assert.equal(palettes.size, teams.length, 'Every club has a distinct home background');
   assert.deepEqual(errors, []);
-  console.log(`Passed ${screens} screen/viewport checks, roster return navigation, and match/save/reload flows at all three sizes.`);
+  console.log(`Passed ${screens} screen/viewport checks, roster return navigation, and match/save/reload flows at all three sizes; all 12 club fonts, crests, palettes and saved identities.`);
 } finally {
   await browser?.close();
   await server.close();

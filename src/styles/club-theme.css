@@ -1,0 +1,54 @@
+/* A club owns its interface; the game title screen keeps the publisher identity. */
+.club-theme { color: var(--hd-ink); background: var(--hd-bg); }
+.club-theme :is(h1, h2, h3, h4, .nav-item, .eyebrow, .primary-action, .secondary-action, .option-button, summary, .sidebar-club strong) {
+  font-family: var(--club-font);
+  font-weight: var(--club-font-weight);
+  letter-spacing: .025em;
+}
+.club-theme .dynasty-wordmark { font-family: Georgia, 'Times New Roman', serif; }
+.club-theme :is(.content-area, .sidebar) { background: var(--hd-bg); }
+.club-theme .sidebar { border-right-color: var(--hd-line); }
+.club-theme .content-area {
+  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--club-primary) 16%, transparent), transparent 65%), var(--hd-bg);
+}
+.club-theme .hero-card { padding: 1.1rem 1.25rem; background: linear-gradient(110deg, var(--club-selected), var(--hd-panel)); border: 1px solid var(--hd-line); border-left: 4px solid var(--club-primary); }
+.club-theme .hero-card h2 { font-size: clamp(1.65rem, 2.5vw, 2.6rem); line-height: 1.15; }
+.club-theme :is(.panel, .roster-summary-card, .stat-panel, .gm-menu-slot) { background: var(--hd-panel); border-color: var(--hd-line); }
+.club-theme :is(.roster-summary-card, .stat-panel) { border-top-color: var(--club-accent); }
+.club-theme :is(.primary-action, .match-day-panel .primary-action) { background: var(--club-primary); border-color: var(--club-primary); color: var(--club-action-ink); }
+.club-theme :is(.primary-action, .match-day-panel .primary-action):hover:not(:disabled) { background: var(--club-primary); filter: brightness(1.12); outline: 1px solid var(--club-highlight); }
+.club-theme :is(.secondary-action, .option-button) { background: var(--club-raised); border-color: var(--hd-line); color: #e5edf6; }
+.club-theme :is(.secondary-action, .option-button, .nav-item):hover:not(:disabled) { background: var(--club-selected); color: #fff; border-color: var(--club-highlight); }
+.club-theme :is(.nav-item.active, .option-button.active, .option-button[aria-pressed="true"]) { background: var(--club-selected); border-color: var(--club-primary); color: var(--club-highlight); }
+.club-theme .eyebrow { color: var(--club-highlight); }
+.club-theme :is(.chip,.position-pill,.role-pill) { color: var(--club-accent); background: var(--club-raised); border-color: var(--hd-line); }
+.club-theme .panel.match-day-panel { background: linear-gradient(115deg, var(--club-selected), var(--hd-panel) 75%); border-color: var(--hd-line); border-left-color: var(--club-primary); }
+.club-theme .team-badge { background: var(--club-selected); }
+.club-theme :is(.roster-row, .league-row, .box-score-row, .fixture-row):hover { background: var(--club-raised); }
+.club-theme :is(th, .roster-table-header, .league-table-header) { background: var(--club-raised); }
+.club-theme :is(button,a,input,select,summary):focus-visible { outline-color: var(--club-accent); }
+.club-theme .nav-item { font-size: .88rem; }
+.club-theme .positive { color: #71d9aa; }
+.club-theme .warning { color: #ffd18a; }
+.team-select-card.club-theme { border-top: 3px solid var(--club-primary); }
+.team-select-card.club-theme.selected { border-color: var(--club-primary); }
+.team-select-card.club-theme h3 { font-size: 1.4rem; line-height: 1.2; }
+.club-brand-strip { display: flex; align-items: center; gap: .65rem; margin: .9rem 0; color: #b9c7d6; font-size: .7rem; }
+.club-palette { display: inline-flex; flex-shrink: 0; gap: 4px; }
+.club-palette i { width: 14px; height: 14px; border-radius: 50%; background: var(--club-primary); border: 1px solid #ffffff66; }
+.club-palette i:nth-child(2) { background: var(--club-secondary); }
+.club-palette i:nth-child(3) { background: var(--club-accent); }
+.gm-job.club-theme { padding: 1.25rem; border-top: 4px solid var(--club-primary); }
+@media (max-width: 600px) { .club-theme .hero-card { padding: .8rem; } }
+
+.halftime-screen.club-theme { height: calc(100dvh - 2rem); }
+.halftime-screen.club-theme :is(.halftime-score,.lc-scoreboard) { background: var(--club-raised); border-color: var(--hd-line); }
+.club-theme .tactics-summary-row span { color: var(--club-accent); background: var(--club-raised); border-color: var(--hd-line); }
+.club-theme .gm-profile {
+  --gm-ink: var(--hd-bg);
+  --gm-slate: var(--hd-panel);
+  --gm-border: var(--hd-line);
+  --gm-orange: var(--club-highlight);
+  --gm-teal: var(--club-accent);
+}
+.club-theme .gm-profile-button { font-family: var(--club-font); font-weight: var(--club-font-weight); }

@@ -37,3 +37,5 @@ The first target is a small but working loop:
 - `npm ci` installs the locked dependencies.
 - `npm test` runs the game tests and production build.
 - `npx playwright install chromium` then `npm run test:ui` checks navigation, viewport containment, player-profile return position and career persistence. Set `CHROMIUM_PATH` to use a system Chromium instead.
+
+[Club identities](docs/CLUB_IDENTITIES.md) lists every club’s crest, display font and home palette, including how the GM interface adopts saved custom colors.
