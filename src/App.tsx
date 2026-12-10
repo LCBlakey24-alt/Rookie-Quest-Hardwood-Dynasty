@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { FixtureBriefing } from './components/FixtureBriefing';
 import { ClubWordmark } from './components/ClubWordmark';
 import { LeagueMark } from './components/LeagueIdentity';
 import { NablCouncilPanel } from './components/NablCouncilPanel';
@@ -1748,6 +1750,9 @@ export function App({ initialNamed, storageNotice }: {
             nextAwayTeam={nextAwayTeam}
             nextFixture={nextFixture}
             nextHomeTeam={nextHomeTeam}
+            briefing={nextFixture && nextHomeTeam && nextAwayTeam && <FixtureBriefing fixture={nextFixture}
+              day={boardFixtureDate} home={nextHomeTeam} away={nextAwayTeam} standings={standings} results={results} />}
+            openTactics={() => setActiveView('Tactics')}
             opponentTurnaround={opponentTurnaround}
             opponentName={opponent?.name}
             nextMatchupLabel={nextMatchupLabel}
@@ -2068,6 +2073,7 @@ export function App({ initialNamed, storageNotice }: {
           <ScheduleScreen
             currentRound={currentRound}
             fixtures={scheduleFixtures}
+            standings={standings}
             focusMode={focusMode}
             results={results}
             selectedTeamId={selectedTeam.id}
@@ -2261,6 +2267,8 @@ type MatchDayPanelProps = {
   nextHomeTeam: Team | null;
   opponentName?: string;
   opponentTurnaround?: string;
+  briefing: ReactNode;
+  openTactics: () => void;
   nextMatchupLabel: string | null;
   nextMatchupOdds: string | null;
   tactics: TacticalSettings;
@@ -2290,7 +2298,7 @@ function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
-  nextMatchupOdds, opponentName, opponentTurnaround, tactics, simKeyEvent, simNotice, setSimKeyEvent,
+  nextMatchupOdds, opponentName, opponentTurnaround, briefing, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent,
   totalRounds, leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
@@ -2319,6 +2327,11 @@ function MatchDayPanel({
             <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Sim to Half-Time</button>
             <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
           </div>
+          <details className="briefing-disclosure">
+            <summary>Scout this matchup</summary>
+            {briefing}
+            <div className="briefing-actions"><button type="button" className="secondary-action" onClick={openTactics}>Adjust game tactics</button></div>
+          </details>
           <div className="match-day-footer">
             <details className="match-day-shortcuts">
               <summary>Simulation shortcuts</summary>
