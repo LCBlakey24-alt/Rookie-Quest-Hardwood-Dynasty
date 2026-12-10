@@ -45,7 +45,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   }, []);
 
   return (
-    <section className="gm-job club-branded club-offer" aria-label="Club offer" style={clubThemeProperties(team)}>
+    <section className="gm-job club-branded club-offer" aria-label="Club offer" data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
       <header className="offer-masthead">
         <div className="offer-club-lockup">
           <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={88} decorative />

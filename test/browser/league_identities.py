@@ -21,6 +21,8 @@ with sync_playwright() as pw:
         return images.map(image => image.getAttribute('src'));
     }""")
     assert len(set(sources)) == len(sources) == 17
+    pro_crests = set()
+    pro_faces = set()
     for choice in choices.all():
         title = choice.get_attribute('title')
         choice.click()
@@ -30,6 +32,19 @@ with sync_playwright() as pw:
         family = choice.locator('strong').evaluate('el => getComputedStyle(el).fontFamily')
         assert heading.locator('.league-title').evaluate('el => getComputedStyle(el).fontFamily') == family
         expect(page.get_by_role('heading', name='Choose your club', level=2, exact=True)).to_be_visible()
+        cards = page.locator('.team-select-card')
+        identities = cards.evaluate_all('''async cards => Promise.all(cards.map(async card => {
+            const crest = card.querySelector('img.team-select-logo');
+            await crest.decode();
+            const style = getComputedStyle(card.querySelector('h3'));
+            const faces = await document.fonts.load(style.fontWeight + ' 18px ' + style.fontFamily);
+            if (!faces.length) throw Error('Missing club typeface: ' + style.fontFamily);
+            return [crest.currentSrc, style.fontFamily];
+        }))''')
+        for crest, face in identities:
+            pro_crests.add(crest)
+            pro_faces.add(face)
+    assert len(pro_crests) == len(pro_faces) == 290
     for width in (1280, 390, 320):
         page.set_viewport_size({'width': width, 'height': 800})
         if width <= 700:
@@ -75,21 +90,25 @@ with sync_playwright() as pw:
     expect(page.locator('.competition-heading .league-mark')).to_have_attribute('src', '/league-marks/college.svg')
     college = page.get_by_role('combobox', name='College conference')
     college_assets = []
+    school_crests = set()
     for name in college.locator('option').all_text_contents():
         college.select_option(label=name)
         expect(page.get_by_role('table', name=f'{name} college standings')).to_be_visible()
+        school_crests.update(page.get_by_role('table', name=f'{name} college standings').locator('img').evaluate_all(
+            'async imgs => Promise.all(imgs.map(async img => { await img.decode(); return img.currentSrc; }))'))
         emblem = page.locator('.college-conference-select img')
         expect(emblem).to_have_attribute('src', '/league-marks/conferences/' + name.lower().replace(' ', '-') + '.svg')
         college_assets.append(emblem.evaluate('async img => { await img.decode(); return img.src; }'))
+    assert len(school_crests) == 96
     assert len(set(college_assets)) == len(college_assets) == 16
     button('Prospect board').click()
     school = page.get_by_role('combobox', name='Prospect school')
-    for name, face in [('Portland ME Foundry College', 'Teko'), ('Providence Cyclones College', 'Cinzel')]:
+    for name in ['Portland ME Foundry College', 'Providence Cyclones College']:
         school.select_option(label=name)
         heading = page.get_by_role('heading', name=name, exact=True)
         expect(heading).to_be_visible()
         wordmark = heading.locator('.club-wordmark-name')
-        assert face in wordmark.evaluate('el => getComputedStyle(el).fontFamily')
+        assert name + ' Display' in wordmark.evaluate('el => getComputedStyle(el).fontFamily')
         emblem = page.locator('.college-school-heading img')
         assert emblem.evaluate('async img => { await img.decode(); return img.naturalWidth > 0; }')
     school.select_option(label='All colleges')
@@ -97,4 +116,4 @@ with sync_playwright() as pw:
     expect(page.locator('.college-school-heading')).to_have_count(0)
     assert not errors, errors
     browser.close()
-    print('17 pro league marks, Bristol and Paris strips, all conference emblems and selected school wordmarks passed.')
+    print('290 pro crests and headline faces, 96 school crests, 17 pro leagues, 16 conferences and selected club kits passed.')

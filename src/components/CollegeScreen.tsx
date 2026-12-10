@@ -55,7 +55,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
     </div>
     {section==='Scores & standings'&&<>
       <article className="panel">
-        <div className="college-conference-select">
+        <div className="college-conference-select" data-conference={conference.toLowerCase().replaceAll(' ', '-')}>
           <img src={`/league-marks/conferences/${conference.toLowerCase().replaceAll(' ', '-')}.svg`}
             width="34" height="34" alt="" aria-hidden="true" />
           <label>Conference <select aria-label="College conference" value={conference}

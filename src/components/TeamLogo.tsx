@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { clubCrestImage, clubCrestPrefix, type CrestClub } from '../game/clubCrests';
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { clubCrestPrefix, type CrestClub } from '../game/clubCrests';
+import { resolveClubCrest } from '../game/resolveClubCrest';
 import { getStockMark, getTeamLogoPath } from '../data/teamLogos';
 
 type TeamLogoProps = {
@@ -47,34 +47,27 @@ export function TeamLogo({
   variant = size <= 34 ? 'small' : 'badge',
 }: TeamLogoProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
-  const logoPath = useMemo(() => {
-    // Recognise the exact shipped legacy placeholder. Uploaded artwork has priority.
-    const legacy = club && logoSrc?.startsWith('data:image/svg+xml,') &&
-      logoSrc === createPlaceholderCrest(club.shortName, club.primaryColor, club.secondaryColor);
-    if (club && (legacy || logoSrc?.startsWith(clubCrestPrefix))) {
-      return clubCrestImage(club, variant);
-    }
-    return logoSrc ?? (teamId ? getTeamLogoPath(teamId) : null);
-  }, [club, teamId, logoSrc, variant]);
+  const logoPath = useMemo(() => resolveClubCrest(club?.id ?? teamId, club, logoSrc, variant),
+    [club, teamId, logoSrc, variant]);
   const initials = useMemo(() => getInitials(teamName), [teamName]);
   const fallbackBackground = useMemo(() => getFallbackGradient(teamId ?? teamName), [teamId, teamName]);
 
   const shipped = teamId && logoSrc === getTeamLogoPath(teamId);
-  const mark = (!logoSrc || shipped) && variant !== 'badge' ? getStockMark(teamId) : undefined;
+  const mark = (!logoSrc || shipped) && variant === 'mono' ? getStockMark(teamId) : undefined;
   if (mark) return (
     <svg viewBox="0 0 24 24" width={size} height={size} className={className}
       style={{ flexShrink: 0 }} role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined}
       aria-label={decorative ? undefined : `${teamName} crest`}>
-      <path fill={variant === 'mono' ? 'currentColor' : mark.colour} fillRule="evenodd" d={mark.path}
-        stroke={variant === 'small' ? '#121b25' : undefined} strokeWidth="1" strokeLinejoin="round" paintOrder="stroke" />
+      <path fill="currentColor" fillRule="evenodd" d={mark.path} />
     </svg>
   );
 
-  if (variant === 'mono' && logoPath?.startsWith(clubCrestPrefix)) {
+  const illustrated = logoPath?.startsWith(`${import.meta.env.BASE_URL}world-crests/`);
+  if (variant === 'mono' && (illustrated || logoPath?.startsWith(clubCrestPrefix))) {
     return <span className={className} role={decorative ? undefined : 'img'}
       aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `${teamName} crest`}
       style={{ width: size, height: size, flexShrink: 0, display: 'inline-block', backgroundColor: 'currentColor',
-        mask: `url("${logoPath}") center / contain no-repeat` }} />;
+        mask: `url("${logoPath}") center / contain no-repeat`, maskMode: illustrated ? 'luminance' : 'alpha' }} />;
   }
 
   if (!logoPath || failedPath === logoPath) {

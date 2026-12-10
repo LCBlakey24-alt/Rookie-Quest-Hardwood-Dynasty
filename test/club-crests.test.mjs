@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { after, test } from 'node:test';
 import { createElement } from 'react';
@@ -19,6 +20,9 @@ const { TeamLogo } = await server.ssrLoadModule('/src/components/TeamLogo.tsx');
 test('every professional and college team has a distinct game palette and a bundled display face', async () => {
   const { clubTheme, clubFontChoices } = await server.ssrLoadModule('/src/game/clubTheme.ts');
   const families = new Set(clubFontChoices.map(choice => choice.family));
+  const faces = await readFile(new URL('../src/styles/world-fonts.css', import.meta.url), 'utf8');
+  const seenFaces = new Set();
+  const artwork = new Set();
   const schools = collegeTeams(1, 17);
   const palettes = new Map();
   for (const club of [...allStockClubs, ...schools]) {
@@ -26,7 +30,19 @@ test('every professional and college team has a distinct game palette and a bund
     const key = [canvas, primary, secondary, trim].join('/').toLowerCase();
     assert.ok(!palettes.has(key), `${club.name} shares its colours with ${palettes.get(key)}`);
     palettes.set(key, club.name);
-    assert.ok(families.has(family), `${club.name} uses an unbundled face`);
+    assert.ok(!seenFaces.has(family), club.name);
+    seenFaces.add(family);
+    if (!getStockMark(club.id)) {
+      const rendered = renderToStaticMarkup(createElement(TeamLogo, { club, teamId: club.id, teamName: club.name, logoSrc: club.logoUrl }));
+      assert.ok(rendered.includes(`/world-crests/${club.id}.webp`), club.name);
+      const file = await readFile(new URL(`../public/world-crests/${club.id}.webp`, import.meta.url));
+      const hash = createHash('sha256').update(file).digest('hex');
+      const compact = await readFile(new URL(`../public/world-crests/compact/${club.id}.webp`, import.meta.url));
+      assert.ok(compact.byteLength < file.byteLength, club.name);
+      assert.ok(!artwork.has(hash), club.name);
+      artwork.add(hash);
+    }
+    assert.ok(families.has(family) || faces.includes(`font-family: "${family}"`), `${club.name} uses an unbundled face`);
     assert.equal(clubStrip(club, 'home').body, primary);
     assert.equal(clubStrip(club, 'alternate').body, secondary);
     assert.equal(trim, club.tertiaryColor);
@@ -73,7 +89,9 @@ test('old generated shields adopt the club mark while uploaded artwork stays on 
     teamName: club.name, size: 24, logoSrc, decorative: true }));
   const old = createPlaceholderCrest(club.shortName, club.primaryColor, club.secondaryColor);
   assert.equal(rendered(old), rendered(club.logoUrl));
-  assert.match(rendered(old), /data-club-crest/);
+  assert.match(rendered(old), /world-crests\/compact\/nabl-orl.webp/);
+  const edited = { ...club, primaryColor: '#fefe00' };
+  assert.match(renderToStaticMarkup(createElement(TeamLogo, { club: edited, teamName: edited.name, logoSrc: club.logoUrl })), /data-club-crest/);
   assert.match(rendered('/uploaded-crest.webp'), /src="\/uploaded-crest.webp"/);
   assert.doesNotMatch(rendered('/uploaded-crest.webp'), /data-club-crest/);
 });
@@ -84,7 +102,7 @@ test('NABL team colours, customised saves and the Orlando one-ink mark resolve i
   const { decodeLocalSeasonSave, encodeLocalSeasonSave } = await server.ssrLoadModule('/src/game/localSave.ts');
   assert.equal(new Set(nablTeams.map(team => team.secondaryColor + team.tertiaryColor)).size, 30);
   const team = nablTeams.find(team => team.id === 'nabl-orl');
-  assert.equal(clubTypeface(team.id).family, 'Chakra Petch');
+  assert.equal(clubTypeface(team.id).family, 'Orlando Comets Display');
   const old = { ...team, secondaryColor: '#111827', tertiaryColor: '#e2e8f0',
     brand: { base: '#192922', font: 'london-lionsgate' }, kit: { pattern: 'tide', away: '#faf6e8' } };
   const raw = { version: 12, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
@@ -97,4 +115,27 @@ test('NABL team colours, customised saves and the Orlando one-ink mark resolve i
   }));
   assert.match(mono(team.logoUrl), /background-color:currentColor;mask:/);
   assert.match(mono('/uploaded.svg'), /src="\/uploaded.svg"/);
+});
+
+test('every fictional partner has packaged art and the jersey matches the club office', async () => {
+  const { sponsorFor } = await server.ssrLoadModule('/src/data/sponsors.ts');
+  const { SponsorLockup } = await server.ssrLoadModule('/src/components/SponsorLockup.tsx');
+  const { ClubKits } = await server.ssrLoadModule('/src/components/ClubKits.tsx');
+  const partners = new Map(allStockClubs.map(team => {
+    const partner = sponsorFor(team.id);
+    return [partner.name, partner.artwork];
+  }));
+  assert.equal(partners.size, 8);
+  assert.equal(new Set(partners.values()).size, partners.size);
+  for (const path of partners.values()) {
+    const asset = await readFile(new URL(`../public${path}`, import.meta.url), 'utf8');
+    assert.match(asset, /<path /);
+  }
+  const club = allStockClubs.find(team => team.id === 'nabl-orl');
+  const { artwork } = sponsorFor(club.id);
+  const jersey = renderToStaticMarkup(createElement(ClubKits, { team: club }));
+  assert.ok(jersey.includes(`href="${artwork}"`));
+  assert.ok(jersey.includes('/world-crests/compact/nabl-orl.webp'));
+  const office = renderToStaticMarkup(createElement(SponsorLockup, { owner: club.id, label: 'Club partner' }));
+  assert.ok(office.includes(`src="${artwork}"`));
 });

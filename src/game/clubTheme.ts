@@ -1,4 +1,4 @@
-import { nablIdentity } from '../data/nablIdentity';
+import { worldClubIdentity } from '../data/worldClubArt';
 import type { CSSProperties } from 'react';
 import type { Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
@@ -63,7 +63,8 @@ export function clubTypeface(teamId: string, brand?: ClubBrand) {
   const explicit = brand?.font;
   if (explicit && Object.hasOwn(clubHeadlines, explicit)) return clubHeadlines[explicit];
   if (Object.hasOwn(clubHeadlines, teamId)) return clubHeadlines[teamId as ClubFont];
-  if (Object.hasOwn(nablIdentity, teamId)) return clubHeadlines[nablIdentity[teamId][2]];
+  const identity = worldClubIdentity(teamId);
+  if (identity) return font(`${identity[0]} Display`, identity[5], identity[6], 'uppercase');
   // Generated league slots have stable, hyphenated IDs. Unknown placeholders keep neutral type.
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)+$/i.test(teamId)) return neutral;
   const index = seededDrawKey(teamId, 'club-display-font') % clubFontChoices.length;

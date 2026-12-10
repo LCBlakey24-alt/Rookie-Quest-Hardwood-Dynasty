@@ -1,0 +1,127 @@
+.sponsor-lockup {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .2rem;
+  min-width: 0;
+  padding: .35rem .75rem;
+  border-inline-start: 2px solid var(--league-accent, var(--club-trim-rule, #b59462));
+  background: #101923;
+  color: #dce4ea;
+}
+.sponsor-lockup small {
+  font: 650 .63rem/1.2 system-ui, sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.sponsor-lockup img { display: block; height: 1.65rem; width: auto; max-width: 100%; }
+.competition-heading { flex-wrap: wrap; }
+.competition-heading > .sponsor-lockup { margin-inline-start: auto; }
+.college-conference-select select { font-family: inherit; }
+.match-day-footer { flex-wrap: wrap; align-items: center; }
+@media (max-width: 600px) {
+  .competition-heading > .sponsor-lockup { margin-inline-start: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .competition-choice .league-mark { transition: transform 160ms ease-out; }
+  body:not(.reduced-motion) .competition-choice:is(:focus-visible, [aria-pressed="true"]) .league-mark { transform: scale(1.08); }
+  body:not(.reduced-motion) .competition-heading-lockup { animation: identity-arrive 200ms ease-out both; }
+}
+@keyframes identity-arrive {
+  from { opacity: .6; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.club-branded .gm-career-view[data-office] .screen-heading:not(.competition-heading) h3,
+.club-branded .gm-career-view[data-office] .panel-header h3,
+.club-branded .gm-career-view .panel > :is(h2, h3) {
+  font-family: var(--club-heading-font);
+  font-weight: var(--club-heading-weight);
+  letter-spacing: var(--club-heading-tracking);
+  overflow-wrap: anywhere;
+}
+
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) :is(.app-shell, .club-offer) {
+    --club-arena: url('/art/nabl-arena.webp');
+  }
+  :root:not([data-high-contrast="true"]) [data-arena="domestic"] {
+    --club-arena: url('/art/bsbl-arena.webp');
+  }
+  :root:not([data-high-contrast="true"]) .club-branded :is(.hero-card.gm-club-header, .offer-masthead) {
+    background:
+      linear-gradient(93deg, color-mix(in srgb, var(--club-secondary) 42%, #0a101b) 0%,
+        color-mix(in srgb, var(--club-hero-primary) 82%, transparent) 36%,
+        rgb(9 16 29 / .42) 63%, rgb(8 16 28 / .90) 100%),
+      var(--club-arena) center 44% / cover no-repeat !important;
+    border-block-end: 2px solid var(--club-trim-rule) !important;
+  }
+  .gm-fixture-pairing .gm-fixture-club {
+    border-inline-start: 3px solid var(--club-accent);
+    padding: .45rem .7rem;
+    background: linear-gradient(100deg, var(--club-hero-primary), transparent 90%);
+  }
+  .gm-fixture-pairing .gm-fixture-club:last-child {
+    border-inline-start: 0; border-inline-end: 3px solid var(--club-accent);
+    background: linear-gradient(260deg, var(--club-hero-primary), transparent 90%);
+  }
+}
+@media (min-width: 850px) and (min-height: 740px) {
+  .club-branded .hero-card.gm-club-header { min-height: 6.8rem; }
+  .club-offer .offer-masthead { min-height: 8.8rem; }
+  .club-branded .gm-club-header > img:first-child { width: 4.8rem !important; height: 4.8rem !important; }
+}
+@media (max-width: 700px) {
+  .gm-fixture-pairing .gm-fixture-club { padding: .35rem; }
+}
+
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .college-conference-select {
+    padding: .55rem .75rem;
+    border-inline-start: 3px solid var(--conference-ink);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--conference-ink) 13%, #15212c), transparent 72%);
+  }
+}
+.college-conference-select[data-conference="appalachian"] { --conference-ink: #ea8777; font-family: "HD Conference appalachian", system-ui; font-weight: 765; }
+.college-conference-select[data-conference="atlantic-coast"] { --conference-ink: #72d5d1; font-family: "HD Conference atlantic-coast", system-ui; font-weight: 765; }
+.college-conference-select[data-conference="carolina-piedmont"] { --conference-ink: #a6ceff; font-family: "HD Conference carolina-piedmont", system-ui; font-weight: 765; }
+.college-conference-select[data-conference="crossroads"] { --conference-ink: #e6b56b; font-family: "HD Conference crossroads", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="great-lakes"] { --conference-ink: #8ad0ff; font-family: "HD Conference great-lakes", system-ui; font-weight: 765; }
+.college-conference-select[data-conference="gulf-states"] { --conference-ink: #f3aa96; font-family: "HD Conference gulf-states", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="lone-star"] { --conference-ink: #ecad78; font-family: "HD Conference lone-star", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="mid-atlantic"] { --conference-ink: #efc563; font-family: "HD Conference mid-atlantic", system-ui; font-weight: 765; }
+.college-conference-select[data-conference="midwest"] { --conference-ink: #c8d28b; font-family: "HD Conference midwest", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="mountain"] { --conference-ink: #a8bafa; font-family: "HD Conference mountain", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="pacific-north"] { --conference-ink: #76d2b6; font-family: "HD Conference pacific-north", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="pacific-south"] { --conference-ink: #ffbb75; font-family: "HD Conference pacific-south", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="prairie"] { --conference-ink: #dfb580; font-family: "HD Conference prairie", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="southern-tide"] { --conference-ink: #75d1be; font-family: "HD Conference southern-tide", system-ui; font-weight: 700; }
+.college-conference-select[data-conference="southwest"] { --conference-ink: #feb684; font-family: "HD Conference southwest", system-ui; font-weight: 765; }
+.college-conference-select[data-conference="upper-lakes"] { --conference-ink: #a7dbe8; font-family: "HD Conference upper-lakes", system-ui; font-weight: 765; }
+
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .team-select-card .team-select-card-header {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-top-color: var(--club-trim-rule);
+    background:
+      linear-gradient(116deg, transparent 70%, rgb(235 241 246 / .055) 70% 71%, transparent 71% 75%, rgb(235 241 246 / .035) 75%),
+      linear-gradient(104deg, color-mix(in srgb, var(--club-primary) 32%, #101922), var(--club-hero-secondary) 78%);
+  }
+  :root:not([data-high-contrast="true"]) .team-select-card-header::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 auto;
+    width: 3.9rem;
+    height: .27rem;
+    transform: skewX(-28deg);
+    background: linear-gradient(90deg, var(--club-primary) 33%, var(--club-secondary) 33% 67%, var(--club-trim) 67%);
+  }
+  .team-select-card-header > img { filter: drop-shadow(0 3px 5px #07101a99); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .team-select-card-header > img { transition: transform 180ms ease; }
+  body:not(.reduced-motion) .team-select-card:is(:focus-within, :hover) .team-select-card-header > img { transform: scale(1.055); }
+}

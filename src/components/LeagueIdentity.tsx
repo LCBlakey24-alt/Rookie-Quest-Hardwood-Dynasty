@@ -1,30 +1,28 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { competitions, leagueGroups, type LeagueKey } from '../data/competitions';
-import { clubHeadlines, type ClubFont } from '../game/clubTheme';
 import '../styles/league-identity.css';
+import { SponsorLockup } from './SponsorLockup';
 
 type Competition = LeagueKey | 'college';
 
-// Iberian tiers share their fan and lettering. Each other competition uses its own silhouette.
 const identities = {
-  BSBL: ['birmingham-blaze', '#f6c676'], NABL: ['glasgow-giants', '#acd5f2'],
-  IBL: ['leicester-foxes', '#ff9865'], IB2: ['leicester-foxes', '#da9dff'],
-  ECL: ['london-lionsgate', '#9ba7ff'], FPL: ['bristol-breakers', '#87bcff'],
-  GBL: ['leeds-lightning', '#ffc44e'], IPL: ['london-lionsgate', '#82e0ba'],
-  TSL: ['cardiff-dragons', '#ff897e'], LPL: ['newcastle-knights', '#a7e48c'],
-  HBL: ['sheffield-steel', '#80d9f6'], BPL: ['brighton-waves', '#ffd76d'],
-  APL: ['bristol-breakers', '#a1d8ff'], OPS: ['brighton-waves', '#58dcd2'],
-  KPL: ['leeds-lightning', '#b4b3ff'], CPL: ['manchester-titans', '#fc987c'],
-  JPL: ['glasgow-giants', '#ff8e99'], college: ['sheffield-steel', '#f3d895'],
-} satisfies Record<Competition, [ClubFont, string]>;
+  BSBL: [400, '#f6c676'], NABL: [400, '#acd5f2'],
+  IBL: [400, '#ff9865'], IB2: [400, '#da9dff'],
+  ECL: [400, '#9ba7ff'], FPL: [780, '#87bcff'],
+  GBL: [400, '#ffc44e'], IPL: [400, '#82e0ba'],
+  TSL: [400, '#ff897e'], LPL: [400, '#a7e48c'],
+  HBL: [780, '#80d9f6'], BPL: [700, '#ffd76d'],
+  APL: [780, '#a1d8ff'], OPS: [400, '#58dcd2'],
+  KPL: [400, '#b4b3ff'], CPL: [400, '#fc987c'],
+  JPL: [400, '#ff8e99'], college: [400, '#f3d895'],
+} satisfies Record<Competition, [number, string]>;
 
 function identityStyle(league: Competition): CSSProperties {
-  const [key, ink] = identities[league];
-  const face = clubHeadlines[key];
+  const [weight, ink] = identities[league];
   return {
-    '--league-display': `"${face.family}", system-ui, sans-serif`,
-    '--league-weight': face.weight, '--league-tracking': face.tracking, '--league-case': face.casing, '--league-accent': ink,
+    '--league-display': `"HD League ${league}", system-ui, sans-serif`,
+    '--league-weight': weight, '--league-tracking': '.025em', '--league-case': 'uppercase', '--league-accent': ink,
   } as CSSProperties;
 }
 
@@ -108,6 +106,7 @@ export function CompetitionHeading({ league, eyebrow, title, detail, status }: {
         {detail && <p className="muted">{detail}</p>}
       </div>
     </div>
+    <SponsorLockup owner={league} label="League partner" />
     {status && <span className="chip">{status}</span>}
   </div>;
 }

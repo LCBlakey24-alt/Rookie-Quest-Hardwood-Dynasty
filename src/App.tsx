@@ -69,6 +69,7 @@ import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
 import { departmentMembers, dutyLead, staffDealsEnding } from './game/staffDepartment';
 import { StaffScreen } from './components/StaffScreen';
+import { SponsorLockup } from './components/SponsorLockup';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { BoardDirectorsPanel } from './components/BoardDirectorsPanel';
 import { boardRelationshipEffect, bookDirectorMeeting, directorFor, directorMeetingEvidence, directorOffice,
@@ -1623,7 +1624,7 @@ export function App({ initialNamed, storageNotice }: {
 
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
       <aside className={`sidebar${mobileNavOpen ? ' mobile-nav-is-open' : ''}`} inert={Boolean(nablProgress)}
@@ -2027,6 +2028,7 @@ export function App({ initialNamed, storageNotice }: {
               day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
               trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
               busy={isSimulating||Boolean(pendingMatch)} book={handleBookBoardMeeting} resolve={handleAdvanceDay} />}
+          <SponsorLockup owner={selectedTeam.id} label="Club partner" />
           </BoardFinanceScreen>
           <FanConsultationPanel history={careerHistory} season={currentSeason}
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
@@ -2272,7 +2274,7 @@ type MatchDayPanelProps = {
 
 function HardwoodSignature() {
   return <div className="gm-game-signature">
-    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-logo.webp`} alt="Hardwood Dynasty" />
+    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} alt="Hardwood Dynasty" />
   </div>;
 }
 
@@ -2332,6 +2334,7 @@ function MatchDayPanel({
               </div>
               {nextMatchupOdds && <p className="muted">{nextMatchupLabel ? `${nextMatchupLabel} · ` : ''}{nextMatchupOdds} · Rotation estimate, not calibrated to the match engine.</p>}
             </details>
+            <SponsorLockup owner={nextFixture.neutralVenue ? leagueName : nextHomeTeam.id} label="Presented by" />
             <HardwoodSignature />
           </div>
         </>

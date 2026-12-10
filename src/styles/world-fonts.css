@@ -1,0 +1,408 @@
+@font-face { font-family: "Boston Foundry Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "New York Sentinels Display"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Brooklyn Switchbacks Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 700; font-variation-settings: "wght" 700; }
+@font-face { font-family: "Philadelphia Keystones Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Toronto Northwind Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Chicago Railhawks Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Cleveland Forge Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 800; font-variation-settings: "wght" 800; }
+@font-face { font-family: "Detroit Riveters Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Indianapolis Apex Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Milwaukee Harborlights Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Atlanta Flight Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Charlotte Crown Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Miami Riptide Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Orlando Comets Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 700; font-variation-settings: "wght" 700; }
+@font-face { font-family: "Washington District Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Denver Summit Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Minneapolis Frost Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 800; font-variation-settings: "wght" 800, "wdth" 75; }
+@font-face { font-family: "Oklahoma City Outriders Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895, "wdth" 50; }
+@font-face { font-family: "Portland Evergreens Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Salt Lake City Canyons Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 800; font-variation-settings: "wght" 800; }
+@font-face { font-family: "San Francisco Fogline Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 700; font-variation-settings: "wght" 700, "wdth" 75; }
+@font-face { font-family: "Los Angeles Goldrush Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Los Angeles Neon Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Phoenix Mirage Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Sacramento Redwoods Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Dallas Crosswinds Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Houston Launch Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Memphis Bluff Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "New Orleans Brass Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "San Antonio Alamos Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 800; font-variation-settings: "wght" 800; }
+@font-face { font-family: "Madrid Centinelas Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Barcelona Tramuntana Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Valencia Torres Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Málaga Mareas Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895, "wdth" 75; }
+@font-face { font-family: "Bilbao Forjadores Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Vitoria Aceros Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Badalona Embarcaderos Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Manresa Martillos Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 686; font-variation-settings: "wght" 686; }
+@font-face { font-family: "Zaragoza Relámpagos Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Murcia Lumbres Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 786; font-variation-settings: "wght" 786, "wdth" 82; }
+@font-face { font-family: "Granada Cumbres Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Santiago Caminantes Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 686; font-variation-settings: "wght" 686, "wdth" 82; }
+@font-face { font-family: "Tenerife Ceniza Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895, "wdth" 62; }
+@font-face { font-family: "Las Palmas Alisios Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Lleida Halcones Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 800; font-variation-settings: "wght" 800, "wdth" 75; }
+@font-face { font-family: "Burgos Bastión Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Girona Gárgolas Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Andorra la Vella Picos Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881, "wdth" 57; }
+@font-face { font-family: "Alicante Salinas Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Albacete Cuchillas Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 786; font-variation-settings: "wght" 786; }
+@font-face { font-family: "Castelló Azulejos Display"; src: url("/world-type/anybody.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895, "wdth" 50; }
+@font-face { font-family: "Córdoba Patios Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Fuenlabrada Talleres Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Gijón Astilleros Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 672; font-variation-settings: "wght" 672, "wdth" 89; }
+@font-face { font-family: "Huesca Neveros Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "León Canteros Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 686; font-variation-settings: "wght" 686; }
+@font-face { font-family: "Logroño Cepas Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Mahón Vigías Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Ourense Termas Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Oviedo Bruma Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Palencia Vencejos Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 772; font-variation-settings: "wght" 772, "wdth" 89; }
+@font-face { font-family: "Palma Poniente Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 700; font-variation-settings: "wght" 700; }
+@font-face { font-family: "Santander Dársenas Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Segovia Arqueros Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Tarragona Atalayas Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Zamora Aceñas Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Lisbon Navigators Display"; src: url("/world-type/titilliumweb.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Paris Monuments Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 758; font-variation-settings: "wght" 758, "wdth" 96; }
+@font-face { font-family: "Lyon Silk Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867, "wdth" 64; }
+@font-face { font-family: "Monaco Harbour Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 895; font-variation-settings: "wght" 895; }
+@font-face { font-family: "Berlin Transit Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Munich Isar Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Milan Spindles Display"; src: url("/world-type/anybody.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881, "wdth" 57; }
+@font-face { font-family: "Bologna Porticoes Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Athens Marble Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Piraeus Beacons Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Istanbul Straits Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Izmir Gulf Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Belgrade Confluence Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Ljubljana Dragons Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Kaunas Current Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881, "wdth" 69; }
+@font-face { font-family: "Riga Amber Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Zagreb Forges Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Prague Spire Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 672; font-variation-settings: "wght" 672; }
+@font-face { font-family: "Bucharest Arches Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 772; font-variation-settings: "wght" 772; }
+@font-face { font-family: "Brussels Mosaic Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881, "wdth" 82; }
+@font-face { font-family: "Paris Signal Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 686; font-variation-settings: "wght" 686; }
+@font-face { font-family: "Lyon Forge Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 658; font-variation-settings: "wght" 658, "wdth" 96; }
+@font-face { font-family: "Monaco Breakwater Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Strasbourg Meridian Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Le Mans Crest Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Dijon Orbit Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853, "wdth" 71; }
+@font-face { font-family: "Limoges Watch Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Nancy Bridge Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Cholet Mosaic Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 786; font-variation-settings: "wght" 786; }
+@font-face { font-family: "Bourg-en-Bresse Palisade Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Gravelines Freight Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Nanterre Forgefront Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 672; font-variation-settings: "wght" 672; }
+@font-face { font-family: "Saint-Quentin Pharos Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 700; font-variation-settings: "wght" 700; }
+@font-face { font-family: "Chalon-sur-Saône Summit Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Évreux Foundry Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Boulazac Aviators Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 881; font-variation-settings: "wght" 881; }
+@font-face { font-family: "Berlin Signal Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Munich Forge Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 672; font-variation-settings: "wght" 672; }
+@font-face { font-family: "Ulm Breakwater Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Bonn Meridian Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 644; font-variation-settings: "wght" 644, "wdth" 77; }
+@font-face { font-family: "Oldenburg Crest Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Bamberg Orbit Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Würzburg Watch Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 772; font-variation-settings: "wght" 772; }
+@font-face { font-family: "Hamburg Bridge Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Braunschweig Mosaic Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Chemnitz Palisade Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 786; font-variation-settings: "wght" 786, "wdth" 82; }
+@font-face { font-family: "Heidelberg Freight Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867, "wdth" 76; }
+@font-face { font-family: "Ludwigsburg Forgefront Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Vechta Pharos Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Rostock Summit Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Frankfurt Foundry Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Jena Aviators Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Weißenfels Cyclones Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Trier Arc Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Bologna Signal Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Milan Forge Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Brescia Breakwater Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Venice Meridian Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Trento Crest Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 772; font-variation-settings: "wght" 772, "wdth" 89; }
+@font-face { font-family: "Trieste Orbit Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Reggio Emilia Watch Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Tortona Bridge Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Treviso Mosaic Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Cremona Palisade Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Varese Freight Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Sassari Forgefront Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Naples Pharos Display"; src: url("/world-type/changa.woff2") format("woff2"); font-display: swap; font-weight: 800; font-variation-settings: "wght" 800; }
+@font-face { font-family: "Trapani Summit Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Cantù Foundry Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 758; font-variation-settings: "wght" 758; }
+@font-face { font-family: "Pesaro Aviators Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 630; font-variation-settings: "wght" 630, "wdth" 84; }
+@font-face { font-family: "Istanbul Signal Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Istanbul Forge Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 758; font-variation-settings: "wght" 758; }
+@font-face { font-family: "Istanbul Breakwater Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Ankara Meridian Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Bursa Crest Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 786; font-variation-settings: "wght" 786; }
+@font-face { font-family: "Bursa Orbit Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Izmir Watch Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 658; font-variation-settings: "wght" 658; }
+@font-face { font-family: "Izmir Bridge Display"; src: url("/world-type/changa.woff2") format("woff2"); font-display: swap; font-weight: 786; font-variation-settings: "wght" 786; }
+@font-face { font-family: "Manisa Mosaic Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Denizli Palisade Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 616; font-variation-settings: "wght" 616, "wdth" 91; }
+@font-face { font-family: "Mersin Freight Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Trabzon Forgefront Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Gaziantep Pharos Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Balıkesir Summit Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Antalya Foundry Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Eskişehir Aviators Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 658; font-variation-settings: "wght" 658; }
+@font-face { font-family: "Vilnius Signal Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867, "wdth" 89; }
+@font-face { font-family: "Kaunas Forge Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Klaipėda Breakwater Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Šiauliai Meridian Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Panevėžys Crest Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Jonava Orbit Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Utena Watch Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Kėdainiai Bridge Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Alytus Mosaic Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Gargždai Palisade Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Athens Signal Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853, "wdth" 96; }
+@font-face { font-family: "Piraeus Forge Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Thessaloniki Breakwater Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Patras Meridian Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Peristeri Crest Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Marousi Orbit Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 602; font-variation-settings: "wght" 602, "wdth" 98; }
+@font-face { font-family: "Rhodes Watch Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 644; font-variation-settings: "wght" 644; }
+@font-face { font-family: "Karditsa Bridge Display"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Lavrio Mosaic Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Mykonos Palisade Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Ioannina Freight Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 686; font-variation-settings: "wght" 686; }
+@font-face { font-family: "Heraklion Forgefront Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Volos Pharos Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Larissa Summit Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "São Paulo Signal Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 672; font-variation-settings: "wght" 672; }
+@font-face { font-family: "Rio de Janeiro Forge Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 772; font-variation-settings: "wght" 772; }
+@font-face { font-family: "Bauru Breakwater Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 758; font-variation-settings: "wght" 758, "wdth" 96; }
+@font-face { font-family: "Franca Meridian Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Brasília Crest Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 744; font-variation-settings: "wght" 744; }
+@font-face { font-family: "Belo Horizonte Orbit Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Curitiba Watch Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Mogi das Cruzes Bridge Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "São José dos Campos Mosaic Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Pato Branco Palisade Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 744; font-variation-settings: "wght" 744, "wdth" 103; }
+@font-face { font-family: "Caxias do Sul Freight Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Fortaleza Forgefront Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Recife Pharos Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Salvador Summit Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Vitória Foundry Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867; }
+@font-face { font-family: "Campinas Aviators Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853, "wdth" 83; }
+@font-face { font-family: "Porto Alegre Cyclones Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Sorocaba Arc Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 658; font-variation-settings: "wght" 658; }
+@font-face { font-family: "Buenos Aires Signal Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 730; font-variation-settings: "wght" 730; }
+@font-face { font-family: "Buenos Aires Forge Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Córdoba Breakwater Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Córdoba Meridian Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 658; font-variation-settings: "wght" 658; }
+@font-face { font-family: "Comodoro Rivadavia Crest Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Corrientes Orbit Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Corrientes Watch Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 758; font-variation-settings: "wght" 758; }
+@font-face { font-family: "Junín Bridge Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Chivilcoy Mosaic Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839, "wdth" 78; }
+@font-face { font-family: "Mar del Plata Palisade Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Santiago del Estero Freight Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "La Banda Forgefront Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Oberá Pharos Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Olavarría Summit Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Lanús Foundry Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 730; font-variation-settings: "wght" 730, "wdth" 110; }
+@font-face { font-family: "Formosa Aviators Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Río Cuarto Cyclones Display"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "San Luis Arc Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Sydney Signal Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Melbourne Forge Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Melbourne Breakwater Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Perth Meridian Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 630; font-variation-settings: "wght" 630; }
+@font-face { font-family: "Adelaide Crest Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825, "wdth" 85; }
+@font-face { font-family: "Brisbane Orbit Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Cairns Watch Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 644; font-variation-settings: "wght" 644; }
+@font-face { font-family: "Wollongong Bridge Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Hobart Mosaic Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 588; font-variation-settings: "wght" 588, "wdth" 79; }
+@font-face { font-family: "Auckland Palisade Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Seoul Signal Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 744; font-variation-settings: "wght" 744, "wdth" 77; }
+@font-face { font-family: "Seoul Forge Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 716; font-variation-settings: "wght" 716, "wdth" 117; }
+@font-face { font-family: "Suwon Breakwater Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Busan Meridian Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 744; font-variation-settings: "wght" 744; }
+@font-face { font-family: "Changwon Crest Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Daegu Orbit Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839, "wdth" 90; }
+@font-face { font-family: "Wonju Watch Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Goyang Bridge Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Ulsan Mosaic Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Anyang Palisade Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Beijing Signal Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853; }
+@font-face { font-family: "Beijing Forge Display"; src: url("/world-type/changa.woff2") format("woff2"); font-display: swap; font-weight: 772; font-variation-settings: "wght" 772; }
+@font-face { font-family: "Shanghai Breakwater Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Guangzhou Meridian Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Dongguan Crest Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 716; font-variation-settings: "wght" 716; }
+@font-face { font-family: "Shenzhen Orbit Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Hangzhou Watch Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Ningbo Bridge Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Nanjing Mosaic Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Suzhou Palisade Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Jinan Freight Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Qingdao Forgefront Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Shenyang Pharos Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 730; font-variation-settings: "wght" 730, "wdth" 84; }
+@font-face { font-family: "Changchun Summit Display"; src: url("/world-type/titilliumweb.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Tianjin Foundry Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Taiyuan Aviators Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 644; font-variation-settings: "wght" 644; }
+@font-face { font-family: "Chengdu Cyclones Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825, "wdth" 97; }
+@font-face { font-family: "Ürümqi Arc Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 630; font-variation-settings: "wght" 630; }
+@font-face { font-family: "Quanzhou Ripple Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Jinhua Garrison Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Sapporo Signal Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Sendai Forge Display"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Akita Breakwater Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Utsunomiya Meridian Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 574; font-variation-settings: "wght" 574, "wdth" 86; }
+@font-face { font-family: "Maebashi Crest Display"; src: url("/world-type/titilliumweb.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Ota Orbit Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Koshigaya Watch Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Funabashi Bridge Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Kashiwa Mosaic Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Tokyo Palisade Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Tachikawa Freight Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811, "wdth" 104; }
+@font-face { font-family: "Yokohama Forgefront Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Kawasaki Pharos Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Niigata Summit Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Toyama Foundry Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Kanazawa Aviators Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839; }
+@font-face { font-family: "Nagoya Cyclones Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 616; font-variation-settings: "wght" 616; }
+@font-face { font-family: "Kariya Arc Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Toyohashi Ripple Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Kyoto Garrison Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 744; font-variation-settings: "wght" 744; }
+@font-face { font-family: "Osaka Helix Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 716; font-variation-settings: "wght" 716, "wdth" 91; }
+@font-face { font-family: "Kobe Granite Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Shiga Harbour Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 755; font-variation-settings: "wght" 755; }
+@font-face { font-family: "Hiroshima Kiln Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 630; font-variation-settings: "wght" 630; }
+@font-face { font-family: "Saga Gliders Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 702; font-variation-settings: "wght" 702; }
+@font-face { font-family: "Naha Wayfarers Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Portland ME Foundry College Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Providence Cyclones College Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811, "wdth" 92; }
+@font-face { font-family: "Hartford Meridians College Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Albany Railhawks College Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Newark Anchors College Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 644; font-variation-settings: "wght" 644; }
+@font-face { font-family: "Wilmington Comets College Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Pittsburgh Dunes College Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Harrisburg Gales College Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Baltimore Voyagers College Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 560; font-variation-settings: "wght" 560, "wdth" 93; }
+@font-face { font-family: "Richmond Foundry College Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Norfolk Cyclones College Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 602; font-variation-settings: "wght" 602; }
+@font-face { font-family: "Roanoke Meridians College Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Raleigh Stonebreakers College Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839, "wdth" 103; }
+@font-face { font-family: "Greensboro Thunderheads College Display"; src: url("/world-type/anybody.woff2") format("woff2"); font-display: swap; font-weight: 867; font-variation-settings: "wght" 867, "wdth" 64; }
+@font-face { font-family: "Winston-Salem Timberline College Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 730; font-variation-settings: "wght" 730; }
+@font-face { font-family: "Charlotte Dunes College Display"; src: url("/world-type/changa.woff2") format("woff2"); font-display: swap; font-weight: 758; font-variation-settings: "wght" 758; }
+@font-face { font-family: "Greenville SC Gales College Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Columbia Voyagers College Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Charleston Kestrels College Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Savannah Halos College Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Jacksonville Pioneers College Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797, "wdth" 111; }
+@font-face { font-family: "Orlando Stonebreakers College Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Tampa Thunderheads College Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Gainesville Timberline College Display"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Mobile Anchors College Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Birmingham Comets College Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 741; font-variation-settings: "wght" 741; }
+@font-face { font-family: "Montgomery Oaks College Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Pensacola Kestrels College Display"; src: url("/world-type/titilliumweb.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "New Orleans Halos College Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 616; font-variation-settings: "wght" 616; }
+@font-face { font-family: "Baton Rouge Pioneers College Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Lexington Cyclones College Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Louisville Meridians College Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825; }
+@font-face { font-family: "Knoxville Railhawks College Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 730; font-variation-settings: "wght" 730; }
+@font-face { font-family: "Chattanooga Anchors College Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Asheville Comets College Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 616; font-variation-settings: "wght" 616; }
+@font-face { font-family: "Huntington Oaks College Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Detroit Gales College Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 702; font-variation-settings: "wght" 702, "wdth" 124; }
+@font-face { font-family: "Grand Rapids Voyagers College Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Toledo Foundry College Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Cleveland Cyclones College Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 688; font-variation-settings: "wght" 688; }
+@font-face { font-family: "Buffalo Meridians College Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 702; font-variation-settings: "wght" 702, "wdth" 98; }
+@font-face { font-family: "Erie Railhawks College Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Chicago Thunderheads College Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797, "wdth" 99; }
+@font-face { font-family: "Peoria Timberline College Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Indianapolis Dunes College Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Fort Wayne Gales College Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 630; font-variation-settings: "wght" 630; }
+@font-face { font-family: "South Bend Voyagers College Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Evansville Foundry College Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Milwaukee Halos College Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Madison Pioneers College Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 546; font-variation-settings: "wght" 546, "wdth" 100; }
+@font-face { font-family: "Green Bay Stonebreakers College Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 755; font-variation-settings: "wght" 755; }
+@font-face { font-family: "Duluth Thunderheads College Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 588; font-variation-settings: "wght" 588; }
+@font-face { font-family: "Minneapolis Timberline College Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Fargo Dunes College Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 825; font-variation-settings: "wght" 825, "wdth" 110; }
+@font-face { font-family: "Des Moines Comets College Display"; src: url("/world-type/anybody.woff2") format("woff2"); font-display: swap; font-weight: 853; font-variation-settings: "wght" 853, "wdth" 71; }
+@font-face { font-family: "Omaha Oaks College Display"; src: url("/world-type/sora.woff2") format("woff2"); font-display: swap; font-weight: 716; font-variation-settings: "wght" 716; }
+@font-face { font-family: "Sioux Falls Kestrels College Display"; src: url("/world-type/changa.woff2") format("woff2"); font-display: swap; font-weight: 744; font-variation-settings: "wght" 744; }
+@font-face { font-family: "Lincoln Halos College Display"; src: url("/world-type/rubik.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Topeka Pioneers College Display"; src: url("/world-type/play.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Wichita Stonebreakers College Display"; src: url("/world-type/epilogue.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "St. Louis Meridians College Display"; src: url("/world-type/prompt.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Kansas City Railhawks College Display"; src: url("/world-type/archivo.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783, "wdth" 118; }
+@font-face { font-family: "Springfield MO Anchors College Display"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Tulsa Comets College Display"; src: url("/world-type/barlow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Oklahoma City Oaks College Display"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Little Rock Kestrels College Display"; src: url("/world-type/exo.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Dallas Voyagers College Display"; src: url("/world-type/urbanist.woff2") format("woff2"); font-display: swap; font-weight: 727; font-variation-settings: "wght" 727; }
+@font-face { font-family: "Fort Worth Foundry College Display"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Austin Cyclones College Display"; src: url("/world-type/titilliumweb.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "San Antonio Meridians College Display"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 602; font-variation-settings: "wght" 602; }
+@font-face { font-family: "Houston Railhawks College Display"; src: url("/world-type/exo2.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "El Paso Anchors College Display"; src: url("/world-type/figtree.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783; }
+@font-face { font-family: "Denver Timberline College Display"; src: url("/world-type/redhatdisplay.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811; }
+@font-face { font-family: "Colorado Springs Dunes College Display"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 716; font-variation-settings: "wght" 716; }
+@font-face { font-family: "Salt Lake City Gales College Display"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Ogden Voyagers College Display"; src: url("/world-type/spacegrotesk.woff2") format("woff2"); font-display: swap; font-weight: 602; font-variation-settings: "wght" 602; }
+@font-face { font-family: "Boise Foundry College Display"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Missoula Cyclones College Display"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 688; font-variation-settings: "wght" 688, "wdth" 80; }
+@font-face { font-family: "Albuquerque Pioneers College Display"; src: url("/world-type/overpass.woff2") format("woff2"); font-display: swap; font-weight: 797; font-variation-settings: "wght" 797; }
+@font-face { font-family: "Santa Fe Stonebreakers College Display"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Phoenix Thunderheads College Display"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 674; font-variation-settings: "wght" 674; }
+@font-face { font-family: "Tucson Timberline College Display"; src: url("/world-type/bricolagegrotesque.woff2") format("woff2"); font-display: swap; font-weight: 688; font-variation-settings: "wght" 688, "wdth" 79; }
+@font-face { font-family: "Las Vegas Dunes College Display"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Reno Gales College Display"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 783; font-variation-settings: "wght" 783, "wdth" 106; }
+@font-face { font-family: "San Diego Oaks College Display"; src: url("/world-type/bigshoulders.woff2") format("woff2"); font-display: swap; font-weight: 755; font-variation-settings: "wght" 755; }
+@font-face { font-family: "Long Beach Kestrels College Display"; src: url("/world-type/chivo.woff2") format("woff2"); font-display: swap; font-weight: 769; font-variation-settings: "wght" 769; }
+@font-face { font-family: "Irvine Halos College Display"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 616; font-variation-settings: "wght" 616; }
+@font-face { font-family: "Fresno Pioneers College Display"; src: url("/world-type/mavenpro.ttf") format("truetype"); font-display: swap; font-weight: 755; font-variation-settings: "wght" 755; }
+@font-face { font-family: "Bakersfield Stonebreakers College Display"; src: url("/world-type/chakrapetch.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Santa Barbara Thunderheads College Display"; src: url("/world-type/tomorrow.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "Sacramento Railhawks College Display"; src: url("/world-type/cabin.woff2") format("woff2"); font-display: swap; font-weight: 532; font-variation-settings: "wght" 532, "wdth" 81; }
+@font-face { font-family: "Oakland Anchors College Display"; src: url("/world-type/rokkitt.woff2") format("woff2"); font-display: swap; font-weight: 741; font-variation-settings: "wght" 741; }
+@font-face { font-family: "Eugene Comets College Display"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 574; font-variation-settings: "wght" 574; }
+@font-face { font-family: "Portland OR Oaks College Display"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 755; font-variation-settings: "wght" 755; }
+@font-face { font-family: "Salem Kestrels College Display"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 811; font-variation-settings: "wght" 811, "wdth" 117; }
+@font-face { font-family: "Spokane Halos College Display"; src: url("/world-type/anybody.woff2") format("woff2"); font-display: swap; font-weight: 839; font-variation-settings: "wght" 839, "wdth" 78; }
+@font-face { font-family: "HD League BSBL"; src: url("/world-type/goldman.woff2") format("woff2"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League NABL"; src: url("/world-type/bungee.woff2") format("woff2"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League IBL"; src: url("/world-type/graduate.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League IB2"; src: url("/world-type/michroma.woff2") format("woff2"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League ECL"; src: url("/world-type/audiowide.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League FPL"; src: url("/world-type/tourney.woff2") format("woff2"); font-display: swap; font-weight: 780; font-variation-settings: "wght" 780; }
+@font-face { font-family: "HD League GBL"; src: url("/world-type/bowlbyonesc.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League IPL"; src: url("/world-type/aldrich.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League TSL"; src: url("/world-type/fugazone.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League LPL"; src: url("/world-type/quantico.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League HBL"; src: url("/world-type/orbitron.ttf") format("truetype"); font-display: swap; font-weight: 780; font-variation-settings: "wght" 780; }
+@font-face { font-family: "HD League BPL"; src: url("/world-type/jura.woff2") format("woff2"); font-display: swap; font-weight: 700; font-variation-settings: "wght" 700; }
+@font-face { font-family: "HD League APL"; src: url("/world-type/unbounded.woff2") format("woff2"); font-display: swap; font-weight: 780; font-variation-settings: "wght" 780; }
+@font-face { font-family: "HD League OPS"; src: url("/world-type/kanit.woff2") format("woff2"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League KPL"; src: url("/world-type/russoone.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League CPL"; src: url("/world-type/stardosstencil.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League JPL"; src: url("/world-type/blackhansans.woff2") format("woff2"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD League college"; src: url("/world-type/squadaone.ttf") format("truetype"); font-display: swap; font-weight: 400; font-variation-settings: "wght" 400; }
+@font-face { font-family: "HD Conference appalachian"; src: url("/world-type/bigshouldersstencil.woff2") format("woff2"); font-display: swap; font-weight: 765; }
+@font-face { font-family: "HD Conference atlantic-coast"; src: url("/world-type/anybody.woff2") format("woff2"); font-display: swap; font-weight: 765; }
+@font-face { font-family: "HD Conference carolina-piedmont"; src: url("/world-type/saira.woff2") format("woff2"); font-display: swap; font-weight: 765; }
+@font-face { font-family: "HD Conference crossroads"; src: url("/world-type/titilliumweb.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference great-lakes"; src: url("/world-type/changa.woff2") format("woff2"); font-display: swap; font-weight: 765; }
+@font-face { font-family: "HD Conference gulf-states"; src: url("/world-type/rajdhani.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference lone-star"; src: url("/world-type/teko.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference mid-atlantic"; src: url("/world-type/oxanium.woff2") format("woff2"); font-display: swap; font-weight: 765; }
+@font-face { font-family: "HD Conference midwest"; src: url("/world-type/oswald.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference mountain"; src: url("/world-type/barlowsemicondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference pacific-north"; src: url("/world-type/barlowcondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference pacific-south"; src: url("/world-type/alegreyasanssc.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference prairie"; src: url("/world-type/firasansextracondensed.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference southern-tide"; src: url("/world-type/yanonekaffeesatz.woff2") format("woff2"); font-display: swap; font-weight: 700; }
+@font-face { font-family: "HD Conference southwest"; src: url("/world-type/trispace.woff2") format("woff2"); font-display: swap; font-weight: 765; }
+@font-face { font-family: "HD Conference upper-lakes"; src: url("/world-type/syne.woff2") format("woff2"); font-display: swap; font-weight: 765; }

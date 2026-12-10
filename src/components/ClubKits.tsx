@@ -1,6 +1,6 @@
-import { getStockMark } from '../data/teamLogos';
-import { clubCrestImage, clubCrestPrefix } from '../game/clubCrests';
-import { createPlaceholderCrest } from '../game/clubIdentity';
+import { sponsorFor } from '../data/sponsors';
+import { resolveClubCrest } from '../game/resolveClubCrest';
+import { clubCrestImage } from '../game/clubCrests';
 import { clubTypeface } from '../game/clubTheme';
 import { useId, useState } from 'react';
 import { clubStrip, kitPatterns, kitSides, type KitPattern, type KitTeam } from '../game/clubVisuals';
@@ -23,14 +23,8 @@ export const kitMotifs: Record<KitPattern, string> = {
 // Place the club's simplified mark as a sewn patch. A custom upload keeps its own colours.
 function shirtEmblem(team: KitTeam) {
   const saved = team.miniLogoUrl ?? team.logoUrl;
-  if (saved) {
-    const generated = saved.startsWith(clubCrestPrefix) ||
-      saved === createPlaceholderCrest(team.shortName, team.primaryColor, team.secondaryColor);
-    return <image href={generated ? clubCrestImage(team, 'small') : saved} width="24" height="24"/>;
-  }
-  const mark = getStockMark(team.id);
-  return mark ? <path d={mark.path} fill="currentColor" fillRule="evenodd"/> :
-    <image href={clubCrestImage(team, 'small')} width="24" height="24"/>;
+  const source = resolveClubCrest(team.id, team, saved, 'small') ?? clubCrestImage(team, 'small');
+  return <image href={source} width="24" height="24" />;
 }
 
 const shorts = 'M15 91q35-4 70 0l7 48-2 3q-17 3-32-1l-8-24-8 24q-14 4-32 1l-2-3Z';
@@ -44,6 +38,7 @@ export function ClubKits({ team }: { team: KitTeam }) {
   const id = useId();
   const [view, setView] = useState<'front' | 'back'>('front');
   const emblem = shirtEmblem(team);
+  const sponsor = sponsorFor(team.id);
   const isFront = view === 'front';
   const neckline = isFront ? 'Q37 12 42 15l8 4 8-4q6-3 9-12' : 'Q50 11 67 3';
   const collar = `M33 3${neckline}`;
@@ -95,6 +90,10 @@ export function ClubKits({ team }: { team: KitTeam }) {
               <path d={arms} stroke={k.trim} strokeWidth="3.3"/><path d={collar} stroke={k.trim} strokeWidth="3.6"/>
               <path d={arms} stroke={k.body} strokeWidth=".78"/><path d={collar} stroke={k.body} strokeWidth=".83"/>
             </g>
+            {isFront && <svg x="26" y="20" width="8" height="8" viewBox="0 0 46 49" overflow="hidden" aria-hidden="true">
+              <rect width="46" height="49" rx="7" fill="#111923" />
+              <image href={sponsor.artwork} width="196" height="49" />
+            </svg>}
             {isFront && <g transform="translate(65 20) scale(.29)" color={k.text}>{emblem}</g>}
             <text x="50" y={isFront ? 43 : 31} className="kit-lettering kit-wordmark" style={letterStyle}
               fontSize={textSize} textLength={word.length >= 7 ? 62 : undefined} lengthAdjust="spacingAndGlyphs"

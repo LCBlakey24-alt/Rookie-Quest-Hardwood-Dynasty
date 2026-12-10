@@ -49,7 +49,7 @@ const outlines = [
   'M25 5h46l16 17-4 43-35 26L13 65 9 22z',
 ];
 
-export type CrestClub = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor'>;
+export type CrestClub = Pick<Team, 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor'> & Partial<Pick<Team, 'tertiaryColor'>>;
 export type CrestVariant = 'badge' | 'small' | 'mono';
 
 function pigment(raw: string, fallback: string) {

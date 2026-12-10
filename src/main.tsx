@@ -27,6 +27,8 @@ import './styles/nabl.css';
 import './styles/mobile-browser.css';
 import './styles/front-office.css';
 import './styles/game-settings.css';
+import './styles/world-fonts.css';
+import './styles/world-presentation.css';
 
 
 const removeControllerFocus = enableControllerFocus();
