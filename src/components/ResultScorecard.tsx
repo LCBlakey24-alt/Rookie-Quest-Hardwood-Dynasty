@@ -1,6 +1,7 @@
 import type { SimulatedGameResult, PlayerBoxScore } from '../game/simulateGame';
 import { regulationPeriods } from '../game/competitionRules';
 import type { Team } from '../types/basketball';
+import { MatchVenueHeader } from './MatchVenueHeader';
 import { MatchScoreboard } from './MatchScoreboard';
 import { StatsTable } from './StatsTable';
 import { PlayerPortrait } from './PlayerPortrait';
@@ -36,10 +37,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
   const leaders = homeBoxScore.some(row => row.points > 0) && awayBoxScore.some(row => row.points > 0);
 
   return <article className="result-scorecard" aria-labelledby="final-report-heading">
-    <header className="result-report-title">
-      <h2 id="final-report-heading">Match report</h2>
-      <p>{winner.name} win by {margin}{game.neutralVenue && ' · Neutral court'}</p>
-    </header>
+    <MatchVenueHeader title="Match report" headingId="final-report-heading" home={home} neutral={game.neutralVenue}
+      rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
     <MatchScoreboard label="Final score" home={{ team: home, score: game.homeScore }} away={{ team: away, score: game.awayScore }}>
       <strong>Final</strong>
       {(game.overtime || overtimeCount > 0) && <span>{overtimeCount > 1 ? overtimeCount + 'OT' : 'OT'}</span>}

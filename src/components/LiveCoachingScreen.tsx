@@ -1,5 +1,6 @@
 import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
-import { leagueForRules } from '../data/competitions';
+import { MatchVenueHeader } from './MatchVenueHeader';
+import { LivePeriodScores } from './LivePeriodScores';
 import { type FixtureWorkload, workloadLimit } from '../game/fixtureWorkload';
 import { PlayerPortrait } from './PlayerPortrait';
 import { MatchScoreboard } from './MatchScoreboard';
@@ -130,10 +131,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
-    <header className="broadcast-masthead">
-      <h2>Match night</h2>
-      <p>{college ? 'College basketball' : leagueForRules(live.rules)} <span aria-hidden="true"> / </span> {match.neutralVenue ? 'Neutral court' : match.home.team.city}</p>
-    </header>
+    <MatchVenueHeader title="Match night" home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
     <div className="broadcast-desk">
       <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
         away={{ team: match.away.team, score: displayed.away }}
@@ -171,24 +169,29 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     {atBreak && !time.finished && <p className="broadcast-break" role="status" ref={intervalBanner} key={time.index}>
       <strong>{periodName(time.index)} complete</strong> · Set the lineup and tactics for {periodName(time.index + 1)}.
     </p>}
-    <section className="broadcast-feed" aria-label="Play by play">
-      <div className="broadcast-feed-header">
-        <h2><ListOrdered aria-hidden="true" /> Play by play</h2>
-        <label><input type="checkbox" checked={highlights} onChange={(e) => setHighlights(e.target.checked)} /> Key plays only</label>
-        <label>Period <select aria-label="Period" value={periodView} onChange={(e) => setPeriodView(Number(e.target.value))}>
-          <option value={-1}>Current period</option>
-          {live.periods.map((_, i) => <option key={i} value={i}>{periodName(i)}</option>)}
-        </select></label>
-      </div>
-      {feed.length ? <ol className="live-feed" tabIndex={0}>{feed.map(({ line, index }, position) => {
-        const stamp = /^(\S+ · \d+:\d{2}|\S+ ends) · (.+)$/.exec(line);
-        return <li key={index} ref={index === visibleCount - 1 ? newestPlay : undefined}>
-          <div className="broadcast-event-time">{position === 0 && <small>Latest</small>}{stamp?.[1]}</div>
-          <span>{stamp ? stamp[2] : line}</span>
-        </li>;
-      })}</ol>
-        : <p className="muted">No recorded events to show for this period yet.</p>}
-    </section>
+    <div className="live-game-evidence">
+      <section className="broadcast-feed" aria-label="Play by play">
+        <div className="broadcast-feed-header">
+          <h2><ListOrdered aria-hidden="true" /> Play by play</h2>
+          <label><input type="checkbox" checked={highlights} onChange={(e) => setHighlights(e.target.checked)} /> Key plays only</label>
+          <label>Period <select aria-label="Period" value={periodView} onChange={(e) => setPeriodView(Number(e.target.value))}>
+            <option value={-1}>Current period</option>
+            {live.periods.map((_, i) => <option key={i} value={i}>{periodName(i)}</option>)}
+          </select></label>
+        </div>
+        {feed.length ? <ol className="live-feed" tabIndex={0}>{feed.map(({ line, index }, position) => {
+          const stamp = /^(\S+ · \d+:\d{2}|\S+ ends) · (.+)$/.exec(line);
+          // Archived play-by-play is saved as text. Match the engine's two scoring descriptions.
+          const points = /\) (?:scores ([23])\b|makes ([1-3])\/\d+ free throws\.)/.exec(line);
+          return <li key={index} ref={index === visibleCount - 1 ? newestPlay : undefined}>
+            <div className="broadcast-event-time">{position === 0 && <small>Latest</small>}{stamp?.[1]}</div>
+            <span>{points && <b className="feed-points" aria-hidden="true">+{points[1] ?? points[2]}</b>}{stamp ? stamp[2] : line}</span>
+          </li>;
+        })}</ol>
+          : <p className="muted">No recorded events to show for this period yet.</p>}
+      </section>
+      <LivePeriodScores live={live} totals={time} displayed={displayed} home={match.home.team} away={match.away.team} />
+    </div>
     <div className="result-grid">
       <fieldset className="panel" disabled={watching || time.finished}>
         <legend id="live-lineup" tabIndex={-1}>Lineup for the next minute</legend>
@@ -265,7 +268,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           {tacticOptions.reboundingFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
       </fieldset>
     </div>
-    <details className="broadcast-stats"><summary>Period scores and fouls</summary>
+    {(teamFouls || live.personalFouls) && <details className="broadcast-stats"><summary>Fouls and bonus</summary>
       {teamFouls && !animating && <div className="tactics-summary-row" aria-label="Team fouls and bonus">
         <span>{time.index >= 4 && !live.rules ? 'Q4 + overtime' : college && time.index >= 2 ? 'H2 + overtime' : periodName(time.index)} team fouls</span>
         {(['home', 'away'] as const).map((side) => {
@@ -279,10 +282,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           <span key={player.id}>{player.name} ({team}): {count} PF{count === foulOutAt(live) ? ' · Fouled out'
             : count === foulOutAt(live) - 1 ? ' · One from fouling out' : ''}</span>) : <span>No personal fouls yet</span>}
       </div>}
-      <div className="tactics-summary-row" aria-label="Period scoring">
-        {live.periods.map((p, i) => <span key={i}>{periodName(i)}: {p.homeScore - (i === time.index ? time.home - displayed.home : 0)}–{p.awayScore - (i === time.index ? time.away - displayed.away : 0)}</span>)}
-      </div>
-    </details>
+      {animating && <p className="muted">Foul totals update after this minute.</p>}
+    </details>}
     <button className="secondary-action" onClick={exportSave}>Export Save</button>
   </article>;
 }

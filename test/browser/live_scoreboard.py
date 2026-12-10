@@ -56,6 +56,10 @@ with sync_playwright() as pw:
             board = page.get_by_role('region', name='Live score')
             expect(board.get_by_role('heading', name='Q1', exact=True)).to_be_visible()
             expect(board).to_contain_text('10:00')
+            periods = page.get_by_role('table', name='Score by period')
+            period_rows = periods.locator('tbody tr')
+            expect(period_rows).to_have_count(4)
+            expect(period_rows.nth(1).locator('td')).to_have_text(['—', '—'])
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.get_by_label('Playback speed').select_option(mode)
             page.clock.install()
@@ -64,6 +68,8 @@ with sync_playwright() as pw:
                 page.clock.run_for(710)
                 button(page, 'Pause and Coach').click()
                 paused = board.inner_text()
+                scores = board.locator('.broadcast-team > strong').all_text_contents()
+                expect(period_rows.first.locator('td')).to_have_text(scores)
                 feed = page.get_by_role('region', name='Play by play')
                 paused_feed = feed.inner_text()
                 expect(button(page, 'Finish this minute')).to_be_visible()
@@ -89,6 +95,12 @@ with sync_playwright() as pw:
                     next_period.click()
                 page.clock.run_for(3000)
             expect(final).to_be_visible()
+            last_score = [int(score) for score in board.locator('.broadcast-team > strong').all_text_contents()]
+            totals = period_rows.evaluate_all("""rows => rows.reduce((totals, row) => {
+                const cells = row.querySelectorAll('td');
+                return totals.map((n, i) => n + Number(cells[i].textContent));
+            }, [0, 0])""")
+            assert totals == last_score
             final.click()
         open_slots(page)
         data = json.loads(exported(page, 'Export Fixture comparison'))

@@ -27,22 +27,12 @@
   background: transparent !important;
 }
 .live-coaching :is(h1, h2, p) { margin-block: 0; }
-.broadcast-masthead {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: .2rem .85rem;
-}
-.broadcast-masthead h2,
 .broadcast-feed-header h2,
 .live-coaching .result-grid legend {
   font: 800 1.6rem/1.1 "Barlow Condensed", system-ui, sans-serif;
   letter-spacing: .018em;
   color: #f4f5f6;
 }
-.broadcast-masthead h2 { font-size: clamp(2rem, 3.7vw, 3.35rem); text-transform: uppercase; letter-spacing: -.008em; }
-.broadcast-masthead p { color: #c7d1d9; font-size: .93rem; font-weight: 650; }
-.broadcast-masthead p span { padding-inline: .3rem; color: var(--club-accent); }
 .broadcast-desk { background: #0d151d; }
 .broadcast-board {
   container-type: inline-size;
@@ -341,7 +331,6 @@
   .live-coaching-page > button.secondary-action { justify-self: start; min-height: 44px; }
   .live-coaching-page > .gm-calendar { width: 100%; }
   .broadcast-board { grid-template-columns: minmax(0, 1fr) max(4.9rem, 23%) minmax(0, 1fr); }
-  .broadcast-masthead h2 { font-size: 2.1rem; }
   .broadcast-feed .live-feed { max-height: 13rem; }
   .live-feed li { grid-template-columns: 4.8rem minmax(0, 1fr); gap: .3rem; padding-inline: .68rem; }
   .live-clock-controls { padding: .45rem; gap: .3rem .65rem; }

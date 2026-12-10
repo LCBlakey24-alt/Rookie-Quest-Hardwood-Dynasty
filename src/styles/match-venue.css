@@ -1,0 +1,41 @@
+.match-venue {
+  display: flex;
+  gap: clamp(.55rem, 1.5vw, 1.25rem);
+  align-items: center;
+  padding: .95rem clamp(.8rem, 2vw, 1.7rem);
+  border-block-end: 2px solid var(--club-trim-rule, #657481);
+  background: #111c27;
+  color: #f6f7f8;
+}
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .match-venue {
+    background: linear-gradient(90deg, #0b131ff2, #0c1724e3 35%, #0c17246b 70%, #0b131fe8),
+      var(--game-arena, url('/art/nabl-arena.webp')) center 44% / cover;
+  }
+  .match-venue[data-arena="domestic"] { --game-arena: url('/art/bsbl-arena.webp'); }
+}
+.match-venue .league-mark { width: clamp(2rem, 4vw, 3.5rem); height: auto; }
+.match-venue-copy { min-width: 0; overflow-wrap: anywhere; }
+.match-venue-copy p { margin: 0; font: 750 .77rem/1.3 system-ui, sans-serif; color: #e6d3a7; letter-spacing: .06em; text-transform: uppercase; }
+.match-venue-copy h2 { margin: .12rem 0; font: 800 clamp(1.65rem, 3.1vw, 2.8rem)/1.05 "Barlow Condensed", system-ui, sans-serif; text-transform: uppercase; }
+.match-venue-copy > div { font-size: .9rem; color: #d8e0e7; }
+.match-venue .sponsor-lockup { margin-inline-start: auto; flex: none; }
+.live-game-evidence { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(13rem, 1fr); gap: .9rem; align-items: start; }
+.live-periods { min-width: 0; padding: .75rem 1rem; border: 1px solid #3b4956; background: #111a23; }
+.live-periods h2 { font: 800 1.55rem/1.1 "Barlow Condensed", system-ui, sans-serif; color: #f4f5f6; }
+.live-periods table { width: 100%; margin-top: .6rem; border-collapse: collapse; table-layout: fixed; color: #e5edf3; font-variant-numeric: tabular-nums; }
+.live-period-label { width: 4rem; }
+.live-periods th, .live-periods td { text-align: center; padding: .3rem .15rem; }
+.live-periods thead { color: #bec9d3; font-size: .8rem; }
+.live-periods abbr { text-decoration: none; overflow-wrap: anywhere; }
+.live-periods tbody th { font-size: .84rem; color: #c9d2dc; }
+.live-periods tbody tr { border-top: 1px solid #2f3c49; }
+.live-periods td { position: relative; isolation: isolate; font-weight: 750; }
+.live-periods td i { position: absolute; z-index: -1; top: 20%; height: 60%; border-inline-end: 2px solid var(--away-ink); left: 0; background: color-mix(in srgb, var(--away-ink) 22%, transparent); }
+.live-periods td:first-child i { inset-inline: auto 0; border-inline: 0; border-inline-start: 2px solid var(--home-ink); background: color-mix(in srgb, var(--home-ink) 22%, transparent); }
+.feed-points { display: inline-block; vertical-align: .06em; padding: .12em .42em; margin-inline-end: .45em; background: #263b47; color: #ebf5f8; border: 1px solid #536e79; font: 750 .82em/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .live-game-evidence { grid-template-columns: minmax(0, 1fr); }
+  .match-venue { flex-wrap: wrap; }
+  .match-venue-copy { flex: 1 1 10rem; }
+}
