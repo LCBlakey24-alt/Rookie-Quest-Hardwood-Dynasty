@@ -1,3 +1,4 @@
+import { fixtureKits, type KitPair } from './game/fixtureUniforms';
 import { venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
 import { ArenaOperationsPanel } from './components/ArenaOperationsPanel';
@@ -394,10 +395,16 @@ export function App({ initialNamed, storageNotice }: {
   const outstanding = remainingFixtures(seasonFixtures, results);
 
   function fixtureArenaInfo(fixture: Fixture) {
-    if (fixture.neutralVenue) return {};
     const home = getTeam(fixture.homeTeamId, effectiveTeams);
+    const away = getTeam(fixture.awayTeamId, effectiveTeams);
+    const selection = {
+      kits:fixtureKits(home,away,currentSeason,fixture.id,careerHistory.fixtureUniforms),
+      onKits:(pair:KitPair) => setCareerHistory(history => ({...history, fixtureUniforms:{
+        ...pair, season:currentSeason,fixtureId:fixture.id,homeId:home.id,awayId:away.id}}))
+    };
+    if (fixture.neutralVenue) return selection;
     const venue = venueAt(careerHistory.arenas?.[home.id] ?? openingArena(), home, leagueName, fixtureDays.get(fixture.id) ?? arenaDay);
-    return { capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
+    return { ...selection, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
   const nextArenaFixture = nextHomeGate(outstanding, selectedTeam.id);
@@ -1113,6 +1120,7 @@ export function App({ initialNamed, storageNotice }: {
         rng: simulationRng,
       },
     );
+    match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
     const venue = homeIsUser && day !== undefined ? venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(), home.team,leagueName,day) : undefined;
     const gate = leagueName === 'BSBL' && homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {

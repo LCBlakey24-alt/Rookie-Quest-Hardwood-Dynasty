@@ -1,10 +1,11 @@
+import { UniformImage } from './UniformImage';
 import { useStudioPortrait } from './useStudioPortrait';
 import { rosterBankAppearance } from '../data/worldPortraitBank';
 import { memo, useId, useMemo, useState } from 'react';
 import type { Player } from '../types/basketball';
 import { blend, clubTypeface } from '../game/clubTheme';
-import { clubStrip, hasRoundCollar, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
-import { kitMotifs } from './ClubKits';
+import { clubStrip, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
+import { kitMotifs, shirtEmblem } from './ClubKits';
 
 const skin = [
   ['#f2c9ac','#c98971'], ['#eab492','#b97558'], ['#d5a17a','#a4684f'], ['#c4865e','#88513c'],
@@ -126,7 +127,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
   const jersey = team ? clubStrip(team, kitSide) : trainingVest;
-  const neck = hasRoundCollar(jersey.pattern) ? 'c4 21 38 21 42 0' : 'q6 12 21 18 15-6 21-18';
+  const neck = 'c4 21 38 21 42 0';
   const uniform = `M0 144q13-12 15-28l18-8 6-2${neck}l6 2 18 8q2 16 15 28Z`;
   const knitCollar = 'M39 106' + neck;
   const typeface = clubTypeface(team?.id ?? '', jersey.font ? { base: '', font: jersey.font } : team?.brand);
@@ -289,11 +290,11 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     <g clipPath={`url(#${id}-jersey)`}>
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
       <path d={uniform} fill={`url(#${id}-cloth)`}/>
+      {team && <svg x="0" y="106" width="120" height="39" viewBox="44 91 192 104" preserveAspectRatio="none">
+        <UniformImage team={team} side={kitSide} small />
+      </svg>}
       <path d="m26 113 7 31m61-31-7 31" stroke="#121722" strokeWidth="1.6" opacity=".28"/>
-      {team && !compact && <g aria-hidden="true">
-        <path d="M81 116h10v5l-5 3-5-3Z" fill={jersey.body} stroke={jersey.trim} strokeWidth=".6"/>
-        <text x="86" y="120.7" textAnchor="middle" fontSize="3.1" fontWeight="750" fill={jersey.text}>{team.shortName}</text>
-      </g>}
+      {team && !compact && <g aria-hidden="true" data-layer="crest" transform="translate(81 116) scale(.42)">{shirtEmblem(team)}</g>}
       <path d="m27 112 5-2m-4.4 3.6 5-2" fill="none" stroke={jersey.trim} strokeWidth=".72"/>
       {jersey.wordmark && <text x="60" y="140" textAnchor="middle" fill={jersey.text} stroke={jersey.body} strokeWidth="1.5" paintOrder="stroke"
         fontSize="10.6" fontWeight={typeface.weight} letterSpacing={typeface.tracking} fontFamily={`"${typeface.family}", system-ui, sans-serif`}

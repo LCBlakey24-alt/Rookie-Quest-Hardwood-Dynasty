@@ -51,7 +51,7 @@
   background: radial-gradient(ellipse at 40% 16%, #3d5060 0%, #23303b 51%, #151d27 100%);
   border: 1px solid #43546b;
 }
-.club-kit-studio .club-kits svg { margin: 0 auto; width: 142px; max-width: 100%; height: auto; filter: drop-shadow(0 2px 3px #0008); }
+.club-kit-studio .club-kits figure > svg { margin: 0 auto; width: 142px; max-width: 100%; height: auto; filter: drop-shadow(0 2px 3px #0008); }
 .club-kit-studio .club-kits figcaption { display: grid; gap: .24rem; justify-items: center; color: #edf4ff; }
 .kit-lettering { font-family: var(--club-heading-font, system-ui), sans-serif; font-weight: var(--club-heading-weight, 900); }
 .kit-swatches { display: inline-flex; gap: .27rem; }
@@ -99,3 +99,23 @@
   line-height: 1.25;
 }
 .scouting-player-name .player-portrait { width: 2.1rem; height: auto; aspect-ratio: 5 / 6; border-color: #647587; border-radius: 2px; }
+
+@font-face { font-family: 'Bristol Kit Fulbo'; src: url('/club-fonts/bristol-kit/Fulbo-Argenta.otf') format('opentype'); font-display: swap; }
+@font-face { font-family: 'Bristol Kit Serati'; src: url('/club-fonts/bristol-kit/Serati-Italic.ttf') format('truetype'); font-style: italic; font-display: swap; }
+.club-kit-studio .club-kits figure > svg { width: clamp(88px, 10vw, 132px); }
+.club-kit-perspective { flex-wrap: wrap; align-items: center; }
+.kit-player-picker { display: flex; align-items: center; gap: .4rem; font-size: .8rem; }
+.fixture-uniforms, .directory-uniforms { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+.fixture-uniforms { border: 1px solid #425367; margin: .7rem 0; border-radius: .4rem; }
+.fixture-uniforms legend { padding: 0 .4rem; font-weight: 650; }
+.fixture-uniforms label { display: flex; align-items: center; gap: .6rem; }
+.fixture-uniforms label span { display: grid; gap: .3rem; }
+.fixture-uniforms p { flex-basis: 100%; margin: 0; text-align: center; }
+.directory-uniforms figure { margin: 0; text-align: center; font-size: .75rem; }
+.kit-inspect { background: transparent; color: #d9e7f4; border: 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; padding: .35rem .65rem; }
+.kit-lightbox { max-width: min(95vw, 29rem); max-height: 92dvh; padding: 1rem; border: 1px solid #546477; border-radius: .5rem; background: radial-gradient(ellipse at 40% 32%, #354553, #131c26); color: #f2f5f8; text-align: center; }
+.kit-lightbox::backdrop { background: #080d14c9; }
+.kit-lightbox header { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
+.kit-lightbox header h3 { font-size: 1.1rem; margin: 0; }
+.kit-lightbox > svg { display: block; height: min(68dvh, 640px); width: auto; max-width: 100%; margin: .5rem auto; }
+.result-uniforms { margin-block: .5rem; }

@@ -1,3 +1,7 @@
+import { KitThumbnail } from './UniformImage';
+import { clubStrip, kitSides, type KitSide } from '../game/clubVisuals';
+import { contrast } from '../game/clubTheme';
+import type { KitPair } from '../game/fixtureUniforms';
 import { getTeamProfile } from '../data/teamProfiles';
 import { clubThemeProperties } from '../game/clubTheme';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
@@ -8,6 +12,8 @@ import { TeamLogo } from './TeamLogo';
 import '../styles/fixture-briefing.css';
 
 type Props = {
+  kits?: KitPair;
+  onKits?: (kits:KitPair) => void;
   fixture: Fixture;
   day?: number;
   capacity?: number;
@@ -40,7 +46,7 @@ function RecentForm({ team, games }: { team: Team; games: SimulatedGameResult[] 
   </ol>;
 }
 
-export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, onArena }: Props) {
+export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, onArena, kits, onKits }: Props) {
   const record = (club: Team) => standings.find(row => row.teamId === club.id);
   const recent = (club: Team) => results.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).slice(-5);
   const homeRow = record(home);
@@ -77,6 +83,18 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results, 
         </>}
       </tbody>
     </table>
+    {kits && <fieldset className="fixture-uniforms"><legend>Match uniforms</legend>
+      {(['home','away'] as const).map(position => {
+        const club=position==='home' ? home : away;
+        return <label key={position}><KitThumbnail team={club} side={kits[position]}/><span>{club.shortName}
+          <select aria-label={club.name+' match uniform'} value={kits[position]} disabled={!onKits}
+            onChange={e => onKits?.({...kits,[position]:e.target.value as KitSide})}>
+            {kitSides.map(side => <option value={side} key={side}>{side==='alternate'?'Third':side==='home'?'Home':'Away'}</option>)}
+          </select></span></label>;
+      })}
+      {contrast(clubStrip(home,kits.home).body,clubStrip(away,kits.away).body)<3 &&
+        <p role="status">These shirts have similar colours. Choose a contrasting strip.</p>}
+    </fieldset>}
     <p className="briefing-series"><strong>Last meeting</strong><span>{meeting
       ? `${lastHome.name} ${meeting.homeScore}–${meeting.awayScore} ${lastAway.name}`
       : 'First meeting this regular season'}</span></p>

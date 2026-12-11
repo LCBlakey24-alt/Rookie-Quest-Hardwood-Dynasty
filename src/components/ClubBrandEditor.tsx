@@ -1,3 +1,4 @@
+import { sponsors, type SponsorId } from '../data/sponsors';
 import { useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
@@ -65,6 +66,8 @@ export function ClubBrandEditor({ team, onColour, onBrand, onKit }: {
 export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (kit: ClubKit) => void }) {
   const [side, setSide] = useState<KitSide>('home');
   const kit = team.kit ?? normalizeClubKit(undefined, team.id, team.primaryColor);
+  const [pickedPlayer,setPickedPlayer] = useState('');
+  const playerId = team.roster?.find(p => p.id === pickedPlayer)?.id ?? team.roster?.[0]?.id;
   const picked = kit.strips?.[side] ?? {};
   const strip = clubStrip(team, side);
   const update = (partial: Partial<StripDesign>) => onChange({
@@ -81,6 +84,26 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
       <Colour label="Kit trim" value={strip.trim} change={trim => update({ trim })} />
       <label>Kit pattern <select value={strip.pattern} onChange={e => update({ pattern: e.target.value as KitPattern })}>
         {patterns.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      {playerId && <>
+        <label>Player for numbering <select value={playerId} onChange={e => setPickedPlayer(e.target.value)}>
+          {team.roster?.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>
+        <label>Jersey number <input inputMode="numeric" maxLength={2} placeholder="Preview default"
+          value={kit.squadNumbers?.[playerId] ?? ''} onChange={e => {
+            const value=e.target.value;
+            if (!/^\d{0,2}$/.test(value)) return;
+            const squadNumbers={...kit.squadNumbers};
+            if(value) squadNumbers[playerId]=value; else delete squadNumbers[playerId];
+            onChange({...kit,squadNumbers});
+          }}/></label>
+      </>}
+      <label>Kit partner <select value={kit.sponsor ?? ''} onChange={e => onChange({...kit, sponsor:(e.target.value || undefined) as SponsorId | 'none' | undefined})}>
+        <option value="">Club partner</option><option value="none">No sponsor</option>
+        {sponsors.map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+      </select></label>
+      <label>Manufacturer mark <select value={kit.maker ?? 'rookie'} onChange={e => onChange({...kit, maker:e.target.value as ClubKit['maker']})}>
+        <option value="rookie">Rookie Quest</option><option value="none">Unbranded</option>
       </select></label>
       <label>Chest text <input maxLength={18} value={picked.wordmark ?? strip.wordmark}
         onChange={e => update({ wordmark: e.target.value })} /></label>
@@ -111,6 +134,13 @@ export function ManagedKits({ team, confirmedKit, onSave }: {
     <summary>Club kits</summary>
     {editing ? <>
       <ClubKitEditor team={{ ...team, kit: draft ?? team.kit }} onChange={setDraft} />
+      <button type="button" className="option-button" onClick={() => {
+        const current = draft ?? team.kit;
+        setDraft({
+          ...normalizeClubKit(undefined, team.id, team.primaryColor),
+          squadNumbers: current?.squadNumbers, sponsor: current?.sponsor, maker: current?.maker,
+        });
+      }}>Restore club designs</button>
       <button type="button" className="primary-action" onClick={() => {
         if (draft) {
           const kit = normalizeClubKit(draft, team.id, team.primaryColor);

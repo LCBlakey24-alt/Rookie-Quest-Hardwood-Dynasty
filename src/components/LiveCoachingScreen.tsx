@@ -199,7 +199,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         {five.map((id, i) => {
           const player = candidates.find(candidate => candidate.id === id);
           return <label key={i} className="live-five-slot">
-            {player && <PlayerPortrait player={player} team={match[live.sides].team} kitSide={live.sides} compact decorative />}
+            {player && <PlayerPortrait player={player} team={match[live.sides].team} kitSide={match.kits?.[live.sides] ?? live.sides} compact decorative />}
             <span className="live-slot-caption"><strong>{player?.position}</strong> Slot {i + 1}</span>
             <select aria-label={`Slot ${i + 1}`} value={id} onChange={event => onFive(five.map((other, index) => index === i ? event.target.value : other))}>
               {candidates.filter(p => p.id === id || !five.includes(p.id)).map(p =>
