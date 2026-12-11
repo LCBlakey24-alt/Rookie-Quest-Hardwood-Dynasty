@@ -99,3 +99,18 @@
   line-height: 1.25;
 }
 .scouting-player-name .player-portrait { width: 2.1rem; height: auto; aspect-ratio: 5 / 6; border-color: #647587; border-radius: 2px; }
+
+/* Licensed type is scoped to the stock Bristol kit, not the club's UI font. */
+@font-face {
+  font-family: "Bristol Kit Serati";
+  src: url("/club-fonts/bristol-kit/Serati-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bristol Kit Fulbo";
+  src: url("/club-fonts/bristol-kit/Fulbo-Argenta.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
