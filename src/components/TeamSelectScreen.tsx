@@ -1,3 +1,4 @@
+import { KitThumbnail } from './UniformImage';
 import { ClubWordmark } from './ClubWordmark';
 import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, quarterLength, regulationPeriods } from '../game/competitionRules';
@@ -325,6 +326,10 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
                 <summary>Club background</summary>
                 <p>{team.city}, {team.nation} · Founded {team.foundedYear}</p>
                 <p>{team.identity}</p><p>{team.legacyStory}</p>
+                <div className="directory-uniforms" aria-label={team.name+' uniform collection'}>
+                  {(['home','away','alternate'] as const).map(side => <figure key={side}><KitThumbnail team={team} side={side}/>
+                    <figcaption>{side==='alternate'?'Third':side==='home'?'Home':'Away'}</figcaption></figure>)}
+                </div>
                 {profile && <div className="team-profile-mini">
                   <strong>{profile.arena}</strong><span>{profile.motto}</span><span>{profile.fanCulture}</span>
                   <span>Rivals · {profile.rivalries.join(' · ')}</span>

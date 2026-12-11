@@ -1,4 +1,6 @@
-import { clubHeadlines, contrast, type ClubFont } from './clubTheme';
+import roadColours from '../data/uniformRoad.json';
+import { sponsors, type SponsorId } from '../data/sponsors';
+import { blend, clubHeadlines, contrast, type ClubFont } from './clubTheme';
 import { clubInsignia } from './clubCrests';
 import type { Player, Team } from '../types/basketball';
 
@@ -6,6 +8,7 @@ export const kitPatterns = {
   breakwater: 'Diagonal sash', crown: 'Chest band', pillars: 'Vertical stripes', flare: 'V chevron',
   rivets: 'Twin rails', herald: 'Split panel', bolt: 'Lightning', outlaw: 'Pinstripes',
   fox: 'Shoulder yoke', tide: 'Wave', dragon: 'Rising diagonal', glacier: 'Central stripe',
+  plain: 'Tailored solid', fade: 'Dip-dye gradient', terrace: 'Stepped hem', spindle: 'Woven diamond',
 } as const;
 export type KitPattern = keyof typeof kitPatterns;
 export const hasRoundCollar = (pattern: KitPattern) => ['tide', 'outlaw', 'glacier', 'pillars', 'crown'].includes(pattern);
@@ -16,6 +19,9 @@ export type StripDesign = {
   font?: ClubFont; number?: string; outline?: string | null;
 };
 export type ClubKit = {
+  squadNumbers?: Record<string,string>;
+  sponsor?: SponsorId | 'none';
+  maker?: 'rookie' | 'none';
   strips?: Partial<Record<KitSide, StripDesign>>;
   pattern: KitPattern; away: string; awayPattern?: KitPattern;
   homeText?: string; awayText?: string; homeNumber?: string; awayNumber?: string;
@@ -32,10 +38,10 @@ const stockPatterns: Record<string, KitPattern> = {
   'bristol-breakers': 'breakwater', 'london-lionsgate': 'crown', 'manchester-titans': 'pillars',
   'birmingham-blaze': 'flare', 'sheffield-steel': 'rivets', 'newcastle-knights': 'herald',
   'leeds-lightning': 'bolt', 'nottingham-outlaws': 'outlaw', 'leicester-foxes': 'fox',
-  'brighton-waves': 'tide', 'cardiff-dragons': 'dragon', 'glasgow-giants': 'glacier',
+  'brighton-waves': 'tide', 'cardiff-dragons': 'dragon', 'glasgow-giants': 'glacier', 'nabl-orl': 'dragon',
 };
 
-function hash(key: string) {
+export function hash(key: string) {
   let hashValue = 2166136261;
   for (const ch of key) hashValue = Math.imul(hashValue ^ ch.charCodeAt(0), 16777619);
   hashValue ^= hashValue >>> 16;
@@ -119,7 +125,7 @@ const color = (value: unknown, fallback: string) =>
   typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 const bestOn = (body: string, light: string, dark: string) => contrast(body, dark) >= contrast(body, light) ? dark : light;
 const visibleOn = (body: string) => bestOn(body, '#ffffff', '#030405');
-export type KitTeam = Pick<Team, 'logoUrl' | 'miniLogoUrl' | 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'> & { city?: string };
+export type KitTeam = Pick<Team, 'logoUrl' | 'miniLogoUrl' | 'id' | 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'kit' | 'brand'> & { city?: string; roster?: readonly Pick<Player,'id'|'name'>[] };
 const kitText = (value: unknown) => typeof value === 'string'
   ? value.replace(/[^\p{L}\p{N}&' .-]/gu, '').trim().slice(0, 18) : '';
 const optionalColour = (value: unknown) => color(value, '');
@@ -137,18 +143,25 @@ function cleanStrip(raw: StripDesign): StripDesign {
 }
 const alternatePatterns: Record<KitPattern, KitPattern> = {
   breakwater: 'tide', crown: 'herald', pillars: 'flare', flare: 'dragon', rivets: 'glacier', herald: 'outlaw',
-  bolt: 'rivets', outlaw: 'pillars', fox: 'breakwater', tide: 'fox', dragon: 'bolt', glacier: 'crown',
+  bolt: 'rivets', outlaw: 'pillars', fox: 'breakwater', tide: 'fox', dragon: 'bolt', glacier: 'crown', plain: 'spindle', fade: 'terrace', terrace: 'outlaw', spindle: 'plain',
 };
 const patternChoices = Object.keys(kitPatterns) as KitPattern[];
 
+export function defaultRoadColour(home:string) {
+  return bestOn(blend(home, '#000000', .09), '#fafbfe', '#070b12');
+}
+const roadPalette: Record<string,string[]> = roadColours;
 export function normalizeClubKit(value: ClubKit | undefined, teamId: string, homeColor: string): ClubKit {
   const home = color(homeColor, '#0b1020');
-  const fallbackAway = bestOn(home, '#f3f6fc', '#101827');
+  const calibrated = roadPalette[teamId];
+  const fallbackAway = calibrated?.[0] === home.toLowerCase() ? calibrated[1] : defaultRoadColour(home);
   const strips: Partial<Record<KitSide, StripDesign>> = {};
   for (const side of kitSides) {
     const raw = value?.strips?.[side];
     if (raw && typeof raw === 'object') strips[side] = cleanStrip(raw);
   }
+  const squadNumbers = Object.fromEntries(Object.entries(value?.squadNumbers ?? {})
+    .filter(([id, n]) => id.length > 0 && typeof n === 'string' && /^\d{1,2}$/.test(n)));
   const chosenPattern = value?.pattern && Object.hasOwn(kitPatterns, value.pattern) ? value.pattern : undefined;
   const pattern = chosenPattern ?? stockPatterns[teamId] ?? patternChoices[hash(teamId) % patternChoices.length];
   // Only design an alternate for a blank kit. Previously saved club-wide patterns
@@ -156,9 +169,17 @@ export function normalizeClubKit(value: ClubKit | undefined, teamId: string, hom
   if (!chosenPattern && !strips.alternate?.pattern) {
     strips.alternate = { ...strips.alternate, pattern: alternatePatterns[pattern] };
   }
+  const savedAway = value?.awayPattern && Object.hasOwn(kitPatterns, value.awayPattern);
+  if (!chosenPattern && !strips.away?.pattern && !savedAway) {
+    const options = patternChoices.filter(p => p !== pattern && p !== alternatePatterns[pattern]);
+    strips.away = { ...strips.away, pattern: teamId === 'bristol-breakers' ? 'breakwater' : options[hash(teamId + ':road') % options.length] };
+  }
   return {
     ...(Object.keys(strips).length ? { strips } : {}), pattern,
     away: color(value?.away, fallbackAway),
+    ...(Object.keys(squadNumbers).length ? {squadNumbers} : {}),
+    ...(value?.sponsor === 'none' || sponsors.some(([id]) => id === value?.sponsor) ? { sponsor:value?.sponsor } : {}),
+    ...(value?.maker === 'none' || value?.maker === 'rookie' ? {maker:value.maker} : {}),
     ...(value?.awayPattern && Object.hasOwn(kitPatterns, value.awayPattern) ? { awayPattern: value.awayPattern } : {}),
     ...(kitText(value?.homeText) ? { homeText: kitText(value?.homeText) } : {}),
     ...(kitText(value?.awayText) ? { awayText: kitText(value?.awayText) } : {}),

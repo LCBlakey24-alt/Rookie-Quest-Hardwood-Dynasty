@@ -1,3 +1,4 @@
+import { KitThumbnail } from './UniformImage';
 import { ArenaInterior } from './ArenaInterior';
 import type { SimulatedGameResult, PlayerBoxScore } from '../game/simulateGame';
 import { regulationPeriods } from '../game/competitionRules';
@@ -10,7 +11,7 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
 import '../styles/result-scorecard.css';
 
-function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]; side: 'home' | 'away' }) {
+function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]; side: import('../game/clubVisuals').KitSide }) {
   const high = Math.max(...box.map(player => player.points));
   if (!(high > 0)) return null;
   const leaders = box.filter(player => player.points === high);
@@ -47,6 +48,13 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       <strong>Final</strong>
       {(game.overtime || overtimeCount > 0) && <span>{overtimeCount > 1 ? overtimeCount + 'OT' : 'OT'}</span>}
     </MatchScoreboard>
+    {game.kits && <details className="result-uniforms"><summary>Game uniforms</summary><div className="directory-uniforms">
+      {(['home','away'] as const).map(side => {
+        const team = side==='home' ? home : away;
+        const strip = game.kits![side];
+        return <figure key={side}><KitThumbnail team={team} side={strip}/><figcaption>{team.shortName} · {strip==='alternate'?'Third':strip==='home'?'Home':'Away'}</figcaption></figure>;
+      })}
+    </div></details>}
     {(splits.length > 0 || leaders) && <div className="result-scorecard-evidence">
       {splits.length > 0 && <section className="result-linescore" aria-labelledby="result-periods-heading">
         <h3 id="result-periods-heading">Score by period</h3>
@@ -60,8 +68,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       </section>}
       {leaders && <section className="result-leaders" aria-labelledby="result-scorers-heading">
         <h3 id="result-scorers-heading">Leading scorers</h3>
-        <ScoringLeaders team={home} box={homeBoxScore} side="home" />
-        <ScoringLeaders team={away} box={awayBoxScore} side="away" />
+        <ScoringLeaders team={home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
+        <ScoringLeaders team={away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
       </section>}
     </div>}
   </article>;

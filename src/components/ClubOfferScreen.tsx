@@ -103,7 +103,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
                 <PlayerPortraitName player={player} team={team} position />
               </li>)}</ul>}
             </details>
-            <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} /></details>
+            <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} league={league} /></details>
           </section>
         </div>
         <section className="offer-panel offer-routine" aria-label="Management responsibilities">

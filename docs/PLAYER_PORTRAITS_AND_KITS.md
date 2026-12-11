@@ -23,3 +23,5 @@ Open **Club kits** on the GM dashboard to inspect the home, away and alternate s
 Stock British home fronts use the nickname and away fronts use the city. The twelve club fonts are bundled with the game. Each strip inherits the club face unless it has its own lettering choice. The alternate defaults to the secondary club colour. Old saves still use their existing home and away design fields. A saved per-strip choice overrides only that strip.
 
 The GM interface derives readable accents and dark surfaces from the club palette. Kit previews render the chosen colours. Text warns when a number is difficult to read or the home and away colours are similar. The optional automatic number colour chooses a light or dark ink. On roster portraits, the home jersey follows the club’s kit and the face follows the player’s saved appearance.
+
+The offline production catalogue, team inventory, studio contrast results and league contact sheets are in [the uniform production report](uniforms/README.md).

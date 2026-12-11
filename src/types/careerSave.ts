@@ -122,6 +122,7 @@ export type CareerHistory = {
   gmCommunications?: GMCommunications;
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;
+  fixtureUniforms?: import('../game/fixtureUniforms').FixtureUniforms;
   matchdayTicket?: TicketSelection;
   arenas?: Record<string, import('../game/arenaOperations').Arena>;
   matchdayReceipts?: GateReceipt[];
