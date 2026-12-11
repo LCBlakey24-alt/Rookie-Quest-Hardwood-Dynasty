@@ -1,3 +1,4 @@
+import { StaffOutfitCollection } from './StaffGarment';
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
 import { useState, type ReactNode } from 'react';
@@ -111,6 +112,7 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
           ? {...current,department:normaliseDepartment({...current.department,offer:undefined})}:current);}} />}
       {children}
 
+      <StaffOutfitCollection team={team}/>
       <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
 
       <article className="panel staff-panel">

@@ -53,3 +53,31 @@ test('a stock-roster retiree keeps his player ID so the illustrated face redraws
     assert.equal(member.formerPlayerId, undefined, member.id);
   }
 });
+
+test('staff keep their job-specific clothing through the transition from candidate to employee', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createElement } = await import('react');
+  const { StaffPortrait } = await vite.ssrLoadModule('/src/components/StaffPortrait.tsx');
+  const { PlayerPortrait } = await vite.ssrLoadModule('/src/components/PlayerPortrait.tsx');
+  const { outfitForRole } = await mod('game/staffOutfits');
+  const { hiringRoles } = await mod('game/staffDepartment');
+  assert.deepEqual(Object.keys(outfitForRole).sort(), [...hiringRoles, 'General Manager'].sort());
+  const team = teams[0];
+  const appearance = { version: 1, seed: 451 };
+  const member = { id: 'staff-alumni-example', name:'Jules Carter', role:'Head Scout', formerPlayerId:'example', appearance };
+  const render = (props) => renderToStaticMarkup(createElement(StaffPortrait, props));
+  const neutral = render({member});
+  const signed = render({member,team});
+  const moved = render({member:{...member,role:'Physio'},team:teams[1]});
+  assert.match(neutral,/data-staff-outfit="vest"/);
+  assert.doesNotMatch(neutral,/data-staff-club=/);
+  assert.match(signed,/data-staff-club="bristol-breakers"/);
+  assert.match(moved,/data-staff-outfit="pullover"/);
+  assert.doesNotMatch(moved,/data-staff-club="bristol-breakers"/);
+  const player = renderToStaticMarkup(createElement(PlayerPortrait,{player:{id:'example',name:member.name,appearance},team}));
+  const face = html => html.match(/data-face-recipe="([^"]+)"/)[1];
+  assert.equal(face(player),face(moved));
+  assert.equal(face(signed),face(neutral));
+  assert.doesNotMatch(signed,/data-uniform-source=/);
+  assert.doesNotMatch(player,/data-staff-outfit=/);
+});

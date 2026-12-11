@@ -1,3 +1,5 @@
+import { StaffGarment } from './StaffGarment';
+import type { StaffOutfit } from '../game/staffOutfits';
 import { UniformImage } from './UniformImage';
 import { useStudioPortrait } from './useStudioPortrait';
 import { rosterBankAppearance } from '../data/worldPortraitBank';
@@ -113,6 +115,7 @@ type PortraitProps = {
   decorative?: boolean;
   compact?: boolean;
   kitSide?: KitSide;
+  staffOutfit?: StaffOutfit;
   mediaFace?: number;
 };
 
@@ -122,7 +125,7 @@ const trainingVest = {
   pattern: 'pillars', wordmark: '', font: undefined,
 } as const;
 
-export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace }: PortraitProps) {
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
@@ -202,7 +205,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     <path d={backboard} fill={`url(#${id}-studio)`}/>
     <path d="M0 0h76L0 87Z" fill="#e2ece2" opacity=".05"/>
     <path d="M120 0v144H31l78-79Z" fill="#0e1723" opacity=".21"/>
-    <path d={shoulders} fill={`url(#${id}-neck)`}/>
+    <path d={staffOutfit ? 'M42 94h36l4 48H38Z' : shoulders} fill={`url(#${id}-neck)`}/>
     {(!studio || studio.failed || loaded === false) && !loaded && <g data-portrait-layer="illustration">
       <path d="M45 96q13 12 30 2l2 6q-13 5-15 15-16-6-17-23Z" fill={shadow} opacity=".62"/>
       <path d="M17 118q12-5 22-10 4 7 12 13-18-6-29 4Z" fill={keyLight} opacity=".42"/>
@@ -286,7 +289,9 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
       preserveAspectRatio={studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
       onLoad={() => { settle(plate, true); setResolvedPlate({ path: plate, loaded: true }); }}
       onError={() => { settle(plate, false); setResolvedPlate({ path: plate, loaded: false }); }} />}
-    <path d={uniform} fill={jersey.body}/>
+    {staffOutfit ? <g transform="translate(-39 88) scale(.825)">
+      <StaffGarment outfit={staffOutfit} team={team} worn/>
+    </g> : <><path d={uniform} fill={jersey.body}/>
     <g clipPath={`url(#${id}-jersey)`}>
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
       <path d={uniform} fill={`url(#${id}-cloth)`}/>
@@ -303,7 +308,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     <g fill="none">
       <path d={armBinding} stroke={jersey.trim} strokeWidth="2.8"/><path d={knitCollar} stroke={jersey.trim} strokeWidth="3.1"/>
       <path d={knitCollar} stroke={jersey.body} strokeWidth=".7"/>
-    </g>
+    </g></>}
   </svg>;
 });
 

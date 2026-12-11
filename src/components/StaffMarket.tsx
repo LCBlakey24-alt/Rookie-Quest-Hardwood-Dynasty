@@ -114,7 +114,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
           return <tr key={candidate.id}>
             <td>
               <span className="staff-candidate-id">
-                <StaffPortrait member={candidate} team={team} />
+                <StaffPortrait member={candidate} />
                 <strong>{candidate.name}</strong>
               </span>
               <small>{candidate.role} · {candidate.department}</small>

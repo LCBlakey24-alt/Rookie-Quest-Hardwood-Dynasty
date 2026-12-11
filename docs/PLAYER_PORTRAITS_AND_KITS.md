@@ -14,7 +14,7 @@ Each plate ships two donor variants per feature in `NN-features.webp`, and one m
 
 To add more plates (or a dedicated set for another body of faces, such as staff): add the photographs, mark their landmarks in `scripts/portrait-landmarks.json`, run `scripts/portrait_studio.py` to cut the plates and two-variant atlases and write `src/data/studioGeometry.json`, then `scripts/portrait_studio_extra.py` for the third-donor atlases and `scripts/portrait_eye_retouch.py` to clear known donor hair locks. `test/career-portrait-assets.test.mjs` checks every shipped file's container and dimensions.
 
-Staff portraits reuse this system where honesty allows: a retired player on the staff keeps the real face he was saved with (`StaffPortrait` passes his appearance through `PlayerPortrait`), while named staff who never had a playing identity get a club monogram card rather than a face the plate bank cannot truthfully provide.
+Retired players keep their saved faces when they join the staff. Other staff cards pair initials with an outfit for their current job. In **Staff → Club Staff → Staff outfits**, the GM can inspect the coaching polo, performance quarter-zip, scouting vest and front-office blazer. Each garment uses a bundled grayscale textile master with club dye, trim and crest applied separately. Unsigned candidates wear neutral garments. The wardrobe is derived from the current contract role and club identity on load. [Bristol staff outfit preview](art/staff-outfits.webp)
 
 ## Club strips
 

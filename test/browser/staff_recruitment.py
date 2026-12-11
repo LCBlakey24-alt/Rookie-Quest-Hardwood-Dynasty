@@ -13,11 +13,22 @@ with sync_playwright() as runner:
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Staff').click()
+    outfits = page.locator('details.staff-outfit-collection')
+    outfits.locator('summary').click()
+    expect(outfits.get_by_role('img')).to_have_count(4)
+    assert page.evaluate('''async () => {
+      const images = [...document.querySelectorAll('.staff-outfit-grid image[filter]')];
+      return (await Promise.all(images.map(async el => {
+        const image = new Image(); image.src = el.getAttribute('href'); await image.decode();
+        return image.naturalWidth === 480 && image.naturalHeight === 600;
+      }))).every(Boolean);
+    }''')
     button('Staff Recruitment').click()
 
     market = page.get_by_role('table', name='Available staff candidates')
     rows = market.locator('tbody tr')
     expect(rows).to_have_count(46)
+    expect(rows.locator('[data-staff-club]')).to_have_count(0)
     wages = [int(row.locator('td').nth(1).inner_text().replace('£', '').replace(',', '')) for row in rows.all()]
     assert wages == sorted(wages)
     scouts = page.get_by_label('Sort by', exact=True)
@@ -41,6 +52,8 @@ with sync_playwright() as runner:
     button('Continue').click()
     button('Staff').click()
     expect(button(f'Release {candidate}')).to_be_visible()
+    hired = page.locator('.staff-card').filter(has=button(f'Release {candidate}'))
+    expect(hired.locator('[data-staff-outfit="vest"]')).to_have_attribute('data-staff-club','bristol-breakers')
     button('Staff Recruitment').click()
     expect(rows).to_have_count(45)
     expect(rows.filter(has_text=candidate)).to_have_count(0)
