@@ -21,7 +21,7 @@ Hardwood Dynasty is a web-based basketball management game where players build a
 - Fictional teams and players first
 - Web-based prototype
 - Manager mode as the first playable loop
-- Player career mode planned after the match/season engine works
+- My Career and Story Career are planned after the GM release checks
 - Dark sports command-centre UI using the Midnight Court theme
 
 ## First Playable Target
@@ -35,6 +35,13 @@ The first target is a small but working loop:
 5. View the result and box score
 6. Update the league table
 7. Progress through a season
+
+## Future player modes
+
+- **My Career** is an open-ended career as one player, from first opportunity through training, team moves, setbacks and retirement.
+- **Story Career** uses the same basketball systems for authored chapters with recurring characters, branching choices and consequences that carry forward.
+
+Build one playable month of My Career first, then one Story Career chapter. See the [player modes roadmap and acceptance checks](docs/PLAYER_CAREER.md).
 
 ## Project roadmap
 
