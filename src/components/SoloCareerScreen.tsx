@@ -5,9 +5,10 @@ import { clubThemeProperties } from '../game/clubTheme';
 import { fixtureDate, scheduledRoundDay } from '../game/fixtureCalendar';
 import { offensiveRoles, skillLabels, type OffensiveRole } from '../game/playerSkills';
 import { generateSeed } from '../game/rng';
-import { listSoloCareers, startSoloFixture, finishSoloFixture, saveSoloCareer, signSoloOffer, soloSeasonNumber, soloDrills, soloFixtures, soloPlayer, soloPositions,
+import { listSoloCareers, startSoloFixture, finishSoloFixture, saveSoloCareer, signSoloOffer, soloSeasonNumber, soloGameXp, pointsPerLevel, soloDrills, soloFixtures, soloPlayer, soloPositions,
   type SoloCareer, type SoloDrill } from '../game/soloCareer';
 import type { Position, Team } from '../types/basketball';
+import { SoloDevelopment } from './SoloDevelopment';
 import { SoloOffseason, SoloCareerHistory, SoloGameLog } from './SoloOffseason';
 import { ClubKits } from './ClubKits';
 import { PlayerPortrait } from './PlayerPortrait';
@@ -49,8 +50,10 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
     try {
       saveSoloCareer(next, career);
       setCareer(next); setError('');
+      return true;
     } catch (e) {
       setError(e instanceof Error && e.message.includes('elsewhere') ? e.message : 'Could not save this career. Check browser storage and try again.');
+      return false;
     }
   }
   const competition = competitions[career?.league ?? league];
@@ -117,6 +120,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
             <div><dt>Overall</dt><dd>{player!.overall}</dd></div>
             <div><dt>Points per game</dt><dd>{gameCount ? (career.games.reduce((n,g) => n + g.points, 0) / gameCount).toFixed(1) : '—'}</dd></div>
           </dl>
+          <a className="solo-training-link" href="#solo-development">Open player development</a>
           {career && !next && <dl className="solo-stats solo-season-totals">
             <div><dt>Season points</dt><dd>{career.games.reduce((n, g) => n + g.points, 0)}</dd></div>
             <div><dt>Rebounds</dt><dd>{career.games.reduce((n, g) => n + g.rebounds, 0)}</dd></div>
@@ -138,9 +142,10 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
               : <div className="solo-game-actions"><button className="solo-primary" onClick={() => persist(startSoloFixture(career, drill, role))}>Play to halftime <ArrowRight size={17}/></button>
                 <button className="solo-quick" onClick={() => persist(finishSoloFixture(startSoloFixture(career, drill, role), role))}>Train &amp; simulate fixture</button></div>}</div>}
           {last && <section className="solo-last" aria-label="Latest player result" aria-live="polite">
-            <h2>Last game</h2><strong>{ourScore! > theirScore! ? 'Win' : 'Loss'} {ourScore}–{theirScore} · {opponentOf(lastFixture.homeTeamId, lastFixture.awayTeamId).name}</strong><p>{last.points} PTS · {last.rebounds} REB · {last.assists} AST · {last.minutes} MIN</p></section>}
+            <h2>Last game</h2><strong>{ourScore! > theirScore! ? 'Win' : 'Loss'} {ourScore}–{theirScore} · {opponentOf(lastFixture.homeTeamId, lastFixture.awayTeamId).name}</strong><p>{last.points} PTS · {last.rebounds} REB · {last.assists} AST · {last.minutes} MIN · +{soloGameXp(last)} XP</p>{last.levelReached && <p className="solo-dev-receipt" role="status">Level {last.levelReached} reached · +{pointsPerLevel} skill points</p>}</section>}
         </section>}
       </div>
+      {career && <SoloDevelopment key={career.id} career={career} save={persist}/>}
       {career && !next && <SoloOffseason career={career} sign={club => persist(signSoloOffer(career, club))}/>}
       <details className="solo-detail"><summary>Your uniforms</summary><ClubKits team={team} player={career ?? { name: name.trim() || team.shortName, number: number || '0' }}/></details>
         {career && career.games.length > 0 && <details className="solo-detail"><summary>Season game log</summary>

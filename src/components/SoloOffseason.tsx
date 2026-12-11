@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { competitions } from '../data/competitions';
+import { skillLabels } from '../game/playerSkills';
 import { clubThemeProperties } from '../game/clubTheme';
 import { seasonClubFixtures, soloOffers, soloSeasonNumber, type SoloCareer, type SoloSeason } from '../game/soloCareer';
 import { ClubWordmark } from './ClubWordmark';
@@ -48,6 +49,8 @@ function ArchivedSeason({ entry, year }: { entry: SoloSeason; year: number }) {
       <dl className="solo-stats"><div><dt>Games</dt><dd>{entry.games.length}</dd></div>
         <div><dt>Points</dt><dd>{total('points')}</dd></div><div><dt>Rebounds</dt><dd>{total('rebounds')}</dd></div>
         <div><dt>Assists</dt><dd>{total('assists')}</dd></div></dl>
+      {entry.workouts?.length ? <p>Individual workouts · {entry.workouts.filter(w => w.fixtureId !== undefined).length}
+        {entry.workouts.some(w => w.fixtureId === undefined) && <> · Offseason camp · {entry.workouts.filter(w => w.fixtureId === undefined).map(w => skillLabels[w.skill]).join(', ')}</>}</p> : null}
       <SoloGameLog entry={entry} year={year}/>
     </>}
   </details>;

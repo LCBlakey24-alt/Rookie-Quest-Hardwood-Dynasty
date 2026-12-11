@@ -6,7 +6,7 @@ const server = await createServer({ configFile: false, appType: 'custom', optimi
   server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 const { competitions, leagueKeys } = await server.ssrLoadModule('/src/data/competitions.ts');
-const { startSoloFixture, finishSoloFixture, soloFixtures, soloPlayer, soloOffers, signSoloOffer, soloSeasonNumber } = await server.ssrLoadModule('/src/game/soloCareer.ts');
+const { soloDevelopment, soloGameXp, soloTrainingWindow, trainSoloSkill, upgradeSoloSkill, startSoloFixture, finishSoloFixture, soloFixtures, soloPlayer, soloOffers, signSoloOffer, soloSeasonNumber } = await server.ssrLoadModule('/src/game/soloCareer.ts');
 
 test('a rookie plays the correct league fixture and the same second half after a save round-trip', () => {
   for (const league of leagueKeys) {
@@ -74,4 +74,68 @@ test('offseason offers match the new club rotation and preserve the completed ye
     assert.equal(soloSeasonNumber(renewal), 3);
     assert.deepEqual(renewal.history.map(h => h.clubId), [first.clubId, transfer.clubId]);
   }
+});
+
+test('current and archived fixtures fund levels and upgrades exactly once; a halftime save keeps its roster', () => {
+  const old = { version: 1, id: 'player-growth', seed: 17, face: 1, number: '11', league: 'BSBL',
+    clubId: competitions.BSBL.teams[0].id, position: 'PG', name: 'Alex Mason', games: [] };
+  const fixtures = soloFixtures(old);
+  const prior = fixtures.slice(0, 3).map(f => ({ fixtureId: f.id, drill: 'pass', role: 'Automatic',
+    homeScore: 82, awayScore: 70, minutes: 20, points: 10, rebounds: 3, assists: 2 }));
+  const legacy = { ...old, games: prior };
+  assert.equal(soloDevelopment(legacy).xp, 120);
+  assert.equal(soloDevelopment(legacy).points, 2);
+  assert.equal(soloGameXp({ points: 40, rebounds: 20, assists: 20 }), 40);
+  const slot = soloTrainingWindow(legacy);
+  const trained = trainSoloSkill(legacy, 'handle', slot.key);
+  assert.equal(soloPlayer(trained).skills.handle, soloPlayer(legacy).skills.handle + 1);
+  assert.equal(soloDevelopment(trained).xp, 145);
+  assert.equal(trainSoloSkill(trained, 'mid', slot.key), trained);
+  const improved = upgradeSoloSkill(trained, 'mid');
+  assert.equal(soloPlayer(improved).skills.mid, soloPlayer(trained).skills.mid + 1);
+  const spent = upgradeSoloSkill(improved, 'mid');
+  assert.equal(soloDevelopment(spent).points, 0);
+  assert.equal(upgradeSoloSkill(spent, 'mid'), spent);
+  const pending = startSoloFixture(spent, 'finish', 'Automatic');
+  const side = pending.halftime.match.home.team.id === old.clubId ? 'home' : 'away';
+  assert.equal(pending.halftime.match[side].team.roster.at(-1).skills.mid, soloPlayer(spent).skills.mid);
+  assert.equal(trainSoloSkill(pending, 'mid', soloTrainingWindow(pending).key), pending);
+  const pendingWithPoints = startSoloFixture(legacy, 'finish', 'Automatic');
+  assert.equal(upgradeSoloSkill(pendingWithPoints, 'mid'), pendingWithPoints);
+  const done = finishSoloFixture(JSON.parse(JSON.stringify(pending)), 'Automatic');
+  assert.equal(soloDevelopment(done).xp, 145 + soloGameXp(done.games.at(-1)));
+  assert.equal(soloTrainingWindow(done).remaining, 1);
+});
+
+test('three offseason sessions award permanent skill and XP gains and the next season unlocks a fresh workout', () => {
+  const entry = { version: 1, id: 'camp', name: 'Riley Gray', position: 'SF', number: '12', face: 0, seed: 91, league: 'BSBL',
+    clubId: competitions.BSBL.teams[1].id, games: [] };
+  const games = soloFixtures(entry).map(f => ({ fixtureId: f.id, drill: 'pass', role: 'Automatic',
+    homeScore: 80, awayScore: 69, minutes: 13, points: 3, rebounds: 1, assists: 1 }));
+  let career = { ...entry, games };
+  const base = soloDevelopment(career);
+  const original = soloPlayer(career).skills.freeThrow;
+  for (let remaining = 3; remaining > 0; remaining--) {
+    const slot = soloTrainingWindow(career);
+    assert.equal(slot.phase, 'offseason');
+    assert.equal(slot.remaining, remaining);
+    career = trainSoloSkill(career, 'freeThrow', slot.key);
+    assert.equal(trainSoloSkill(career, 'above', slot.key), career);
+  }
+  assert.equal(trainSoloSkill(career, 'mid', soloTrainingWindow(career).key), career);
+  assert.equal(soloDevelopment(career).xp, base.xp + 150);
+  assert.ok(soloDevelopment(career).level > base.level);
+  assert.equal(soloPlayer(career).skills.freeThrow, original + 6);
+  const veteran = { ...entry, history: [{ league: entry.league, clubId: entry.clubId, games },
+    { league: entry.league, clubId: entry.clubId, games }] };
+  assert.ok(soloDevelopment(veteran).points > 0);
+  assert.equal(soloPlayer(veteran).skills.pass, 99);
+  assert.equal(upgradeSoloSkill(veteran, 'pass'), veteran);
+  assert.equal(trainSoloSkill(veteran, 'pass', soloTrainingWindow(veteran).key), veteran);
+  const advanced = signSoloOffer(career, soloOffers(career)[2].team.id);
+  assert.deepEqual(soloDevelopment(advanced), soloDevelopment(career));
+  assert.deepEqual(soloPlayer(advanced).skills, soloPlayer(career).skills);
+  assert.equal(advanced.history[0].workouts.length, 3);
+  assert.equal(soloTrainingWindow(advanced).phase, 'season');
+  assert.equal(soloTrainingWindow(advanced).remaining, 1);
 });

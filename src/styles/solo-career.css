@@ -72,3 +72,26 @@
 .solo-offer dd { margin: .02rem 0 0; font-weight: 650; }
 .solo-offer button { margin-top: auto; }
 .solo-history .solo-stats { margin-top: 1rem; }
+.solo-training-link { display: inline-flex; align-items: center; min-height: 44px; color: #f2d194; }
+.solo-development { margin-block: 1.2rem; color: #eef3f7; background: #111c27; border: 1px solid #405163; scroll-margin-block-start: .55rem; }
+.solo-development > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: 1rem; border-block-start: 3px solid var(--club-accent); background: linear-gradient(100deg, #101c2afc, #101c2ae0), url('/art/bsbl-arena.webp') center 50% / cover; }
+.solo-development header p { margin: 0; color: #e9cb90; font: 700 .8rem/1.4 system-ui,sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.solo-development h2, .solo-development h3 { margin: .18rem 0; font: 750 1.8rem/1.1 "Barlow Condensed",system-ui,sans-serif; }
+.solo-level-meter { flex: 0 1 14rem; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; align-items: baseline; }
+.solo-level-meter strong { font-size: 1.1rem; }
+.solo-level-meter span, .solo-workout small, .solo-development footer { color: #c0ced9; font-size: .86rem; }
+.solo-level-meter progress { width: 100%; grid-column: 1 / -1; height: .6rem; accent-color: var(--club-accent); }
+.solo-dev-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0,1fr); gap: 1rem; padding: 1rem; }
+.solo-skill-board fieldset { margin: 0 0 .6rem; border: 0; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .32rem; }
+.solo-skill-board legend { padding: 0; margin: 0 0 .3rem; font-size: .87rem; color: #ced8e2; font-weight: 700; }
+.solo-skill-board button { min-height: 44px; min-width: 0; text-align: start; display: flex; align-items: center; justify-content: space-between; gap: .35rem; padding: .35rem .5rem; border: 1px solid #425467; background: #1a2937; color: #eaf1f6; font: inherit; font-size: .9rem; cursor: pointer; }
+.solo-skill-board button[aria-pressed=true] { border-color: var(--club-accent); box-shadow: inset 3px 0 var(--club-accent); background: #2a3c49; }
+.solo-workout { min-width: 0; align-self: start; display: grid; gap: .5rem; border: 1px solid #43576a; background: #1b2936; padding: .9rem; }
+.solo-workout p { margin: .15rem 0; }
+.solo-attribute-points { border-top: 1px solid #495a6b; padding-top: .85rem; margin-top: .45rem; display: grid; gap: .45rem; }
+.solo-workout button:disabled { opacity: .55; cursor: default; }
+.solo-development footer { border-top: 1px solid #3c4d5b; padding: .65rem 1rem; }
+.solo-dev-receipt { color: #f3d79f; font-size: .9rem; }
+.solo-dev-receipt:empty { margin: 0; }
+@media(max-width: 680px) { .solo-dev-grid { grid-template-columns: minmax(0,1fr); } }
+@media(forced-colors: active) { .solo-skill-board button[aria-pressed=true] { outline: 2px solid Highlight; } }
