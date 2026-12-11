@@ -1,8 +1,18 @@
-# Hardwood Dynasty: two ways to play the same basketball world
+# Hardwood Dynasty: GM Mode and two player careers
 
-**Manager Mode first.** Build a detailed basketball club sim: roster and starting five, minutes, tactics, scouting, recruitment, contracts, staff, player development and a season worth managing. First prove the loop: pick a lineup → see a credible matchup estimate → play a fixture → read a consistent box score → adjust your plan. Leave Ringmaster and the studio hub out of this workstream.
+**GM Mode remains the release priority.** Prove one complete season, offseason and save/reload across selectable clubs before starting player modes. Neither player career is playable by implication.
 
-**Player Career next.** A text-first story from one player's perspective. Same fictional clubs, calendar, ratings and match engine; separate player save, interface and decisions. No video is required. Keep messages, social choices and training optional to read quickly, but make the good decisions matter on court.
+| Mode | What the player controls | What makes it different |
+| --- | --- | --- |
+| GM Mode | Club operations, roster, staff, training and tactics | You run the organisation. |
+| My Career | One created player's development, relationships, career moves and selected on-court decisions | Open-ended and replayable. Pick an entry route; follow offers, minutes, injuries, trades, cuts, recovery and retirement. No scripted success or mandatory ending. Losing a place opens another route. |
+| Story Career | One created player's actions within a particular authored storyline | Recurring characters, remembered choices and branching chapters. A veteran who defended you early might later compete for your starting place. Chapters change circumstances, not match results behind the scenes. |
+
+## Build sequence
+
+1. **My Career first:** one playable month with two viable routes. Set position and goals, manage a weekly calendar, train, answer coach messages, make a few key possession decisions, and see the consequences in selection or offers. Prove a recovery path if you miss the team, and save/reload through both routes.
+2. **Story Career second:** reuse those systems for one authored Trial Week, with a recurring coach and teammate, two genuinely different paths and a later callback. Test upgrading a completed Chapter 1 save to unlock Chapter 2 without resetting the player or their history.
+3. **Shared systems:** use the same fictional world, calendar, game engine, ratings, contracts, injuries and progression. Keep the player interface, abilities and authority separate from GM Mode. Text, messages and decisions first; maps are for useful locations, not required 3D roaming. A timing-based shot meter or training drill can come later; provide an untimed alternative and do not block progression on motor skill.
 
 ## First playable player chapter: The Trial Week
 - Monday: a coach texts an invitation to trial. Pick a position and set one personal goal.
@@ -15,4 +25,4 @@
 
 Make chapter content data-driven. Stable chapter, character, event and location IDs let the game attach new content to an existing save. Store completed chapters, relationship and story flags, active objectives, calendar day and the map seed in a versioned career save. Build the setting around authored locations placed on a seed-generated map so the story never depends on a missing building. Keep the same player and history when new chapters arrive; do not force a fresh career. Treat chapter content, simulation rules and saved state as separate pieces.
 
-First extension test: finish Trial Week, add a small second chapter, then prove the old save unlocks it with the same map, coach relationship and decisions. Expand beyond one week only after someone plays twice and takes a different route because the first choice mattered.
+First Story Career extension test: finish Trial Week, add a small second chapter, then prove the old save unlocks it with the same map, coach relationship and decisions. Expand beyond one week only after someone plays twice and takes a different route because the first choice mattered.
