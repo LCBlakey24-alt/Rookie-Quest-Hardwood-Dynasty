@@ -114,3 +114,7 @@
   font-weight: 400;
   font-display: swap;
 }
+
+.club-kit-perspective { flex-wrap: wrap; align-items: center; }
+.kit-player-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .78rem; }
+.kit-player-picker select { min-height: 2rem; max-width: 100%; color: inherit; background: #192335; border: 1px solid #57667c; border-radius: .3rem; }
