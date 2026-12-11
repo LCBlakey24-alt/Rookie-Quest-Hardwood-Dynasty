@@ -1,14 +1,23 @@
+import worldGeometry from '../data/worldStudioGeometry.json';
 import type { PlayerAppearance } from './clubVisuals';
 import { seededDrawKey } from './competitionRules';
 
-export type CareerPortraits = { version: 1; seed: number; firstSeason: number; faces?: 3 };
+export type CareerPortraits = { version: 1; seed: number; firstSeason: number; worldBankFrom?: number; faces?: 3 };
 export type StudioAppearance = Extract<PlayerAppearance, { version: 2 }>;
 const studioSize = 24;
 export const headshotCount = 1_000_000;
 export const originalHeadshots = 6;
+export const worldHeadshotCount = 2_000_000;
+
+// New world assignments use the expanded photographic cast. Old saved portraits
+// keep bank 1 and its original mapping.
+export function worldAppearance(index: number, detailSeed = seededDrawKey(index, 'world anatomy')): StudioAppearance {
+  if (!Number.isInteger(index) || index < 0 || index >= worldHeadshotCount) throw new RangeError('World portrait index');
+  return { version: 2, bank: 2, faces: 3, seed: index, detailSeed };
+}
 
 export function bankAppearance(index: number): StudioAppearance | undefined {
-  if (!Number.isInteger(index) || index < originalHeadshots || index >= headshotCount) return undefined;
+  if (!Number.isInteger(index) || index < 0 || index >= headshotCount) return undefined;
   return { version: 2, seed: index, detailSeed: seededDrawKey(index, 'portrait-bank-v1'), faces: 3, bank: 1 };
 }
 
@@ -54,23 +63,23 @@ export function isStudioAppearance(a?: PlayerAppearance): a is StudioAppearance 
   return a?.version === 2 && [a.seed, a.detailSeed].every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)
     && (a.reserve === undefined || (Number.isInteger(a.reserve) && a.reserve >= 0 && a.reserve < studioSize))
     && (a.faces === undefined || a.faces === 3)
-    && (a.bank === undefined || (a.bank === 1 && a.seed >= originalHeadshots && a.seed < headshotCount));
+    && (a.bank === undefined || (a.bank === 1 && a.seed < headshotCount) || (a.bank === 2 && a.seed < worldHeadshotCount));
 }
 
 export function studioRecipe(a: StudioAppearance) {
   const key = [a.seed, a.detailSeed].join('/');
   const draw = (label: string) => seededDrawKey(key, label);
   const variation = (label: string) => (draw(label) / 0xffffffff) * 2 - 1;
-  if (a.bank === 1) {
-    // Coprime permutation distributes neighbouring gallery numbers across plates.
-    // The mixed-radix digits uniquely encode every index in the million-slot bank.
-    let digits = (a.seed * 7919) % headshotCount;
+  if (a.bank) {
+    // Coprime permutation distributes consecutive identities across the cast.
+    // Mixed-radix digits uniquely encode every number in each edition.
+    let digits = (a.seed * 7919) % (a.bank === 2 ? worldHeadshotCount : headshotCount);
     const take = (base: number) => {
       const value = digits % base;
       digits = Math.floor(digits / base);
       return value;
     };
-    return { plate: take(studioSize), eyes: take(4), nose: take(4), mouth: take(4),
+    return { plate: take(a.bank === 2 ? studioSize + worldGeometry.length : studioSize), eyes: take(4), nose: take(4), mouth: take(4),
       jaw: take(9)/4 - 1, cheeks: take(9)/4 - 1, forehead: take(9)/4 - 1,
       eyeSpacing: variation('eye spacing'), eyeHeight: variation('eye height'), noseWidth: variation('nose width'),
       noseLength: variation('nose length'), mouthWidth: variation('mouth width'), chin: variation('chin'), lipHeight: variation('lip height') };
@@ -91,6 +100,10 @@ export function studioRecipe(a: StudioAppearance) {
 
 export function studioPlatePath(index: number, compact: boolean, features: boolean | 3 = false) {
   const suffix = features === 3 ? '-features2' : features ? '-features' : '';
+  if (index >= studioSize) {
+    const name = worldGeometry[index - studioSize].file;
+    return `${import.meta.env.BASE_URL}art/portraits/${features ? 'world/' : ''}${compact ? 'compact/' : ''}${name}${suffix}.webp`;
+  }
   const file = String(index + 1).padStart(2, '0') + suffix + '.webp';
   return `${import.meta.env.BASE_URL}art/portraits/reserve/${compact ? 'compact/' : ''}${file}`;
 }

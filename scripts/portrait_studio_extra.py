@@ -14,6 +14,7 @@ Run from any directory with Pillow, NumPy and SciPy, after portrait_studio.py
 and before portrait_eye_retouch.py. The shipped game only reads the WebPs.
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -21,11 +22,15 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 root = Path(__file__).resolve().parents[1]
-art = root / "public/art/portraits/reserve"
+# --world extends the cast using the existing full-resolution club media-day cutouts.
+world = "--world" in sys.argv
+art = root / "public/art/portraits" / ("world" if world else "reserve")
+source = art.parent if world else art
+geometry_file = root / "src/data" / ("worldStudioGeometry.json" if world else "studioGeometry.json")
 small = art / "compact"
-landmarks = json.loads((root / "scripts/portrait-landmarks.json").read_text())
-geometry = json.loads((root / "src/data/studioGeometry.json").read_text())
-heads = {key: np.asarray(Image.open(art / f"{key}.webp").convert("RGBA")) for key in landmarks}
+landmarks = json.loads((root / "scripts" / ("world-portrait-landmarks.json" if world else "portrait-landmarks.json")).read_text())
+geometry = json.loads(geometry_file.read_text())
+heads = {key: np.asarray(Image.open(source / f"{key}.webp").convert("RGBA")) for key in landmarks}
 keys = sorted(heads)
 
 

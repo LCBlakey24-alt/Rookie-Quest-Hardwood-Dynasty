@@ -40,7 +40,7 @@ test('ten named opening free agents own distinct originals across new careers an
     careerHistory: { ...createEmptyCareerHistory(), freeAgentMarket: pool, portraitCohort: cohort } }));
   const resumed = resumePortraitCohort(decodeLocalSeasonSave(encodeLocalSeasonSave(started)));
   assert.deepEqual(availableMarket(resumed.careerHistory, bristol), pool);
-  assert.deepEqual(resumed.careerHistory.portraitCohort, cohort);
+  assert.deepEqual(resumed.careerHistory.portraitCohort, { ...cohort, worldBankFrom: 2 });
 });
 
 test('45 annual intakes keep returning college and overseas faces and never assign one original to different players', () => {
@@ -130,4 +130,18 @@ test('adding portraits preserves the generated players’ names, ratings, declar
   for (const clubId of Object.keys(old.rivalRosters)) {
     assert.deepEqual(next.rivalRosters[clubId].map(plain), old.rivalRosters[clubId].map(plain));
   }
+});
+
+test('new careers use world faces for entering players across academy, market, college and international draft routes', () => {
+  const modern = {...cohort,faces:3,worldBankFrom:1};
+  const draft = nablInternationalProspects(11,seed,modern).map(p=>p.player);
+  const all = [...draft,...collegeTeams(11,seed,[],modern).flatMap(t=>t.roster),
+    ...generateProspectClass(11,seed,modern),...academyFor(undefined,bristol,11,seed,modern).prospects.map(p=>p.player)];
+  assert.ok(all.length>1000);
+  const originals = all.filter(p => p.appearance.reserve !== undefined);
+  assert.deepEqual(originals.map(p => p.id), ['nabl-overseas-2015-0']);
+  assert.ok(all.filter(p => p.appearance.reserve === undefined).every(p => p.appearance.bank === 2));
+  assert.equal(new Set(all.map(p=>JSON.stringify(studioRecipe(p.appearance)))).size,all.length);
+  const returning=nablInternationalProspects(12,seed,modern).map(p=>p.player).find(p=>draft.some(d=>d.id===p.id));
+  assert.deepEqual(returning.appearance,draft.find(d=>d.id===returning.id).appearance);
 });

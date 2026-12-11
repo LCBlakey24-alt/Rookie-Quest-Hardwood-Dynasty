@@ -5,6 +5,7 @@ This is an art preparation step. The shipped game only reads WebPs and geometry.
 Then run portrait_eye_retouch.py to clear a donor lock from two eye patches.
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -12,11 +13,15 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 root = Path(__file__).resolve().parents[1]
-art = root / "public/art/portraits/reserve"
+# --world extends the cast using the existing full-resolution club media-day cutouts.
+world = "--world" in sys.argv
+art = root / "public/art/portraits" / ("world" if world else "reserve")
+source = art.parent if world else art
+geometry_file = root / "src/data" / ("worldStudioGeometry.json" if world else "studioGeometry.json")
 small = art / "compact"
-small.mkdir(exist_ok=True)
-landmarks = json.loads((root / "scripts/portrait-landmarks.json").read_text())
-heads = {key: np.asarray(Image.open(art / f"{key}.webp").convert("RGBA")) for key in landmarks}
+small.mkdir(parents=True, exist_ok=True)
+landmarks = json.loads((root / "scripts" / ("world-portrait-landmarks.json" if world else "portrait-landmarks.json")).read_text())
+heads = {key: np.asarray(Image.open(source / f"{key}.webp").convert("RGBA")) for key in landmarks}
 
 
 def geometry(points):
@@ -156,11 +161,12 @@ for key in sorted(heads):
     scale = 144/height
     webp(atlas, f"{key}-features.webp", scale, 95)
     photo = Image.fromarray(image, "RGBA")
-    photo.resize((round(width*scale),144),Image.Resampling.LANCZOS).save(small/f"{key}.webp",quality=89,method=6)
+    if not world:
+        photo.resize((round(width*scale),144),Image.Resampling.LANCZOS).save(small/f"{key}.webp",quality=89,method=6)
     def hex_colour(rgb):
         return "#" + "".join(f"{int(v):02x}" for v in rgb)
     light, shade = neck_colours(image)
     result.append(dict(width=width,height=height,eyeX=round(middle[0]),eyeY=round(middle[1]),eyeDistance=round(distance),
                        noseY=ny,mouthY=p["mouth"][1],chinY=p["chin"][1],eyes=eyes_box,nose=nose_box,mouth=mouth_box,
-                       skin=hex_colour(light),shade=hex_colour(shade)))
-(root / "src/data/studioGeometry.json").write_text("[\n"+",\n".join("  "+json.dumps(r,separators=(",",":")) for r in result)+"\n]\n")
+                       skin=hex_colour(light),shade=hex_colour(shade), **({"file":key} if world else {})))
+geometry_file.write_text("[\n"+",\n".join("  "+json.dumps(r,separators=(",",":")) for r in result)+"\n]\n")

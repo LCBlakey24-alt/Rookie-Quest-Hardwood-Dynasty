@@ -1,4 +1,4 @@
-"""Exercise a paid home event across a halftime reload and a millionth portrait signing."""
+"""Exercise a paid home event across a halftime reload and a rookie signing with a curated headshot."""
 import os
 from playwright.sync_api import expect, sync_playwright
 
@@ -66,34 +66,33 @@ with sync_playwright() as pw:
     expect(button('Book for £7,500')).to_be_enabled()
     button('Main menu').click()
     button('Solo Player Career').click()
-    button('Next six').click()
-    expect(button('Headshot 7').locator('image[href^="blob:"]')).to_have_count(1)
-    page.get_by_label('Portrait number').fill('1000000')
-    button('Use portrait').click()
-    expect(button('Headshot 1000000')).to_have_attribute('aria-pressed','true')
-    expect(button('Next six')).to_be_disabled()
+    expect(page.locator('.solo-faces button')).to_have_count(6)
+    expect(page.get_by_label('Portrait number')).to_have_count(0)
+    button('Headshot 2').click()
     page.get_by_label('Player name').fill('River Ellis')
     button('Sign rookie contract').click()
-    expect(page.get_by_label('Career dashboard')).to_contain_text('#1,000,000')
-    photo = page.locator('.solo-card [data-portrait-key]')
-    expect(photo.locator('image[href^="blob:"]')).to_have_count(1)
-    photo_key = photo.get_attribute('data-portrait-key')
-    if dest := os.getenv('HOME_SCREENSHOT'):
-        page.evaluate('document.fonts.ready')
-        page.screenshot(path=dest)
     page.reload()
     button('Solo Player Career').click()
     page.get_by_role('button', name='River Ellis', exact=False).click()
-    expect(photo).to_have_attribute('data-portrait-key', photo_key)
-    expect(photo.locator('image[href^="blob:"]')).to_have_count(1)
     button('Change headshot').click()
-    page.get_by_label('Portrait number').fill('45')
-    button('Use portrait').click()
+    expect(button('Headshot 2')).to_have_attribute('aria-pressed','true')
+    button('Headshot 6').click()
     button('Save headshot').click()
-    expect(page.get_by_label('Career dashboard')).to_contain_text('#45')
+    expect(page.locator('.solo-card image').first).to_have_attribute('href', '/art/portraits/rookies/6.webp')
+    # A player signed in the previous gallery build keeps that chosen face across games.
+    page.evaluate("""() => {
+      const key=Object.keys(localStorage).find(k=>k.startsWith('hardwood-solo-v1:'));
+      const save=JSON.parse(localStorage[key]);save.face=999999;localStorage[key]=JSON.stringify(save);
+    }""")
+    page.reload()
+    button('Solo Player Career').click()
+    page.get_by_role('button', name='River Ellis', exact=False).click()
+    expect(page.locator('.solo-card svg[data-portrait-key^="studio-bank1-"] image[href^="blob:"]')).to_have_count(1)
+    button('Train & simulate fixture').click()
+    expect(page.get_by_label('Latest player result')).to_be_visible()
     for width in [390,320]:
         page.set_viewport_size({'width':width,'height':800})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     browser.close()
-    print('Arena purchase, paid event, halftime reload, repeat booking and millionth portrait passed.')
+    print('Arena purchase, paid event, halftime reload, repeat booking and curated solo headshots passed.')

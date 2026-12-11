@@ -1,3 +1,4 @@
+import { venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
 import { ArenaOperationsPanel } from './components/ArenaOperationsPanel';
 import { openingArena, closeArenaNight, arenaCapacity, events as arenaEvents } from './game/arenaOperations';
@@ -391,11 +392,12 @@ export function App({ initialNamed, storageNotice }: {
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
-  const arena = careerHistory.arenas?.[selectedTeam.id] ?? openingArena();
+
   function fixtureArenaInfo(fixture: Fixture) {
     if (fixture.neutralVenue) return {};
     const home = getTeam(fixture.homeTeamId, effectiveTeams);
-    return { capacity: arenaCapacity(home, leagueName, careerHistory.arenas?.[home.id]?.levels.seating ?? 1),
+    const venue = venueAt(careerHistory.arenas?.[home.id] ?? openingArena(), home, leagueName, fixtureDays.get(fixture.id) ?? arenaDay);
+    return { capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
   const nextArenaFixture = nextHomeGate(outstanding, selectedTeam.id);
@@ -627,6 +629,9 @@ export function App({ initialNamed, storageNotice }: {
       : upcomingBriefing && { ...upcomingBriefing, name:governorFor(selectedTeam.id).name, title:'Governor' },
     inProgress: Boolean(pendingMatch), staffDeadlineCount,
   });
+  const lastRegularDay = scheduledRoundDay(leagueName,currentSeason,totalRounds)!;
+  const arenaDay = calendar.days[0]?.date ?? (nextFixture ? boardFixtureDate : undefined) ?? lastRegularDay;
+  const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
   const boardConfidence = employment ? Math.max(0,Math.min(100,employment.confidence +
@@ -832,7 +837,7 @@ export function App({ initialNamed, storageNotice }: {
     const seed = generateSeed() || 1;
     // New careers draw from the widened third-donor face bank. Resumed careers
     // keep the cohort they were saved with, so established faces never change.
-    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3 };
+    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: openingBoardHistory(establishMarketBaseline({
@@ -1108,10 +1113,11 @@ export function App({ initialNamed, storageNotice }: {
         rng: simulationRng,
       },
     );
+    const venue = homeIsUser && day !== undefined ? venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(), home.team,leagueName,day) : undefined;
     const gate = leagueName === 'BSBL' && homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
-        }), state.arenas?.[selectedTeam.id]?.levels.seating) : undefined;
+        }), venue?.levels.seating, venue?.site.extraSeats) : undefined;
     const directorOffice = prepared ? resolveDirectorMeeting(state.directorOffice,
       { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.directorOffice : state.directorOffice;
     const governor = prepared && state.governorOffice ? resolveGovernorMeeting(
@@ -1140,7 +1146,7 @@ export function App({ initialNamed, storageNotice }: {
       state = { ...state, matchdayReceipts: settleGate(state.matchdayReceipts, gate) };
     }
     if (preparedRoutine && day !== undefined && side === 'home' && !match.neutralVenue) {
-      const previous = state.arenas?.[selectedTeam.id] ?? openingArena();
+      const previous = venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(),match.home.team,leagueName,day);
       const next = closeArenaNight(previous, { id: fixtureId, homeTeamId: result.homeTeamId, neutralVenue: match.neutralVenue },
         currentSeason, match.home.team, leagueName, rngSeed, gate?.attendance);
       if (next !== previous) {
@@ -1590,7 +1596,7 @@ export function App({ initialNamed, storageNotice }: {
 
   const arenaBooking = arena.booking?.fixtureId === pendingMatch?.fixtureId && arena.booking?.season === currentSeason ? arena.booking : undefined;
   const arenaLine = pendingMatch && !pendingMatch.playoff && !pendingMatch.match.neutralVenue && pendingMatch.match.home.team.id === selectedTeam.id
-    ? <><p className="muted">{arenaCapacity(selectedTeam, leagueName, arena.levels.seating).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p><ArenaInterior levels={arena.levels}/></> : null;
+    ? <><p className="muted">{arenaCapacity(selectedTeam, leagueName, arena.levels.seating,arena.site.extraSeats).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p><ArenaInterior levels={arena.levels}/></> : null;
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
@@ -2043,7 +2049,8 @@ export function App({ initialNamed, storageNotice }: {
             onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
             matchday={leagueName === 'BSBL' && <MatchdayFinancePanel history={careerHistory} season={currentSeason} clubId={selectedTeam.id}
             options={nextTicketFixture ? ticketOptions.flatMap(price => {
-              const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price, arena.levels.seating);
+              const venue = venueAt(arena,selectedTeam,leagueName,fixtureDays.get(nextTicketFixture.id) ?? arenaDay);
+              const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price, venue.levels.seating,venue.site.extraSeats);
               return gate ? [gate] : [];
             }) : []}
             currentPrice={confirmedTicketPrice} locked={isSimulating || Boolean(pendingMatch)}
@@ -2051,12 +2058,12 @@ export function App({ initialNamed, storageNotice }: {
               if (simulationLock.current || pendingMatch) return;
               setCareerHistory(history => confirmTicketPrice(history, nextTicketFixture, currentSeason, selectedTeam.id, fixtureId, price));
             }} />}>
-          <ArenaOperationsPanel key={selectedTeam.id} team={selectedTeam} league={leagueName} arena={arena} season={currentSeason}
+          <ArenaOperationsPanel key={selectedTeam.id} team={selectedTeam} league={leagueName} arena={arena} season={currentSeason} today={arenaDay} confidence={boardConfidence}
             fixture={nextArenaFixture} opponent={nextArenaFixture && getTeam(nextArenaFixture.awayTeamId, effectiveTeams).name}
             locked={isSimulating || Boolean(pendingMatch)} update={change => {
               if (simulationLock.current || pendingMatch) return;
               setCareerHistory(h => {
-                const previous = h.arenas?.[selectedTeam.id] ?? openingArena();
+                const previous = venueAt(h.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
                 const updated = change(previous);
                 return updated === previous ? h : { ...h, arenas: { ...h.arenas, [selectedTeam.id]: updated } };
               });

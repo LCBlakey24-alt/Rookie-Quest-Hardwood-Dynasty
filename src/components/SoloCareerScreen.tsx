@@ -24,7 +24,7 @@ function PlayerCard({ team, name, number, face, position, id }: {
     <div className="solo-card-top"><TeamLogo club={team} teamId={team.id} teamName={team.name} size={40} decorative />
       <strong>{team.name}</strong></div>
     <div className="solo-portrait"><span aria-hidden="true">{number}</span>
-      <PlayerPortrait player={{ name, id, appearance: bankAppearance(face) }} team={team} mediaFace={face < originalHeadshots ? face : undefined} /></div>
+      <PlayerPortrait player={{ name, id, appearance: face < originalHeadshots ? undefined : bankAppearance(face) }} team={team} mediaFace={face < originalHeadshots ? face : undefined} /></div>
     <div className="solo-name"><small>#{number} · {position}</small><strong>{name || 'Your rookie'}</strong></div>
   </aside>;
 }
@@ -94,14 +94,14 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
         {career && <div className="solo-home-strip" aria-label="Career dashboard"><span>Season <b>{season}</b></span>
           <span>Player level <b>{soloDevelopment(career).level}</b></span>
           <span>Career high <b>{Math.max(0,...career.games.map(g=>g.points),...(career.history ?? []).map(y=>y.games.reduce((best,g)=>Math.max(best,g.points),0)))} PTS</b></span>
-          <span>Portrait <b>#{(career.face+1).toLocaleString()}</b></span></div>}
+          </div>}
       </header>
       {error && <p role="alert">{error}</p>}
       {!career && slots.length > 0 && <section className="solo-saves" aria-label="Saved player careers"><h2>Continue a player</h2>
         <div className="solo-slot-list">{slots.map(c => {
           const club = competitions[c.league].teams.find(t => t.id === c.clubId)!;
           return <button key={c.id} style={clubThemeProperties(club)} onClick={() => { setCareer(c); setRole(c.halftime?.role ?? 'Automatic'); setError(''); }}>
-            <PlayerPortrait player={{ id:'solo-'+c.id, name:c.name, appearance:bankAppearance(c.face) }} team={club} compact decorative
+            <PlayerPortrait player={{ id:'solo-'+c.id, name:c.name, appearance:c.face < originalHeadshots ? undefined : bankAppearance(c.face) }} team={club} compact decorative
               mediaFace={c.face < originalHeadshots ? c.face : undefined}/>
             <span><strong>{c.name}</strong><span>{club.name} · Season {soloSeasonNumber(c)} · {c.league} · {c.games.length} games</span></span>
             <ArrowRight size={18}/></button>;
@@ -111,7 +111,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
           position={career?.position ?? position} face={editingFace ?? career?.face ?? face}/>
           {career && !breakState && (editingFace === undefined ? <button className="solo-edit-face" onClick={() => setEditingFace(career.face)}>Change headshot</button> :
             <section className="solo-photo-editor" aria-label="Edit career portrait">
-              <HeadshotGallery face={editingFace} choose={setEditingFace} team={team}/>
+              <HeadshotGallery face={editingFace} choose={setEditingFace}/>
               <div><button className="solo-edit-face" onClick={() => { if (persist({ ...career, face:editingFace })) setEditingFace(undefined); }}>Save headshot</button>
               <button className="solo-edit-face" onClick={() => setEditingFace(undefined)}>Cancel</button></div>
             </section>)}</div>
@@ -127,7 +127,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
           <div className="solo-fields"><label>Position<select aria-label="Position" value={position} onChange={e => setPosition(e.target.value as Position)}>
             {soloPositions.map(p => <option key={p}>{p}</option>)}</select></label>
           <label>Jersey number<input required inputMode="numeric" pattern="[0-9]{1,2}" maxLength={2} value={number} onChange={e => setNumber(e.target.value)} /></label></div>
-          <HeadshotGallery face={face} choose={setFace} team={team}/>
+          <HeadshotGallery face={face} choose={setFace}/>
           <div className="solo-fields"><label>League<select aria-label="League" value={league} onChange={e => {
             const key = e.target.value as LeagueKey; setLeague(key); setClubId(competitions[key].teams[0].id);
           }}>{leagueKeys.map(key => <option key={key} value={key}>{key} · {competitions[key].region}</option>)}</select></label>

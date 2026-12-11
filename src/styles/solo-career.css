@@ -96,14 +96,6 @@
 @media(max-width: 680px) { .solo-dev-grid { grid-template-columns: minmax(0,1fr); } }
 @media(forced-colors: active) { .solo-skill-board button[aria-pressed=true] { outline: 2px solid Highlight; } }
 
-.headshot-studio {display:grid;gap:.55rem}
-.headshot-studio .solo-faces button {overflow:hidden;padding:.12rem;display:grid;align-content:end}
-.solo-faces .player-portrait {width:100%;height:4rem;border:0;border-radius:0}
-.solo-faces small {font:600 clamp(.53rem,1.2vw,.72rem)/1.4 system-ui;color:#e3eaf0}
-.headshot-pager,.headshot-lookup {display:flex;gap:.45rem;align-items:end;flex-wrap:wrap}
-.headshot-lookup label {flex:1;min-width:8rem}
-.headshot-studio :is(.headshot-pager,.headshot-lookup) button {padding:.5rem .7rem;min-height:44px;border:1px solid #566575;background:#20303d;color:#f2f5fb;font:inherit;cursor:pointer}
-.headshot-studio button:disabled {opacity:.45}.headshot-studio>small {color:#dec490}
 .solo-heading.solo-home-banner {padding:clamp(1rem,3vw,2rem);border:1px solid #57616a;border-left:5px solid var(--club-accent);background:linear-gradient(90deg,#0b131dfa 20%,#0d151ec9 55%,#121e2a40),url('/art/title-arena.webp') center 48%/cover}
 .solo-home-banner h1 {font-family:var(--club-heading-font);margin:.35rem 0 1.1rem}
 .solo-home-strip {display:flex;flex-wrap:wrap;gap:.6rem 1.5rem}.solo-home-strip span {font:600 .76rem/1.4 system-ui;color:#d3dce4}.solo-home-strip b {display:block;color:#fff;font-size:1.05rem}

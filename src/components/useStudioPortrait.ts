@@ -10,7 +10,7 @@ export function useStudioPortrait(appearance: PlayerAppearance | undefined, comp
   const detailSeed = studio?.detailSeed;
   const reserve = studio?.reserve;
   const faces = studio?.faces;
-  const key = reserve === undefined ? `studio-${bank ? 'bank-' : ''}${faces ?? 1}-${seed}-${detailSeed}` : `reserve-${reserve}`;
+  const key = reserve === undefined ? `studio-${bank ? 'bank'+bank+'-' : ''}${faces ?? 1}-${seed}-${detailSeed}` : `reserve-${reserve}`;
   const cacheKey = key + (compact ? '/small' : '/full');
   const [result, setResult] = useState<{ key: string; url?: string }>();
 
@@ -76,7 +76,7 @@ export function startSquadWarmup(players: { appearance?: PlayerAppearance }[]) {
 
 export function useSquadWarmup(players: { appearance?: PlayerAppearance }[]) {
   const key = players.map(({ appearance: a }) => isStudioAppearance(a) && a.reserve === undefined
-    ? `${a.faces ?? ''}:${a.seed}/${a.detailSeed}` : '').join('|');
+    ? `${a.bank ?? ''}/${a.faces ?? ''}:${a.seed}/${a.detailSeed}` : '').join('|');
   useEffect(() => startSquadWarmup(players),
     // The joined identity key tracks exactly the faces worth warming.
     // eslint-disable-next-line react-hooks/exhaustive-deps

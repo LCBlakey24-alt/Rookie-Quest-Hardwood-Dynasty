@@ -44,9 +44,9 @@ export function confirmTicketPrice(history: CareerHistory, next: Fixture | undef
 }
 
 /** Fictional demand and capacity: deterministic and independent of game simulation RNG. */
-export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1): GateReceipt | undefined {
+export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1, extraSeats = 0): GateReceipt | undefined {
   if (fixture.neutralVenue || fixture.homeTeamId !== club.id || fixture.awayTeamId !== opponent.id || !isTicketPrice(price)) return undefined;
-  const seats = arenaCapacity(club, 'BSBL', seating);
+  const seats = arenaCapacity(club, 'BSBL', seating, extraSeats);
   const homeInterest = Math.max(-.20, Math.min(.20, (club.reputation - 68) * .009));
   const awayInterest = Math.max(-.08, Math.min(.08, (opponent.reputation - 70) * .004));
   const attendance = Math.round(seats * Math.min(1, Math.max(.12, rates[price] + homeInterest + awayInterest)));
@@ -55,7 +55,7 @@ export function runGate(fixture: Fixture, season: number, club: Team, opponent: 
 }
 
 export function normaliseGateReceipt(entry: GateReceipt | undefined) {
-  return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, 1200, 7150) &&
+  return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, 1200, 20600) &&
     [0, 50, 100].includes(entry.parkingShare) && validInt(entry.attendance, 0, entry.seats) && entry.costs === 3000 + Math.round(entry.seats * 1.5) ? entry : undefined;
 }
 

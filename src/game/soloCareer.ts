@@ -1,4 +1,4 @@
-import { bankAppearance, headshotCount } from './careerPortraits';
+import { bankAppearance, headshotCount, originalHeadshots } from './careerPortraits';
 import { competitions, fixturesForLeague, leagueKeys, type LeagueKey } from '../data/competitions';
 import type { Player, Position, Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
@@ -74,7 +74,7 @@ export function soloPlayer(career: SoloCareer, practice?: SoloDrill): Player {
   const skills = playerSkills(player);
   for (const skill of Object.keys(development.gains) as Skill[]) skills[skill] = Math.min(99, skills[skill] + development.gains[skill]!);
   if (practice) skills[practice] = Math.min(99, skills[practice] + 1);
-  return { ...player, skills, appearance: bankAppearance(career.face) };
+  return { ...player, skills, appearance: career.face < originalHeadshots ? undefined : bankAppearance(career.face) };
 }
 
 export function soloTrainingWindow(career: SoloCareer) {
@@ -219,5 +219,7 @@ export function saveSoloCareer(next: SoloCareer, previous?: SoloCareer) {
   const key = soloSavePrefix + next.id;
   const prior = localStorage.getItem(key);
   if (prior !== (previous ? JSON.stringify(previous) : null)) throw new Error('This player was updated elsewhere. Reopen the career to continue.');
+  if (!Number.isInteger(next.face) || next.face < 0 || next.face >= headshotCount ||
+      (next.face >= originalHeadshots && next.face !== previous?.face)) throw new Error('Choose a rookie headshot.');
   localStorage.setItem(key, JSON.stringify(next));
 }

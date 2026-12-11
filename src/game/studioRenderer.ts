@@ -1,6 +1,8 @@
-import geometry from '../data/studioGeometry.json';
+import originals from '../data/studioGeometry.json';
+import world from '../data/worldStudioGeometry.json';
 import { studioPlatePath, studioRecipe, type StudioAppearance } from './careerPortraits';
 
+const geometry = [...originals,...world];
 const sources = new Map<string, Promise<HTMLImageElement>>();
 // One shared, decoded object URL per rendered head. Portraits that remount
 // (returning to a roster, browsing dossiers) reuse it instead of creating and
@@ -160,7 +162,7 @@ async function render(face: Face, compact: boolean) {
 }
 
 function headKey(a: StudioAppearance) {
-  return (a.bank ? 'bank:' : '') + (a.faces ? a.faces + ':' : '') + a.seed + '/' + a.detailSeed;
+  return (a.bank ? 'bank'+a.bank+':' : '') + (a.faces ? a.faces + ':' : '') + a.seed + '/' + a.detailSeed;
 }
 
 function revokeUnused(head: StudioHead) {

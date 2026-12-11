@@ -1,6 +1,5 @@
 import { useStudioPortrait } from './useStudioPortrait';
 import { rosterBankAppearance } from '../data/worldPortraitBank';
-import { makeCareerAppearance } from '../game/careerPortraits';
 import { memo, useId, useMemo, useState } from 'react';
 import type { Player } from '../types/basketball';
 import { blend, clubTypeface } from '../game/clubTheme';
@@ -136,11 +135,10 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   // permanent ID keeps the same face when a player changes clubs or kit.
   const stockPlate = portraitPlate(player, compact);
   const appearance = useMemo(() => {
-    if (player.appearance || photo !== undefined) return player.appearance;
-    if (/^[a-z]{3}-\d{2}-p[123]$/.test(player.id)) {
-      return makeCareerAppearance(player.id, { version: 1, seed: 2026, firstSeason: 1, faces: 3 });
-    }
-    if (!stockPlate) return rosterBankAppearance(player.id);
+    if (player.appearance?.version === 2 || photo !== undefined || stockPlate) return player.appearance;
+    const face = rosterBankAppearance(player.id);
+    // Legacy illustrated players keep their individual seed for photographic facial detail.
+    return face && player.appearance ? { ...face, detailSeed: player.appearance.seed } : face;
   }, [player.id, player.appearance, photo, stockPlate]);
   const studio = useStudioPortrait(appearance, compact);
   const photoPath = photo === undefined ? undefined : `${import.meta.env.BASE_URL}art/portraits/rookies/${compact ? 'compact/' : ''}${photo + 1}.webp`;

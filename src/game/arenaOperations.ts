@@ -1,3 +1,4 @@
+import { validSite, venueClasses, type VenueSite } from './arenaDevelopment';
 import type { Fixture, Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
 import type { LeagueKey } from '../data/competitions';
@@ -13,34 +14,34 @@ export const facilities = {
 export type Facility = keyof typeof facilities;
 export const facilityKeys = Object.keys(facilities) as Facility[];
 export const events = {
-  family: { name: 'Family night', cost: 3500, description: 'Host junior skills stations and a family concourse. Earn a share of activity and souvenir sales.' },
-  throwback: { name: 'Throwback night', cost: 7500, description: 'Celebrate club history with vintage warmups and a limited merchandise stand.' },
-  concert: { name: 'Halftime concert', cost: 16000, description: 'Bring a live act to centre court and share in concert merchandise sales.' },
+  family: { name: 'Family night', minGrade: 0, cost: 3500, description: 'Host junior skills stations and a family concourse. Earn a share of activity and souvenir sales.' },
+  throwback: { name: 'Throwback night', minGrade: 0, cost: 7500, description: 'Celebrate club history with vintage warmups and a limited merchandise stand.' },
+  concert: { name: 'Halftime concert', minGrade: 2, cost: 16000, description: 'Bring a live act to centre court and share in concert merchandise sales.' },
 } as const;
 export type ArenaEvent = keyof typeof events;
 type HomeFixture = Pick<Fixture, 'id' | 'homeTeamId' | 'neutralVenue'>;
 type Booking = { season: number; fixtureId: string; event: ArenaEvent };
 export type ArenaReceipt = { season: number; fixtureId: string; attendance: number; seats: number; operations: number; levels?: Record<Facility,number>; event?: ArenaEvent; returns: number };
-export type Arena = { balance: number; levels: Record<Facility, number>; booking?: Booking; last?: ArenaReceipt; eventHistory?: ArenaReceipt[]; settled: string[] };
+export type Arena = { site?: VenueSite; balance: number; levels: Record<Facility, number>; booking?: Booking; last?: ArenaReceipt; eventHistory?: ArenaReceipt[]; settled: string[] };
 export const openingArena = (): Arena => ({ balance: 85000, levels: { concessions: 1, seating: 1, cameras: 1, court: 1, baskets: 1, lighting: 1 }, settled: [] });
 
-export function arenaCapacity(club: Team, league: LeagueKey, tier: number) {
+export function arenaCapacity(club: Team, league: LeagueKey, tier: number, extraSeats = 0) {
   const local = Math.max(1200, Math.min(4000, Math.round((2000 + (club.reputation - 68) * 60) / 100) * 100));
   const scale = league === 'BSBL' || league === 'IB2' ? 1 : league === 'NABL' ? 6 : league === 'ECL' ? 4 : 2;
-  return local * scale + (tier - 1) * 350 * scale;
+  return local * scale + (tier - 1) * 350 * scale + extraSeats;
 }
 
 export function facilityPrice(key: Facility, from: number, to: number) {
   return facilities[key].price * (to * (to - 1) - from * (from - 1)) / 2;
 }
 export function installFacility(arena: Arena, key: Facility, tier: number) {
-  if (!Number.isInteger(tier) || tier <= arena.levels[key] || tier > 10) return arena;
+  if (!Number.isInteger(tier) || tier <= arena.levels[key] || tier > venueClasses[arena.site?.grade ?? 0].cap) return arena;
   const cost = facilityPrice(key, arena.levels[key], tier);
   return cost > arena.balance ? arena : { ...arena, balance: arena.balance - cost, levels: { ...arena.levels, [key]: tier } };
 }
 const eligible = (fixture: HomeFixture | undefined, club: Team) => fixture && !fixture.neutralVenue && fixture.homeTeamId === club.id;
 export function bookArenaNight(arena: Arena, fixture: Fixture | undefined, season: number, club: Team, event: ArenaEvent): Arena {
-  if (!fixture || !eligible(fixture, club) || arena.balance < events[event].cost || arena.booking?.season === season ||
+  if (!fixture || !eligible(fixture, club) || (arena.site?.grade ?? 0) < events[event].minGrade || arena.balance < events[event].cost || arena.booking?.season === season ||
       (arena.last?.season === season && arena.settled.includes(fixture.id))) return arena;
   return { ...arena, balance: arena.balance - events[event].cost, booking: { fixtureId: fixture.id, season, event } };
 }
@@ -55,7 +56,7 @@ export function closeArenaNight(arena: Arena, fixture: HomeFixture, season: numb
   const key = [seed, season, fixture.id, club.id].join('/');
   const roll = (stream: string) => seededDrawKey(key, stream) / 0xffffffff;
   const levels = arena.levels;
-  const seats = arenaCapacity(club, league, levels.seating);
+  const seats = arenaCapacity(club, league, levels.seating, arena.site?.extraSeats);
   const attendance = gateAttendance ?? Math.round(seats * (.57 + .4 * roll('crowd')));
   const operations = Math.round(attendance * concessionRate(levels.concessions)) + nightlyValue('cameras', levels.cameras)
     + nightlyValue('court', levels.court) + nightlyValue('baskets', levels.baskets) + nightlyValue('lighting', levels.lighting);
@@ -72,7 +73,7 @@ export function validArena(arena: Arena) {
   const validFixture = (r: {season: number; fixtureId: string}) => r && amount(r.season) && r.season > 0 && typeof r.fixtureId === 'string';
   const validReceipt = (r: ArenaReceipt) => validFixture(r) && [r.attendance,r.seats,r.operations,r.returns].every(amount)
     && r.attendance <= r.seats && (!r.event || Object.hasOwn(events,r.event));
-  return arena && amount(arena.balance) && arena.levels && facilityKeys.every(k =>
+  return arena && (!arena.site || validSite(arena.site)) && amount(arena.balance) && arena.levels && facilityKeys.every(k =>
     Number.isInteger(arena.levels[k]) && arena.levels[k] >= 1 && arena.levels[k] <= 10) &&
     Array.isArray(arena.settled) && arena.settled.every(id => typeof id === 'string')
     && (!arena.booking || (validFixture(arena.booking) && Object.hasOwn(events,arena.booking.event)))
