@@ -4,6 +4,14 @@
 
 A fictional basketball management game prototype.
 
+## Start here
+
+[Game specification and build priorities](docs/PRODUCT_SPEC.md) · [AI contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md)
+
+For Codex or Claude Code: “Read the README, AGENTS.md and the game specification, then continue the highest-priority unfinished GM slice relevant to my request. Check the current branch first and verify the result.”
+
+The specification distinguishes the default branch, development candidates and the [public browser playtest](https://hardwood-dynasty-playtest.lcblakey24.chatgpt.site/). It does not describe every planned feature as shipped.
+
 ## Vision
 
 Hardwood Dynasty is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.
@@ -13,7 +21,7 @@ Hardwood Dynasty is a web-based basketball management game where players build a
 - Fictional teams and players first
 - Web-based prototype
 - Manager mode as the first playable loop
-- Player career mode planned after the match/season engine works
+- My Career and Story Career are planned after the GM release checks
 - Dark sports command-centre UI using the Midnight Court theme
 
 ## First Playable Target
@@ -27,6 +35,13 @@ The first target is a small but working loop:
 5. View the result and box score
 6. Update the league table
 7. Progress through a season
+
+## Future player modes
+
+- **My Career** is an open-ended career as one player, from first opportunity through training, team moves, setbacks and retirement.
+- **Story Career** uses the same basketball systems for authored chapters with recurring characters, branching choices and consequences that carry forward.
+
+Build one playable month of My Career first, then one Story Career chapter. See the [player modes roadmap and acceptance checks](docs/PLAYER_CAREER.md).
 
 ## Project roadmap
 
