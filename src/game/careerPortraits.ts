@@ -4,6 +4,14 @@ import { seededDrawKey } from './competitionRules';
 export type CareerPortraits = { version: 1; seed: number; firstSeason: number; faces?: 3 };
 export type StudioAppearance = Extract<PlayerAppearance, { version: 2 }>;
 const studioSize = 24;
+export const headshotCount = 1_000_000;
+export const originalHeadshots = 6;
+
+export function bankAppearance(index: number): StudioAppearance | undefined {
+  if (!Number.isInteger(index) || index < originalHeadshots || index >= headshotCount) return undefined;
+  return { version: 2, seed: index, detailSeed: seededDrawKey(index, 'portrait-bank-v1'), faces: 3, bank: 1 };
+}
+
 // Cast the ten named free agents once so their identities agree across universes.
 const openingFaces = [9, 5, 8, 3, 11, 4, 2, 6, 10, 1] as const;
 const domesticDebuts = [0, 12, 14, 16, 18, 20, 22] as const;
@@ -45,13 +53,28 @@ export function makeCareerAppearance(id: string, cohort: CareerPortraits): Studi
 export function isStudioAppearance(a?: PlayerAppearance): a is StudioAppearance {
   return a?.version === 2 && [a.seed, a.detailSeed].every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)
     && (a.reserve === undefined || (Number.isInteger(a.reserve) && a.reserve >= 0 && a.reserve < studioSize))
-    && (a.faces === undefined || a.faces === 3);
+    && (a.faces === undefined || a.faces === 3)
+    && (a.bank === undefined || (a.bank === 1 && a.seed >= originalHeadshots && a.seed < headshotCount));
 }
 
 export function studioRecipe(a: StudioAppearance) {
   const key = [a.seed, a.detailSeed].join('/');
   const draw = (label: string) => seededDrawKey(key, label);
   const variation = (label: string) => (draw(label) / 0xffffffff) * 2 - 1;
+  if (a.bank === 1) {
+    // Coprime permutation distributes neighbouring gallery numbers across plates.
+    // The mixed-radix digits uniquely encode every index in the million-slot bank.
+    let digits = (a.seed * 7919) % headshotCount;
+    const take = (base: number) => {
+      const value = digits % base;
+      digits = Math.floor(digits / base);
+      return value;
+    };
+    return { plate: take(studioSize), eyes: take(4), nose: take(4), mouth: take(4),
+      jaw: take(9)/4 - 1, cheeks: take(9)/4 - 1, forehead: take(9)/4 - 1,
+      eyeSpacing: variation('eye spacing'), eyeHeight: variation('eye height'), noseWidth: variation('nose width'),
+      noseLength: variation('nose length'), mouthWidth: variation('mouth width'), chin: variation('chin'), lipHeight: variation('lip height') };
+  }
   const plate = a.reserve ?? (draw('head') % studioSize);
   // Donor 3 lives in the third-donor atlases, cast only for careers begun
   // after they shipped. Earlier identities keep the maths they were saved with.

@@ -5,9 +5,11 @@ import { clubThemeProperties } from '../game/clubTheme';
 import { fixtureDate, scheduledRoundDay } from '../game/fixtureCalendar';
 import { offensiveRoles, skillLabels, type OffensiveRole } from '../game/playerSkills';
 import { generateSeed } from '../game/rng';
-import { listSoloCareers, startSoloFixture, finishSoloFixture, saveSoloCareer, signSoloOffer, soloSeasonNumber, soloGameXp, pointsPerLevel, soloDrills, soloFixtures, soloPlayer, soloPositions,
+import { listSoloCareers, startSoloFixture, finishSoloFixture, saveSoloCareer, signSoloOffer, soloDevelopment, soloSeasonNumber, soloGameXp, pointsPerLevel, soloDrills, soloFixtures, soloPlayer, soloPositions,
   type SoloCareer, type SoloDrill } from '../game/soloCareer';
 import type { Position, Team } from '../types/basketball';
+import { HeadshotGallery } from './HeadshotGallery';
+import { bankAppearance, originalHeadshots } from '../game/careerPortraits';
 import { SoloDevelopment } from './SoloDevelopment';
 import { SoloOffseason, SoloCareerHistory, SoloGameLog } from './SoloOffseason';
 import { ClubKits } from './ClubKits';
@@ -22,7 +24,7 @@ function PlayerCard({ team, name, number, face, position, id }: {
     <div className="solo-card-top"><TeamLogo club={team} teamId={team.id} teamName={team.name} size={40} decorative />
       <strong>{team.name}</strong></div>
     <div className="solo-portrait"><span aria-hidden="true">{number}</span>
-      <PlayerPortrait player={{ name, id }} team={team} mediaFace={face} /></div>
+      <PlayerPortrait player={{ name, id, appearance: bankAppearance(face) }} team={team} mediaFace={face < originalHeadshots ? face : undefined} /></div>
     <div className="solo-name"><small>#{number} · {position}</small><strong>{name || 'Your rookie'}</strong></div>
   </aside>;
 }
@@ -30,9 +32,11 @@ function PlayerCard({ team, name, number, face, position, id }: {
 export function SoloCareerScreen({ back }: { back: () => void }) {
   const [career, setCareer] = useState<SoloCareer>();
   const [slots, setSlots] = useState<SoloCareer[]>([]);
+  const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [number, setNumber] = useState('11');
   const [face, setFace] = useState(0);
+  const [editingFace, setEditingFace] = useState<number>();
   const [position, setPosition] = useState<Position>('PG');
   const [league, setLeague] = useState<LeagueKey>('BSBL');
   const [clubId, setClubId] = useState(competitions.BSBL.teams[0].id);
@@ -49,7 +53,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
   function persist(next: SoloCareer) {
     try {
       saveSoloCareer(next, career);
-      setCareer(next); setError('');
+      setCareer(next); setEditingFace(undefined); setError('');
       return true;
     } catch (e) {
       setError(e instanceof Error && e.message.includes('elsewhere') ? e.message : 'Could not save this career. Check browser storage and try again.');
@@ -79,21 +83,38 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
   const theirScore = last && (lastAtHome ? last.awayScore : last.homeScore);
   const earned = player?.skills?.[drill] ?? 0;
   function leaveLocker() {
-    setCareer(undefined); setError(''); setRole('Automatic'); setDrill('finish');
+    setCareer(undefined); setCreating(false); setEditingFace(undefined); setError(''); setRole('Automatic'); setDrill('finish');
   }
   return <main className="solo-screen" style={clubThemeProperties(team)}>
     <div className="solo-wrap">
       <button className="solo-back" data-controller-back onClick={career ? leaveLocker : back}><ChevronLeft size={16}/>
         {career ? 'Player careers' : 'Back to main menu'}</button>
-      <header className="solo-heading"><p>Solo player career</p>
-        <h1 ref={heading} tabIndex={-1}>{career ? (breakState ? 'Halftime' : next ? 'Locker room' : season === 1 ? 'Rookie season complete' : `Season ${season} complete`) : slots.length ? 'Player careers' : 'Create a rookie'}</h1></header>
+      <header className={'solo-heading' + (career ? ' solo-home-banner' : '')}><p>{career ? team.name + ' · ' + career.league : 'Solo player career'}</p>
+        <h1 ref={heading} tabIndex={-1}>{career ? (breakState ? 'Halftime' : next ? 'Locker room' : season === 1 ? 'Rookie season complete' : `Season ${season} complete`) : slots.length ? 'Player careers' : 'Create a rookie'}</h1>
+        {career && <div className="solo-home-strip" aria-label="Career dashboard"><span>Season <b>{season}</b></span>
+          <span>Player level <b>{soloDevelopment(career).level}</b></span>
+          <span>Career high <b>{Math.max(0,...career.games.map(g=>g.points),...(career.history ?? []).map(y=>y.games.reduce((best,g)=>Math.max(best,g.points),0)))} PTS</b></span>
+          <span>Portrait <b>#{(career.face+1).toLocaleString()}</b></span></div>}
+      </header>
       {error && <p role="alert">{error}</p>}
       {!career && slots.length > 0 && <section className="solo-saves" aria-label="Saved player careers"><h2>Continue a player</h2>
-        {slots.map(c => <button key={c.id} onClick={() => { setCareer(c); setRole(c.halftime?.role ?? 'Automatic'); setError(''); }}>
-          <strong>{c.name}</strong><span>{competitions[c.league].teams.find(t => t.id === c.clubId)?.name} · Season {soloSeasonNumber(c)} · {c.league} · {c.games.length} games</span><ArrowRight size={16}/></button>)}</section>}
-      <div className="solo-grid">
-        <PlayerCard team={team} id={player?.id ?? 'rookie-preview'} name={career?.name ?? name} number={career?.number ?? number}
-          position={career?.position ?? position} face={career?.face ?? face}/>
+        <div className="solo-slot-list">{slots.map(c => {
+          const club = competitions[c.league].teams.find(t => t.id === c.clubId)!;
+          return <button key={c.id} style={clubThemeProperties(club)} onClick={() => { setCareer(c); setRole(c.halftime?.role ?? 'Automatic'); setError(''); }}>
+            <PlayerPortrait player={{ id:'solo-'+c.id, name:c.name, appearance:bankAppearance(c.face) }} team={club} compact decorative
+              mediaFace={c.face < originalHeadshots ? c.face : undefined}/>
+            <span><strong>{c.name}</strong><span>{club.name} · Season {soloSeasonNumber(c)} · {c.league} · {c.games.length} games</span></span>
+            <ArrowRight size={18}/></button>;
+        })}</div><button className="solo-new-slot" onClick={() => setCreating(!creating)}>{creating ? 'Close rookie creator' : 'Create another rookie'}</button></section>}
+      {(career || !slots.length || creating) && <div className="solo-grid">
+        <div className="solo-identity-column"><PlayerCard team={team} id={player?.id ?? 'rookie-preview'} name={career?.name ?? name} number={career?.number ?? number}
+          position={career?.position ?? position} face={editingFace ?? career?.face ?? face}/>
+          {career && !breakState && (editingFace === undefined ? <button className="solo-edit-face" onClick={() => setEditingFace(career.face)}>Change headshot</button> :
+            <section className="solo-photo-editor" aria-label="Edit career portrait">
+              <HeadshotGallery face={editingFace} choose={setEditingFace} team={team}/>
+              <div><button className="solo-edit-face" onClick={() => { if (persist({ ...career, face:editingFace })) setEditingFace(undefined); }}>Save headshot</button>
+              <button className="solo-edit-face" onClick={() => setEditingFace(undefined)}>Cancel</button></div>
+            </section>)}</div>
         {!career ? <form className="solo-panel solo-create" onSubmit={e => {
           e.preventDefault();
           if (!name.trim() || !/^\d{1,2}$/.test(number)) return;
@@ -106,9 +127,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
           <div className="solo-fields"><label>Position<select aria-label="Position" value={position} onChange={e => setPosition(e.target.value as Position)}>
             {soloPositions.map(p => <option key={p}>{p}</option>)}</select></label>
           <label>Jersey number<input required inputMode="numeric" pattern="[0-9]{1,2}" maxLength={2} value={number} onChange={e => setNumber(e.target.value)} /></label></div>
-          <fieldset className="solo-faces"><legend>Headshot</legend>{Array.from({length: 6}, (_, i) =>
-            <button type="button" key={i} aria-label={`Headshot ${i+1}`} aria-pressed={face === i} onClick={() => setFace(i)}>
-              <img src={`${import.meta.env.BASE_URL}art/portraits/rookies/compact/${i+1}.webp`} alt=""/></button>)}</fieldset>
+          <HeadshotGallery face={face} choose={setFace} team={team}/>
           <div className="solo-fields"><label>League<select aria-label="League" value={league} onChange={e => {
             const key = e.target.value as LeagueKey; setLeague(key); setClubId(competitions[key].teams[0].id);
           }}>{leagueKeys.map(key => <option key={key} value={key}>{key} · {competitions[key].region}</option>)}</select></label>
@@ -144,10 +163,10 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
           {last && <section className="solo-last" aria-label="Latest player result" aria-live="polite">
             <h2>Last game</h2><strong>{ourScore! > theirScore! ? 'Win' : 'Loss'} {ourScore}–{theirScore} · {opponentOf(lastFixture.homeTeamId, lastFixture.awayTeamId).name}</strong><p>{last.points} PTS · {last.rebounds} REB · {last.assists} AST · {last.minutes} MIN · +{soloGameXp(last)} XP</p>{last.levelReached && <p className="solo-dev-receipt" role="status">Level {last.levelReached} reached · +{pointsPerLevel} skill points</p>}</section>}
         </section>}
-      </div>
+      </div>}
       {career && <SoloDevelopment key={career.id} career={career} save={persist}/>}
       {career && !next && <SoloOffseason career={career} sign={club => persist(signSoloOffer(career, club))}/>}
-      <details className="solo-detail"><summary>Your uniforms</summary><ClubKits team={team} player={career ?? { name: name.trim() || team.shortName, number: number || '0' }}/></details>
+      {(career || !slots.length || creating) && <details className="solo-detail"><summary>Your uniforms</summary><ClubKits team={team} player={career ?? { name: name.trim() || team.shortName, number: number || '0' }}/></details>}
         {career && career.games.length > 0 && <details className="solo-detail"><summary>Season game log</summary>
           <SoloGameLog entry={career} year={season}/></details>}
       {career && <SoloCareerHistory career={career}/>}

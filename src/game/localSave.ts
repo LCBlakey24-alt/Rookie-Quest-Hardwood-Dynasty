@@ -1,3 +1,4 @@
+import { validArena } from './arenaOperations';
 import { packBrowserSave, unpackBrowserSave } from './savePacking';
 import { restorePendingMatch, type PendingMatch } from './managedMatch';
 import type { TrainingFocus } from '../components/TrainingScreen';
@@ -298,12 +299,16 @@ if (typeof globalThis !== 'undefined') {
 
 function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (!Array.isArray(save.results) || !save.tactics) return null;
+  const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
+  if (history.arenas) {
+    history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena)));
+  }
 
   return {
     version: SAVE_VERSION,
     currentSeason: normaliseSeasonNumber(save.currentSeason),
     careerPhase: isCareerPhase(save.careerPhase) ? save.careerPhase : DEFAULT_CAREER_PHASE,
-    careerHistory: isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory(),
+    careerHistory: history,
     rngSeed: typeof save.rngSeed === 'number' ? save.rngSeed : 0,
     rngCalls: typeof save.rngCalls === 'number' ? save.rngCalls : 0,
     playoffResults: Array.isArray(save.playoffResults) ? save.playoffResults as SimulatedGameResult[] : [],

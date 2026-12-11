@@ -10,6 +10,7 @@ import type { Fixture, Standing, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
 
 type ScheduleScreenProps = {
+  fixtureArenaInfo: (fixture: Fixture) => { capacity?: number; onArena?: () => void };
   currentRound: number;
   fixtures: Fixture[];
   focusMode: 'My Team' | 'League';
@@ -25,7 +26,7 @@ type ScheduleScreenProps = {
   onPlanFixture?: (id: string) => void;
 };
 
-export function ScheduleScreen({ currentRound, fixtures, focusMode, results, standings, selectedTeamId, teams, totalRounds, leagueName, season, today, onPlanTraining, onPlanFixture }: ScheduleScreenProps) {
+export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focusMode, results, standings, selectedTeamId, teams, totalRounds, leagueName, season, today, onPlanTraining, onPlanFixture }: ScheduleScreenProps) {
   const [mode, setMode] = useState<'list' | 'month'>('list');
   const nextRow = useRef<HTMLDivElement | null>(null);
   const groupedFixtures = groupFixturesByRound(fixtures);
@@ -60,7 +61,7 @@ export function ScheduleScreen({ currentRound, fixtures, focusMode, results, sta
         selectedTeamId={selectedTeamId} nextFixture={nextFixture} dateFor={dated} resultFor={resultFor} today={today} onPlanTraining={onPlanTraining} onPlanFixture={onPlanFixture} /> : <>
       {nextFixture ? <section className="schedule-fixture-preview" aria-label="Fixture preview">
         <h3>Next fixture</h3>
-        <FixtureBriefing fixture={nextFixture} home={findTeam(nextFixture.homeTeamId, teams)} away={findTeam(nextFixture.awayTeamId, teams)}
+        <FixtureBriefing fixture={nextFixture} {...fixtureArenaInfo(nextFixture)} home={findTeam(nextFixture.homeTeamId, teams)} away={findTeam(nextFixture.awayTeamId, teams)}
           day={nextDate} standings={standings} results={results} />
         <div className="briefing-actions">
           {(nextFixture.homeTeamId === selectedTeamId || nextFixture.awayTeamId === selectedTeamId) && onPlanFixture &&

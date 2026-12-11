@@ -1,4 +1,5 @@
 import { useStudioPortrait } from './useStudioPortrait';
+import { rosterBankAppearance } from '../data/worldPortraitBank';
 import { makeCareerAppearance } from '../game/careerPortraits';
 import { memo, useId, useMemo, useState } from 'react';
 import type { Player } from '../types/basketball';
@@ -133,15 +134,17 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const photo = mediaFace ?? (player.appearance ? undefined : featuredPhotos[player.id]);
   // National rosters number their players in the original lineup. Casting from the
   // permanent ID keeps the same face when a player changes clubs or kit.
+  const stockPlate = portraitPlate(player, compact);
   const appearance = useMemo(() => {
     if (player.appearance || photo !== undefined) return player.appearance;
     if (/^[a-z]{3}-\d{2}-p[123]$/.test(player.id)) {
       return makeCareerAppearance(player.id, { version: 1, seed: 2026, firstSeason: 1, faces: 3 });
     }
-  }, [player.id, player.appearance, photo]);
+    if (!stockPlate) return rosterBankAppearance(player.id);
+  }, [player.id, player.appearance, photo, stockPlate]);
   const studio = useStudioPortrait(appearance, compact);
   const photoPath = photo === undefined ? undefined : `${import.meta.env.BASE_URL}art/portraits/rookies/${compact ? 'compact/' : ''}${photo + 1}.webp`;
-  const plate = photoPath ?? studio?.url ?? portraitPlate(player, compact);
+  const plate = photoPath ?? studio?.url ?? stockPlate;
   const hairShape = (a.brow % 2 === 0 && alternateHair[a.hair]) || hairStyles[a.hair];
   const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
   const resolved = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;

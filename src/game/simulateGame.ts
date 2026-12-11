@@ -30,6 +30,7 @@ export type PlayerBoxScore = {
 };
 
 export type SimulatedGameResult = {
+  arenaNight?: import('./arenaOperations').ArenaReceipt;
   fixtureId?: string;
   neutralVenue?: true;
   homeTeamId: string;

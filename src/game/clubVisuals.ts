@@ -25,7 +25,7 @@ export type PlayerAppearance = { version: 1; seed: number } | {
   // faces marks an identity cast from the third-donor atlases. It widens the
   // donor pool for careers begun after those shipped; appearances without it
   // keep their original recipe maths so every saved face is preserved.
-  version: 2; seed: number; detailSeed: number; reserve?: number; faces?: 3;
+  version: 2; seed: number; detailSeed: number; reserve?: number; faces?: 3; bank?: 1;
 };
 
 const stockPatterns: Record<string, KitPattern> = {

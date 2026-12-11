@@ -152,7 +152,7 @@ with sync_playwright() as pw:
     squad = page.locator('.offer-roster')
     expect(squad.locator('[data-portrait-kind="media-day"]')).to_have_count(1)
     generated = squad.locator('[data-portrait-kind="generated"]')
-    expect(generated).to_have_count(2)
+    expect(generated).to_have_count(11)
     for portrait in generated.all():
         expect(portrait.locator('image[href^="blob:"]')).to_have_attribute('opacity', '1')
     assert not errors, errors

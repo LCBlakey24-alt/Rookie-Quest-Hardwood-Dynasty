@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import type { LeagueKey } from '../data/competitions';
+import { getTeamProfile } from '../data/teamProfiles';
+import type { Team, Fixture } from '../types/basketball';
+import { arenaCapacity, bookArenaNight, concessionRate, events, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
+  type Arena, type ArenaEvent, type Facility } from '../game/arenaOperations';
+import { budgetMoney } from '../game/clubBudgets';
+import '../styles/arena-operations.css';
+
+const art = (name: string) => import.meta.env.BASE_URL + 'art/arena-interior/' + name + '.webp';
+const incomeLabels = { cameras: 'broadcast rights', court: 'floor sponsorship', baskets: 'stanchion sponsorship', lighting: 'energy savings' };
+
+export function ArenaOperationsPanel({ team, league, arena, season, fixture, opponent, locked, update }: {
+  team: Team; league: LeagueKey; arena: Arena; season: number; fixture?: Fixture; opponent?: string; locked: boolean;
+  update: (change: (arena: Arena) => Arena) => void;
+}) {
+  const [key, setKey] = useState<Facility>('concessions');
+  const [tier, setTier] = useState(Math.min(10, arena.levels.concessions + 1));
+  const [tab, setTab] = useState<'facilities' | 'events'>('facilities');
+  const money = (n: number) => budgetMoney(n, league !== 'BSBL');
+  const installed = arena.levels[key];
+  const cost = facilityPrice(key, installed, tier);
+  const booking = arena.booking?.season === season ? arena.booking : undefined;
+  const last = arena.last;
+  const benefit = key === 'seating' ? arenaCapacity(team, league, tier).toLocaleString() + ' seats available for each home game.'
+    : key === 'concessions' ? money(concessionRate(tier)) + ' in concession income per attending fan.'
+    : money(nightlyValue(key, tier)) + ' in ' + incomeLabels[key] + ' per home game.';
+  return <section className="venue-office" aria-labelledby="venue-heading">
+    <header><div><p>{getTeamProfile(team.id)?.arena ?? team.city} · {league}</p><h2 id="venue-heading">Arena operations</h2></div>
+      <dl><div><dt>Arena fund</dt><dd>{money(arena.balance)}</dd></div><div><dt>Capacity</dt><dd>{arenaCapacity(team,league,arena.levels.seating).toLocaleString()}</dd></div></dl></header>
+    <div className="venue-tabs">{(['facilities','events'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
+    {tab === 'facilities' ? <div className="venue-shop">
+      <nav aria-label="Arena sections">{facilityKeys.map(k => <button key={k} aria-pressed={k === key} onClick={() => {
+        setKey(k); setTier(Math.min(10, arena.levels[k]+1));
+      }}>{facilities[k].name}<small>LV {arena.levels[k]}</small></button>)}</nav>
+      <article className="venue-item"><img src={art(key + '-' + tier)} alt={facilities[key].tiers[tier-1]} />
+        <div><label>Explore installation level<select value={tier} onChange={e => setTier(Number(e.target.value))}>
+          {facilities[key].tiers.map((name,i) => <option value={i+1} key={name}>{i+1} · {name}{i+1 === installed ? ' · Installed' : ''}</option>)}</select></label>
+          <h3>{facilities[key].tiers[tier-1]}</h3><p>{benefit}</p>
+          <button className="venue-buy" disabled={locked || tier <= installed || cost > arena.balance} onClick={() => update(a => installFacility(a,key,tier))}>
+            {tier === installed ? 'Installed' : tier < installed ? 'Already surpassed' : 'Install for ' + money(cost)}</button>
+          {tier > installed && cost > arena.balance && <small>{money(cost - arena.balance)} more needed</small>}</div>
+      </article><p className="venue-note">Installations stay with the club across seasons. Prices include every level above your current installation. Home-game income replenishes the arena fund.</p>
+    </div> : <section className="venue-promotions"><p>{fixture ? 'Next regular-season home game · ' + opponent + ' · Round ' + fixture.round : 'No regular-season home games left to book.'}</p>
+      <div>{(Object.keys(events) as ArenaEvent[]).map(id => <article key={id}><img src={art('event-'+id)} alt=""/>
+        <h3>{events[id].name}</h3><p>{events[id].description}</p><button disabled={locked || !fixture || Boolean(booking) || events[id].cost > arena.balance}
+          onClick={() => update(a => bookArenaNight(a,fixture,season,team,id))}>{booking?.event === id ? 'Booked for this game' : 'Book for ' + money(events[id].cost)}</button></article>)}</div>
+      <p>One event per home game. The fee comes out now. Sales are revealed at the final buzzer and can fall short of the fee.</p></section>}
+    {tab === 'events' && Boolean(arena.eventHistory?.length) && <details className="venue-history"><summary>Event results ({arena.eventHistory!.length})</summary>
+      <ol>{arena.eventHistory!.slice().reverse().map(r => <li key={r.season + '/' + r.fixtureId}>
+        Season {r.season} · {events[r.event!].name} · {money(r.returns)} sales · {money(r.returns-events[r.event!].cost)} profit
+      </li>)}</ol></details>}
+    {last && <footer aria-label="Last arena night"><strong>Last arena night</strong> · {last.attendance.toLocaleString()} fans · {money(last.operations)} facility income
+      {last.event && <> · {events[last.event].name} · {money(last.returns)} sales · {money(last.returns-events[last.event].cost)} event profit</>}</footer>}
+  </section>;
+}

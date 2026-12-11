@@ -6,16 +6,17 @@ import type { PlayerAppearance } from '../game/clubVisuals';
 export function useStudioPortrait(appearance: PlayerAppearance | undefined, compact: boolean) {
   const studio = isStudioAppearance(appearance) ? appearance : undefined;
   const seed = studio?.seed;
+  const bank = studio?.bank;
   const detailSeed = studio?.detailSeed;
   const reserve = studio?.reserve;
   const faces = studio?.faces;
-  const key = reserve === undefined ? `studio-${faces ?? 1}-${seed}-${detailSeed}` : `reserve-${reserve}`;
+  const key = reserve === undefined ? `studio-${bank ? 'bank-' : ''}${faces ?? 1}-${seed}-${detailSeed}` : `reserve-${reserve}`;
   const cacheKey = key + (compact ? '/small' : '/full');
   const [result, setResult] = useState<{ key: string; url?: string }>();
 
   useEffect(() => {
     if (seed === undefined || detailSeed === undefined || reserve !== undefined) return;
-    const head = holdStudioHead({ version: 2, seed, detailSeed, faces }, compact);
+    const head = holdStudioHead({ version: 2, seed, detailSeed, faces, bank }, compact);
     let active = true;
     head.promise.then(url => {
       if (active) setResult({ key: cacheKey, url });
@@ -26,7 +27,7 @@ export function useStudioPortrait(appearance: PlayerAppearance | undefined, comp
       active = false;
       releaseStudioHead(head);
     };
-  }, [seed, detailSeed, reserve, faces, compact, cacheKey]);
+  }, [seed, detailSeed, reserve, faces, bank, compact, cacheKey]);
 
   if (!studio) return undefined;
   const plate = reserve ?? studioRecipe(studio).plate;

@@ -10,6 +10,8 @@ import '../styles/fixture-briefing.css';
 type Props = {
   fixture: Fixture;
   day?: number;
+  capacity?: number;
+  onArena?: () => void;
   home: Team;
   away: Team;
   standings: Standing[];
@@ -38,7 +40,7 @@ function RecentForm({ team, games }: { team: Team; games: SimulatedGameResult[] 
   </ol>;
 }
 
-export function FixtureBriefing({ fixture, day, home, away, standings, results }: Props) {
+export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, onArena }: Props) {
   const record = (club: Team) => standings.find(row => row.teamId === club.id);
   const recent = (club: Team) => results.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).slice(-5);
   const homeRow = record(home);
@@ -56,7 +58,8 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results }
     <header className="briefing-context">
       <strong>Round {fixture.round}</strong>
       {day !== undefined && <time dateTime={fixtureIsoDate(day)}>{fixtureDate(day, true)}</time>}
-      <span>{venue}</span>
+      <span>{venue}{capacity && ' · ' + capacity.toLocaleString() + ' seats'}</span>
+      {onArena && <button className="secondary-action" onClick={onArena}>Manage arena</button>}
     </header>
     <table className="briefing-table" aria-label="Regular-season matchup comparison">
       <thead><tr>

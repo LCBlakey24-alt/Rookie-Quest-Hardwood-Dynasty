@@ -1,4 +1,5 @@
 import { getTeamProfile } from '../data/teamProfiles';
+import { arenaCapacity } from './arenaOperations';
 import { ticketOptions } from './fanFeed';
 import type { Fixture, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
@@ -43,9 +44,9 @@ export function confirmTicketPrice(history: CareerHistory, next: Fixture | undef
 }
 
 /** Fictional demand and capacity: deterministic and independent of game simulation RNG. */
-export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice): GateReceipt | undefined {
+export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1): GateReceipt | undefined {
   if (fixture.neutralVenue || fixture.homeTeamId !== club.id || fixture.awayTeamId !== opponent.id || !isTicketPrice(price)) return undefined;
-  const seats = Math.max(1_200, Math.min(4_000, Math.round((2_000 + (club.reputation - 68) * 60) / 100) * 100));
+  const seats = arenaCapacity(club, 'BSBL', seating);
   const homeInterest = Math.max(-.20, Math.min(.20, (club.reputation - 68) * .009));
   const awayInterest = Math.max(-.08, Math.min(.08, (opponent.reputation - 70) * .004));
   const attendance = Math.round(seats * Math.min(1, Math.max(.12, rates[price] + homeInterest + awayInterest)));
@@ -54,7 +55,7 @@ export function runGate(fixture: Fixture, season: number, club: Team, opponent: 
 }
 
 export function normaliseGateReceipt(entry: GateReceipt | undefined) {
-  return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, 1200, 4000) &&
+  return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, 1200, 7150) &&
     [0, 50, 100].includes(entry.parkingShare) && validInt(entry.attendance, 0, entry.seats) && entry.costs === 3000 + Math.round(entry.seats * 1.5) ? entry : undefined;
 }
 

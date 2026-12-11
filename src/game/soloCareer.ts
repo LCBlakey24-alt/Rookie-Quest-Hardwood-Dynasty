@@ -1,3 +1,4 @@
+import { bankAppearance, headshotCount } from './careerPortraits';
 import { competitions, fixturesForLeague, leagueKeys, type LeagueKey } from '../data/competitions';
 import type { Player, Position, Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
@@ -73,7 +74,7 @@ export function soloPlayer(career: SoloCareer, practice?: SoloDrill): Player {
   const skills = playerSkills(player);
   for (const skill of Object.keys(development.gains) as Skill[]) skills[skill] = Math.min(99, skills[skill] + development.gains[skill]!);
   if (practice) skills[practice] = Math.min(99, skills[practice] + 1);
-  return { ...player, skills };
+  return { ...player, skills, appearance: bankAppearance(career.face) };
 }
 
 export function soloTrainingWindow(career: SoloCareer) {
@@ -180,7 +181,7 @@ export function listSoloCareers(): SoloCareer[] {
       if (c?.version !== 1 || key !== soloSavePrefix + c.id || !Object.hasOwn(competitions, c.league)
         || !competitions[c.league].teams.some(t => t.id === c.clubId) || !soloPositions.includes(c.position)
         || typeof c.name !== 'string' || !Number.isInteger(c.seed) || !/^\d{1,2}$/.test(c.number)
-        || !Number.isInteger(c.face) || c.face < 0 || c.face >= 6 || !Array.isArray(c.games)) continue;
+        || !Number.isInteger(c.face) || c.face < 0 || c.face >= headshotCount || !Array.isArray(c.games)) continue;
       if (c.history !== undefined && !Array.isArray(c.history)) continue;
       const validSeason = (entry: SoloSeason, year: number, complete: boolean) => {
         if (!Object.hasOwn(competitions, entry.league) || !competitions[entry.league].teams.some(t => t.id === entry.clubId)

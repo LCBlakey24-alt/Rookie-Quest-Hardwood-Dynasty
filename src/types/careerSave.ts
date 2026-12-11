@@ -123,6 +123,7 @@ export type CareerHistory = {
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;
   matchdayTicket?: TicketSelection;
+  arenas?: Record<string, import('../game/arenaOperations').Arena>;
   matchdayReceipts?: GateReceipt[];
   matchdayWageAward?: { clubId: string; amount: number };
   fanMoves?: FanMove[];

@@ -160,7 +160,7 @@ async function render(face: Face, compact: boolean) {
 }
 
 function headKey(a: StudioAppearance) {
-  return (a.faces ? a.faces + ':' : '') + a.seed + '/' + a.detailSeed;
+  return (a.bank ? 'bank:' : '') + (a.faces ? a.faces + ':' : '') + a.seed + '/' + a.detailSeed;
 }
 
 function revokeUnused(head: StudioHead) {

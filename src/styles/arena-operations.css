@@ -1,0 +1,27 @@
+.venue-office {color:#f3f4f4;background:#101923;border:1px solid #435161;border-radius:.75rem;overflow:hidden}
+.venue-office>header {display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.4rem;background:linear-gradient(90deg,#101822f7,#101822bd),url('/art/title-arena.webp') center 53%/cover}
+.venue-office header p,.venue-office dt,.venue-item label {margin:0;color:#e6c997;font-size:.8rem;letter-spacing:.04em;font-weight:700}
+.venue-office h2,.venue-office h3 {margin:.25rem 0;font-family:var(--club-heading-font,"Barlow Condensed",sans-serif)}
+.venue-office h2 {font-size:clamp(1.8rem,4vw,3rem);line-height:1}
+.venue-office dl {display:flex;gap:1.5rem;margin:0}.venue-office dd {margin:0;font-size:1.25rem;font-weight:800}
+.venue-tabs,.venue-shop,.venue-promotions {padding:1rem}.venue-tabs {display:flex;gap:.5rem;border-bottom:1px solid #3a4958}
+.venue-office button,.venue-office select {font:inherit;color:#eff3f6;background:#1d2a37;border:1px solid #4b6070;border-radius:.3rem;padding:.55rem .75rem;min-height:42px}
+.venue-office button:not(:disabled) {cursor:pointer}.venue-office button:disabled {opacity:.62}
+.venue-office button[aria-pressed=true],.venue-office .venue-buy:not(:disabled) {background:#ebce97;color:#201a0d;border-color:#ebce97}
+.venue-shop {display:grid;grid-template-columns:minmax(9rem,1fr) minmax(0,3fr);gap:.8rem}
+.venue-shop nav {display:grid;align-content:start;gap:.25rem}.venue-shop nav button {display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.3rem}
+.venue-shop small {display:block}.venue-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;background:#182430;overflow:hidden;border-radius:.5rem}
+.venue-item>img {width:100%;height:100%;max-height:21rem;object-fit:cover}.venue-item>div {padding:1rem}
+.venue-item select {width:100%;margin:.3rem 0 .8rem}.venue-item h3 {font-size:1.45rem}.venue-item p,.venue-promotions p,.venue-note {color:#d2dae1}
+.venue-note {grid-column:1/-1;margin:.25rem 0;font-size:.87rem}.venue-promotions>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.venue-promotions article {display:flex;flex-direction:column;padding:.65rem;border:1px solid #435261;background:#16232d}.venue-promotions article img {width:100%;aspect-ratio:1.55;object-fit:cover}.venue-promotions article button {margin-top:auto}
+.venue-office footer {border-top:1px solid #415161;background:#17242c;padding:1rem}
+@media(max-width:760px){.venue-shop {grid-template-columns:1fr}.venue-shop nav {grid-template-columns:repeat(2,minmax(0,1fr))}.venue-promotions>div {grid-template-columns:1fr}.venue-promotions article img {max-height:12rem}}
+@media(max-width:500px){.venue-item {grid-template-columns:1fr}.venue-item>img {height:12rem}}
+
+.venue-history {padding:.75rem 1rem;border-top:1px solid #415161}.venue-history summary {cursor:pointer;font-weight:700}.venue-history li {margin:.4rem 0}
+
+.arena-interior {margin:.6rem 0;padding:.55rem .8rem;border:1px solid #3c4d5c;border-radius:.35rem;background:#15202c;color:#f1f5f8}
+.arena-interior summary {cursor:pointer;font-weight:700}.arena-interior>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:.5rem;padding-top:.65rem}
+.arena-interior figure {margin:0;min-width:0}.arena-interior img {width:100%;aspect-ratio:1.3;object-fit:cover;border-radius:.22rem}
+.arena-interior figcaption small,.arena-interior figcaption strong {display:block}.arena-interior figcaption small {color:#dac69e}
