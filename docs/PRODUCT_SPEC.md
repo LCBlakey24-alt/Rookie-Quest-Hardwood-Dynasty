@@ -48,6 +48,25 @@ Hardwood Dynasty by Rookie Quest Games is a deep fictional basketball front-offi
 | Board, inbox and world | Objectives, praise/warnings, reputation, firing and applications elsewhere. Directors and governors have believable priorities and relationships; negotiation and calendar meetings cost time; missed meetings harm trust, evidence changes views rather than guaranteeing wins. Phone contacts, speech bubbles/pending replies and actionable email. News from actual world events (signings, release, performances, league decisions); social rumours may be incorrect and need verification, distinct from facts. Fan views on trades/pricing/parking/promos are a signal, not a vote or automatic GM recommendation. | Verify one confirmed opportunity and one false rumour; no phantom event. Objective, meeting, response, actual decision/effective date and any employment consequence survive save/reload. |
 | Money and venues | Budgets scale with competition, club profile and operating results; annual wage allowance, committed wages, cash and revenue are separate. Model ticket/parking shares from venue agreement, event/rent/maintenance costs, capacity and upgrades, renewals, moves and last-resort eviction. Research central shared TV money vs local streaming rights; no automatic negotiated deal, allow counter/rejection. Merch team, stock/production margin, royalties and jersey popularity distinct from skill. Sponsors could pay cash or provide in-kind offset, with obligations and exits. | Compare a cheap crowded game and a higher-margin sellout; verify parking split and one receipt across live/quick. Any sponsorship, TV or venue deal shows scenario, timing and risk before acceptance; no duplicate cash at year end. |
 
+## Premium GM features: roadmap notes
+
+These are planned features, not claims about what has shipped. Prioritize decisions with lasting consequences over adding more leagues or modes. Keep the existing GM career, save compatibility and every-selectable-club checks as release requirements.
+
+### 1. Actionable GM inbox (build first)
+
+Start with one trade from the first scout's message through the final outcome. Put the other GM's claim or decision, the named scout's opinion and the medical assessment in one dated conversation. Show what is known, who said it, and the next action actually available: review the offer, request a medical, revisit the terms where supported, confirm or walk away. Reuse Trade Centre rules. Scope links and actions to the specific offer so an old message cannot act on its replacement.
+
+- A past clearance stays in the history but is clearly marked out of date once it is no longer valid. Refusal is not a diagnosis; a failed or stale review must not let the GM confirm. Show the trade outcome once and preserve it through save/reload.
+- The first version is BSBL-only. Check that all 12 eligible clubs get the supported route and the other 278 do not see an unavailable trade action; keep Free Agents and Contract Offers working there. Test successful, refused, failed, stale, withdrawn and replaced offers, and verify a double click cannot complete a swap twice.
+
+### 2. Film room that informs the next match
+
+From a player's shot-chart marker, open the actual possession: shooter, on-court lineup, named play when recorded, clock, score and outcome. Let the GM change a play or rotation, then compare equivalent possessions in the next game with attempts and sample size visible. Keep observed facts separate from named staff interpretation. If older games do not record a field, show that it is unavailable rather than reconstructing it.
+
+### 3. Club history shaped by the GM
+
+Follow a real in-save person through the academy, debut, minutes, milestones and retirement. Let the club and fans remember recorded decisions, such as coming through the academy or nearly leaving, and let eligible retired players apply for relevant staff roles rather than handing them a guaranteed job. Preserve the same identity across seasons and save/reload. First acceptance test: promote one prospect, play meaningful minutes, record a milestone and carry that person's career into a staff application without duplicating them or inventing events.
+
 ## P2: scale a living world without flattening it
 
 - **League depth before more logos:** version competition rules by season, using original names/logos/kits and reference dates/sources for actual structures. Cover closed franchises, drafts and eligible college/international entrants; club academies, youth registration/promotion, affiliate/development leagues, loans and in-season moves; lower tiers, access playoffs/licensing and continental qualification only where relevant. Record simplifications and unknowns. Real cities may be references; do not copy proprietary art, likenesses, fixtures or branded identity. Keep mechanics separate from identity content so future licensed replacements do not break saves.
