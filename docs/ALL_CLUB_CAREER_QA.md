@@ -32,18 +32,20 @@ Every senior regular-season and playoff fixture was played by the real match sim
 | CPL | 20/20 | 460 | 36 | 0 |
 | JPL | 26/26 | 780 | 18 | 0 |
 
-**290/290** stock clubs, **17/17** competitions, **6,532** league fixtures plus **580** managed opener checks. All 18 regression cases passed. Four managed Iberian clubs changed division and found their new schedule. The test does not simulate a separate alternate league history for every club or test each possible GM decision.
+[Club-by-club results](ALL_CLUB_CAREER_QA_2026-12-11.csv).
+
+**290/290** stock clubs, **17/17** competitions, **6,532** league fixtures plus **580** managed opener checks. All 18 season regression cases passed. The separate 18-case live-opener matrix passed for all 290 clubs: eligible lineups, paused state restored from serialization, and identical box scores and results in Quick Sim and live coaching when no decisions changed. The full `npm test` command passed lint, **404 tests**, and the production build. Four managed Iberian clubs changed division and found their new schedule. The test does not simulate a separate alternate league history for every club or test each possible GM decision.
 
 ## Browser runs
 
 - `all_club_offers.py`: 290/290 on desktop Chromium, exact candidate. All showed an opening budget and an enabled Accept job button.
-- `all_club_openers.py`: independently starts and reloads each club’s real browser career; this does not verify Season 2 in the browser. Bristol and Orlando have separate, earlier end-to-end browser season tests.
+- `all_club_openers.py`: **290/290** on desktop Chromium. Opened a fresh career for each club, accepted the job, played the opener, reloaded the page and used Continue, then verified the same club and score. This does not verify Season 2 in the browser. Bristol and Orlando have separate, earlier end-to-end browser season tests.
 
 ## Run locally
 
 ```sh
 npm install
-node --test test/all-club-careers.test.mjs
+node --test test/all-club-careers.test.mjs test/all-club-live-openers.test.mjs
 npm run dev -- --host 127.0.0.1
 # From another terminal, with Python Playwright and Chromium installed:
 GAME_URL=http://127.0.0.1:5173 python test/browser/all_club_offers.py
