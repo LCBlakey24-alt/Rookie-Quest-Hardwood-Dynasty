@@ -51,6 +51,8 @@ function targetFor(ctx:Context,id:string) {
 export function staffOfferApproval(team:Team,department:StaffDepartment|undefined,candidate:StaffCandidate,terms:StaffTerms,
     startSeason?:number,renewal?:true) {
   if (!staffTermsValid(terms)) return { ok:false, reason:'Enter a valid wage and a one- to three-season term.' };
+  if (typeof candidate.age === 'number' && candidate.age + terms.years > 67)
+    return { ok:false, reason:'This term would extend beyond the staff member’s retirement.' };
   const budget=calculateStaffBudget(team);
   const proposal={...candidate,salary:terms.salary};
   const approvals=Array.from({length:startSeason===undefined?1:terms.years},(_,offset)=>{
