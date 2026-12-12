@@ -44,3 +44,7 @@ BSBL only. All 12 BSBL clubs get the supported route. The other 278 stock clubs 
   - after a reload, the outcome is shown once in the Trade Centre
   - a counter leads to *Revisit terms* (prefilled), then *Withdraw offer*
 - Untested: phone-sized viewports and touch input.
+
+## Screenshots
+
+Captured from the built game (Bristol, 1440×900): [docs/screenshots/gm-trade-inbox](screenshots/gm-trade-inbox/).
