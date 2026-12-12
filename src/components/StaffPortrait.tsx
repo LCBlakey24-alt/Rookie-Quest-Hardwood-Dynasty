@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { outfitForRole } from '../game/staffOutfits';
 import type { StaffRole } from '../game/staffManagement';
 import { PlayerPortrait } from './PlayerPortrait';
@@ -18,8 +19,13 @@ export type StaffIdentity = {
 // no saved appearance). Former players keep their existing player identity.
 export function StaffPortrait({ member, team }: { member: StaffIdentity; team?: KitTeam }) {
   const id = member.formerPlayerId ?? member.id;
-  const appearance = member.appearance?.version === 1 || isStudioAppearance(member.appearance)
-    ? member.appearance : member.formerPlayerId ? undefined : makeAppearance(`staff-facial-v1:${id}`);
-  return <PlayerPortrait player={{ id, name: member.name, appearance }}
-    team={team} compact decorative staffOutfit={outfitForRole[member.role]} staffPortraitId={member.id} />;
+  const appearance = useMemo(() =>
+    member.appearance?.version === 1 || isStudioAppearance(member.appearance)
+      ? member.appearance : member.formerPlayerId ? undefined : makeAppearance(`staff-facial-v1:${id}`),
+    [id, member.appearance, member.formerPlayerId]);
+  // Keep the PlayerPortrait props stable when filtering or sorting dozens of
+  // candidates; otherwise every keypress repaints their offline SVG headshots.
+  const person = useMemo(() => ({ id, name: member.name, appearance }), [id, member.name, appearance]);
+  return <PlayerPortrait player={person} team={team} compact decorative
+    staffOutfit={outfitForRole[member.role]} staffPortraitId={member.id} />;
 }
