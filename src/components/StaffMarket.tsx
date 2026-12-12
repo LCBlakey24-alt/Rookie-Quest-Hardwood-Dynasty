@@ -33,7 +33,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
   const offer=department?.offer?.season===season&&!department?.offer?.renewal ? department?.offer : undefined;
   const editId=editor??offer?.candidateId;
   const target=editId&&!department?.hires.includes(editId)&&!employedElsewhere?.has(editId)
-    ? candidatesForDepartment(department).find(row=>row.id===editId):undefined;
+    ? candidatesForDepartment(department,season).find(row=>row.id===editId):undefined;
   // Closing an offer hands keyboard and controller focus back to the candidate's
   // own row, instead of dropping it and leaving the GM to find their place again.
   useLayoutEffect(() => {
@@ -117,7 +117,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
                 <StaffPortrait member={candidate} />
                 <strong>{candidate.name}</strong>
               </span>
-              <small>{candidate.role} · {candidate.department}</small>
+              <small>{candidate.role} · {candidate.department}{candidate.age === undefined ? '' : ` · Age ${candidate.age}`}</small>
               <span>{candidate.description}</span>
               <small>{candidate.duties.length ? `Assignable: ${candidate.duties.map((duty) => duty === 'training' ? 'Practice' : 'Lineup').join(' / ')}` : 'Not assignable to practice or lineups'}</small>
               <details><summary>All staff ratings</summary>
