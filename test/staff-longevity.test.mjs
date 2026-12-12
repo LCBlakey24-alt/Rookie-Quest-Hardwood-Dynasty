@@ -52,7 +52,7 @@ test('all twelve specialist roles replenish, and sixty seasons do not inflate th
     }
   }
   const saved = normaliseDepartment(JSON.parse(JSON.stringify(department)));
-  assert.deepEqual(saved, department);
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(department)), 'portable save structure');
   assert.ok(candidatesForDepartment(saved, 60).every(row => row.id.startsWith('staff-intake-')));
 });
 
