@@ -48,7 +48,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
   const staff = departmentMembers(department);
   const budget = calculateStaffBudget(team);
   const used = calculateUsedStaffBudget(staff);
-  const confirmed = staff.find(({ id }) => id === confirmedId);
+  const confirmed = department?.hires.includes(confirmedId ?? '') ? staff.find(({ id }) => id === confirmedId) : undefined;
   const rows = staffMarketRows(team, department, { sort, query, department: area, role, skill, minimum, hireableOnly, employedElsewhere, season });
 
   return <section className="panel staff-market" aria-label="Staff Recruitment" ref={market}>
@@ -95,9 +95,9 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
         onChange={(event) => setMinimum(Math.max(0, Math.min(100, Number(event.target.value) || 0)))} /></label>
       <label className="staff-market-check"><input type="checkbox" checked={hireableOnly} onChange={(event) => setHireableOnly(event.target.checked)} /> Can hire now</label>
     </div>
-    <p className="muted" aria-live="polite">{rows.length} candidate{rows.length === 1 ? '' : 's'} shown</p>
+    <p className="staff-market-count muted" aria-live="polite">{rows.length} candidate{rows.length === 1 ? '' : 's'} shown{season ? ` · Season ${season} recruitment pool` : ''}</p>
 
-    {rows.length ? <div className="staff-market-scroll">
+    {rows.length ? <div className="staff-market-scroll" tabIndex={0} role="region" aria-label="Scrollable staff recruitment comparisons">
       <table className="staff-market-table" aria-label="Available staff candidates">
         <thead><tr>
           <th scope="col">Candidate &amp; duties</th>
@@ -111,7 +111,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
         </tr></thead>
         <tbody>{rows.map(({ candidate, ratings, primaryFit, scoutFit, approval }) => {
           const style = staffReviewStyle(candidate.id);
-          return <tr key={candidate.id}>
+          return <tr key={candidate.id} className={editId === candidate.id ? 'staff-market-selected' : undefined}>
             <td>
               <span className="staff-candidate-id">
                 <StaffPortrait member={candidate} />
