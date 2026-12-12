@@ -116,6 +116,7 @@ type PortraitProps = {
   compact?: boolean;
   kitSide?: KitSide;
   staffOutfit?: StaffOutfit;
+  staffPortraitId?: string;
   mediaFace?: number;
 };
 
@@ -125,7 +126,7 @@ const trainingVest = {
   pattern: 'pillars', wordmark: '', font: undefined,
 } as const;
 
-export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit }: PortraitProps) {
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
@@ -170,6 +171,7 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   return <svg viewBox="0 0 120 144" className="player-portrait" role={decorative ? undefined : 'img'}
     aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `Portrait of ${player.name}`}
     data-portrait-kind={photoPath ? 'media-day' : studio?.kind} data-portrait-key={studio?.key}
+    data-staff-portrait={staffPortraitId}
     data-face-recipe={Object.values(a).join('-')} data-face-detail={Object.values(detail).join('-')} data-kit-body={jersey.body}>
     <defs>
       <linearGradient id={`${id}-studio`} x1="0" y1="0" x2="1" y2="1">
