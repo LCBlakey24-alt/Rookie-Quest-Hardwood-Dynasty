@@ -6,7 +6,7 @@ import type { DraftArchive, RookieRights } from '../game/nablDraftRoster';
 import type { CollegeRecap, CollegeSeason } from '../game/collegeCompetition';
 import type { CompetitionRulesId } from '../game/competitionRules';
 import type { ContractOffer } from '../game/contractNegotiation';
-import type { ClubTradeOffer, CompletedClubTrade } from '../game/clubTrades';
+import type { ArchivedTradeOffer, ClubTradeOffer, CompletedClubTrade } from '../game/clubTrades';
 import type { ScoutReport, ShortlistEntry } from '../game/recruitment';
 import type { FanConsultation, FanMove } from '../game/fanFeed';
 import type { MediaCase } from '../game/gmMedia';
@@ -132,6 +132,7 @@ export type CareerHistory = {
   recruitmentReports?: ScoutReport[];
   contractOffer?: ContractOffer;
   clubTradeOffer?: ClubTradeOffer;
+  pastTradeOffers?: ArchivedTradeOffer[]; // Replaced offers, read-only, newest last.
   completedClubTrades?: CompletedClubTrade[];
   medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;

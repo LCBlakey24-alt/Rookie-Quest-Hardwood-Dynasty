@@ -7,3 +7,5 @@ After the other club's reply arrives, the named rival manager may make a claim a
 A qualified medical staff member can request an examination after provisional acceptance. The other club can refuse and close the offer. Refusal reflects willingness on these terms and is not a diagnosis. If permitted, the review says whether the player is ready for a normal workload now. A failed or stale review prevents confirmation; another examination can be requested after playing a club game. A clean result is not a guarantee against future injury. You can confirm without requesting examinations, but then assume the risk. Any actual injury follows the player onto your roster upon confirmation, whether examined or not. Neither a report, failed inspection, refusal nor a withdrawal transfers a player or alters a contract.
 
 Claims and completed reviews persist with their offer. Old offers without those optional fields remain actionable under the existing rules.
+
+The whole negotiation is shown as one dated conversation in the GM phone and the Trade Centre; see [GM_TRADE_INBOX.md](GM_TRADE_INBOX.md).

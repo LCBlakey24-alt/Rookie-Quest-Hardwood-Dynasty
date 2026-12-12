@@ -1,6 +1,6 @@
 import { GMFanFeed } from './GMFanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ContactRound, Mail, MessageSquareText, Newspaper, X } from 'lucide-react';
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
@@ -10,6 +10,8 @@ import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
 import { worldNews } from '../game/worldNews';
 import { PlayerPortrait } from './PlayerPortrait';
+import { TradeConversationView } from './TradeConversationView';
+import type { TradeActionKind, TradeConversation } from '../game/tradeConversation';
 
 type Person = { id: string; name: string; role: string; player?: Player };
 type PhoneView = Channel | 'Contacts' | 'News';
@@ -17,9 +19,10 @@ type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 
-export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege }: {
+export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: Person[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void;
+  tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
   onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
@@ -43,7 +46,18 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
   };
   const unread = (kind: Channel) => messages.filter((m) => m.channel === kind).reduce((n, m) => n + unreadIds(m).length, 0);
   const mail = messages.filter((m) => m.channel === 'Email');
-  const currentEmail = mail.find(({ id }) => id === emailId);
+  // A trade email is re-issued as the offer moves on (medical, completion). Stay on the
+  // same offer's thread instead of dropping back to the inbox, but never jump to a newer offer.
+  const tradeNumber = (id: string | null) => id?.match(/^club-trade-(\d+)/)?.[1];
+  const currentEmail = mail.find(({ id }) => id === emailId)
+    ?? (tradeNumber(emailId) ? mail.find((m) => m.tradeLink && tradeNumber(m.id) === tradeNumber(emailId)) : undefined);
+  const followedId = currentEmail && currentEmail.id !== emailId ? currentEmail.id : null;
+  useEffect(() => {
+    // The GM is already reading this offer's thread, so its re-issued email is read too.
+    if (!followedId) return;
+    setEmailId(followedId);
+    if (!hasReadGMMessage(history, followedId)) onRead([followedId]);
+  }, [followedId, history, onRead]);
   const people: Person[] = [...team.roster.map((p) => ({ id: p.id, name: p.name, role: p.position, player: p })), ...staff]
     .sort((a, b) => a.name.localeCompare(b.name));
   const chats = new Map<string, GMMessage[]>();
@@ -149,12 +163,18 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             <PhoneBack label="All emails" back={() => { setEmailId(null); title.current?.focus(); }} />
             <h3 ref={heading} tabIndex={-1}>{currentEmail.subject}</h3>
             <p className="gm-phone-muted">{currentEmail.sender}<br />{currentEmail.date}</p>
-            <p>{currentEmail.body}</p>
+            {currentEmail.tradeLink && tradeConversation
+              ? <TradeConversationView conversation={tradeConversation} onAction={onTradeAction && ((kind, number) => {
+                  // Leaving the phone only for the steps that happen in the Trade Centre.
+                  if (kind === 'review' || kind === 'load-counter') dialog.current?.close();
+                  onTradeAction(kind, number);
+                })} />
+              : <p>{currentEmail.body}</p>}
             {currentEmail.staffLink && <button type="button" className="gm-media-verify"
               onClick={() => { dialog.current?.close(); onOpenStaff(); }}>Open Club Staff</button>}
             {currentEmail.contractLink && <button type="button" className="gm-media-verify"
               onClick={() => { dialog.current?.close(); onOpenContract(); }}>Open Contract Offers</button>}
-            {currentEmail.tradeLink && <button type="button" className="gm-media-verify"
+            {currentEmail.tradeLink && !tradeConversation && <button type="button" className="gm-media-verify"
               onClick={() => { dialog.current?.close(); onOpenTrade(); }}>Open Trade Centre</button>}
             {currentEmail.mediaLink && <button type="button" className="gm-media-verify"
               onClick={() => { setNewsPane('Club stories'); switchView('News'); title.current?.focus(); }}>Open social post</button>}

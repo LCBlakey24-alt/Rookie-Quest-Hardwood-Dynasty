@@ -173,3 +173,26 @@
   from { opacity: 0; transform: translateY(.45rem); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Trade conversation: one dated thread per offer, shared by the phone and the Trade Centre. */
+.trade-conversation { display: grid; gap: 0.6rem; }
+.trade-conversation-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; align-items: center; }
+.trade-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.trade-entry {
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.45);
+  padding: 0.45rem 0.6rem;
+}
+.trade-entry p { margin: 0; }
+.trade-entry-meta { font-size: 0.8rem; margin-bottom: 0.2rem !important; }
+.trade-entry-decision { border-left-color: #60a5fa; }
+.trade-entry-claim { border-left-color: #fbbf24; }
+.trade-entry-claim .trade-entry-standing { color: #fcd34d; }
+.trade-entry-opinion { border-left-color: #a78bfa; }
+.trade-entry-assessment { border-left-color: #34d399; }
+.trade-entry-stale { opacity: 0.72; border-left-style: dashed; }
+.trade-entry-flag { color: #fda4af; font-weight: 700; }
+.trade-conversation-actions { display: grid; gap: 0.45rem; }
+.trade-action { display: grid; gap: 0.15rem; justify-items: start; }
+.trade-earlier summary { cursor: pointer; }
+.trade-earlier ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }

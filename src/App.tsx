@@ -41,7 +41,8 @@ import { gameDateMonth } from './game/monthCalendar';
 import { WorkloadPlanner } from './components/WorkloadPlanner';
 import { normaliseWorkload, type FixtureWorkload } from './game/fixtureWorkload';
 import { TradeCentre } from './components/TradeCentre';
-import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade, tradeWindowOpen } from './game/clubTrades';
+import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade, tradeWindowOpen, withdrawClubTrade, type TradeTerms } from './game/clubTrades';
+import { tradeConversation, type TradeActionKind } from './game/tradeConversation';
 import { recruitmentScouts, requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
 import { MedicalRoom } from './components/MedicalRoom';
 import { medicalAction, medicalProviders } from './game/medicalRoom';
@@ -222,6 +223,7 @@ export function App({ initialNamed, storageNotice }: {
   const activeSlot = useRef<CareerSelection | null>(startingSave && initialNamed ? initialNamed.selection : null);
   const [activeCareerName, setActiveCareerName] = useState(startingSave && initialNamed ? initialNamed.card.name : null);
   const [setupSaving, setSetupSaving] = useState(false);
+  const [tradePrefill, setTradePrefill] = useState<TradeTerms & { offerNumber: number } | undefined>();
   const setupLock = useRef(false);
   const writeQueue = useRef<Promise<void>>(Promise.resolve());
   const pendingSaveCount = useRef(0);
@@ -521,6 +523,29 @@ export function App({ initialNamed, storageNotice }: {
       const day = nextDay !== undefined && leagueName === 'BSBL' ? nextDay - MATCH_DAY + routine.day : nextDay;
       return isKnown ? rivalInjuryForStaff(ledger, currentSeason, clubId, playerId, day) : undefined;
     },
+  };
+  const tradeThread = usesIdentifiedFixtures(rules) ? undefined : tradeConversation(tradeContext);
+  // One entry point for every offer action, from the phone or the Trade Centre.
+  // An action names its offer; anything aimed at a replaced or closed offer is ignored.
+  const handleTradeAction = (kind: TradeActionKind, offerNumber: number) => {
+    const offer = careerHistory.clubTradeOffer;
+    if (!offer || offer.number !== offerNumber) return;
+    if (kind === 'review') { setActiveView('Trade Centre'); return; }
+    if (kind === 'load-counter') {
+      if (offer.reply.kind === 'counter') setTradePrefill({ rivalId: offer.rivalId, incomingId: offer.incomingId, outgoingId: offer.reply.outgoingId, offerNumber });
+      setActiveView('Trade Centre');
+      return;
+    }
+    if (simulationLock.current) return;
+    if (kind === 'withdraw') { setCareerHistory((history) => withdrawClubTrade(history, phoneClock, offerNumber)); return; }
+    if (kind === 'request-scout') { const next = requestTradeScout(tradeContext, offerNumber); if (next) setCareerHistory(next); return; }
+    if (kind === 'request-medical') { const next = requestTradeMedical(tradeContext, offerNumber); if (next) setCareerHistory(next); return; }
+    const done = confirmClubTrade(tradeContext, offerNumber);
+    if (done) {
+      setSelectedTeamState(done.team);
+      setCareerHistory(done.history);
+      setRotationPlan(normaliseRotation(done.team, rotation));
+    }
   };
   const staffReviewDue = !employment?.outOfWork && (careerPhase !== 'Regular Season' || clubGameCount-phoneClock.clubGamesPlayed<=3);
   const staffDeadlineCount = staffReviewDue ? staffDealsEnding(routine.department,currentSeason).length : 0;
@@ -1742,6 +1767,7 @@ export function App({ initialNamed, storageNotice }: {
             }}
             onOpenCollege={isNabl ? () => setActiveView('College Basketball') : undefined}
             onOpenTrade={() => setActiveView('Trade Centre')}
+            tradeConversation={tradeThread} onTradeAction={handleTradeAction}
             onOpenContract={() => setActiveView('Contract Offers')}
             onOpenStaff={() => setActiveView('Staff')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
@@ -2032,24 +2058,18 @@ export function App({ initialNamed, storageNotice }: {
           }} />}
         {activeView === 'Trade Centre' && modernFixtures && <article className="panel"><h3>{leagueName} Trade Centre</h3><p>{isNabl ? 'Draft picks exist in the Draft Room. Trading picks or players is not part of this build.' : 'Club-to-club transfers are not part of this build.'} Free agents and contract offers are available.</p></article>}
         {activeView === 'Trade Centre' && !modernFixtures && <TradeCentre context={tradeContext}
-          onScout={() => { const next = requestTradeScout(tradeContext); if (next) setCareerHistory(next); }}
-          onMedical={() => { const next = requestTradeMedical(tradeContext); if (next) setCareerHistory(next); }}
+          key={tradePrefill ? `counter-${tradePrefill.offerNumber}` : 'trade-centre'}
+          prefill={tradePrefill?.offerNumber === careerHistory.clubTradeOffer?.number ? tradePrefill : undefined}
+          conversation={tradeThread}
+          onScout={(number) => handleTradeAction('request-scout', number)}
+          onMedical={(number) => handleTradeAction('request-medical', number)}
           onOffer={(terms) => {
             if (simulationLock.current) return;
             const next = submitClubTrade(tradeContext, terms);
-            if (next) setCareerHistory(next);
+            if (next) { setCareerHistory(next); setTradePrefill(undefined); }
           }}
-          onWithdraw={() => setCareerHistory((history) => history.clubTradeOffer && !history.clubTradeOffer.closed
-            ? { ...history, clubTradeOffer: { ...history.clubTradeOffer, closed: 'withdrawn' } } : history)}
-          onConfirm={() => {
-            if (simulationLock.current) return;
-            const next = confirmClubTrade(tradeContext);
-            if (next) {
-              setSelectedTeamState(next.team);
-              setCareerHistory(next.history);
-              setRotationPlan(normaliseRotation(next.team, rotation));
-            }
-          }} />}
+          onWithdraw={(number) => handleTradeAction('withdraw', number)}
+          onConfirm={(number) => handleTradeAction('confirm', number)} />}
         {activeView === 'Board & Finance' && <>
           <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
