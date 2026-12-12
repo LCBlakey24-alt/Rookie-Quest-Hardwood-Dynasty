@@ -304,7 +304,7 @@ export function hireStaff(team: Team, department: StaffDepartment | undefined, c
   if (employedElsewhere?.has(candidateId) || startsIn !== undefined && !seasonValid(startsIn)) return department;
   const staff = departmentMembers(department);
   const projected = startsIn===undefined ? staff : departmentMembers(expireStaffContracts(department,startsIn).department);
-  const target = candidatesForDepartment(department).find(({ id }) => id === candidateId);
+  const target = candidatesForDepartment(department, startsIn).find(({ id }) => id === candidateId);
   if (!target || staff.some(({ id }) => id === candidateId) || !canHireStaffMember(staff, target, calculateStaffBudget(team)).canHire
     || !canHireStaffMember(projected, target, calculateStaffBudget(team)).canHire) return department;
   const contract = startsIn !== undefined && target.role !== 'General Manager'
