@@ -21,12 +21,12 @@ Actions come from the same rules as the Trade Centre (`src/game/clubTrades.ts`),
 
 - Awaiting reply: review the offer or withdraw it.
 - Counter: *Revisit terms with …* opens the Trade Centre with the requested player loaded. You can also walk away.
-- Declined: close the offer.
+- Declined: the decline is the outcome. There is nothing to withdraw, and the GM can send a new offer from the Trade Centre.
 - Accepted in principle: ask the scout about the claim, ask for a medical, confirm the swap, or walk away. Confirmation is disabled if the swap no longer passes Trade Centre checks, the medical failed, or the medical is stale (the squad has played since). Without a medical on file, confirming means accepting the availability risk.
 
 When a medical is requested again, the earlier result stays in the thread, marked *Out of date*. A refusal closes the offer and is shown as a refusal, never as a diagnosis. Private injury details never appear in the conversation.
 
-A replaced offer moves to a read-only *Earlier offers* list with its final status and the number of the offer that replaced it. The list keeps the last eight. The outcome appears once and is preserved through save/reload. Old saves without the new optional fields (`pastTradeOffers`, `closedAt`, `medicalHistory`) still load and act as before.
+A replaced offer moves to a read-only *Earlier offers* list with its final status (an open offer from an earlier season shows as lapsed) and the number of the offer that replaced it. The list keeps the last eight. The outcome appears once and is preserved through save/reload. Old saves without the new optional fields (`pastTradeOffers`, `closedAt`, `medicalHistory`) still load and act as before.
 
 ## Scope
 

@@ -77,7 +77,7 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
           if (active.reply.kind !== 'counter') return;
           setRival(active.rivalId); setIncoming(active.incomingId); setOutgoing(active.reply.outgoingId);
         }}>Load counteroffer</button>}
-        <button className="secondary-action" type="button" onClick={() => onWithdraw(active.number)}>Withdraw offer</button>
+        {!(arrived && active.reply.kind === 'reject') && <button className="secondary-action" type="button" onClick={() => onWithdraw(active.number)}>Withdraw offer</button>}
       </div>
       {finalCheck && !finalCheck.ok && <p className="warning">{finalCheck.reason}</p>}
     </article>}

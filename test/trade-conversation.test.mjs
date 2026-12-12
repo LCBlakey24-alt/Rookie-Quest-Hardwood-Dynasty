@@ -192,3 +192,27 @@ test('all 12 BSBL clubs get the supported trade route and the other stock clubs 
     assert.equal(tradeConversation(context), undefined, key);
   }
 });
+
+test('a decline is the rival’s outcome, never recorded as the GM walking away', () => {
+  const lowValue = { ...team, roster: team.roster.map((p) => ({ ...p, overall: 45, potential: 45 })) };
+  const weak = { ...open, team: lowValue, clubs: teams.map((c) => c.id === team.id ? lowValue : c) };
+  const rejected = submitClubTrade(weak, terms);
+  assert.equal(rejected.clubTradeOffer.reply.kind, 'reject');
+  const thread = tradeConversation({ ...weak, history: rejected, clock: tuesday });
+  assert.equal(thread.status, 'declined');
+  assert.deepEqual(kinds(thread), ['review']);
+  assert.equal(withdrawClubTrade(rejected, tuesday, rejected.clubTradeOffer.number), rejected);
+  assert.ok(submitClubTrade({ ...weak, history: rejected, clock: tuesday }, { ...terms, outgoingId: 'bristol-3' }));
+});
+
+test('an open offer left over from an earlier season is archived as lapsed', () => {
+  const counter = submitClubTrade(open, { ...terms, outgoingId: 'bristol-2' });
+  assert.equal(counter.clubTradeOffer.reply.kind, 'counter');
+  const nextSeason = { season: 2, clubGamesPlayed: 0, day: 0 };
+  const replaced = submitClubTrade({ ...open, history: counter, clock: nextSeason }, terms);
+  assert.ok(replaced);
+  assert.equal(replaced.pastTradeOffers.at(-1).outcome, 'expired');
+  const walked = withdrawClubTrade(counter, tuesday, counter.clubTradeOffer.number);
+  const after = submitClubTrade({ ...open, history: walked, clock: nextSeason }, terms);
+  assert.equal(after.pastTradeOffers.at(-1).outcome, 'withdrawn');
+});

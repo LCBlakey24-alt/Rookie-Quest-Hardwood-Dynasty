@@ -32,7 +32,7 @@ export type TradeOutcome = 'declined' | 'countered' | 'agreed-unconfirmed' | 'aw
 /** A replaced offer, kept read-only so the GM can see the negotiation without acting on it. */
 export type ArchivedTradeOffer = {
   number: number; sent: GMClock; rivalId: string; rivalName: string; rivalGM: string; outgoingName: string; incomingName: string;
-  outcome: TradeOutcome; replacedBy: number;
+  outcome: TradeOutcome | 'expired'; replacedBy: number;
 };
 const ARCHIVE_LIMIT = 8;
 export type CompletedClubTrade = TradeTerms & { season: number; round: number; rivalName: string; outgoingName: string; incomingName: string };
@@ -112,7 +112,8 @@ function archiveOffer(history: CareerHistory, offer: ClubTradeOffer | undefined,
   if (!offer) return past;
   const { number, sent, rivalId, rivalName, rivalGM, outgoingName, incomingName } = offer;
   return [...past, { number, sent, rivalId, rivalName, rivalGM, outgoingName, incomingName,
-    outcome: tradeOutcome(offer, clock), replacedBy }].slice(-ARCHIVE_LIMIT);
+    // An open offer from an earlier season lapsed when that season ended, whatever its reply said.
+    outcome: !offer.closed && offer.sent.season !== clock.season ? 'expired' as const : tradeOutcome(offer, clock), replacedBy }].slice(-ARCHIVE_LIMIT);
 }
 
 export function replyIsVisible(offer: ClubTradeOffer, clock: GMClock) {
@@ -250,10 +251,12 @@ export function confirmClubTrade(context: TradeContext, offerNumber?: number) {
   } };
 }
 
-/** Walk away from the live offer. A stale or already-closed offer is left exactly as it was. */
+/** Walk away from the live offer. A stale, closed or already-declined offer is left exactly as it was,
+ * so a decline is never recorded as the GM walking away. */
 export function withdrawClubTrade(history: CareerHistory, clock: GMClock, offerNumber?: number): CareerHistory {
   const offer = history.clubTradeOffer;
   if (!offer || offer.closed || !isCurrentTradeOffer(history, offerNumber)) return history;
+  if (offer.reply.kind === 'reject' && replyIsVisible(offer, clock)) return history;
   return { ...history, clubTradeOffer: { ...offer, closed: 'withdrawn', closedAt: { ...clock } } };
 }
 

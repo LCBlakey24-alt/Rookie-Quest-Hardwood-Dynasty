@@ -92,7 +92,7 @@ export function tradeConversation(context: TradeContext): TradeConversation | un
       actions.push({ kind: 'load-counter', label: `Revisit terms with ${offer.reply.outgoingName}`, enabled: true });
       actions.push({ kind: 'withdraw', label: 'Walk away', enabled: true });
     } else if (offer.reply.kind === 'reject') {
-      actions.push({ kind: 'withdraw', label: 'Close this offer', enabled: true });
+      // Nothing to close: the decline is the outcome, and a new offer can be sent from the Trade Centre.
     } else {
       const check = tradePreview(context, offer);
       const blocked = check.ok ? undefined : check.reason;
