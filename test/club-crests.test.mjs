@@ -60,7 +60,7 @@ test('a managed club saved before national teams received trim retains its kit c
   const { decodeLocalSeasonSave, encodeLocalSeasonSave } = await server.ssrLoadModule('/src/game/localSave.ts');
   const paris = allStockClubs.find(club => club.id === 'fpl-01');
   const old = { ...paris, secondaryColor: '#111a2b', tertiaryColor: undefined };
-  const raw = { version: 12, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
+  const raw = { version: 11, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
   const saved = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(JSON.stringify(raw)))).selectedTeamState;
   assert.notEqual(paris.secondaryColor, old.secondaryColor);
   assert.equal(clubStrip(saved, 'home').trim, old.secondaryColor);
@@ -105,7 +105,7 @@ test('NABL team colours, customised saves and the Orlando one-ink mark resolve i
   assert.equal(clubTypeface(team.id).family, 'Orlando Comets Display');
   const old = { ...team, secondaryColor: '#111827', tertiaryColor: '#e2e8f0',
     brand: { base: '#192922', font: 'london-lionsgate' }, kit: { pattern: 'tide', away: '#faf6e8' } };
-  const raw = { version: 12, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
+  const raw = { version: 11, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
   const saved = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(JSON.stringify(raw)))).selectedTeamState;
   assert.equal(clubStrip(saved, 'home').trim, old.tertiaryColor);
   assert.equal(clubStrip(saved, 'alternate').body, old.secondaryColor);
