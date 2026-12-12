@@ -100,7 +100,7 @@ test('original staff and future specialists have distinct stable offline faces i
   assert.match(base,/data-staff-portrait="staff-nia-okafor"/);
   assert.match(base,/data-staff-outfit="polo"/);
   assert.match(moved,/data-staff-outfit="pullover"/);
-  const nextClass=advanceStaffPipeline(undefined,[],41,417).department.pipeline;
+  const nextClass=advanceStaffPipeline(undefined,[],42,417).department.pipeline;
   const future=nextClass.find(row=>row.role==='Physio');
   assert.ok(future);
   assert.ok(getFace(draw(future)));
