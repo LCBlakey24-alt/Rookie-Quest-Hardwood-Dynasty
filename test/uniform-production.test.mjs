@@ -65,7 +65,7 @@ test('old career patterns, edited overlays and the current fixture choice surviv
   };
   const save = decodeLocalSeasonSave(
     JSON.stringify({
-      version: 12,
+      version: 1, // Historical partial saves can be migrated; modern saves require careerHistory.
       results: [],
       tactics: {},
       selectedTeamId: home.id,
