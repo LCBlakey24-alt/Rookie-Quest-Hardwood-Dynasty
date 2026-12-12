@@ -1,3 +1,5 @@
+import { entrantPortrait } from './portraitCohorts';
+import type { CareerPortraits } from './careerPortraits';
 import type { Player, Position } from '../types/basketball';
 import { playerSkills, seedShootingRatings } from './playerSkills';
 import { createSeededRng } from './rng';
@@ -30,7 +32,7 @@ export function ageCareerPlayer(player: Player): Player {
   const overall = Math.max(45, player.overall - decline);
   let skills = player.skills;
   if (decline) {
-    const rated = playerSkills(player);
+    const rated = playerSkills({ ...player, campSkillGains: undefined, teamTraining: undefined });
     for (const key of ['finish', 'handle', 'perimeter', 'protect', 'offensiveBoard', 'defensiveBoard'] as const) {
       rated[key] = Math.max(25, rated[key] - decline);
     }
@@ -40,14 +42,15 @@ export function ageCareerPlayer(player: Player): Player {
     ...(skills ? { skills } : {}) };
 }
 
-export function generateProspectClass(season: number, seed: number): Player[] {
+export function generateProspectClass(season: number, seed: number, portraits?: CareerPortraits): Player[] {
   const rng = careerRng(`prospects:${seed}:${season}`);
   return Array.from({ length: 10 }, (_, index) => {
     const position = positions[index % positions.length];
     const overall = 56 + Math.floor(rng() * 12);
     const potential = overall + 5 + Math.floor(rng() * 14);
+    const id = `intake-${season}-${index + 1}`;
     return seedShootingRatings({
-      id: `intake-${season}-${index + 1}`, name: generatedPersonName(rng), age: 18 + Math.floor(rng() * 4),
+      id, ...entrantPortrait(id, season, portraits, `${seed}:${id}`), name: generatedPersonName(rng), age: 18 + Math.floor(rng() * 4),
       position, role: 'Prospect',
       archetype: (['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Big', 'Rim Protector'] as const)[index % 5],
       overall, potential, morale: 70, form: 70, fatigue: 0,

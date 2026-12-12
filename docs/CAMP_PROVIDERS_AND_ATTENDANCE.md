@@ -1,0 +1,12 @@
+# Camp providers, individual growth and attendance
+
+The initial camp in the offseason prototype is now a plan, not a guaranteed rating boost.
+
+- **Rest:** no camp cost, rating gain, morale penalty or added fatigue.
+- **Club staff:** the assigned training coach has no extra camp fee. Select one to three compatible core skills. Wider plans spread practice time and bring down the chance for each skill. General ball handling and weak-hand handling cannot be booked together.
+- **Private camps:** Handle Lab costs £16,000; Offence and Defence cost £22,000. They have fixed focuses and higher baseline success rates in those focuses. These are fictional in-game offers. The separate development fund starts at £30,000, grows £10,000 for each following offseason, and carries up to £60,000. It is never taken from salaries or the transfer allowance. Once a booking is settled, fees are not refunded because the player missed it or did not improve.
+- **Attendance comes first.** Each fictional player has a stable offseason preference. Someone protective of their break has higher no-show risk and may lose morale. In-house plans are less disruptive. A no-show changes no ratings and adds no camp workload. Attendance itself does not guarantee a gain.
+- **Hidden growth per skill:** each player has a stable aptitude per trainable skill. Age, current level, potential, training quality and focus count affect the result. Camp improvements are 0–3; for balance they cap at eight training points per skill over a player’s career. The screen shows the provider's baseline, not the player's exact odds or hidden aptitude. Rating bonuses feed the same match calculations as untrained ratings.
+- **Evidence:** Development logs the booking, fee, attendance, skill changes (including zero) and fatigue/morale. The player's Attributes shows their latest camp. A requested, named scout read uses repeat observations only, not the hidden aptitude.
+- **Reloads:** the plan survives a reload but skill and attendance rolls depend on the career seed, season, player and skill. Neither the result nor the fee re-applies. A plan that has become unaffordable or no longer has an eligible player or valid focus does not charge. The previous draft's simple weak-hand booking is read as an in-house weak-hand plan.
+- The first catalog trains 13 core inputs (including weak hand), not every derived profile stat. More coaches, providers and granular techniques can use the same structure.

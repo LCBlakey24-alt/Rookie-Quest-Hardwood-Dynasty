@@ -81,17 +81,35 @@ export function releasePlayer(team: Team, playerId: string): Team {
   };
 }
 
-export function canReleasePlayer(team: Team, playerId: string) {
-  const player = team.roster.find((candidate) => candidate.id === playerId);
-  if (!player) return { approved: false, reason: 'Player not found' };
+export function releaseContractEligibility(player: Player) {
   if (player.nextSeasonContract) return { approved: false, reason: 'Next-season deal agreed' };
-  if (team.roster.length <= MIN_ROSTER_SIZE) return { approved: false, reason: 'Minimum roster size reached' };
   if (player.role === 'Starter' && player.overall >= 76) return { approved: false, reason: 'Board blocks releasing key starter' };
   return { approved: true, reason: 'Release approved' };
 }
 
+export function canReleasePlayer(team: Team, playerId: string) {
+  const player = team.roster.find((candidate) => candidate.id === playerId);
+  if (!player) return { approved: false, reason: 'Player not found' };
+  const eligibility = releaseContractEligibility(player);
+  if (!eligibility.approved) return eligibility;
+  if (team.roster.length <= MIN_ROSTER_SIZE) return { approved: false, reason: 'Minimum roster size reached' };
+  return eligibility;
+}
+
 export function getReleaseSaving(player: Player, team: Team) {
   return getPlayerContract(player, team).annualWage;
+}
+
+/** Highest simultaneous wage savings from roster releases, without replacement signings. */
+export function getPayrollReleaseOptions(team: Team, wageCeiling: number) {
+  const rosterPlaces = Math.max(0, team.roster.length - MIN_ROSTER_SIZE);
+  const releases = team.roster.filter(player => canReleasePlayer(team, player.id).approved)
+    .map(player => ({ id: player.id, name: player.name, saving: getReleaseSaving(player, team) }))
+    .filter(player => player.saving > 0)
+    .sort((a, b) => b.saving - a.saving || a.id.localeCompare(b.id));
+  const maxSavings = releases.slice(0, rosterPlaces).reduce((total, player) => total + player.saving, 0);
+  const needed = Math.max(0, getTeamAnnualWages(team) - wageCeiling);
+  return { releases, rosterPlaces, maxSavings, needed, shortfall: Math.max(0, needed - maxSavings) };
 }
 
 export function formatMoney(value: number) {

@@ -1,3 +1,4 @@
+import { PlayerPortrait } from './PlayerPortrait';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { findPlayPair, playbookCall, playNotes, type CoachPlayProfile } from '../game/playbook';
 import {
@@ -7,7 +8,7 @@ import {
   getTotalRotationMinutes,
   normaliseRotation,
   STARTER_COUNT,
-  TARGET_TEAM_MINUTES,
+  regulationRotationMinutes,
   updateRotationMinutes,
   updateRotationStarter,
 } from '../game/rotation';
@@ -57,6 +58,8 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
   const leadGuard = starters.find((player) => player.position === 'PG') ?? starters[0];
   const interiorAnchor = starters.find((player) => player.position === 'C') ?? starters.at(-1);
   const warnings = getRotationWarnings(team, rotation);
+  const maxMinutes = regulationRotationMinutes(team);
+  const targetTeamMinutes = maxMinutes * STARTER_COUNT;
   const totalMinutes = getTotalRotationMinutes(rotation);
   const play = playbookCall(tactics.setPlay);
   const pair = play && findPlayPair(play, team.roster, tactics, rotation);
@@ -144,7 +147,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
             <p className="eyebrow">Rotation Manager</p>
             <h3>Minutes and starters</h3>
           </div>
-          <span className={totalMinutes === TARGET_TEAM_MINUTES ? 'chip' : 'chip warning'}>{totalMinutes}/{TARGET_TEAM_MINUTES} minutes</span>
+          <span className={totalMinutes === targetTeamMinutes ? 'chip' : 'chip warning'}>{totalMinutes}/{targetTeamMinutes} minutes</span>
         </div>
 
         {warnings.length > 0 && (
@@ -158,11 +161,10 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
           </div>
         )}
 
-        <div className="roster-table">
+        <div className="roster-table rotation-manager-table">
           <div className="roster-row roster-row-header">
             <span>Player</span>
-            <span>Pos</span>
-            <span>Role</span>
+            <span>Squad role</span>
             <span>Starter</span>
             <span>Minutes</span>
             <span>Fatigue</span>
@@ -172,28 +174,30 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
             const entry = getRotationEntry(rotation, player.id)!;
             return (
               <div className="roster-row" key={player.id}>
-                <div className="roster-player-cell">
-                  <strong>{player.name}</strong>
-                  <span>{player.archetype}</span>
+                <div className="rotation-player-id">
+                  <PlayerPortrait player={player} team={team} compact decorative />
+                  <div><strong>{player.name}</strong><small>{player.position} · {player.archetype}</small></div>
                 </div>
-                <span className="position-pill">{player.position}</span>
                 <span className={`role-pill role-${player.role.toLowerCase()}`}>{player.role}</span>
                 <button
+                  type="button"
+                  aria-label={`${entry.isStarter ? 'Starter' : 'Bench'} · ${player.name}`}
+                  aria-pressed={entry.isStarter}
                   className={entry.isStarter ? 'option-button active' : 'option-button'}
                   onClick={() => handleStarterToggle(player.id, !entry.isStarter)}
                 >
                   {entry.isStarter ? 'Starter' : 'Bench'}
                 </button>
-                <input
+                <label className="rotation-manager-minutes"><span>Minutes</span><input
                   aria-label={`${player.name} expected minutes`}
                   className="minutes-input"
-                  max={40}
+                  max={maxMinutes}
                   min={0}
                   onChange={(event) => handleMinutesChange(player.id, Number(event.target.value))}
                   type="number"
                   value={entry.minutes}
-                />
-                <Meter value={player.fatigue ?? 0} />
+                /></label>
+                <div className="rotation-manager-fatigue"><span>Fatigue</span><Meter value={player.fatigue ?? 0} /></div>
               </div>
             );
           })}
@@ -212,7 +216,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
           <div className="assistant-notes">
             <Note title="Expected Pace" body={getExpectedPace(tactics.pace)} />
             <Note title="Variance" body={getExpectedVariance(tactics.offensiveFocus, tactics.defensiveStyle)} />
-            <Note title="Fatigue Pressure" body={getFatiguePressure(tactics.pace, totalMinutes)} />
+            <Note title="Fatigue Pressure" body={getFatiguePressure(tactics.pace, totalMinutes, targetTeamMinutes)} />
             <Note title="Rebounding Tradeoff" body={tactics.reboundingFocus === 'Crash Boards' ? 'More second-chance boards, weaker transition cover.' : 'Safer transition shape, fewer extra boards.'} />
           </div>
         </article>
@@ -261,7 +265,7 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
             <Note title="Primary handler" body={`${leadGuard?.name ?? 'Your lead guard'} should control tempo and organise early offence.`} />
             <Note title="Interior anchor" body={`${interiorAnchor?.name ?? 'Your centre'} gives the side its defensive base around the rim.`} />
             <Note title="Current plan" body={`${tactics.pace} pace, ${tactics.offensiveFocus.toLowerCase()} offence, ${tactics.defensiveStyle.toLowerCase()} defence.`} />
-            <Note title="Minutes plan" body={`Current expected workload is ${totalMinutes} team minutes. Target is ${TARGET_TEAM_MINUTES}.`} />
+            <Note title="Minutes plan" body={`Current expected workload is ${totalMinutes} team minutes. Target is ${targetTeamMinutes}.`} />
           </div>
         </article>
       </section>
@@ -337,8 +341,8 @@ function getExpectedVariance(offense: TacticalSettings['offensiveFocus'], defens
   return 'Stable variance profile with fewer extreme score swings.';
 }
 
-function getFatiguePressure(pace: TacticalSettings['pace'], totalMinutes: number) {
-  if (pace === 'Fast' && totalMinutes < TARGET_TEAM_MINUTES - 6) return 'High fatigue risk from fast pace and short rotation.';
+function getFatiguePressure(pace: TacticalSettings['pace'], totalMinutes: number, targetTeamMinutes: number) {
+  if (pace === 'Fast' && totalMinutes < targetTeamMinutes - 6) return 'High fatigue risk from fast pace and short rotation.';
   if (pace === 'Fast') return 'Moderate-high fatigue pressure; monitor heavy-minute players.';
   if (pace === 'Slow') return 'Lower fatigue pressure and steadier workloads.';
   return 'Moderate fatigue pressure.';

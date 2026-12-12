@@ -1,0 +1,12 @@
+{
+  "name": "Hardwood Dynasty",
+  "short_name": "Hardwood Dynasty",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0c131c",
+  "theme_color": "#0c131c",
+  "icons": [
+    { "src": "art/hardwood-dynasty-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "art/hardwood-dynasty-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

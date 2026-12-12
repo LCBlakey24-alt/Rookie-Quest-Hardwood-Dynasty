@@ -1,3 +1,5 @@
+import { validArena } from './arenaOperations';
+import { packBrowserSave, unpackBrowserSave } from './savePacking';
 import { restorePendingMatch, type PendingMatch } from './managedMatch';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import { normaliseRoutine, type ManagerRoutine } from './managerRoutine';
@@ -59,7 +61,7 @@ export function loadLocalSeasonSave(): LocalSeasonSave | null {
   }
 }
 
-export function saveLocalSeason(
+export function makeLocalSeasonSave(
   results: SimulatedGameResult[],
   tactics: TacticalSettings,
   playoffResults: SimulatedGameResult[] = [],
@@ -75,7 +77,9 @@ export function saveLocalSeason(
   managerRoutine?: ManagerRoutine,
   pendingMatch: PendingMatch | null = null,
 ) {
-  const existingCareerFields = readExistingCareerFields();
+  const existingCareerFields = careerFields.currentSeason && isCareerPhase(careerFields.careerPhase) && isCareerHistory(careerFields.careerHistory)
+    ? { currentSeason: careerFields.currentSeason, careerPhase: careerFields.careerPhase, careerHistory: careerFields.careerHistory }
+    : readExistingCareerFields();
   const save: LocalSeasonSave = {
     version: SAVE_VERSION,
     currentSeason: normaliseSeasonNumber(careerFields.currentSeason ?? existingCareerFields.currentSeason),
@@ -97,21 +101,30 @@ export function saveLocalSeason(
     pendingMatch,
   };
 
+  return save;
+}
+
+export function saveLocalSeason(...args: Parameters<typeof makeLocalSeasonSave>) {
+  return writeLocalSeason(makeLocalSeasonSave(...args));
+}
+
+export function writeLocalSeason(save: LocalSeasonSave) {
   const encoded = encodeLocalSeasonSave(save);
+  const stored = packBrowserSave(encoded);
   let existing: string | null;
   try {
     existing = window.localStorage.getItem(SAVE_KEY);
-    window.localStorage.setItem(SAVE_KEY, encoded);
+    window.localStorage.setItem(SAVE_KEY, stored);
   } catch (error) {
     return { save, encoded, primary: 'failed' as const, backup: 'unchanged' as const,
       reason: error instanceof DOMException && error.name === 'QuotaExceededError' ? 'storage full' : 'storage unavailable' };
   }
   // Do not replace a valid backup with missing or malformed primary data.
-  if (!existing || existing === encoded || !decodeLocalSeasonSave(existing)) {
+  if (!existing || existing === stored || !decodeLocalSeasonSave(existing)) {
     return { save, encoded, primary: 'saved' as const, backup: 'unchanged' as const };
   }
   try {
-    window.localStorage.setItem(SAVE_BACKUP_KEY, existing);
+    window.localStorage.setItem(SAVE_BACKUP_KEY, packBrowserSave(existing));
     return { save, encoded, primary: 'saved' as const, backup: 'updated' as const };
   } catch {
     return { save, encoded, primary: 'saved' as const, backup: 'failed' as const };
@@ -162,7 +175,7 @@ function isCrestField(key: string) {
 
 export function decodeLocalSeasonSave(raw: string) {
   try {
-    const parsed = JSON.parse(raw) as Partial<LocalSeasonSave> & { crestAssets?: unknown[] };
+    const parsed = JSON.parse(unpackBrowserSave(raw)) as Partial<LocalSeasonSave> & { crestAssets?: unknown[] };
     if (!parsed || typeof parsed !== 'object') return null;
     if (Array.isArray(parsed.crestAssets)) {
       const assets = parsed.crestAssets;
@@ -202,20 +215,21 @@ export function readCareerSlot(slot: 'current' | 'backup') {
  * club unless the new primary is stored. A corrupt primary never replaces a good backup. */
 export function replaceLocalCareer(save: LocalSeasonSave) {
   const encoded = encodeLocalSeasonSave(save);
+  const stored = packBrowserSave(encoded);
   try {
     const current = window.localStorage.getItem(SAVE_KEY);
     const backup = window.localStorage.getItem(SAVE_BACKUP_KEY);
-    if (current === encoded) return { ok: true as const, encoded };
+    if (current === stored) return { ok: true as const, encoded };
     const protect = Boolean(current && decodeLocalSeasonSave(current));
     if (protect && current !== backup) {
       try {
-        window.localStorage.setItem(SAVE_BACKUP_KEY, current!);
+        window.localStorage.setItem(SAVE_BACKUP_KEY, packBrowserSave(current!));
       } catch {
         return { ok: false as const, message: 'Could not protect the current save. Nothing was replaced. Check browser storage before trying again.' };
       }
     }
     try {
-      window.localStorage.setItem(SAVE_KEY, encoded);
+      window.localStorage.setItem(SAVE_KEY, stored);
     } catch {
       if (protect && current !== backup) {
         try {
@@ -238,7 +252,7 @@ export function importLocalSeasonSave(rawSave: string) {
   if (!migrated) return null;
   try {
     // Keep this API for existing consumers. The app imports into memory, then autosaves.
-    window.localStorage.setItem(SAVE_KEY, encodeLocalSeasonSave(migrated));
+    window.localStorage.setItem(SAVE_KEY, packBrowserSave(encodeLocalSeasonSave(migrated)));
     return migrated;
   } catch {
     return null;
@@ -253,7 +267,7 @@ export function restoreBackupLocalSeasonSave() {
     const migratedSave = decodeLocalSeasonSave(backupRaw);
     if (!migratedSave) return null;
 
-    window.localStorage.setItem(SAVE_KEY, encodeLocalSeasonSave(migratedSave));
+    window.localStorage.setItem(SAVE_KEY, packBrowserSave(encodeLocalSeasonSave(migratedSave)));
     return migratedSave;
   } catch {
     return null;
@@ -285,12 +299,22 @@ if (typeof globalThis !== 'undefined') {
 
 function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (!Array.isArray(save.results) || !save.tactics) return null;
+  // Never silently discard a modern career's 40+ seasons of history. Legacy
+  // saves are allowed to initialise their history; modern saves must carry it.
+  // Refuse saves written by a newer game until a compatible migration exists.
+  const sourceVersion = Number.isInteger(save.version) ? Number(save.version) : 0;
+  if (sourceVersion > SAVE_VERSION) return null;
+  if (sourceVersion >= SAVE_VERSION && !isCareerHistory(save.careerHistory)) return null;
+  const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
+  if (history.arenas) {
+    history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena)));
+  }
 
   return {
     version: SAVE_VERSION,
     currentSeason: normaliseSeasonNumber(save.currentSeason),
     careerPhase: isCareerPhase(save.careerPhase) ? save.careerPhase : DEFAULT_CAREER_PHASE,
-    careerHistory: isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory(),
+    careerHistory: history,
     rngSeed: typeof save.rngSeed === 'number' ? save.rngSeed : 0,
     rngCalls: typeof save.rngCalls === 'number' ? save.rngCalls : 0,
     playoffResults: Array.isArray(save.playoffResults) ? save.playoffResults as SimulatedGameResult[] : [],
@@ -320,7 +344,7 @@ function readExistingCareerFields(): Required<LocalSeasonCareerFields> {
       };
     }
 
-    const parsedSave = JSON.parse(rawSave) as Partial<LocalSeasonSave>;
+    const parsedSave = JSON.parse(unpackBrowserSave(rawSave)) as Partial<LocalSeasonSave>;
 
     return {
       currentSeason: normaliseSeasonNumber(parsedSave.currentSeason),

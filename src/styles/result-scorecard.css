@@ -1,0 +1,62 @@
+.match-result-screen .result-scorecard {
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  color: #eef2f4;
+  background: #101922;
+  border: 1px solid #485763;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.result-scorecard-evidence h3, .result-player-box h3 { margin: 0; }
+.result-scorecard .broadcast-board { margin: 0; border-width: 0 0 1px; border-radius: 0; }
+.result-scorecard .broadcast-clock > strong { font: 800 clamp(1.2rem, 2.25vw, 2.25rem)/1 "Barlow Condensed", system-ui, sans-serif; text-transform: uppercase; }
+.result-scorecard-evidence {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+}
+.result-scorecard-evidence > section { min-width: 0; padding: .85rem 1rem; }
+.result-scorecard-evidence h3 { color: #c8d4dc; font: 800 1.05rem/1.2 "Barlow Condensed", system-ui, sans-serif; text-transform: uppercase; letter-spacing: .055em; margin-bottom: .35rem; }
+.result-scoring-leader {
+  display: grid; grid-template-columns: 2.05rem minmax(0, 1fr) auto;
+  align-items: center; gap: .5rem; min-height: 2.25rem; padding: .16rem 0;
+}
+.result-scoring-leader + .result-scoring-leader { border-top: 1px solid #35414d; }
+.result-scoring-leader .player-portrait { display: block; width: 1.85rem; height: 2.22rem; border-radius: 2px; }
+.result-scoring-leader small { color: #afc0cd; margin-inline-end: .45rem; font-size: .76rem; letter-spacing: .04em; }
+.result-scoring-leader strong { overflow-wrap: anywhere; font-size: .92rem; }
+.result-scoring-leader > span { color: #bdcad4; font-size: .7rem; white-space: nowrap; }
+.result-scoring-leader b { color: #f5f1e9; font-size: 1.05rem; }
+.result-linescore .stats-table-scroll .nabl-table,
+.result-player-box .stats-table-scroll .nabl-table { min-width: 100%; font-size: .9rem; }
+.result-linescore .nabl-table :is(td, th), .result-player-box .nabl-table :is(td, th) { text-align: right; }
+.result-linescore .nabl-table th:first-child, .result-player-box .nabl-table th:first-child { text-align: left; }
+.result-linescore .nabl-table thead th, .result-player-box .nabl-table thead th { background: #24323c; color: #d4e0e6; font-size: .77rem; }
+.result-linescore .nabl-table td:last-child { background: #1e2b34; }
+.result-linescore abbr { text-decoration: none; }
+.result-report-links { display: flex; flex-wrap: wrap; gap: .35rem; }
+.result-report-links a { display: inline-flex; align-items: center; gap: .38rem;
+  min-height: 2.35rem; padding: .3rem .65rem; border: 1px solid #475562; border-radius: 3px;
+  font-size: .86rem; font-weight: 600; color: #e4ecf0; background: #1b2731; text-decoration: none; }
+.result-report-links svg { width: 1rem; height: 1rem; flex: none; color: var(--club-accent); }
+.result-report-links a:is(:hover, :focus-visible) { border-color: var(--club-accent); text-decoration: underline; text-underline-offset: .15rem; }
+.result-report-section { min-width: 0; scroll-margin-block-start: calc(var(--gm-calendar-clearance, 0px) + .65rem); }
+.result-report-section:focus-visible { outline: 2px solid var(--club-accent); outline-offset: 2px; }
+.result-report-section .result-player-box { min-width: 0; }
+.result-player-box header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem; margin-bottom: .6rem; }
+.result-player-box header span, .result-player-box .nabl-table small { font-size: .78rem; color: #becad2; }
+.result-player-box .nabl-table small { display: block; font-weight: 400; }
+@media (max-width: 650px) {
+  .result-report-links a { min-height: 44px; }
+  .result-scorecard-evidence > section { padding: .55rem .7rem; }
+  .result-linescore .nabl-table :is(td, th), .result-player-box .nabl-table :is(td, th) { padding-inline: .28rem; }
+}
+@media (forced-colors: active) {
+  .result-scorecard, .result-linescore .nabl-table td:last-child { border: 1px solid CanvasText; }
+}
+
+.match-result-screen .result-condition-row { grid-template-columns: minmax(0, 1fr) repeat(4, minmax(3rem, 4.5rem)); align-items: baseline; }
+@media (max-width: 700px) {
+  .match-result-screen .result-condition-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+  .result-condition-row > div:first-child { grid-column: 1 / -1; }
+}

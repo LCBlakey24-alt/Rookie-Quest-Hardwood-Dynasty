@@ -1,0 +1,85 @@
+.gm-job.club-offer {
+  width: min(100%, 72rem);
+  gap: .75rem;
+  color: #eef3f8;
+  line-height: 1.35;
+}
+.club-offer :is(h1, h2, p, ul, dl, dd) { margin: 0; }
+.club-offer .offer-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: center;
+  gap: .9rem 1.3rem;
+  border-block-start: .22rem solid var(--club-accent);
+  background: linear-gradient(110deg, var(--club-hero-primary), var(--club-hero-secondary) 72%);
+  padding: 1rem 1.25rem;
+}
+.offer-club-lockup { display: flex; gap: 1rem; align-items: center; min-width: 0; }
+.offer-club-lockup > div { min-width: 0; }
+.offer-club-lockup .club-identity-title { font-size: clamp(2.1rem, 3.6vw, 3.2rem); }
+.offer-club-lockup .offer-competition { display: flex; gap: .4rem; align-items: center; font-weight: 700; color: #d2dce6; }
+.offer-club-lockup .offer-location { color: #c7d1dd; margin-top: .3rem; }
+.offer-objective { border-inline-start: 1px solid #718090; padding-inline-start: 1.1rem; }
+.offer-objective h2, .offer-competition { font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; }
+.offer-objective > strong { display: block; font-size: 1.75rem; line-height: 1.2; }
+.offer-objective p { margin-block-start: .15rem; color: #d4dce5; }
+.offer-columns { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); align-items: start; gap: .75rem; }
+.offer-club-brief { display: grid; gap: .75rem; }
+.offer-panel, .offer-signature { min-width: 0; background: var(--club-slate); border: 1px solid #394854; padding: .85rem 1.05rem; }
+.offer-panel h2, .offer-routine legend { font-size: 1.14rem; font-weight: 750; }
+.offer-allowances { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: .45rem .8rem; padding: .55rem 0; }
+.offer-allowances dt, .offer-note, .offer-owners, .offer-players li span { font-size: .86rem; color: #bdcad6; }
+.offer-allowances dd { font-size: 1.42rem; font-weight: 750; }
+.offer-allowances dd small, .offer-rating small { font-size: .65em; font-weight: 600; }
+.offer-allowances > div:first-child dd { color: var(--club-accent); }
+.offer-disclosure, .offer-panel .club-kit-preview { border-block-start: 1px solid #40505e; margin: 0; padding: 0; }
+.offer-disclosure summary { cursor: pointer; font-weight: 650; padding: .5rem 0 .08rem; }
+.offer-disclosure[open] summary { padding-bottom: .6rem; }
+.offer-disclosure .gm-job-list { margin-block-end: .5rem; }
+.offer-disclosure .gm-job-list > div { flex-wrap: wrap; gap: .15rem .75rem; }
+.offer-disclosure .gm-job-list dd { margin-inline-start: auto; }
+.offer-players { list-style: none; padding: .2rem 0 .3rem; }
+.offer-players li { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: .7rem; padding: .32rem 0; }
+.offer-players li + li { border-block-start: 1px solid #344453; }
+.offer-players .player-portrait { width: 2.55rem; height: auto; aspect-ratio: 5 / 6; border-color: #536579; }
+.offer-players li span, .offer-rating b { display: block; }
+.offer-rating { text-align: end; }
+.offer-rating b { font-size: 1.15rem; }
+.offer-routine { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+.offer-routine :is(.gm-job-controls, .gm-job-reviewer, .gm-job-reviewer select, .gm-career-name) { min-width: 0; }
+.offer-routine .gm-career-name { width: 100%; }
+.offer-routine .gm-job-controls { border: 0; padding: 0; gap: .3rem; }
+.offer-routine .gm-job-controls legend { padding: 0 0 .5rem; }
+.offer-routine .gm-job-controls label {
+  gap: .55rem; align-items: center; padding: .45rem .65rem;
+  background: #101924; border: 1px solid #495968; cursor: pointer;
+}
+.offer-routine .gm-job-controls input { margin: 0; accent-color: var(--club-accent); }
+.offer-routine .gm-job-controls label:has(input:checked) { background: var(--club-hero-primary); border-color: var(--club-accent); }
+.offer-routine .gm-job-controls label:has(input:focus-visible) { outline: .15rem solid #ffdd9e; outline-offset: .08rem; }
+.offer-routine .gm-job-controls small { color: #c4d0db; font-size: .86rem; }
+.offer-routine .gm-job-reviewer, .offer-routine .gm-career-name { font-weight: 650; }
+.offer-routine .gm-job-reviewer select, .offer-routine .gm-career-name input { font-weight: 400; color-scheme: dark; }
+.offer-owners strong { color: #eef3f8; }
+.offer-signature { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); align-items: center; gap: .6rem 1rem; }
+.club-offer .offer-signature button { margin: 0; min-height: 2.6rem; }
+.gm-job.club-offer .offer-signature .primary-action { width: 100%; color: var(--club-ink) !important; background: var(--club-accent) !important; }
+.offer-signature-info { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
+.club-offer .offer-signature .secondary-action { width: auto; border: 1px solid #657483; }
+.offer-signature-info .offer-note { flex: 1 1 11rem; }
+@media (max-width: 740px) {
+  .club-offer .offer-masthead, .offer-columns, .offer-signature { grid-template-columns: 1fr; }
+  .offer-club-lockup { gap: .7rem; }
+  .offer-club-lockup > :first-child { max-width: 17%; height: auto; }
+  .offer-objective { border: 0; border-block-start: 1px solid #677684; padding: .55rem 0 0; }
+}
+:root:is([data-text-size="150"], [data-text-size="200"]) .offer-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+
+.offer-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .55rem 1rem;
+  margin: .7rem 0 .3rem;
+  padding: 0;
+  list-style: none;
+}

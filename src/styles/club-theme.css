@@ -1,0 +1,235 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/club-fonts/barlow-condensed.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cinzel";
+  src: url("/club-fonts/cinzel.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Teko";
+  src: url("/club-fonts/teko.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("/club-fonts/oswald.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roboto Slab";
+  src: url("/club-fonts/roboto-slab.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("/club-fonts/rajdhani.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("/club-fonts/chakra-petch.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Black Ops One";
+  src: url("/club-fonts/black-ops-one.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saira Condensed";
+  src: url("/club-fonts/saira-condensed.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Righteous";
+  src: url("/club-fonts/righteous.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Anton";
+  src: url("/club-fonts/anton.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo Black";
+  src: url("/club-fonts/archivo-black.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Accent and headline branding stay within a managed club or its offer preview. */
+/* Semantic state colours are shared by every club. */
+:root {
+  --hd-success: #82e2ad;
+  --hd-warning: #ffd18b;
+  --hd-injury: #ffabb3;
+}
+.club-branded {
+  --team-primary: var(--club-accent);
+  --team-secondary: var(--club-secondary);
+  --team-tertiary: var(--club-trim);
+  font-variant-numeric: tabular-nums;
+}
+.club-branded :is(.club-identity-heading, .club-identity-title) {
+  font-family: var(--club-heading-font);
+  font-weight: var(--club-heading-weight);
+  letter-spacing: var(--club-heading-tracking);
+  text-transform: var(--club-heading-case);
+  line-height: 1.12;
+}
+.club-branded .club-identity-heading {
+  font-size: clamp(1.55rem, 3.3vw, 2.55rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.club-branded .club-identity-title { overflow-wrap: anywhere; }
+.club-branded .hero-card, .club-branded .gm-job-heading {
+  background: linear-gradient(105deg,
+    var(--club-hero-primary), var(--club-hero-secondary) 72%) !important;
+  border: 1px solid color-mix(in srgb, var(--club-accent) 35%, #334155) !important;
+  border-inline-start: .28rem solid var(--club-accent) !important;
+  padding: .8rem 1rem;
+}
+.club-branded .hero-card::before { display: none; }
+.club-branded .sidebar {
+  background: linear-gradient(160deg, var(--club-support-surface), var(--club-ink) 72%) !important;
+  border-inline-end: 1px solid var(--club-trim-rule);
+}
+.club-branded .club-eyebrow, .club-branded .nav-item.active {
+  color: var(--club-accent) !important;
+}
+.club-branded .nav-item.active {
+  background-color: color-mix(in srgb, var(--club-accent) 9%, var(--club-ink));
+  border: 1px solid color-mix(in srgb, var(--club-accent) 55%, #334155);
+}
+.club-branded .primary-action:not(.danger-action) {
+  color: var(--club-ink) !important;
+  background: var(--club-accent) !important;
+  border: 1px solid var(--club-accent) !important;
+}
+.club-branded .gm-profile { --gm-orange: var(--club-accent); }
+.club-branded .gm-profile-hero { border-inline-start-color: var(--club-accent); }
+.club-branded .option-button.active {
+  color: var(--club-accent) !important;
+  background-color: color-mix(in srgb, var(--club-accent) 9%, var(--club-ink)) !important;
+}
+.club-branded .roster-profile-link { text-decoration-color: var(--club-accent); }
+
+.club-branded .gm-club-record { border-inline-start-color: var(--club-trim-rule); }
+.club-branded.app-shell, .club-branded > .content-area, .club-branded.content-area { background: var(--club-canvas, #050505) !important; }
+.club-branded [data-club-surface="panel"] { background: var(--club-slate); }
+.app-shell.club-branded .gm-career-view > .panel {
+  background: var(--club-slate) !important;
+}
+
+.club-branded .positive { color: var(--hd-success) !important; }
+.club-branded .warning { color: var(--hd-warning) !important; }
+.club-branded .injury { color: var(--hd-injury) !important; }
+
+/* Wordmarks use the display face for the nickname and a compact city signature. */
+.club-wordmark { display: inline-block; max-width: 100%; vertical-align: middle; line-height: 1; }
+.club-wordmark-place {
+  display: block;
+  color: var(--club-accent);
+  font: 750 max(.74rem, .36em)/1.1 Inter, system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  margin-block-end: .26em;
+}
+.club-wordmark-name {
+  display: inline-block;
+  max-width: 100%;
+  transform: skewX(var(--club-wordmark-slant, 0deg));
+  transform-origin: center;
+  padding-inline: .035em;
+}
+.club-wordmark-compact .club-wordmark-place {
+  display: inline;
+  font: inherit;
+  font-size: .76em;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+}
+
+/* The review and the live front office share the canvas shown during creation. */
+.gm-setup-page[data-club-offer-open] {
+  width: 100%; min-height: 100dvh; background: var(--club-canvas);
+  padding-inline: max(.7rem, calc((100% - 90rem) / 2));
+}
+.career-market-tools .club-custom-setup.club-branded[open] {
+  border: 1px solid var(--club-trim-rule);
+  border-block-start: .22rem solid var(--club-accent);
+  background: var(--club-canvas);
+}
+.club-custom-editor { margin-block: .75rem; min-width: 0; }
+.club-custom-setup .custom-kit-editor { background: var(--club-slate); }
+.club-custom-setup .custom-kit-editor legend { padding-inline: .35rem; }
+.club-custom-setup .club-identity-workspace {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 1rem;
+}
+.club-custom-setup .club-identity-options { min-width: 0; }
+.club-custom-setup .gm-palette-preview {
+  min-width: 0; padding: .85rem;
+  border: 1px solid var(--club-trim-rule);
+  background: var(--club-canvas);
+}
+.club-preview-caption {
+  margin: 0 0 .6rem; color: #e2e8ee; font-size: .8rem; line-height: 1.3;
+  font-weight: 650; letter-spacing: .07em; text-transform: uppercase;
+}
+.gm-palette-preview .hero-card {
+  display: flex; align-items: center; justify-content: flex-start; gap: .65rem;
+  margin-bottom: 0; min-width: 0;
+}
+.gm-palette-preview .gm-palette-preview-body {
+  justify-content: space-between; align-items: center; gap: .5rem; padding: .6rem;
+  border-bottom: 2px solid var(--club-trim-rule);
+}
+.gm-palette-preview .gm-palette-preview-body > span { margin: 0; }
+.gm-palette-preview h3 { min-width: 0; overflow-wrap: anywhere; }
+.gm-palette-preview p[role="status"] { margin-bottom: 0; font-size: .86rem; }
+@media (max-width: 1150px) {
+  .club-custom-setup .club-identity-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+:root:is([data-text-size="150"], [data-text-size="200"]) .club-custom-setup .club-identity-workspace { grid-template-columns: minmax(0, 1fr); }
+@media (forced-colors: none) {
+  :root:not([data-high-contrast="true"]) .club-branded {
+    .gm-calendar { background: var(--club-slate); border-block-end-color: var(--club-trim-rule); }
+    .gm-calendar-strip .gm-calendar-days li[data-kind="fixture"] { background: var(--club-support-surface); border-inline-start-color: var(--club-trim-rule); }
+    .gm-calendar-strip .gm-calendar-days li[aria-current] { background: var(--club-hero-primary); border-inline-start-color: var(--club-accent); }
+    .gm-nav-group .nav-item.active, .gm-palette-preview-body .nav-item.active {
+      background: var(--club-hero-primary); border-inline-start: .22rem solid var(--club-accent);
+    }
+    .gm-first-week-guide, .match-day-panel { border-inline-start-color: var(--club-accent) !important; }
+    .match-day-panel .tactics-summary-row span { background: var(--club-support-surface); border-color: var(--club-trim-rule); color: #e2e8ee; }
+    .offer-objective { border-color: var(--club-trim-rule); }
+  }
+}

@@ -1,22 +1,40 @@
+import { ClubWordmark } from './ClubWordmark';
+import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
+import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
+import type { BoardEmployment } from '../game/boardEmployment';
+import { ClubKits } from './ClubKits';
+import { clubThemeProperties } from '../game/clubTheme';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { clubOffer, managementPresets, startingManagement, type ManagementPreset } from '../game/clubOffer';
 import type { ManagerRoutine } from '../game/managerRoutine';
 import { dutyLead } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
 import { TeamLogo } from './TeamLogo';
+import { PlayerPortrait, PlayerPortraitName } from './PlayerPortrait';
+import { LeagueMark } from './LeagueIdentity';
+import { leagueForRules } from '../data/competitions';
+import '../styles/club-offer.css';
 
-const money = (amount: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(amount);
-
-export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
+export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules = BSBL_RULES.id }: {
   team: Team;
-  replacesCareer: boolean;
-  accept: (routine: ManagerRoutine) => void;
+  boardBrief?: BoardEmployment;
+  rules?: CompetitionRulesId;
+  saving: boolean;
+  accept: (routine: ManagerRoutine, name: string) => void;
   back: () => void;
 }) {
+  const [name, setName] = useState(team.name);
   const [preset, setPreset] = useState<ManagementPreset>('hands-on');
+  const [squadOpen, setSquadOpen] = useState(false);
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
+  const money = (value: number) => budgetMoney(value, rules !== BSBL_RULES.id);
+  const budget = openingClubBudget(team, rules);
+  const league = leagueForRules(rules);
+  const prospect = offer.prospect;
+  const featuredPlayers = [...offer.keyPlayers];
+  if (prospect && !featuredPlayers.some(player => player.id === prospect.id)) featuredPlayers.push(prospect);
   const trainingLead = dutyLead(undefined, 'training').member;
   const lineupLead = dutyLead(undefined, 'lineup').member;
   const routine = startingManagement(preset, reviewer || null);
@@ -27,55 +45,92 @@ export function ClubOfferScreen({ team, replacesCareer, accept, back }: {
   }, []);
 
   return (
-    <section className="gm-job" aria-label="Club offer">
-      <header className="gm-job-heading">
-        <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={64} decorative />
-        <div>
-          <p className="eyebrow">GM career · Club offer</p>
-          <h1 ref={title} tabIndex={-1}>{team.name}</h1>
-          <p className="muted">{team.city}, {team.nation} · {team.playStyle} basketball</p>
+    <section className="gm-job club-branded club-offer" aria-label="Club offer" data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
+      <header className="offer-masthead">
+        <div className="offer-club-lockup">
+          <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={88} decorative />
+          <div>
+            <p className="offer-competition"><LeagueMark league={league} size={24} />{league} · GM job offer</p>
+            <h1 ref={title} tabIndex={-1} className="club-identity-title"><ClubWordmark team={team} /></h1>
+            <p className="offer-location">{team.city}, {team.nation} · {team.playStyle} basketball</p>
+          </div>
+        </div>
+        <div className="offer-objective">
+          <h2>Board objective</h2>
+          {boardBrief ? <>
+            <strong>{boardBrief.targetWins} wins</strong>
+            <p>From {boardBrief.totalGames} regular-season games.{boardBrief.academyGoal && ' Promote one academy player.'}</p>
+          </> : <>
+            <strong>Top {offer.ownerObjective.targetRank} finish</strong>
+            <p>{offer.ownerObjective.title} · {offer.ownerObjective.summary}</p>
+          </>}
         </div>
       </header>
-      <div className="gm-job-grid">
-        <article className="panel gm-job-card">
-          <h2>Board and budget</h2>
-          <p><strong>{offer.ownerObjective.title}</strong> · Target: top {offer.ownerObjective.targetRank} in the regular season.</p>
-          <p className="muted">{offer.ownerObjective.summary}</p>
-          <dl className="gm-job-list">
-            <div><dt>Player wages</dt><dd>{money(offer.playerWages)} / yr</dd></div>
-            <div><dt>Staff wages / allowance</dt><dd>{money(offer.staffWages)} / {money(offer.staffBudget.annualBudget)}</dd></div>
-            <div><dt>Staff hiring budget left</dt><dd>{money(offer.staffHeadroom)}</dd></div>
-            <div><dt>Open staff posts</dt><dd>{Math.max(0, offer.staffBudget.maxStaffSlots - offer.currentStaff.length)}</dd></div>
-          </dl>
-          <p className="muted">The staff allowance is separate from player wages.</p>
-        </article>
-        <article className="panel gm-job-card">
-          <h2>Who you’re taking over</h2>
-          <ul>
-            {offer.keyPlayers.map((player) => <li key={player.id}><strong>{player.name}</strong> · {player.position} · {player.overall} OVR</li>)}
-          </ul>
-          {offer.prospect && <p><strong>Development watch:</strong> {offer.prospect.name}, {offer.prospect.overall} OVR / {offer.prospect.potential} POT</p>}
+      <div className="offer-columns">
+        <div className="offer-club-brief">
+          <section className="offer-panel" aria-label="Opening budget">
+            <h2>Opening budget</h2>
+            <dl className="offer-allowances">
+              <div><dt>Room for new wages</dt><dd>{money(budget.room)} <small>/ yr</small></dd></div>
+              <div><dt>Staff hiring budget left</dt><dd>{money(offer.staffHeadroom)}</dd></div>
+            </dl>
+            <details className="offer-disclosure"><summary>Budget breakdown</summary>
+              <dl className="gm-job-list">
+                <div><dt>Annual player budget</dt><dd>{money(budget.limit)}</dd></div>
+                <div><dt>Already committed</dt><dd>{money(budget.payroll)} / yr</dd></div>
+                {boardBrief && <>
+                  <div><dt>Board wage target</dt><dd>{money(boardBrief.wageBudget)}</dd></div>
+                  <div><dt>Room before the board’s wage target</dt><dd>{money(Math.max(0, Math.min(budget.limit, boardBrief.wageBudget) - budget.payroll))} / yr</dd></div>
+                </>}
+                <div><dt>Staff wages / allowance</dt><dd>{money(offer.staffWages)} / {money(offer.staffBudget.annualBudget)}</dd></div>
+                <div><dt>Open staff posts</dt><dd>{Math.max(0, offer.staffBudget.maxStaffSlots - offer.currentStaff.length)}</dd></div>
+              </dl>
+              <p className="offer-note">Player wage room covers annual salaries. Signings also depend on roster space and player agreement. Staff have a separate allowance.</p>
+            </details>
+          </section>
+          <section className="offer-panel" aria-label="Squad in focus">
+            <h2>Squad in focus</h2>
+            <ul className="offer-players">
+              {featuredPlayers.map(player => <li key={player.id}>
+                <PlayerPortrait player={player} team={team} decorative compact />
+                <div><strong>{player.name}</strong><span>{player.position} · {player.age} years old{prospect?.id === player.id && ' · Development watch'}</span></div>
+                <div className="offer-rating"><b>{player.overall} <small>OVR</small></b>{prospect?.id === player.id && <span>{player.potential} POT</span>}</div>
+              </li>)}
+            </ul>
+            <details className="offer-disclosure" onToggle={event => setSquadOpen(event.currentTarget.open)}>
+              <summary>Full squad ({team.roster.length})</summary>
+              {squadOpen && <ul className="offer-roster">{team.roster.map(player => <li key={player.id}>
+                <PlayerPortraitName player={player} team={team} position />
+              </li>)}</ul>}
+            </details>
+            <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} league={league} /></details>
+          </section>
+        </div>
+        <section className="offer-panel offer-routine" aria-label="Management responsibilities">
           <fieldset className="gm-job-controls">
             <legend>Who makes the weekly calls?</legend>
-            {managementPresets.map((choice) => <label key={choice.id}>
+            {managementPresets.map(choice => <label key={choice.id}>
               <input type="radio" name="management-preset" value={choice.id} checked={preset === choice.id} onChange={() => setPreset(choice.id)} />
               <span><strong>{choice.label}</strong><small>{choice.detail}</small></span>
             </label>)}
           </fieldset>
-          <p className="muted">Training: {routine.training === 'manager' ? 'You' : trainingLead.name} · Lineup: {routine.lineup === 'manager' ? 'You' : lineupLead.name}.</p>
+          <p className="offer-owners">Training · <strong>{routine.training === 'manager' ? 'You' : trainingLead.name}</strong><br />Lineup · <strong>{routine.lineup === 'manager' ? 'You' : lineupLead.name}</strong></p>
           <label className="gm-job-reviewer">Recurring post-match review
             <select value={reviewer} onChange={(event) => setReviewer(event.target.value)}>
               <option value="">No recurring review</option>
               {offer.currentStaff.map((staff) => <option value={staff.id} key={staff.id}>{staff.name} · {staff.role}</option>)}
             </select>
           </label>
-        </article>
+          <p className="offer-note">You can change these responsibilities in Staff.</p>
+          <label className="gm-career-name">Career name <input maxLength={60} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
+        </section>
       </div>
-      <div className="gm-job-footer">
-        <p className="muted">You can change these responsibilities in Staff. The optional first-week guide is available after you accept.</p>
-        {replacesCareer && <p className="muted">Accepting replaces the active save. The current career is still untouched.</p>}
-        <button className="primary-action" onClick={() => accept(routine)}>{replacesCareer ? 'Accept job and replace save' : 'Accept job'}</button>
-        <button className="secondary-action" onClick={back}>Back to clubs</button>
+      <div className="offer-signature">
+        <button className="primary-action" disabled={saving} onClick={() => accept(routine, name)}>{saving ? 'Creating career…' : 'Accept job'}</button>
+        <div className="offer-signature-info">
+          <button className="secondary-action" disabled={saving} data-controller-back onClick={back}>Back to clubs</button>
+          <p className="offer-note">The optional first-week guide is available after you accept.</p>
+        </div>
       </div>
     </section>
   );

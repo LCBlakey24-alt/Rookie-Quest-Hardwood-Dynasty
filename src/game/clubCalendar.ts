@@ -1,0 +1,72 @@
+import type { LeagueKey } from '../data/competitions';
+import { scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
+import type { TrainingFocus } from '../components/TrainingScreen';
+import type { Fixture, Team } from '../types/basketball';
+import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './managerRoutine';
+
+type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'> & { id?: string };
+type CalendarInput = {
+  season: number;
+  league?: LeagueKey;
+  phase: 'Regular Season' | 'Playoffs' | 'Offseason';
+  routine: ManagerRoutine;
+  trainingFocus: TrainingFocus;
+  team: Team;
+  clubs: Team[];
+  fixture?: CalendarFixture;
+  followingFixture?: CalendarFixture;
+  previousFixture?: Pick<CalendarFixture, 'round'>;
+  inProgress?: boolean;
+  detailed?: boolean;
+  meeting?: { fixtureId: string; day: number; name: string; title?: string; date?: number };
+  staffDeadlineCount?:number;
+  recoveryFixture?: boolean;
+  recoveryFollowing?: boolean;
+  mode?: 'weekly' | 'fixture';
+};
+
+export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly' }: CalendarInput) {
+  const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
+    league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
+  const matchDate = dayFor(fixture);
+  const rest = restBetweenFixtures(dayFor(previousFixture), matchDate);
+  const beforeNext = restBetweenFixtures(matchDate, dayFor(followingFixture));
+  const currentDay = inProgress ? MATCH_DAY : routine.day;
+  const slotLabel = (day: number) => day === MATCH_DAY ? 'Match day' : `Prep slot ${day + 1}`;
+  const position = fixture && mode === 'fixture'
+    ? `${phase === 'Playoffs' ? 'Playoffs · ' : ''}Round ${fixture.round} · ${slotLabel(currentDay)}`
+    : fixture
+    ? `${phase === 'Regular Season' ? `Week ${fixture.round}` : 'Playoffs'} · ${WEEK_DAYS[currentDay]}`
+    : phase;
+  const days = fixture ? Array.from({ length: WEEK_DAYS.length }, (_, index) => {
+    const offset = currentDay + index;
+    const following = offset >= WEEK_DAYS.length;
+    const day = offset % WEEK_DAYS.length;
+    const scheduled = following ? followingFixture : fixture;
+    const plan = following ? beginNextWeek(routine) : routine;
+    const slot = PRACTICE_SLOTS.find((entry) => entry.day === day)?.slot;
+    const home = scheduled?.homeTeamId === team.id;
+    const opponent = scheduled && clubs.find((club) => club.id === (home ? scheduled.awayTeamId : scheduled.homeTeamId));
+    const kind = !scheduled ? 'pending' : day === MATCH_DAY ? 'fixture' : slot ? 'practice' : 'recovery';
+    const label = kind === 'pending' ? 'To be confirmed'
+      : kind === 'fixture' ? `${home || scheduled?.neutralVenue ? 'vs' : 'at'} ${opponent?.name ?? 'Opponent TBD'}${scheduled?.neutralVenue ? ' · Neutral' : ''}`
+      : detailed ? 'See team training calendar'
+      : slot ? `${FOCUS_LABELS[(following ? recoveryFollowing : recoveryFixture) ? 'Conditioning' : resolveTraining(team, plan, trainingFocus, slot)]} practice`
+      : (following ? beforeNext : rest) === 'Back-to-back' ? 'No passive rest' : 'Recovery';
+    const hasMeeting = meeting && scheduled?.id === meeting.fixtureId && day === meeting.day;
+    const date = matchDate === undefined ? undefined : mode === 'weekly'
+      ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : hasMeeting ? meeting.date : undefined;
+    return {
+      date,
+      weekday: mode === 'fixture' ? slotLabel(day) : WEEK_DAYS[day],
+      shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
+      today: index === 0, kind, label,
+      meeting: hasMeeting ? meeting.name : undefined,
+      meetingTitle: meeting?.title,
+    };
+  }) : [];
+  const note = inProgress ? 'Match in progress' : !fixture
+    ? phase === 'Offseason' ? 'New fixtures begin next season' : 'No club fixture confirmed'
+    : followingFixture || currentDay === 0 ? null : 'Calendar shown through the confirmed fixture';
+  return { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount };
+}

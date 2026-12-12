@@ -1,6 +1,20 @@
 # Career Loop Vertical Slice
 
-This is the next milestone before Steam work.
+## Release candidate playtest, 7 December 2026
+
+| Status | Evidence or remaining work |
+| --- | --- |
+| Playable in the candidate | Bristol finished 132 league fixtures and seven playoff games, reviewed its budget, extended Ruben Scott and played its first Season 2 fixture. A newly hired staff member renewed into a new role in one save. In another, the contract expired and a replacement filled the vacancy. Browser reloads preserved the archive, contracts and opening result. |
+| Playable in the candidate | Orlando finished its college championship and 1,230-game pro schedule, completed the playoffs, made a manual draft pick and archived 60 unique selections in order. The selected player joined the Season 2 roster with the same ID. The opening result survived reload. |
+| Match and identity | Quick Sim and all three live playback speeds produced the same quarter scores and player box scores from one Bristol save with unchanged coaching. Bristol and Leeds were exercised at desktop and phone sizes. The two careers use the same game logic across layouts. |
+| Untested in this pass | Physical TV, controller and Steam/Windows builds, career-length browser play over decades, and current public playtest parity. Starter staff are a fixed pool. The staff renewal checks cover contracted hires. These simulations exercise the two fictional league profiles. Real-world rule accuracy needs a separate review. |
+| Planned | Player Career, 3D highlights and collectible cards. |
+
+The repeatable browser runs are in [Bristol career](../test/browser/bristol_career_slice.py), [Orlando career](../test/browser/orlando_career_slice.py) and [match playback](../test/browser/live_scoreboard.py). Run them against a local production build using Playwright, `GAME_URL` and `CHROMIUM_PATH`.
+
+## Original implementation plan
+
+The sections below record the original build sequence and its starting state.
 
 The target is a complete playable loop:
 
@@ -12,7 +26,7 @@ This is smaller than full Steam readiness, but it proves the game is a real mult
 
 The player should be able to start a career, play through one full season, complete playoffs, enter offseason, process rollover changes, and start season two without the game breaking or losing state.
 
-## Current State
+## State at the start of the slice
 
 Already present:
 

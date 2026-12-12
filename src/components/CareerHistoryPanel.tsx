@@ -9,16 +9,16 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
     <article className="panel season-summary-panel">
       <p className="eyebrow">Franchise history</p>
       <h3>Past seasons</h3>
-      <p>{record.seasonsCompleted} archived · {record.regularSeasonWins}–{record.regularSeasonLosses} league · {record.playoffWins}–{record.playoffLosses} playoffs · {record.championships} {record.championships === 1 ? 'title' : 'titles'}</p>
+      <p>{record.seasonsCompleted} archived · {record.regularSeasonWins}–{record.regularSeasonLosses} league · {record.playoffWins}–{record.playoffLosses} playoffs{record.playInWins !== undefined && ` · ${record.playInWins}–${record.playInLosses ?? 0} Play-In`} · {record.championships} {record.championships === 1 ? 'title' : 'titles'}</p>
       {[...history.champions].reverse().map((champion) => {
         const table = history.standingsArchive.find((entry) => entry.seasonNumber === champion.seasonNumber)?.standings ?? [];
         const games = history.resultArchive.find((entry) => entry.seasonNumber === champion.seasonNumber);
         const position = table.findIndex((row) => row.teamId === teamId);
         const club = table[position];
         const name = (id: string) => table.find(({ teamId: rowId }) => rowId === id)?.teamName ?? id;
-        const showScores = (list: ArchivedGame[]) => list.map((game) => (
-          <li key={`${game.homeTeamId}-${game.awayTeamId}`}>
-            {name(game.homeTeamId)} {game.homeScore}–{game.awayScore} {name(game.awayTeamId)}
+        const showScores = (list: ArchivedGame[]) => list.map((game, i) => (
+          <li key={game.fixtureId ?? `${game.homeTeamId}-${game.awayTeamId}-${i}`}>
+            {name(game.homeTeamId)} {game.homeScore}–{game.awayScore} {name(game.awayTeamId)}{game.neutralVenue && ' · Neutral court'}
           </li>
         ));
         return (
@@ -35,10 +35,10 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
             {games?.managedClubPlayers ? (
               <details>
                 <summary>Squad performance</summary>
-                {(['league', 'playoffs'] as const).map((stage) => {
-                  const managed = games.managedClubPlayers?.[stage].filter((row) => row.teamId === teamId) ?? [];
-                  return <section key={stage} aria-label={stage === 'league' ? 'Archived league performance' : 'Archived playoff performance'}>
-                    <h4>{stage === 'league' ? 'League' : 'Playoffs'}</h4>
+                {(games.playInResults ? ['league', 'playIn', 'playoffs'] as const : ['league', 'playoffs'] as const).map((stage) => {
+                  const managed = games.managedClubPlayers?.[stage]?.filter((row) => row.teamId === teamId) ?? [];
+                  return <section key={stage} aria-label={stage === 'league' ? 'Archived league performance' : stage === 'playIn' ? 'Archived Play-In performance' : 'Archived playoff performance'}>
+                    <h4>{stage === 'league' ? 'League' : stage === 'playIn' ? 'Play-In' : 'Playoffs'}</h4>
                     {managed.length
                       ? <ul>{managed.map((row) => <li key={row.playerId}><strong>{row.playerName}:</strong> <SeasonStatLine row={row} /></li>)}</ul>
                       : <p>No player minutes were recorded for this stage.</p>}
@@ -52,6 +52,10 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
                   <summary>Regular-season scores ({games.regularSeasonResults.length})</summary>
                   <ul>{showScores(games.regularSeasonResults)}</ul>
                 </details>
+                {Boolean(games.playInResults?.length) && <details>
+                  <summary>Play-In scores ({games.playInResults!.length})</summary>
+                  <ul>{showScores(games.playInResults!)}</ul>
+                </details>}
                 <details>
                   <summary>Playoff scores ({games.playoffResults.length})</summary>
                   <ul>{showScores(games.playoffResults)}</ul>

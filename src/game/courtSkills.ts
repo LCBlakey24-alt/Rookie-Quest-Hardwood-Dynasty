@@ -1,3 +1,4 @@
+import { teamTrainingBonus } from './teamTrainingProgress';
 import type { Player } from '../types/basketball';
 import type { PlayerSkills, ShotZone } from './playerSkills';
 
@@ -76,14 +77,30 @@ export function chooseCourtSpot(zone: ShotZone, ratings: SpotRatings, roll: numb
   return spots[spots.length - 1];
 }
 
-export function handSkills(player: Player, overallHandle: number): HandSkills {
+export function hasAmbidextrousDribble(playerId: string) {
+  // One authored stock player. By design, about 1% of generated prospects inherit the trait.
+  return playerId === 'newcastle-2' || (/^intake-\d+-\d+$/.test(playerId)
+    && stableNumber(playerId, 'ambidextrous-dribble-v1') % 100 === 0);
+}
+
+export function handSkills(player: Player, overallHandle: number, rareHands = true): HandSkills {
   const dominant: Hand = player.id === 'bristol-2' ? 'right' : player.id === 'newcastle-1' ? 'left'
     : stableNumber(player.id, 'dominant-hand') % 9 === 0 ? 'left' : 'right';
-  const split = player.id === 'bristol-2' ? 13 : player.id === 'newcastle-1' ? 3
+  const oldSplit = player.id === 'bristol-2' ? 13 : player.id === 'newcastle-1' ? 3
     : stableNumber(player.id, 'dribble-gap') % 13;
+  const split = rareHands ? hasAmbidextrousDribble(player.id) ? 0 : Math.max(1, oldSplit) : oldSplit;
   const strong = clamp(overallHandle + split, 25, 99);
-  const weak = clamp(overallHandle - split, 25, 99);
+  const baseWeak = clamp(overallHandle - split, 25, 99);
+  const training = rareHands && Number.isFinite(player.weakHandTraining)
+    ? clamp(Math.floor(player.weakHandTraining ?? 0), 0, 8) : 0;
+  const weak = training && strong > baseWeak ? Math.min(strong - 1, baseWeak + training) : baseWeak;
   return dominant === 'left' ? { left: strong, right: weak, dominant } : { left: weak, right: strong, dominant };
+}
+
+// This describes dribbling only; the engine does not track shooting-hand preference.
+export function dribblingHandLabel(skills: HandSkills) {
+  if (skills.left === skills.right) return 'Ambidextrous dribbler';
+  return skills.dominant === 'left' ? 'Left-hand dominant' : 'Right-hand dominant';
 }
 
 export function preferredHandShare(skills: HandSkills) {
@@ -122,7 +139,7 @@ type PassSkill = 'shortPass' | 'longPass' | 'bouncePass';
 export function detailedSkills(player: Player, base: PlayerSkills): DetailedSkills {
   const big = player.position === 'C' || player.position === 'PF';
   const guard = player.position === 'PG' || player.position === 'SG';
-  const score = (key: keyof DetailedSkills, value: number) => clamp(Math.round(value + (stableNumber(player.id, key) % 15 - 7)), 25, 99);
+  const score = (key: keyof DetailedSkills, value: number) => clamp(Math.round(value + (stableNumber(player.id, key) % 15 - 7) + teamTrainingBonus(player, key)), 25, 99);
   const ovr = player.overall;
   return {
     speedWithBall: score('speedWithBall', .6 * ovr + .4 * base.handle + (guard ? 4 : big ? -4 : 0)),

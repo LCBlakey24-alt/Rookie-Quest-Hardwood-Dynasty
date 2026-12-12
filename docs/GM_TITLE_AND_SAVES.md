@@ -1,9 +1,9 @@
-# Hardwood Dynasty GM title screen and saves
+# GM title screen and saves
 
-The title screen is for GM Mode only. It shows Continue first if a career is open, otherwise New GM Career is first. Settings works before starting a career, and controls display density, motion preference and default focus. Main menu from the dashboard or a paused game returns without changing the current franchise.
+On the first launch in a browser tab, Rookie Quest Games presents the Hardwood Dynasty wordmark. The silent opening runs for 2.7 seconds. **Skip intro** has focus immediately. Activate it with the controller, keyboard or touch, or press Escape. The menu opens directly when the game or operating system requests reduced motion, when the opening sequence preference is off, or when the intro has already played in this tab.
 
-There is one active browser save and a rolling backup, not multiple save slots or cloud sync. Continue resumes the current career including a half-time or Coach Live save. Load Game previews both readable slots by club, season, phase and save date. Importing a file reads and previews it without writing; Import and continue is the explicit replacement. An invalid file or failed write does not replace the current career.
+**New GM Career** opens club selection. Accepting the job creates an independent named career. Before a career exists, this is the first focused title-menu action. Once a career is active, **Continue** takes that place and the title shows the current club, season, phase and save time. Continue resumes the selected career, including an unfinished match.
 
-New GM Career warns about replacement and offers a file export before club selection. Browsing clubs and going back does not change memory, local storage or RNG; taking charge is the commit. A valid previous primary is written to backup before an intentional replacement. If that protection fails, abort the replacement. If the primary write fails, keep the old primary and attempt to restore the previous backup. A corrupt primary never replaces a known good backup. Restoration protects a still-readable current save in the same way. Do not depend on the rolling backup as a permanent archive; export a file for that.
+**Load Game** opens named careers, checkpoints, file import and export. **Settings** works before taking a job and inside a career. Preferences are stored on this browser. **Playtest & feedback** opens a local feedback note that players can copy and share.
 
-The opening screen intentionally omits Player Career and future-mode promises. Board expectations and delegation already exist inside the career; a fuller onboarding journey is separate.
+See [Named GM careers](NAMED_CAREERS.md) for the save format, legacy slots, recovery and transfer between devices. The launch regression in [title_sequence.py](../test/browser/title_sequence.py) exercises the opening, focus, reduced motion and resuming Bristol.

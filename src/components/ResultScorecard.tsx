@@ -1,0 +1,76 @@
+import { KitThumbnail } from './UniformImage';
+import { ArenaInterior } from './ArenaInterior';
+import type { SimulatedGameResult, PlayerBoxScore } from '../game/simulateGame';
+import { regulationPeriods } from '../game/competitionRules';
+import type { Team } from '../types/basketball';
+import { events } from '../game/arenaOperations';
+import { MatchVenueHeader } from './MatchVenueHeader';
+import { MatchScoreboard } from './MatchScoreboard';
+import { StatsTable } from './StatsTable';
+import { PlayerPortrait } from './PlayerPortrait';
+import { TeamLogo } from './TeamLogo';
+import '../styles/result-scorecard.css';
+
+function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]; side: import('../game/clubVisuals').KitSide }) {
+  const high = Math.max(...box.map(player => player.points));
+  if (!(high > 0)) return null;
+  const leaders = box.filter(player => player.points === high);
+  const portrait = leaders.length === 1 && team.roster.find(player => player.id === leaders[0].playerId);
+  return <div className="result-scoring-leader">
+    {portrait ? <PlayerPortrait player={portrait} team={team} kitSide={side} compact decorative /> :
+      <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={32} decorative />}
+    <div><small>{team.shortName}</small><strong>{leaders.map(player => player.playerName).join(' / ')}</strong></div>
+    <span><b>{high}</b> PTS</span>
+  </div>;
+}
+
+export function ResultScorecard({ game, home, away }: { game: SimulatedGameResult; home: Team; away: Team }) {
+  const winner = game.winnerTeamId === home.id ? home : away;
+  const margin = Math.abs(game.homeScore - game.awayScore);
+  const overtimeCount = game.overtimePeriods?.length ?? 0;
+  const halves = regulationPeriods(game.competitionRulesId) === 2;
+  const periods = game.quarterScores?.length
+    ? game.quarterScores.map((score, index) => ({ label: (halves ? 'H' : 'Q') + (index + 1), ...score }))
+    : [game.firstHalf, game.secondHalf].flatMap((score, index) => score ? [{ label: 'H' + (index + 1), ...score }] : []);
+  const overtime = game.overtimePeriods?.length
+    ? game.overtimePeriods.map((score, index) => ({ label: 'OT' + (index + 1), ...score }))
+    : game.overtime ? [{ label: 'OT', ...game.overtime }] : [];
+  const splits = [...periods, ...overtime];
+  const { homeBoxScore = [], awayBoxScore = [] } = game;
+  const leaders = homeBoxScore.some(row => row.points > 0) && awayBoxScore.some(row => row.points > 0);
+
+  return <article className="result-scorecard" aria-labelledby="final-report-heading">
+    <MatchVenueHeader title="Match report" headingId="final-report-heading" home={home} neutral={game.neutralVenue}
+      rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
+    {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
+    {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
+    <MatchScoreboard label="Final score" home={{ team: home, score: game.homeScore }} away={{ team: away, score: game.awayScore }}>
+      <strong>Final</strong>
+      {(game.overtime || overtimeCount > 0) && <span>{overtimeCount > 1 ? overtimeCount + 'OT' : 'OT'}</span>}
+    </MatchScoreboard>
+    {game.kits && <details className="result-uniforms"><summary>Game uniforms</summary><div className="directory-uniforms">
+      {(['home','away'] as const).map(side => {
+        const team = side==='home' ? home : away;
+        const strip = game.kits![side];
+        return <figure key={side}><KitThumbnail team={team} side={strip}/><figcaption>{team.shortName} · {strip==='alternate'?'Third':strip==='home'?'Home':'Away'}</figcaption></figure>;
+      })}
+    </div></details>}
+    {(splits.length > 0 || leaders) && <div className="result-scorecard-evidence">
+      {splits.length > 0 && <section className="result-linescore" aria-labelledby="result-periods-heading">
+        <h3 id="result-periods-heading">Score by period</h3>
+        <StatsTable label="Score by period" columns={['Club', ...splits.map(period => period.label), 'Final']}>
+          {([home, away] as const).map((team, index) => <tr key={team.id}>
+            <th scope="row"><abbr title={team.name}>{team.shortName}</abbr></th>
+            {splits.map(period => <td key={period.label}>{index === 0 ? period.homeScore : period.awayScore}</td>)}
+            <td><strong>{index === 0 ? game.homeScore : game.awayScore}</strong></td>
+          </tr>)}
+        </StatsTable>
+      </section>}
+      {leaders && <section className="result-leaders" aria-labelledby="result-scorers-heading">
+        <h3 id="result-scorers-heading">Leading scorers</h3>
+        <ScoringLeaders team={home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
+        <ScoringLeaders team={away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
+      </section>}
+    </div>}
+  </article>;
+}

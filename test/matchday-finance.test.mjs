@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+const vite = await createServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+after(() => vite.close());
+const load = path => vite.ssrLoadModule('/src/' + path + '.ts');
+const { confirmTicketPrice, gateAmounts, gateReinvestment, gateTotals, nextHomeGate, readGateLedger,
+  rollMatchdaySeason, runGate, settleGate, ticketPriceFor } = await load('game/matchdayFinance');
+const { activeClubBudget } = await load('game/clubBudgets');
+const { createEmptyCareerHistory } = await load('types/careerSave');
+const { competitions } = await load('data/competitions');
+const { saveFanConsultation } = await load('game/fanFeed');
+const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await load('game/localSave');
+const { defaultRoutine } = await load('game/managerRoutine');
+const { defaultTactics } = await load('game/tactics');
+const bsbl = competitions.BSBL;
+const club = bsbl.teams.find(team => team.id === 'bristol-breakers');
+const london = bsbl.teams.find(team => team.id === 'london-lionsgate');
+const nottingham = bsbl.teams.find(team => team.id === 'nottingham-outlaws');
+const opponent = { ...nottingham, reputation: 70 };
+const history = { ...createEmptyCareerHistory(), competitionRulesId: bsbl.id, clubBudgetVersion: 1 };
+const fixture = { id:'fixture-1',homeTeamId:club.id,awayTeamId:opponent.id,round:1 };
+const key = { season:1,clubId:club.id,fixtureId:fixture.id };
+
+test('with the same teams, cheap tickets fill more seats but medium tickets earn more; higher demand can justify premium', () => {
+  const gates = [12,18,26].map(price => runGate(fixture, 1, club, opponent, price));
+  assert.deepEqual(gates.map(g => g.attendance), [1950,1600,980]);
+  assert.deepEqual(gates.map(g => gateAmounts(g).income), [23400,28800,25480]);
+  assert.deepEqual(gates.map(g => gateAmounts(g).net), [18399,23760,20068]);
+  const premier = { ...club, reputation: 95 };
+  const marquee = { ...opponent, reputation: 95 };
+  assert.ok(gateAmounts(runGate(fixture,1,premier,marquee,26)).net > gateAmounts(runGate(fixture,1,premier,marquee,18)).net);
+});
+
+test('parking is a venue split; away games and neutral games earn nothing for the managed club', () => {
+  const home = team => runGate({ ...fixture, homeTeamId: team.id, awayTeamId: club.id },1,team,club,18);
+  assert.equal(gateAmounts(home(london)).parking, 0);
+  assert.equal(gateAmounts(home(nottingham)).parking, gateAmounts(home(nottingham)).parkingGross);
+  const bristol = runGate(fixture,1,club,opponent,18);
+  assert.equal(gateAmounts(bristol).parking * 2, gateAmounts(bristol).parkingGross);
+  assert.equal(runGate(fixture,1,opponent,club,18),undefined);
+  assert.equal(runGate({ ...fixture,neutralVenue:true },1,club,opponent,18),undefined);
+  assert.equal(nextHomeGate([{ ...fixture,neutralVenue:true },fixture],club.id),fixture);
+});
+
+test('fan consultation never sets a ticket price, selection is fixture-scoped, and the same receipt cannot pay twice', () => {
+  const consultation = saveFanConsultation(history,{ ticket:26,parking:'regular',event:'regular' },1);
+  assert.equal(ticketPriceFor(consultation.matchdayTicket,key),18);
+  assert.equal(confirmTicketPrice(consultation,fixture,1,club.id,'old-id',12),consultation);
+  assert.equal(confirmTicketPrice(consultation,fixture,1,club.id,fixture.id,12,fixture.id),consultation);
+  const plan = confirmTicketPrice(consultation,fixture,1,club.id,fixture.id,12);
+  assert.equal(ticketPriceFor(plan.matchdayTicket,key),12);
+  assert.equal(ticketPriceFor(plan.matchdayTicket,{ ...key,season:2 }),18);
+  const gate = runGate(fixture,1,club,opponent,12);
+  const ledger = settleGate(undefined,gate);
+  assert.equal(settleGate(ledger,{ ...gate,price:26 }),ledger);
+  const save = makeLocalSeasonSave([],defaultTactics,[],club.id,'Balanced',null,club,[],[],813,0,
+    {currentSeason:1,careerPhase:'Regular Season',careerHistory:{ ...plan, matchdayReceipts: ledger }},defaultRoutine);
+  const restored = decodeLocalSeasonSave(encodeLocalSeasonSave(save));
+  assert.deepEqual(readGateLedger(restored.careerHistory),ledger);
+  assert.deepEqual(readGateLedger({...history,matchdayReceipts:[{ ...gate,attendance:99_999 },gate,gate]}),ledger);
+});
+
+test('reinvestment is one season, never negative, capped, club-scoped, and preserves legacy budgets', () => {
+  const gate = runGate(fixture,1,club,opponent,18);
+  const ledger = Array.from({ length: 11 },(_,i) => ({ ...gate, fixtureId: `fixture-${i}` }));
+  const withReceipts = { ...history, matchdayReceipts: ledger };
+  const rolled = rollMatchdaySeason(withReceipts,1,club.id,true);
+  assert.equal(gateReinvestment(-10),0);
+  assert.equal(rolled.matchdayWageAward.amount,35_000);
+  assert.equal(gateReinvestment(gateTotals([gate]).net),3564);
+  assert.equal(activeClubBudget(club,rolled).modelLimit,activeClubBudget(club,withReceipts).modelLimit+35_000);
+  assert.equal(activeClubBudget(opponent,rolled).matchdayAllowance,0);
+  assert.equal(rollMatchdaySeason(rolled,2,club.id,true).matchdayWageAward,undefined);
+  assert.equal(rollMatchdaySeason({...withReceipts,clubBudgetVersion:undefined},1,club.id,true).matchdayWageAward,undefined);
+});

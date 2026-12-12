@@ -1,3 +1,4 @@
+import { ClubKits } from './ClubKits';
 import { getTeamProfile } from '../data/teamProfiles';
 import type { Team } from '../types/basketball';
 
@@ -19,6 +20,7 @@ export function ClubProfileScreen({ team }: ClubProfileScreenProps) {
           </div>
           <span className="chip">{team.shortName}</span>
         </div>
+        <ClubKits team={team}/>
       </section>
     );
   }
@@ -83,11 +85,7 @@ export function ClubProfileScreen({ team }: ClubProfileScreenProps) {
         <article className="panel club-profile-panel">
           <p className="eyebrow">Club Kits</p>
           <h3>On-court identity</h3>
-          <div className="club-tag-list">
-            <span>Home: {profile.kits.home}</span>
-            <span>Away: {profile.kits.away}</span>
-            <span>Alt: {profile.kits.alternate}</span>
-          </div>
+          <ClubKits team={team}/>
         </article>
 
         <article className="panel club-profile-panel">

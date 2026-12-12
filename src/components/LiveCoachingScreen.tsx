@@ -1,106 +1,256 @@
-import { useEffect, useState } from 'react';
-import { eligibleLivePlayers, livePeriodLabel, liveTime, revealedScore, selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
+import { MatchVenueHeader } from './MatchVenueHeader';
+import { LivePeriodScores } from './LivePeriodScores';
+import { type FixtureWorkload, workloadLimit } from '../game/fixtureWorkload';
+import { PlayerPortrait } from './PlayerPortrait';
+import { MatchScoreboard } from './MatchScoreboard';
+import { isCollegeRules, isNABLRules, quarterLength, regulationPeriods } from '../game/competitionRules';
+import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
+import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
+import { readLocalPreference, writeLocalPreference } from '../game/localSave';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exportSave, onFinal }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
-  onFinal: () => void;
+  onFinal: () => void; reducedMotion: boolean;
+  onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(179);
-  const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [playback, setPlayback] = useState<'paused' | 'minute' | 'playing'>('paused');
+  const [speed, setSpeed] = useState(() => playbackSpeed(readLocalPreference(playbackPreference)));
+  const timing = playbackSpeeds[speed];
+  const [highlights, setHighlights] = useState(false);
+  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const change = () => setReduced(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
   const [cursor, setCursor] = useState({ minute: -1, count: 0 });
   const [periodView, setPeriodView] = useState(-1);
+  const [workloadPlayer, setWorkloadPlayer] = useState('');
   const time = liveTime(live);
   const warning = !time.remaining;
+  const college = isCollegeRules(live.rules);
+  const nabl = isNABLRules(live.rules);
+  const periodName = (index: number) => livePeriodLabel(index, live.rules);
+  const foulBucket = college ? Math.min(time.index, 1) : teamFoulBucket(time.index);
+  const teamFouls = live.teamFouls;
+  const adjustment = previewLiveAdjustment(match, live);
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
   const five = selectLiveFive(match, live, live.sides);
   const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   const candidates = eligibleLivePlayers(match, live);
+  const limits = activeWorkload(match, live, live.sides);
+  const minutes = limits ? liveMinutesPlayed(live, live.sides) : null;
+  const regulation = quarterLength(live.rules) * regulationPeriods(live.rules);
+  const strain = match.onCourtFatigue ? liveStrainForNextMinute(live, live.sides) : undefined;
+  const personalCounts = (['home', 'away'] as const).flatMap((end) => match[end].team.roster.map((player) =>
+    ({ player, team: match[end].team.shortName, count: playerFoulCount(live.personalFouls, end, player.id) })))
+    .filter(({ count }) => count > 0).sort((a, b) => b.count - a.count);
   const shown = periodView < 0 ? time.index : periodView;
   const batch = live.lastMinute;
   const length = batch?.events.length ?? 0;
-  const revealed = cursor.minute !== time.total || reduced || speed === 0 ? length : Math.min(length, cursor.count);
+  const quiet = reduced || reducedMotion;
+  const revealed = cursor.minute !== time.total || quiet ? length : Math.min(length, cursor.count);
+  // Grouped playback commits the whole minute, including when motion is restored mid-match.
+  useLayoutEffect(() => {
+    if (quiet && cursor.minute === time.total && cursor.count < length) {
+      setCursor({ minute: time.total, count: length });
+    }
+  }, [quiet, cursor.minute, cursor.count, time.total, length]);
   const hidden = length - revealed;
   const animating = hidden > 0;
+  const watching = playback === 'playing' || (playback === 'minute' && animating);
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
-  const feed = live.feed.slice(0, live.feed.length - hidden).filter((line) => line.startsWith(livePeriodLabel(shown) + ' '));
-  function advance() {
+  const atBreak = warning && !animating;
+  let periodTitle = periodName(time.index);
+  if (atBreak) {
+    periodTitle = time.index + 1 === regulationPeriods(live.rules) / 2 ? 'Half-time' : `End of ${periodTitle}`;
+    if (time.finished) periodTitle = 'Full time';
+  }
+  const clock = displayMatchClock(time.remaining, revealed, length);
+  const visibleCount = live.feed.length - hidden;
+  const periodPrefix = periodName(shown) + ' ';
+  const feed = [];
+  for (let index = visibleCount - 1; index >= 0; index--) {
+    const line = live.feed[index];
+    if (line.startsWith(periodPrefix) && (!highlights || /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line))) {
+      feed.push({ line, index });
+    }
+  }
+
+  const previousCount = useRef(visibleCount);
+  const newestPlay = useRef<HTMLLIElement>(null);
+  const intervalBanner = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const advanced = visibleCount > previousCount.current;
+    previousCount.current = visibleCount;
+    if (quiet || !advanced) return;
+    // Stable sequence numbers keep replays and filter changes separate from an arriving play.
+    const row = newestPlay.current;
+    const banner = intervalBanner.current;
+    row?.classList.add('play-arrival');
+    banner?.classList.add('period-arrival');
+    return () => {
+      row?.classList.remove('play-arrival');
+      banner?.classList.remove('period-arrival');
+    };
+  }, [visibleCount, quiet]);
+
+  function advance(mode: 'playing' | 'minute' = 'minute') {
+    setPlayback(time.remaining === 1 ? 'minute' : mode);
     setCursor({ minute: time.total + 1, count: 0 });
-    if (time.remaining === 1) setPlaying(false);
     onTick();
   }
   useEffect(() => {
-    if (!animating) return;
-    const timer = window.setTimeout(() => setCursor((value) => ({ ...value, count: value.count + 1 })), speed);
+    if (!animating || playback === 'paused') return;
+    const timer = window.setTimeout(() => setCursor((value) => ({ ...value, count: value.count + 1 })), timing.event);
     return () => window.clearTimeout(timer);
-  }, [animating, speed, revealed]);
+  }, [animating, playback, timing.event, revealed]);
   useEffect(() => {
-    if (!playing || animating || !time.remaining) return;
+    if (playback !== 'playing' || animating || !time.remaining) return;
     const timer = window.setTimeout(() => {
       setCursor({ minute: time.total + 1, count: 0 });
-      if (time.remaining === 1) setPlaying(false);
+      if (time.remaining === 1) setPlayback('minute');
       onTick();
-    }, speed ? 240 : 420);
+    }, reduced || reducedMotion ? timing.grouped : timing.gap);
     return () => window.clearTimeout(timer);
-  }, [playing, onTick, speed, time.remaining, time.total, animating]);
+  }, [playback, onTick, timing, reduced, reducedMotion, time.remaining, time.total, animating]);
+
   function start() {
     setPeriodView(-1);
-    if (warning) advance();
-    setPlaying(true);
+    if (atBreak) advance('playing');
+    else setPlayback(warning ? 'minute' : 'playing');
   }
-  function pause() {
-    setPlaying(false);
-    setCursor({ minute: -1, count: 0 });
-  }
-  return <article className="panel live-coaching" aria-labelledby="live-game-title">
-    <p className="eyebrow">Live coaching</p>
-    <h1 id="live-game-title">{time.finished && !animating ? 'Full time' : warning && !animating ? (time.index === 1 ? 'Half-time' : `End of ${livePeriodLabel(time.index)}`) : livePeriodLabel(time.index)}</h1>
-    <p className="muted">{time.remaining + (animating ? 1 : 0)}:00 on the game clock · {animating ? 'Showing plays' : time.finished ? 'Final score' : playing ? 'Playing' : 'Paused'}</p>
-    <div className="halftime-scoreboard" aria-label="Live score">
-      {([[match.home.team.name, displayed.home], [match.away.team.name, displayed.away]] as const).map(([name, score]) =>
-        <div className="halftime-score" key={name}><span>{name}</span><strong>{score}</strong></div>)}
+  return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
+    <MatchVenueHeader title="Match night" home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
+    <div className="broadcast-desk">
+      <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
+        away={{ team: match.away.team, score: displayed.away }}
+        animateScores={!quiet}>
+        <h1 id="live-game-title">{periodTitle}</h1>
+        <strong aria-label={`${clock} on the game clock`}>{clock}</strong>
+        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
+      </MatchScoreboard>
+      <div className="live-clock-controls">
+        <div className="option-row">
+          {time.finished && !animating ? <button className="primary-action" onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
+            : <button className="primary-action" onClick={watching ? () => setPlayback('paused') : start}>
+              {watching ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+              {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
+            </button>}
+          {!(atBreak && time.finished) && <button className="secondary-action" disabled={watching}
+            onClick={() => animating ? setPlayback('minute') : advance()}>
+            <SkipForward aria-hidden="true" /> {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
+          </button>}
+        </div>
+        <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
+          const next = playbackSpeed(e.target.value);
+          setSpeed(next);
+          writeLocalPreference(playbackPreference, next);
+        }}>
+          {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
+        </select></label>
+        {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
+          ? <span>Pause to make substitutions or change tactics.</span>
+          : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>
+            <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
+      </div>
     </div>
-    <div className="tactics-summary-row" aria-label="Quarter scoring">
-      {live.periods.map((p, i) => <span key={i}>{livePeriodLabel(i)}: {p.homeScore - (i === time.index ? time.home - displayed.home : 0)}–{p.awayScore - (i === time.index ? time.away - displayed.away : 0)}</span>)}
+    {match.neutralVenue && <p className="muted">Neutral court · Neither club has home advantage.</p>}
+    {atBreak && !time.finished && <p className="broadcast-break" role="status" ref={intervalBanner} key={time.index}>
+      <strong>{periodName(time.index)} complete</strong> · Set the lineup and tactics for {periodName(time.index + 1)}.
+    </p>}
+    <div className="live-game-evidence">
+      <section className="broadcast-feed" aria-label="Play by play">
+        <div className="broadcast-feed-header">
+          <h2><ListOrdered aria-hidden="true" /> Play by play</h2>
+          <label><input type="checkbox" checked={highlights} onChange={(e) => setHighlights(e.target.checked)} /> Key plays only</label>
+          <label>Period <select aria-label="Period" value={periodView} onChange={(e) => setPeriodView(Number(e.target.value))}>
+            <option value={-1}>Current period</option>
+            {live.periods.map((_, i) => <option key={i} value={i}>{periodName(i)}</option>)}
+          </select></label>
+        </div>
+        {feed.length ? <ol className="live-feed" tabIndex={0}>{feed.map(({ line, index }, position) => {
+          const stamp = /^(\S+ · \d+:\d{2}|\S+ ends) · (.+)$/.exec(line);
+          // Archived play-by-play is saved as text. Match the engine's two scoring descriptions.
+          const points = /\) (?:scores ([23])\b|makes ([1-3])\/\d+ free throws\.)/.exec(line);
+          return <li key={index} ref={index === visibleCount - 1 ? newestPlay : undefined}>
+            <div className="broadcast-event-time">{position === 0 && <small>Latest</small>}{stamp?.[1]}</div>
+            <span>{points && <b className="feed-points" aria-hidden="true">+{points[1] ?? points[2]}</b>}{stamp ? stamp[2] : line}</span>
+          </li>;
+        })}</ol>
+          : <p className="muted">No recorded events to show for this period yet.</p>}
+      </section>
+      <LivePeriodScores live={live} totals={time} displayed={displayed} home={match.home.team} away={match.away.team} />
     </div>
-    <div className="option-row">
-      {time.finished && !animating ? <button className="primary-action" onClick={onFinal}>View Results</button>
-        : <button className="primary-action" onClick={playing || animating ? pause : start}>
-          {playing || animating ? 'Pause and Coach' : warning ? `Start ${livePeriodLabel(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
-        </button>}
-      {!time.finished && <button className="secondary-action" disabled={playing || animating} onClick={advance}>{warning ? 'Advance to next period' : 'Play Next Minute'}</button>}
-      <label>Speed <select aria-label="Speed" value={speed} onChange={(e) => {
-        setSpeed(Number(e.target.value));
-        if (e.target.value === '0') setCursor({ minute: -1, count: 0 });
-      }}>
-        <option value={360}>Slow</option><option value={179}>Normal</option><option value={0}>Fast</option>
-      </select></label>
-    </div>
-    <p className="muted">The scoreboard shows plays in order. Pausing shows the rest of the already-played minute; your changes take effect at the next minute.</p>
     <div className="result-grid">
-      <fieldset className="panel" disabled={playing || animating || time.finished}>
-        <legend>Lineup for the next minute</legend>
+      <fieldset className="panel" disabled={watching || time.finished}>
+        <legend id="live-lineup" tabIndex={-1}>Lineup for the next minute</legend>
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
-        {five.map((id, i) => <label key={i}>Slot {i + 1} <select aria-label={`Slot ${i + 1}`} value={id} onChange={(e) => onFive(five.map((p, index) => index === i ? e.target.value : p))}>
-          {candidates.filter((p) => p.id === id || !five.includes(p.id)).map((p) =>
-            <option key={p.id} value={p.id}>{p.name} · {p.position}{p.injury ? ' · Injured' : ''}</option>)}
-        </select></label>)}
+        {five.map((id, i) => {
+          const player = candidates.find(candidate => candidate.id === id);
+          return <label key={i} className="live-five-slot">
+            {player && <PlayerPortrait player={player} team={match[live.sides].team} kitSide={match.kits?.[live.sides] ?? live.sides} compact decorative />}
+            <span className="live-slot-caption"><strong>{player?.position}</strong> Slot {i + 1}</span>
+            <select aria-label={`Slot ${i + 1}`} value={id} onChange={event => onFive(five.map((other, index) => index === i ? event.target.value : other))}>
+              {candidates.filter(p => p.id === id || !five.includes(p.id)).map(p =>
+                <option key={p.id} value={p.id} disabled={Boolean(limits && p.id !== id && setLiveFive(match, live, five.map((other, index) => i === index ? p.id : other)) === live)}>
+                  {p.name} · {p.position}{p.id !== id ? ' · Bench' : ''}
+                  {live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}
+                  {p.injury ? ' · Injured' : ''}
+                  {strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}
+                </option>)}
+            </select>
+          </label>;
+        })}
+        {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
+        {limits && onWorkload && <details>
+          <summary>Adjust minutes limits</summary>
+          <p className="muted">Changes apply only to this game and return the lineup to automatic. Clear a limit to remove it. Medical limits remain in effect.</p>
+          <label>Player <select value={workloadPlayer} onChange={(e) => setWorkloadPlayer(e.target.value)}>
+            <option value="">Choose a player</option>
+            {match[live.sides].team.roster.map((p) => <option key={p.id} value={p.id}>{p.name} · {minutes?.get(p.id) ?? 0} min
+              {Number.isFinite(workloadLimit(p, limits)) ? ` / ${workloadLimit(p, limits)} cap` : ''}</option>)}
+          </select></label>
+          {workloadPlayer && <label>Match cap <input key={workloadPlayer} type="number" step={1}
+            min={minutes?.get(workloadPlayer) ?? 0} max={Math.max(regulation, minutes?.get(workloadPlayer) ?? 0)}
+            placeholder="Auto" value={limits[workloadPlayer] ?? ''} onChange={(e) => {
+              const next = { ...limits };
+              if (!e.target.value) delete next[workloadPlayer];
+              else if (e.target.validity.valid) next[workloadPlayer] = Number(e.target.value);
+              else return;
+              onWorkload(next);
+            }} /></label>}
+          {workloadPlayer &&
+            <button className="secondary-action" onClick={() => onWorkload({ ...limits, [workloadPlayer]: minutes?.get(workloadPlayer) ?? 0 })}>Rest for the remaining game</button>}
+        </details>}
+        {live.workloadExceptions?.filter((row) => row.side === live.sides).map((row) =>
+          <p role="status" className="muted" key={`${row.playerId}-${row.cause}-${row.cap}`}>{row.cause}: {row.playerName} played {row.minutes} minutes on a {row.cap}-minute limit.</p>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
-      <fieldset className="panel" disabled={playing || animating || time.finished}>
-        <legend>Tactics for the next minute</legend>
+      <fieldset className="panel" disabled={watching || time.finished}>
+        <legend id="live-tactics" tabIndex={-1}>Tactics for the next minute or quarter</legend>
+        {live.adjustment && <p className="muted" role="status" aria-label="Plan familiarity">
+          {adjustment.attack || adjustment.defence
+            ? `Adjusting: ${[adjustment.attack ? `offence ${adjustment.attack} min` : '', adjustment.defence ? `defence ${adjustment.defence} min` : ''].filter(Boolean).join(' · ')}. Execution takes a temporary hit.`
+            : 'Settled plan. Unfamiliar changes take time to bed in; the opening plan and your coach’s preferred set play are familiar.'}
+        </p>}
         <label>Pace <select aria-label="Pace" value={live.tactics.pace} onChange={(e) => onTactics({ ...live.tactics, pace: e.target.value as TacticalSettings['pace'] })}>
           {tacticOptions.pace.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Offence <select aria-label="Offence" value={live.tactics.offensiveFocus} onChange={(e) => onTactics({ ...live.tactics, offensiveFocus: e.target.value as TacticalSettings['offensiveFocus'] })}>
           {tacticOptions.offensiveFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Defence <select aria-label="Defence" value={live.tactics.defensiveStyle} onChange={(e) => onTactics({ ...live.tactics, defensiveStyle: e.target.value as TacticalSettings['defensiveStyle'] })}>
           {tacticOptions.defensiveStyle.map((x) => <option key={x}>{x}</option>)}</select></label>
-        {match.playbookEnabled && <label>Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
+        {match.playbookEnabled && <label className="live-set-play">Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
           const setPlay = playbookCall(event.target.value);
           const next = { ...live.tactics };
           if (setPlay) next.setPlay = setPlay;
@@ -110,7 +260,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
           <option value="">No set play</option>
           {setPlays.map((name) => <option key={name}>{name}</option>)}
         </select><span className="muted">{play ? playNotes[play].fit : coach ? `${coach.name} favours ${coach.preferredPlay}.` : 'Use your standard offence.'}</span></label>}
-        {match.playbookEnabled && play && !playing && !animating && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
+        {match.playbookEnabled && play && !watching && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
           {pair ? `Pair on court next minute: ${pair.handler.name} → ${pair.receiver.name}.`
             : `No matching pair in this five. Look for ${playNotes[play].fit}.`}
         </p>}
@@ -118,15 +268,22 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, exp
           {tacticOptions.reboundingFocus.map((x) => <option key={x}>{x}</option>)}</select></label>
       </fieldset>
     </div>
-    <section aria-label="Play by play">
-      <h2>Play by play</h2>
-      <label>Period <select aria-label="Period" value={periodView} onChange={(e) => setPeriodView(Number(e.target.value))}>
-        <option value={-1}>Current period</option>
-        {live.periods.map((_, i) => <option key={i} value={i}>{livePeriodLabel(i)}</option>)}
-      </select></label>
-      {feed.length ? <ol className="live-feed" tabIndex={0}>{[...feed].reverse().map((line, i) => <li key={i}>{line}</li>)}</ol>
-        : <p className="muted">No recorded events to show for this period yet.</p>}
-    </section>
+    {(teamFouls || live.personalFouls) && <details className="broadcast-stats"><summary>Fouls and bonus</summary>
+      {teamFouls && !animating && <div className="tactics-summary-row" aria-label="Team fouls and bonus">
+        <span>{time.index >= 4 && !live.rules ? 'Q4 + overtime' : college && time.index >= 2 ? 'H2 + overtime' : periodName(time.index)} team fouls</span>
+        {(['home', 'away'] as const).map((side) => {
+          const count = nabl ? (live.nablPenalty?.counts[side] ?? 0) : teamFouls[side][foulBucket];
+          const inBonus = nabl ? count >= (time.index < 4 ? 4 : 3) || (time.remaining <= 2 && (live.nablPenalty?.late[side] ?? 0) >= 1) : college ? collegeBonus(count, null).attempts > 0 : count >= teamFoulLimit;
+          return <span key={side}>{match[side].team.name}: {count}{inBonus ? ' · Opponent in bonus' : ''}</span>;
+        })}
+      </div>}
+      {live.personalFouls && !animating && <div className="tactics-summary-row" role="group" aria-label="Personal fouls">
+        {personalCounts.length ? personalCounts.map(({ player, team, count }) =>
+          <span key={player.id}>{player.name} ({team}): {count} PF{count === foulOutAt(live) ? ' · Fouled out'
+            : count === foulOutAt(live) - 1 ? ' · One from fouling out' : ''}</span>) : <span>No personal fouls yet</span>}
+      </div>}
+      {animating && <p className="muted">Foul totals update after this minute.</p>}
+    </details>}
     <button className="secondary-action" onClick={exportSave}>Export Save</button>
   </article>;
 }

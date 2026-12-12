@@ -1,13 +1,14 @@
+import { canDunk, rimFinishingRatings, rimFinishLabels } from '../game/rimFinishing';
+import { heightFeetInches, physicalProfile } from '../game/physicalProfile';
 import { useState } from 'react';
 import { CourtDiagram, courtPositions } from './CourtDiagram';
-import { courtBands, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
-import { derivePlayerRatingBreakdown } from '../game/playerRatingBreakdown';
+import { courtBands, dribblingHandLabel, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
 import { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys, type RatingLens } from '../game/profileRatings';
 import type { OffensiveRole, PlayerSkills } from '../game/playerSkills';
 import type { Player } from '../types/basketball';
 
-type AttributeView = 'Core ratings' | 'Court Map';
-const views: readonly AttributeView[] = ['Core ratings', 'Court Map'];
+type AttributeView = 'Core ratings' | 'Finishing' | 'Measurements' | 'Court Map';
+const views: readonly AttributeView[] = ['Core ratings', 'Finishing', 'Measurements', 'Court Map'];
 
 export function ProfileAttributes({ player, ratings, currentRole }: { player: Player; ratings: PlayerSkills; currentRole: OffensiveRole }) {
   const [view, setView] = useState<AttributeView>('Core ratings');
@@ -16,8 +17,7 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
   const core = coreProfileRatings(player, ratings);
   const relevant = roleKeys(lens, currentRole);
   const handGap = Math.abs(core.leftHandle - core.rightHandle);
-  const mental = derivePlayerRatingBreakdown(player).mentality.ratings;
-  const estimateLabels = { composure: 'Composure', leadership: 'Leadership', workRate: 'Work rate', consistency: 'Consistency', coachability: 'Coachability' };
+
 
   return (
     <>
@@ -59,25 +59,80 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
             ))}
           </div>
           <p className="gm-profile-note gm-hand-note">
-            <strong>{core.hand.dominant === 'left' ? 'Left' : 'Right'}-hand dominant</strong>
-            {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand tendency before pressure.
-            {handGap >= 16 ? ' A good press can steer them onto the weaker hand.' : ''}
+            <strong>{dribblingHandLabel(core.hand)}</strong>
+            {' · '}{handGap}-point dribbling gap · {Math.round(100 * preferredHandShare(core.hand))}% preferred-hand use before pressure.
           </p>
-          <details className="gm-profile-card gm-estimates">
-            <summary>Scouting estimates: mentality</summary>
-            <p>These estimates are not separate match-engine inputs.</p>
-            <dl className="gm-core-list">
-              {(Object.keys(mental) as (keyof typeof mental)[]).map((key) => <div className="gm-core-row" key={key}>
-                <dt>{estimateLabels[key]}</dt><dd>{mental[key]}</dd>
-              </div>)}
-            </dl>
-          </details>
+          {player.lastDevelopmentCamp && <section className="gm-profile-note" aria-label="Most recent camp">
+            <strong>After Season {player.lastDevelopmentCamp.season} · {player.lastDevelopmentCamp.provider}</strong>
+            {player.lastDevelopmentCamp.status === 'no-show' ? <p>Did not attend. No skill gain.</p> :
+              <ul>{player.lastDevelopmentCamp.changes.map(({ skill, label, before, after }) =>
+                <li key={skill}>{label}: {before === after ? `${before} · no gain` : `${before} → ${after}`}</li>)}</ul>}
+          </section>}
+          {!player.lastDevelopmentCamp && player.lastHandCamp && <p className="gm-profile-note">
+            <strong>After Season {player.lastHandCamp.season} · Weak-hand camp:</strong>{' '}
+            {player.lastHandCamp.hand === 'left' ? 'Left' : 'Right'}-hand dribbling {player.lastHandCamp.before} → {player.lastHandCamp.after}.
+          </p>}
         </>
+      ) : view === 'Finishing' ? (
+        <Finishing player={player} traits={core} finishing={ratings.finish} />
+      ) : view === 'Measurements' ? (
+        <Measurements measurements={physicalProfile(player, core)} />
       ) : (
         <CourtMap ratings={spotRatings(player, ratings)} bandIndex={bandIndex} setBandIndex={setBandIndex} />
       )}
     </>
   );
+}
+
+function Finishing({ player, finishing, traits }: {
+  player: Player; finishing: number; traits: ReturnType<typeof coreProfileRatings>;
+}) {
+  const body = physicalProfile(player, traits);
+  const ratings = rimFinishingRatings(player, finishing, traits, body);
+  const dunks = ['standingDunk', 'drivingDunk', 'contactDunk'] as const;
+  const layups = ['standingLayup', 'drivingLayup', 'contactLayup'] as const;
+  return <>
+    <div className="gm-attribute-intro"><p>At-rim skill ratings out of 100, not shot percentages.</p></div>
+    <div className="gm-core-ratings" aria-label="At-rim finishing ratings">
+      <section className="gm-profile-card gm-core-group">
+        <h3>Dunks</h3><dl className="gm-core-list">{dunks.map((finish) => (
+          <div className="gm-core-row" key={finish}>
+            <dt>{rimFinishLabels[finish]}{!canDunk(body, finish) && <small className="muted"> · Below reach</small>}</dt>
+            <dd>{ratings[finish]}</dd>
+          </div>
+        ))}</dl>
+      </section>
+      <section className="gm-profile-card gm-core-group">
+        <h3>Layups</h3><dl className="gm-core-list">{layups.map((finish) => (
+          <div className="gm-core-row" key={finish}><dt>{rimFinishLabels[finish]}</dt><dd>{ratings[finish]}</dd></div>
+        ))}</dl>
+      </section>
+    </div>
+  </>;
+}
+
+function Measurements({ measurements: m }: { measurements: ReturnType<typeof physicalProfile> }) {
+  const groups = [
+    { title: 'Frame', rows: [
+      ['Height', `${heightFeetInches(m.height)} · ${m.height} cm`], ['Weight', `${m.weight} kg`],
+      ['Wingspan', `${m.wingspan} cm`], ['Standing reach', `${m.reach} cm`], ['Hand span', `${m.handSpan} cm`],
+    ] },
+    { title: 'Jump tests', rows: [
+      ['Standing vertical', `${m.standingJump} cm`], ['Running vertical', `${m.approachJump} cm`],
+      ['Max reach, standing jump', `${m.reach + m.standingJump} cm`], ['Max reach, running jump', `${m.reach + m.approachJump} cm`],
+    ] },
+    { title: 'Strength tests', rows: [
+      ['Bench press, 5 reps', `${m.benchFive} kg`], ['Leg strength', `${m.legStrength} / 100`],
+    ] },
+  ];
+  return <div className="gm-core-ratings" aria-label="Physical measurements">
+    {groups.map(({ title, rows }) => <section className="gm-profile-card gm-core-group" key={title}>
+      <h3>{title}</h3>
+      <dl className="gm-core-list">{rows.map(([label, value]) => <div className="gm-core-row" key={label}>
+        <dt>{label}</dt><dd>{value}</dd>
+      </div>)}</dl>
+    </section>)}
+  </div>;
 }
 
 function CourtMap({ ratings, bandIndex, setBandIndex }: { ratings: SpotRatings; bandIndex: number; setBandIndex: (index: number) => void }) {

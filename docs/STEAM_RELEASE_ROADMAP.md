@@ -3,6 +3,12 @@
 ## Goal
 Ship a stable, marketable Early Access build on Steam with clear core-loop depth, strong save reliability, polished onboarding, and compliant store/ops setup.
 
+## Platform priorities
+
+Build and review each GM interaction on the Windows desktop layout and a controller-led TV layout first. For example, start a new career from the title with a pad, accept a club, open a roster, return to the dashboard and coach a quarter. Exercise standard and reduced motion. After those flows pass, check the public browser layout on phones.
+
+Windows on Steam is the first paid release target. The controller tests exercise the shared game in Chromium using standard-mapped gamepads. The native Windows install, Steam client and physical console hardware each need a separate playtest. [Windows candidate checklist](STEAM_PLAYTEST.md)
+
 ## Release Readiness Stages
 
 ### Stage 1 — Core Product Readiness (Now → Pre-Alpha)

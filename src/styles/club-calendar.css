@@ -1,0 +1,287 @@
+/* Keep the career clock visible while scrolling long GM screens. */
+body:has(.gm-calendar) { overflow-y: auto; }
+.content-area { --gm-calendar-clearance: var(--gm-calendar-height, 0px); }
+:root:is([data-text-size="150"], [data-text-size="200"]) .content-area { --gm-calendar-clearance: 0px; }
+@media (max-width: 700px), (max-height: 650px) {
+  .content-area { --gm-calendar-clearance: 0px; }
+}
+.gm-calendar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: #101822;
+  color: #eef2f8;
+  border: 1px solid #3a4758;
+  box-shadow: 0 .18rem .65rem #0007;
+  margin: 0 0 .6rem;
+  padding: .35rem .5rem .45rem;
+}
+.gm-calendar-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .55rem;
+  min-height: 1.65rem;
+  line-height: 1.25;
+}
+.gm-calendar-header svg { color: var(--club-accent, #fb923c); flex: none; }
+.gm-calendar-note { color: #c6d1df; }
+.gm-calendar-open, .gm-calendar-expand {
+  margin-inline-start: auto;
+  color: #eef2f8;
+  font: inherit;
+  font-weight: 700;
+}
+.gm-calendar-open {
+  background: #273140;
+  border: 1px solid #536477;
+  padding: .2rem .45rem;
+  cursor: pointer;
+}
+.gm-calendar :is(button, summary):focus-visible { outline: 2px solid var(--club-accent, #fb923c); outline-offset: 2px; }
+.gm-calendar-days {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .28rem;
+  margin: .35rem 0 0;
+  padding: 0;
+}
+.gm-calendar-days li {
+  border: 1px solid #3a4758;
+  padding: .25rem .35rem;
+  min-width: 0;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  color: #c6d1df;
+}
+.gm-calendar-days li[data-kind="fixture"] { background: #273140; color: #eef2f8; }
+.gm-calendar-days li[aria-current="date"] { border-color: var(--club-accent, #fb923c); }
+.gm-calendar-days li > strong { display: flex; gap: .25rem .4rem; flex-wrap: wrap; color: #eef2f8; }
+.gm-calendar-days abbr { text-decoration: none; }
+.gm-calendar-days small { color: var(--club-accent, #fb923c); font-size: .85em; }
+.gm-calendar-compact summary { cursor: pointer; }
+.gm-calendar-compact .gm-calendar-expand::after { content: " ▾"; }
+.gm-calendar-compact[open] .gm-calendar-expand::after { content: " ▴"; }
+.gm-calendar-compact:not([open]) { padding-bottom: .35rem; }
+@media (max-width: 570px) {
+  .gm-calendar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* The club lockup and communications share one masthead at every text size. */
+.club-branded .hero-card.gm-club-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "crest title record phone";
+  align-items: center;
+  margin: 0;
+  padding: .95rem 1.15rem;
+  gap: .6rem 1rem;
+  border-inline-start-width: .34rem !important;
+}
+.gm-club-header > :first-child { grid-area: crest; }
+.gm-club-title { grid-area: title; min-width: 0; }
+.club-branded .gm-club-header .club-identity-heading {
+  margin: 0;
+  font-size: clamp(2rem, 3.25vw, 3.35rem);
+  line-height: .99;
+}
+.gm-club-title p { margin: .32rem 0 0; color: #d3dce8; font-size: .87rem; }
+.gm-club-record {
+  grid-area: record;
+  margin: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid #52647a;
+}
+.gm-club-record dt { color: #c6cfdc; font-size: .76rem; }
+.gm-club-record dd { margin: .1rem 0 0; font-size: 1.55rem; font-weight: 800; line-height: 1.1; }
+.gm-club-header > .gm-phone { grid-area: phone; justify-self: end; margin: 0; flex-wrap: wrap; justify-content: flex-end; }
+.gm-game-signature {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .4rem;
+  margin: .8rem 0 .25rem;
+  color: #adb9c9;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.gm-game-signature img { height: 3.1em; width: auto; opacity: .88; }
+
+/* Cells keep a readable measure. Narrow windows and larger type pan the strip. */
+.gm-calendar-strip {
+  margin: 0 0 .65rem;
+  padding: .55rem .7rem .6rem;
+  min-width: 0;
+  font-size: .88rem;
+  border-top: 0;
+  background: #111923;
+}
+.gm-calendar-strip .gm-calendar-header { gap: .3rem .5rem; margin-bottom: .4rem; }
+.gm-calendar-strip .gm-calendar-header > strong { font-size: 1.06em; }
+.gm-calendar-strip .gm-calendar-fixture-date { margin-inline-start: auto; }
+.gm-calendar-strip .gm-calendar-open {
+  margin-inline-start: .35rem;
+  padding: .22rem .55rem;
+  border: 1px solid #536477;
+  background: #202d3d;
+  line-height: 1.2;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .gm-club-header .gm-phone-quick, .gm-calendar-strip .gm-calendar-open { min-height: 44px; }
+}
+.gm-calendar-strip .gm-calendar-days, .gm-calendar-compact .gm-calendar-days {
+  grid-template-columns: repeat(7, minmax(8.1em, 1fr));
+  gap: .2rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #758298 #141e29;
+  margin: 0;
+}
+.gm-calendar-days:focus-visible { outline: 2px solid var(--club-accent); outline-offset: 1px; }
+.gm-calendar-strip .gm-calendar-days li {
+  padding: .36em .5em;
+  line-height: 1.25;
+  border: 0;
+  border-inline-start: 2px solid #46576a;
+  background: #1b2531;
+}
+.gm-calendar-strip .gm-calendar-days li[aria-current] {
+  border-inline-start-color: var(--club-accent);
+  background: color-mix(in srgb, var(--club-accent) 14%, #141d28);
+}
+.gm-calendar-strip .gm-calendar-days li > strong { gap: .2em .45em; align-items: baseline; }
+.gm-calendar-strip .gm-calendar-days li > span { display: block; margin-block-start: .16em; }
+.gm-calendar-strip .gm-calendar-days li[data-kind="fixture"] { border-inline-start-style: double; border-inline-start-width: 4px; background: #233143; }
+.gm-calendar-strip > .gm-calendar-note { margin-top: .28rem; display: block; }
+.gm-calendar-strip .gm-calendar-deadline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  padding-top: .4rem;
+  border-block-start: 1px solid #3b4858;
+  color: var(--hd-warning);
+}
+@media (max-width: 700px) {
+  .club-branded .hero-card.gm-club-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "crest title" "record phone";
+    padding: .7rem .75rem;
+    gap: .55rem .65rem;
+  }
+  .gm-club-header > :first-child { width: 3.6rem !important; height: 3.6rem !important; }
+  .club-branded .gm-club-header .club-identity-heading { font-size: 1.95rem; }
+  .gm-club-title p { font-size: .8rem; margin-top: .2rem; }
+  .gm-club-header .gm-club-record {
+    border: 0;
+    padding: 0;
+    width: max-content;
+    align-self: end;
+  }
+  .gm-club-record dt { font-size: .72rem; }
+  .gm-club-record dd { font-size: 1.12rem; }
+  .gm-calendar-strip { padding: .45rem; }
+  .gm-calendar-strip .gm-calendar-header { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
+  .gm-calendar-strip .gm-calendar-header > svg { align-self: start; }
+  .gm-calendar-strip .gm-calendar-fixture-date { grid-column: 2; margin: 0; }
+  .gm-calendar-strip .gm-calendar-open { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+}
+/* Give the title the entire upper row at large print sizes. Scale text, not the crest or gutters. */
+:root:is([data-text-size="150"], [data-text-size="200"]) .club-branded .gm-club-header {
+  --crest-size: clamp(42px, 10vw, 72px);
+  grid-template-columns: var(--crest-size) minmax(0, 1fr) auto;
+  grid-template-areas: "crest title title" "record record phone";
+  gap: .35rem clamp(8px, 1.3vw, 18px);
+  padding: clamp(10px, 1.5vw, 20px);
+}
+:root:is([data-text-size="150"], [data-text-size="200"]) .gm-club-header > :first-child {
+  width: var(--crest-size) !important;
+  height: var(--crest-size) !important;
+}
+:root:is([data-text-size="150"], [data-text-size="200"]) .gm-club-record { padding: 0; border: 0; }
+:root:is([data-text-size="150"], [data-text-size="200"]) .gm-club-header > .gm-phone { max-width: 58vw; }
+:root:is([data-text-size="150"], [data-text-size="200"]) .gm-calendar { position: static; }
+@media (max-height: 650px) { .gm-calendar { position: static; } }
+@media (max-width: 700px) {
+  :root:is([data-text-size="150"], [data-text-size="200"]) .gm-calendar-strip .gm-calendar-open {
+    grid-column: 2 / -1; grid-row: auto; justify-self: start;
+  }
+}
+
+/* Reuse the shortcuts row instead of reserving space for game branding. */
+.match-day-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .25rem .65rem;
+  margin-top: .65rem;
+  border-top: 1px solid #33485e;
+}
+.match-day-footer .match-day-shortcuts { border: 0; margin-top: 0; min-width: 0; }
+.match-day-footer .gm-game-signature { margin: .55rem 0 .1rem auto; }
+
+.gm-phone { display: flex; gap: .35rem; margin-inline-start: auto; }
+.gm-club-record + .gm-phone { margin-inline-start: .3rem; }
+.gm-phone-quick {
+  display: flex; align-items: center; gap: .3rem; padding: .3rem .45rem; cursor: pointer;
+  min-block-size: 2rem; background: #172638; border: 1px solid #51647c; color: #f0f5fc;
+  font: 700 .78rem/1.1 system-ui, sans-serif;
+}
+.gm-phone-quick strong { color: var(--club-accent, #ffb260); }
+@media (max-width: 700px) {
+  .gm-club-header { flex-wrap: wrap; }
+  .gm-club-record + .gm-phone { margin-inline-start: auto; }
+}
+
+.gm-calendar-fixture-date { color: #d8e5f1; font-size: .94em; }
+.gm-calendar-days li[aria-current="step"] { border-color: var(--club-accent, #fb923c); }
+.schedule-screen .round-block { scroll-margin-top: calc(var(--gm-calendar-clearance, 0px) + .6rem); }
+.schedule-screen .round-block:focus-visible { outline: 2px solid var(--club-accent, #fb923c); }
+.schedule-screen .schedule-jump { width: fit-content; }
+
+.gm-calendar-days .gm-calendar-meeting { color: #f2cd83; font-weight: 650; }
+
+.gm-calendar-review {
+  margin-inline-start: .6rem;
+  background: transparent;
+  border: 0;
+  padding: .2em;
+  color: var(--club-accent, #ffb260);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.app-shell .gm-first-week-guide {
+  margin: 0 0 .65rem;
+  padding: 0;
+  border-inline-start: .24rem solid var(--club-accent) !important;
+}
+.gm-first-week-guide > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .3rem .7rem;
+  padding: .65rem .85rem;
+  list-style: none;
+  min-height: 44px;
+}
+.gm-first-week-guide summary::-webkit-details-marker { display: none; }
+.gm-first-week-guide summary:focus-visible { outline: 2px solid var(--club-accent); outline-offset: -2px; }
+.gm-decision-icon { grid-row: 1; color: var(--club-accent); display: flex; }
+.gm-decision-icon svg { width: 1.3em; height: 1.3em; }
+.gm-decision-title { font-size: 1.13em; line-height: 1.2; }
+.gm-decision-context { color: #c3cedb; font-size: .88em; font-weight: 500; }
+.gm-decision-disclosure { justify-self: end; }
+.gm-first-week-guide[open] .gm-decision-disclosure { transform: rotate(180deg); }
+.gm-first-week-guide[open] > article { padding-inline: .9rem; }
+@media (max-width: 700px) {
+  .gm-first-week-guide > summary { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: .06rem; }
+  .gm-decision-icon, .gm-decision-disclosure { grid-row: 1 / span 2; }
+  .gm-decision-context { grid-column: 2; grid-row: 2; }
+  .gm-decision-disclosure { grid-column: 3; }
+}
