@@ -36,11 +36,11 @@ export function offerLike(candidate:StaffCandidate,terms:StaffTerms) {
 type Context = { team:Team; department?:StaffDepartment; season:number; employedElsewhere?:ReadonlySet<string>; renewal?:true };
 function candidateAtMarket(ctx:Context,id:string) {
   return ctx.employedElsewhere?.has(id)||ctx.department?.hires.includes(id) ? undefined :
-    candidatesForDepartment(ctx.department).find(row=>row.id===id);
+    candidatesForDepartment(ctx.department,ctx.season).find(row=>row.id===id);
 }
 export function staffRenewalCandidate(department:StaffDepartment|undefined,id:string,startSeason:number) {
   if (department?.contracts?.[id]?.endsAfter!==startSeason-1 || department?.renewals?.[id]) return undefined;
-  const source=candidatesForDepartment(department).find(row=>row.id===id);
+  const source=candidatesForDepartment(department,startSeason).find(row=>row.id===id);
   if (source && 'age' in source && typeof source.age==='number' && source.age>=66) return undefined;
   return employedStaffCandidates(department).find(row=>row.id===id);
 }
@@ -51,6 +51,8 @@ function targetFor(ctx:Context,id:string) {
 export function staffOfferApproval(team:Team,department:StaffDepartment|undefined,candidate:StaffCandidate,terms:StaffTerms,
     startSeason?:number,renewal?:true) {
   if (!staffTermsValid(terms)) return { ok:false, reason:'Enter a valid wage and a one- to three-season term.' };
+  if (typeof candidate.age === 'number' && candidate.age + terms.years > 67)
+    return { ok:false, reason:'This term would extend beyond the staff member’s retirement.' };
   const budget=calculateStaffBudget(team);
   const proposal={...candidate,salary:terms.salary};
   const approvals=Array.from({length:startSeason===undefined?1:terms.years},(_,offset)=>{

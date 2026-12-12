@@ -22,7 +22,7 @@ export function staffMarketRows(team: Team, department?: StaffDepartment, filter
   const hired = new Set(staff.map(({ id }) => id));
   const budget = calculateStaffBudget(team);
   const term = filters.query?.trim().toLocaleLowerCase('en-GB');
-  const rows = candidatesForDepartment(department).flatMap((candidate) => {
+  const rows = candidatesForDepartment(department, filters.season).flatMap((candidate) => {
     if (hired.has(candidate.id) || filters.employedElsewhere?.has(candidate.id) || (filters.department && filters.department !== candidate.department)
       || (filters.role && filters.role !== candidate.role)
       || (term && ![candidate.name, candidate.role, candidate.department].join(' ').toLocaleLowerCase('en-GB').includes(term))) return [];
