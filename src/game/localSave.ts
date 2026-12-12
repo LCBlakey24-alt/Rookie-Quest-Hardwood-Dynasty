@@ -299,6 +299,12 @@ if (typeof globalThis !== 'undefined') {
 
 function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (!Array.isArray(save.results) || !save.tactics) return null;
+  // Never silently discard a modern career's 40+ seasons of history. Legacy
+  // saves are allowed to initialise their history; modern saves must carry it.
+  // Refuse saves written by a newer game until a compatible migration exists.
+  const sourceVersion = Number.isInteger(save.version) ? Number(save.version) : 0;
+  if (sourceVersion > SAVE_VERSION) return null;
+  if (sourceVersion >= SAVE_VERSION && !isCareerHistory(save.careerHistory)) return null;
   const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
   if (history.arenas) {
     history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena)));
