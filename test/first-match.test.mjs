@@ -1080,7 +1080,7 @@ test('a completed report keeps its historical author when the next report lead i
   const result = { ...reportFixture(), postgameLead: resolveReportLead(undefined, 'staff-mara-owen'), staffReviewRules: 1 };
   const changed = { ...defaultRoutine, reportLeadId: null };
   const data = decodeLocalSeasonSave(JSON.stringify({
-    version: 12, results: [result], tactics: {}, selectedTeamId: bristol.id, managerRoutine: changed,
+    version: 11, results: [result], tactics: {}, selectedTeamId: bristol.id, managerRoutine: changed,
   }));
   assert.equal(data.managerRoutine.reportLeadId, null);
   assert.equal(data.results[0].postgameLead.name, 'Mara Owen');
@@ -1143,7 +1143,7 @@ test('shot coverage survives a paused save while old first halves still give the
     const watched = () => { calls++; return rng(); };
     const match = startMatch(bristol, london, { rng: watched, collectShotQuality });
     if (!collectShotQuality) delete match.collectShotQuality; // paused in a pre-feature engine-4 save
-    const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+    const save = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, tactics: {}, results: [],
       rngSeed: seed, rngCalls: calls, pendingMatch: { fixtureId: 'fixture', playoff: false, preparedRoutine: defaultRoutine, match } }));
     const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(save));
     assert.deepEqual(resumed.pendingMatch.match, JSON.parse(JSON.stringify(match)));
@@ -1210,7 +1210,7 @@ test('live coaching resumes mid-quarter with exact RNG and keeps manual changes 
   const draw = () => { calls++; return rng(); };
   for (let i = 0; i < 14; i++) live = tickLiveCoaching(match, live, draw);
   live = setLiveFive(match, { ...live, tactics: { ...live.tactics, pace: 'Slow' } }, selectLiveFive(match, live, 'home'));
-  const data = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: match.home.tactics, results: [],
+  const data = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, tactics: match.home.tactics, results: [],
     rngSeed: seed, rngCalls: calls,
     pendingMatch: { fixtureId: 'fixture', playoff: false, preparedRoutine: defaultRoutine, match, live } }));
   const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(data));
@@ -1342,7 +1342,7 @@ test('basket-by-basket presentation reconciles home and away points independentl
   const summaryOnly = discardOlderLiveReplay(completed);
   assert.equal(summaryOnly.liveReplay, undefined);
   assert.deepEqual(summaryOnly.playByPlay, completed.playByPlay);
-  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [completed] }));
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, tactics: {}, results: [completed] }));
   assert.deepEqual(decodeLocalSeasonSave(encodeLocalSeasonSave(save)).results[0].liveReplay, completed.liveReplay);
 });
 
@@ -1625,7 +1625,7 @@ test('live impact survives next-minute carry and reload without changing the sim
       if (liveTime(live).remaining && live.periods.at(-1).nextImpactLoss) {
         carried = true;
         if (restore) {
-          const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+          const save = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, tactics: {}, results: [],
             pendingMatch: { fixtureId: 'fixture-1', playoff: false, match, preparedRoutine: defaultRoutine, live } }));
           assert.ok(save.pendingMatch?.live);
           live = save.pendingMatch.live;
@@ -1721,7 +1721,7 @@ test('a live set play applies from the next tick and exact spots persist in its 
   assert.ok(live.lastMinute.events.some(({ line }) => line.includes('Set play switched to Corner Kickout')));
   while (!liveTime(live).finished) live = tickLiveCoaching(match, live, rng);
   const finished = finishLiveCoaching(match, live);
-  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, results: [finished], selectedTeamId: bristol.id, tactics: {} }));
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 11, results: [finished], selectedTeamId: bristol.id, tactics: {} }));
   for (const side of ['home', 'away']) for (const row of save.results[0][side + 'BoxScore']) {
     const chart = shotChartData(row.shooting);
     assert.equal(chart.covered, chart.broadAttempts);
@@ -1772,7 +1772,7 @@ test('live playbook keeps switches and cumulative rows through reload and never 
   live = { ...live, tactics: { ...live.tactics, setPlay: 'Corner Kickout' } };
   live = tickLiveCoaching(match, live, rng);
   const c = structuredClone(live.periods[0].playbook.home['Corner Kickout']);
-  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, tactics: {}, results: [],
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, tactics: {}, results: [],
     pendingMatch: { fixtureId: 'fixture-1', playoff: false, match, preparedRoutine: defaultRoutine, live } }));
   assert.deepEqual(save.pendingMatch.live.periods[0].playbook, live.periods[0].playbook);
   live = { ...save.pendingMatch.live, tactics: { ...save.pendingMatch.live.tactics, setPlay: 'High Pick-and-Roll' } };
@@ -1816,7 +1816,7 @@ test('Coach Live counts pair overlap only while a distinct creator and roller sh
     live = tickLiveCoaching(match, live, rng);
     const withoutPair = structuredClone(latest(live));
     if (restore) {
-      const saved = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, results: [], tactics: {},
+      const saved = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, results: [], tactics: {},
         pendingMatch: { fixtureId: 'fixture-1', playoff: false, match, preparedRoutine: defaultRoutine, live } }));
       live = saved.pendingMatch.live;
     }
@@ -1885,7 +1885,7 @@ test('one-off reports come only from employed staff, persist separately and do n
   assert.deepEqual(analyseMatch(asked, bristol.id), analyseMatch(game, bristol.id));
   assert.equal(requestMatchReview(asked, bristol.id, undefined, wanted), asked);
   assert.equal(requestMatchReview(game, 'outside-league', undefined, wanted), game);
-  const data = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: bristol.id, results: [asked], tactics: {},
+  const data = decodeLocalSeasonSave(JSON.stringify({ version: 11, selectedTeamId: bristol.id, results: [asked], tactics: {},
     managerRoutine: { ...defaultRoutine, reportLeadId: null } }));
   assert.equal(data.managerRoutine.reportLeadId, null);
   assert.deepEqual(savedMatchReviewers(data.results[0]), authors);
@@ -1949,7 +1949,7 @@ test('temperament is not a skill shortcut and is captured with a review snapshot
   assert.equal(staffReviewStyle('generated-test-coach'), staffReviewStyle('generated-test-coach'));
   assert.ok(Object.values(reviewStyles).every((style) => style.strength && style.tradeoff));
   const game = requestMatchReview(reportFixture(), bristol.id, undefined, [raw.id]);
-  const saved = decodeLocalSeasonSave(JSON.stringify({ version: 12, results: [game], tactics: {}, selectedTeamId: bristol.id }));
+  const saved = decodeLocalSeasonSave(JSON.stringify({ version: 11, results: [game], tactics: {}, selectedTeamId: bristol.id }));
   assert.deepEqual(savedMatchReviewers(saved.results[0]), savedMatchReviewers(game));
   assert.equal(savedMatchReviewers(saved.results[0])[0].staff.temperament, 'Blunt');
 });
@@ -1957,8 +1957,8 @@ test('temperament is not a skill shortcut and is captured with a review snapshot
 test('title slot previews and canceled switches do not write; confirmed replacements keep prior primary', () => {
   const key = 'hoop-dynasty-manager-save-v1';
   const backup = key + '-backup';
-  const old = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: bristol.id, savedAt: '2026-12-01T12:00:00.000Z' });
-  const older = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: london.id, savedAt: '2026-11-30T12:00:00.000Z' });
+  const old = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: bristol.id, savedAt: '2026-12-01T12:00:00.000Z' });
+  const older = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: london.id, savedAt: '2026-11-30T12:00:00.000Z' });
   const data = new Map([[key, old], [backup, older]]);
   const previous = globalThis.window;
   globalThis.window = { localStorage: { getItem: (id) => data.get(id) ?? null, setItem: (id, value) => data.set(id, value),
@@ -1985,8 +1985,8 @@ test('title slot previews and canceled switches do not write; confirmed replacem
 test('explicit replacements abort when protection fails and roll back backup if primary write fails', () => {
   const key = 'hoop-dynasty-manager-save-v1';
   const backup = key + '-backup';
-  const old = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: bristol.id });
-  const older = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: london.id });
+  const old = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: bristol.id });
+  const older = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: london.id });
   const data = new Map([[key, old], [backup, older]]);
   const previous = globalThis.window;
   let blocked = backup;
@@ -2025,7 +2025,7 @@ test('opening management choices survive save and drive staff practice, without 
   assert.deepEqual([hands.training, hands.lineup, hands.reportLeadId], ['manager', 'manager', null]);
   assert.deepEqual([practice.training, practice.lineup, practice.reportLeadId], ['staff', 'manager', null]);
   assert.deepEqual([delegated.training, delegated.lineup, delegated.reportLeadId], ['staff', 'staff', 'staff-mara-owen']);
-  const restored = decodeLocalSeasonSave(JSON.stringify({ version: 12, tactics: {}, results: [],
+  const restored = decodeLocalSeasonSave(JSON.stringify({ version: 11, tactics: {}, results: [],
     selectedTeamId: bristol.id, managerRoutine: delegated })).managerRoutine;
   assert.deepEqual(restored, delegated);
   const prepared = prepareForMatch(bristol, restored, 'Balanced');
