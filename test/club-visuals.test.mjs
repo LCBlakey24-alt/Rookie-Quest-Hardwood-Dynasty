@@ -17,7 +17,7 @@ test('portrait appearance is seeded per career, stored with the player, and stab
   assert.equal(p.id, other.id);
   assert.notDeepEqual(p.appearance, other.appearance);
   const team = { ...teams[0], roster: [...teams[0].roster, p], kit: { pattern: 'tide', away: '#e3f2fa' } };
-  const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team }));
+  const save = decodeLocalSeasonSave(JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team }));
   const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(save));
   const signed = resumed.selectedTeamState.roster.find((x) => x.id === p.id);
   assert.deepEqual(signed.appearance, p.appearance);
@@ -91,7 +91,7 @@ test('kit lettering, colour picks and separate strips survive save with chosen p
   const team = { ...teams[0], name: 'Moonlight Ravens', primaryColor: '#fcf3b7', brand: { base: '#fff7aa', font: 'newcastle-knights' },
     kit: { pattern: 'bolt', awayPattern: 'tide', away: '#17172c', homeText: 'RAVENS', awayText: 'Moonlight', homeNumber: '#f9efb1',
       awayNumber: '#f8e982', outline: null } };
-  const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
+  const raw = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
   const saved = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw))).selectedTeamState;
   assert.deepEqual(saved.brand, team.brand);
   assert.deepEqual(saved.kit, team.kit);
@@ -114,7 +114,7 @@ test('alternate kit overrides survive a save without changing the home strip, cl
     font: 'london-lionsgate', wordmark: 'HARBOUR' };
   const edited = { ...team, kit: normalizeClubKit({ pattern: 'breakwater', away: '#eceaea',
     strips: { alternate: design } }, team.id, team.primaryColor) };
-  const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: edited });
+  const raw = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: edited });
   const restored = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw))).selectedTeamState;
   const kit = clubStrip(restored, 'alternate');
   assert.deepEqual([kit.body, kit.trim, kit.number, kit.outline, kit.font, kit.pattern, kit.wordmark],
@@ -159,7 +159,7 @@ test('media-day head plates follow the exact player through reload and transfer,
     assert.ok(plate.endsWith('/art/portraits/' + file + '.webp'));
     const signed = { ...player, age: player.age + 3, appearance: makeAppearance(player.id) };
     const team = { ...teams[1], roster: [...teams[1].roster, signed] };
-    const raw = JSON.stringify({ version: 12, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
+    const raw = JSON.stringify({ version: 11, results: [], tactics: {}, selectedTeamId: team.id, selectedTeamState: team });
     const resumed = decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(raw)));
     assert.equal(portraitPlate(resumed.selectedTeamState.roster.find(p => p.id === player.id)), plate);
     const other = { ...player, appearance: makeAppearance(player.id + '-alternate') };
