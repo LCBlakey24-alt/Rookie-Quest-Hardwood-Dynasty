@@ -22,7 +22,7 @@ type Brief = {
   duties: StaffDuty[];
   policy?: Policy;
 };
-export type StaffCandidate = StaffMember & Brief;
+export type StaffCandidate = StaffMember & Brief & { age?: number };
 type Candidate = StaffCandidate;
 type PipelineCandidate = Candidate & { age: number; arrived: number; formerPlayerId?: string; appearance?: PlayerAppearance };
 
@@ -102,6 +102,13 @@ const extendedMarket = (() => {
 })();
 
 const baseMarket = [...staffCandidates, ...extendedMarket];
+export const staffRetirementAge = 67;
+// Original candidates had no saved ages. Derive a stable opening age from their
+// unchanged ID, so every older save keeps its names, appearance and role history.
+function foundingStaffAge(id: string, season: number) {
+  return 29 + Math.floor(careerRng(`staff-founding-age-v1:${id}`)() * 22) + Math.max(0, season - 1);
+}
+
 
 export const hiringRoles = Object.keys(marketProfiles) as HiringRole[];
 export const staffSalaryValid = (n:unknown):n is number => typeof n==='number'&&Number.isSafeInteger(n)&&n>=10000&&n<=250000;
@@ -178,8 +185,11 @@ export function expireStaffContracts(department:StaffDepartment|undefined,season
 }
 
 
-export function candidatesForDepartment(department?: StaffDepartment): Candidate[] {
-  return [...baseMarket, ...(department?.pipeline ?? [])];
+export function candidatesForDepartment(department?: StaffDepartment, season?: number): Candidate[] {
+  const existing = [...baseMarket, ...(department?.pipeline ?? [])];
+  if (!Number.isSafeInteger(season) || (season ?? 0) < 1) return existing;
+  return [...baseMarket.map(member => ({ ...member, age: foundingStaffAge(member.id, season!) })),
+    ...(department?.pipeline ?? [])].filter(member => (member.age ?? 0) < staffRetirementAge);
 }
 
 export function advanceStaffPipeline(department: StaffDepartment | undefined, retiring: Player[], season: number, seed: number) {
@@ -193,22 +203,55 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
         : { department: 'Coaching', description: 'Supports lineup decisions with an eye for player development.', duties: ['lineup'], policy: 'youth' }),
     age, arrived: season, formerPlayerId, ...(appearance ? { appearance } : {}),
   });
+  // Preserve the exact two legacy intake faces, names and IDs. Extra specialists
+  // are appended after their original RNG draws so old saved careers do not drift.
   const fresh = [false, true].map((scout, i) => make(`staff-intake-${season}-${i}`, generatedPersonName(rng), scout,
     65 + Math.floor(rng() * 18), 29 + Math.floor(rng() * 20)));
   const alumni = retiring.flatMap((player) => {
     const { teaching, spottingTalent } = staffAptitude(player);
     const scout = spottingTalent > teaching;
     const rating = Math.max(teaching, spottingTalent);
-    // His media-day face follows him onto the staff (see StaffPortrait).
     return rating < 72 ? [] : [make(`staff-alumni-${player.id}`, player.name, scout, rating, player.age, player.id, player.appearance)];
   });
-  const expiring=expireStaffContracts(department,season);
-  department=expiring.department;
-  const previous = (department?.pipeline ?? []).map((member) => ({ ...member, age: member.age + 1 }));
-  const retiredStaff = previous.filter(({ age, id }) => age >= 67 && department?.hires.includes(id)).map(({ name }) => name);
-  const pipeline = [...previous.filter(({ age, arrived, id }) => age < 67 && (department?.hires.includes(id) || season - arrived < 3)),
-    ...fresh, ...alumni];
-  return { department: normaliseDepartment({ ...department, hires: department?.hires ?? [], pipeline, offer:department?.offer?.season===season?department.offer:undefined }), alumni, retiredStaff, expiredStaff:expiring.expired };
+  const usedNames = new Set([...baseMarket, ...(department?.pipeline ?? []), ...fresh, ...alumni].map(member => member.name));
+  const newName = () => {
+    for (let i = 0; i < 100; i++) {
+      const name = generatedPersonName(rng);
+      if (!usedNames.has(name)) { usedNames.add(name); return name; }
+    }
+    throw new Error('Staff name pool exhausted');
+  };
+  // Six additional hires per season rotate through every specialist profession
+  // across two intakes. All uniforms and likenesses remain locally generated.
+  const specialists: PipelineCandidate[] = Array.from({ length: 6 }, (_, slot) => {
+    const role = hiringRoles[((season - 1) * 6 + slot) % hiringRoles.length];
+    const profile = marketProfiles[role];
+    const rating = 65 + Math.floor(rng() * 20);
+    const specialist = candidate(`staff-intake-${season}-${slot + 2}`, newName(), role,
+      13000 + Math.max(0, rating - 65) * 400,
+      role === 'Physio' || role === 'Strength & Conditioning Coach' ? 'Conservative' : 'Data Driven',
+      profile.primary(rating), profile.brief);
+    return { ...specialist, age: 27 + Math.floor(rng() * 26), arrived: season };
+  });
+  const expiring = expireStaffContracts(department, season);
+  department = expiring.department;
+  const previous = (department?.pipeline ?? []).map(member => ({ ...member, age: member.age + 1 }));
+  const retiringPipeline = previous.filter(member => member.age >= staffRetirementAge);
+  const retiringFounders = baseMarket.filter(member => department?.hires.includes(member.id)
+    && foundingStaffAge(member.id, season) >= staffRetirementAge);
+  const retiringIds = new Set([...retiringPipeline, ...retiringFounders].map(member => member.id));
+  const retiredStaff = [...retiringPipeline, ...retiringFounders]
+    .filter(member => department?.hires.includes(member.id)).map(member => member.name);
+  const pipeline = [...previous.filter(member => member.age < staffRetirementAge
+      && (department?.hires.includes(member.id) || season - member.arrived < 3)),
+    ...fresh, ...specialists, ...alumni];
+  const hires = (department?.hires ?? []).filter(id => !retiringIds.has(id));
+  const contracts = Object.fromEntries(Object.entries(department?.contracts ?? {}).filter(([id]) => !retiringIds.has(id)));
+  const renewals = Object.fromEntries(Object.entries(department?.renewals ?? {}).filter(([id]) => !retiringIds.has(id)));
+  const offer = department?.offer?.season === season && !retiringIds.has(department.offer.candidateId)
+    ? department.offer : undefined;
+  return { department: normaliseDepartment({ ...department, hires, contracts, renewals, pipeline, offer }),
+    alumni, retiredStaff, expiredStaff: expiring.expired };
 }
 
 const starterLead: Record<StaffDuty, StaffMember> = { training: starterStaffPool[2], lineup: starterStaffPool[0] };
@@ -219,7 +262,7 @@ export function normaliseDepartment(value?: StaffDepartment | null): StaffDepart
     if (!member || typeof member.id !== 'string' || !/^staff-(intake|alumni)-/.test(member.id) || ids.has(member.id)
       || typeof member.name !== 'string' || !Number.isInteger(member.age) || !Number.isInteger(member.arrived)
       || !Number.isFinite(member.salary) || member.salary <= 0 || !Array.isArray(member.duties)
-      || !['Assistant Coach', 'Recruitment Scout'].includes(member.role)) return false;
+      || !hiringRoles.includes(member.role as HiringRole)) return false;
     ids.add(member.id);
     return true;
   }) : [];
