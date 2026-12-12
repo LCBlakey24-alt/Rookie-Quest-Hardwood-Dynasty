@@ -81,3 +81,28 @@ test('staff keep their job-specific clothing through the transition from candida
   assert.doesNotMatch(signed,/data-uniform-source=/);
   assert.doesNotMatch(player,/data-staff-outfit=/);
 });
+
+
+test('original staff and future specialists have distinct stable offline faces instead of monograms', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createElement } = await import('react');
+  const { StaffPortrait } = await vite.ssrLoadModule('/src/components/StaffPortrait.tsx');
+  const original = staffCandidates[0];
+  const second = staffCandidates[1];
+  const draw = (member, team) => renderToStaticMarkup(createElement(StaffPortrait,{member,team}));
+  const base = draw(original);
+  const moved = draw({...original,role:'Physio'},teams[1]);
+  const colleague = draw(second);
+  const getFace = html => html.match(/data-face-recipe="([^"]+)"/)?.[1];
+  assert.ok(getFace(base), 'A real facial recipe rather than initials');
+  assert.equal(getFace(base),getFace(moved), 'Changing club and job cannot reroll a face');
+  assert.notEqual(getFace(base),getFace(colleague), 'Distinct staff keep distinct features');
+  assert.match(base,/data-staff-portrait="staff-nia-okafor"/);
+  assert.match(base,/data-staff-outfit="polo"/);
+  assert.match(moved,/data-staff-outfit="pullover"/);
+  const nextClass=advanceStaffPipeline(undefined,[],41,417).department.pipeline;
+  const future=nextClass.find(row=>row.role==='Physio');
+  assert.ok(future);
+  assert.ok(getFace(draw(future)));
+  assert.equal(getFace(draw(future)),getFace(draw({...future,age:future.age+1})));
+});
