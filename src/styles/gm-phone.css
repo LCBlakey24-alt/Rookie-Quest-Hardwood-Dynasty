@@ -1,0 +1,175 @@
+/* A dedicated handset layout for the GM's in-game communications. */
+.gm-phone-dialog {
+  width: min(24rem, calc(100vw - 1.2rem));
+  height: min(34rem, calc(100dvh - 1.5rem));
+  max-height: none;
+  padding: .32rem;
+  border: 1px solid #6c7786;
+  border-radius: 1.85rem;
+  overflow: hidden;
+  color: #f0f5ff;
+  background: #080b11;
+  box-shadow: inset 0 0 0 .11rem #262e3c, 0 1.5rem 4rem #020409ac;
+  font-size: .86rem;
+}
+.gm-phone-dialog::backdrop { background: #040911af; }
+.gm-phone-screen {
+  height: 100%; min-height: 0; display: flex; flex-direction: column;
+  background: linear-gradient(145deg, #142234, #0e1624 68%);
+  border-radius: 1.5rem;
+  overflow: hidden;
+}
+.gm-phone-status {
+  min-height: 1.4rem; display: flex; align-items: center; justify-content: space-between;
+  padding: .2rem .9rem .05rem; color: #b5c6d8; position: relative; font-size: .62rem; font-weight: 700;
+}
+.gm-phone-camera {
+  position: absolute; inset-inline-start: 50%; transform: translateX(-50%);
+  width: 3.1rem; height: .49rem; border-radius: 1rem; background: #070d18; border: 1px solid #2b3645;
+}
+.gm-phone-titlebar {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  border-bottom: 1px solid #324359; padding: .24rem .72rem .38rem;
+}
+.gm-phone-titlebar h2 { margin: 0; font: 800 .94rem/1.1 system-ui, sans-serif; }
+.gm-phone-dialog :is(button, input):focus-visible { outline: 2px solid #f3d496; outline-offset: 2px; }
+.gm-phone-icon-command, .gm-phone-back {
+  display: inline-flex; align-items: center; gap: .3rem; border: 0; background: transparent; color: #c8dcf6;
+  cursor: pointer; font: inherit; padding: .18rem .3rem; min-height: 1.55rem;
+}
+.gm-phone-icon-command { justify-content: center; border-radius: 50%; background: #273750; width: 1.55rem; }
+.gm-phone-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .52rem .72rem .6rem; }
+.gm-phone-body h3 { margin: .25rem 0 .35rem; font: 800 1.08rem/1.2 system-ui, sans-serif; }
+.gm-phone-body p { margin-block: .3rem .65rem; }
+.gm-phone-muted { color: #b5c6d8; font-size: .78rem; line-height: 1.35; }
+.gm-phone-address { overflow-wrap: anywhere; }
+.gm-phone-avatar {
+  width: 1.85rem; height: 1.85rem; flex: none; display: grid; place-items: center;
+  border: 1px solid #627995; border-radius: 50%; overflow: hidden; color: #d4e5fa; background: #293e58; font-weight: 800;
+}
+.gm-phone-avatar svg { width: 100%; height: 100%; max-width: 100%; display: block; }
+.gm-phone-avatar svg.lucide { width: .9rem; height: .9rem; }
+.gm-contact-search {
+  width: 100%; min-height: 1.85rem; padding: .29rem .55rem; border-radius: .45rem;
+  border: 1px solid #566e8a; background: #0f1828; color: #ecf5ff; font: inherit;
+}
+.gm-contact-search::placeholder { color: #a4b6cc; }
+.gm-phone-rows { margin: .42rem 0 0; padding: 0; list-style: none; display: grid; gap: .26rem; }
+.gm-phone-rows button {
+  width: 100%; display: flex; gap: .48rem; align-items: center; text-align: left; cursor: pointer;
+  color: #edf5ff; background: #1a2a3e; border: 1px solid #314864; border-radius: .55rem; padding: .35rem .44rem; font: inherit;
+}
+.gm-phone-rows button > span:nth-child(2) { flex: 1; min-width: 0; }
+.gm-phone-rows button :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-phone-rows button small, .gm-phone-chat-header small { font-size: .68rem; color: #b6c8dd; }
+.gm-phone-pill { padding: .12rem .29rem; border-radius: .4rem; font-size: .63rem; color: #dbeaff; background: #375878; flex: none; }
+.gm-phone-chat-header { display: flex; gap: .5rem; padding: .22rem 0 .38rem; align-items: center; border-bottom: 1px solid #2c405a; }
+.gm-phone-chat-header h3 { margin: 0; }
+.gm-chat-group { display: grid; gap: .26rem; }
+.gm-phone-body .gm-chat-date { margin: .36rem 0 .15rem; text-align: center; color: #aebfd5; font-size: .65rem; }
+.gm-phone-body .gm-chat-bubble, .gm-chat-bubble {
+  margin: 0; width: fit-content; max-width: 91%; color: #f0f5ff; line-height: 1.32;
+  padding: .43rem .63rem; border-radius: .86rem; overflow-wrap: anywhere;
+}
+.gm-chat-bubble.inbound { justify-self: start; background: #27394f; border-end-start-radius: .2rem; }
+.gm-chat-bubble.outbound { justify-self: end; background: #245288; border-end-end-radius: .2rem; }
+.gm-phone-body .gm-chat-meta { margin: 0 .06rem .12rem; text-align: right; color: #b9cbe0; font-size: .64rem; }
+.gm-chat-wait { display: flex; gap: .42rem; align-items: center; color: #c5d4e8; font-size: .66rem; }
+.gm-chat-dots { display: flex; gap: .2rem; align-items: center; }
+.gm-chat-dots i { width: .28rem; height: .28rem; border-radius: 50%; background: #b6cbee; }
+.gm-chat-choices { display: grid; gap: .29rem; margin-top: .27rem; }
+.gm-chat-choices span { color: #bdd1e9; font-size: .68rem; }
+.gm-chat-choices button {
+  text-align: left; background: #182d47; color: #dfebff; border: 1px solid #48678d; border-radius: .53rem;
+  cursor: pointer; font: inherit; padding: .37rem .5rem;
+}
+.gm-phone-dock { padding: .32rem .52rem .18rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; border-top: 1px solid #324359; background: #0e1a2a; }
+.gm-phone-dock button {
+  display: grid; justify-items: center; gap: .15rem; padding: .28rem .14rem;
+  background: transparent; color: #bacce3; border: 1px solid transparent; border-radius: .55rem;
+  cursor: pointer; font: 700 .65rem/1.1 system-ui, sans-serif;
+}
+.gm-phone-dock button[aria-current] { color: #edf5ff; border-color: #47709f; background: #233c5b; }
+.gm-phone-home { margin: .12rem auto .37rem; width: 4rem; height: .19rem; border-radius: 1rem; background: #9ba9ba; }
+
+.gm-text-filters { display: flex; flex-wrap: wrap; gap: .28rem; margin: .38rem 0 .5rem; }
+.gm-text-filters button {
+  padding: .31rem .43rem; background: #142438; border: 1px solid #4d6481; border-radius: .55rem;
+  color: #dbebff; cursor: pointer; font: 700 .67rem/1.2 system-ui, sans-serif;
+}
+.gm-text-filters button[aria-pressed="true"] { color: #fff7ea; background: #493818; border-color: #d8b46b; }
+.gm-text-filters button span { margin-inline-start: .19rem; font-variant-numeric: tabular-nums; }
+.gm-phone-row-badges { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: .19rem; }
+.gm-phone-pill-action, .gm-phone-quick strong.gm-phone-action-count { background: #f3d496; color: #281b06; }
+.gm-phone-quick strong.gm-phone-action-count { padding: .16rem .28rem; border-radius: .32rem; white-space: nowrap; }
+
+.gm-phone-dock { grid-template-columns: repeat(4, 1fr); }
+.gm-media-card {
+  margin-block: .4rem; padding: .58rem; border: 1px solid #37506a;
+  border-radius: .62rem; background: #19283b; line-height: 1.35;
+}
+.gm-media-card header { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.gm-media-card h4 { margin: .48rem 0 .22rem; font: 800 .97rem/1.25 system-ui, sans-serif; }
+.gm-media-card small, .gm-media-card figcaption { color: #b5c6d8; font-size: .65rem; }
+.gm-media-card figure { margin: .28rem 0; }
+.gm-media-card img { display: block; width: 100%; height: auto; border-radius: .38rem; }
+.gm-media-card figcaption { padding-top: .25rem; }
+.gm-media-verify {
+  text-align: left; color: #f5e1b2; background: #352d20; border: 1px solid #ae8c51;
+  border-radius: .53rem; font: inherit; cursor: pointer; padding: .37rem .5rem;
+}
+.gm-media-actions { display: grid; gap: .24rem; }
+.gm-phone-body .gm-media-verified {
+  display: flex; align-items: flex-start; gap: .32rem; margin: .27rem 0; border-inline-start: 2px solid #86bdac;
+  padding: .23rem .46rem; background: #1c3337; color: #e1f5ef; font-size: .78rem;
+}
+.gm-media-verified svg { flex: none; }
+.gm-media-actions button:disabled { opacity: .58; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open] {
+    animation: gm-panel-open var(--hd-panel-duration, 200ms) var(--hd-ease-out, ease-out);
+  }
+
+  /* Keep only the painting of the closed panel alive. Native close restores focus immediately. */
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) and (interactivity: inert) {
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog) {
+      --panel-time: var(--hd-panel-duration, 200ms);
+      opacity: 0;
+      transform: translateY(.45rem);
+      interactivity: inert;
+      pointer-events: none;
+      transition: opacity var(--panel-time) var(--hd-ease-out, ease-out),
+        transform var(--panel-time) var(--hd-ease-out, ease-out),
+        display var(--panel-time) allow-discrete, overlay var(--panel-time) allow-discrete;
+    }
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open] {
+      animation: none;
+      opacity: 1;
+      transform: none;
+      interactivity: auto;
+      pointer-events: auto;
+    }
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)::backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--hd-panel-duration, 200ms) var(--hd-ease-out, ease-out),
+        display var(--hd-panel-duration, 200ms) allow-discrete, overlay var(--hd-panel-duration, 200ms) allow-discrete;
+    }
+    body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open]::backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @starting-style {
+      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open] {
+        opacity: 0;
+        transform: translateY(.45rem);
+      }
+      body:not(.reduced-motion) :is(.gm-phone-dialog, .gm-settings-dialog, .club-type-dialog)[open]::backdrop { opacity: 0; }
+    }
+  }
+}
+@keyframes gm-panel-open {
+  from { opacity: 0; transform: translateY(.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -3,6 +3,7 @@ import type { CareerHistory, FreeAgentEntry, MarketDecision, RivalSigning } from
 import { getTeamAnnualWages } from './contracts';
 import { canSignFreeAgent, createFreeAgentContract, signFreeAgent } from './freeAgents';
 import { availableMarket, signFromMarket } from './freeAgentMarket';
+import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { projectOffseasonRoster } from './contractOffseason';
 
 export const BENCH_OFFER_MINUTES = 8;
@@ -19,8 +20,9 @@ function activeDeals(history: CareerHistory, season: number) {
 /** Use the same signed players for league, playoff, and manual match entry points. */
 export function applyRivalRosters(clubs: Team[], history: CareerHistory, season: number, managedId: string): Team[] {
   const deals = activeDeals(history, season);
-  const used = new Set(clubs.flatMap((club) => club.roster.map((player) => player.id)));
-  return clubs.map((club) => {
+  const cores = clubs.map((club) => club.id === managedId ? club : { ...club, roster: rivalCoreRoster(history, club) });
+  const used = new Set(cores.flatMap((club) => club.roster.map((player) => player.id)));
+  return cores.map((club) => {
     if (club.id === managedId) return club;
     const recruits = deals.filter((deal) => {
       if (deal.teamId !== club.id || used.has(deal.player.id)) return false;
@@ -44,7 +46,8 @@ export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team,
     if (depth.length >= 3 || (depth[1] && entry.player.overall < depth[1].overall - 4)) return [];
     const minutes = depth.length < 2 ? 16 : 12;
     const annualWage = createFreeAgentContract(entry.player, club, entry.departure?.annualWage).annualWage;
-    const clubLimit = getTeamAnnualWages(club) + 45000 + club.reputation * 750;
+    const budgetBase = clubs.find(({ id }) => id === club.id) ?? club;
+    const clubLimit = history.rivalRosters?.[club.id] ? rivalWageBudget(budgetBase) : getTeamAnnualWages(club) + 45000 + club.reputation * 750;
     if (!canSignFreeAgent(entry.player, club, false, { lastWage: annualWage, replacementWageLimit: clubLimit }).approved) return [];
     return [{ club, minutes, annualWage }];
   });

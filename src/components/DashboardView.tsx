@@ -194,7 +194,7 @@ export function DashboardView({
           <span className="chip">Auto-save</span>
         </div>
         <p className="muted">
-          {savedAt ? `Last saved ${new Date(savedAt).toLocaleString()}` : 'No saved season yet.'}
+          {savedAt ? `Last saved ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No saved season yet.'}
         </p>
         <div className="option-row" style={{ marginBottom: '0.75rem' }}>
           <button className="option-button" onClick={handleExportSave}>Export Save</button>

@@ -1,0 +1,31 @@
+.nabl-rules p { margin-block: 0.45rem; }
+.nabl-conferences {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
+  margin-top: 0.85rem;
+}
+.nabl-conferences h3 { margin: 0.3rem 0 0.65rem; }
+.nabl-conferences .table-scroll { overflow: auto; }
+.nabl-table { width: 100%; min-width: 26rem; border-spacing: 0; font-size: 0.875rem; }
+.nabl-table th, .nabl-table td { padding: 0.38rem 0.45rem; text-align: left; border-bottom: 1px solid rgba(148,163,184,0.18); }
+.nabl-table thead th { background: rgba(148,163,184,0.13); }
+.nabl-table td:nth-child(4), .nabl-table td:nth-child(5), .nabl-table td:nth-child(6) { font-variant-numeric: tabular-nums; }
+.nabl-table tr[aria-current="true"] { background: rgba(96,165,250,0.19); }
+.nabl-sim-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.65rem;
+  background: rgba(9,13,23,0.88);
+}
+.nabl-sim-overlay strong { font-size: 1.5rem; }
+.league-chooser { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 0.65rem; margin: 0.65rem 0 1rem; }
+.league-chooser fieldset { display: flex; flex-wrap: wrap; gap: 0.38rem; align-content: start; padding: 0.45rem; border: 1px solid rgba(148,163,184,0.26); }
+.league-chooser legend { padding-inline: 0.4rem; color: #bec9e0; }
+.league-chooser button[aria-pressed="true"] { border-color: #86a9ed; background: #1d3558; }
+
+.stats-table-scroll { max-width: 100%; overflow-x: auto; font-variant-numeric: tabular-nums; }

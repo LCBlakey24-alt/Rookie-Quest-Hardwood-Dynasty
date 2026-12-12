@@ -270,9 +270,9 @@ function createInboxMessages({
     messages.push({
       id: `latest-result-${latestResult.homeTeamId}-${latestResult.awayTeamId}-${latestResult.homeScore}-${latestResult.awayScore}`,
       type: 'Result',
-      title: userPlayed ? (userWon ? 'Positive result boosts dressing room mood' : 'Staff review needed after latest result') : 'Latest league result logged',
+      title: userPlayed ? (userWon ? 'Club win recorded' : 'Club loss recorded') : 'League result recorded',
       body: latestResult.summary,
-      tag: userPlayed ? (userWon ? 'Win' : 'Review') : 'League',
+      tag: userPlayed ? (userWon ? 'Win' : 'Loss') : 'League',
       priority: userPlayed && !userWon ? 'High' : 'Normal',
       dueRound: currentRound + 1,
     });
@@ -289,7 +289,7 @@ function createInboxMessages({
       id: `development-breakthrough-${report.playerId}`,
       type: 'Development',
       title: `${report.playerName} improves to ${report.overallAfter} OVR`,
-      body: report.note,
+      body: `OVR ${report.overallBefore} → ${report.overallAfter} · ${report.minutes} minutes played · +${report.progressGain} progress points.`,
       tag: 'Growth',
       priority: 'High',
     });

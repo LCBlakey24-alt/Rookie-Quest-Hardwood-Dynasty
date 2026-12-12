@@ -1,3 +1,6 @@
+import { appearedInBoxScore } from '../game/boxScoreAppearance';
+import { PlayerPortrait } from './PlayerPortrait';
+import { useDossierWarmup, useSquadWarmup } from './useStudioPortrait';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
@@ -39,6 +42,9 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
     origin?.focus({ preventScroll: true });
     window.scrollTo(left, top);
   }, [selectedPlayer]);
+
+  // Dossier faces for the whole squad are prepared while the GM reads the list.
+  useSquadWarmup(team.roster);
 
   function openProfile(id: string) {
     returnTo.current = {
@@ -101,21 +107,25 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
           <span className="chip">{team.playStyle}</span>
         </div>
 
-        <div className="roster-table">
-          <div className="option-row" style={{ marginBottom: '1rem' }}>
+        <div className="gm-roster-tools">
+          <div className="option-row" role="group" aria-label="Filter roster">
+            <span className="gm-tool-label">Show</span>
             {(['All', 'Starters', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
-              <button className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
+              <button type="button" aria-pressed={filter === option} className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
                 {option}
               </button>
             ))}
           </div>
-          <div className="option-row" style={{ marginBottom: '1rem' }}>
+          <div className="option-row" role="group" aria-label="Sort roster">
+            <span className="gm-tool-label">Sort by</span>
             {(['Role', 'OVR', 'POT', 'Age', 'PPG'] as const).map((option) => (
-              <button className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
-                Sort: {option}
+              <button type="button" aria-label={`Sort: ${option}`} aria-pressed={sortBy === option} className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
+                {option}
               </button>
             ))}
           </div>
+        </div>
+        <div className="roster-table">
           <div className="roster-row roster-row-header">
             <span>Player</span>
             <span>Pos</span>
@@ -131,6 +141,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
           {filteredRoster.map((player) => (
             <RosterRow
               player={player}
+              team={team}
               key={player.id}
               results={results}
               onSelectPlayer={openProfile}
@@ -274,18 +285,28 @@ function SummaryCard({ label, value, helper }: SummaryCardProps) {
 
 type RosterRowProps = {
   player: Player;
+  team: Team;
   results: SimulatedGameResult[];
   onSelectPlayer: (playerId: string) => void;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
-function RosterRow({ player, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
+function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
   const stats = getPlayerAverages(player.id, results);
+  const warmup = useDossierWarmup(player.appearance);
   return (
     <div className="roster-row">
       <div className="roster-player-cell">
-        <button type="button" className="roster-profile-link" data-profile-player={player.id} onClick={() => onSelectPlayer(player.id)}>{player.name}</button>
-        <span>{player.archetype} · {getPlayerStatusTag(player)} · {getPlayerRecommendation(player)}</span>
+        <button type="button" className="roster-profile-link" data-profile-player={player.id}
+          aria-label={player.name} aria-describedby={`roster-note-${player.id}`} onClick={() => onSelectPlayer(player.id)} {...warmup}>
+          <PlayerPortrait player={player} team={team} compact decorative />
+          <span className="roster-player-copy">
+            <strong>{player.name}</strong>
+            <small id={`roster-note-${player.id}`}>
+              {player.archetype} · <span className={player.injury ? 'injury' : undefined}>{getPlayerStatusTag(player)}</span>
+            </small>
+          </span>
+        </button>
       </div>
       <span className="position-pill">
         <select aria-label={`Position for ${player.name}`} value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>
@@ -307,7 +328,7 @@ function RosterRow({ player, results, onSelectPlayer, onChangePlayerPosition }: 
 
 function getPlayerAverages(playerId: string, results: SimulatedGameResult[]) {
   const boxScores = results.flatMap((result) => [...(result.homeBoxScore ?? []), ...(result.awayBoxScore ?? [])])
-    .filter((player) => player.playerId === playerId && player.minutes > 0);
+    .filter((player) => player.playerId === playerId && appearedInBoxScore(player));
   const games = boxScores.length;
   if (!games) return { games, ppg: 0, rpg: 0, apg: 0 };
   const points = boxScores.reduce((total, entry) => total + entry.points, 0);
@@ -316,19 +337,7 @@ function getPlayerAverages(playerId: string, results: SimulatedGameResult[]) {
   return { games, ppg: points / games, rpg: rebounds / games, apg: assists / games };
 }
 
-function getPlayerRecommendation(player: Player) {
-  if (player.injury) return 'LIMIT MINUTES';
-  if ((player.fatigue ?? 0) >= 75) return 'REST RISK';
-  if ((player.potential - player.overall) >= 10) return 'DEVELOPMENT PRIORITY';
-  if (player.role === 'Starter' && player.overall >= 75) return 'START NOW';
-  return 'STEADY ROLE';
-}
-
-type MeterProps = {
-  value: number;
-};
-
-function Meter({ value }: MeterProps) {
+function Meter({ value }: { value: number }) {
   return (
     <div className="meter-cell" aria-label={`${value} out of 100`}>
       <div className="meter-track">

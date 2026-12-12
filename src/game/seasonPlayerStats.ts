@@ -1,3 +1,4 @@
+import { appearedInBoxScore } from './boxScoreAppearance';
 import { mergeShotLines, type ShotLine } from './playerSkills';
 import type { SimulatedGameResult } from './simulateGame';
 
@@ -22,7 +23,7 @@ export function aggregateSeasonPlayers(results: SimulatedGameResult[], teamId: s
       : result.awayTeamId === teamId ? result.awayBoxScore : undefined;
     // Legacy top performers are not complete box scores: don't imply they cover the whole team.
     for (const player of box ?? []) {
-      if (player.teamId !== teamId || player.minutes <= 0) continue;
+      if (player.teamId !== teamId || !appearedInBoxScore(player)) continue;
       const row = rows.get(player.playerId) ?? {
         teamId, playerId: player.playerId, playerName: player.playerName,
         games: 0, minutes: 0, points: 0, assists: 0, rebounds: 0, trackedGames: 0,

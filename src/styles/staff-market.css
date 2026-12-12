@@ -1,0 +1,23 @@
+.staff-market { display: grid; gap: .65rem; min-width: 0; }
+.staff-market p { margin: 0; }
+.staff-market-nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.staff-market-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; }
+.staff-market-filters label:not(.staff-market-check) { display: grid; gap: .25rem; }
+.staff-market-filters input[type=number] { max-width: 8rem; }
+.staff-market-check { display: flex; align-items: center; gap: .35rem; min-height: 2.4rem; }
+.staff-market-scroll { overflow-x: auto; width: 100%; }
+.staff-market-table { width: 100%; min-width: 42rem; border-collapse: collapse; }
+.staff-market-table th, .staff-market-table td { text-align: left; border-bottom: 1px solid rgba(255,255,255,.13); padding: .55rem; vertical-align: top; }
+.staff-market-table td:first-child { min-width: 14.5rem; }
+.staff-market-table td:first-child > :is(strong,small,span), .staff-market-table td > small { display: block; margin-bottom: .15rem; }
+.staff-market-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.staff-market-table details { margin-top: .25rem; }
+.staff-market-table details ul { columns: 2; margin: .3rem 0; padding-left: 1.1rem; }
+.staff-market-table details p { margin: .3rem 0; }
+
+/* Outranks the stacked td layout above, which turns direct spans into blocks. */
+.staff-market-table td:first-child > .staff-candidate-id { display: flex; align-items: center; gap: .55rem; }
+.staff-candidate-id strong { margin: 0; }
+.staff-candidate-id .player-portrait { flex: 0 0 auto; width: 2.4rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }
+.staff-offer-heading { display: flex; align-items: center; gap: .55rem; }
+.staff-offer-heading .player-portrait { width: 2.5rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }

@@ -196,3 +196,12 @@
 }
 
 .staff-report-assignment p { margin: 0.45rem 0 0; }
+
+.staff-card-identity { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.staff-card-identity .player-portrait { width: 2.6rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }
+
+.staff-outfit-collection > summary { cursor: pointer; font-weight: 700; }
+.staff-outfit-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 9.5rem),1fr)); gap: .75rem; margin-top: .85rem; }
+.staff-outfit-grid figure { display: grid; align-content: end; margin: 0; padding: .8rem; border: 1px solid #425267; border-radius: .3rem; background: radial-gradient(ellipse at 48% 30%, #40505c, #192430 78%); }
+.staff-outfit-grid svg { display: block; width: 100%; max-height: 14rem; }
+.staff-outfit-grid figcaption { text-align: center; padding-top: .5rem; font-size: .9rem; font-weight: 650; color: #eff4fa; }

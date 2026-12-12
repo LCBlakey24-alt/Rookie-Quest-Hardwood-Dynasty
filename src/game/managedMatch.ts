@@ -1,4 +1,6 @@
-import { validLiveCoaching, type LiveCoaching } from './liveCoaching';
+import { normaliseGateReceipt, type GateReceipt } from './matchdayFinance';
+import { isVersionedFixture, quarterLength, regulationPeriods } from './competitionRules';
+import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { isFocus, type ManagerRoutine } from './managerRoutine';
 import type { MatchAtBreak, SimulatedGameResult } from './simulateGame';
 
@@ -8,6 +10,7 @@ export type PendingMatch = {
   match: MatchAtBreak;
   preparedRoutine: ManagerRoutine;
   live?: LiveCoaching;
+  gate?: GateReceipt;
 };
 
 export function restorePendingMatch(value: PendingMatch | null | undefined, selectedTeamId: string, completed: SimulatedGameResult[]) {
@@ -17,12 +20,26 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
   if (![home, away].every((side) => typeof side.team?.id === 'string' && Array.isArray(side.team?.roster)
     && Array.isArray(side.rotation) && ['Slow', 'Balanced', 'Fast'].includes(side.tactics?.pace))) return null;
   if (![home.team.id, away.team.id].includes(selectedTeamId)) return null;
-  if (completed.some((game) => game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
+  if (completed.some((game) => game.fixtureId ? game.fixtureId === value.fixtureId : !isVersionedFixture(value.fixtureId) && game.homeTeamId === home.team.id && game.awayTeamId === away.team.id)) return null;
   const validBox = (score: number, rows: MatchAtBreak['firstHalf']['homeBoxScore']) =>
     Number.isInteger(score) && score >= 0 && Array.isArray(rows) && rows.every((row) => row && Number.isInteger(row.points))
     && rows.reduce((sum, row) => sum + row.points, 0) === score;
   if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
   if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;
+  const clock = value.match.quickClock;
+  if (clock !== undefined) {
+    if (value.live || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
+      clock.manualFive !== null || !validLiveCoaching(clock, value.match, home.team.id)) return null;
+    const time = liveTime(clock);
+    const halfway = regulationPeriods(value.match.competitionRulesId) / 2;
+    if (time.index !== halfway - 1 || time.total !== quarterLength(value.match.competitionRulesId) * halfway ||
+      time.home !== firstHalf.homeScore || time.away !== firstHalf.awayScore) return null;
+  }
   if (value.live && !validLiveCoaching(value.live, value.match, selectedTeamId)) return null;
+  const gate = normaliseGateReceipt(value.gate);
+  if (value.gate !== undefined && (!gate || value.playoff || gate.fixtureId !== value.fixtureId || gate.clubId !== selectedTeamId ||
+      home.team.id !== selectedTeamId || gate.opponent !== away.team.name)) {
+    return { ...value, gate: undefined };
+  }
   return value;
 }

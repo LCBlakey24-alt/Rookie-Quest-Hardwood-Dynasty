@@ -21,10 +21,11 @@ const { roleFit, roleInterest, staffRatingGroups, staffRatings, staffRoleProfile
 
 const { impactCollector, mergeImpact, playerImpact } = await server.ssrLoadModule('/src/game/playerImpact.ts');
 const { mergePlaybookReports, playbookRead, livePairRead } = await server.ssrLoadModule("/src/game/playbookReport.ts");
+const { clubTheme, contrast } = await server.ssrLoadModule("/src/game/clubTheme.ts");
 const { clubOffer, getSeasonObjective, startingManagement } = await server.ssrLoadModule("/src/game/clubOffer.ts");
 const { coreProfileRatings, profileAttributeGroups, profileAttributeLabels, ratingLenses, roleKeys } = await server.ssrLoadModule("/src/game/profileRatings.ts");
 const { shotChartData } = await server.ssrLoadModule("/src/game/shotChart.ts");
-const { courtBands, spotRatings, handSkills, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
+const { courtBands, spotRatings, handSkills, hasAmbidextrousDribble, dribblingHandLabel, preferredHandShare, chooseCourtSpot, dribbleDecision, detailedSkills, detailedShotContest, passType } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { playPossessionPeriod, shotRating, freeThrowChance } = await server.ssrLoadModule('/src/game/possessionEngine.ts');
 const { getTeamLogoPath } = await server.ssrLoadModule('/src/data/teamLogos.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
@@ -744,7 +745,9 @@ test('individual free throws alter makes without adding trips or changing field 
   let attempts = 0, lowMakes = 0, highMakes = 0;
   for (let i = 1; i <= 180; i++) {
     const seed = Math.imul(i, 2654435761) >>> 0;
-    const play = (team) => startMatch(team, london, { rng: createSeededRng(seed) }).firstHalf;
+    // Engine 5: version 6 reads the scoreboard, so an extra made free throw
+    // legitimately changes later possessions; exact isolation only holds here.
+    const play = (team) => startMatch(team, london, { rng: createSeededRng(seed), engineVersion: 5 }).firstHalf;
     const x = play(low), y = play(high);
     assert.deepEqual(x.awayBoxScore, y.awayBoxScore);
     for (let j = 0; j < x.homeBoxScore.length; j++) {
@@ -1218,18 +1221,22 @@ test('live coaching resumes mid-quarter with exact RNG and keeps manual changes 
   assert.deepEqual(tickLiveCoaching(resumed.pendingMatch.match, resumed.pendingMatch.live, reRng), tickLiveCoaching(match, live, draw));
 });
 
-test('forty seasons of fixtures, archives and managed turnover keep distinct affordable recruits', () => {
+test('forty seasons of fixtures, archives and league-wide turnover keep distinct affordable recruits', () => {
   const seed = 1042;
   assert.deepEqual(generateProspectClass(2, seed), generateProspectClass(2, seed));
   assert.notDeepEqual(generateProspectClass(2, seed), generateProspectClass(2, 19));
   let history = createEmptyCareerHistory();
   let club = lockRosterContracts(bristol);
   let department;
-  let retires = 0, transitions = 0, signed = 0;
+  let retires = 0, transitions = 0, signed = 0, rivalRetirements = 0, rivalSignings = 0;
   const generated = new Set();
   const rng = createSeededRng(seed);
   for (let year = 1; year <= 40; year++) {
-    const league = teams.map((team) => team.id === club.id ? club : team);
+    const league = applyRivalRosters(teams.map((team) => team.id === club.id ? club : team), history, year, club.id);
+    const ids = league.flatMap((team) => team.roster.map((player) => player.id));
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(league.every((team) => team.roster.length >= 8 && team.roster.length <= 14));
+    assert.ok(league.filter((team) => team.id !== club.id).every((team) => new Set(team.roster.map(({ position }) => position)).size === 5));
     const play = ({ homeTeamId, awayTeamId }) => simulateGame(league.find(({ id }) => id === homeTeamId),
       league.find(({ id }) => id === awayTeamId), { rng, collectShotQuality: [homeTeamId, awayTeamId].includes(club.id) });
     const regularResults = seasonFixtures.map(play);
@@ -1255,27 +1262,31 @@ test('forty seasons of fixtures, archives and managed turnover keep distinct aff
     assert.equal(projection.shortage, 0);
     assert.equal(new Set(projection.team.roster.map(({ id }) => id)).size, projection.team.roster.length);
     const next = startNextSeason({ season: year, team: club, routine: { ...defaultRoutine, department },
-      standings, regularResults, playoffResults, history, remainingRegularGames: 0, matchInProgress: false, talentSeed: seed });
+      standings, regularResults, playoffResults, history, remainingRegularGames: 0, matchInProgress: false, talentSeed: seed, clubs: teams });
     assert.equal(next.season, year + 1);
     department = next.routine.department;
     retires += next.retiredPlayerNames.length;
     transitions = next.history.retiredPlayers?.filter(({ staffRole }) => staffRole).length ?? 0;
     assert.ok(candidatesForDepartment(department).some(({ id }) => id === `staff-intake-${year + 1}-0`));
     history = next.history;
+    rivalRetirements += history.rivalRollover.retired;
+    rivalSignings += history.rivalRollover.signings;
+    assert.equal(Object.keys(history.rivalRosters).length, teams.length - 1);
     club = next.team;
     assert.equal(history.resultArchive.length, year);
     assert.ok(projection.retiring.every(({ id }) => !availableMarket(history, club).some(({ player }) => player.id === id)));
-    assert.ok(availableMarket(history, club).length < 150);
+    assert.ok(availableMarket(history, club).length < 220);
     if (year % 10 === 0) {
       const save = decodeLocalSeasonSave(JSON.stringify({ version: 12, selectedTeamId: club.id, selectedTeamState: club, tactics: {},
         results: [], currentSeason: year + 1, careerHistory: history, managerRoutine: { ...defaultRoutine, department } }));
       const encoded = encodeLocalSeasonSave(save);
-      assert.ok(encoded.length < 4 * 1024 * 1024);
+      assert.ok(Buffer.byteLength(encoded, "utf8") < 2 * 1024 * 1024);
       assert.deepEqual(decodeLocalSeasonSave(encoded), save);
       department = save.managerRoutine.department; history = save.careerHistory; club = save.selectedTeamState;
     }
   }
   assert.ok(retires > 0 && transitions > 0 && signed > 0, JSON.stringify({ retires, transitions, signed }));
+  assert.ok(rivalRetirements > 30 && rivalSignings > 50, JSON.stringify({ rivalRetirements, rivalSignings }));
   assert.equal(generated.size, 400);
 });
 
@@ -1457,7 +1468,7 @@ test('weak-hand gaps raise preference and a better press can force the weaker ha
 });
 
 test('engine 5 uses location reads in live play and resumes its own results deterministically', () => {
-  const match = startMatch(bristol, london, { rng: createSeededRng(9881) });
+  const match = startMatch(bristol, london, { rng: createSeededRng(9881), engineVersion: 5 });
   assert.equal(match.engineVersion, 5);
   const restored = JSON.parse(JSON.stringify(match));
   assert.deepEqual(finishMatch(restored, createSeededRng(997)), finishMatch(match, createSeededRng(997)));
@@ -2021,4 +2032,74 @@ test('opening management choices survive save and drive staff practice, without 
   assert.equal(prepared.routine.completed.length, 2);
   assert.ok(prepared.routine.completed.every((session) => session.owner === 'staff'));
   assert.equal(resolveReportLead(practice.department, practice.reportLeadId), null);
+});
+
+test('all 12 stock clubs use unique headline faces and readable accents without changing their crest colours', () => {
+  const seen = new Set();
+  for (const club of teams) {
+    const theme = clubTheme(club);
+    assert.equal(theme.primary, club.primaryColor);
+    assert.equal(theme.secondary, club.secondaryColor);
+    assert.ok(contrast(theme.accent, '#273140') >= 4.5);
+    assert.ok(contrast(theme.accent, theme.ink) >= 4.5);
+    seen.add(theme.family);
+  }
+  assert.equal(seen.size, 12);
+});
+
+test('custom clubs keep their chosen colours while very dark colours get a readable UI tint', () => {
+  const custom = { ...bristol, name: 'Lincoln Lightning', primaryColor: '#01010a', secondaryColor: '#64ffff' };
+  const theme = clubTheme(custom);
+  assert.equal(theme.primary, '#01010a');
+  assert.equal(theme.secondary, '#64ffff');
+  assert.notEqual(theme.accent, theme.primary);
+  assert.ok(contrast(theme.accent, '#273140') >= 4.5);
+  assert.equal(clubTheme({ ...bristol, id: 'unknown', primaryColor: 'not-a-colour' }).family, 'system-ui');
+});
+
+test('profile names both preferred hands and labels exact two-hand dribblers without changing match odds', () => {
+  for (const [id, label] of [['bristol-2', 'Right-hand dominant'], ['newcastle-1', 'Left-hand dominant']]) {
+    const player = teams.flatMap((club) => club.roster).find((player) => player.id === id);
+    const hands = handSkills(player, playerSkills(player).handle);
+    assert.equal(dribblingHandLabel(hands), label);
+    assert.ok(preferredHandShare(hands) > .5);
+  }
+  const equal = teams.flatMap((club) => club.roster).map((player) => handSkills(player, playerSkills(player).handle))
+    .find((hands) => hands.left === hands.right);
+  assert.ok(equal);
+  assert.equal(dribblingHandLabel(equal), 'Ambidextrous dribbler');
+  assert.equal(preferredHandShare(equal), .5);
+  assert.equal(dribbleDecision(equal, 95, 'Press', .5).predictabilityCost, 0);
+});
+
+test('true two-handed dribbling is authored for one stock player and about 1% of new prospects', () => {
+  const roster = teams.flatMap(({ roster }) => roster);
+  const profile = (player) => handSkills(player, playerSkills(player).handle);
+  assert.deepEqual(roster.filter((p) => profile(p).left === profile(p).right).map(({ id }) => id), ['newcastle-2']);
+  const trial = Array.from({ length: 1000 }, (_, season) => Array.from({ length: 10 }, (_, i) => `intake-${season + 1}-${i + 1}`)).flat();
+  assert.equal(trial.filter(hasAmbidextrousDribble).length, 103);
+  const formerlyEqual = roster.find((p) => p.id === 'manchester-9');
+  const original = handSkills(formerlyEqual, playerSkills(formerlyEqual).handle, false);
+  assert.equal(original.left, original.right);
+  assert.equal(Math.abs(profile(formerlyEqual).left - profile(formerlyEqual).right), 2);
+  assert.ok(profile(formerlyEqual).left >= 25 && profile(formerlyEqual).right >= 25);
+});
+
+test('new fixtures pin the rare-hands model and older paused v5 fixtures keep their old outcomes', () => {
+  const manchester = teams.find((team) => team.id.startsWith('manchester'));
+  const newcastle = teams.find((team) => team.id.startsWith('newcastle'));
+  // Engine 5: these fingerprints pin the engine-5 rare-hands stream a paused save relies on.
+  const game = startMatch(manchester, newcastle, { rng: createSeededRng(422), engineVersion: 5, physicalMatchups: false, collectSpots: true,
+    collectImpact: true, collectPlaybook: true, enablePlaybook: true });
+  assert.equal(JSON.parse(JSON.stringify(game)).rareHands, true);
+  // The pre-change fixture has the same first-half fingerprint; remove the new flag to represent its saved shape.
+  const digest = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
+  assert.equal(digest(game.firstHalf), 'ef5b71a37128b259213137c27ff596879726a9b7a30602c766071c691a605e25');
+  const restored = JSON.parse(JSON.stringify(game));
+  delete restored.rareHands;
+  assert.equal(digest(finishMatch(restored, createSeededRng(901))), 'fcc883c7eb5d067468e826e8c0eb5208f338c9487f2e41e2a323cc18637fb680');
+  const rng = createSeededRng(818);
+  let live = startLiveCoaching(restored, 'home');
+  for (let i = 0; i < 20; i++) live = tickLiveCoaching(restored, live, rng);
+  assert.equal(digest(live), '62d974eab872b297253afeeefc123c635d082165547c151af91f5a6a2954a459');
 });

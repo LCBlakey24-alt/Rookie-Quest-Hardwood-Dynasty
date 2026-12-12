@@ -1,0 +1,121 @@
+.player-portrait {
+  width: 68px;
+  height: 82px;
+  flex: 0 0 auto;
+  border: 1px solid var(--club-accent, #75879d);
+}
+.club-kits { display: flex; flex-wrap: wrap; gap: .85rem; }
+.club-kits figure { margin: 0; text-align: center; }
+.club-kits svg { display: block; }
+.club-kits figcaption { color: #c9d2e0; padding-top: .12rem; }
+.club-kit-preview { padding: .35rem .65rem; margin-block: .45rem; }
+.club-kit-preview summary { cursor: pointer; font-weight: 700; }
+.club-kit-preview[open] .club-kits { padding: .45rem 0; }
+.custom-kit-editor { border: 1px solid #445368; margin: .5rem 0 0; padding: .42rem .65rem; min-width: 0; }
+.custom-kit-editor legend { font-weight: 700; }
+.custom-kit-editor select { max-width: 100%; font: inherit; padding: .15rem; }
+.custom-kit-editor .club-kits { margin-top: .45rem; }
+
+/* Art-only polish: the same seed and club strip are used across all views. */
+.gm-profile-identity .player-portrait {
+  width: clamp(92px, 9vw, 140px);
+  height: auto;
+  aspect-ratio: 5 / 6;
+  box-shadow: 0 .4rem .85rem #0005;
+}
+.roster-player-cell .roster-profile-link {
+  display: flex; align-items: center; gap: .65rem; max-width: 100%;
+  padding: .12rem 0; text-decoration: none; overflow-wrap: anywhere;
+}
+.roster-player-cell .player-portrait {
+  width: 2.65rem; height: auto; aspect-ratio: 5 / 6; border-color: #536579;
+}
+.roster-player-cell .roster-player-copy { margin: 0; min-width: 0; color: inherit; font-size: inherit; }
+.roster-profile-link .roster-player-copy strong {
+  line-height: 1.25; text-decoration: underline; text-decoration-color: var(--club-accent); text-underline-offset: .15em;
+}
+.roster-player-copy small { display: block; margin-top: .14rem; color: var(--office-muted, #b6c4d1); font-size: .77rem; line-height: 1.28; font-weight: 500; }
+.roster-player-cell .roster-player-copy small span { display: inline; font-size: inherit; color: inherit; }
+.club-kit-studio { padding-block: .45rem .15rem; }
+.club-kit-perspective { display: flex; gap: .3rem; margin-bottom: .5rem; }
+.club-kit-perspective button[aria-pressed="true"] {
+  color: var(--club-accent, #ffab69);
+  border-color: var(--club-accent, #ffab69);
+}
+.club-kit-perspective button:focus-visible { outline: 2px solid #dfefff; outline-offset: 2px; }
+.club-kit-studio .club-kits { gap: .6rem; }
+.club-kit-studio .club-kits figure {
+  flex: 0 1 146px;
+  min-width: 90px;
+  padding: .55rem .35rem .42rem;
+  background: radial-gradient(ellipse at 40% 16%, #3d5060 0%, #23303b 51%, #151d27 100%);
+  border: 1px solid #43546b;
+}
+.club-kit-studio .club-kits figure > svg { margin: 0 auto; width: 142px; max-width: 100%; height: auto; filter: drop-shadow(0 2px 3px #0008); }
+.club-kit-studio .club-kits figcaption { display: grid; gap: .24rem; justify-items: center; color: #edf4ff; }
+.kit-lettering { font-family: var(--club-heading-font, system-ui), sans-serif; font-weight: var(--club-heading-weight, 900); }
+.kit-swatches { display: inline-flex; gap: .27rem; }
+.kit-swatches i { width: .5rem; height: .5rem; display: block; border: 1px solid #ffffff65; }
+
+.club-kit-studio { width: fit-content; max-width: 100%; }
+.roster-table .roster-row {
+  grid-template-columns: minmax(12rem, 1.65fr) 3.1rem 2.35rem minmax(4.4rem, .65fr) 2.5rem 2.5rem minmax(5.5rem, .8fr) minmax(4.5rem, .7fr) minmax(7rem, .8fr);
+  min-width: 49rem;
+  gap: .45rem;
+  padding: .36rem .55rem;
+}
+.roster-table .roster-row :is(.roster-player-cell, .meter-cell) { min-width: 0; }
+.roster-table .roster-row-header :last-child { white-space: nowrap; }
+
+/* Give each shirt and shorts a full-height column. Narrow panels wrap whole kits. */
+.club-kit-studio { width: min(100%, 34rem); }
+.club-kit-studio .club-kits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.club-kit-studio .club-kits figure { min-width: 0; }
+
+.club-editor-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .5rem .7rem;
+  margin-bottom: .6rem;
+}
+.club-editor-controls label { display: grid; gap: .24rem; min-width: 0; }
+.club-editor-controls label > :is(input:not([type="color"]),select) { width: 100%; min-width: 0; }
+.club-editor-controls .club-editor-colour { grid-template-columns: auto 1fr; align-items: center; }
+.club-editor-colour > span { grid-column: 1 / -1; }
+.club-editor-colour code { font-size: .8em; color: #d2dfee; }
+.gm-palette-preview { background: var(--club-canvas); padding: .45rem; }
+.gm-palette-preview .hero-card { margin: 0 0 .35rem; }
+.gm-palette-preview .club-identity-heading { margin: 0; font-size: clamp(1.3rem, 3vw, 1.9rem); }
+.gm-palette-preview-body { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem; }
+.gm-palette-preview-body :is(.nav-item,.primary-action) { width: auto; margin: 0; padding: .3rem .55rem; cursor: default; }
+
+.scouting-player-name, .box-score-row .scouting-player-name {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: 1.25;
+}
+.scouting-player-name .player-portrait { width: 2.1rem; height: auto; aspect-ratio: 5 / 6; border-color: #647587; border-radius: 2px; }
+
+@font-face { font-family: 'Bristol Kit Fulbo'; src: url('/club-fonts/bristol-kit/Fulbo-Argenta.otf') format('opentype'); font-display: swap; }
+@font-face { font-family: 'Bristol Kit Serati'; src: url('/club-fonts/bristol-kit/Serati-Italic.ttf') format('truetype'); font-style: italic; font-display: swap; }
+.club-kit-studio .club-kits figure > svg { width: clamp(88px, 10vw, 132px); }
+.club-kit-perspective { flex-wrap: wrap; align-items: center; }
+.kit-player-picker { display: flex; align-items: center; gap: .4rem; font-size: .8rem; }
+.fixture-uniforms, .directory-uniforms { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+.fixture-uniforms { border: 1px solid #425367; margin: .7rem 0; border-radius: .4rem; }
+.fixture-uniforms legend { padding: 0 .4rem; font-weight: 650; }
+.fixture-uniforms label { display: flex; align-items: center; gap: .6rem; }
+.fixture-uniforms label span { display: grid; gap: .3rem; }
+.fixture-uniforms p { flex-basis: 100%; margin: 0; text-align: center; }
+.directory-uniforms figure { margin: 0; text-align: center; font-size: .75rem; }
+.kit-inspect { background: transparent; color: #d9e7f4; border: 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; padding: .35rem .65rem; }
+.kit-lightbox { max-width: min(95vw, 29rem); max-height: 92dvh; padding: 1rem; border: 1px solid #546477; border-radius: .5rem; background: radial-gradient(ellipse at 40% 32%, #354553, #131c26); color: #f2f5f8; text-align: center; }
+.kit-lightbox::backdrop { background: #080d14c9; }
+.kit-lightbox header { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
+.kit-lightbox header h3 { font-size: 1.1rem; margin: 0; }
+.kit-lightbox > svg { display: block; height: min(68dvh, 640px); width: auto; max-width: 100%; margin: .5rem auto; }
+.result-uniforms { margin-block: .5rem; }

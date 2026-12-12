@@ -1,0 +1,291 @@
+league,region,club_id,club,regular_season_games,season_2_league,season_rollover,live_opener_parity,browser_offer,browser_opener_reload
+BSBL,Great Britain,bristol-breakers,Bristol Breakers,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,london-lionsgate,London Lionsgate,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,manchester-titans,Manchester Titans,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,birmingham-blaze,Birmingham Blaze,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,sheffield-steel,Sheffield Steel,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,newcastle-knights,Newcastle Knights,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,leeds-lightning,Leeds Lightning,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,nottingham-outlaws,Nottingham Outlaws,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,leicester-foxes,Leicester Foxes,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,brighton-waves,Brighton Waves,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,cardiff-dragons,Cardiff Dragons,22,BSBL,PASS,PASS,PASS,PASS
+BSBL,Great Britain,glasgow-giants,Glasgow Giants,22,BSBL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-bos,Boston Foundry,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-nyk,New York Sentinels,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-brk,Brooklyn Switchbacks,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-phi,Philadelphia Keystones,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-tor,Toronto Northwind,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-chi,Chicago Railhawks,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-cle,Cleveland Forge,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-det,Detroit Riveters,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-ind,Indianapolis Apex,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-mil,Milwaukee Harborlights,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-atl,Atlanta Flight,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-cha,Charlotte Crown,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-mia,Miami Riptide,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-orl,Orlando Comets,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-was,Washington District,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-den,Denver Summit,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-min,Minneapolis Frost,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-okc,Oklahoma City Outriders,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-por,Portland Evergreens,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-slc,Salt Lake City Canyons,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-sfo,San Francisco Fogline,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-lag,Los Angeles Goldrush,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-lan,Los Angeles Neon,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-phx,Phoenix Mirage,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-sac,Sacramento Redwoods,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-dal,Dallas Crosswinds,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-hou,Houston Launch,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-mem,Memphis Bluff,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-nol,New Orleans Brass,82,NABL,PASS,PASS,PASS,PASS
+NABL,US & Canada,nabl-sat,San Antonio Alamos,82,NABL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-mdc,Madrid Centinelas,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-bct,Barcelona Tramuntana,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-vlt,Valencia Torres,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-mgm,Málaga Mareas,34,IB2,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-blf,Bilbao Forjadores,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-vta,Vitoria Aceros,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-bde,Badalona Embarcaderos,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-msm,Manresa Martillos,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-zzr,Zaragoza Relámpagos,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-mul,Murcia Lumbres,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-grc,Granada Cumbres,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-stc,Santiago Caminantes,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-tfc,Tenerife Ceniza,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-lpa,Las Palmas Alisios,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-ldh,Lleida Halcones,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-bgb,Burgos Bastión,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-grg,Girona Gárgolas,34,IBL,PASS,PASS,PASS,PASS
+IBL,Spain & Andorra,ibl-adp,Andorra la Vella Picos,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-als,Alicante Salinas,34,IBL,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-abc,Albacete Cuchillas,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-caz,Castelló Azulejos,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-cpt,Córdoba Patios,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-fta,Fuenlabrada Talleres,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-gas,Gijón Astilleros,34,IBL,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-hun,Huesca Neveros,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-lca,León Canteros,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-lgc,Logroño Cepas,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-mhv,Mahón Vigías,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-out,Ourense Termas,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-ovb,Oviedo Bruma,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-plv,Palencia Vencejos,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-pmp,Palma Poniente,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-sad,Santander Dársenas,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-sza,Segovia Arqueros,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-tat,Tarragona Atalayas,34,IB2,PASS,PASS,PASS,PASS
+IB2,Spain,ib2-zaa,Zamora Aceñas,34,IB2,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-lsn,Lisbon Navigators,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-prm,Paris Monuments,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-lys,Lyon Silk,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-moh,Monaco Harbour,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-bet,Berlin Transit,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-mui,Munich Isar,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-mis,Milan Spindles,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-blp,Bologna Porticoes,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-atm,Athens Marble,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-pib,Piraeus Beacons,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-iss,Istanbul Straits,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-izg,Izmir Gulf,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-bec,Belgrade Confluence,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-ljd,Ljubljana Dragons,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-kac,Kaunas Current,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-ria,Riga Amber,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-zaf,Zagreb Forges,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-prs,Prague Spire,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-bua,Bucharest Arches,38,ECL,PASS,PASS,PASS,PASS
+ECL,Continental Europe,ecl-brm,Brussels Mosaic,38,ECL,PASS,PASS,PASS,PASS
+FPL,France,fpl-01,Paris Signal,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-02,Lyon Forge,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-03,Monaco Breakwater,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-04,Strasbourg Meridian,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-05,Le Mans Crest,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-06,Dijon Orbit,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-07,Limoges Watch,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-08,Nancy Bridge,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-09,Cholet Mosaic,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-10,Bourg-en-Bresse Palisade,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-11,Gravelines Freight,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-12,Nanterre Forgefront,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-13,Saint-Quentin Pharos,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-14,Chalon-sur-Saône Summit,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-15,Évreux Foundry,30,FPL,PASS,PASS,PASS,PASS
+FPL,France,fpl-16,Boulazac Aviators,30,FPL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-01,Berlin Signal,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-02,Munich Forge,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-03,Ulm Breakwater,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-04,Bonn Meridian,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-05,Oldenburg Crest,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-06,Bamberg Orbit,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-07,Würzburg Watch,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-08,Hamburg Bridge,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-09,Braunschweig Mosaic,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-10,Chemnitz Palisade,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-11,Heidelberg Freight,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-12,Ludwigsburg Forgefront,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-13,Vechta Pharos,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-14,Rostock Summit,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-15,Frankfurt Foundry,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-16,Jena Aviators,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-17,Weißenfels Cyclones,34,GBL,PASS,PASS,PASS,PASS
+GBL,Germany,gbl-18,Trier Arc,34,GBL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-01,Bologna Signal,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-02,Milan Forge,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-03,Brescia Breakwater,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-04,Venice Meridian,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-05,Trento Crest,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-06,Trieste Orbit,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-07,Reggio Emilia Watch,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-08,Tortona Bridge,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-09,Treviso Mosaic,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-10,Cremona Palisade,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-11,Varese Freight,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-12,Sassari Forgefront,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-13,Naples Pharos,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-14,Trapani Summit,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-15,Cantù Foundry,30,IPL,PASS,PASS,PASS,PASS
+IPL,Italy,ipl-16,Pesaro Aviators,30,IPL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-01,Istanbul Signal,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-02,Istanbul Forge,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-03,Istanbul Breakwater,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-04,Ankara Meridian,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-05,Bursa Crest,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-06,Bursa Orbit,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-07,Izmir Watch,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-08,Izmir Bridge,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-09,Manisa Mosaic,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-10,Denizli Palisade,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-11,Mersin Freight,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-12,Trabzon Forgefront,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-13,Gaziantep Pharos,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-14,Balıkesir Summit,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-15,Antalya Foundry,30,TSL,PASS,PASS,PASS,PASS
+TSL,Türkiye,tsl-16,Eskişehir Aviators,30,TSL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-01,Vilnius Signal,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-02,Kaunas Forge,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-03,Klaipėda Breakwater,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-04,Šiauliai Meridian,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-05,Panevėžys Crest,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-06,Jonava Orbit,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-07,Utena Watch,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-08,Kėdainiai Bridge,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-09,Alytus Mosaic,36,LPL,PASS,PASS,PASS,PASS
+LPL,Lithuania,lpl-10,Gargždai Palisade,36,LPL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-01,Athens Signal,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-02,Piraeus Forge,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-03,Thessaloniki Breakwater,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-04,Patras Meridian,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-05,Peristeri Crest,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-06,Marousi Orbit,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-07,Rhodes Watch,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-08,Karditsa Bridge,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-09,Lavrio Mosaic,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-10,Mykonos Palisade,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-11,Ioannina Freight,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-12,Heraklion Forgefront,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-13,Volos Pharos,26,HBL,PASS,PASS,PASS,PASS
+HBL,Greece,hbl-14,Larissa Summit,26,HBL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-01,São Paulo Signal,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-02,Rio de Janeiro Forge,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-03,Bauru Breakwater,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-04,Franca Meridian,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-05,Brasília Crest,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-06,Belo Horizonte Orbit,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-07,Curitiba Watch,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-08,Mogi das Cruzes Bridge,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-09,São José dos Campos Mosaic,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-10,Pato Branco Palisade,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-11,Caxias do Sul Freight,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-12,Fortaleza Forgefront,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-13,Recife Pharos,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-14,Salvador Summit,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-15,Vitória Foundry,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-16,Campinas Aviators,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-17,Porto Alegre Cyclones,34,BPL,PASS,PASS,PASS,PASS
+BPL,Brazil,bpl-18,Sorocaba Arc,34,BPL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-01,Buenos Aires Signal,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-02,Buenos Aires Forge,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-03,Córdoba Breakwater,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-04,Córdoba Meridian,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-05,Comodoro Rivadavia Crest,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-06,Corrientes Orbit,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-07,Corrientes Watch,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-08,Junín Bridge,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-09,Chivilcoy Mosaic,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-10,Mar del Plata Palisade,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-11,Santiago del Estero Freight,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-12,La Banda Forgefront,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-13,Oberá Pharos,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-14,Olavarría Summit,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-15,Lanús Foundry,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-16,Formosa Aviators,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-17,Río Cuarto Cyclones,34,APL,PASS,PASS,PASS,PASS
+APL,Argentina,apl-18,San Luis Arc,34,APL,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-01,Sydney Signal,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-02,Melbourne Forge,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-03,Melbourne Breakwater,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-04,Perth Meridian,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-05,Adelaide Crest,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-06,Brisbane Orbit,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-07,Cairns Watch,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-08,Wollongong Bridge,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-09,Hobart Mosaic,33,OPS,PASS,PASS,PASS,PASS
+OPS,Australia & New Zealand,ops-10,Auckland Palisade,33,OPS,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-01,Seoul Signal,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-02,Seoul Forge,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-03,Suwon Breakwater,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-04,Busan Meridian,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-05,Changwon Crest,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-06,Daegu Orbit,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-07,Wonju Watch,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-08,Goyang Bridge,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-09,Ulsan Mosaic,54,KPL,PASS,PASS,PASS,PASS
+KPL,South Korea,kpl-10,Anyang Palisade,54,KPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-01,Beijing Signal,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-02,Beijing Forge,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-03,Shanghai Breakwater,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-04,Guangzhou Meridian,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-05,Dongguan Crest,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-06,Shenzhen Orbit,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-07,Hangzhou Watch,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-08,Ningbo Bridge,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-09,Nanjing Mosaic,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-10,Suzhou Palisade,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-11,Jinan Freight,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-12,Qingdao Forgefront,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-13,Shenyang Pharos,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-14,Changchun Summit,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-15,Tianjin Foundry,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-16,Taiyuan Aviators,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-17,Chengdu Cyclones,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-18,Ürümqi Arc,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-19,Quanzhou Ripple,46,CPL,PASS,PASS,PASS,PASS
+CPL,China,cpl-20,Jinhua Garrison,46,CPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-01,Sapporo Signal,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-02,Sendai Forge,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-03,Akita Breakwater,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-04,Utsunomiya Meridian,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-05,Maebashi Crest,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-06,Ota Orbit,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-07,Koshigaya Watch,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-08,Funabashi Bridge,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-09,Kashiwa Mosaic,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-10,Tokyo Palisade,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-11,Tachikawa Freight,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-12,Yokohama Forgefront,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-13,Kawasaki Pharos,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-14,Niigata Summit,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-15,Toyama Foundry,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-16,Kanazawa Aviators,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-17,Nagoya Cyclones,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-18,Kariya Arc,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-19,Toyohashi Ripple,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-20,Kyoto Garrison,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-21,Osaka Helix,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-22,Kobe Granite,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-23,Shiga Harbour,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-24,Hiroshima Kiln,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-25,Saga Gliders,60,JPL,PASS,PASS,PASS,PASS
+JPL,Japan,jpl-26,Naha Wayfarers,60,JPL,PASS,PASS,PASS,PASS

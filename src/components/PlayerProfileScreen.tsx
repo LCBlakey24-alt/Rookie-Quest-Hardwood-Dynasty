@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { dribblingHandLabel, handSkills } from '../game/courtSkills';
 import { formatMoney, getPlayerContract } from '../game/contracts';
 import { playerSkills, resolvedRole, shotZones, zoneLabels, type OffensiveRole, type ShotLine } from '../game/playerSkills';
 import { profileGameLog, profileSeasonLine, type Competition } from '../game/playerProfile';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, RotationEntry, Team } from '../types/basketball';
 import type { SeasonResultArchive } from '../types/careerSave';
-import { TeamLogo } from './TeamLogo';
+import { PlayerPortrait } from './PlayerPortrait';
 import { ProfileAttributes } from './ProfileAttributes';
 import { PlayerImpactCard } from './PlayerImpactCard';
 import { GameShotChart } from './GameShotChart';
@@ -16,6 +17,7 @@ export type ProfileData = {
   season: number;
   leagueResults: SimulatedGameResult[];
   playoffResults: SimulatedGameResult[];
+  playInResults?: SimulatedGameResult[];
   archive: SeasonResultArchive[];
   teamNames: ReadonlyMap<string, string>;
   rotation: RotationEntry[];
@@ -42,15 +44,20 @@ export function PlayerProfileScreen({ data, team, player, back }: {
     heading.current?.focus({ preventScroll: true });
   }, []);
 
-  const competitionResults = competition === 'league' ? data.leagueResults : data.playoffResults;
+  const competitionResults = competition === 'league' ? data.leagueResults : competition === 'playIn' ? data.playInResults ?? [] : data.playoffResults;
   const seasonLine = section === 'Stats'
     ? profileSeasonLine(player.id, team.id, statSeason, data.season, competition, competitionResults, data.archive)
     : undefined;
+  const archivedStints = section === 'Stats' && statSeason < data.season
+    ? data.archive.find((row) => row.seasonNumber === statSeason)?.otherTradeStints?.[competition]?.filter((row) => row.playerId === player.id) ?? []
+    : [];
   const appearances = section === 'Game Log'
     ? profileGameLog(competitionResults, team, player.id, data.teamNames) : [];
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
-  const latest = latestPlayoff ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
+  const latestPlayIn = !latestPlayoff && data.playInResults ? profileGameLog(data.playInResults, team, player.id, data.teamNames)[0] : undefined;
+  const latest = latestPlayoff ?? latestPlayIn ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
   const ratings = playerSkills(player);
+  const hand = handSkills(player, ratings.handle);
   const contract = getPlayerContract(player, team);
   const slot = data.rotation.find((entry) => entry.playerId === player.id);
   const role = resolvedRole(player, data.playerRoles?.[player.id]);
@@ -58,10 +65,10 @@ export function PlayerProfileScreen({ data, team, player, back }: {
 
   return (
     <section className="gm-profile" aria-label="GM player profile">
-      <button type="button" className="gm-profile-button gm-profile-back" onClick={back}><ArrowLeft size={18} aria-hidden="true" /> Back to roster</button>
+      <button type="button" className="gm-profile-button gm-profile-back" data-controller-back onClick={back}><ArrowLeft size={18} aria-hidden="true" /> Back to roster</button>
       <header className="gm-profile-hero">
         <div className="gm-profile-identity">
-          <TeamLogo teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={60} decorative />
+          <PlayerPortrait player={player} team={team} />
           <div>
             <p className="gm-profile-kicker">GM dossier · Season {data.season}</p>
             <h2 ref={heading} tabIndex={-1}>{player.name}</h2>
@@ -80,21 +87,22 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         <>
           <div className="gm-profile-grid gm-profile-overview">
             <article className="gm-profile-card">
-              <p className="gm-profile-kicker">Scouting report</p>
-              <h3>Court fit</h3>
+              <h3>Key ratings</h3>
               <div className="gm-profile-fit">
                 <Rating label="Corner three" value={ratings.corner} />
                 <Rating label="Above-the-break three" value={ratings.above} />
                 <Rating label="Ball handling" value={ratings.handle} />
                 <Rating label="Perimeter defence" value={ratings.perimeter} />
               </div>
+              <p className="gm-profile-game-shots"><strong>{dribblingHandLabel(hand)}</strong> · Left {hand.left} / Right {hand.right}</p>
+              {player.lastHandPractice && <p className="gm-profile-game-shots">Last individual practice: {player.lastHandPractice.hand} hand {player.lastHandPractice.before} → {player.lastHandPractice.after}</p>}
               <button type="button" className="gm-profile-button" onClick={() => jumpTo('Attributes')}>Show all attributes <ChevronRight size={17} aria-hidden="true" /></button>
             </article>
             <article className="gm-profile-card">
               <p className="gm-profile-kicker">On-court evidence</p>
               <h3>Latest appearance</h3>
               {latest ? <>
-                <p>{latest.won ? 'Win' : 'Loss'} {latest.clubScore}–{latest.opponentScore} · {latest.venue} vs {latest.opponent}</p>
+                <p>{latest.line.teamId !== team.id && `With ${latest.clubName} · `}{latest.won ? 'Win' : 'Loss'} {latest.clubScore}–{latest.opponentScore} · {latest.venue} vs {latest.opponent}</p>
                 <Metrics items={[
                   ['Minutes', latest.line.minutes], ['Points', latest.line.points], ['Rebounds', latest.line.rebounds], ['Assists', latest.line.assists],
                 ]} />
@@ -102,7 +110,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
                   <strong>Threes:</strong> {latest.line.shooting.zones.corner[0]}/{latest.line.shooting.zones.corner[1]} corner · {latest.line.shooting.zones.above[0]}/{latest.line.shooting.zones.above[1]} above the break
                 </p>}
                 <button type="button" className="gm-profile-button" onClick={() => {
-                  const group = latestPlayoff ? 'playoffs' : 'league';
+                  const group = latestPlayoff ? 'playoffs' : latestPlayIn ? 'playIn' : 'league';
                   setCompetition(group);
                   setExpandedAppearance(`${group}:${latest.key}`);
                   jumpTo('Game Log');
@@ -140,6 +148,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         </select></label>}
         <label>Competition <select value={competition} onChange={(event) => setCompetition(event.target.value as Competition)}>
           <option value="league">Regular season</option>
+          {data.playInResults && <option value="playIn">Play-In</option>}
           <option value="playoffs">Playoffs</option>
         </select></label>
       </div>}
@@ -147,7 +156,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         <PlayerImpactCard results={competitionResults} teamId={team.id} playerId={player.id} openTactics={data.openTactics} />
       )}
       {section === 'Stats' && <article className="gm-profile-card">
-        <h3>Season production</h3>
+        <h3>Season production · {team.name}</h3>
         {seasonLine ? <>
           <p>{seasonLine.games} recorded appearance{seasonLine.games === 1 ? '' : 's'} for {team.name}.</p>
           <Metrics items={[
@@ -157,12 +166,16 @@ export function PlayerProfileScreen({ data, team, player, back }: {
           ]} />
           <Shooting title="Shooting by court area" shooting={seasonLine.shooting} coverage={`Shot detail covers ${seasonLine.trackedGames} of ${seasonLine.games} recorded appearances.`} />
         </> : <p>No box-score appearances recorded for this season and competition. Older saves may not have retained this detail.</p>}
+        {archivedStints.length > 0 && <>
+          <h4>Previous club totals</h4>
+          <ul>{archivedStints.map((row) => <li key={row.teamId}>{row.clubName}: {row.games} games · {row.points} pts · {row.rebounds} reb · {row.assists} ast</li>)}</ul>
+        </>}
       </article>}
       {section === 'Game Log' && <article className="gm-profile-card">
         <h3>Game log · Season {data.season}</h3>
-        <p>Current season only, newest first. Open an appearance to see the shot breakdown.</p>
+        <p>Current season, including appearances for previous clubs. Open a game to see the shot breakdown.</p>
         {!appearances.length && <p>No box-score appearances recorded for this competition yet.</p>}
-        {appearances.map(({ key, opponent, venue, won, clubScore, opponentScore, line }) => (
+        {appearances.map(({ key, opponent, venue, won, clubName, clubScore, opponentScore, line }) => (
           <details key={`${competition}:${key}`} className="gm-profile-game" open={expandedAppearance === `${competition}:${key}`}
             onToggle={(event) => {
               const id = `${competition}:${key}`;
@@ -170,7 +183,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
               setExpandedAppearance((current) => opened ? id : current === id ? null : current);
             }}>
             <summary>
-              <strong>{venue} vs {opponent} · {won ? 'Win' : 'Loss'} {clubScore}–{opponentScore}</strong>
+              <strong>{line.teamId !== team.id && `${clubName} · `}{venue} vs {opponent} · {won ? 'Win' : 'Loss'} {clubScore}–{opponentScore}</strong>
               <span>{line.minutes} min · {line.points} pts · {line.rebounds} reb · {line.assists} ast</span>
             </summary>
             {expandedAppearance === `${competition}:${key}` && <>

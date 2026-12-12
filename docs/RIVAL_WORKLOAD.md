@@ -1,0 +1,5 @@
+# Rival workload
+
+Every AI club in a scheduled pro regular season accumulates match workload from the final box score. Actual minutes, including overtime, use the same base fatigue bands as a manager's players. Short gaps cut the same passive recovery. AI coaches use the existing delegated training and fatigue-aware selection for prep, but only fatigue carries over. The schedule badge under Match Day uses the opponent's previous scheduled game; it does not expose private fitness scores.
+
+The current-season save stores only the last completed date and one fatigue value per rostered player per rival. It never stores replacement copies of contracts or stock rosters. Newly arrived players without a same-club record start from the incoming roster's condition. Older saves start collecting after their next completed fixture; no historic results are replayed. Data from a previous season is discarded, and undated playoffs and college use their existing routines. This first step does not add persistent rival injuries, morale, or separate individual staff practices.

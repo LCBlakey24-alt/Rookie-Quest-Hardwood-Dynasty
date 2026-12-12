@@ -1,3 +1,4 @@
+import { appearedInBoxScore } from '../game/boxScoreAppearance';
 import { useState } from 'react';
 import { playerImpact } from '../game/playerImpact';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -9,7 +10,7 @@ export function PlayerImpactCard({ results, teamId, playerId, openTactics }: {
   const latest = [...results].reverse().find((game) => {
     const box = game.homeTeamId === teamId ? game.homeBoxScore
       : game.awayTeamId === teamId ? game.awayBoxScore : undefined;
-    return box?.some((row) => row.teamId === teamId && row.playerId === playerId && row.minutes > 0);
+    return box?.some((row) => row.teamId === teamId && row.playerId === playerId && appearedInBoxScore(row));
   });
   const data = playerImpact(range === 'Last appearance' ? latest ? [latest] : [] : results, teamId, playerId);
   const signed = (value: number, digits = 0) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;

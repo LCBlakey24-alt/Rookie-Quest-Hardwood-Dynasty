@@ -1,6 +1,11 @@
+import type { TeamTrainingProgress } from '../game/teamTrainingProgress';
+import type { MedicalCase } from '../game/medicalRoom';
+import type { ClubBrand } from '../game/clubTheme';
+import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
 import type { PlayerSkills } from '../game/playerSkills';
+import type { CampResult } from '../game/developmentCamps';
 
-export type Nation = 'England' | 'Wales' | 'Scotland';
+export type Nation = 'England' | 'Wales' | 'Scotland' | 'United States' | 'Canada' | 'Spain' | 'Andorra' | 'Portugal' | 'France' | 'Monaco' | 'Germany' | 'Italy' | 'Greece' | 'Türkiye' | 'Serbia' | 'Slovenia' | 'Lithuania' | 'Latvia' | 'Croatia' | 'Czechia' | 'Romania' | 'Belgium' | 'Brazil' | 'Australia' | 'New Zealand' | 'South Korea' | 'China' | 'Japan' | 'Argentina';
 
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 
@@ -26,10 +31,12 @@ export type PlayerInjury = {
   type: string;
   severity: InjurySeverity;
   gamesRemaining: number;
+  medical?: MedicalCase;
 };
 
 export type PlayerContract = {
   annualWage: number;
+  promisedMinutes?: number;
   yearsRemaining: number;
   status: 'Secure' | 'Expiring' | 'Renewal Needed' | 'Youth Deal';
 };
@@ -49,9 +56,16 @@ export type Player = {
   fatigue?: number;
   injury?: PlayerInjury | null;
   developmentProgress?: number;
+  weakHandTraining?: number;
+  lastHandPractice?: { hand: 'left' | 'right'; before: number; after: number; fatigue: number };
+  campSkillGains?: Partial<PlayerSkills>;
+  teamTraining?: TeamTrainingProgress;
+  lastDevelopmentCamp?: Pick<CampResult, 'season' | 'provider' | 'status' | 'changes'>;
+  lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };
   contract?: PlayerContract;
   nextSeasonContract?: PlayerContract;
   plannedMinutes?: number;
+  appearance?: PlayerAppearance;
 };
 
 export type Team = {
@@ -63,6 +77,8 @@ export type Team = {
   primaryColor: string;
   secondaryColor: string;
   tertiaryColor?: string;
+  kit?: ClubKit;
+  brand?: ClubBrand;
   logoUrl?: string;
   miniLogoUrl?: string;
   identity: string;
@@ -80,6 +96,7 @@ export type Team = {
 };
 
 export type Fixture = {
+  neutralVenue?: true;
   id: string;
   round: number;
   homeTeamId: string;

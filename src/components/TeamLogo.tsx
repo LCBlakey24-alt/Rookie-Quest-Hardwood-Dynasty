@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
-import { getTeamLogoPath } from '../data/teamLogos';
+import { clubCrestPrefix, type CrestClub } from '../game/clubCrests';
+import { resolveClubCrest } from '../game/resolveClubCrest';
+import { getStockMark, getTeamLogoPath } from '../data/teamLogos';
 
 type TeamLogoProps = {
   teamId?: string;
+  club?: CrestClub;
   teamName: string;
   logoSrc?: string;
   size?: number;
   className?: string;
   decorative?: boolean;
+  variant?: 'badge' | 'small' | 'mono';
 };
 
 function getInitials(name: string) {
@@ -34,17 +38,37 @@ function getFallbackGradient(seed: string) {
 }
 
 export function TeamLogo({
-  teamId,
+  teamId, club,
   teamName,
   logoSrc,
   size = 48,
   className = '',
   decorative = false,
+  variant = size <= 34 ? 'small' : 'badge',
 }: TeamLogoProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
-  const logoPath = logoSrc ?? (teamId ? getTeamLogoPath(teamId) : null);
+  const logoPath = useMemo(() => resolveClubCrest(club?.id ?? teamId, club, logoSrc, variant),
+    [club, teamId, logoSrc, variant]);
   const initials = useMemo(() => getInitials(teamName), [teamName]);
   const fallbackBackground = useMemo(() => getFallbackGradient(teamId ?? teamName), [teamId, teamName]);
+
+  const shipped = teamId && logoSrc === getTeamLogoPath(teamId);
+  const mark = (!logoSrc || shipped) && variant === 'mono' ? getStockMark(teamId) : undefined;
+  if (mark) return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className}
+      style={{ flexShrink: 0 }} role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : `${teamName} crest`}>
+      <path fill="currentColor" fillRule="evenodd" d={mark.path} />
+    </svg>
+  );
+
+  const illustrated = logoPath?.startsWith(`${import.meta.env.BASE_URL}world-crests/`);
+  if (variant === 'mono' && (illustrated || logoPath?.startsWith(clubCrestPrefix))) {
+    return <span className={className} role={decorative ? undefined : 'img'}
+      aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `${teamName} crest`}
+      style={{ width: size, height: size, flexShrink: 0, display: 'inline-block', backgroundColor: 'currentColor',
+        mask: `url("${logoPath}") center / contain no-repeat`, maskMode: illustrated ? 'luminance' : 'alpha' }} />;
+  }
 
   if (!logoPath || failedPath === logoPath) {
     return (
@@ -92,4 +116,14 @@ export function TeamLogo({
       }}
     />
   );
+}
+
+export function ClubTableName({ team, name }: {
+  team?: CrestClub & { logoUrl?: string; miniLogoUrl?: string }; name: string;
+}) {
+  return <span className="club-table-name">
+    {team && <TeamLogo club={team} teamId={team.id} teamName={team.name}
+      logoSrc={team.miniLogoUrl ?? team.logoUrl} size={24} decorative />}
+    <span>{name}</span>
+  </span>;
 }

@@ -1,25 +1,35 @@
 import type { Player, PlayerConditionChange, PlayerInjury, RotationPlan, Team } from '../types/basketball';
+import { shortRestExposure } from './matchWorkload';
 import type { TrainingFocus } from '../components/TrainingScreen';
+import { advanceKneeCase, newKneeCase, RECOVERY_MINUTES } from './medicalRoom';
 import { getRotationEntry, normaliseRotation } from './rotation';
+
+type Workload = { clearDays?: number; recoverySlots: number; regulationMinutes?: number };
 
 export function applyPostGameCondition(
   team: Team,
   rotation: RotationPlan,
   trainingFocus: TrainingFocus,
+  playedMinutes?: ReadonlyMap<string, number>,
+  workload?: Workload,
 ): { team: Team; changes: PlayerConditionChange[] } {
   const normalisedRotation = normaliseRotation(team, rotation);
   const changes: PlayerConditionChange[] = [];
 
   const updatedRoster = team.roster.map((player) => {
     const entry = getRotationEntry(normalisedRotation, player.id);
-    const minutes = entry?.minutes ?? getRoleExpectedMinutes(player);
+    const minutes = (workload ? playedMinutes?.get(player.id) : undefined) ?? entry?.minutes ?? getRoleExpectedMinutes(player);
     const previousFatigue = player.fatigue ?? 0;
-    const updatedExistingInjury = progressInjury(player.injury ?? null, minutes);
-    const fatigueChange = getFatigueChange(minutes, trainingFocus, updatedExistingInjury);
+    const medicalCase = player.injury?.medical;
+    const recoveryMinutes = medicalCase ? (playedMinutes?.get(player.id) ?? minutes) : minutes;
+    const skippedRecovery = Boolean(medicalCase && workload?.clearDays === 0 && recoveryMinutes <= RECOVERY_MINUTES);
+    const rehabBonus = workload && (workload.clearDays ?? 0) >= 3 && workload.recoverySlots >= 2 ? 1 : 0;
+    const updatedExistingInjury = skippedRecovery ? player.injury! : progressInjury(player.injury ?? null, recoveryMinutes, rehabBonus);
+    const fatigueChange = gameFatigueChange(minutes, trainingFocus, updatedExistingInjury, workload?.regulationMinutes);
     const formChange = getFormChange(minutes, previousFatigue, trainingFocus, updatedExistingInjury);
     const moraleChange = getMoraleChange(player, minutes, updatedExistingInjury);
     const nextFatigue = clamp(previousFatigue + fatigueChange, 0, 99);
-    const createdInjury = updatedExistingInjury || minutes === 0 ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus);
+    const createdInjury = medicalCase || updatedExistingInjury || minutes === 0 ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus, workload);
     const nextInjury = createdInjury ?? updatedExistingInjury;
     const nextForm = clamp(player.form + formChange + (createdInjury ? -2 : 0), 40, 99);
     const nextMorale = clamp(player.morale + moraleChange + (createdInjury ? -1 : 0), 40, 99);
@@ -35,7 +45,8 @@ export function applyPostGameCondition(
       nextForm,
       nextMorale,
       injury: nextInjury,
-      note: createConditionNote(minutes, fatigueChange, nextForm - player.form, nextMorale - player.morale, nextInjury, createdInjury),
+      note: skippedRecovery ? 'No clear recovery day on this back-to-back.' : medicalCase && !nextInjury ? 'Sore knee recovery completed.'
+        : createConditionNote(recoveryMinutes, fatigueChange, nextForm - player.form, nextMorale - player.morale, nextInjury, createdInjury),
     });
 
     return {
@@ -58,6 +69,7 @@ export function mergeManagedTeam(teams: Team[], managedTeam: Team): Team[] {
 }
 
 export function getFitnessLabel(player: Player) {
+  if (player.injury?.medical) return 'Minor: Sore knee · In recovery';
   if (player.injury) return `${player.injury.severity}: ${player.injury.type} (${player.injury.gamesRemaining})`;
   const fatigue = player.fatigue ?? 0;
 
@@ -68,11 +80,12 @@ export function getFitnessLabel(player: Player) {
   return 'Fit';
 }
 
-function getFatigueChange(minutes: number, trainingFocus: TrainingFocus, injury: PlayerInjury | null) {
+export function gameFatigueChange(minutes: number, trainingFocus: TrainingFocus, injury: PlayerInjury | null, regulationMinutes?: number) {
   const conditioningReduction = trainingFocus === 'Conditioning' ? 2 : 0;
   const injuryPenalty = injury ? 2 : 0;
 
-  if (minutes >= 38) return 8 - conditioningReduction + injuryPenalty;
+  const overtime = regulationMinutes === undefined ? 0 : Math.max(0, minutes - regulationMinutes);
+  if (minutes >= 38) return 8 - conditioningReduction + injuryPenalty + Math.min(3, Math.floor(overtime / 4));
   if (minutes >= 32) return 5 - conditioningReduction + injuryPenalty;
   if (minutes >= 24) return 3 - conditioningReduction + injuryPenalty;
   if (minutes >= 12) return 1 - conditioningReduction;
@@ -93,7 +106,10 @@ function getFormChange(minutes: number, currentFatigue: number, trainingFocus: T
 }
 
 function getMoraleChange(player: Player, minutes: number, injury: PlayerInjury | null) {
-  const expectedMinutes = getRoleExpectedMinutes(player);
+  const promised = player.contract?.promisedMinutes;
+  const negotiated = typeof promised === 'number' && promised >= 8 && promised <= 28;
+  const expectedMinutes = negotiated ? promised : getRoleExpectedMinutes(player);
+  if (negotiated && player.injury && minutes === 0) return 0;
 
   if (injury && minutes >= 24) return -1;
   if (minutes >= expectedMinutes + 6) return 1;
@@ -103,11 +119,18 @@ function getMoraleChange(player: Player, minutes: number, injury: PlayerInjury |
   return 0;
 }
 
-function maybeCreateInjury(player: Player, minutes: number, fatigue: number, trainingFocus: TrainingFocus): PlayerInjury | null {
+export function workloadInjuryRisk(minutes: number, fatigue: number, trainingFocus: TrainingFocus, workload?: Workload) {
   const baseRisk = fatigue >= 85 ? 0.18 : fatigue >= 72 ? 0.1 : fatigue >= 60 ? 0.05 : 0.015;
   const minutesRisk = minutes >= 38 ? 0.08 : minutes >= 32 ? 0.04 : 0;
   const conditioningReduction = trainingFocus === 'Conditioning' ? 0.04 : 0;
-  const risk = Math.max(0.005, baseRisk + minutesRisk - conditioningReduction);
+  const congested = shortRestExposure(minutes, workload?.clearDays)
+    * (workload?.recoverySlots ? (workload.recoverySlots >= 2 ? .6 : .8) : 1);
+  const overtime = Math.min(.035, Math.max(0, minutes - (workload?.regulationMinutes ?? Infinity)) * .003);
+  return clamp(baseRisk + minutesRisk + congested + overtime - conditioningReduction, .005, .34);
+}
+
+function maybeCreateInjury(player: Player, minutes: number, fatigue: number, trainingFocus: TrainingFocus, workload?: Workload): PlayerInjury | null {
+  const risk = workloadInjuryRisk(minutes, fatigue, trainingFocus, workload);
   const roll = deterministicRiskRoll(player.id, minutes, fatigue, player.form, player.morale);
 
   if (roll > risk) return null;
@@ -117,14 +140,15 @@ function maybeCreateInjury(player: Player, minutes: number, fatigue: number, tra
   }
 
   if (fatigue >= 75) {
-    return { type: 'Sore knee', severity: 'Minor', gamesRemaining: 2 };
+    return newKneeCase(roll);
   }
 
   return { type: 'Heavy knock', severity: 'Knock', gamesRemaining: 1 };
 }
 
-function progressInjury(injury: PlayerInjury | null, minutes: number): PlayerInjury | null {
+function progressInjury(injury: PlayerInjury | null, minutes: number, rehabBonus: number): PlayerInjury | null {
   if (!injury) return null;
+  if (injury.medical) return advanceKneeCase(injury, minutes, rehabBonus);
 
   const recovery = minutes <= 8 ? 1 : 0;
   const nextGamesRemaining = injury.gamesRemaining - recovery;
@@ -149,6 +173,8 @@ function createConditionNote(
   injury: PlayerInjury | null,
   createdInjury: PlayerInjury | null,
 ) {
+  if (createdInjury?.medical) return 'New sore knee case. Open the Medical Room to review options.';
+  if (injury?.medical) return minutes > RECOVERY_MINUTES ? `Sore knee: no recovery progress after more than ${RECOVERY_MINUTES} minutes.` : 'Sore knee: completed a recovery game.';
   if (createdInjury) return `${createdInjury.severity} injury: ${createdInjury.type}. Reduce minutes to help recovery.`;
   if (injury) return `${injury.type} still needs managing for ${injury.gamesRemaining} game${injury.gamesRemaining === 1 ? '' : 's'}.`;
   if (fatigueChange >= 6) return `Heavy ${minutes}-minute workload increased fatigue.`;
