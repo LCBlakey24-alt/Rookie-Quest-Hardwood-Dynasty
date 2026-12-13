@@ -10,7 +10,7 @@ The sidebar is for navigation and settings, not branding. The small Hardwood Dyn
 
 Status: implemented locally and checked with the browser scenarios listed in the pull request. Not yet verified in a release candidate or live. Screenshots: [docs/screenshots/gm-layout-pass](screenshots/gm-layout-pass/).
 
-- **Today card:** Club routine is now a Today card directly below the match card, so the match controls stay on the first screen on phones. It shows the day's session (practice, recovery or match day), the weekly default and the days to tip-off. **Advance One Day** (or **Advance Prep Slot** outside the BSBL) is the large orange button. On match day it becomes **Go to match day**, which jumps to the match card. Governor briefings and board meetings appear here on their day.
+- **Today card:** Club routine is now a Today card directly below the match card, so the match controls stay on the first screen on phones. It shows the day's session (practice, recovery or match day), the weekly default and the days to tip-off. **Advance One Day** (or **Advance Prep Slot** outside the BSBL) is the large orange button. On match day it becomes **Go to match day**, which jumps to the match card, or **Go to playoff game**, which opens the Playoffs screen when the next game is a playoff game. Governor briefings and board meetings appear here on their day.
   - *Who runs the week* has a Hands-on / Delegate to staff toggle plus the separate Training lead and Lineup lead choices.
   - *This week's practice* holds the Tuesday and Thursday choices, or the staff recommendation when training is delegated.
   - Review staff plans, Manage individual training (or Open training calendar) and Open Medical Room sit underneath as small buttons.
