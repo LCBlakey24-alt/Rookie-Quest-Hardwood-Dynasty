@@ -76,7 +76,8 @@ with sync_playwright() as runner:
     expect(page.locator('details.trade-correspondence')).to_contain_text('Awaiting reply')
     next_day(page)
     phone, thread = open_trade_email(page, 'Trade accepted in principle')
-    expect(thread).to_contain_text('Accepted in principle')
+    expect(thread).to_contain_text('happy to agree the swap in principle')
+    expect(thread).to_contain_text('Regards,')
     expect(thread).to_contain_text('Not independently verified')
     steps = thread.get_by_role('group', name='Next steps for this offer')
     steps.get_by_role('button', name='to check the claim').click()
@@ -86,7 +87,7 @@ with sync_playwright() as runner:
     medical = page.evaluate(READ)['careerHistory']['clubTradeOffer']['medical']
     assert medical['kind'] in ('cleared', 'refused'), medical
     if medical['kind'] == 'cleared':
-        expect(thread).to_contain_text('Cleared for a normal workload')
+        expect(thread).to_contain_text('Cleared for a normal workload', ignore_case=True)
         button(steps, 'Confirm player swap').dblclick()
         wait_save(page)
         saved = page.evaluate(READ)
@@ -94,7 +95,7 @@ with sync_playwright() as runner:
         assert saved['careerHistory']['clubTradeOffer']['closed'] == 'completed'
         expected = 'Trade registered.'
     else:
-        expect(thread).to_contain_text('Inspection refused')
+        expect(thread).to_contain_text('Inspection refused', ignore_case=True)
         expect(button(steps, 'Confirm player swap')).to_have_count(0)
         expected = 'withdrew after the inspection request'
     page.keyboard.press('Escape')

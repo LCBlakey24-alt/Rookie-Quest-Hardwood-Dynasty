@@ -1,7 +1,7 @@
 import { GMFanFeed } from './GMFanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { ArrowLeft, BatteryFull, ChevronRight, ContactRound, Mail, MessageSquareText, Newspaper, Signal, Wifi, X } from 'lucide-react';
+import { ArrowLeft, BatteryFull, BellRing, ChevronRight, ContactRound, Mail, MessageSquareText, Newspaper, Signal, Smartphone, Wifi, X } from 'lucide-react';
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
@@ -13,6 +13,7 @@ import { formatMoney } from '../game/contracts';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TradeConversationView } from './TradeConversationView';
 import type { TradeActionKind, TradeConversation } from '../game/tradeConversation';
+import { createPortal } from 'react-dom';
 
 type Person = { id: string; name: string; role: string; player?: Player };
 type AppName = Channel | 'Contacts' | 'News';
@@ -21,6 +22,7 @@ type TextFilter = 'All' | 'Unread' | 'Needs reply';
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 const TYPING_MS = 1100;
+const TOAST_MS = 8000;
 
 /** "Kian Hale · Glasgow Giants" → the person and the organisation they write for. */
 export function splitSender(sender: string) {
@@ -59,6 +61,9 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
   const title = useRef<HTMLHeadingElement>(null);
   const chatEnd = useRef<HTMLSpanElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const seen = useRef<Set<string> | null>(null);
+  const [toast, setToast] = useState<GMMessage | null>(null);
   const replyFor = (message: GMMessage) => history.gmCommunications?.replies?.[message.id];
   const unreadIds = (message: GMMessage) => {
     const reply = replyFor(message);
@@ -79,6 +84,23 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
     setEmailId(followedId);
     if (!hasReadGMMessage(history, followedId)) onRead([followedId]);
   }, [followedId, history, onRead]);
+  // A notification pops up only when something new lands during play, never for what was already waiting at load.
+  const unreadKey = messages.filter((m) => unreadIds(m).length > 0).map((m) => unreadIds(m).join('+')).join('|');
+  useEffect(() => {
+    const fresh = messages.filter((m) => unreadIds(m).length > 0);
+    const keys = fresh.map((m) => unreadIds(m).at(-1)!);
+    if (seen.current === null) { seen.current = new Set(keys); return; }
+    const arrived = fresh.filter((m) => !seen.current!.has(unreadIds(m).at(-1)!));
+    keys.forEach((key) => seen.current!.add(key));
+    if (arrived.length && !dialog.current?.open) setToast(arrived[0]);
+    // unreadKey captures every change that matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unreadKey]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   useEffect(() => {
     if (!typingId) return;
     const timer = window.setTimeout(() => setTypingId(null), TYPING_MS);
@@ -142,6 +164,21 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
     setView('Contacts');
     requestAnimationFrame(() => heading.current?.focus());
   }
+  function openHome(button: HTMLButtonElement) {
+    button.focus({ preventScroll: true });
+    switchView('Home');
+    dialog.current?.showModal();
+    title.current?.focus();
+  }
+  function openMessage(message: GMMessage) {
+    launcher.current?.focus({ preventScroll: true });
+    setToast(null);
+    switchView(message.channel);
+    setTextFilter('All');
+    dialog.current?.showModal();
+    if (message.channel === 'Email') readEmail(message);
+    else if (message.playerId) selectChat(message.playerId);
+  }
   function open(kind: Channel, button: HTMLButtonElement) {
     button.focus({ preventScroll: true });
     switchView(kind);
@@ -157,6 +194,26 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
 
   return <div className="gm-phone">
     <span className="gm-sr-only" role="status">GM phone: {emailCount} unread emails, {textCount} unread texts, {actionCount} conversations need a reply.</span>
+    <button type="button" ref={launcher} className="gm-phone-launch" data-alert={total + actionCount > 0 ? 'true' : undefined}
+      aria-haspopup="dialog" aria-label={`Open phone${total ? `, ${total} new` : ''}${actionCount ? `, ${actionCount} to reply` : ''}`}
+      onClick={(event) => openHome(event.currentTarget)}>
+      <span className="gm-phone-launch-handset" aria-hidden="true"><Smartphone size={20} /></span>
+      <span className="gm-phone-launch-label" aria-hidden="true">Phone</span>
+      {Math.max(total, actionCount) > 0 && <b className="gm-phone-launch-badge" aria-hidden="true">{Math.max(total, actionCount)}</b>}
+    </button>
+    {toast && createPortal(<div className="gm-phone-toast" role="status">
+      <button type="button" className="gm-phone-toast-open" onClick={() => openMessage(toast)}
+        aria-label={`New ${toast.channel === 'Email' ? 'email' : 'text'} from ${splitSender(toast.sender).name}: ${toast.subject}. Open`}>
+        <span className={`gm-phone-toast-icon gm-app-${toast.channel.toLowerCase()}`} aria-hidden="true">
+          {toast.channel === 'Email' ? <Mail size={15} /> : <MessageSquareText size={15} />}
+        </span>
+        <span className="gm-phone-toast-text" aria-hidden="true">
+          <span><strong>{splitSender(toast.sender).name}</strong><small><BellRing size={10} /> now</small></span>
+          <span>{toast.channel === 'Email' ? toast.subject : unreadIds(toast).at(-1) === followUpId(toast.id) ? replyFor(toast)?.followUp?.body ?? toast.body : toast.body}</span>
+        </span>
+      </button>
+      <button type="button" className="gm-phone-toast-close" aria-label="Dismiss notification" onClick={() => setToast(null)}><X size={13} aria-hidden="true" /></button>
+    </div>, document.body)}
     {apps.slice(0, 2).map(({ name, Icon }) => {
       const channel = name as Channel, count = unread(channel);
       const needsReply = channel === 'Texts' ? actionCount : 0;
@@ -235,7 +292,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             <MailHeader message={currentEmail} />
             <div className="gm-mail-body">
               {currentEmail.tradeLink && tradeConversation
-                ? <TradeConversationView conversation={tradeConversation} onAction={onTradeAction && ((kind, number) => {
+                ? <TradeConversationView conversation={tradeConversation} variant="email" onAction={onTradeAction && ((kind, number) => {
                     // Leaving the phone only for the steps that happen in the Trade Centre.
                     if (kind === 'review' || kind === 'load-counter') dialog.current?.close();
                     onTradeAction(kind, number);

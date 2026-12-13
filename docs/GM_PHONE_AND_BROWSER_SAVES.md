@@ -26,3 +26,15 @@ The handset now behaves like a set of real apps. The Email and Texts buttons in 
 - **Contacts:** the squad and staff are listed alphabetically under letter headings, with search. Each contact opens a card: portrait or initials, role and club, a Message button, and public details only (position, age and contract for players). Private medical or interest data is never shown.
 
 No real-world clock time is invented: timestamps come from the club calendar. Nothing about message content, replies, trust or morale has changed. This is a presentation change over the same saved data.
+
+## Phone button, notifications and reply tone (December 2026)
+
+Status: implemented locally and covered by `test/browser/gm_phone_apps.py` and `test/browser/gm_trade_inbox.py`. Not yet verified in a release candidate or live. Screenshots: [docs/screenshots/gm-phone-launcher](screenshots/gm-phone-launcher/).
+
+- **Phone button:** the club header has a handset button labelled *Phone* that opens the phone's home screen. A red badge shows how many items are unread or need a reply. While anything is waiting, the handset turns red and gives a short buzz every few seconds. The buzz is skipped under reduced motion. The Email and Texts shortcuts beside it still open those apps directly.
+- **Notifications:** when a new email or text arrives during play (for example a player's answer after the next simulated day), a banner slides in at the top right of the screen. It shows the sender and a preview of the newest message. Selecting the banner opens that email or text thread. It closes after eight seconds or with its close button. Messages already waiting when a career loads do not pop up; the badge covers them. No banner is shown while the phone is already open.
+- **Text tone:** player texts and the replies you can send are written informally, as short messages with the odd emoji.
+- **Email tone:** trade correspondence is laid out as an email chain. Each message has a sender, a *To:* line, a date, a greeting, a body and a sign-off: *Regards, General Manager, {club}* from you, the rival GM's name and club from them, and the League Office for outcomes. Confirming a swap adds your confirmation email before the League Office's registration notice. Each reply button shows the email it will send (*Sends: "…"*). The Trade Centre keeps the compact record view of the same conversation.
+
+The wording changes are presentation only: the saved reply choices, trust and morale effects, and trade rules are unchanged.
+

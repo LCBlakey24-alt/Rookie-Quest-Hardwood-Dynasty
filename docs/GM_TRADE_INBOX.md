@@ -13,6 +13,8 @@ A BSBL player swap now reads as one dated conversation. The GM phone's trade ema
 | Medical inspection | Named medical reviewer | Assessment |
 | Registered, withdrawn, refused or lapsed | League office or you | Fact |
 
+In the phone, the conversation is laid out as an email chain, with a *To:* line, greeting and sign-off on each message, and your confirmation email before the registration notice. Each reply button shows the email it sends. See [GM_PHONE_AND_BROWSER_SAVES.md](GM_PHONE_AND_BROWSER_SAVES.md#phone-button-notifications-and-reply-tone-december-2026).
+
 Dates use the club calendar (`Season S · Week W · Day`). Saves from before this change, without recorded dates for scout reviews, leave that entry undated.
 
 ## Next actions

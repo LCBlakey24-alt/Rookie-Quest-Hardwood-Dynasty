@@ -76,7 +76,22 @@ test('one dated conversation carries an offer from the first message to a single
   assert.equal(final.entries.filter(({ id }) => id === 'outcome').length, 1);
   assert.equal(final.entries.at(-1).when, 'Season 1 · Week 1 · Tuesday');
   assert.deepEqual(final.actions, []);
-  assert.deepEqual(tradeConversation({ ...context, team: saved.team, history: roundTrip(saved.history), clock: { ...tuesday, clubGamesPlayed: 3 } }).entries.map(({ outOfDate }) => outOfDate), [undefined, undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual(tradeConversation({ ...context, team: saved.team, history: roundTrip(saved.history), clock: { ...tuesday, clubGamesPlayed: 3 } }).entries.map(({ outOfDate }) => outOfDate), Array(7).fill(undefined));
+  assert.deepEqual(final.entries.slice(-2).map(({ id, author }) => `${id}:${author}`), ['confirm:You', 'outcome:League office']);
+});
+
+test('trade messages read as emails and every reply button says what it will send', () => {
+  const sent = submitClubTrade(open, terms);
+  const [offer] = tradeConversation({ ...open, history: sent }).entries;
+  assert.match(offer.email.greeting, /^Hi \w+,$/);
+  assert.equal(offer.email.signoff[0], 'Regards,');
+  assert.equal(offer.email.signoff.at(-1), team.name);
+  assert.match(offer.email.to, /Glasgow Giants/);
+  const { context } = medicalCase('cleared');
+  const agreed = tradeConversation(context);
+  assert.match(action(agreed, 'confirm').draft, /\S/);
+  assert.match(action(agreed, 'withdraw').draft, /\S/);
+  for (const entry of agreed.entries) assert.ok(entry.email.greeting && entry.email.signoff.length, entry.id);
 });
 
 test('a double click cannot complete the swap twice, and an old message cannot act on its replacement', () => {
