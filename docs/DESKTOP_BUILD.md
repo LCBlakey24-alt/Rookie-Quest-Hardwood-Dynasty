@@ -60,6 +60,13 @@ These controls work in every build, browser included. They follow the convention
 - **Focus order.** Focus moves by a "beam" rule, as in TV and console UI toolkits: a control in line with the current one wins unless something out of line sits in an earlier row. Wide panels no longer skip the controls inside them.
 - **Test.** `test/browser/gm_controller_pages.py` covers the Today card, Inbox and Board & Finance by pad at 1920×1080 (Xbox), 1280×800 (Steam Deck / Steam Input) and 1280×720 (DualSense).
 
+### Big screens and Steam Deck
+
+- **TV layout on first start.** Steam sets `SteamDeck=1` on a Steam Deck and `SteamTenfoot=1` in Big Picture mode. When either is set and the player has not chosen a layout, the game starts in the TV layout (20px base text instead of 14px). Settings → Interface layout changes it, and the choice is kept. `HARDWOOD_BIG_SCREEN=1` does the same, for testing.
+- **Smallest text.** Valve's Deck guidance asks for text of at least 9px at 1280×800. The smallest label across the career pages measured 8.7px in the Compact layout. It is now 10.1px in Compact and about 14px in TV, before any Text size setting.
+- **Week strip.** In the TV layout the seven-day strip fits the screen, so game day is visible without scrolling at 1280 wide.
+- **Test.** The desktop end-to-end test starts once with `SteamDeck=1` and checks for the TV layout. Real Deck hardware is not checked.
+
 Screenshots: [docs/screenshots/desktop-controller](screenshots/desktop-controller).
 
 ## Commands

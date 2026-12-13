@@ -14,7 +14,7 @@ export type DesktopCareerCard = Omit<DesktopCareerRow, 'latest' | 'backup' | 're
 
 export type DesktopBridge = {
   version: number;
-  info(): { version: string; platform: string; savesPath: string; packaged: boolean };
+  info(): { version: string; platform: string; savesPath: string; packaged: boolean; bigScreen?: boolean };
   storage: {
     snapshot(): { entries: Record<string, string>; problems: { file: string; message: string }[] };
     set(key: string, value: string): BridgeResult;

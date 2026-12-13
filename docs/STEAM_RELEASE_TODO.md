@@ -498,7 +498,7 @@ Status: implemented locally and checked on Linux with a virtual display (Decembe
 ### Must Have
 
 - [ ] Text is readable at desktop resolutions.
-- [ ] Text is readable on smaller screens.
+- [ ] Text is readable on smaller screens. (Progress, December 2026: the smallest career-page label is 10.1px at 1280×800 in the Compact layout, above Valve's 9px Deck minimum, and Steam Deck / Big Picture start in the TV layout. Not yet checked on a Deck or a TV.)
 - [ ] Sufficient contrast.
 - [ ] Reduced motion support.
 - [ ] Click targets large enough.
@@ -509,7 +509,7 @@ Status: implemented locally and checked on Linux with a virtual display (Decembe
 
 ### Should Have
 
-- [ ] Text scale setting.
+- [x] Text scale setting. (Settings → Text size, 100–200%, plus the Interface layout choice including TV.)
 - [ ] Colour-blind safe mode.
 - [ ] High contrast mode.
 - [ ] Screen reader pass.

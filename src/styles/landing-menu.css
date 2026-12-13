@@ -182,7 +182,7 @@
   border: 1px solid rgba(249, 115, 22, 0.4);
   color: #fed7aa;
   background: rgba(249, 115, 22, 0.12);
-  font-size: 0.7rem;
+  font-size: .72rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-align: center;
@@ -472,7 +472,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 .hd-career-mark svg, .hd-career-mark img { display: block; max-width: 100%; }
 .hd-career-detail { display: grid; gap: .14rem; overflow-wrap: anywhere; }
-.hd-career-label { color: inherit; letter-spacing: .14em; font-size: .69rem; }
+.hd-career-label { color: inherit; letter-spacing: .14em; font-size: .72rem; }
 .gm-menu-club {
   font: var(--club-heading-weight, 750) clamp(1.6rem, 2.35vw, 2.1rem)/.97 var(--club-heading-font, system-ui);
   letter-spacing: var(--club-heading-tracking, 0); text-transform: var(--club-heading-case, none);

@@ -37,6 +37,13 @@ if (!app.requestSingleInstanceLock()) {
 
 app.on('window-all-closed', () => app.quit());
 
+
+// Steam sets SteamDeck=1 on a Steam Deck and SteamTenfoot=1 in Big Picture
+// mode. The game then starts in its TV layout until the player picks another.
+function bigScreen() {
+  return ['SteamDeck', 'SteamTenfoot', 'HARDWOOD_BIG_SCREEN'].some(name => process.env[name] === '1');
+}
+
 function windowStateFile() {
   return path.join(app.getPath('userData'), 'window.json');
 }
@@ -110,7 +117,7 @@ function registerIpc() {
   }
   ipcMain.on('hd:app:info', event => {
     event.returnValue = { version: app.getVersion(), platform: process.platform, savesPath: store.savesDir,
-      packaged: app.isPackaged };
+      packaged: app.isPackaged, bigScreen: bigScreen() };
   });
   ipcMain.handle('hd:display:get', event => fromGame(event) && Boolean(mainWindow?.isFullScreen()));
   ipcMain.handle('hd:display:set-fullscreen', (event, fullscreen) => {

@@ -21,7 +21,7 @@
 }
 .gm-phone-status {
   min-height: 1.4rem; display: flex; align-items: center; justify-content: space-between;
-  padding: .2rem .9rem .05rem; color: #b5c6d8; position: relative; font-size: .62rem; font-weight: 700;
+  padding: .2rem .9rem .05rem; color: #b5c6d8; position: relative; font-size: .72rem; font-weight: 700;
 }
 .gm-phone-camera {
   position: absolute; inset-inline-start: 50%; transform: translateX(-50%);
@@ -61,24 +61,24 @@
 }
 .gm-phone-rows button > span:nth-child(2) { flex: 1; min-width: 0; }
 .gm-phone-rows button :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gm-phone-rows button small, .gm-phone-chat-header small { font-size: .68rem; color: #b6c8dd; }
-.gm-phone-pill { padding: .12rem .29rem; border-radius: .4rem; font-size: .63rem; color: #dbeaff; background: #375878; flex: none; }
+.gm-phone-rows button small, .gm-phone-chat-header small { font-size: .72rem; color: #b6c8dd; }
+.gm-phone-pill { padding: .12rem .29rem; border-radius: .4rem; font-size: .72rem; color: #dbeaff; background: #375878; flex: none; }
 .gm-phone-chat-header { display: flex; gap: .5rem; padding: .22rem 0 .38rem; align-items: center; border-bottom: 1px solid #2c405a; }
 .gm-phone-chat-header h3 { margin: 0; }
 .gm-chat-group { display: grid; gap: .26rem; }
-.gm-phone-body .gm-chat-date { margin: .36rem 0 .15rem; text-align: center; color: #aebfd5; font-size: .65rem; }
+.gm-phone-body .gm-chat-date { margin: .36rem 0 .15rem; text-align: center; color: #aebfd5; font-size: .72rem; }
 .gm-phone-body .gm-chat-bubble, .gm-chat-bubble {
   margin: 0; width: fit-content; max-width: 91%; color: #f0f5ff; line-height: 1.32;
   padding: .43rem .63rem; border-radius: .86rem; overflow-wrap: anywhere;
 }
 .gm-chat-bubble.inbound { justify-self: start; background: #27394f; border-end-start-radius: .2rem; }
 .gm-chat-bubble.outbound { justify-self: end; background: #245288; border-end-end-radius: .2rem; }
-.gm-phone-body .gm-chat-meta { margin: 0 .06rem .12rem; text-align: right; color: #b9cbe0; font-size: .64rem; }
-.gm-chat-wait { display: flex; gap: .42rem; align-items: center; color: #c5d4e8; font-size: .66rem; }
+.gm-phone-body .gm-chat-meta { margin: 0 .06rem .12rem; text-align: right; color: #b9cbe0; font-size: .72rem; }
+.gm-chat-wait { display: flex; gap: .42rem; align-items: center; color: #c5d4e8; font-size: .72rem; }
 .gm-chat-dots { display: flex; gap: .2rem; align-items: center; }
 .gm-chat-dots i { width: .28rem; height: .28rem; border-radius: 50%; background: #b6cbee; }
 .gm-chat-choices { display: grid; gap: .29rem; margin-top: .27rem; }
-.gm-chat-choices span { color: #bdd1e9; font-size: .68rem; }
+.gm-chat-choices span { color: #bdd1e9; font-size: .72rem; }
 .gm-chat-choices button {
   text-align: left; background: #182d47; color: #dfebff; border: 1px solid #48678d; border-radius: .53rem;
   cursor: pointer; font: inherit; padding: .37rem .5rem;
@@ -87,7 +87,7 @@
 .gm-phone-dock button {
   display: grid; justify-items: center; gap: .15rem; padding: .28rem .14rem;
   background: transparent; color: #bacce3; border: 1px solid transparent; border-radius: .55rem;
-  cursor: pointer; font: 700 .65rem/1.1 system-ui, sans-serif;
+  cursor: pointer; font: 700 .72rem/1.1 system-ui, sans-serif;
 }
 .gm-phone-dock button[aria-current] { color: #edf5ff; border-color: #47709f; background: #233c5b; }
 .gm-phone-home { margin: .12rem auto .37rem; width: 4rem; height: .19rem; border-radius: 1rem; background: #9ba9ba; }
@@ -95,7 +95,7 @@
 .gm-text-filters { display: flex; flex-wrap: wrap; gap: .28rem; margin: .38rem 0 .5rem; }
 .gm-text-filters button {
   padding: .31rem .43rem; background: #142438; border: 1px solid #4d6481; border-radius: .55rem;
-  color: #dbebff; cursor: pointer; font: 700 .67rem/1.2 system-ui, sans-serif;
+  color: #dbebff; cursor: pointer; font: 700 .72rem/1.2 system-ui, sans-serif;
 }
 .gm-text-filters button[aria-pressed="true"] { color: #fff7ea; background: #493818; border-color: #d8b46b; }
 .gm-text-filters button span { margin-inline-start: .19rem; font-variant-numeric: tabular-nums; }
@@ -110,7 +110,7 @@
 }
 .gm-media-card header { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 .gm-media-card h4 { margin: .48rem 0 .22rem; font: 800 .97rem/1.25 system-ui, sans-serif; }
-.gm-media-card small, .gm-media-card figcaption { color: #b5c6d8; font-size: .65rem; }
+.gm-media-card small, .gm-media-card figcaption { color: #b5c6d8; font-size: .72rem; }
 .gm-media-card figure { margin: .28rem 0; }
 .gm-media-card img { display: block; width: 100%; height: auto; border-radius: .38rem; }
 .gm-media-card figcaption { padding-top: .25rem; }
@@ -198,11 +198,11 @@
 .trade-earlier ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
 
 /* ---- Phone apps: home screen, Mail, Messages and Contacts that behave like their real counterparts. ---- */
-.gm-phone-status { font-size: .66rem; }
+.gm-phone-status { font-size: .72rem; }
 .gm-phone-indicators { display: inline-flex; align-items: center; gap: .22rem; }
 .gm-phone-titlebar { padding-block: .14rem .3rem; }
 .gm-phone-titlebar h2 { font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; color: #b9c9dc; flex: 1; }
-.gm-phone-titlebar .gm-phone-muted { font-size: .68rem; }
+.gm-phone-titlebar .gm-phone-muted { font-size: .72rem; }
 .gm-phone-body h3.gm-app-title { margin: .1rem 0 .3rem; font: 800 1.45rem/1.15 system-ui, sans-serif; letter-spacing: -.01em; }
 .gm-phone-home { display: block; border: 0; padding: 0; cursor: pointer; }
 .gm-phone-home:hover { background: #d3dce7; }
@@ -224,7 +224,7 @@
 .gm-home-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .7rem .4rem; }
 .gm-app-icon {
   width: 100%; display: grid; justify-items: center; gap: .3rem; padding: 0; border: 0; background: none; cursor: pointer;
-  color: #f2f6fb; font: 650 .68rem/1.1 system-ui, sans-serif;
+  color: #f2f6fb; font: 650 .72rem/1.1 system-ui, sans-serif;
 }
 .gm-app-tile {
   position: relative; width: 3.1rem; height: 3.1rem; display: grid; place-items: center; border-radius: .85rem; color: #fff;
@@ -237,10 +237,10 @@
 .gm-app-news .gm-app-tile { background: linear-gradient(160deg, #ff6b6b, #c81e3a); }
 .gm-app-tile b, .gm-dock-icon b {
   position: absolute; top: -.35rem; right: -.4rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; display: grid; place-items: center;
-  border-radius: 1rem; background: #ff3b30; color: #fff; font: 800 .64rem/1 system-ui, sans-serif; border: 2px solid #0b1220;
+  border-radius: 1rem; background: #ff3b30; color: #fff; font: 800 .72rem/1 system-ui, sans-serif; border: 2px solid #0b1220;
 }
 .gm-dock-icon { position: relative; display: grid; place-items: center; }
-.gm-dock-icon b { top: -.45rem; right: -.75rem; border-color: #0e1a2a; min-width: 1rem; height: 1rem; font-size: .58rem; }
+.gm-dock-icon b { top: -.45rem; right: -.75rem; border-color: #0e1a2a; min-width: 1rem; height: 1rem; font-size: .72rem; }
 
 /* Shared list rows (Mail, Messages, Contacts) */
 .gm-phone-list { list-style: none; margin: .3rem 0 0; padding: 0; }
@@ -252,10 +252,10 @@
 .gm-phone-list button:hover { background: #ffffff0a; }
 .gm-row-main { flex: 1; min-width: 0; display: grid; gap: .08rem; }
 .gm-row-main strong, .gm-row-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gm-row-main small { color: #9fb2c8; font-size: .7rem; }
+.gm-row-main small { color: #9fb2c8; font-size: .72rem; }
 .gm-row-top { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
 .gm-row-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
-.gm-row-top time { flex: none; color: #8fa3ba; font-size: .66rem; }
+.gm-row-top time { flex: none; color: #8fa3ba; font-size: .72rem; }
 .gm-row-preview {
   color: #9fb2c8; font-size: .74rem; line-height: 1.3;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -266,7 +266,7 @@
 .is-unread .gm-unread-dot { background: #2f8cff; }
 .is-unread .gm-row-top strong, .is-unread .gm-mail-subject { font-weight: 800; color: #fff; }
 .is-unread .gm-row-top time { color: #5fa8ff; }
-.gm-initials { font-size: .7rem; letter-spacing: .02em; background: linear-gradient(160deg, #5b6f8a, #34465e); border-color: #6f86a3; }
+.gm-initials { font-size: .72rem; letter-spacing: .02em; background: linear-gradient(160deg, #5b6f8a, #34465e); border-color: #6f86a3; }
 .gm-phone-list .gm-phone-avatar { width: 2.35rem; height: 2.35rem; }
 .gm-mail-subject { font-size: .8rem; color: #dce6f2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -279,7 +279,7 @@
 .gm-mail-message h3 { margin: .45rem 0 .5rem; font: 800 1.15rem/1.25 system-ui, sans-serif; }
 .gm-mail-from { display: flex; align-items: center; gap: .55rem; padding-bottom: .55rem; border-bottom: 1px solid #ffffff1a; }
 .gm-mail-from .gm-phone-avatar { width: 2.3rem; height: 2.3rem; }
-.gm-mail-from time { flex: none; align-self: flex-start; color: #8fa3ba; font-size: .64rem; max-width: 7rem; text-align: right; }
+.gm-mail-from time { flex: none; align-self: flex-start; color: #8fa3ba; font-size: .72rem; max-width: 7rem; text-align: right; }
 .gm-mail-body { padding: .6rem 0 .2rem; line-height: 1.5; }
 .gm-mail-body > p { margin: 0 0 .7rem; }
 .gm-mail-signoff { color: #c9d6e6; }
@@ -298,15 +298,15 @@
 .gm-thread-person { display: grid; justify-items: center; gap: .1rem; text-align: center; }
 .gm-thread-person .gm-phone-avatar { width: 2.4rem; height: 2.4rem; }
 .gm-phone-body .gm-thread-person h3 { margin: 0; font: 700 .82rem/1.2 system-ui, sans-serif; }
-.gm-thread-person small { color: #9fb2c8; font-size: .64rem; }
+.gm-thread-person small { color: #9fb2c8; font-size: .72rem; }
 .gm-thread-info { justify-self: end; }
 .gm-thread-empty { text-align: center; padding: 1rem .5rem; }
 .gm-chat-group { gap: .22rem; }
-.gm-phone-body .gm-chat-date { margin: .55rem 0 .2rem; color: #8fa3ba; font-size: .64rem; font-weight: 600; }
+.gm-phone-body .gm-chat-date { margin: .55rem 0 .2rem; color: #8fa3ba; font-size: .72rem; font-weight: 600; }
 .gm-chat-bubble { position: relative; max-width: 80%; font-size: .84rem; }
 .gm-chat-bubble.inbound { background: #2a3442; border-end-start-radius: .25rem; }
 .gm-chat-bubble.outbound { background: linear-gradient(180deg, #2f8cff, #1a6ff0); border-end-end-radius: .25rem; }
-.gm-phone-body .gm-chat-meta { font-size: .62rem; color: #8fa3ba; }
+.gm-phone-body .gm-chat-meta { font-size: .72rem; color: #8fa3ba; }
 .gm-chat-typing { display: flex; }
 .gm-chat-dots { padding: .55rem .7rem; gap: .25rem; }
 .gm-chat-dots i { width: .38rem; height: .38rem; background: #9aa8ba; }
@@ -321,7 +321,7 @@
 .gm-chat-compose {
   margin-top: .5rem; padding: .5rem; border-radius: .9rem; background: #0d1726; border: 1px solid #2b3d55;
 }
-.gm-chat-compose > span { display: block; margin-bottom: .1rem; color: #9fb2c8; font-size: .66rem; }
+.gm-chat-compose > span { display: block; margin-bottom: .1rem; color: #9fb2c8; font-size: .72rem; }
 .gm-chat-compose button {
   border-radius: 1rem; border: 1px solid #2f8cff; background: #12233b; color: #e6f0ff; padding: .4rem .65rem; text-align: left;
 }
@@ -347,7 +347,7 @@
 .gm-contact-details { margin: 0; border-radius: .75rem; background: #16222f; overflow: hidden; }
 .gm-contact-details div { display: grid; gap: .05rem; padding: .45rem .7rem; }
 .gm-contact-details div + div { border-top: 1px solid #ffffff12; }
-.gm-contact-details dt { color: #8fa3ba; font-size: .66rem; }
+.gm-contact-details dt { color: #8fa3ba; font-size: .72rem; }
 .gm-contact-details dd { margin: 0; }
 
 /* Trade correspondence in the Email app reads as an email chain. */
@@ -365,14 +365,14 @@
 .trade-mail-head { display: grid; grid-template-columns: 1fr auto; gap: .05rem .4rem; padding-bottom: .35rem; margin-bottom: .4rem; border-bottom: 1px solid #ffffff1a; }
 .trade-mail-head strong { color: #fff; }
 .trade-mail-head span { font-size: .78rem; color: #b9c9dc; }
-.trade-mail-head time, .trade-mail-head small { font-size: .66rem; color: #8fa3ba; }
-.trade-mail-head .trade-entry-standing { grid-column: 1 / -1; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #8fa3ba; }
+.trade-mail-head time, .trade-mail-head small { font-size: .72rem; color: #8fa3ba; }
+.trade-mail-head .trade-entry-standing { grid-column: 1 / -1; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #8fa3ba; }
 .trade-mail.trade-entry-claim .trade-entry-standing { color: #f3c55b; }
 .trade-mail .trade-entry-flag { color: #ff8a80; }
 .trade-mail-signoff { display: grid; color: #b9c9dc; margin-bottom: 0; }
 .trade-mail-signoff span:nth-child(2) { font-weight: 700; color: #fff; }
-.trade-reply-heading { margin: .3rem 0 0; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #9fb2c8; }
-.trade-reply-draft { display: block; color: #b9c9dc; font-style: italic; font-size: .7rem; }
+.trade-reply-heading { margin: .3rem 0 0; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #9fb2c8; }
+.trade-reply-draft { display: block; color: #b9c9dc; font-style: italic; font-size: .72rem; }
 
 /* Main-page launcher: a handset with a notification badge that buzzes while something is waiting. */
 .gm-phone { position: relative; align-items: center; }
@@ -391,7 +391,7 @@
 .gm-phone-launch[data-alert] .gm-phone-launch-handset { background: linear-gradient(160deg, #ff7a6b, #d4263a); }
 .gm-phone-launch-badge {
   position: absolute; top: -.4rem; right: -.35rem; min-width: 1.25rem; height: 1.25rem; padding: 0 .3rem; display: grid; place-items: center;
-  border-radius: 1rem; background: #ff3b30; color: #fff; font: 800 .68rem/1 system-ui, sans-serif; border: 2px solid #0b1220;
+  border-radius: 1rem; background: #ff3b30; color: #fff; font: 800 .72rem/1 system-ui, sans-serif; border: 2px solid #0b1220;
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.reduced-motion) .gm-phone-launch[data-alert] .gm-phone-launch-handset { animation: gm-buzz 4s ease-in-out infinite; }
@@ -420,6 +420,6 @@
 .gm-phone-toast-icon.gm-app-texts { background: linear-gradient(160deg, #5fe07a, #1c9b3c); }
 .gm-phone-toast-text { flex: 1; min-width: 0; display: grid; gap: .1rem; font-size: .76rem; line-height: 1.3; }
 .gm-phone-toast-text > span:first-child { display: flex; justify-content: space-between; gap: .4rem; }
-.gm-phone-toast-text small { display: inline-flex; align-items: center; gap: .15rem; color: #9fb2c8; font-size: .64rem; }
+.gm-phone-toast-text small { display: inline-flex; align-items: center; gap: .15rem; color: #9fb2c8; font-size: .72rem; }
 .gm-phone-toast-text > span:last-child { color: #c9d6e6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gm-phone-toast-close { border: 0; background: none; color: #9fb2c8; cursor: pointer; padding: .4rem; align-self: flex-start; }

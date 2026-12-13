@@ -18,10 +18,10 @@ const careersDir = path.join(dataDir, 'Saves', 'careers');
 const extraArgs = (process.env.ELECTRON_EXTRA_ARGS ?? '').split(' ').filter(Boolean);
 const pageErrors = [];
 
-async function launch() {
+async function launch(env = {}, dir = dataDir) {
   const app = await _electron.launch({
     args: [desktopDir, ...extraArgs], executablePath: require('electron'),
-    env: { ...process.env, HARDWOOD_DATA_DIR: dataDir },
+    env: { ...process.env, HARDWOOD_DATA_DIR: dir, ...env },
   });
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
@@ -127,6 +127,13 @@ await page.getByText(/damaged/i).first().waitFor();
 assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')));
 await app.close();
 
+// 6. On a Steam Deck (or in Big Picture) a first start uses the TV layout.
+const deckDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-deck-'));
+({ app, page } = await launch({ SteamDeck: '1' }, deckDir));
+assert.ok(await page.evaluate(() => document.body.classList.contains('density-tv')), 'Steam Deck start should use the TV layout');
+await app.close();
+fs.rmSync(deckDir, { recursive: true, force: true });
+
 assert.deepEqual(pageErrors, []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
-  + `disk-full report without overwrite, damaged-file start-up passed. Data folder: ${dataDir}`);
+  + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout passed. Data folder: ${dataDir}`);

@@ -277,7 +277,8 @@ export function App({ initialNamed, storageNotice }: {
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
-    return saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV' ? saved : 'Compact';
+    if (saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV') return saved;
+    return desktopBridge()?.info().bigScreen ? 'TV' : 'Compact';
   });
   const [focusMode, setFocusMode] = useState<FocusMode>(() => {
     if (typeof window === 'undefined') return 'My Team';

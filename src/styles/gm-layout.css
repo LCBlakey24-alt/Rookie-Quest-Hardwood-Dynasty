@@ -142,7 +142,7 @@
 .gm-inbox-main p { margin: 0; color: #c7d3de; font-size: .9rem; line-height: 1.4; }
 .gm-inbox-item:not([data-unread]) .gm-inbox-main p { color: #95a5b4; }
 .gm-inbox-meta { display: flex; flex-wrap: wrap; gap: .3rem; }
-.gm-inbox-pill { font-size: .7rem; font-weight: 700; letter-spacing: .02em; padding: .1rem .45rem; border-radius: 3px; background: #ffffff10; color: #b6c4d1; }
+.gm-inbox-pill { font-size: .72rem; font-weight: 700; letter-spacing: .02em; padding: .1rem .45rem; border-radius: 3px; background: #ffffff10; color: #b6c4d1; }
 .gm-inbox-pill[data-kind=high] { background: #ff6b5f26; color: #ffb3ab; }
 .gm-inbox-pill[data-kind=pin] { background: #f0b27926; color: #f3d0a8; }
 .gm-inbox-actions { display: flex; flex-wrap: wrap; gap: .1rem .6rem; align-items: center; justify-content: flex-end; max-width: 22rem; }
