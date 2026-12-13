@@ -145,7 +145,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           </div>
         </article>}
 
-        <article className="panel result-detail-panel">
+        {!employment && <article className="panel result-detail-panel">
           <div className="panel-header">
             <div>
               <p className="eyebrow">Recruitment Room</p>
@@ -163,7 +163,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
                 : `${displayMoney(spendingRoom)} below the modelled annual wage budget.`}</span>
             </div>
           </div>
-        </article>
+        </article>}
       </section>
 
       <section className="result-grid">
@@ -216,21 +216,12 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
 
 function FinanceRow({ label, value, helper }: { label: string; value: string; helper: string }) {
   return (
-    <div className="box-score-row">
+    <div className="box-score-row gm-finance-row">
       <div>
         <strong>{label}</strong>
         <span>{helper}</span>
       </div>
-      <StatBlock label="VALUE" value={value} />
-    </div>
-  );
-}
-
-function StatBlock({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="stat-block">
-      <strong>{value}</strong>
-      <span>{label}</span>
+      <strong className="gm-finance-value">{value}</strong>
     </div>
   );
 }

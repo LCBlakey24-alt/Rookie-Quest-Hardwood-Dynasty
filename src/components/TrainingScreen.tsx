@@ -59,7 +59,7 @@ export function TrainingScreen({ team, trainingFocus, routine, preparationDue, o
       </article>
       <article className="panel tactics-panel">
         <h4>Default practice focus</h4>
-        <p className="muted">Tuesday and Thursday unless overridden in Club routine or delegated to staff. Effects are per session, before rating limits.</p>
+        <p className="muted">Tuesday and Thursday unless overridden in the dashboard’s Today card or delegated to staff. Effects are per session, before rating limits.</p>
         <div className="tactical-control-list">
           {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) => {
             const { form, morale, fatigue } = PRACTICE_EFFECTS[focus];

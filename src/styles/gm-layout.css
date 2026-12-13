@@ -1,0 +1,198 @@
+/* GM shell layout pass (December 2026): consistent controls on every GM page, the Today card,
+   the dashboard grid and the inbox message list. Loaded last so it settles older overrides. */
+
+/* --- Controls ------------------------------------------------------------------------------ */
+/* global.css strips .secondary-action and .option-button to bare text. Office pages restored them
+   under [data-office]; this gives the Dashboard, Results and Playoffs the same buttons. */
+:root:not([data-high-contrast="true"]) .gm-career-view {
+  .secondary-action:not(:disabled), .option-button:not(:disabled) {
+    border: 1px solid #47596a !important; background: #1a2734 !important; color: #e1eaf1;
+  }
+  .secondary-action:not(:disabled):hover, .option-button:not(:disabled):hover { border-color: #7d93a8 !important; }
+  .secondary-action:disabled, .option-button:disabled { border: 1px dashed #3a4856 !important; background: transparent !important; color: #7f8e9b; }
+  .option-button.active, .option-button[aria-pressed=true] {
+    border-color: var(--club-accent, #f97316) !important; background: var(--club-ink, #101a24) !important; color: var(--club-accent, #f97316) !important;
+  }
+}
+.gm-career-view :is(.secondary-action, .option-button) { border-radius: 4px; min-height: 2.35rem; padding: .45rem .8rem; }
+.gm-career-view .option-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; }
+.gm-career-view .option-row > .secondary-action { width: auto; margin-top: 0; }
+
+.gm-career-view select,
+.gm-career-view input:is([type=text], [type=search], [type=number], :not([type])) {
+  font: inherit; font-size: .92rem; color: #edf4f6; background-color: #18232f;
+  border: 1px solid #576879; border-radius: 4px; min-height: 2.25rem; padding: .3rem .6rem; max-width: 100%;
+}
+.gm-career-view select {
+  appearance: none; padding-inline-end: 2rem; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23b6c4d1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .65rem center;
+}
+.gm-career-view select:hover { border-color: #7d93a8; }
+.gm-career-view :is(select, input):focus-visible { outline: 2px solid rgba(56, 189, 248, .85); outline-offset: 2px; }
+.gm-career-view select option { color: #edf4f6; background: #18232f; }
+.gm-career-view label:has(> select) { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.gm-career-view fieldset {
+  border: 1px solid var(--office-edge, #354352); border-radius: 6px; padding: .7rem .85rem .8rem; margin: .6rem 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1.2rem;
+}
+.gm-career-view fieldset > legend { padding: 0 .35rem; font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--office-muted, #b6c4d1); }
+.gm-career-view fieldset > p { margin: 0; flex-basis: 100%; }
+:root[data-high-contrast="true"] .gm-career-view select { background-image: none; appearance: auto; padding-inline-end: .6rem; }
+
+/* --- Today card ------------------------------------------------------------------------------ */
+.gm-career-view .gm-today { display: grid; gap: .8rem; padding: .9rem 1rem 1rem; }
+.gm-today-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1.2rem; }
+.gm-today-head h3 { margin: .1rem 0 .15rem; font-size: 1.35rem; }
+.gm-today-head p { margin: 0; }
+.gm-career-view .gm-today .gm-advance {
+  width: auto; min-width: 13rem; margin: 0; padding: .8rem 1.4rem; font-size: 1.02rem; border-radius: 6px;
+}
+.gm-career-view .gm-today .gm-today-event { width: auto; justify-self: start; margin: 0; }
+.gm-today-alert { display: grid; gap: .35rem; justify-items: start; }
+.gm-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .7rem; }
+.gm-today-block {
+  display: grid; align-content: start; gap: .55rem; padding: .7rem .8rem;
+  border: 1px solid var(--office-edge, #354352); border-radius: 6px; background: #ffffff06;
+}
+.gm-today-block h4 { margin: 0; font-size: .78rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--office-muted, #b6c4d1); }
+.gm-today-block p { margin: 0; }
+.gm-today-block fieldset { margin: 0; border: 0; padding: 0; }
+.gm-today-block fieldset > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.gm-today-leads { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.gm-segmented { display: inline-flex; flex-wrap: wrap; gap: 0; }
+.gm-career-view .gm-segmented { justify-self: start; border: 0 !important; background: none !important; padding: 0; }
+.gm-career-view .gm-segmented > .option-button { border-radius: 0; margin: 0; width: auto; flex: none; padding-inline: 1rem; }
+.gm-career-view .gm-segmented > .option-button:first-child { border-radius: 4px 0 0 4px; }
+.gm-career-view .gm-segmented > .option-button:last-child { border-radius: 0 4px 4px 0; margin-inline-start: -1px; }
+.gm-today-links { display: flex; flex-wrap: wrap; gap: .45rem; }
+.gm-career-view .gm-today-links > .secondary-action { width: auto; margin: 0; font-size: .86rem; min-height: 2.1rem; padding: .35rem .7rem; }
+@media (max-width: 700px) {
+  .gm-career-view .gm-today .gm-advance { width: 100%; min-width: 0; }
+  .gm-today-head > div { flex-basis: 100%; }
+}
+
+/* --- Dashboard grid --------------------------------------------------------------------------- */
+.gm-career-view .gm-dashboard { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem; }
+.gm-dashboard > .stat-panel { grid-column: span 2; min-height: 6.2rem; padding: .8rem .9rem; }
+.gm-dashboard > .stat-panel strong { font-size: 1.75rem; letter-spacing: -0.02em; }
+.gm-dashboard > :is(.gm-dashboard-tasks, .gm-dashboard-objective) { grid-column: span 3; padding: .8rem .9rem; }
+.gm-dashboard > .gm-dashboard-result { grid-column: span 2; padding: .8rem .9rem; }
+.gm-dashboard > .gm-dashboard-standings { grid-column: span 4; padding: .8rem .9rem; }
+.gm-dashboard > .gm-dashboard-standings[data-solo] { grid-column: 1 / -1; }
+.gm-dashboard-standings h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.gm-dashboard .panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+.gm-dashboard .panel-header h3 { margin: .1rem 0 .3rem; }
+.gm-task-list { margin: .2rem 0 0; padding-inline-start: 1.1rem; display: grid; gap: .35rem; }
+.gm-dashboard .meter-cell { margin-top: .6rem; }
+.gm-career-view .gm-dashboard-standings tr[aria-current=true] { background: color-mix(in srgb, var(--club-accent, #f97316) 14%, transparent); }
+.gm-career-view .gm-dashboard-standings tr[aria-current=true] > :first-child { box-shadow: inset 3px 0 0 var(--club-accent, #f97316); }
+.gm-career-view .gm-dashboard-standings .nabl-table { width: 100%; }
+.gm-career-view .gm-dashboard-standings .nabl-table :is(th, td):not(:nth-child(-n+2)) { text-align: end; width: 4.5rem; }
+.gm-career-view .gm-dashboard-standings .nabl-table :is(th, td):first-child { text-align: start; width: 3.5rem; }
+@media (max-width: 520px) {
+  .gm-career-view .gm-dashboard-standings .nabl-table :is(th, td):nth-child(3) { display: none; }
+  .gm-career-view .gm-dashboard-standings .nabl-table :is(th, td):not(:nth-child(-n+2)) { width: 2.6rem; }
+  .gm-career-view .gm-dashboard-standings .nabl-table :is(th, td):first-child { width: 2.4rem; }
+}
+@media (max-width: 900px) {
+  .gm-career-view .gm-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-dashboard > .stat-panel { grid-column: span 1; }
+  .gm-dashboard > .stat-panel:last-of-type { grid-column: 1 / -1; }
+  .gm-dashboard > :is(.gm-dashboard-tasks, .gm-dashboard-objective, .gm-dashboard-result, .gm-dashboard-standings) { grid-column: 1 / -1; }
+}
+
+/* --- Settings: career save ------------------------------------------------------------------------- */
+.gm-settings-save { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid #ffffff1f; display: grid; gap: .45rem; }
+.gm-settings-save h3 { margin: 0; font-size: 1rem; }
+.gm-settings-save p { margin: 0; }
+.gm-settings-save .option-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.gm-settings-save .option-button { border: 1px solid #576879 !important; background: #18232f !important; color: #edf4f6; padding: .45rem .8rem; border-radius: 4px; }
+
+/* --- Inbox ------------------------------------------------------------------------------------- */
+.gm-inbox { display: grid; gap: .7rem; }
+.gm-career-view .gm-inbox-next { display: flex; gap: 1rem; align-items: center; padding: .8rem 1rem; box-shadow: inset 3px 0 0 var(--club-accent, #f97316) !important; }
+.gm-career-view .gm-inbox-next[data-priority=High] { box-shadow: inset 3px 0 0 #ff6b5f !important; }
+.gm-inbox-next > div { display: grid; gap: .15rem; }
+.gm-inbox-next .eyebrow { margin: 0; }
+.gm-career-view .gm-inbox-panel { padding: .8rem 1rem; display: grid; gap: .6rem; }
+.gm-inbox-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+.gm-inbox-filters { display: flex; flex-wrap: wrap; gap: .35rem; }
+.gm-career-view .gm-inbox-filters > .option-button { width: auto; margin: 0; display: inline-flex; align-items: center; gap: .4rem; }
+.gm-inbox-count { min-width: 1.3rem; padding: .05rem .35rem; border-radius: 1rem; background: #ffffff14; font-size: .74rem; text-align: center; }
+.gm-career-view .gm-inbox-search { flex: 1 1 14rem; max-width: 20rem; }
+.gm-inbox-types { display: flex; flex-wrap: wrap; gap: .3rem; }
+.gm-inbox-type {
+  font: inherit; font-size: .78rem; font-weight: 700; color: #c3d0dc; background: none; cursor: pointer;
+  border: 1px solid #3c4b59; border-radius: 1rem; padding: .2rem .65rem;
+}
+.gm-inbox-type[aria-pressed=true] { color: #fff; background: #2b3b4b; border-color: #8aa0b5; }
+.gm-inbox-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--office-edge, #354352); }
+.gm-inbox-item {
+  display: grid; grid-template-columns: .7rem minmax(0, 1fr) auto; gap: .2rem .8rem; align-items: start;
+  padding: .75rem .3rem; border-bottom: 1px solid var(--office-edge, #354352);
+}
+.gm-inbox-dot { width: .55rem; height: .55rem; margin-top: .4rem; border-radius: 50%; }
+.gm-inbox-item[data-unread] .gm-inbox-dot { background: #4fa3ff; }
+.gm-inbox-item[data-unread][data-priority=High] .gm-inbox-dot { background: #ff6b5f; }
+.gm-inbox-main { display: grid; gap: .25rem; min-width: 0; }
+.gm-inbox-title { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.gm-inbox-title strong { font-weight: 600; }
+.gm-inbox-item[data-unread] .gm-inbox-title strong { font-weight: 800; }
+.gm-inbox-main p { margin: 0; color: #c7d3de; font-size: .9rem; line-height: 1.4; }
+.gm-inbox-item:not([data-unread]) .gm-inbox-main p { color: #95a5b4; }
+.gm-inbox-meta { display: flex; flex-wrap: wrap; gap: .3rem; }
+.gm-inbox-pill { font-size: .7rem; font-weight: 700; letter-spacing: .02em; padding: .1rem .45rem; border-radius: 3px; background: #ffffff10; color: #b6c4d1; }
+.gm-inbox-pill[data-kind=high] { background: #ff6b5f26; color: #ffb3ab; }
+.gm-inbox-pill[data-kind=pin] { background: #f0b27926; color: #f3d0a8; }
+.gm-inbox-actions { display: flex; flex-wrap: wrap; gap: .1rem .6rem; align-items: center; justify-content: flex-end; max-width: 22rem; }
+.gm-career-view .gm-inbox-actions > .gm-inbox-open { width: auto; margin: 0; min-height: 2rem; padding: .3rem .7rem; font-size: .82rem; }
+.gm-inbox-link {
+  font: inherit; font-size: .8rem; font-weight: 700; color: #9fc6ea; background: none; border: 0; padding: .3rem .1rem; cursor: pointer;
+}
+.gm-inbox-link:hover { color: #fff; text-decoration: underline; }
+.gm-inbox-link:focus-visible { outline: 2px solid rgba(56, 189, 248, .85); outline-offset: 2px; }
+.gm-inbox-empty { margin: .4rem 0; color: #b6c4d1; }
+.gm-inbox-bulk { display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: flex-end; }
+@media (max-width: 700px) {
+  .gm-inbox-item { grid-template-columns: .7rem minmax(0, 1fr); }
+  .gm-inbox-actions { grid-column: 2; justify-content: flex-start; max-width: none; }
+  .gm-career-view .gm-inbox-search { max-width: none; }
+}
+
+/* --- Board & Finance and shared office rows ---------------------------------------------------- */
+.gm-career-view .action-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.gm-career-view .action-row > :is(.secondary-action, .primary-action) { width: auto; margin: 0; }
+.gm-price-options { list-style: none; margin: .5rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
+.gm-price-option {
+  display: grid; gap: .35rem; align-content: space-between; padding: .7rem .8rem;
+  border: 1px solid var(--office-edge, #354352); border-radius: 6px; background: #ffffff05;
+}
+.gm-price-option > strong { font-size: 1.15rem; }
+.gm-price-option > span { color: var(--office-muted, #b6c4d1); font-size: .86rem; }
+.gm-price-option[data-selected] { border-color: var(--club-accent, #f97316); background: color-mix(in srgb, var(--club-accent, #f97316) 9%, transparent); }
+.gm-career-view .gm-price-option > .secondary-action { width: 100%; margin: .2rem 0 0; }
+.gm-career-view[data-office] .panel > ul:not([class]) { list-style: none; margin: .4rem 0 .6rem; padding: 0; display: grid; gap: 0; }
+.gm-career-view[data-office] .panel > ul:not([class]) > li { padding: .32rem 0; border-bottom: 1px solid #ffffff12; }
+
+/* --- Calendar strip on phones: snap to whole days and fade the edge to show it scrolls ------------- */
+@media (max-width: 700px) {
+  .gm-calendar-strip .gm-calendar-days { scroll-snap-type: x mandatory; mask-image: linear-gradient(to right, #000 82%, transparent); }
+  .gm-calendar-strip .gm-calendar-days li { scroll-snap-align: start; }
+}
+.gm-career-view .gm-finance-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.gm-finance-value { font-size: 1.15rem; font-variant-numeric: tabular-nums; color: #f3d6b0; white-space: nowrap; }
+.gm-career-view [aria-label="Board directors"] .box-score-row > div:first-child > span { display: block; }
+.gm-career-view [aria-label="Board directors"] .box-score-row > div:first-child > span + span { color: var(--office-muted, #b6c4d1); margin-top: .1rem; }
+.gm-career-view .result-grid:has(> :only-child) > * { grid-column: 1 / -1; }
+.gm-career-view .result-grid:empty { display: none; }
+.gm-settings-save { padding: .9rem 1.15rem 1.1rem; margin-top: .4rem; }
+.gm-career-view .gm-today a.gm-advance { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: #fff7ed; }
+.gm-career-view .gm-today .gm-advance:disabled { opacity: .55; cursor: progress; }
+@media (pointer: coarse), (max-width: 700px) {
+  .gm-career-view :is(select, input:is([type=text], [type=search], [type=number], :not([type]))) { min-height: 44px; }
+  .gm-career-view :is(.secondary-action, .option-button) { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  .gm-inbox-link, .gm-inbox-type { min-height: 44px; padding-inline: .5rem; }
+}

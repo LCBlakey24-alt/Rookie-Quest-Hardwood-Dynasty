@@ -1,6 +1,6 @@
 # Staff responsibilities: manager control first
 
-Staff has its own screen. The same duties are available from Dashboard → Club routine → Review staff plans.
+Staff has its own screen. The same duties are available from Dashboard → Today → Review staff plans.
 
 - **Elsie Ward, Development Coach:** suggests a practice focus for each upcoming session. She uses Recovery when there is an injury or enough accumulated fatigue, otherwise Balanced. The manager can set a recurring practice plan, delegate it, or replace one delegated session. The override is consumed that day and is recorded as the manager's decision.
 - **Mara Owen, Assistant Coach:** projects a lineup with adjustments for injuries and fatigue. Compare both lineups at projected tip-off fitness, including starters and regulation minutes. A delegated lineup never overwrites the saved manual plan. Choose the manual plan for the next managed fixture only, or take back the duty indefinitely. The normal minute balancing still applies.
