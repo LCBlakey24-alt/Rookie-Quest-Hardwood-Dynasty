@@ -75,7 +75,7 @@ npm run pack:linux     # release/linux-unpacked/hardwood-dynasty
 npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
 ```
 
-Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the test. Set `HARDWOOD_DATA_DIR` to point a run at a disposable data folder.
+Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the test. CI runs this test in a separate `desktop` job (`.github/workflows/build.yml`) on every pull request. Set `HARDWOOD_DATA_DIR` to point a run at a disposable data folder.
 
 The Windows folder is built with `signAndEditExecutable: false`, so it builds on Linux without Wine. Before a real release, build on Windows, or with Wine, so the icon and version information are embedded, and sign the executable.
 

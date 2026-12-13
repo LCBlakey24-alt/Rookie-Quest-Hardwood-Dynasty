@@ -38,3 +38,33 @@ jobs:
 
       - name: Build app
         run: npm run build
+
+  desktop:
+    # Steam build: package the shell around the web build and prove saves survive
+    # a restart, a full disk and a damaged file (desktop/test/desktop-e2e.mjs).
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the web game
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the desktop shell
+        working-directory: desktop
+        run: npm ci
+
+      - name: Desktop save and display test
+        working-directory: desktop
+        env:
+          # Ubuntu runners block Chromium's sandbox; the test uses a disposable data folder.
+          ELECTRON_EXTRA_ARGS: --no-sandbox
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node test/desktop-e2e.mjs

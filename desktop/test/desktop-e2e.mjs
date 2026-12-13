@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { _electron } = require(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const { _electron } = require(process.env.PLAYWRIGHT_MODULE ?? 'playwright-core');
 const desktopDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const shots = process.env.SCREENSHOT_DIR;
 // Non-ASCII on purpose: Windows profile folders often contain accented or CJK names.

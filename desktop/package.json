@@ -16,16 +16,42 @@
   },
   "devDependencies": {
     "electron": "45.7.0",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.63.0"
   },
   "build": {
     "appId": "games.rookiequest.hardwooddynasty",
     "productName": "Hardwood Dynasty",
-    "directories": { "output": "release" },
-    "files": ["main.cjs", "preload.cjs", "fileStore.cjs", "package.json"],
-    "extraResources": [{ "from": "../dist", "to": "web" }],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "fileStore.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "web"
+      }
+    ],
     "asar": true,
-    "win": { "target": ["dir"], "icon": "../public/art/hardwood-dynasty.ico", "signAndEditExecutable": false },
-    "linux": { "target": ["dir"], "icon": "../public/art/hardwood-dynasty-icon.png", "category": "Game", "executableName": "hardwood-dynasty" }
+    "win": {
+      "target": [
+        "dir"
+      ],
+      "icon": "../public/art/hardwood-dynasty.ico",
+      "signAndEditExecutable": false
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "../public/art/hardwood-dynasty-icon.png",
+      "category": "Game",
+      "executableName": "hardwood-dynasty"
+    }
   }
 }
