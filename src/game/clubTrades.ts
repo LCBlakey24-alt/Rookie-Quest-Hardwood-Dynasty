@@ -9,6 +9,7 @@ import { getSuggestedWageBudget } from './freeAgents';
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { playerSkills } from './playerSkills';
+import { WEEK_DAYS } from './managerRoutine';
 
 export const starterTradeRules = { id: 'bsbl-domestic-v1', throughRound: BSBL_RULES.tradeThroughRound } as const;
 export type TradeTerms = { rivalId: string; outgoingId: string; incomingId: string };
@@ -16,15 +17,25 @@ type RivalReply = { kind: 'accept' | 'reject'; reason: string }
   | { kind: 'counter'; reason: string; outgoingId: string; outgoingName: string };
 type ReviewStaff = { name: string; ability: number };
 type RivalClaim = { point: 'creation' | 'shooting' | 'inside' | 'availability'; quote: string };
-type TradeScoutReview = { by: string; read: string; confidence: 'limited' | 'good' };
-type TradeMedicalReview = { by: string; kind: 'cleared' | 'failed' | 'refused'; clock: GMClock; report: string };
+type TradeScoutReview = { by: string; read: string; confidence: 'limited' | 'good'; clock?: GMClock };
+export type TradeMedicalReview = { by: string; kind: 'cleared' | 'failed' | 'refused'; clock: GMClock; report: string };
 export type ClubTradeOffer = TradeTerms & {
   number: number; sent: GMClock; reply: RivalReply; rivalName: string; rivalGM: string; outgoingName: string; incomingName: string;
   closed?: 'withdrawn' | 'completed' | 'rival-withdrew';
+  closedAt?: GMClock; // Older saves omit it; the conversation then shows the outcome undated.
   claim?: RivalClaim;
   scout?: TradeScoutReview;
   medical?: TradeMedicalReview;
+  // Earlier reviews of these same terms stay on record, oldest first, once a newer one replaces them.
+  medicalHistory?: TradeMedicalReview[];
 };
+export type TradeOutcome = 'declined' | 'countered' | 'agreed-unconfirmed' | 'awaiting-reply' | 'withdrawn' | 'completed' | 'rival-withdrew';
+/** A replaced offer, kept read-only so the GM can see the negotiation without acting on it. */
+export type ArchivedTradeOffer = {
+  number: number; sent: GMClock; rivalId: string; rivalName: string; rivalGM: string; outgoingName: string; incomingName: string;
+  outcome: TradeOutcome | 'expired'; replacedBy: number;
+};
+const ARCHIVE_LIMIT = 8;
 export type CompletedClubTrade = TradeTerms & { season: number; round: number; rivalName: string; outgoingName: string; incomingName: string };
 export type TradeContext = {
   team: Team; clubs: Team[]; history: CareerHistory; clock: GMClock; round?: number; busy?: boolean;
@@ -86,6 +97,26 @@ function rivalInterest({ outgoing, incoming, rival, awayWages }: ValidTrade) {
   return { need, score: value(outgoing) - value(incoming) + need - cost + savings };
 }
 
+/** True only when this exact offer is the live one; an action from an older message must not touch its replacement. */
+export function isCurrentTradeOffer(history: CareerHistory, number: number | undefined) {
+  return number === undefined || history.clubTradeOffer?.number === number;
+}
+
+export function tradeOutcome(offer: ClubTradeOffer, clock: GMClock): TradeOutcome {
+  if (offer.closed) return offer.closed;
+  if (!replyIsVisible(offer, clock)) return 'awaiting-reply';
+  return offer.reply.kind === 'accept' ? 'agreed-unconfirmed' : offer.reply.kind === 'counter' ? 'countered' : 'declined';
+}
+
+function archiveOffer(history: CareerHistory, offer: ClubTradeOffer | undefined, replacedBy: number, clock: GMClock) {
+  const past = Array.isArray(history.pastTradeOffers) ? history.pastTradeOffers : [];
+  if (!offer) return past;
+  const { number, sent, rivalId, rivalName, rivalGM, outgoingName, incomingName } = offer;
+  return [...past, { number, sent, rivalId, rivalName, rivalGM, outgoingName, incomingName,
+    // An open offer from an earlier season lapsed when that season ended, whatever its reply said.
+    outcome: !offer.closed && offer.sent.season !== clock.season ? 'expired' as const : tradeOutcome(offer, clock), replacedBy }].slice(-ARCHIVE_LIMIT);
+}
+
 export function replyIsVisible(offer: ClubTradeOffer, clock: GMClock) {
   return clock.season > offer.sent.season || (clock.season === offer.sent.season &&
     (clock.clubGamesPlayed > offer.sent.clubGamesPlayed || (clock.clubGamesPlayed === offer.sent.clubGamesPlayed && clock.day > offer.sent.day)));
@@ -112,7 +143,8 @@ export function submitClubTrade(context: TradeContext, terms: TradeTerms): Caree
       outgoingId: counter.id, outgoingName: counter.name };
   }
   const number = (Number.isSafeInteger(prior?.number) ? prior!.number : 0) + 1;
-  return { ...context.history, clubTradeOffer: { ...terms, number, sent: { ...context.clock }, reply,
+  return { ...context.history, pastTradeOffers: archiveOffer(context.history, prior, number, context.clock),
+    clubTradeOffer: { ...terms, number, sent: { ...context.clock }, reply,
     rivalName: preview.rival.name, rivalGM: generatedPersonName(careerRng(`club-gm:${preview.rival.id}`)),
     outgoingName: preview.outgoing.name, incomingName: preview.incoming.name,
     ...(reply.kind !== 'reject' ? { claim: rivalSellingPoint(preview, context.clock.season) } : {}) } };
@@ -144,7 +176,8 @@ function agreedTrade(context: TradeContext) {
   return preview.ok ? { offer, preview } : null;
 }
 
-export function requestTradeScout(context: TradeContext): CareerHistory | null {
+export function requestTradeScout(context: TradeContext, offerNumber?: number): CareerHistory | null {
+  if (!isCurrentTradeOffer(context.history, offerNumber)) return null;
   const deal = agreedTrade(context);
   const scout = context.reviewers?.scout;
   if (!deal || deal.offer.scout || !qualifiedTradeReviewer(scout)) return null;
@@ -163,7 +196,7 @@ export function requestTradeScout(context: TradeContext): CareerHistory | null {
     observed >= 71 ? 'I see a usable skill in the right role. I would not pay a premium on that claim alone.' :
     'I would not plan a role around that claim. My scouting read does not support it.') +
     ' This is a scouting opinion, not a medical clearance.';
-  return { ...context.history, clubTradeOffer: { ...deal.offer, scout: { by: scout.name, read, confidence: scout.ability >= 75 ? 'good' : 'limited' } } };
+  return { ...context.history, clubTradeOffer: { ...deal.offer, scout: { by: scout.name, read, confidence: scout.ability >= 75 ? 'good' : 'limited', clock: { ...context.clock } } } };
 }
 
 export function medicalReviewIsCurrent(offer: ClubTradeOffer, clock: GMClock) {
@@ -177,7 +210,8 @@ export function tradeMedicalBlock(offer: ClubTradeOffer, clock: GMClock): string
   if (offer.medical.kind === 'failed') return 'The player did not clear their medical. This offer cannot be confirmed.';
 }
 
-export function requestTradeMedical(context: TradeContext): CareerHistory | null {
+export function requestTradeMedical(context: TradeContext, offerNumber?: number): CareerHistory | null {
+  if (!isCurrentTradeOffer(context.history, offerNumber)) return null;
   const deal = agreedTrade(context);
   const medic = context.reviewers?.medic;
   if (!deal || medicalReviewIsCurrent(deal.offer, context.clock) || !qualifiedTradeReviewer(medic)) return null;
@@ -191,11 +225,14 @@ export function requestTradeMedical(context: TradeContext): CareerHistory | null
     : currentMedicalState(context, preview)
       ? { by: medic.name, kind: 'failed', clock: { ...context.clock }, report: 'Not cleared for a full workload now. I would not complete this trade on the present terms.' }
       : { by: medic.name, kind: 'cleared', clock: { ...context.clock }, report: 'Cleared for a normal workload today. This is not a guarantee of future fitness.' };
-  return { ...context.history, clubTradeOffer: { ...offer, medical, ...(refused ? { closed: 'rival-withdrew' } : {}) } };
+  const earlier = [...(Array.isArray(offer.medicalHistory) ? offer.medicalHistory : []), ...(offer.medical ? [offer.medical] : [])];
+  return { ...context.history, clubTradeOffer: { ...offer, medical, ...(earlier.length ? { medicalHistory: earlier } : {}),
+    ...(refused ? { closed: 'rival-withdrew' as const, closedAt: { ...context.clock } } : {}) } };
 }
 
-export function confirmClubTrade(context: TradeContext) {
+export function confirmClubTrade(context: TradeContext, offerNumber?: number) {
   const { team, clock, history } = context;
+  if (!isCurrentTradeOffer(history, offerNumber)) return null;
   const deal = agreedTrade(context);
   if (!deal || tradeMedicalBlock(deal.offer, clock)) return null;
   const { offer, preview } = deal;
@@ -211,8 +248,23 @@ export function confirmClubTrade(context: TradeContext) {
     freeAgentMarket: availableMarket(history, team).filter(({ player }) => player.id !== outgoingId && player.id !== incomingId),
     replacementWageLimit: baseReplacementWageLimit(history, team),
     completedClubTrades: [...recent, completed],
-    clubTradeOffer: { ...offer, closed: 'completed' as const },
+    clubTradeOffer: { ...offer, closed: 'completed' as const, closedAt: { ...clock } },
   } };
+}
+
+/** Walk away from the live offer. A stale, closed or already-declined offer is left exactly as it was,
+ * so a decline is never recorded as the GM walking away. */
+export function withdrawClubTrade(history: CareerHistory, clock: GMClock, offerNumber?: number): CareerHistory {
+  const offer = history.clubTradeOffer;
+  if (!offer || offer.closed || !isCurrentTradeOffer(history, offerNumber)) return history;
+  if (offer.reply.kind === 'reject' && replyIsVisible(offer, clock)) return history;
+  return { ...history, clubTradeOffer: { ...offer, closed: 'withdrawn', closedAt: { ...clock } } };
+}
+
+/** Trades are BSBL-only, so the club's weekly calendar gives an exact, readable date. */
+export function tradeClockLabel(clock: GMClock) {
+  const day = WEEK_DAYS[clock.day] ?? `Day ${clock.day + 1}`;
+  return `Season ${clock.season} · Week ${clock.clubGamesPlayed + 1} · ${day}`;
 }
 
 export function tradeEmail(history: CareerHistory, clock: GMClock): GMMessage | undefined {
@@ -224,7 +276,7 @@ export function tradeEmail(history: CareerHistory, clock: GMClock): GMMessage | 
     : offer.medical?.kind === 'failed' ? 'Player did not clear the medical' : offer.medical?.kind === 'cleared' ? 'Trade medical completed' : offer.reply.kind === 'accept' ? 'Trade accepted in principle'
     : offer.reply.kind === 'counter' ? 'Counteroffer received' : 'Trade declined';
   return { id: `club-trade-${offer.number}${offer.closed === 'completed' ? '-completed' : offer.medical ? `-medical-${offer.medical.clock?.clubGamesPlayed ?? 0}` : ''}`, channel: 'Email', tradeLink: true,
-    sender: `${offer.rivalGM} · ${offer.rivalName}`, date: `Season ${offer.sent.season} · Trade correspondence`, subject,
+    sender: `${offer.rivalGM} · ${offer.rivalName}`, date: tradeClockLabel(offer.closedAt ?? offer.medical?.clock ?? offer.scout?.clock ?? offer.sent), subject,
     body: offer.closed === 'completed' ? `${offer.incomingName} and ${offer.outgoingName} have changed clubs on their existing contracts.`
       : offer.medical ? `${offer.medical.by}: ${offer.medical.report}${expired ? ' This offer has expired.' : ' No players have moved.'}`
       : `${offer.reply.reason}${counter}${offer.claim ? ` Their manager’s claim: “${offer.claim.quote}” This is not independently verified.` : ''}${expired ? ' This offer has expired.' : ' No players have moved.'}` };

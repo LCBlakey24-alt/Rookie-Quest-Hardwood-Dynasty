@@ -1,15 +1,20 @@
 import { useState } from 'react';
+import { TradeConversationView } from './TradeConversationView';
+import type { TradeConversation } from '../game/tradeConversation';
 import { formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
 import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
 import { rivalCoreRoster } from '../game/rivalRollover';
 
-export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, onMedical }: {
-  context: TradeContext; onOffer: (terms: TradeTerms) => void; onConfirm: () => void; onWithdraw: () => void;
-  onScout?: () => void; onMedical?: () => void;
+export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, onMedical, prefill, conversation }: {
+  context: TradeContext; onOffer: (terms: TradeTerms) => void;
+  // Every offer action names the offer it was shown for, so it cannot land on a replacement.
+  onConfirm: (offerNumber: number) => void; onWithdraw: (offerNumber: number) => void;
+  onScout?: (offerNumber: number) => void; onMedical?: (offerNumber: number) => void;
+  prefill?: TradeTerms; conversation?: TradeConversation;
 }) {
-  const [rivalId, setRival] = useState('');
-  const [outgoingId, setOutgoing] = useState('');
-  const [incomingId, setIncoming] = useState('');
+  const [rivalId, setRival] = useState(prefill?.rivalId ?? '');
+  const [outgoingId, setOutgoing] = useState(prefill?.outgoingId ?? '');
+  const [incomingId, setIncoming] = useState(prefill?.incomingId ?? '');
   const { team, clubs, history, clock } = context;
   const windowOpen = tradeWindowOpen(context);
   const offer = history.clubTradeOffer;
@@ -52,7 +57,7 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
         </div> : onScout && <div className="assistant-note">
           <strong>Independent scouting</strong>
           <span>{eligibleScout ? `Ask ${context.reviewers?.scout?.name} to review the claim.` : 'A qualified scout is unavailable.'}</span>
-          <button type="button" className="secondary-action" disabled={!finalCheck?.ok || !eligibleScout} onClick={onScout}>Request scout report</button>
+          <button type="button" className="secondary-action" disabled={!finalCheck?.ok || !eligibleScout} onClick={() => onScout(active.number)}>Request scout report</button>
         </div>}
         <div className="assistant-note">
           <strong>Medical inspection{active.medical ? ` · ${active.medical.by}` : ''}</strong>
@@ -61,18 +66,18 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
             <span>{eligibleMedic
               ? `Ask ${context.reviewers?.medic?.name} to review readiness. The rival manager can refuse and walk away.`
               : 'A qualified medical reviewer is unavailable.'}</span>
-            <button type="button" className="secondary-action" disabled={!finalCheck?.ok || !eligibleMedic} onClick={onMedical}>Request medical inspection</button>
+            <button type="button" className="secondary-action" disabled={!finalCheck?.ok || !eligibleMedic} onClick={() => onMedical(active.number)}>Request medical inspection</button>
           </>}
         </div>
         {medicalBlock && <p className="warning" role="status">{medicalBlock}</p>}
       </div>}
       <div className="action-row">
-        {approved && <button className="primary-action" type="button" disabled={!finalCheck?.ok || Boolean(medicalBlock)} onClick={onConfirm}>Confirm player swap</button>}
+        {approved && <button className="primary-action" type="button" disabled={!finalCheck?.ok || Boolean(medicalBlock)} onClick={() => onConfirm(active.number)}>Confirm player swap</button>}
         {arrived && active.reply.kind === 'counter' && <button className="secondary-action" type="button" disabled={!windowOpen} onClick={() => {
           if (active.reply.kind !== 'counter') return;
           setRival(active.rivalId); setIncoming(active.incomingId); setOutgoing(active.reply.outgoingId);
         }}>Load counteroffer</button>}
-        <button className="secondary-action" type="button" onClick={onWithdraw}>Withdraw offer</button>
+        {!(arrived && active.reply.kind === 'reject') && <button className="secondary-action" type="button" onClick={() => onWithdraw(active.number)}>Withdraw offer</button>}
       </div>
       {finalCheck && !finalCheck.ok && <p className="warning">{finalCheck.reason}</p>}
     </article>}
@@ -101,6 +106,10 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
         : preview.reason}</p>}
       <button className="option-button" type="button" disabled={!preview?.ok} onClick={() => onOffer(terms)}>Send trade offer</button>
     </fieldset>
+    {conversation && <details className="panel trade-correspondence" open={!active}>
+      <summary>Correspondence for offer {conversation.offerNumber}</summary>
+      <TradeConversationView conversation={conversation} showActions={false} />
+    </details>}
     {history.completedClubTrades?.length ? <article className="panel" aria-label="Trade history">
       <h4>Completed trades</h4>
       <ul>{history.completedClubTrades.slice(-5).reverse().map((trade, index) => <li key={index}>

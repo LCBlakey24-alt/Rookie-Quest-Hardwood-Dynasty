@@ -173,3 +173,253 @@
   from { opacity: 0; transform: translateY(.45rem); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Trade conversation: one dated thread per offer, shared by the phone and the Trade Centre. */
+.trade-conversation { display: grid; gap: 0.6rem; }
+.trade-conversation-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; align-items: center; }
+.trade-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.trade-entry {
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.45);
+  padding: 0.45rem 0.6rem;
+}
+.trade-entry p { margin: 0; }
+.trade-entry-meta { font-size: 0.8rem; margin-bottom: 0.2rem !important; }
+.trade-entry-decision { border-left-color: #60a5fa; }
+.trade-entry-claim { border-left-color: #fbbf24; }
+.trade-entry-claim .trade-entry-standing { color: #fcd34d; }
+.trade-entry-opinion { border-left-color: #a78bfa; }
+.trade-entry-assessment { border-left-color: #34d399; }
+.trade-entry-stale { opacity: 0.72; border-left-style: dashed; }
+.trade-entry-flag { color: #fda4af; font-weight: 700; }
+.trade-conversation-actions { display: grid; gap: 0.45rem; }
+.trade-action { display: grid; gap: 0.15rem; justify-items: start; }
+.trade-earlier summary { cursor: pointer; }
+.trade-earlier ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
+
+/* ---- Phone apps: home screen, Mail, Messages and Contacts that behave like their real counterparts. ---- */
+.gm-phone-status { font-size: .66rem; }
+.gm-phone-indicators { display: inline-flex; align-items: center; gap: .22rem; }
+.gm-phone-titlebar { padding-block: .14rem .3rem; }
+.gm-phone-titlebar h2 { font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; color: #b9c9dc; flex: 1; }
+.gm-phone-titlebar .gm-phone-muted { font-size: .68rem; }
+.gm-phone-body h3.gm-app-title { margin: .1rem 0 .3rem; font: 800 1.45rem/1.15 system-ui, sans-serif; letter-spacing: -.01em; }
+.gm-phone-home { display: block; border: 0; padding: 0; cursor: pointer; }
+.gm-phone-home:hover { background: #d3dce7; }
+
+/* Home screen */
+.gm-phone-screen[data-app="Home"] {
+  background: radial-gradient(120% 70% at 20% 0%, color-mix(in srgb, var(--club-hero-primary, #1d4ed8) 70%, #0b1220), transparent 70%),
+    radial-gradient(90% 60% at 100% 100%, color-mix(in srgb, var(--club-hero-secondary, #f97316) 45%, #0b1220), transparent 70%), #0b1220;
+}
+.gm-phone-screen[data-app="Home"] .gm-phone-titlebar { border-bottom-color: transparent; }
+.gm-home { display: grid; gap: 1.1rem; padding-top: .4rem; }
+.gm-home-widget {
+  display: grid; gap: .12rem; padding: .8rem .9rem; border-radius: 1.1rem;
+  background: #0b1424a8; border: 1px solid #ffffff1f; backdrop-filter: blur(6px);
+}
+.gm-home-widget strong { font: 800 1.6rem/1.1 system-ui, sans-serif; }
+.gm-home-widget span { color: #dbe6f4; font-weight: 650; }
+.gm-home-widget small { color: #b9c9dc; font-size: .72rem; }
+.gm-home-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .7rem .4rem; }
+.gm-app-icon {
+  width: 100%; display: grid; justify-items: center; gap: .3rem; padding: 0; border: 0; background: none; cursor: pointer;
+  color: #f2f6fb; font: 650 .68rem/1.1 system-ui, sans-serif;
+}
+.gm-app-tile {
+  position: relative; width: 3.1rem; height: 3.1rem; display: grid; place-items: center; border-radius: .85rem; color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff40, 0 .35rem .8rem #0006;
+}
+.gm-app-icon:active .gm-app-tile { transform: scale(.94); }
+.gm-app-email .gm-app-tile { background: linear-gradient(160deg, #4fa3ff, #1660d8); }
+.gm-app-texts .gm-app-tile { background: linear-gradient(160deg, #5fe07a, #1c9b3c); }
+.gm-app-contacts .gm-app-tile { background: linear-gradient(160deg, #b9c2cf, #6b7889); }
+.gm-app-news .gm-app-tile { background: linear-gradient(160deg, #ff6b6b, #c81e3a); }
+.gm-app-tile b, .gm-dock-icon b {
+  position: absolute; top: -.35rem; right: -.4rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .28rem; display: grid; place-items: center;
+  border-radius: 1rem; background: #ff3b30; color: #fff; font: 800 .64rem/1 system-ui, sans-serif; border: 2px solid #0b1220;
+}
+.gm-dock-icon { position: relative; display: grid; place-items: center; }
+.gm-dock-icon b { top: -.45rem; right: -.75rem; border-color: #0e1a2a; min-width: 1rem; height: 1rem; font-size: .58rem; }
+
+/* Shared list rows (Mail, Messages, Contacts) */
+.gm-phone-list { list-style: none; margin: .3rem 0 0; padding: 0; }
+.gm-phone-list > li + li { border-top: 1px solid #ffffff14; }
+.gm-phone-list button {
+  width: 100%; display: flex; gap: .55rem; align-items: center; text-align: left; cursor: pointer;
+  color: #edf3fb; background: transparent; border: 0; padding: .55rem .15rem; font: inherit; position: relative;
+}
+.gm-phone-list button:hover { background: #ffffff0a; }
+.gm-row-main { flex: 1; min-width: 0; display: grid; gap: .08rem; }
+.gm-row-main strong, .gm-row-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-row-main small { color: #9fb2c8; font-size: .7rem; }
+.gm-row-top { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+.gm-row-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.gm-row-top time { flex: none; color: #8fa3ba; font-size: .66rem; }
+.gm-row-preview {
+  color: #9fb2c8; font-size: .74rem; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.gm-row-badges { display: flex; gap: .25rem; margin-top: .15rem; }
+.gm-row-chevron { color: #6f8399; flex: none; }
+.gm-unread-dot { width: .5rem; height: .5rem; flex: none; border-radius: 50%; background: transparent; }
+.is-unread .gm-unread-dot { background: #2f8cff; }
+.is-unread .gm-row-top strong, .is-unread .gm-mail-subject { font-weight: 800; color: #fff; }
+.is-unread .gm-row-top time { color: #5fa8ff; }
+.gm-initials { font-size: .7rem; letter-spacing: .02em; background: linear-gradient(160deg, #5b6f8a, #34465e); border-color: #6f86a3; }
+.gm-phone-list .gm-phone-avatar { width: 2.35rem; height: 2.35rem; }
+.gm-mail-subject { font-size: .8rem; color: #dce6f2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Segmented controls */
+.gm-segmented { display: flex; flex-wrap: nowrap; gap: 0; padding: .14rem; border-radius: .6rem; background: #0b1424; border: 1px solid #2b3d55; }
+.gm-segmented button { flex: 1; border: 0; border-radius: .46rem; background: transparent; padding: .3rem .25rem; color: #c3d2e4; }
+.gm-segmented button[aria-pressed="true"] { background: #2a3d57; color: #fff; border: 0; box-shadow: 0 1px 3px #0007; }
+
+/* Mail message */
+.gm-mail-message h3 { margin: .45rem 0 .5rem; font: 800 1.15rem/1.25 system-ui, sans-serif; }
+.gm-mail-from { display: flex; align-items: center; gap: .55rem; padding-bottom: .55rem; border-bottom: 1px solid #ffffff1a; }
+.gm-mail-from .gm-phone-avatar { width: 2.3rem; height: 2.3rem; }
+.gm-mail-from time { flex: none; align-self: flex-start; color: #8fa3ba; font-size: .64rem; max-width: 7rem; text-align: right; }
+.gm-mail-body { padding: .6rem 0 .2rem; line-height: 1.5; }
+.gm-mail-body > p { margin: 0 0 .7rem; }
+.gm-mail-signoff { color: #c9d6e6; }
+.gm-mail-signoff span { color: #9fb2c8; font-size: .78rem; }
+.gm-mail-actions { display: grid; gap: .35rem; }
+.gm-mail-actions:empty { display: none; }
+
+/* Messages thread */
+.gm-thread { display: grid; gap: .1rem; }
+.gm-thread-head {
+  position: sticky; top: -.52rem; z-index: 1; margin: -.52rem -.72rem .3rem; padding: .35rem .6rem .45rem;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start;
+  background: #111c2cf2; border-bottom: 1px solid #ffffff1a; backdrop-filter: blur(6px);
+}
+.gm-thread-head .gm-phone-back { justify-self: start; }
+.gm-thread-person { display: grid; justify-items: center; gap: .1rem; text-align: center; }
+.gm-thread-person .gm-phone-avatar { width: 2.4rem; height: 2.4rem; }
+.gm-phone-body .gm-thread-person h3 { margin: 0; font: 700 .82rem/1.2 system-ui, sans-serif; }
+.gm-thread-person small { color: #9fb2c8; font-size: .64rem; }
+.gm-thread-info { justify-self: end; }
+.gm-thread-empty { text-align: center; padding: 1rem .5rem; }
+.gm-chat-group { gap: .22rem; }
+.gm-phone-body .gm-chat-date { margin: .55rem 0 .2rem; color: #8fa3ba; font-size: .64rem; font-weight: 600; }
+.gm-chat-bubble { position: relative; max-width: 80%; font-size: .84rem; }
+.gm-chat-bubble.inbound { background: #2a3442; border-end-start-radius: .25rem; }
+.gm-chat-bubble.outbound { background: linear-gradient(180deg, #2f8cff, #1a6ff0); border-end-end-radius: .25rem; }
+.gm-phone-body .gm-chat-meta { font-size: .62rem; color: #8fa3ba; }
+.gm-chat-typing { display: flex; }
+.gm-chat-dots { padding: .55rem .7rem; gap: .25rem; }
+.gm-chat-dots i { width: .38rem; height: .38rem; background: #9aa8ba; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .gm-chat-dots i { animation: gm-typing 1.2s infinite ease-in-out; }
+  body:not(.reduced-motion) .gm-chat-dots i:nth-child(2) { animation-delay: .15s; }
+  body:not(.reduced-motion) .gm-chat-dots i:nth-child(3) { animation-delay: .3s; }
+  body:not(.reduced-motion) .gm-chat-group > .gm-chat-bubble:last-of-type { animation: gm-bubble-in 220ms var(--hd-ease-out, ease-out); }
+}
+@keyframes gm-typing { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-.22rem); opacity: 1; } }
+@keyframes gm-bubble-in { from { opacity: 0; transform: translateY(.3rem) scale(.98); } to { opacity: 1; transform: none; } }
+.gm-chat-compose {
+  margin-top: .5rem; padding: .5rem; border-radius: .9rem; background: #0d1726; border: 1px solid #2b3d55;
+}
+.gm-chat-compose > span { display: block; margin-bottom: .1rem; color: #9fb2c8; font-size: .66rem; }
+.gm-chat-compose button {
+  border-radius: 1rem; border: 1px solid #2f8cff; background: #12233b; color: #e6f0ff; padding: .4rem .65rem; text-align: left;
+}
+.gm-chat-compose button:hover { background: #1a3456; }
+
+/* Contact card */
+.gm-contact-search { border-radius: .6rem; background: #0b1424; border-color: #2b3d55; }
+.gm-contact-section h4 {
+  position: sticky; top: -.52rem; margin: .45rem 0 0; padding: .12rem .2rem; font: 800 .7rem/1.3 system-ui, sans-serif;
+  color: #8fb6ff; background: #111c2c;
+}
+.gm-contact-card { display: grid; gap: .55rem; }
+.gm-contact-hero { display: grid; justify-items: center; gap: .2rem; text-align: center; padding-top: .3rem; }
+.gm-avatar-large { width: 5rem; height: 5rem; font-size: 1.5rem; }
+.gm-phone-body .gm-contact-hero h3 { margin: .3rem 0 0; font: 800 1.3rem/1.2 system-ui, sans-serif; }
+.gm-contact-hero small { color: #9fb2c8; }
+.gm-contact-actions { display: flex; justify-content: center; gap: .5rem; }
+.gm-contact-actions button {
+  display: grid; justify-items: center; gap: .15rem; min-width: 5rem; padding: .45rem .7rem; border-radius: .75rem; border: 0;
+  background: #1c2a3d; color: #5fa8ff; cursor: pointer; font: 650 .7rem/1.1 system-ui, sans-serif;
+}
+.gm-contact-note { text-align: center; }
+.gm-contact-details { margin: 0; border-radius: .75rem; background: #16222f; overflow: hidden; }
+.gm-contact-details div { display: grid; gap: .05rem; padding: .45rem .7rem; }
+.gm-contact-details div + div { border-top: 1px solid #ffffff12; }
+.gm-contact-details dt { color: #8fa3ba; font-size: .66rem; }
+.gm-contact-details dd { margin: 0; }
+
+/* Trade correspondence in the Email app reads as an email chain. */
+.trade-mail-chain { display: grid; gap: .55rem; }
+.trade-mail {
+  list-style: none; padding: .55rem .65rem; border-radius: .6rem; background: #16222f; color: #e6edf6;
+  border-inline-start: 3px solid #9aa7b6; line-height: 1.45; font-size: .82rem;
+}
+.trade-mail.trade-entry-decision { border-inline-start-color: #2f8cff; }
+.trade-mail.trade-entry-claim { border-inline-start-color: #e0a100; }
+.trade-mail.trade-entry-opinion { border-inline-start-color: #8b5cf6; }
+.trade-mail.trade-entry-assessment { border-inline-start-color: #16a34a; }
+.trade-mail.trade-entry-stale { opacity: .7; border-inline-start-style: dashed; }
+.trade-mail p { margin: 0 0 .45rem; color: #e6edf6; }
+.trade-mail-head { display: grid; grid-template-columns: 1fr auto; gap: .05rem .4rem; padding-bottom: .35rem; margin-bottom: .4rem; border-bottom: 1px solid #ffffff1a; }
+.trade-mail-head strong { color: #fff; }
+.trade-mail-head span { font-size: .78rem; color: #b9c9dc; }
+.trade-mail-head time, .trade-mail-head small { font-size: .66rem; color: #8fa3ba; }
+.trade-mail-head .trade-entry-standing { grid-column: 1 / -1; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #8fa3ba; }
+.trade-mail.trade-entry-claim .trade-entry-standing { color: #f3c55b; }
+.trade-mail .trade-entry-flag { color: #ff8a80; }
+.trade-mail-signoff { display: grid; color: #b9c9dc; margin-bottom: 0; }
+.trade-mail-signoff span:nth-child(2) { font-weight: 700; color: #fff; }
+.trade-reply-heading { margin: .3rem 0 0; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #9fb2c8; }
+.trade-reply-draft { display: block; color: #b9c9dc; font-style: italic; font-size: .7rem; }
+
+/* Main-page launcher: a handset with a notification badge that buzzes while something is waiting. */
+.gm-phone { position: relative; align-items: center; }
+.gm-phone-launch {
+  position: relative; display: inline-flex; align-items: center; gap: .4rem; min-block-size: 2.4rem; padding: .3rem .7rem .3rem .35rem;
+  border-radius: 1.4rem; border: 1px solid #5d7390; cursor: pointer; color: #f3f7fc;
+  background: linear-gradient(180deg, #213650, #142335); font: 800 .8rem/1 system-ui, sans-serif;
+  box-shadow: 0 .25rem .8rem #0006, inset 0 1px 0 #ffffff1f;
+}
+.gm-phone-launch:hover { border-color: var(--club-accent, #ffb260); }
+.gm-phone-launch:focus-visible { outline: 2px solid #f3d496; outline-offset: 2px; }
+.gm-phone-launch-handset {
+  width: 1.85rem; height: 1.85rem; display: grid; place-items: center; border-radius: 50%; color: #fff;
+  background: linear-gradient(160deg, #5fe07a, #1c9b3c);
+}
+.gm-phone-launch[data-alert] .gm-phone-launch-handset { background: linear-gradient(160deg, #ff7a6b, #d4263a); }
+.gm-phone-launch-badge {
+  position: absolute; top: -.4rem; right: -.35rem; min-width: 1.25rem; height: 1.25rem; padding: 0 .3rem; display: grid; place-items: center;
+  border-radius: 1rem; background: #ff3b30; color: #fff; font: 800 .68rem/1 system-ui, sans-serif; border: 2px solid #0b1220;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .gm-phone-launch[data-alert] .gm-phone-launch-handset { animation: gm-buzz 4s ease-in-out infinite; }
+  body:not(.reduced-motion) .gm-phone-launch-badge { animation: gm-badge-pop 260ms var(--hd-ease-out, ease-out); }
+  body:not(.reduced-motion) .gm-phone-toast { animation: gm-toast-in 260ms var(--hd-ease-out, ease-out); }
+}
+@keyframes gm-buzz {
+  0%, 88%, 100% { transform: rotate(0); }
+  90% { transform: rotate(-14deg); } 92% { transform: rotate(12deg); } 94% { transform: rotate(-10deg); } 96% { transform: rotate(8deg); }
+}
+@keyframes gm-badge-pop { from { transform: scale(.4); } to { transform: scale(1); } }
+@keyframes gm-toast-in { from { opacity: 0; transform: translateY(-.4rem); } to { opacity: 1; transform: none; } }
+
+/* A lock-screen style banner for what just arrived, pinned to the viewport so it shows wherever the GM has scrolled. */
+.gm-phone-toast {
+  position: fixed; top: max(.9rem, env(safe-area-inset-top)); right: max(.9rem, env(safe-area-inset-right)); z-index: 60; width: min(21rem, calc(100vw - 1.8rem));
+  display: flex; align-items: stretch; border-radius: .9rem; overflow: hidden;
+  background: #1a2737f2; border: 1px solid #ffffff26; box-shadow: 0 .8rem 2rem #000a; backdrop-filter: blur(8px);
+}
+.gm-phone-toast-open {
+  flex: 1; min-width: 0; display: flex; gap: .55rem; align-items: flex-start; padding: .55rem .6rem; border: 0; background: none;
+  color: #eef4fb; text-align: left; cursor: pointer; font: inherit;
+}
+.gm-phone-toast-icon { width: 1.7rem; height: 1.7rem; flex: none; display: grid; place-items: center; border-radius: .45rem; color: #fff; }
+.gm-phone-toast-icon.gm-app-email { background: linear-gradient(160deg, #4fa3ff, #1660d8); }
+.gm-phone-toast-icon.gm-app-texts { background: linear-gradient(160deg, #5fe07a, #1c9b3c); }
+.gm-phone-toast-text { flex: 1; min-width: 0; display: grid; gap: .1rem; font-size: .76rem; line-height: 1.3; }
+.gm-phone-toast-text > span:first-child { display: flex; justify-content: space-between; gap: .4rem; }
+.gm-phone-toast-text small { display: inline-flex; align-items: center; gap: .15rem; color: #9fb2c8; font-size: .64rem; }
+.gm-phone-toast-text > span:last-child { color: #c9d6e6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gm-phone-toast-close { border: 0; background: none; color: #9fb2c8; cursor: pointer; padding: .4rem; align-self: flex-start; }

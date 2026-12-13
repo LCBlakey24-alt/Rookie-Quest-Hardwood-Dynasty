@@ -33,7 +33,7 @@ Hardwood Dynasty by Rookie Quest Games is a deep fictional basketball front-offi
 - Local Chromium passed both Bristol branches (Elin leaves and Malik joins; Elin renews and changes role). Season 1’s 132 regular-season scores and seven playoff scores remained readable, the renewed player returned, and the Season 2 opening result was unchanged after reload.
 - In a fresh Orlando career, finished the college season and the pro postseason, made a manual Orlando pick, finished all 60 selections and advanced to the Season 2 opener. The export confirmed unique draft identities, the rookie on the correct roster, archived college and pro results, and exactly one Orlando game in the new season.
 - These were disposable local browser saves on the candidate only. Nothing was publicly deployed; a cold import from an older real save, the merged candidate and physical devices still need checking.
-- The candidate has no committed npm lockfile. Test install used `npm install --package-lock=false` in a disposable checkout; production build reported a large initial JS chunk. Record dependency versions and measure load time before treating this build as a release baseline.
+- `main` now commits `package-lock.json` and CI installs with `npm ci` (December 2026). The candidate had no committed npm lockfile. Test install used `npm install --package-lock=false` in a disposable checkout; production build reported a large initial JS chunk. Record dependency versions and measure load time before treating this build as a release baseline.
 - Compared with branded `main` at [`a02563d`](https://github.com/LCBlakey24-alt/Rookie-Quest-Hardwood-Dynasty/tree/a02563dcd9b7f1015121bc88b7e572d680e65896), the candidate conflicts in `index.html`, `src/components/LandingScreen.tsx`, and `src/styles/landing-menu.css`. Reconcile in a separate integration branch: keep the approved logo and marks, preserve the candidate’s New GM Career / Continue / Load menu and its keyboard and controller behaviour, then rerun both careers and saved-game compatibility before any release. Do not overwrite either branch wholesale.
 
 ## P1: make decisions worth making
@@ -53,6 +53,8 @@ Hardwood Dynasty by Rookie Quest Games is a deep fictional basketball front-offi
 These are planned features, not claims about what has shipped. Prioritize decisions with lasting consequences over adding more leagues or modes. Keep the existing GM career, save compatibility and every-selectable-club checks as release requirements.
 
 ### 1. Actionable GM inbox (build first)
+
+Status: first version (BSBL trade conversation) implemented locally and covered by unit and browser tests; not yet verified in a release candidate or live. See [GM_TRADE_INBOX.md](GM_TRADE_INBOX.md).
 
 Start with one trade from the first scout's message through the final outcome. Put the other GM's claim or decision, the named scout's opinion and the medical assessment in one dated conversation. Show what is known, who said it, and the next action actually available: review the offer, request a medical, revisit the terms where supported, confirm or walk away. Reuse Trade Centre rules. Scope links and actions to the specific offer so an old message cannot act on its replacement.
 

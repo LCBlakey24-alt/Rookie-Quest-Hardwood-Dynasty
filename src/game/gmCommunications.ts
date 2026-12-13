@@ -43,16 +43,17 @@ function campText(report: CampResult, team: Team): GMMessage {
   const player = team.roster.find(({ id }) => id === report.playerId);
   const protective = campPersonality(player ?? { id: report.playerId }) === 'Protects their time off';
   const missed = report.status === 'no-show';
+  // Texts read like texts: short, casual and in the player's own voice.
   const body = missed ? (protective
-    ? 'I know I missed camp. I should have let you know. I needed that time off. Can we talk before you book another one?'
-    : 'Sorry I missed camp. I should’ve called. Can we agree how to handle this next time?')
-    : protective ? 'I did the camp, but I needed more time off. Can we talk before you plan my next break?'
-      : 'Camp’s done. I’d like to know what you expect from me in the first week back.';
+    ? 'Hey boss, I know I missed camp 😬 should’ve given you a heads up. Really needed the time off tbh. Can we chat before you book the next one?'
+    : 'Hey, sorry about camp. Should’ve called you. Can we sort out how we handle it next time?')
+    : protective ? 'Camp done ✅ honestly could’ve used a bit more time off though. Can we talk before you plan my next break?'
+      : 'Camp’s done 💪 What do you need from me first week back?';
   return { id: `camp-text-${report.season}`, channel: 'Texts', sender: player?.name ?? report.playerName,
     date: `Season ${report.season + 1} · Week 1 · Tuesday`, subject: missed ? 'About missing camp' : 'Back from camp',
     body, playerId: report.playerId, archived: !player, options: {
-      support: missed ? 'Thanks for telling me. Let’s discuss it before booking next time.' : 'Let’s talk about what you need before we set the next plan.',
-      accountability: missed ? 'I hear you, but I need notice if you can’t make a commitment.' : 'Rest matters. I also need you to follow the plan we agree.',
+      support: missed ? 'No worries, thanks for letting me know 👍 Let’s talk before we book the next one.' : 'Good stuff. Let’s chat about what you need before we set the next plan.',
+      accountability: missed ? 'I get it, but I need a heads up if you can’t make something. OK?' : 'Rest matters, I hear you. But I need you sticking to the plan we agree.',
     } };
 }
 
@@ -106,8 +107,8 @@ export function replyToGMMessage(history: CareerHistory, team: Team, message: GM
   const nextTrust = Math.max(-30, Math.min(30, trust + trustDelta));
   const morale = Math.max(1, Math.min(99, player.morale + moraleDelta));
   const body = friendly
-    ? nature === 'Protects their time off' ? 'Thanks. I’d appreciate talking it through before the next camp.' : 'Appreciate it. Let’s check in after practice.'
-    : nature === 'Protects their time off' ? 'Understood. I’ll give you more notice. I’d still like a say in the next plan.' : 'Agreed. I’ll let you know straight away if anything changes.';
+    ? nature === 'Protects their time off' ? 'Thanks boss, means a lot. Let’s talk it through before the next camp 🙏' : 'Appreciate it 👊 catch you after practice'
+    : nature === 'Protects their time off' ? 'Fair enough. I’ll give you more notice. Would still like a say in the next plan tho' : 'Got it 👍 I’ll let you know straight away if anything changes';
   const result: ReplyRecord = { choice, playerId: player.id, trustChange: nextTrust - trust, moraleChange: morale - player.morale,
     sentText: message.options[choice],
     ...(clock ? { followUp: { sentAt: { ...clock }, body } } : {}) };
