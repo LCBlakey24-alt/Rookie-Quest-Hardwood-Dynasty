@@ -27,8 +27,10 @@ async function launch() {
   page.setDefaultTimeout(20000);
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.waitForSelector('#hd-title-new, .hd-skip');
-  const skip = page.locator('.hd-skip');
-  if (await skip.isVisible()) await skip.click();
+  // The intro ends on its own too, so the skip button can leave the page
+  // between the check and the click: try once, then wait for the intro to go.
+  await page.locator('.hd-skip').click({ timeout: 3000 }).catch(() => {});
+  await page.locator('.hd-opening').waitFor({ state: 'detached' });
   await page.waitForSelector('#hd-title-new');
   return { app, page };
 }
