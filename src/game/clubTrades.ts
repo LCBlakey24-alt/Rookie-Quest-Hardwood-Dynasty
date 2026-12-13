@@ -9,6 +9,7 @@ import { getSuggestedWageBudget } from './freeAgents';
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { playerSkills } from './playerSkills';
+import { WEEK_DAYS } from './managerRoutine';
 
 export const starterTradeRules = { id: 'bsbl-domestic-v1', throughRound: BSBL_RULES.tradeThroughRound } as const;
 export type TradeTerms = { rivalId: string; outgoingId: string; incomingId: string };
@@ -260,6 +261,12 @@ export function withdrawClubTrade(history: CareerHistory, clock: GMClock, offerN
   return { ...history, clubTradeOffer: { ...offer, closed: 'withdrawn', closedAt: { ...clock } } };
 }
 
+/** Trades are BSBL-only, so the club's weekly calendar gives an exact, readable date. */
+export function tradeClockLabel(clock: GMClock) {
+  const day = WEEK_DAYS[clock.day] ?? `Day ${clock.day + 1}`;
+  return `Season ${clock.season} · Week ${clock.clubGamesPlayed + 1} · ${day}`;
+}
+
 export function tradeEmail(history: CareerHistory, clock: GMClock): GMMessage | undefined {
   const offer = history.clubTradeOffer;
   if (!offer || offer.closed === 'withdrawn' || !replyIsVisible(offer, clock)) return;
@@ -269,7 +276,7 @@ export function tradeEmail(history: CareerHistory, clock: GMClock): GMMessage | 
     : offer.medical?.kind === 'failed' ? 'Player did not clear the medical' : offer.medical?.kind === 'cleared' ? 'Trade medical completed' : offer.reply.kind === 'accept' ? 'Trade accepted in principle'
     : offer.reply.kind === 'counter' ? 'Counteroffer received' : 'Trade declined';
   return { id: `club-trade-${offer.number}${offer.closed === 'completed' ? '-completed' : offer.medical ? `-medical-${offer.medical.clock?.clubGamesPlayed ?? 0}` : ''}`, channel: 'Email', tradeLink: true,
-    sender: `${offer.rivalGM} · ${offer.rivalName}`, date: `Season ${offer.sent.season} · Trade correspondence`, subject,
+    sender: `${offer.rivalGM} · ${offer.rivalName}`, date: tradeClockLabel(offer.closedAt ?? offer.medical?.clock ?? offer.scout?.clock ?? offer.sent), subject,
     body: offer.closed === 'completed' ? `${offer.incomingName} and ${offer.outgoingName} have changed clubs on their existing contracts.`
       : offer.medical ? `${offer.medical.by}: ${offer.medical.report}${expired ? ' This offer has expired.' : ' No players have moved.'}`
       : `${offer.reply.reason}${counter}${offer.claim ? ` Their manager’s claim: “${offer.claim.quote}” This is not independently verified.` : ''}${expired ? ' This offer has expired.' : ' No players have moved.'}` };

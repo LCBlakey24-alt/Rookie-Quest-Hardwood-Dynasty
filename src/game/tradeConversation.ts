@@ -1,9 +1,8 @@
 import {
-  medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, tradeOutcome, tradePreview,
+  medicalReviewIsCurrent, qualifiedTradeReviewer, tradeClockLabel, replyIsVisible, tradeMedicalBlock, tradeOutcome, tradePreview,
   type ArchivedTradeOffer, type ClubTradeOffer, type TradeContext, type TradeMedicalReview, type TradeOutcome,
 } from './clubTrades';
 import type { GMClock } from './gmCommunications';
-import { WEEK_DAYS } from './managerRoutine';
 
 // One trade, one dated conversation. Every entry says who said it and what
 // kind of statement it is, so a rival manager's sales pitch, a scout's opinion
@@ -32,11 +31,7 @@ export type TradeConversation = {
   earlier: ArchivedTradeOffer[];
 };
 
-/** Trades are BSBL-only, so the club's weekly calendar gives an exact, readable date. */
-export function tradeClockLabel(clock: GMClock) {
-  const day = WEEK_DAYS[clock.day] ?? `Day ${clock.day + 1}`;
-  return `Season ${clock.season} · Week ${clock.clubGamesPlayed + 1} · ${day}`;
-}
+export { tradeClockLabel };
 
 const label = (clock: GMClock | undefined) => clock && Number.isFinite(clock.season) ? tradeClockLabel(clock) : undefined;
 
