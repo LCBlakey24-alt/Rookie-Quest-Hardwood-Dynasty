@@ -86,7 +86,7 @@ import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
 import { InboxScreen } from './components/InboxScreen';
-import { ControllerHints } from './components/ControllerHints';
+import { ControllerHints, ControllerPromptBar } from './components/ControllerHints';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
@@ -142,6 +142,7 @@ import { calculateWinProbability } from './game/winProbability';
 import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from './types/basketball';
 
 import { createEmptyCareerHistory, type CareerHistory } from './types/careerSave';
+import { desktopBridge } from './game/gameStorage';
 
 type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
@@ -1570,7 +1571,7 @@ export function App({ initialNamed, storageNotice }: {
     <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
       <strong>{saveWarning.message}</strong>
       {saveWarning.unsaved && <>
-        <p>{savedAt ? `Last confirmed browser save: ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No confirmed browser save for this session.'}</p>
+        <p>{savedAt ? `Last confirmed ${desktopBridge() ? 'save' : 'browser save'}: ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : desktopBridge() ? 'No confirmed save for this session.' : 'No confirmed browser save for this session.'}</p>
         <button className="secondary-action" onClick={() => handleExportSave()}>Export Current Career</button>
       </>}
     </article>
@@ -1695,6 +1696,7 @@ export function App({ initialNamed, storageNotice }: {
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
+      <ControllerPromptBar />
       <aside className={`sidebar${mobileNavOpen ? ' mobile-nav-is-open' : ''}`} inert={Boolean(nablProgress)}
         onKeyDown={(event) => { if (event.key === 'Escape' && mobileNavOpen) closeMobileNav(); }}>
         <div className="gm-sidebar-controls">

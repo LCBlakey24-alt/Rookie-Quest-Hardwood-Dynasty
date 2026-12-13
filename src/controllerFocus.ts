@@ -45,25 +45,73 @@ function moveFocus(direction: Direction) {
     return;
   }
 
-  const vertical = direction === 'up' || direction === 'down';
-  const sign = direction === 'up' || direction === 'left' ? -1 : 1;
   const from = active.getBoundingClientRect();
+  // Up/down stays inside the sidebar or the page; left/right (or LB/RB) crosses between them.
+  const region = direction === 'up' || direction === 'down' ? active.closest('.sidebar, .content-area') : null;
   let nearest: HTMLElement | undefined;
-  let best = Infinity;
+  let nearestRect: DOMRect | undefined;
   for (const control of controls) {
-    if (control === active) continue;
+    if (control === active || (region && !region.contains(control))) continue;
     const to = control.getBoundingClientRect();
-    const forward = sign * (vertical ? (to.top + to.bottom - from.top - from.bottom)
-      : (to.left + to.right - from.left - from.right)) / 2;
-    if (forward <= 1) continue;
-    const across = vertical ? Math.max(0, to.left - from.right, from.left - to.right)
-      : Math.max(0, to.top - from.bottom, from.top - to.bottom);
-    const lateral = Math.abs(vertical ? (to.left + to.right - from.left - from.right)
-      : (to.top + to.bottom - from.top - from.bottom)) / 2;
-    const distance = forward + across * 4 + lateral * .5;
-    if (distance < best) { best = distance; nearest = control; }
+    if (!towards(direction, from, to)) continue;
+    if (!nearestRect || betterCandidate(direction, from, to, nearestRect)) { nearest = control; nearestRect = to; }
   }
   nearest?.focus();
+}
+
+// Beam-based spatial navigation, as used by TV and console UI toolkits: a control
+// in line with the focused one wins, unless something out of line is clearly in
+// an earlier row. Wide panels therefore no longer skip the controls inside them.
+type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
+
+function towards(direction: Direction, from: Box, to: Box) {
+  switch (direction) {
+    case 'down': return (from.top < to.top || from.bottom <= to.top) && from.bottom < to.bottom;
+    case 'up': return (from.bottom > to.bottom || from.top >= to.bottom) && from.top > to.top;
+    case 'right': return (from.left < to.left || from.right <= to.left) && from.right < to.right;
+    case 'left': return (from.right > to.right || from.left >= to.right) && from.left > to.left;
+  }
+}
+
+function inBeam(direction: Direction, from: Box, to: Box) {
+  return direction === 'up' || direction === 'down'
+    ? to.right > from.left && to.left < from.right
+    : to.bottom > from.top && to.top < from.bottom;
+}
+
+function majorGap(direction: Direction, from: Box, to: Box) {
+  const gap = direction === 'down' ? to.top - from.bottom : direction === 'up' ? from.top - to.bottom
+    : direction === 'right' ? to.left - from.right : from.left - to.right;
+  return Math.max(0, gap);
+}
+
+function majorFarEdge(direction: Direction, from: Box, to: Box) {
+  const gap = direction === 'down' ? to.bottom - from.bottom : direction === 'up' ? from.top - to.top
+    : direction === 'right' ? to.right - from.right : from.left - to.left;
+  return Math.max(1, gap);
+}
+
+/** Sideways distance, measured from the nearest edge so a wide panel does not favour its centre. */
+function minorOffset(direction: Direction, from: Box, to: Box) {
+  const vertical = direction === 'up' || direction === 'down';
+  const gap = vertical ? Math.max(0, to.left - from.right, from.left - to.right)
+    : Math.max(0, to.top - from.bottom, from.top - to.bottom);
+  const centre = vertical ? Math.abs((to.left + to.right - from.left - from.right) / 2)
+    : Math.abs((to.top + to.bottom - from.top - from.bottom) / 2);
+  return gap + centre * .05;
+}
+
+function beamBeats(direction: Direction, from: Box, first: Box, second: Box) {
+  if (!inBeam(direction, from, first) || inBeam(direction, from, second)) return false;
+  if (direction === 'left' || direction === 'right') return true;
+  return majorGap(direction, from, first) < majorFarEdge(direction, from, second);
+}
+
+function betterCandidate(direction: Direction, from: Box, candidate: Box, current: Box) {
+  if (beamBeats(direction, from, candidate, current)) return true;
+  if (beamBeats(direction, from, current, candidate)) return false;
+  const weight = (box: Box) => 13 * majorGap(direction, from, box) ** 2 + minorOffset(direction, from, box) ** 2;
+  return weight(candidate) < weight(current);
 }
 
 function changeSelection(select: HTMLSelectElement, step: number) {
@@ -84,6 +132,42 @@ function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
   return Math.abs(axis) >= (held === direction ? .35 : .55) ? direction : null;
 }
 
+/** LT/RT: open the previous or next front-office page, like tab switching in console sports games. */
+function cyclePage(step: number) {
+  if (document.querySelector('dialog:modal') || !document.querySelector('.gm-career-view')) return;
+  const pages = Array.from(document.querySelectorAll<HTMLButtonElement>('.sidebar-nav .nav-item[aria-label]'))
+    .filter(item => item.getAttribute('aria-label') !== 'Main menu' && !item.disabled);
+  const current = pages.findIndex(item => item.getAttribute('aria-current') === 'page');
+  if (current < 0 || pages.length < 2) return;
+  pages[(current + step + pages.length) % pages.length].click();
+  // Land on the new page's first action once React has rendered it.
+  requestAnimationFrame(() => requestAnimationFrame(() => focusCareerArea('screen')));
+}
+
+/** Menu/Start: open settings, or close whichever dialog is open. */
+function toggleMenu() {
+  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  if (dialog) { dialog.close(); return; }
+  const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
+  if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
+}
+
+/** Right stick scrolls the open dialog or the page, so long reports never need the mouse. */
+function scrollContent(pad: Gamepad) {
+  const y = pad.axes?.[3] ?? 0;
+  if (Math.abs(y) < .25) return false;
+  const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.scrollingElement;
+  target?.scrollBy({ top: Math.sign(y) * (Math.abs(y) - .2) * 30, behavior: 'instant' });
+  return true;
+}
+
+function padFace(id: string) {
+  // Steam Input presents every pad (including Steam Deck) as a Valve virtual pad: A/B faces, L1/R1 shoulders.
+  if (/28de|steam|valve/i.test(id)) return 'steam';
+  if (/dualsense|dualshock|playstation|054c/i.test(id)) return 'symbols';
+  return /xbox|xinput|045e/i.test(id) ? 'letters' : 'positions';
+}
+
 function back(fromPad: boolean) {
   const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
   if (dialog) {
@@ -102,6 +186,8 @@ export function enableControllerFocus() {
   let confirmHeld = false;
   let backHeld = false;
   let bumperHeld = false;
+  let triggerHeld = false;
+  let menuHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
   const hideHints = () => { document.body.classList.remove('controller-input'); };
@@ -110,7 +196,7 @@ export function enableControllerFocus() {
     frame = 0;
     const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.mapping === 'standard');
     if (!pad) {
-      confirmHeld = backHeld = bumperHeld = false;
+      confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = false;
       heldDirection = null;
       hideHints();
       return;
@@ -119,16 +205,20 @@ export function enableControllerFocus() {
     const confirm = Boolean(pad.buttons[0]?.pressed);
     const cancel = Boolean(pad.buttons[1]?.pressed);
     const bumper = pad.buttons[4]?.pressed ? 'menu' : pad.buttons[5]?.pressed ? 'screen' : null;
+    const trigger = pad.buttons[6]?.pressed ? -1 : pad.buttons[7]?.pressed ? 1 : 0;
+    const menu = Boolean(pad.buttons[9]?.pressed);
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
     const move = direction && (firstMove || now >= nextRepeat);
-    if (document.hasFocus() && (move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld))) {
+    const scrolled = document.hasFocus() && scrollContent(pad);
+    if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
+      || (trigger && !triggerHeld) || (menu && !menuHeld))) {
       document.body.classList.add('controller-input');
-      const padId = pad.id ?? '';
-      document.body.dataset.controllerFace = /dualsense|dualshock|playstation|054c/i.test(padId) ? 'symbols'
-        : /xbox|xinput|045e/i.test(padId) ? 'letters' : 'positions';
+      document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
       if (cancel && !backHeld) back(true);
+      else if (menu && !menuHeld) toggleMenu();
+      else if (trigger && !triggerHeld) cyclePage(trigger);
       else if (confirm && !confirmHeld) {
         if (active instanceof HTMLSelectElement) changeSelection(active, 1);
         else if (active instanceof HTMLElement && active.matches('button, input, a[href], summary, textarea, [role="button"]')) active.click();
@@ -145,6 +235,8 @@ export function enableControllerFocus() {
     confirmHeld = confirm;
     backHeld = cancel;
     bumperHeld = !!bumper;
+    triggerHeld = trigger !== 0;
+    menuHeld = menu;
     heldDirection = direction;
     frame = requestAnimationFrame(poll);
   }

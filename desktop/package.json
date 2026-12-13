@@ -1,0 +1,31 @@
+{
+  "name": "hardwood-dynasty-desktop",
+  "productName": "Hardwood Dynasty",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop shell for Hardwood Dynasty, a fictional basketball management game.",
+  "author": "Rookie Quest Games",
+  "main": "main.cjs",
+  "scripts": {
+    "web": "npm --prefix .. run build",
+    "start": "electron .",
+    "dev": "npm run web && electron .",
+    "pack:win": "npm run web && electron-builder --win dir",
+    "pack:linux": "npm run web && electron-builder --linux dir",
+    "test:e2e": "node test/desktop-e2e.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "games.rookiequest.hardwooddynasty",
+    "productName": "Hardwood Dynasty",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "preload.cjs", "fileStore.cjs", "package.json"],
+    "extraResources": [{ "from": "../dist", "to": "web" }],
+    "asar": true,
+    "win": { "target": ["dir"], "icon": "../public/art/hardwood-dynasty.ico", "signAndEditExecutable": false },
+    "linux": { "target": ["dir"], "icon": "../public/art/hardwood-dynasty-icon.png", "category": "Game", "executableName": "hardwood-dynasty" }
+  }
+}

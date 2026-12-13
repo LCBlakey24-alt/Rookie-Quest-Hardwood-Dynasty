@@ -1,0 +1,112 @@
+# Desktop build (Steam: Windows first, then Linux / Steam Deck)
+
+Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`. It has been run on Linux under a virtual display only. Nobody has yet launched it on Windows, through the Steam client, on a Steam Deck or with a physical gamepad. It has no Steamworks integration and no code signing.
+
+## What it is
+
+`desktop/` is an Electron shell around the same web build. It has its own `package.json` and lockfile, so the web build, CI and Vercel are unchanged. Game rules stay in `src/`. The shell does four things:
+
+- **Serves the game offline.** The built game is served from `app://hardwood/`, from files bundled with the app, with no network requests.
+- **Saves to files.** Saves go to real files in the app data folder instead of browser storage (see below).
+- **Owns display mode.** On a first launch the packaged build starts fullscreen, which is the PC sports-game convention. Settings → Display mode switches between windowed and fullscreen, and so do F11 and Alt+Enter. The choice and the window size are remembered. The minimum window is 1280×720, and the Steam Deck's 1280×800 is supported.
+- **Behaves like a PC game.**
+  - It runs as a single instance, so two copies cannot write the same saves.
+  - Links outside the game open in the default browser.
+  - The packaged build has no menu bar and no developer tools.
+  - The title screen has **Quit to Desktop**.
+
+## Save files
+
+| What | Where (Windows) | Format |
+| --- | --- | --- |
+| Named careers (Load Game slots) | `%APPDATA%\Hardwood Dynasty\Saves\careers\<id>.hdcareer` | One JSON file per career: latest checkpoint, previous checkpoint and metadata |
+| Which career Continue opens | `…\Saves\careers\selection.json` | `{ "current": "<id>" }` |
+| Autosave slot and solo player careers | `…\Saves\slots\*.hdsave` | Same packed text the browser build stores |
+| Preferences | `%APPDATA%\Hardwood Dynasty\settings.json` | Key/value JSON |
+| Window size and display mode | `%APPDATA%\Hardwood Dynasty\window.json` | JSON |
+
+On Linux and Steam Deck the folder is `~/.config/Hardwood Dynasty/`. Settings → Save files shows the exact path and has an **Open save folder** button.
+
+How saves are kept safe:
+
+- **Atomic writes.** Every write goes to a temporary file, is flushed to disk, then renamed over the original. A crash or power cut leaves the old file or the new one, never a half-written file. Leftover temporary files are cleared at the next start.
+- **A previous copy.** The version a write replaces is kept beside it as `<file>.prev`. Named careers also keep their previous checkpoint inside the file, which is what Load Game → Recover uses.
+- **Deleting is reversible.** A deleted career is renamed to `<file>.deleted`, not destroyed.
+- **Failures are reported.** A failed write (disk full, read-only folder) leaves the existing file untouched, and the game says so. For example: "Career not saved. The disk is full. Free some space, then save again."
+- **Damaged files don't block start-up.** A damaged career file does not stop the game starting. The game explains the problem, and the `.prev` copy is still there.
+- **Bad settings fall back.** An unreadable `settings.json` is kept aside, and the last good copy is used instead.
+
+Browser careers do not move across automatically. Use **Export** in the browser build, then **Load Game → Import** in the desktop build. The existing import migrates older save versions.
+
+**Steam Cloud (not set up yet).** When the Steamworks app exists, use Auto-Cloud with root `WinAppDataRoaming` and the subfolder `Hardwood Dynasty/Saves`, matching `*.hdcareer`, `*.hdsave` and `selection.json`. Do not sync the rest of the folder, which holds Chromium caches.
+
+## Controller (console-style)
+
+These controls work in every build, browser included. They follow the conventions of console sports and management games.
+
+| Input | Action |
+| --- | --- |
+| D-pad / left stick | Move focus. Up and down stay inside the sidebar or the page; left and right cross between them. |
+| A / ✕ | Select. Left/right on a dropdown changes its value. |
+| B / ○ | Back, close a dialog, or return to the Dashboard |
+| LB / L1 | Focus the front-office menu |
+| RB / R1 | Jump to the current page's actions |
+| LT / RT (L2 / R2) | Previous or next front-office page |
+| Menu / Options | Open or close Settings |
+| Right stick | Scroll long pages and dialogs |
+
+- **Prompt bar.** A bar at the bottom of the career screens shows these buttons while a pad is in use, and hides on mouse or keyboard input.
+- **Glyphs.** The labels match the pad: A/B with LB/RB for Xbox, ✕/○ with L1/R1 for PlayStation, and A/B with L1/R1 for Steam Input and Steam Deck.
+- **Focus order.** Focus moves by a "beam" rule, as in TV and console UI toolkits: a control in line with the current one wins unless something out of line sits in an earlier row. Wide panels no longer skip the controls inside them.
+- **Test.** `test/browser/gm_controller_pages.py` covers the Today card, Inbox and Board & Finance by pad at 1920×1080 (Xbox), 1280×800 (Steam Deck / Steam Input) and 1280×720 (DualSense).
+
+Screenshots: [docs/screenshots/desktop-controller](screenshots/desktop-controller).
+
+## Commands
+
+From the repository root, `npm ci` and `npm test` are unchanged. For the desktop shell:
+
+```sh
+cd desktop
+npm ci                 # Electron 45.7.0 + electron-builder 26.18.0, pinned by desktop/package-lock.json
+npm run dev            # builds the web game, then opens it in Electron (windowed in development)
+npm run pack:win       # release/win-unpacked/Hardwood Dynasty.exe (a Steam depot is this folder)
+npm run pack:linux     # release/linux-unpacked/hardwood-dynasty
+npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
+```
+
+Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the test. Set `HARDWOOD_DATA_DIR` to point a run at a disposable data folder.
+
+The Windows folder is built with `signAndEditExecutable: false`, so it builds on Linux without Wine. Before a real release, build on Windows, or with Wine, so the icon and version information are embedded, and sign the executable.
+
+## Verified so far (Linux container, virtual display)
+
+- **Unit tests.** `node --test test/desktop-file-store.test.mjs` (part of `npm test`) has 9 tests covering:
+  - keys round-tripping to file names
+  - persistence across restarts
+  - `.prev` copies
+  - crash leftovers being swept
+  - disk-full refusal without overwrite
+  - recoverable deletes
+  - unreadable-settings fallback
+  - named career add/list/checkpoint/select/delete
+  - path-escape refusal
+  - damaged career files
+  - a non-ASCII data path
+- **End-to-end test.** `desktop/test/desktop-e2e.mjs` runs Electron 45 with a disposable fictional career and a non-ASCII data folder. It covers:
+  - a new career writes a `.hdcareer` file, and nothing goes to IndexedDB
+  - Quick Sim checkpoints with a previous copy
+  - Settings → Fullscreen applies and is remembered on the next launch
+  - F11 and Alt+Enter toggle display mode
+  - a cold relaunch → Continue opens the same career without rewriting it
+  - a simulated disk-full write shows the warning and leaves the file byte-for-byte unchanged
+  - a damaged career file still lets the game start, with a message
+- **Packaging.** `electron-builder --linux dir` and `--win dir` both produce app folders. The packaged Linux build launched fullscreen at 1280×800 with no page errors.
+
+## Not verified yet
+
+- Running the Windows build on Windows, including a clean user account, a profile path with non-ASCII characters, OneDrive-redirected folders and antivirus scanning.
+- The Steam client, depots, Steam Cloud and Steam Input glyphs from Steamworks.
+- Steam Deck hardware and the on-screen keyboard for the career-name field. Text entry needs Steamworks `ShowFloatingGamepadTextInput` to open automatically. Until then, players must press Steam + X.
+- Physical Xbox and PlayStation pads. The controller tests emulate standard-mapped pads in Chromium.
+- Installer, upgrade and rollback between versions, code signing, and load time on low-end hardware.

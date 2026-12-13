@@ -98,11 +98,13 @@ Recommended target before Steam:
 
 ### Desktop Save Requirements
 
-- [ ] Replace browser-only localStorage dependency for Steam build.
-- [ ] Store saves in desktop-safe app data directory.
-- [ ] Verify saves persist after closing/reopening the desktop app.
-- [ ] Verify saves work offline.
-- [ ] Add clear error message if save fails.
+Status: implemented locally and checked on Linux with a virtual display (December 2026). Windows and Steam Deck are not verified yet. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md).
+
+- [x] Replace browser-only localStorage dependency for Steam build.
+- [x] Store saves in desktop-safe app data directory.
+- [x] Verify saves persist after closing/reopening the desktop app. (Electron end-to-end test, Linux.)
+- [x] Verify saves work offline. (The game is served from bundled files with no network requests. Not tested on a Windows machine with no connection.)
+- [x] Add clear error message if save fails.
 
 ## 3. Regular Season Gameplay
 
@@ -567,25 +569,27 @@ Recommended target before Steam:
 
 ### Must Have
 
-- [ ] Choose desktop wrapper: Tauri or Electron.
-- [ ] Package React/Vite app into desktop shell.
-- [ ] App launches from desktop executable.
-- [ ] Windows build works.
-- [ ] Linux/Steam Deck build considered.
-- [ ] App icon.
-- [ ] Window title.
-- [ ] Correct default window size.
-- [ ] Fullscreen/windowed support.
-- [ ] Save files stored outside browser localStorage.
-- [ ] Offline play works.
-- [ ] Build script documented.
-- [ ] Release build reproducible.
+Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUILD.md) for exactly what was verified.
+
+- [x] Choose desktop wrapper: Tauri or Electron. Electron was chosen because it bundles the same Chromium the browser and controller tests use. Tauri would use WebView2 on Windows and WebKitGTK on Linux and Steam Deck, where gamepad support differs.
+- [x] Package React/Vite app into desktop shell.
+- [x] App launches from desktop executable. (Packaged Linux build; the Windows folder builds but has not been run on Windows.)
+- [ ] Windows build works. The folder is produced, but nobody has run it on Windows yet.
+- [x] Linux/Steam Deck build considered. (A Linux folder is built; it launches fullscreen at 1280×800.)
+- [x] App icon. (Uses the existing approved `.ico` and PNG. The Windows executable icon needs a Windows or Wine build.)
+- [x] Window title.
+- [x] Correct default window size. (Fullscreen in the packaged build, 1600×900 windowed, minimum 1280×720.)
+- [x] Fullscreen/windowed support. (Settings → Display mode, F11, Alt+Enter, remembered.)
+- [x] Save files stored outside browser localStorage.
+- [x] Offline play works. (Bundled assets only. Not tested on Windows with no connection.)
+- [x] Build script documented.
+- [ ] Release build reproducible. The npm versions are pinned by a lockfile, but signing and a Windows build machine are not set up.
 
 ### Should Have
 
 - [ ] Auto updater later if outside Steam.
-- [ ] Steam Deck control pass.
-- [ ] Controller/mouse hybrid support.
+- [ ] Steam Deck control pass. The 1280×800 layout, Steam Input glyphs (A/B, L1/R1) and the prompt bar pass in emulation. Real hardware and the on-screen keyboard are not checked.
+- [x] Controller/mouse hybrid support. (Prompts appear with a pad and hide on mouse or keyboard input.)
 - [ ] Cloud save integration later.
 
 ## 21. Steamworks Setup

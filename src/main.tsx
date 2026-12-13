@@ -4,6 +4,7 @@ import { enableControllerFocus } from './controllerFocus';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { namedSaveError, readSelectedCareer } from './game/namedSaves';
+import { desktopBridge, desktopStorageProblems, gameStorage } from './game/gameStorage';
 import './styles/global.css';
 import './styles/sharp-corners.css';
 import './styles/collapsible-sidebar.css';
@@ -37,7 +38,13 @@ if (import.meta.hot) import.meta.hot.dispose(removeControllerFocus);
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);
+// Desktop builds load their save files once here; report anything unreadable.
+let startupNotice: string | undefined;
+if (desktopBridge()) {
+  try { gameStorage(); startupNotice = desktopStorageProblems().join(' ') || undefined; }
+  catch { startupNotice = 'The save folder could not be read. Check that it is not read-only.'; }
+}
 void readSelectedCareer().then(
-  (career) => root.render(<React.StrictMode><App initialNamed={career} /></React.StrictMode>),
+  (career) => root.render(<React.StrictMode><App initialNamed={career} storageNotice={startupNotice} /></React.StrictMode>),
   (error) => root.render(<React.StrictMode><App initialNamed={null} storageNotice={namedSaveError(error)} /></React.StrictMode>),
 );

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SoloCareerScreen } from './SoloCareerScreen';
-import { UserRound, ChevronRight, ChevronsRight, FolderOpen, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
+import { UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -10,6 +10,7 @@ import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
+import { desktopBridge } from '../game/gameStorage';
 
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo';
 declare const __HARDWOOD_BUILD__: string;
@@ -256,6 +257,9 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
                 <UserRound aria-hidden="true" size={18} />Solo Player Career<ChevronRight aria-hidden="true" size={20} />
               </button>
+              {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
+                <LogOut aria-hidden="true" size={18} />Quit to Desktop
+              </button>}
             </section>
           </div>
 
@@ -265,7 +269,7 @@ export function LandingScreen(props: LandingProps) {
             <h2 ref={!choice ? (node) => { focus.current = node; } : undefined} id="load-career-heading" tabIndex={-1}>Load Game</h2>
             {props.current?.warning && <p role="status">{props.current.warning} <button className="gm-menu-button" onClick={() => props.onExport()}>Export current session</button></p>}
             {!choice ? <>
-              <p>Careers are kept in this browser. Export a file to take a career to another device or keep a separate backup.</p>
+              <p>{desktopBridge() ? 'Careers are saved as files on this PC.' : 'Careers are kept in this browser.'} Export a file to take a career to another device or keep a separate backup.</p>
               {listError && <p role="status">{listError}</p>}
               {!cards && <p role="status">Looking for named careers…</p>}
               {cards?.length === 0 && !listError && <p>No named careers yet.</p>}
@@ -324,7 +328,7 @@ export function LandingScreen(props: LandingProps) {
               </h3>
               {'save' in choice && <p><strong>{props.teamName(choice.save)}</strong> · {slotLabel(choice.save)} · {dateLabel(choice.save.savedAt)}</p>}
               {'card' in choice && <p><strong>{choice.card.name}</strong></p>}
-              {choice.kind === 'delete' ? <p>This permanently removes this career and its checkpoint from this browser. Export first to keep a copy.</p>
+              {choice.kind === 'delete' ? <p>This permanently removes this career and its checkpoint from this {desktopBridge() ? 'PC' : 'browser'}. Export first to keep a copy.</p>
                 : choice.kind === 'backup' ? <p>This opens the checkpoint as a new career. The latest save is kept untouched.</p>
                 : choice.kind === 'legacy' ? <p>This opens the old browser save without changing your named careers.</p>
                 : (choice.kind === 'copy' || choice.kind === 'file') && <p>This creates a separate named career without replacing any saves.</p>}

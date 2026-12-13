@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Maximize, Minimize } from 'lucide-react';
+import { desktopBridge } from '../game/gameStorage';
 import { brightnessLevels, defaultPresentation, screenTints, textSizes, type PresentationPreferences } from '../game/presentationPreferences';
 
 type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV';
@@ -28,13 +29,22 @@ function Choices<T extends string>({ title, value, choices, change }: {
 
 export function GameSettingsControls(props: GameSettingsProps) {
   const { presentation, onPresentation } = props;
-  const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
+  const desktop = desktopBridge();
+  const [fullscreen, setFullscreen] = useState(desktop ? false : Boolean(document.fullscreenElement));
   const [fullscreenNotice, setFullscreenNotice] = useState('');
+  const [folderNotice, setFolderNotice] = useState('');
   useEffect(() => {
+    if (desktop) {
+      // The desktop window owns display mode, so F11 / Alt+Enter and this control agree.
+      let live = true;
+      void desktop.display.isFullscreen().then(value => { if (live) setFullscreen(value); });
+      const stop = desktop.display.onChange(setFullscreen);
+      return () => { live = false; stop(); };
+    }
     function changed() { setFullscreen(Boolean(document.fullscreenElement)); setFullscreenNotice(''); }
     document.addEventListener('fullscreenchange', changed);
     return () => document.removeEventListener('fullscreenchange', changed);
-  }, []);
+  }, [desktop]);
   async function toggleFullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -61,7 +71,12 @@ export function GameSettingsControls(props: GameSettingsProps) {
           {textSizes.map(size => <option key={size} value={size}>{size}%</option>)}
         </select>
       </label>
-      {document.fullscreenEnabled && <div className="hd-options-row">
+      {desktop && <>
+        <Choices title="Display mode" value={fullscreen ? 'Fullscreen' : 'Windowed'} choices={['Windowed', 'Fullscreen'] as const}
+          change={mode => void desktop.display.setFullscreen(mode === 'Fullscreen').then(setFullscreen)} />
+        <p className="hd-options-help">F11 or Alt+Enter also switches display mode.</p>
+      </>}
+      {!desktop && document.fullscreenEnabled && <div className="hd-options-row">
         <span>Window</span>
         <button className="hd-options-window" type="button" onClick={() => void toggleFullscreen()}>
           {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
@@ -97,10 +112,19 @@ export function GameSettingsControls(props: GameSettingsProps) {
       </label>
       <div className="hd-options-row"><span>Interface language</span><strong lang="en-GB">English (UK)</strong></div>
     </section>
+    {desktop && <section className="hd-options-section">
+      <h3>Save files</h3>
+      <p className="hd-options-help">Careers are saved as files on this PC and stay there when the game closes. The previous version of each file is kept beside it.</p>
+      <div className="hd-options-row"><span>Location</span><code className="hd-options-path">{desktop.info().savesPath}</code></div>
+      <div className="hd-options-row"><span>Back up or share</span>
+        <button className="hd-options-window" type="button" onClick={() => void desktop.openSavesFolder().then(problem => setFolderNotice(problem))}>Open save folder</button>
+      </div>
+      {folderNotice && <p role="status">{folderNotice}</p>}
+    </section>}
     <details className="hd-options-instructions">
       <summary>Keyboard and controller</summary>
       <p>Use Tab, the D-pad or the left stick to move focus. Enter or the bottom face button selects a control. In a list, press left or right on the controller to change the selection. Escape or the right face button closes a dialog or goes back in setup. In a player profile, Back returns to the roster. From the main career screens, the right face button returns to the dashboard.</p>
-      <p>In the front office, use the left shoulder button to focus the navigation menu and the right shoulder button to reach the actions on the current screen.</p>
+      <p>In the front office, use the left shoulder button to focus the navigation menu and the right shoulder button to reach the actions on the current screen. The triggers open the previous or next page, the Menu button opens Settings, and the right stick scrolls long pages. Button prompts appear at the bottom of the screen while a controller is in use.</p>
     </details>
     <button type="button" className="hd-options-reset" onClick={reset}>Restore default preferences</button>
   </div>;

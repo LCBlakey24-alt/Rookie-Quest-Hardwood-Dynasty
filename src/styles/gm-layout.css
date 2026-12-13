@@ -196,3 +196,42 @@
 @media (pointer: coarse) {
   .gm-inbox-link, .gm-inbox-type { min-height: 44px; padding-inline: .5rem; }
 }
+
+/* Controller prompt bar (career screens). Hidden until a pad is used, like console sports titles. */
+.hd-prompt-bar { display: none; }
+.controller-input .hd-prompt-bar {
+  position: fixed; inset-inline-end: 1rem; bottom: 1rem; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1.15rem; max-width: calc(100vw - 2rem);
+  padding: .55rem 1.05rem; border: 1px solid #2f3e4d; border-radius: 999px;
+  background: rgb(8 13 19 / .92); box-shadow: 0 10px 28px rgb(0 0 0 / .45);
+  color: #edf2f6; font-size: .95rem; font-weight: 650; pointer-events: none;
+}
+.hd-prompt-bar > span { display: inline-flex; align-items: center; gap: .4em; white-space: nowrap; }
+.controller-input .app-shell .content-area { padding-bottom: 5rem; }
+/* Keep the focused control clear of the prompt bar when focus scrolls the page. */
+html:has(body.controller-input .hd-prompt-bar) { scroll-padding-bottom: 5.5rem; }
+.hd-pad-shoulder {
+  display: inline-grid; place-items: center; min-width: 2.1em; height: 1.5em; padding-inline: .35em;
+  border: 1.5px solid currentColor; border-radius: .5em .5em .32em .32em;
+  background: #17232d; color: #f2f6fa; font: 700 .76em/1 system-ui, sans-serif;
+}
+.hd-pad-shoulder[data-pad="lb"]::before { content: "L1"; }
+.hd-pad-shoulder[data-pad="rb"]::before { content: "R1"; }
+.hd-pad-shoulder[data-pad="lt"]::before { content: "L2"; }
+.hd-pad-shoulder[data-pad="rt"]::before { content: "R2"; }
+.hd-pad-shoulder[data-pad="menu"]::before { content: "\2261"; font-size: 1.35em; }
+.hd-pad-shoulder[data-pad="rs"]::before { content: "RS"; }
+.hd-pad-shoulder[data-pad="rs"] { border-radius: 100%; min-width: 1.9em; height: 1.9em; padding: 0; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="lb"]::before { content: "LB"; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="rb"]::before { content: "RB"; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="lt"]::before { content: "LT"; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="rt"]::before { content: "RT"; }
+[data-controller-face="symbols"] .hd-pad-shoulder[data-pad="menu"]::before { content: "OPTIONS"; font-size: .8em; }
+[data-controller-face="symbols"] .hd-pad-shoulder[data-pad="rs"]::before { content: "R"; }
+/* Steam Input (and Steam Deck) uses A/B face letters. */
+[data-controller-face="steam"] .hd-pad-face::before { width: auto; height: auto; background: none; }
+[data-controller-face="steam"] .hd-pad-confirm::before { content: "A"; }
+[data-controller-face="steam"] .hd-pad-back::before { content: "B"; }
+@media (max-width: 1100px) {
+  .controller-input .hd-prompt-bar { inset-inline: .75rem; bottom: .75rem; justify-content: center; border-radius: 1rem; font-size: .88rem; }
+}

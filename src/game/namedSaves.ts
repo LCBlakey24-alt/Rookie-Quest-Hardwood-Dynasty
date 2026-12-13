@@ -1,5 +1,6 @@
 import { decodeLocalSeasonSave, encodeLocalSeasonSave, type LocalSeasonSave } from './localSave';
 import { packBrowserSave } from './savePacking';
+import { desktopBridge, desktopCareerCall } from './gameStorage';
 
 const DATABASE = 'hardwood-dynasty-careers';
 const STORE = 'careers';
@@ -18,6 +19,11 @@ export type CareerCard = {
 type CareerRow = CareerCard & { latest: string; backup?: string; revision: number };
 export type CareerSelection = { id: string; revision: number };
 type LoadedCareer = { card: CareerCard; selection: CareerSelection; save: LocalSeasonSave };
+
+// Desktop builds keep each named career as a file (see desktop/fileStore.cjs).
+// The game runs as a single instance there, so a read-then-write needs no lock.
+const desktopCareers = () => desktopBridge()?.careers;
+const MISSING_ON_PC = 'That career is no longer on this PC.';
 
 export function careerName(value: string, fallback: string) {
   return (value.trim() || fallback.trim() || 'GM Career').slice(0, 60);
@@ -77,7 +83,9 @@ async function transaction<T>(mode: IDBTransactionMode, work: (slots: IDBObjectS
   }
 }
 
-export async function listNamedCareers() {
+export async function listNamedCareers(): Promise<CareerCard[]> {
+  const desk = desktopCareers();
+  if (desk) return desktopCareerCall(desk.list());
   return transaction('readonly', async (slots) => {
     const cards: CareerCard[] = [];
     // Iterate rows so the menu does not hold every season's game logs in memory.
@@ -96,6 +104,12 @@ export async function listNamedCareers() {
 }
 
 export async function readSelectedCareer(): Promise<LoadedCareer | null> {
+  const desk = desktopCareers();
+  if (desk) {
+    const id = await desktopCareerCall(desk.getCurrent());
+    const row = id ? await desktopCareerCall(desk.get(id)) : null;
+    return row ? loadRow(row) : null;
+  }
   return transaction('readonly', async (slots, state) => {
     const id: string | undefined = await request(state.get('current'));
     if (!id) return null;
@@ -112,6 +126,12 @@ function loadRow(row: CareerRow): LoadedCareer {
 }
 
 export async function readNamedCareer(id: string) {
+  const desk = desktopCareers();
+  if (desk) {
+    const row = await desktopCareerCall(desk.get(id));
+    if (!row) throw new Error(MISSING_ON_PC);
+    return loadRow(row);
+  }
   return transaction('readonly', async (slots) => {
     const row: CareerRow | undefined = await request(slots.get(id));
     if (!row) throw new Error('That career is no longer on this browser.');
@@ -120,6 +140,15 @@ export async function readNamedCareer(id: string) {
 }
 
 export async function openNamedCareer(id: string, valid: (save: LocalSeasonSave) => boolean) {
+  const desk = desktopCareers();
+  if (desk) {
+    const row = await desktopCareerCall(desk.get(id));
+    if (!row) throw new Error(MISSING_ON_PC);
+    const loaded = loadRow(row);
+    if (!valid(loaded.save)) throw new Error('This career uses an unknown club slot.');
+    await desktopCareerCall(desk.setCurrent(id));
+    return loaded;
+  }
   return transaction('readwrite', async (slots, state) => {
     const row: CareerRow | undefined = await request(slots.get(id));
     if (!row) throw new Error('That career is no longer on this browser.');
@@ -131,6 +160,8 @@ export async function openNamedCareer(id: string, valid: (save: LocalSeasonSave)
 }
 
 export async function useLegacyCareer() {
+  const desk = desktopCareers();
+  if (desk) { await desktopCareerCall(desk.setCurrent(null)); return; }
   await transaction('readwrite', async (_, state) => { await request(state.delete('current')); });
 }
 
@@ -138,6 +169,12 @@ export async function addNamedCareer(save: LocalSeasonSave, name: string) {
   const id = crypto.randomUUID();
   const row: CareerRow = { id, revision: 1, name: careerName(name, summary(save).club), ...summary(save),
     latest: packBrowserSave(encodeLocalSeasonSave(save)) };
+  const desk = desktopCareers();
+  if (desk) {
+    await desktopCareerCall(desk.add(row));
+    await desktopCareerCall(desk.setCurrent(id));
+    return { card: cardFrom(row), selection: { id, revision: 1 } };
+  }
   return transaction('readwrite', async (slots, state) => {
     await request(slots.add(row));
     await request(state.put(id, 'current'));
@@ -147,23 +184,45 @@ export async function addNamedCareer(save: LocalSeasonSave, name: string) {
 
 export async function checkpointCareer(selection: CareerSelection, save: LocalSeasonSave, encoded: string) {
   const packed = packBrowserSave(encoded);
+  const advance = (row: CareerRow): CareerRow => {
+    // Keep the last readable checkpoint as the previous copy.
+    const previous = decodeLocalSeasonSave(row.latest);
+    return {
+      ...row, ...summary(save), latest: packed, revision: row.revision + 1,
+      backup: previous ? row.latest : row.backup, backupAt: previous ? previous.savedAt : row.backupAt,
+    };
+  };
+  const desk = desktopCareers();
+  if (desk) {
+    const row = await desktopCareerCall(desk.get(selection.id));
+    if (!row || row.revision !== selection.revision) {
+      throw new Error('This career changed outside this session. Export this session before reopening it.');
+    }
+    if (row.latest === packed) return selection;
+    const next = advance(row);
+    await desktopCareerCall(desk.put(next));
+    return { id: next.id, revision: next.revision };
+  }
   return transaction('readwrite', async (slots) => {
     const row: CareerRow | undefined = await request(slots.get(selection.id));
     if (!row || row.revision !== selection.revision) {
       throw new Error('This career changed in another tab. Export this session before reloading.');
     }
     if (row.latest === packed) return selection;
-    const previous = decodeLocalSeasonSave(row.latest);
-    const next: CareerRow = {
-      ...row, ...summary(save), latest: packed, revision: row.revision + 1,
-      backup: previous ? row.latest : row.backup, backupAt: previous ? previous.savedAt : row.backupAt,
-    };
+    const next = advance(row);
     await request(slots.put(next));
     return { id: next.id, revision: next.revision };
   });
 }
 
 export async function readNamedBackup(id: string) {
+  const desk = desktopCareers();
+  if (desk) {
+    const row = await desktopCareerCall(desk.get(id));
+    const save = row?.backup && decodeLocalSeasonSave(row.backup);
+    if (!row || !save) throw new Error('No readable previous checkpoint for that career.');
+    return { name: row.name, save };
+  }
   return transaction('readonly', async (slots) => {
     const row: CareerRow | undefined = await request(slots.get(id));
     const save = row?.backup && decodeLocalSeasonSave(row.backup);
@@ -173,6 +232,13 @@ export async function readNamedBackup(id: string) {
 }
 
 export async function renameNamedCareer(id: string, name: string) {
+  const desk = desktopCareers();
+  if (desk) {
+    const row = await desktopCareerCall(desk.get(id));
+    if (!row) throw new Error(MISSING_ON_PC);
+    await desktopCareerCall(desk.put({ ...row, name: careerName(name, row.name) }));
+    return;
+  }
   await transaction('readwrite', async (slots) => {
     const row: CareerRow | undefined = await request(slots.get(id));
     if (!row) throw new Error('That career is no longer on this browser.');
@@ -181,6 +247,12 @@ export async function renameNamedCareer(id: string, name: string) {
 }
 
 export async function deleteNamedCareer(id: string) {
+  const desk = desktopCareers();
+  if (desk) {
+    if (await desktopCareerCall(desk.getCurrent()) === id) throw new Error('Open another career before deleting this one.');
+    await desktopCareerCall(desk.remove(id));
+    return;
+  }
   await transaction('readwrite', async (slots, state) => {
     if (await request(state.get('current')) === id) throw new Error('Open another career before deleting this one.');
     await request(slots.delete(id));

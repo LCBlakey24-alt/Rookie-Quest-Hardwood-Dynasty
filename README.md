@@ -45,4 +45,4 @@ Build one playable month of My Career first, then one Story Career chapter. See 
 
 ## Project roadmap
 
-[Current milestones](docs/ROADMAP.md) · [Global leagues and club growth](docs/GLOBAL_LEAGUES_AND_CLUB_GROWTH.md) · [Text-first Player Career](docs/PLAYER_CAREER.md)
+[Current milestones](docs/ROADMAP.md) · [Desktop build for Steam](docs/DESKTOP_BUILD.md) · [Global leagues and club growth](docs/GLOBAL_LEAGUES_AND_CLUB_GROWTH.md) · [Text-first Player Career](docs/PLAYER_CAREER.md)
