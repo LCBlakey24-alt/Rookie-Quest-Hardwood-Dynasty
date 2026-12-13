@@ -573,7 +573,12 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .gm-title-menu { gap: .2rem; margin-top: .8rem; }
 }
 
-.hd-studio-actions { display: flex; align-items: center; gap: 1.25rem; }
+.hd-studio-actions { display: flex; align-items: center; gap: 1.25rem; min-width: 0; }
+/* Very narrow windows at large text sizes: let the header wrap rather than overflow. */
+@media (max-width: 480px) {
+  .hd-studio-bar { flex-wrap: wrap; gap: .5rem 1rem; }
+  .hd-mode-label { white-space: normal; }
+}
 .hd-controller-hints { display: none; }
 .controller-input .hd-controller-hints {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1.1em;
