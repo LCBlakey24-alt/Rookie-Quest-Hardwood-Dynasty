@@ -5,3 +5,33 @@ The managed club name, crest and league record lead the page. The slim rolling c
 Before the first fixture, the GM can expand Set your opening lineup directly below the calendar, select or delegate the rotation and see the saved plan. They can also go straight to Coach Live, Sim to Half-Time or Quick Sim My Next Game. The kits remain available in a separate disclosure. When staff contracts approach expiry, Review staff deals opens the staff screen from the calendar.
 
 The sidebar is for navigation and settings, not branding. The small Hardwood Dynasty court mark sits at the lower right of the Match Day panel (or the page footer in other GM sections) and does not cover controls. Escape and Done close the Settings dialog and return focus to its button. The sidebar toggle keeps the same saved preference. Skip to match day measures the current sticky calendar and puts the focused panel below it. None of these changes alter matches, training, or saves.
+
+## Layout pass (December 2026)
+
+Status: implemented locally and checked with the browser scenarios listed in the pull request. Not yet verified in a release candidate or live. Screenshots: [docs/screenshots/gm-layout-pass](screenshots/gm-layout-pass/).
+
+- **Today card:** Club routine is now a Today card directly below the match card, so the match controls stay on the first screen on phones. It shows the day's session (practice, recovery or match day), the weekly default and the days to tip-off. **Advance One Day** (or **Advance Prep Slot** outside the BSBL) is the large orange button. On match day it becomes **Go to match day**, which jumps to the match card. Governor briefings and board meetings appear here on their day.
+  - *Who runs the week* has a Hands-on / Delegate to staff toggle plus the separate Training lead and Lineup lead choices.
+  - *This week's practice* holds the Tuesday and Thursday choices, or the staff recommendation when training is delegated.
+  - Review staff plans, Manage individual training (or Open training calendar) and Open Medical Room sit underneath as small buttons.
+- **Dashboard cards:**
+  - Three cards sit under the match card: League position (with the record), Board confidence, and Squad availability (fit players out of the squad, plus injured, tired and near-growth counts).
+  - Below them are Manager tasks and the Season objective, then the latest result beside the league table. The table adds games played and points difference, and highlights your club.
+  - Sim health, the repeated record, the save card and the games-simulated count are no longer on the dashboard.
+  - The career save (last saved, Export Save, Load or import a save) is now in Settings. Club kits sit at the bottom of the dashboard.
+- **Inbox:**
+  - Messages are an ordinary list: an unread dot, the title, a preview and small type, tag and due-round pills. *Urgent*, *Pinned* and *Overdue* show as coloured pills.
+  - Each message keeps its Open action, plus Mark read, Pin, Snooze and (for fixtures) Resolve.
+  - All, Unread, Pinned and Snoozed filters show their counts, with type chips and search beside them. The seven count cards and the duplicate priority stack are gone.
+- **Controls:**
+  - Secondary buttons on the Dashboard, Results and Playoffs pages now look like buttons. An older rule had stripped them to plain text there; the office pages already had the fix.
+  - Dropdowns, search boxes and the practice plan box use the dark theme on every GM page.
+- **Board & Finance:**
+  - The three ticket prices are side-by-side choices with the selected one outlined.
+  - Finance figures are plain right-aligned values.
+  - Director booking buttons sit inline, with each director's brief on its own line.
+  - The Wage position card is only shown beside Board expectations, because the Wage status card already gives the same figure.
+- **Calendar strip on phones:** days snap into place and the right edge fades, to show the strip scrolls.
+
+Nothing here changes simulation, training, finances or saves. The inbox's read, pinned and snoozed state uses the same stored preference as before.
+

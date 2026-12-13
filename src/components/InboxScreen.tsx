@@ -63,6 +63,7 @@ export function InboxScreen({
   const [snoozedIds, setSnoozedIds] = useState<string[]>([]);
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Pinned' | 'Snoozed'>('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'Any' | InboxMessageType>('Any');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -103,17 +104,20 @@ export function InboxScreen({
     })
     .sort((a, b) => Number(pinnedSet.has(b.id)) - Number(pinnedSet.has(a.id)) || getPriorityWeight(b.priority) - getPriorityWeight(a.priority));
   const highPriorityMessages = visibleMessages.filter((message) => message.priority === 'High');
-  const medicalMessages = visibleMessages.filter((message) => message.type === 'Medical');
-  const developmentMessages = visibleMessages.filter((message) => message.type === 'Development');
-  const boardMessages = visibleMessages.filter((message) => message.type === 'Board');
-  const unreadCount = visibleMessages.filter((message) => !readSet.has(message.id)).length;
-  const pinnedCount = visibleMessages.filter((message) => pinnedSet.has(message.id)).length;
-  const snoozedCount = messages.filter((message) => snoozedSet.has(message.id)).length;
-  const overdueCount = visibleMessages.filter((message) => (message.dueRound ?? Number.MAX_SAFE_INTEGER) < currentRound && !readSet.has(message.id)).length;
+  const inboxMessages = messages.filter((message) => !snoozedSet.has(message.id));
+  const counts = {
+    All: inboxMessages.length,
+    Unread: inboxMessages.filter((message) => !readSet.has(message.id)).length,
+    Pinned: inboxMessages.filter((message) => pinnedSet.has(message.id)).length,
+    Snoozed: messages.filter((message) => snoozedSet.has(message.id)).length,
+  };
+  const types = [...new Set(visibleMessages.map((message) => message.type))];
+  const listed = typeFilter === 'Any' ? visibleMessages : visibleMessages.filter((message) => message.type === typeFilter);
   const nextAction = getRecommendedAction(visibleMessages);
+  const toggle = (setter: typeof setReadIds, id: string) => setter((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
 
   return (
-    <section className="match-result-screen">
+    <section className="match-result-screen gm-inbox">
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Manager Inbox</p>
@@ -123,122 +127,76 @@ export function InboxScreen({
         <span className="chip">{highPriorityMessages.length ? `${highPriorityMessages.length} urgent` : 'Up to date'}</span>
       </div>
 
-      <section className="league-summary-grid">
-        <SummaryCard label="Urgent" value={highPriorityMessages.length.toString()} helper="High-priority messages" />
-        <SummaryCard label="Medical" value={medicalMessages.length.toString()} helper="Fitness and injury updates" />
-        <SummaryCard label="Development" value={developmentMessages.length.toString()} helper="Player growth notes" />
-        <SummaryCard label="Board" value={boardMessages.length.toString()} helper="Confidence and pressure" />
-        <SummaryCard label="Unread" value={unreadCount.toString()} helper="Needs review" />
-        <SummaryCard label="Pinned" value={pinnedCount.toString()} helper="Flagged items" />
-        <SummaryCard label="Overdue" value={overdueCount.toString()} helper="Past due round" />
-      </section>
+      <article className="panel gm-inbox-next" data-priority={nextAction.priority}>
+        <div>
+          <p className="eyebrow">Recommended action</p>
+          <strong>{nextAction.title}</strong>
+          <span className="muted">{nextAction.body}</span>
+        </div>
+      </article>
 
-      <section className="result-grid">
-        <article className="panel result-detail-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Recommended Action</p>
-              <h3>{nextAction.title}</h3>
-            </div>
-            <span className={nextAction.priority === 'High' ? 'chip warning' : 'chip'}>{nextAction.priority}</span>
-          </div>
-          <div className="assistant-notes">
-            <div className="assistant-note">
-              <strong>{nextAction.title}</strong>
-              <span>{nextAction.body}</span>
-            </div>
-          </div>
-        </article>
-
-        <article className="panel result-detail-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Priority Stack</p>
-              <h3>What matters most</h3>
-            </div>
-            <span className="chip">Sorted</span>
-          </div>
-          <div className="assistant-notes">
-            {visibleMessages.slice(0, 3).map((message) => (
-              <div className="assistant-note" key={`priority-${message.id}`}>
-                <strong>{message.title}</strong>
-                <span>{message.type} · {message.priority} · {message.tag}</span>
-              </div>
+      <article className="panel gm-inbox-panel">
+        <div className="gm-inbox-toolbar">
+          <div className="gm-inbox-filters" role="group" aria-label="Show messages">
+            {(['All', 'Unread', 'Pinned', 'Snoozed'] as const).map((option) => (
+              <button type="button" className="option-button" aria-pressed={filter === option} key={option} onClick={() => setFilter(option)}>
+                {option} <span className="gm-inbox-count">{counts[option]}</span>
+              </button>
             ))}
           </div>
-        </article>
-      </section>
-
-      <article className="panel result-detail-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Inbox</p>
-            <h3>{visibleMessages.length} messages</h3>
-          </div>
-          <span className="chip">Auto generated</span>
+          <input className="gm-inbox-search" type="search" aria-label="Search inbox messages" value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search messages" />
         </div>
-        <div className="option-row" style={{ marginBottom: '1rem' }}>
-          {(['All', 'Unread', 'Pinned', 'Snoozed'] as const).map((option) => (
-            <button className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>{option}</button>
+        {types.length > 1 && <div className="gm-inbox-types" role="group" aria-label="Message type">
+          {(['Any', ...types] as const).map((type) => (
+            <button type="button" className="gm-inbox-type" aria-pressed={typeFilter === type} key={type} onClick={() => setTypeFilter(type)}>
+              {type === 'Any' ? 'All types' : type}
+            </button>
           ))}
-          <button className="option-button" onClick={() => setReadIds((current) => [...new Set([...current, ...visibleMessages.map((message) => message.id)])])}>Mark Visible Read</button>
-          <button className="option-button" onClick={() => setReadIds((current) => current.filter((id) => !visibleMessages.some((message) => message.id === id)))}>Mark Visible Unread</button>
-          <button className="option-button" onClick={() => setPinnedIds([])}>Clear Pins</button>
-          <button className="option-button" onClick={() => setSnoozedIds([])}>Unsnooze All ({snoozedCount})</button>
-        </div>
-        <div className="option-row" style={{ marginBottom: '1rem' }}>
-          <input
-            aria-label="Search inbox messages"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search messages, tags or types"
-          />
-          {searchTerm && (
-            <button className="option-button" onClick={() => setSearchTerm('')}>Clear Search</button>
-          )}
-        </div>
+        </div>}
 
-        <div className="box-score-list full-box-score-list">
-          {visibleMessages.length === 0 && (
-            <div className="box-score-row">
-              <div>
-                <strong>No messages match current filters</strong>
-                <span>Try changing filter, unsnoozing, or clearing your search text.</span>
+        {listed.length === 0 ? (
+          <p className="gm-inbox-empty"><strong>No messages match current filters.</strong> Try another filter, unsnoozing, or clearing your search.</p>
+        ) : <ul className="gm-inbox-list" aria-label={`${listed.length} message${listed.length === 1 ? '' : 's'}`}>
+          {listed.map((message) => {
+            const unread = !readSet.has(message.id);
+            const overdue = (message.dueRound ?? Number.MAX_SAFE_INTEGER) < currentRound && unread;
+            return <li key={message.id} className="gm-inbox-item" data-unread={unread || undefined} data-priority={message.priority}>
+              <span className="gm-inbox-dot" aria-hidden="true" />
+              <div className="gm-inbox-main">
+                <div className="gm-inbox-title">
+                  <strong>{unread && <span className="gm-sr-only">Unread: </span>}{message.title}</strong>
+                  {pinnedSet.has(message.id) && <span className="gm-inbox-pill" data-kind="pin">Pinned</span>}
+                  {message.priority === 'High' && <span className="gm-inbox-pill" data-kind="high">Urgent</span>}
+                </div>
+                <p>{message.body}</p>
+                <div className="gm-inbox-meta">
+                  <span className="gm-inbox-pill">{message.type}</span>
+                  <span className="gm-inbox-pill">{message.tag}</span>
+                  {message.dueRound && <span className="gm-inbox-pill" data-kind={overdue ? 'high' : undefined}>{overdue ? `Overdue · R${message.dueRound}` : `Due R${message.dueRound}`}</span>}
+                </div>
               </div>
-            </div>
-          )}
-          {visibleMessages.map((message) => (
-            <div className="box-score-row" key={message.id}>
-              <div>
-                <strong>{message.title}</strong>
-                <span>{message.body}</span>
-              </div>
-              {getMessageAction(message, onNavigate)}
-              <button className="option-button" onClick={() => setReadIds((current) => current.includes(message.id) ? current.filter((id) => id !== message.id) : [...current, message.id])}>{readSet.has(message.id) ? 'Mark Unread' : 'Mark Read'}</button>
-              <button className="option-button" onClick={() => setPinnedIds((current) => current.includes(message.id) ? current.filter((id) => id !== message.id) : [...current, message.id])}>{pinnedSet.has(message.id) ? 'Unpin' : 'Pin'}</button>
-              <button className="option-button" onClick={() => setSnoozedIds((current) => current.includes(message.id) ? current.filter((id) => id !== message.id) : [...current, message.id])}>{snoozedSet.has(message.id) ? 'Unsnooze' : 'Snooze'}</button>
-              {message.type === 'Fixture' && (
-                <button
-                  className="option-button"
-                  onClick={() => {
+              <div className="gm-inbox-actions">
+                {getMessageAction(message, onNavigate)}
+                <button type="button" className="gm-inbox-link" onClick={() => toggle(setReadIds, message.id)}>{unread ? 'Mark read' : 'Mark unread'}</button>
+                <button type="button" className="gm-inbox-link" onClick={() => toggle(setPinnedIds, message.id)}>{pinnedSet.has(message.id) ? 'Unpin' : 'Pin'}</button>
+                <button type="button" className="gm-inbox-link" onClick={() => toggle(setSnoozedIds, message.id)}>{snoozedSet.has(message.id) ? 'Unsnooze' : 'Snooze'}</button>
+                {message.type === 'Fixture' && (
+                  <button type="button" className="gm-inbox-link" onClick={() => {
                     setReadIds((current) => current.includes(message.id) ? current : [...current, message.id]);
                     setSnoozedIds((current) => current.includes(message.id) ? current : [...current, message.id]);
-                  }}
-                >
-                  Resolve
-                </button>
-              )}
-              <StatPill label="TYPE" value={message.type} />
-              <StatPill label="TAG" value={message.tag} />
-              <StatPill label="PRIO" value={`${message.priority}${readSet.has(message.id) ? ' · Read' : ' · New'}`} />
-              <StatPill
-                label="DUE"
-                value={message.dueRound
-                  ? ((message.dueRound < currentRound && !readSet.has(message.id)) ? `R${message.dueRound} OVERDUE` : `R${message.dueRound}`)
-                  : '—'}
-              />
-            </div>
-          ))}
+                  }}>Resolve</button>
+                )}
+              </div>
+            </li>;
+          })}
+        </ul>}
+
+        <div className="gm-inbox-bulk">
+          <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => [...new Set([...current, ...listed.map((message) => message.id)])])}>Mark all shown as read</button>
+          <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => current.filter((id) => !listed.some((message) => message.id === id)))}>Mark all shown as unread</button>
+          {counts.Pinned > 0 && <button type="button" className="gm-inbox-link" onClick={() => setPinnedIds([])}>Clear pins</button>}
+          {counts.Snoozed > 0 && <button type="button" className="gm-inbox-link" onClick={() => setSnoozedIds([])}>Unsnooze all ({counts.Snoozed})</button>}
         </div>
       </article>
     </section>
@@ -401,25 +359,6 @@ function createInboxMessages({
   return weightedMessages.sort((a, b) => getPriorityWeight(b.priority) - getPriorityWeight(a.priority));
 }
 
-function SummaryCard({ label, value, helper }: { label: string; value: string; helper: string }) {
-  return (
-    <article className="panel league-summary-card">
-      <p className="eyebrow">{label}</p>
-      <strong>{value}</strong>
-      <span className="muted">{helper}</span>
-    </article>
-  );
-}
-
-function StatPill({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="stat-block">
-      <strong>{value}</strong>
-      <span>{label}</span>
-    </div>
-  );
-}
-
 function getRecommendedAction(messages: InboxMessage[]) {
   const urgent = messages.find((message) => message.priority === 'High');
   if (urgent) {
@@ -464,19 +403,19 @@ function getMessageAction(
   onNavigate: InboxScreenProps['onNavigate'],
 ) {
   if (message.type === 'Medical') {
-    return <button className="option-button" onClick={() => onNavigate('Tactics')}>Open Tactics</button>;
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Tactics')}>Open Tactics</button>;
   }
 
   if (message.type === 'Development') {
-    return <button className="option-button" onClick={() => onNavigate('Development')}>Open Development</button>;
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Development')}>Open Development</button>;
   }
 
   if (message.type === 'Board') {
-    return <button className="option-button" onClick={() => onNavigate('Board & Finance')}>Open Board</button>;
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Board & Finance')}>Open Board</button>;
   }
 
   if (message.type === 'Fixture') {
-    return <button className="option-button" onClick={() => onNavigate('Dashboard')}>Open Dashboard</button>;
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Dashboard')}>Open Dashboard</button>;
   }
 
   return null;

@@ -29,6 +29,7 @@ import './styles/front-office.css';
 import './styles/game-settings.css';
 import './styles/world-fonts.css';
 import './styles/world-presentation.css';
+import './styles/gm-layout.css';
 
 
 const removeControllerFocus = enableControllerFocus();

@@ -1703,7 +1703,8 @@ export function App({ initialNamed, storageNotice }: {
             <Menu size={18} aria-hidden="true" />{mobileNavOpen ? 'Close menu' : 'Career menu'}
           </button>
           <GMDashboardSettings presentation={presentation} onPresentation={setPresentation} display={displayDensity} focus={focusMode} motion={motionMode}
-            onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode} />
+            onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode}
+            save={{ savedAt, onExport: () => handleExportSave(), onLoad: () => openMainMenu('load') }} />
           <button className="sidebar-collapse-toggle" type="button" aria-controls="gm-sidebar-nav" aria-expanded={!sidebarCollapsed}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
               const next = !sidebarCollapsed;
@@ -1832,6 +1833,92 @@ export function App({ initialNamed, storageNotice }: {
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
         )}
+        {activeView === 'Dashboard' && (() => {
+          const sessionLabel = routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice day' : clearDays === 0 ? 'No passive rest' : 'Recovery day';
+          const daysToGame = leagueName === 'BSBL' && nextFixture ? MATCH_DAY - routine.day : null;
+          const handsOn = routine.training === 'manager' && routine.lineup === 'manager';
+          const delegated = routine.training === 'staff' && routine.lineup === 'staff';
+          return <article className="panel gm-today" aria-label="Manager routine">
+            <div className="gm-today-head">
+              <div>
+                <p className="eyebrow">Today · {calendar.position}</p>
+                <h3>{preparationDue ? sessionLabel : 'No fixture scheduled'}</h3>
+                {preparationDue && <p className="muted">Weekly default: {FOCUS_LABELS[trainingFocus]}{daysToGame !== null && daysToGame > 0 ? ` · ${daysToGame} day${daysToGame === 1 ? '' : 's'} to tip-off` : ''}
+                  </p>}
+              </div>
+              {preparationDue && (routine.day === MATCH_DAY
+                ? <a className="primary-action gm-advance" href="#match-day" onClick={jumpToMatchDay}>Go to match day</a>
+                : <button className="primary-action gm-advance" disabled={isSimulating} onClick={() => handleAdvanceDay()}>
+                  {leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>)}
+            </div>
+            {preparationDue && upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&
+              <button className="primary-action gm-today-event" onClick={()=>setActiveView('Board & Finance')}>Open governor briefing</button>}
+            {preparationDue && nextBoardMeeting?.day === routine.day && <button className="primary-action gm-today-event" onClick={() => setActiveView('Board & Finance')}>Open board meeting</button>}
+            {shortTurnaround && <div className="assistant-note gm-today-alert" aria-label="Short turnaround">
+              <strong>{clearDays === 0 ? 'Back-to-back' : `${clearDays} clear day${clearDays === 1 ? '' : 's'} before tip-off`}</strong>
+              <span>Heavy minutes carry higher injury risk on short rest. {routine.lineup === 'staff' && !routine.overrides?.lineup
+                ? 'Your lineup coach gives more weight to fatigue.' : 'Your planned rotation stays in your control.'}</span>
+              <button className="secondary-action" onClick={() => setActiveView('Staff')}>View projected fatigue and minutes</button>
+            </div>}
+            <div className="gm-today-grid">
+              <section className="gm-today-block" aria-label="Who runs the week">
+                <h4>Who runs the week</h4>
+                <div className="gm-segmented" role="group" aria-label="Management style">
+                  <button type="button" className="option-button" aria-pressed={handsOn} onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'manager', lineup: 'manager' }))}>Hands-on</button>
+                  <button type="button" className="option-button" aria-pressed={delegated} onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'staff', lineup: 'staff' }))}>Delegate to staff</button>
+                </div>
+                <div className="gm-today-leads">
+                  <label>Training lead <select value={routine.training} onChange={(e) => setRoutine(setDecisionOwners(routine, { training: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
+                    <option value="manager">Manager</option><option value="staff">{dutyLead(routine.department, 'training').member.name}</option>
+                  </select></label>
+                  <label>Lineup lead <select value={routine.lineup} onChange={(e) => setRoutine(setDecisionOwners(routine, { lineup: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
+                    <option value="manager">Manager</option><option value="staff">{dutyLead(routine.department, 'lineup').member.name}</option>
+                  </select></label>
+                </div>
+                {routine.overrides?.lineup && <p className="muted">Your rotation will be used for the next game only.</p>}
+              </section>
+              <section className="gm-today-block" aria-label="This week's practice">
+                <h4>This week’s practice</h4>
+                {preparationDue && detailedThisFixture && <p className="muted">Team training uses the dated calendar.</p>}
+                {preparationDue && !detailedThisFixture && (
+                  <fieldset>
+                    <legend>Practice plan</legend>
+                    {recoveryFixture && <p>Workload planner: unfinished slots are set to Recovery for this fixture.</p>}
+                    {PRACTICE_SLOTS.map(({ slot, day, label }) => {
+                      const done = routine.completed.find((entry) => entry.slot === slot);
+                      if (routine.day > day) {
+                        return <p key={slot}><strong>{label} complete:</strong> {done ? describePractice(done) : 'No session details were recorded in this older save.'}</p>;
+                      }
+                      if (recoveryFixture) return <p key={slot}><strong>{label}:</strong> Recovery</p>;
+                      if (routine.training === 'staff') {
+                        return <p key={slot}><strong>{label}:</strong> {routine.overrides?.practice?.[slot] ? 'Your one-off choice' : 'Training coach currently recommends'}: {FOCUS_LABELS[resolveTraining(selectedTeam, routine, trainingFocus, slot)]}.</p>;
+                      }
+                      return (
+                        <label key={slot}>{label} practice <select value={routine.planned[slot] ?? ''}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setRoutine((current) => planPractice(current, slot, isFocus(value) ? value : null));
+                          }}>
+                          <option value="">Use weekly default</option>
+                          {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) => <option value={focus} key={focus}>{FOCUS_LABELS[focus]}</option>)}
+                        </select></label>
+                      );
+                    })}
+                  </fieldset>
+                )}
+                {!preparationDue && <p className="muted">Practice resumes with the next fixture.</p>}
+              </section>
+            </div>
+            <div className="gm-today-links">
+              <button className="secondary-action" onClick={() => setActiveView('Staff')}>Review staff plans</button>
+              {preparationDue && detailedThisFixture
+                ? <button className="secondary-action" onClick={() => setActiveView('Training')}>Open training calendar</button>
+                : <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>}
+              {selectedTeam.roster.some((player) => player.injury?.medical) &&
+                <button className="secondary-action" onClick={() => setActiveView('Training')}>Open Medical Room</button>}
+            </div>
+          </article>;
+        })()}
 
         {activeView === 'Dashboard' && openingCampResult && results.length === 0 && <article className="panel" aria-label="Offseason camp result">
           <h3>Offseason camp result</h3>
@@ -1839,92 +1926,20 @@ export function App({ initialNamed, storageNotice }: {
             : openingCampResult.changes.some(change => change.after !== change.before) ? 'skill improvements recorded.' : 'attended; no rating gain.'}</p>
           <button className="secondary-action" onClick={() => setActiveView('Development')}>Review camp results</button>
         </article>}
-        {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
 
         {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
           <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
         )}
         {activeView === 'Dashboard' && (
-          <article className="panel" aria-label="Manager routine">
-            <h3>Club routine</h3>
-            {shortTurnaround && <div className="assistant-note" aria-label="Short turnaround">
-              <strong>{clearDays === 0 ? 'Back-to-back' : `${clearDays} clear day${clearDays === 1 ? '' : 's'} before tip-off`}</strong>
-              <span>Heavy minutes carry higher injury risk on short rest. {routine.lineup === 'staff' && !routine.overrides?.lineup
-                ? 'Your lineup coach gives more weight to fatigue.' : 'Your planned rotation stays in your control.'}</span>
-              <button className="secondary-action" onClick={() => setActiveView('Staff')}>View projected fatigue and minutes</button>
-            </div>}
-            <p>Training and lineups can be handled by you or your staff. Match shortcuts run any remaining preparation automatically.</p>
-            <div className="option-row">
-              <button className="secondary-action" onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'staff', lineup: 'staff' }))}>Quick management</button>
-              <button className="secondary-action" onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'manager', lineup: 'manager' }))}>Hands-on management</button>
-              <button className="secondary-action" onClick={() => setActiveView('Staff')}>Review staff plans</button>
-            </div>
-            <div className="option-row">
-              <label>Training lead <select value={routine.training} onChange={(e) => setRoutine(setDecisionOwners(routine, { training: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
-                <option value="manager">Manager</option><option value="staff">{dutyLead(routine.department, 'training').member.name}</option>
-              </select></label>
-              <label>Lineup lead <select value={routine.lineup} onChange={(e) => setRoutine(setDecisionOwners(routine, { lineup: e.target.value === 'staff' ? 'staff' : 'manager' }))}>
-                <option value="manager">Manager</option><option value="staff">{dutyLead(routine.department, 'lineup').member.name}</option>
-              </select></label>
-            </div>
-            {routine.overrides?.lineup && <p>Your rotation will be used for the next game only.</p>}
-            <p>Weekly default: {FOCUS_LABELS[trainingFocus]}. Your session choices repeat until changed.</p>
-            {preparationDue && detailedThisFixture && <p>Team training uses the dated calendar. <button className="secondary-action" onClick={() => setActiveView('Training')}>Open training calendar</button></p>}
-            {preparationDue && !detailedThisFixture && (
-              <fieldset>
-                <legend>Practice plan</legend>
-                {recoveryFixture && <p>Workload planner: unfinished slots are set to Recovery for this fixture.</p>}
-                {PRACTICE_SLOTS.map(({ slot, day, label }) => {
-                  const done = routine.completed.find((entry) => entry.slot === slot);
-                  if (routine.day > day) {
-                    return <p key={slot}><strong>{label} complete:</strong> {done ? describePractice(done) : 'No session details were recorded in this older save.'}</p>;
-                  }
-                  if (recoveryFixture) return <p key={slot}><strong>{label}:</strong> Recovery</p>;
-                  if (routine.training === 'staff') {
-                    return <p key={slot}><strong>{label}:</strong> {routine.overrides?.practice?.[slot] ? 'Your one-off choice' : 'Training coach currently recommends'}: {FOCUS_LABELS[resolveTraining(selectedTeam, routine, trainingFocus, slot)]}.</p>;
-                  }
-                  return (
-                    <label key={slot}>{label} practice <select value={routine.planned[slot] ?? ''}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setRoutine((current) => planPractice(current, slot, isFocus(value) ? value : null));
-                      }}>
-                      <option value="">Use weekly default</option>
-                      {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) => <option value={focus} key={focus}>{FOCUS_LABELS[focus]}</option>)}
-                    </select></label>
-                  );
-                })}
-              </fieldset>
-            )}
-            {preparationDue && (
-              <>
-                <p>Preparation: {calendar.position} · {routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice' : clearDays === 0 ? 'No passive rest' : 'Recovery'}</p>
-                <button className="secondary-action" disabled={isSimulating || routine.day === MATCH_DAY} onClick={() => handleAdvanceDay()}>{leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>
-                {upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&
-                  <button className="primary-action" onClick={()=>setActiveView('Board & Finance')}>Open governor briefing</button>}
-                {nextBoardMeeting?.day === routine.day && <button className="primary-action" onClick={() => setActiveView('Board & Finance')}>Open board meeting</button>}
-                <button className="secondary-action" onClick={() => setActiveView('Training')}>Manage individual training</button>
-                {selectedTeam.roster.some((player) => player.injury?.medical) &&
-                  <button className="secondary-action" onClick={() => setActiveView('Training')}>Open Medical Room</button>}
-              </>
-            )}
-          </article>
-        )}
-        {activeView === 'Dashboard' && (
           <DashboardView
             boardConfidence={boardConfidence}
-            diagnostics={diagnostics}
             developmentReady={developmentReady}
-            handleExportSave={() => handleExportSave()}
-            handleOpenImportSave={() => openMainMenu('load')}
             latestResult={latestResult}
             results={results}
-            savedAt={savedAt}
             selectedTeam={selectedTeam}
             tiredCount={tiredCount}
             injuredCount={injuredCount}
             standings={standings}
-            topPlayers={topPlayers}
             managerTasks={managerTasks}
             seasonObjective={seasonObjective}
             objectiveProgress={objectiveProgress}
@@ -1933,6 +1948,7 @@ export function App({ initialNamed, storageNotice }: {
             userWonLatestGame={userWonLatestGame}
           />
         )}
+        {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
         {activeView === 'Inbox' && (
           <InboxScreen
             boardConfidence={boardConfidence}
@@ -2446,17 +2462,12 @@ function MatchDayPanel({
 type DashboardViewProps = {
   boardConfidence: number;
   developmentReady: number;
-  diagnostics: ReturnType<typeof calculateSimulationDiagnostics>;
-  handleExportSave: () => void;
-  handleOpenImportSave: () => void;
   latestResult: SimulatedGameResult | null;
   results: SimulatedGameResult[];
-  savedAt: string | null;
   selectedTeam: Team;
   tiredCount: number;
   injuredCount: number;
   standings: ReturnType<typeof calculateStandings>;
-  topPlayers: Team['roster'];
   managerTasks: string[];
   seasonObjective: { title: string; targetRank: number; summary: string };
   objectiveProgress: number;
@@ -2468,17 +2479,12 @@ type DashboardViewProps = {
 function DashboardView({
   boardConfidence,
   developmentReady,
-  diagnostics,
-  handleExportSave,
-  handleOpenImportSave,
   latestResult,
   results,
-  savedAt,
   selectedTeam,
   tiredCount,
   injuredCount,
   standings,
-  topPlayers,
   managerTasks,
   seasonObjective,
   objectiveProgress,
@@ -2486,22 +2492,20 @@ function DashboardView({
   userStanding,
   userWonLatestGame,
 }: DashboardViewProps) {
+  const position = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
+  const squad = selectedTeam.roster.length;
+  const available = selectedTeam.roster.filter((player) => !player.injury).length;
+  const record = `${userStanding?.wins ?? 0}–${userStanding?.losses ?? 0}`;
   return (
-    <section className="dashboard-grid">
+    <section className="dashboard-grid gm-dashboard">
       <article className="panel stat-panel">
-        <p className="eyebrow">Current Record</p>
-        <strong>{userStanding?.wins ?? 0}-{userStanding?.losses ?? 0}</strong>
-        <span className="muted">{userStanding?.played ? `After ${userStanding.played} game${userStanding.played === 1 ? '' : 's'}` : 'Season has not started'}</span>
+        <p className="eyebrow">League position</p>
+        <strong>{position ? getOrdinalPosition(position) : '—'}</strong>
+        <span className="muted">{userStanding?.played ? `${record} after ${userStanding.played} game${userStanding.played === 1 ? '' : 's'}` : results.length ? `${record} · Live standings` : 'Awaiting first game'}</span>
       </article>
 
       <article className="panel stat-panel">
-        <p className="eyebrow">League Position</p>
-        <strong>{getOrdinalPosition(standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1)}</strong>
-        <span className="muted">{results.length ? 'Live standings' : 'Awaiting first game'}</span>
-      </article>
-
-      <article className="panel stat-panel">
-        <p className="eyebrow">Board Confidence</p>
+        <p className="eyebrow">Board confidence</p>
         <strong>{boardConfidence}%</strong>
         <span className={userGameResult && !userWonLatestGame ? 'warning' : 'positive'}>
           {userGameResult ? (userWonLatestGame ? 'Rising' : 'Watching closely') : 'Stable'}
@@ -2509,60 +2513,28 @@ function DashboardView({
       </article>
 
       <article className="panel stat-panel">
-        <p className="eyebrow">Sim Health</p>
-        <strong>{diagnostics.games ? Math.round(diagnostics.averageCombinedScore) : '—'}</strong>
-        <span className="muted">
-          {diagnostics.games
-            ? `Home W ${Math.round(diagnostics.homeWinRate * 100)}% · Upsets ${Math.round(diagnostics.upsetRate * 100)}% · Blowouts ${Math.round(diagnostics.blowoutRate * 100)}%`
-            : 'No games simulated yet'}
-        </span>
-      </article>
-
-      <article className="panel stat-panel">
-        <p className="eyebrow">Team Snapshot</p>
-        <strong>{injuredCount + tiredCount}</strong>
+        <p className="eyebrow">Squad availability</p>
+        <strong>{available}/{squad}</strong>
         <span className="muted">{injuredCount} injured · {tiredCount} tired · {developmentReady} near growth</span>
       </article>
 
-      <article className="panel wide-panel save-panel">
+      <article className="panel wide-panel gm-dashboard-tasks">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Local Save</p>
-            <h3>Browser season save</h3>
-          </div>
-          <span className="chip">Auto-save</span>
-        </div>
-        <p className="muted">
-          {savedAt ? `Last saved ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No saved season yet.'}
-        </p>
-        <div className="option-row" style={{ marginBottom: '0.75rem' }}>
-          <button className="option-button" onClick={() => handleExportSave()}>Export Save</button>
-          <button className="option-button" onClick={handleOpenImportSave}>Load or import a save</button>
-        </div>
-      </article>
-
-      <article className="panel wide-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Manager Tasks</p>
+            <p className="eyebrow">Manager tasks</p>
             <h3>Recommended next moves</h3>
           </div>
-          <span className="chip">{managerTasks.length || 1} item{managerTasks.length === 1 ? '' : 's'}</span>
+          <span className="chip">{managerTasks.length ? `${managerTasks.length} to do` : 'All clear'}</span>
         </div>
-        <div className="assistant-notes">
-          {(managerTasks.length ? managerTasks : ['No urgent tasks — keep momentum and monitor fatigue']).map((task) => (
-            <div className="assistant-note" key={task}>
-              <strong>Action</strong>
-              <span>{task}</span>
-            </div>
-          ))}
-        </div>
+        {managerTasks.length ? <ul className="gm-task-list">
+          {managerTasks.map((task) => <li key={task}>{task}</li>)}
+        </ul> : <p className="muted">No urgent tasks. Keep momentum and monitor fatigue.</p>}
       </article>
 
-      <article className="panel wide-panel">
+      <article className="panel wide-panel gm-dashboard-objective">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Season Objective</p>
+            <p className="eyebrow">Season objective</p>
             <h3>{seasonObjective.title}</h3>
           </div>
           <span className="chip">{Math.round(objectiveProgress)}%</span>
@@ -2576,10 +2548,10 @@ function DashboardView({
       </article>
 
       {latestResult && (
-        <article className="panel wide-panel result-panel">
+        <article className="panel wide-panel result-panel gm-dashboard-result">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Latest Result</p>
+              <p className="eyebrow">Latest result</p>
               <h3>{getTeam(latestResult.winnerTeamId).name} win</h3>
             </div>
             <span className="chip">{latestResult.matchupLabel}</span>
@@ -2593,15 +2565,15 @@ function DashboardView({
         </article>
       )}
 
-      <article className="panel wide-panel gm-dashboard-standings">
+      <article className="panel wide-panel gm-dashboard-standings league-table-panel" data-solo={latestResult ? undefined : 'true'}>
         <h2>League standings</h2>
-        <StatsTable label="League standings" columns={['Rank', 'Team', 'W', 'L', 'PCT']}>
-          {standings.map((team, index) => <tr key={team.teamId}>
+        <StatsTable label="League standings" columns={['Rank', 'Team', 'P', 'W', 'L', 'PCT', '+/-']}>
+          {standings.map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
             <td>{index + 1}</td><th scope="row">{team.teamName}</th>
-            <td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
+            <td>{team.played}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
+            <td>{team.pointDifference > 0 ? `+${team.pointDifference}` : team.pointDifference}</td>
           </tr>)}
         </StatsTable>
-        <p>Total games simulated: {results.length}</p>
       </article>
     </section>
   );
