@@ -59,9 +59,9 @@ function moveFocus(direction: Direction) {
   nearest?.focus();
 }
 
-// Beam-based spatial navigation, as used by TV and console UI toolkits: a control
-// in line with the focused one wins, unless something out of line is clearly in
-// an earlier row. Wide panels therefore no longer skip the controls inside them.
+// Row-then-beam spatial navigation, as used by TV and console UI toolkits. Up and
+// down go to the nearest row; within rows that overlap, a control in line with the
+// focused one wins. Wide panels therefore do not skip the controls inside them.
 type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
 
 function towards(direction: Direction, from: Box, to: Box) {
@@ -96,9 +96,17 @@ function minorOffset(direction: Direction, from: Box, to: Box) {
   const vertical = direction === 'up' || direction === 'down';
   const gap = vertical ? Math.max(0, to.left - from.right, from.left - to.right)
     : Math.max(0, to.top - from.bottom, from.top - to.bottom);
-  const centre = vertical ? Math.abs((to.left + to.right - from.left - from.right) / 2)
-    : Math.abs((to.top + to.bottom - from.top - from.bottom) / 2);
-  return gap + centre * .05;
+  // Ties go to the control that starts nearest the focused one's own start edge, so
+  // leaving a full-width row lands on the first control of the next row, not its middle.
+  const start = vertical ? Math.abs(to.left - from.left) : Math.abs(to.top - from.top);
+  return gap + start * .05;
+}
+
+/** Up/down only: `first` lies wholly in a row nearer than `second`, and is not beside the focused control. */
+function earlierRow(direction: Direction, from: Box, first: Box, second: Box) {
+  if (direction === 'down') return first.top >= from.bottom - 1 && first.bottom <= second.top + 1;
+  if (direction === 'up') return first.bottom <= from.top + 1 && first.top >= second.bottom - 1;
+  return false;
 }
 
 function beamBeats(direction: Direction, from: Box, first: Box, second: Box) {
@@ -108,6 +116,10 @@ function beamBeats(direction: Direction, from: Box, first: Box, second: Box) {
 }
 
 function betterCandidate(direction: Direction, from: Box, candidate: Box, current: Box) {
+  // Rows are visited in order: a control alone on a nearer row is never skipped
+  // for one that happens to line up further down the page.
+  if (earlierRow(direction, from, candidate, current)) return true;
+  if (earlierRow(direction, from, current, candidate)) return false;
   if (beamBeats(direction, from, candidate, current)) return true;
   if (beamBeats(direction, from, current, candidate)) return false;
   const weight = (box: Box) => 13 * majorGap(direction, from, box) ** 2 + minorOffset(direction, from, box) ** 2;
@@ -118,8 +130,33 @@ function changeSelection(select: HTMLSelectElement, step: number) {
   const options = Array.from(select.options).filter(option => !option.matches(':disabled'));
   if (!options.length) return;
   const index = options.indexOf(select.selectedOptions[0]);
-  select.value = options[(index + step + options.length) % options.length].value;
+  setSelection(select, options[(index + step + options.length) % options.length].value);
+}
+
+function setSelection(select: HTMLSelectElement, value: string) {
+  if (select.value === value) return;
+  select.value = value;
   select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+// A dropdown works as on a console: A opens it, the D-pad picks, A keeps the choice
+// and B puts the old one back. Closed, it is passed over like any other control, so
+// a row of dropdowns never traps sideways movement.
+let editing: { select: HTMLSelectElement; original: string } | null = null;
+
+function stopEditing(restore = false) {
+  if (!editing) return;
+  const { select, original } = editing;
+  editing = null;
+  delete select.dataset.controllerEditing;
+  if (restore && select.isConnected) setSelection(select, original);
+}
+
+function startEditing(select: HTMLSelectElement) {
+  stopEditing();
+  editing = { select, original: select.value };
+  select.dataset.controllerEditing = '';
+  select.addEventListener('blur', () => { if (editing?.select === select) stopEditing(); }, { once: true });
 }
 
 function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
@@ -150,6 +187,15 @@ function toggleMenu() {
   if (dialog) { dialog.close(); return; }
   const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
+}
+
+/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day). A then confirms it. */
+function focusPrimary() {
+  if (document.querySelector('dialog:modal')) return;
+  const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
 /** Right stick scrolls the open dialog or the page, so long reports never need the mouse. */
@@ -188,15 +234,16 @@ export function enableControllerFocus() {
   let bumperHeld = false;
   let triggerHeld = false;
   let menuHeld = false;
+  let primaryHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
-  const hideHints = () => { document.body.classList.remove('controller-input'); };
+  const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
 
   function poll(now: number) {
     frame = 0;
     const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.mapping === 'standard');
     if (!pad) {
-      confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = false;
+      confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = false;
       heldDirection = null;
       hideHints();
       return;
@@ -207,28 +254,44 @@ export function enableControllerFocus() {
     const bumper = pad.buttons[4]?.pressed ? 'menu' : pad.buttons[5]?.pressed ? 'screen' : null;
     const trigger = pad.buttons[6]?.pressed ? -1 : pad.buttons[7]?.pressed ? 1 : 0;
     const menu = Boolean(pad.buttons[9]?.pressed);
+    const primary = Boolean(pad.buttons[3]?.pressed);
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
     const move = direction && (firstMove || now >= nextRepeat);
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
-      || (trigger && !triggerHeld) || (menu && !menuHeld))) {
+      || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld))) {
       document.body.classList.add('controller-input');
       document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
-      if (cancel && !backHeld) back(true);
+      // Focus moved by mouse, or the page re-rendered: the dropdown is no longer open.
+      if (editing && editing.select !== active) stopEditing();
+      let handled = Boolean(editing);
+      if (editing) {
+        if (cancel && !backHeld) stopEditing(true);
+        else if (confirm && !confirmHeld) stopEditing();
+        else if (move && direction) {
+          changeSelection(editing.select, direction === 'up' || direction === 'left' ? -1 : 1);
+          nextRepeat = now + (firstMove ? 410 : 150);
+        } else if ((bumper && !bumperHeld) || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld)) {
+          // Any other button keeps the choice, closes the dropdown and then does its own job.
+          stopEditing();
+          handled = false;
+        }
+      }
+      if (handled) { /* the open dropdown took this input */ }
+      else if (cancel && !backHeld) back(true);
       else if (menu && !menuHeld) toggleMenu();
       else if (trigger && !triggerHeld) cyclePage(trigger);
+      else if (primary && !primaryHeld) focusPrimary();
       else if (confirm && !confirmHeld) {
-        if (active instanceof HTMLSelectElement) changeSelection(active, 1);
+        if (active instanceof HTMLSelectElement) startEditing(active);
         else if (active instanceof HTMLElement && active.matches('button, input, a[href], summary, textarea, [role="button"]')) active.click();
         else moveFocus('down');
       } else if (bumper && !bumperHeld) {
         focusCareerArea(bumper);
       } else if (move && direction) {
-        if (active instanceof HTMLSelectElement && (direction === 'left' || direction === 'right')) {
-          changeSelection(active, direction === 'left' ? -1 : 1);
-        } else moveFocus(direction);
+        moveFocus(direction);
         nextRepeat = now + (firstMove ? 410 : 150);
       }
     }
@@ -237,6 +300,7 @@ export function enableControllerFocus() {
     bumperHeld = !!bumper;
     triggerHeld = trigger !== 0;
     menuHeld = menu;
+    primaryHeld = primary;
     heldDirection = direction;
     frame = requestAnimationFrame(poll);
   }

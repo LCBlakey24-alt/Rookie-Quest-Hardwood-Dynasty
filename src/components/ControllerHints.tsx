@@ -10,6 +10,7 @@ export function ControllerPromptBar() {
   return <div className="hd-prompt-bar" aria-hidden="true">
     <span><i className="hd-pad-face hd-pad-confirm" />Select</span>
     <span><i className="hd-pad-face hd-pad-back" />Back</span>
+    <span data-prompt="primary"><i className="hd-pad-face hd-pad-north" />Continue</span>
     <span><i className="hd-pad-shoulder" data-pad="lb" />Menu</span>
     <span><i className="hd-pad-shoulder" data-pad="rb" />Actions</span>
     <span><i className="hd-pad-shoulder" data-pad="lt" /><i className="hd-pad-shoulder" data-pad="rt" />Pages</span>

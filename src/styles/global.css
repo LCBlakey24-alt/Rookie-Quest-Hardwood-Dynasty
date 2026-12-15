@@ -1243,3 +1243,10 @@ button:disabled {
   outline: 2px solid #f4f7fc;
   outline-offset: 2px;
 }
+/* A dropdown opened with the pad: the D-pad now changes its value. */
+.controller-input select[data-controller-editing] {
+  outline: 3px solid var(--club-accent, #fb923c);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgb(251 146 60 / .22);
+  background-color: #22324a;
+}

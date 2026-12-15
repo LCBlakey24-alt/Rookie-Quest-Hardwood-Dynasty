@@ -1851,9 +1851,9 @@ export function App({ initialNamed, storageNotice }: {
               </div>
               {preparationDue && (routine.day === MATCH_DAY
                 ? !nextFixture && nextPlayoffFixture
-                  ? <button className="primary-action gm-advance" onClick={() => setActiveView('Playoffs')}>Go to playoff game</button>
-                  : <a className="primary-action gm-advance" href="#match-day" onClick={jumpToMatchDay}>Go to match day</a>
-                : <button className="primary-action gm-advance" disabled={isSimulating} onClick={() => handleAdvanceDay()}>
+                  ? <button className="primary-action gm-advance" data-controller-primary onClick={() => setActiveView('Playoffs')}>Go to playoff game</button>
+                  : <a className="primary-action gm-advance" data-controller-primary href="#match-day" onClick={jumpToMatchDay}>Go to match day</a>
+                : <button className="primary-action gm-advance" data-controller-primary disabled={isSimulating} onClick={() => handleAdvanceDay()}>
                   {leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>)}
             </div>
             {preparationDue && upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&

@@ -232,6 +232,9 @@ html:has(body.controller-input .hd-prompt-bar) { scroll-padding-bottom: 5.5rem; 
 [data-controller-face="steam"] .hd-pad-face::before { width: auto; height: auto; background: none; }
 [data-controller-face="steam"] .hd-pad-confirm::before { content: "A"; }
 [data-controller-face="steam"] .hd-pad-back::before { content: "B"; }
+[data-controller-face="steam"] .hd-pad-north::before { content: "Y"; }
+/* The Continue prompt shows only where the page has a main action to jump to. */
+.app-shell:not(:has([data-controller-primary]:not(:disabled))) .hd-prompt-bar [data-prompt="primary"] { display: none; }
 @media (max-width: 1100px) {
   .controller-input .hd-prompt-bar { inset-inline: .75rem; bottom: .75rem; justify-content: center; border-radius: 1rem; font-size: .88rem; }
 }
