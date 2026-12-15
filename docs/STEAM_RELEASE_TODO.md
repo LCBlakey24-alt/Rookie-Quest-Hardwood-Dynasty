@@ -588,7 +588,7 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 ### Should Have
 
 - [ ] Auto updater later if outside Steam.
-- [ ] Steam Deck control pass. The 1280×800 layout, Steam Input glyphs (A/B, L1/R1) and the prompt bar pass in emulation. Real hardware and the on-screen keyboard are not checked.
+- [ ] Steam Deck control pass. The 1280×800 layout (Compact and TV), Steam Input glyphs (A/B, L1/R1) and the prompt bar pass in emulation, and every control on the front-office pages and in Settings is reachable by D-pad (`gm_controller_reach.py`). Real hardware and the on-screen keyboard are not checked.
 - [x] Controller/mouse hybrid support. (Prompts appear with a pad and hide on mouse or keyboard input.)
 - [ ] Cloud save integration later.
 

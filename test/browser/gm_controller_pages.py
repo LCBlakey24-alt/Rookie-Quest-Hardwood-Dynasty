@@ -166,10 +166,37 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
       const at = items.findIndex(i => i.getAttribute('aria-current') === 'page'); return items[at - 1].getAttribute('aria-label'); }""")
     hit(LT)
     expect(button(previous)).to_have_attribute('aria-current', 'page')
+    # Staff: the minutes table is entered with the D-pad, and a number field is edited by pad.
+    button('Staff').click()
+    caps = page.locator('input[aria-label$="fixture minutes cap"]')
+    cap = caps.first
+    hit(RB)
+    reach(cap, DOWN, 60)
+    expect(cap).to_have_value('')
+    hit(A)
+    expect(cap).to_have_attribute('data-controller-editing', '')
+    hit(UP)
+    expect(cap).to_have_value('0')
+    hit(UP)
+    expect(cap).to_have_value('5')
+    hit(RIGHT)
+    expect(cap).to_have_value('6')
+    hit(B)
+    expect(cap).to_have_value('')
+    hit(A)
+    for _ in range(3):
+        hit(UP)
+    expect(cap).to_have_value('10')
+    hit(LEFT)
+    hit(A)
+    expect(cap).not_to_have_attribute('data-controller-editing', '')
+    hit(DOWN)
+    expect(caps.nth(1)).to_be_focused()
+    expect(cap).to_have_value('9')
     assert not errors, errors
     page.close()
     print(f'{width}×{height}{" " + layout + " layout" if layout else ""}, {pad_id}: prompt bar {"/".join(glyphs)}, Today card rows, dropdown open/cancel/keep, Y Continue, Menu settings, RT Inbox filters, '
-          f'LB/RB Board & Finance ticket price, right-stick scroll and LT passed.', flush=True)
+          f'LB/RB Board & Finance ticket price, right-stick scroll, LT and Staff minutes cap by pad passed.', flush=True)
 
 
 with sync_playwright() as playwright:

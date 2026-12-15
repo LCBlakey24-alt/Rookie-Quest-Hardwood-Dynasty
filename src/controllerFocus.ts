@@ -1,5 +1,6 @@
 type Direction = 'up' | 'down' | 'left' | 'right';
 const focusable = 'a[href], button, input, select, textarea, summary, [tabindex]';
+const interactive = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="option"]';
 const directions: Direction[] = ['up', 'down', 'left', 'right'];
 
 function usable(el: HTMLElement) {
@@ -52,6 +53,9 @@ function moveFocus(direction: Direction) {
   let nearestRect: DOMRect | undefined;
   for (const control of controls) {
     if (control === active || (region && !region.contains(control))) continue;
+    // A scrolling region that holds controls is not a stop of its own: the D-pad goes
+    // straight to the controls inside it, which would otherwise be out of reach.
+    if (!control.matches(interactive) && controls.some(inner => inner !== control && control.contains(inner))) continue;
     const to = control.getBoundingClientRect();
     if (!towards(direction, from, to)) continue;
     if (!nearestRect || betterCandidate(direction, from, to, nearestRect)) { nearest = control; nearestRect = to; }
@@ -139,24 +143,70 @@ function setSelection(select: HTMLSelectElement, value: string) {
   select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-// A dropdown works as on a console: A opens it, the D-pad picks, A keeps the choice
-// and B puts the old one back. Closed, it is passed over like any other control, so
-// a row of dropdowns never traps sideways movement.
-let editing: { select: HTMLSelectElement; original: string } | null = null;
+// Dropdowns and number fields work as on a console: A opens the control, the D-pad
+// changes it, A keeps the choice and B puts the old one back. Closed, the control is
+// passed over like any other, so a row of them never traps sideways movement.
+type Adjustable = HTMLSelectElement | HTMLInputElement;
+let editing: { control: Adjustable; original: string } | null = null;
 
-function stopEditing(restore = false) {
-  if (!editing) return;
-  const { select, original } = editing;
-  editing = null;
-  delete select.dataset.controllerEditing;
-  if (restore && select.isConnected) setSelection(select, original);
+function adjustable(el: Element | null): el is Adjustable {
+  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'number' && !el.readOnly);
 }
 
-function startEditing(select: HTMLSelectElement) {
+/** React tracks an input's value, so write through the native setter and report it as typed. */
+function setNumber(input: HTMLInputElement, value: string) {
+  if (input.value === value) return;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** Left/right make a small step and up/down a large one, sized to the field's range. */
+function changeNumber(input: HTMLInputElement, direction: Direction) {
+  const step = Number(input.step) > 0 ? Number(input.step) : 1;
+  const min = input.min === '' ? -Infinity : Number(input.min);
+  const max = input.max === '' ? Infinity : Number(input.max);
+  const steps = (max - min) / step;
+  const wide = Number.isFinite(steps) && steps > 200;
+  const large = wide ? 10 ** Math.floor(Math.log10((max - min) / 50)) : steps > 20 ? step * 5 : step;
+  const small = wide ? Math.max(step, large / 10) : step;
+  const size = direction === 'up' || direction === 'down' ? large : small;
+  const sign = direction === 'up' || direction === 'right' ? 1 : -1;
+  if (input.value === '') {
+    // An optional field ("Auto") starts from its lowest value.
+    setNumber(input, String(Number.isFinite(min) ? min : 0));
+    return;
+  }
+  const current = Number(input.value);
+  // Stepping below the lowest value clears an optional field back to its placeholder.
+  if (sign < 0 && current <= min && input.placeholder && !input.required) { setNumber(input, ''); return; }
+  const next = Math.min(max, Math.max(min, Math.round((current + sign * size) / small) * small));
+  setNumber(input, String(Number(next.toFixed(6))));
+}
+
+function restore(control: Adjustable, value: string) {
+  if (control instanceof HTMLSelectElement) setSelection(control, value);
+  else setNumber(control, value);
+}
+
+function stopEditing(undo = false) {
+  if (!editing) return;
+  const { control, original } = editing;
+  editing = null;
+  delete control.dataset.controllerEditing;
+  if (undo && control.isConnected) restore(control, original);
+}
+
+function startEditing(control: Adjustable) {
   stopEditing();
-  editing = { select, original: select.value };
-  select.dataset.controllerEditing = '';
-  select.addEventListener('blur', () => { if (editing?.select === select) stopEditing(); }, { once: true });
+  editing = { control, original: control.value };
+  control.dataset.controllerEditing = '';
+  control.addEventListener('blur', () => { if (editing?.control === control) stopEditing(); }, { once: true });
+}
+
+function adjust(control: Adjustable, direction: Direction) {
+  if (control instanceof HTMLSelectElement) changeSelection(control, direction === 'up' || direction === 'left' ? -1 : 1);
+  else changeNumber(control, direction);
 }
 
 function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
@@ -265,13 +315,13 @@ export function enableControllerFocus() {
       document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
       // Focus moved by mouse, or the page re-rendered: the dropdown is no longer open.
-      if (editing && editing.select !== active) stopEditing();
+      if (editing && editing.control !== active) stopEditing();
       let handled = Boolean(editing);
       if (editing) {
         if (cancel && !backHeld) stopEditing(true);
         else if (confirm && !confirmHeld) stopEditing();
         else if (move && direction) {
-          changeSelection(editing.select, direction === 'up' || direction === 'left' ? -1 : 1);
+          adjust(editing.control, direction);
           nextRepeat = now + (firstMove ? 410 : 150);
         } else if ((bumper && !bumperHeld) || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld)) {
           // Any other button keeps the choice, closes the dropdown and then does its own job.
@@ -285,7 +335,7 @@ export function enableControllerFocus() {
       else if (trigger && !triggerHeld) cyclePage(trigger);
       else if (primary && !primaryHeld) focusPrimary();
       else if (confirm && !confirmHeld) {
-        if (active instanceof HTMLSelectElement) startEditing(active);
+        if (adjustable(active)) startEditing(active);
         else if (active instanceof HTMLElement && active.matches('button, input, a[href], summary, textarea, [role="button"]')) active.click();
         else moveFocus('down');
       } else if (bumper && !bumperHeld) {

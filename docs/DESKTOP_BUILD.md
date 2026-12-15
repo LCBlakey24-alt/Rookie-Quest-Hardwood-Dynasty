@@ -47,8 +47,9 @@ These controls work in every build, browser included. They follow the convention
 | Input | Action |
 | --- | --- |
 | D-pad / left stick | Move focus. Up and down stay inside the sidebar or the page; left and right cross between them. |
-| A / ✕ | Select. Left/right on a dropdown changes its value. |
+| A / ✕ | Select. On a dropdown or number field, A opens it, the D-pad changes the value, A keeps it and B restores the old value. |
 | B / ○ | Back, close a dialog, or return to the Dashboard |
+| Y / △ | Jump to the day's main action (Advance One Day, Go to match day). A then confirms it. |
 | LB / L1 | Focus the front-office menu |
 | RB / R1 | Jump to the current page's actions |
 | LT / RT (L2 / R2) | Previous or next front-office page |
@@ -57,14 +58,19 @@ These controls work in every build, browser included. They follow the convention
 
 - **Prompt bar.** A bar at the bottom of the career screens shows these buttons while a pad is in use, and hides on mouse or keyboard input.
 - **Glyphs.** The labels match the pad: A/B with LB/RB for Xbox, ✕/○ with L1/R1 for PlayStation, and A/B with L1/R1 for Steam Input and Steam Deck.
-- **Focus order.** Focus moves by a "beam" rule, as in TV and console UI toolkits: a control in line with the current one wins unless something out of line sits in an earlier row. Wide panels no longer skip the controls inside them.
-- **Test.** `test/browser/gm_controller_pages.py` covers the Today card, Inbox and Board & Finance by pad at 1920×1080 (Xbox), 1280×800 (Steam Deck / Steam Input) and 1280×720 (DualSense).
+- **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row (Advance One Day) is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
+- **Dropdowns and number fields.** Closed, they are passed over like any other control, so a row of them does not trap left and right. In a number field, left and right make small steps and up and down large ones; stepping below the lowest value clears an optional field back to "Auto".
+- **Scrolling tables.** A scrolling region that holds controls is not a pad stop itself; the D-pad goes straight to the controls inside it. Before this, the minutes caps on the Staff page could not be reached by pad.
+- **Tests.**
+  - `test/browser/gm_controller_pages.py` plays the Today card, Inbox, Board & Finance and the Staff minutes caps by pad at 1920×1080 (Xbox), 1280×800 (Steam Input, in both the Compact and TV layouts) and 1280×720 (DualSense).
+  - `test/browser/gm_controller_reach.py` maps every D-pad move on all 18 front-office pages and in Settings, and fails if any control cannot be reached. It runs at 1280×800 in the Compact and TV layouts.
+- **Not covered.** Text fields (career name, search) still need a keyboard, or Steam's on-screen keyboard. The reach test does not yet cover the live match screen, the phone or other dialogs.
 
 ### Big screens and Steam Deck
 
 - **TV layout on first start.** Steam sets `SteamDeck=1` on a Steam Deck and `SteamTenfoot=1` in Big Picture mode. When either is set and the player has not chosen a layout, the game starts in the TV layout (20px base text instead of 14px). Settings → Interface layout changes it, and the choice is kept. `HARDWOOD_BIG_SCREEN=1` does the same, for testing.
 - **Smallest text.** Valve's Deck guidance asks for text of at least 9px at 1280×800. The smallest label across the career pages measured 8.7px in the Compact layout. It is now 10.1px in Compact and about 14px in TV, before any Text size setting.
-- **Week strip.** In the TV layout the seven-day strip fits the screen, so game day is visible without scrolling at 1280 wide.
+- **Week strip.** In the TV layout the seven-day strip fits the screen, so game day is visible without scrolling at 1280 wide. On screens up to 900px tall it scrolls away with the page instead of staying pinned, which used to cover a fifth of a Deck screen.
 - **Test.** The desktop end-to-end test starts once with `SteamDeck=1` and checks for the TV layout. Real Deck hardware is not checked.
 
 Screenshots: [docs/screenshots/desktop-controller](screenshots/desktop-controller).
