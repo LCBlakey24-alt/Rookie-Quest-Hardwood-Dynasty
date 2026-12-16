@@ -6,7 +6,7 @@ A fictional basketball management game prototype.
 
 ## Start here
 
-[Game specification and build priorities](docs/PRODUCT_SPEC.md) · [AI contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md)
+[Game specification and build priorities](docs/PRODUCT_SPEC.md) · [AI contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md) · [Brand note: official logo, colours and lettering](docs/BRAND.md)
 
 For Codex or Claude Code: “Read the README, AGENTS.md and the game specification, then continue the highest-priority unfinished GM slice relevant to my request. Check the current branch first and verify the result.”
 

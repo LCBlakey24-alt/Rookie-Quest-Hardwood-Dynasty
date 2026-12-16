@@ -55,16 +55,14 @@ function hasSeenIntro() {
 
 function StudioSignature() {
   return <span className="hd-studio-signature">
-    <svg viewBox="0 0 34 30" width="31" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <path d="M3 20V6h11l4 4-4 5H8l9 10M19 5h8l4 4v11l-4 4h-7l-4-4v-3m8 0 7 9"/>
-    </svg>
+    <img src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/rookie-quest-games-symbol.svg`} width="512" height="512" alt="" />
     <span>Rookie Quest <strong>Games</strong></span>
   </span>;
 }
 
 function GameWordmark() {
   return <h1 className="hd-wordmark">
-    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/hardwood-dynasty-logo.webp`} alt="" />
+    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/hardwood-dynasty-logo.svg`} width="1752" height="538" alt="" />
     <span className="hd-wordmark-text">Hardwood Dynasty</span>
   </h1>;
 }
