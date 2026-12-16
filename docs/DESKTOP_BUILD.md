@@ -74,6 +74,21 @@ These controls work in every build, browser included. They follow the convention
   - `test/browser/gm_controller_keyboard.py` names a career and searches the inbox with the on-screen keyboard at 1280×800 (TV layout) and 1280×720.
 - **Not covered.** The on-screen keyboard has letters, digits, space and `' , . -` only, and always adds at the end of the text. The pad tests use an emulated standard-mapped pad; no physical pad has been tried, and a real disconnect has not been tried.
 
+### Keyboard
+
+Mouse is the main input on a PC, with a few keys that mirror the pad:
+
+| Key | Does | Pad equivalent |
+| --- | --- | --- |
+| Arrow keys | Move between controls | D-pad |
+| Enter | Select | A |
+| Escape | Back, or close a dialog | B |
+| Space | Jump to the day's main action; pressing it again presses that action. In a live match it plays and pauses straight away | Y |
+| Q / E | Previous / next career page | LT / RT |
+| F11 or Alt+Enter | Fullscreen or windowed (desktop build) | |
+
+The shortcuts are off while typing in a field, with Ctrl, Alt or Shift held, and inside the pad keyboard. Space only acts when nothing is selected, so a focused button, tick box or scrolling table keeps its own Space. `test/browser/keyboard_shortcuts.py` covers this. Keys cannot be rebound yet.
+
 ### Big screens and Steam Deck
 
 - **TV layout on first start.** Steam sets `SteamDeck=1` on a Steam Deck and `SteamTenfoot=1` in Big Picture mode. When either is set and the player has not chosen a layout, the game starts in the TV layout (20px base text instead of 14px). Settings → Interface layout changes it, and the choice is kept. `HARDWOOD_BIG_SCREEN=1` does the same, for testing.
@@ -179,6 +194,6 @@ That is a clean server image driven by a test, not a person playing on a home PC
 - A person playing the Windows build on a consumer Windows 10 or 11 PC, including a real graphics card and monitor, a profile folder with non-ASCII characters, OneDrive-redirected folders, antivirus scanning and the SmartScreen warning.
 - The Steam client, depots, Steam Cloud and Steam Input glyphs from Steamworks.
 - Steam Deck hardware. Text fields now use the game's own on-screen keyboard, so Steamworks `ShowFloatingGamepadTextInput` is not needed for them; nobody has tried it on a Deck.
-- Real 1440p, 4K and ultrawide monitors, and Windows display scaling. Interface scale was checked in windows of those sizes on a virtual Linux display; the Windows CI screen is too small to grow the window, so there it only checks 100%.
+- Real 1440p, 4K and ultrawide monitors, and Windows display scaling. Interface scale was checked in windows of those sizes on a virtual Linux display, and in a 2560×1440 window on the Windows CI machine (Auto gave 133% there too). Neither is a physical monitor.
 - Physical Xbox and PlayStation pads. The controller tests emulate standard-mapped pads in Chromium.
 - Installer, upgrade and rollback between versions, code signing, and load time on low-end hardware.

@@ -491,7 +491,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 - [ ] Empty states.
 - [ ] Error states.
 - [ ] Tooltips.
-- [ ] Keyboard navigation polish.
+- [ ] Keyboard navigation polish. (Progress, December 2026: Space jumps to the day's main action and plays or pauses a live match, and Q and E switch pages, alongside the existing arrow keys, Enter and Escape. No rebinding and no on-screen key prompts yet.)
 
 ## 17. Accessibility
 

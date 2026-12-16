@@ -229,14 +229,15 @@ function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
 
 /** LT/RT: open the previous or next front-office page, like tab switching in console sports games. */
 function cyclePage(step: number) {
-  if (document.querySelector('dialog:modal') || !document.querySelector('.gm-career-view')) return;
+  if (document.querySelector('dialog:modal') || !document.querySelector('.gm-career-view')) return false;
   const pages = Array.from(document.querySelectorAll<HTMLButtonElement>('.sidebar-nav .nav-item[aria-label]'))
     .filter(item => item.getAttribute('aria-label') !== 'Main menu' && !item.disabled);
   const current = pages.findIndex(item => item.getAttribute('aria-current') === 'page');
-  if (current < 0 || pages.length < 2) return;
+  if (current < 0 || pages.length < 2) return false;
   pages[(current + step + pages.length) % pages.length].click();
   // Land on the new page's first action once React has rendered it.
   requestAnimationFrame(() => requestAnimationFrame(() => focusCareerArea('screen')));
+  return true;
 }
 
 /** Menu/Start: open settings, or close whichever dialog is open. */
@@ -250,12 +251,13 @@ function toggleMenu() {
 /** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day); A then
  *  confirms it. An action marked "press" (play and pause in a live match) is pressed straight away. */
 function focusPrimary() {
-  if (document.querySelector('dialog:modal')) return;
+  if (document.querySelector('dialog:modal')) return false;
   const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
-  if (!target) return;
+  if (!target) return false;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'center', behavior: 'instant' });
   if (target.dataset.controllerPrimary === 'press') target.click();
+  return true;
 }
 
 /** Right stick scrolls the open dialog or the page, so long reports never need the mouse. */
@@ -391,6 +393,21 @@ export function enableControllerFocus() {
     if (event.key === 'Escape' && !event.repeat && !event.isComposing && !event.target.closest('select, [contenteditable]')) {
       if (back(false)) event.preventDefault();
       return;
+    }
+    // PC keys that mirror the pad. Typing in a field, and the pad keyboard, keep every key.
+    if (!event.repeat && !event.isComposing && !event.target.closest('input, select, textarea, [contenteditable], dialog.hd-osk')) {
+      const letter = event.key.toLowerCase();
+      // Q and E are LT and RT: the previous and next page.
+      if (letter === 'q' || letter === 'e') {
+        if (cyclePage(letter === 'q' ? -1 : 1)) event.preventDefault();
+        return;
+      }
+      // Space is Y: jump to the day's main action, or play and pause a live match. A focused
+      // button, tick box or scrolling table keeps its own Space.
+      if (event.key === ' ' && event.target === document.body && focusPrimary()) {
+        event.preventDefault();
+        return;
+      }
     }
     if (event.target.closest('input, select, textarea, [contenteditable], [role="tablist"], .table-scroll')) return;
     const dir = event.key.slice(5).toLowerCase() as Direction;
