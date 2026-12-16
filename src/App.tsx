@@ -209,8 +209,10 @@ function openingBoardHistory(history: CareerHistory, team: Team, season: number,
     ...(hadMatches ? { protectedFirstSeason: true as const } : {}) } };
 }
 
-export function App({ initialNamed, storageNotice }: {
+export function App({ initialNamed, storageNotice, restartNotice }: {
   initialNamed: Awaited<ReturnType<typeof readSelectedCareer>>; storageNotice?: string;
+  /** Shown once on the title screen. Unlike storageNotice it does not mean saving is in doubt. */
+  restartNotice?: string;
 }) {
   const [startingSave] = useState(() => {
     const loaded = initialNamed?.save ?? loadLocalSeasonSave();
@@ -229,7 +231,7 @@ export function App({ initialNamed, storageNotice }: {
   const writeQueue = useRef<Promise<void>>(Promise.resolve());
   const pendingSaveCount = useRef(0);
   const [savingCareer, setSavingCareer] = useState(false);
-  const [launchNotice, setLaunchNotice] = useState(storageNotice ?? null);
+  const [launchNotice, setLaunchNotice] = useState([restartNotice, storageNotice].filter(Boolean).join(' ') || null);
   const [trainingMonth, setTrainingMonth] = useState<number>();
   const [trainingSelectedDate, setTrainingSelectedDate] = useState<number>();
   const [workloadFixtureFocus, setWorkloadFixtureFocus] = useState<string>();

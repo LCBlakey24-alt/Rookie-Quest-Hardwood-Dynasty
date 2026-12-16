@@ -4,7 +4,7 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
 
 ## What it is
 
-`desktop/` is an Electron shell around the same web build. It has its own `package.json` and lockfile, so the web build, CI and Vercel are unchanged. Game rules stay in `src/`. The shell does four things:
+`desktop/` is an Electron shell around the same web build. It has its own `package.json` and lockfile, so the web build, CI and Vercel are unchanged. Game rules stay in `src/`. The shell does five things:
 
 - **Serves the game offline.** The built game is served from `app://hardwood/`, from files bundled with the app, with no network requests.
 - **Saves to files.** Saves go to real files in the app data folder instead of browser storage (see below).
@@ -14,6 +14,7 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
   - Links outside the game open in the default browser.
   - The packaged build has no menu bar and no developer tools.
   - The title screen has **Quit to Desktop**.
+- **Recovers from faults.** See "When something goes wrong" below.
 
 ## Save files
 
@@ -24,6 +25,7 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
 | Autosave slot and solo player careers | `…\Saves\slots\*.hdsave` | Same packed text the browser build stores |
 | Preferences | `%APPDATA%\Hardwood Dynasty\settings.json` | Key/value JSON |
 | Window size and display mode | `%APPDATA%\Hardwood Dynasty\window.json` | JSON |
+| Problem reports | `%APPDATA%\Hardwood Dynasty\Logs\problems.log` | Plain text, newest last |
 
 On Linux and Steam Deck the folder is `~/.config/Hardwood Dynasty/`. Settings → Save files shows the exact path and has an **Open save folder** button.
 
@@ -81,6 +83,14 @@ These controls work in every build, browser included. They follow the convention
 
 Screenshots: [docs/screenshots/desktop-controller](screenshots/desktop-controller).
 
+## When something goes wrong
+
+A fullscreen game with no menu bar must never leave the player looking at a blank window.
+
+- **A screen that cannot be drawn** shows a recovery screen instead (web and desktop). It says the fault wrote nothing to the career, and offers **Restart Game**, **Copy Problem Report**, and on desktop **Open Saves Folder** and **Quit to Desktop**. Restart Game is focused, so A on a pad or Enter restarts. After a restart, Continue opens the last checkpoint; Load Career → Recover previous checkpoint opens the one before it.
+- **The game window's process dying** (out of memory, a graphics driver fault) restarts the game at its menu with a one-line notice. If it dies again within 30 seconds the game closes with a message instead of looping.
+- **Problem reports.** On desktop each of these, and any other uncaught fault, adds an entry to `Logs/problems.log` in the app data folder. An entry holds the time, game version, operating system, window size, the error and where in the code it happened. It is built from the fault, not the career: the save, the career name and local folder paths are not added to it. The log is capped at about 1 MB (one older file is kept) and at 40 entries per session. Nothing is uploaded; a player has to send the file themselves.
+
 ## Commands
 
 From the repository root, `npm ci` and `npm test` are unchanged. For the desktop shell:
@@ -111,6 +121,7 @@ The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workfl
 
 ## Verified so far (Linux container, virtual display)
 
+- **Problem log unit tests.** `test/desktop-problem-log.test.mjs` (part of `npm test`) has 4 tests: entries are appended with build details, control characters and oversized entries are tidied, the log rolls over once, and a log that cannot be written reports it instead of throwing.
 - **Unit tests.** `node --test test/desktop-file-store.test.mjs` (part of `npm test`) has 9 tests covering:
   - keys round-tripping to file names
   - persistence across restarts
@@ -131,6 +142,9 @@ The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workfl
   - a cold relaunch → Continue opens the same career without rewriting it
   - a simulated disk-full write shows the warning and leaves the file byte-for-byte unchanged
   - a damaged career file still lets the game start, with a message
+  - a screen that cannot be drawn shows the recovery screen, writes a problem report and leaves the career file byte-for-byte unchanged; Restart Game then Continue reopens the career
+  - a fault that does not blank the screen is only noted in the log
+  - a stopped game window restarts at the menu with its notice, and a second stop straight away closes the game. The test raises Electron's own event for this; a really killed window was checked once by hand on Linux and restarted the same way
 - **Packaging.** `electron-builder --linux dir` and `--win dir` both produce app folders. The packaged Linux build launched fullscreen at 1280×800 with no page errors.
 - **Packaged smoke test.** `desktop/test/packaged-smoke.mjs` starts the packaged game from another folder, with a non-ASCII data folder. It covers:
   - the package carries its own web build and reports itself as packaged

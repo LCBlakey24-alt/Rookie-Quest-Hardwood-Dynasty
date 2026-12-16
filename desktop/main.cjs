@@ -3,11 +3,12 @@
 // Serves the built web game from app://hardwood/, keeps saves as files in the
 // app data folder and owns display mode. Game rules stay in the web build.
 
-const { app, BrowserWindow, Menu, ipcMain, net, protocol, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, screen, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createFileStore } = require('./fileStore.cjs');
+const { createProblemLog } = require('./problemLog.cjs');
 
 const ORIGIN = 'app://hardwood';
 protocol.registerSchemesAsPrivileged([{
@@ -21,7 +22,9 @@ const webRoot = path.resolve(process.env.HARDWOOD_WEB_ROOT
   ?? (app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'dist')));
 
 let store;
+let problems;
 let mainWindow = null;
+let lastWindowFailure = 0;
 
 if (!app.requestSingleInstanceLock()) {
   // Two copies writing the same save folder could interleave checkpoints.
@@ -129,6 +132,13 @@ function registerIpc() {
     if (!fromGame(event)) return 'Refused.';
     return shell.openPath(store.savesDir);
   });
+  // A fault that repeats every frame must not turn the log into the problem.
+  let reports = 0;
+  ipcMain.handle('hd:app:report-problem', (event, kind, text) => {
+    if (!fromGame(event) || typeof text !== 'string') return { ok: false, message: 'Refused.' };
+    if (++reports > 40) return { ok: false, file: problems.file, message: 'Enough problems are already recorded for this session.' };
+    return problems.record(typeof kind === 'string' ? kind : 'problem', text);
+  });
   ipcMain.on('hd:app:quit', event => { if (fromGame(event)) app.quit(); });
 }
 
@@ -180,6 +190,24 @@ function createWindow() {
       win.webContents.toggleDevTools();
     }
   });
+  // If the game window's process dies (out of memory, a graphics driver fault), a fullscreen
+  // player would be left with a blank screen. Note it, then start the game again at its menu.
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return;
+    const saved = problems.record('window stopped', `The game window stopped: ${details.reason} (exit code ${details.exitCode}).`);
+    const again = Date.now() - lastWindowFailure < 30000;
+    lastWindowFailure = Date.now();
+    if (again) {
+      // Twice in half a minute: restarting again would loop, so say so and close.
+      dialog.showErrorBox('Hardwood Dynasty stopped unexpectedly',
+        'The game stopped twice in a row, so it will close. Your careers are saved up to their last checkpoints.'
+        + (saved.ok ? `\n\nA problem report is in:\n${saved.file}` : ''));
+      app.quit();
+      return;
+    }
+    // A different address, so this is a full reload whether or not the old page is still alive.
+    void win.loadURL(ORIGIN + '/index.html?recovered=1');
+  });
   const notify = () => {
     writeWindowState(win);
     if (!win.isDestroyed()) win.webContents.send('hd:display:changed', win.isFullScreen());
@@ -195,6 +223,10 @@ function createWindow() {
 
 function start() {
   store = createFileStore(app.getPath('userData'));
+  problems = createProblemLog(app.getPath('userData'), {
+    details: { Version: app.getVersion(), Build: app.isPackaged ? 'packaged' : 'development',
+      System: `${process.platform} ${process.arch} ${process.getSystemVersion()}`, Engine: `Electron ${process.versions.electron}` },
+  });
   // Windows/Linux get no menu bar; macOS keeps the standard edit shortcuts.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },

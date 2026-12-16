@@ -31,6 +31,7 @@
       "main.cjs",
       "preload.cjs",
       "fileStore.cjs",
+      "problemLog.cjs",
       "package.json"
     ],
     "extraResources": [

@@ -3,6 +3,8 @@ import React from 'react';
 import { enableControllerFocus } from './controllerFocus';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { GameErrorBoundary } from './components/CrashScreen';
+import { watchProblems } from './problemReport';
 import { namedSaveError, readSelectedCareer } from './game/namedSaves';
 import { desktopBridge, desktopStorageProblems, gameStorage } from './game/gameStorage';
 import './styles/global.css';
@@ -31,10 +33,12 @@ import './styles/game-settings.css';
 import './styles/world-fonts.css';
 import './styles/world-presentation.css';
 import './styles/gm-layout.css';
+import './styles/crash-screen.css';
 
 
 const removeControllerFocus = enableControllerFocus();
-if (import.meta.hot) import.meta.hot.dispose(removeControllerFocus);
+const stopWatchingProblems = watchProblems();
+if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); stopWatchingProblems(); });
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);
@@ -44,7 +48,13 @@ if (desktopBridge()) {
   try { gameStorage(); startupNotice = desktopStorageProblems().join(' ') || undefined; }
   catch { startupNotice = 'The save folder could not be read. Check that it is not read-only.'; }
 }
+// The desktop shell reopens the game here after its window stopped unexpectedly.
+let restartNotice: string | undefined;
+if (new URLSearchParams(window.location.search).has('recovered')) {
+  window.history.replaceState(null, '', window.location.pathname);
+  restartNotice = 'The game stopped unexpectedly and has been restarted. Continue carries on from your last checkpoint.';
+}
 void readSelectedCareer().then(
-  (career) => root.render(<React.StrictMode><App initialNamed={career} storageNotice={startupNotice} /></React.StrictMode>),
-  (error) => root.render(<React.StrictMode><App initialNamed={null} storageNotice={namedSaveError(error)} /></React.StrictMode>),
+  (career) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={career} storageNotice={startupNotice} restartNotice={restartNotice} /></GameErrorBoundary></React.StrictMode>),
+  (error) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={null} storageNotice={namedSaveError(error)} restartNotice={restartNotice} /></GameErrorBoundary></React.StrictMode>),
 );

@@ -528,16 +528,16 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 - [ ] Fast app startup.
 - [ ] Save/load does not freeze UI.
 - [ ] Simulate rest of season does not freeze badly.
-- [ ] App works offline in desktop build.
+- [x] App works offline in desktop build. (The packaged smoke test fails on any network request, on Linux and Windows CI.)
 
 ### Should Have
 
 - [ ] Performance test for 10+ seasons.
 - [ ] Performance test for huge history archives.
-- [ ] Automated build check.
-- [ ] Automated smoke tests.
-- [ ] Error boundary.
-- [ ] Crash log screen.
+- [x] Automated build check. (CI: `npm test` including the build, on every pull request.)
+- [x] Automated smoke tests. (CI runs the desktop end-to-end test and the packaged smoke test on Linux and Windows. The browser scenarios in `test/browser/` are still run by hand.)
+- [x] Error boundary. (A screen that cannot be drawn shows a recovery screen with Restart Game, usable by pad; `test/browser/crash_screen.py` and the desktop end-to-end test. Implemented locally, December 2026.)
+- [x] Crash log screen. (The recovery screen shows the problem report and can copy it; the desktop build also writes it to `Logs/problems.log`. Nothing is uploaded. Not yet seen on a real crash from a player.)
 
 ## 19. Codebase Architecture
 

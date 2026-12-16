@@ -26,13 +26,17 @@ async function launch(env = {}, dir = dataDir) {
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
   page.on('pageerror', error => pageErrors.push(error.message));
+  await titleScreen(page);
+  return { app, page };
+}
+
+async function titleScreen(page) {
   await page.waitForSelector('#hd-title-new, .hd-skip');
   // The intro ends on its own too, so the skip button can leave the page
   // between the check and the click: try once, then wait for the intro to go.
   await page.locator('.hd-skip').click({ timeout: 3000 }).catch(() => {});
   await page.locator('.hd-opening').waitFor({ state: 'detached' });
   await page.waitForSelector('#hd-title-new');
-  return { app, page };
 }
 
 function careerFiles() {
@@ -134,6 +138,73 @@ assert.ok(await page.evaluate(() => document.body.classList.contains('density-tv
 await app.close();
 fs.rmSync(deckDir, { recursive: true, force: true });
 
-assert.deepEqual(pageErrors, []);
+// 7. A screen that cannot be drawn shows the recovery screen instead of a blank window,
+//    writes a problem report beside the saves and leaves the career file alone.
+const faultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-fault-Zoë-'));
+const faultCareers = path.join(faultDir, 'Saves', 'careers');
+const problemsFile = path.join(faultDir, 'Logs', 'problems.log');
+const faultCareerFile = () => path.join(faultCareers, fs.readdirSync(faultCareers).find(name => name.endsWith('.hdcareer')));
+({ app, page } = await launch({}, faultDir));
+await page.getByRole('button', { name: 'New GM Career' }).click();
+await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
+await page.getByLabel('Career name', { exact: true }).fill('Recovery Test Career');
+await page.getByRole('button', { name: 'Accept job' }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+await waitFor(() => faultCareerFile(), 'the career file was not written');
+const untouched = fs.readFileSync(faultCareerFile(), 'utf8');
+assert.ok(!fs.existsSync(problemsFile), 'a healthy session writes no problem log');
+
+// A fault that does not blank the screen is only noted in the log.
+await page.evaluate(() => { setTimeout(() => { throw new Error('Test fault: button handler'); }); });
+await waitFor(() => /\| error\n[^]*Problem: Error: Test fault: button handler/.test(fs.readFileSync(problemsFile, 'utf8')), 'the fault was not logged');
+assert.equal(await page.locator('main.hd-crash').count(), 0);
+
+await page.evaluate(() => {
+  const fail = function () { throw new Error('Test fault: number display'); };
+  Number.prototype.toLocaleString = fail;
+  Intl.NumberFormat.prototype.format = fail;
+});
+await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Board & Finance', exact: true }).click();
+await page.locator('main.hd-crash').waitFor();
+assert.deepEqual(await page.locator('.hd-crash-actions button').allTextContents(),
+  ['Restart Game', 'Copy Problem Report', 'Open Saves Folder', 'Quit to Desktop']);
+await page.getByText('A problem report was saved to ' + problemsFile).waitFor();
+assert.ok(await page.locator('#hd-crash-restart').evaluate(button => button === document.activeElement), 'Restart is focused');
+const logged = fs.readFileSync(problemsFile, 'utf8');
+assert.match(logged, /\| screen\nVersion: \d+\.\d+\.\d+\nBuild: development\nSystem: .+\nEngine: Electron \d+/);
+assert.match(logged, /Problem: Error: Test fault: number display/);
+assert.ok(!logged.includes('Recovery Test Career') && !logged.includes(faultDir), 'the report holds no career name or local path');
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched, 'the fault wrote nothing to the career');
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-recovery-screen.png') });
+await page.locator('#hd-crash-restart').click();
+await titleScreen(page);
+await page.getByRole('button', { name: /Continue/ }).first().click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched, 'restarting and continuing does not rewrite the career');
+
+// 8. If the game window's process dies, the game restarts at its menu and says so once.
+//    A second failure straight away closes the game instead of looping. The test raises
+//    Electron's own event: really killing the process also kills this test's connection.
+const stopWindow = () => app.evaluate(({ BrowserWindow }) => {
+  BrowserWindow.getAllWindows()[0].webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 133 });
+});
+await stopWindow();
+await titleScreen(page);
+await page.waitForURL('app://hardwood/index.html');
+assert.match(await page.locator('.gm-menu-notice').textContent(), /stopped unexpectedly and has been restarted/);
+assert.equal(await page.evaluate(() => location.search), '', 'the restart marker is cleared, so a later reload does not repeat the notice');
+assert.match(fs.readFileSync(problemsFile, 'utf8'), /\| window stopped\n[^]*The game window stopped: crashed \(exit code 133\)/);
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched);
+await page.getByRole('button', { name: /Continue/ }).first().click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+await app.evaluate(({ dialog }) => { dialog.showErrorBox = () => {}; });
+const closed = app.waitForEvent('close');
+await stopWindow();
+await closed;
+assert.equal(fs.readFileSync(problemsFile, 'utf8').match(/\| window stopped/g).length, 2);
+fs.rmSync(faultDir, { recursive: true, force: true, maxRetries: 5 });
+
+assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
-  + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout passed. Data folder: ${dataDir}`);
+  + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
+  + `window restart passed. Data folder: ${dataDir}`);

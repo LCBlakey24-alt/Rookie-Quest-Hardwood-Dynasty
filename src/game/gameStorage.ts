@@ -35,6 +35,8 @@ export type DesktopBridge = {
     onChange(listener: (fullscreen: boolean) => void): () => void;
   };
   openSavesFolder(): Promise<string>;
+  /** Appends to Logs/problems.log beside the saves. Missing in shells older than the log. */
+  reportProblem?(kind: string, text: string): Promise<{ ok: boolean; file?: string; message?: string }>;
   quit(): void;
 };
 
