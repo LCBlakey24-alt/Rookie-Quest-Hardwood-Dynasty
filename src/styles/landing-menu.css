@@ -424,7 +424,8 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 .hd-wordmark-logo {
   /* Never taller than ~28% of the screen: the TV layout must keep a returning
      club, every main action and Skip inside a 720px viewport. */
-  display: block; height: 2.3em; max-height: 28vh; width: auto; max-width: min(92vw, 48rem);
+  /* The speed-stripes logo is about 3.26 wide to 1 tall; 1.42em keeps the old footprint width. */
+  display: block; height: 1.42em; max-height: 28vh; width: auto; max-width: min(92vw, 48rem);
   object-fit: contain; object-position: left bottom;
   filter: drop-shadow(0 .05em .32em rgb(4 8 14 / .62));
 }
