@@ -8,7 +8,7 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
 
 - **Serves the game offline.** The built game is served from `app://hardwood/`, from files bundled with the app, with no network requests.
 - **Saves to files.** Saves go to real files in the app data folder instead of browser storage (see below).
-- **Owns display mode.** On a first launch the packaged build starts fullscreen, which is the PC sports-game convention. Settings → Display mode switches between windowed and fullscreen, and so do F11 and Alt+Enter. The choice and the window size are remembered. The minimum window is 1280×720, and the Steam Deck's 1280×800 is supported.
+- **Owns display mode and interface scale.** Bigger monitors get a larger interface, not smaller text (see "1440p, 4K and ultrawide monitors" below). On a first launch the packaged build starts fullscreen, which is the PC sports-game convention. Settings → Display mode switches between windowed and fullscreen, and so do F11 and Alt+Enter. The choice and the window size are remembered. The minimum window is 1280×720, and the Steam Deck's 1280×800 is supported.
 - **Behaves like a PC game.**
   - It runs as a single instance, so two copies cannot write the same saves.
   - Links outside the game open in the default browser.
@@ -24,7 +24,7 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
 | Which career Continue opens | `…\Saves\careers\selection.json` | `{ "current": "<id>" }` |
 | Autosave slot and solo player careers | `…\Saves\slots\*.hdsave` | Same packed text the browser build stores |
 | Preferences | `%APPDATA%\Hardwood Dynasty\settings.json` | Key/value JSON |
-| Window size and display mode | `%APPDATA%\Hardwood Dynasty\window.json` | JSON |
+| Window size, display mode and interface scale | `%APPDATA%\Hardwood Dynasty\window.json` | JSON |
 | Problem reports | `%APPDATA%\Hardwood Dynasty\Logs\problems.log` | Plain text, newest last |
 
 On Linux and Steam Deck the folder is `~/.config/Hardwood Dynasty/`. Settings → Save files shows the exact path and has an **Open save folder** button.
@@ -80,6 +80,16 @@ These controls work in every build, browser included. They follow the convention
 - **Smallest text.** Valve's Deck guidance asks for text of at least 9px at 1280×800. The smallest label across the career pages measured 8.7px in the Compact layout. It is now 10.1px in Compact and about 14px in TV, before any Text size setting.
 - **Week strip.** In the TV layout the seven-day strip fits the screen, so game day is visible without scrolling at 1280 wide. On screens up to 900px tall it scrolls away with the page instead of staying pinned, which used to cover a fifth of a Deck screen.
 - **Test.** The desktop end-to-end test starts once with `SteamDeck=1` and checks for the TV layout. Real Deck hardware is not checked.
+
+### 1440p, 4K and ultrawide monitors
+
+The game is laid out for a 1920×1080 window. Before this, a bigger monitor only made everything smaller: at 2560×1440 the text was 14px and the league table stretched 2,300px between a team's name and its numbers.
+
+- **Interface scale (desktop build).** Settings → Interface scale is **Auto** unless the player picks a size. Auto enlarges the whole interface by the same factor in each direction, so a larger screen shows the 1080p layout bigger and sharper: 133% at 2560×1440, 200% at 3840×2160, and 100% at 1920×1080 or smaller. The height decides on an ultrawide screen (3440×1440 is 133%), so the layout gains width and never loses height.
+- **Chosen sizes.** 100%, 110%, 125%, 150%, 175%, 200%, 250% and 300% are offered up to the largest that still leaves the game its minimum 1280×720 of room in the current window. The choice is kept in `window.json`. A choice too big for a smaller window is applied at that window's limit and shown as such.
+- **Ultrawide (all builds).** Past 2,200px of width the career pages sit in a centred column about 2,040px wide and the sidebar stays at the screen edge. The TV layout's larger text is not capped at those widths. The title and match screens were already centred.
+- **Windows display scaling** (125% or 150% in Windows settings) multiplies with this. The window's size is measured in scaled units, so Auto should still land on the 1080p layout, but that has not been tried on a real Windows display.
+- **Tests.** `test/desktop-ui-scale.test.mjs` covers the sizing rules. The desktop end-to-end test grows the window to 2560×1440 where the screen allows, checks the page really is laid out at the scaled size, picks a size in Settings and checks it survives a relaunch. `test/browser/ultrawide_layout.py` checks the centred column on eight pages at 2580×1080 and 3440×1440, and that 1920×1080 and the TV layout still fill the screen.
 
 Screenshots: [docs/screenshots/desktop-controller](screenshots/desktop-controller).
 
@@ -169,5 +179,6 @@ That is a clean server image driven by a test, not a person playing on a home PC
 - A person playing the Windows build on a consumer Windows 10 or 11 PC, including a real graphics card and monitor, a profile folder with non-ASCII characters, OneDrive-redirected folders, antivirus scanning and the SmartScreen warning.
 - The Steam client, depots, Steam Cloud and Steam Input glyphs from Steamworks.
 - Steam Deck hardware. Text fields now use the game's own on-screen keyboard, so Steamworks `ShowFloatingGamepadTextInput` is not needed for them; nobody has tried it on a Deck.
+- Real 1440p, 4K and ultrawide monitors, and Windows display scaling. Interface scale was checked in windows of those sizes on a virtual Linux display; the Windows CI screen is too small to grow the window, so there it only checks 100%.
 - Physical Xbox and PlayStation pads. The controller tests emulate standard-mapped pads in Chromium.
 - Installer, upgrade and rollback between versions, code signing, and load time on low-end hardware.

@@ -25,6 +25,13 @@ contextBridge.exposeInMainWorld('hardwoodDesktop', {
       ipcRenderer.on('hd:display:changed', handler);
       return () => ipcRenderer.removeListener('hd:display:changed', handler);
     },
+    scale: () => ipcRenderer.invoke('hd:display:get-scale'),
+    setScale: setting => ipcRenderer.invoke('hd:display:set-scale', setting === 'auto' ? 'auto' : Number(setting)),
+    onScale: listener => {
+      const handler = (_event, state) => listener(state);
+      ipcRenderer.on('hd:display:scale', handler);
+      return () => ipcRenderer.removeListener('hd:display:scale', handler);
+    },
   },
   openSavesFolder: () => ipcRenderer.invoke('hd:app:open-saves'),
   reportProblem: (kind, text) => ipcRenderer.invoke('hd:app:report-problem', String(kind), String(text)),

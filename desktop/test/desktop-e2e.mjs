@@ -204,7 +204,58 @@ await closed;
 assert.equal(fs.readFileSync(problemsFile, 'utf8').match(/\| window stopped/g).length, 2);
 fs.rmSync(faultDir, { recursive: true, force: true, maxRetries: 5 });
 
+// 9. Interface scale. Auto follows the window, so a 1440p or 4K screen shows the 1080p layout
+//    larger instead of smaller text. A chosen scale applies at once and is remembered.
+const { scaleState } = require('../uiScale.cjs');
+const scaleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-scale-'));
+({ app, page } = await launch({}, scaleDir));
+const contentSize = () => app.evaluate(({ BrowserWindow }) => {
+  const [width, height] = BrowserWindow.getAllWindows()[0].getContentSize();
+  return { width, height };
+});
+const shownScale = () => page.evaluate(async () => ({ ...await window.hardwoodDesktop.display.scale(), innerWidth: window.innerWidth }));
+async function scaleSettles(setting) {
+  let seen, size, wanted;
+  for (const end = Date.now() + 10000; Date.now() < end;) {
+    [seen, size] = [await shownScale(), await contentSize()];
+    wanted = scaleState(setting, size);
+    // The page really is laid out at the scaled size, not just told about it.
+    if (seen.setting === wanted.setting && seen.applied === wanted.applied && Math.abs(seen.innerWidth - size.width / wanted.applied) <= 2) return { ...seen, size };
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  assert.fail(`interface scale did not settle: wanted ${JSON.stringify(wanted)} for ${JSON.stringify(size)}, saw ${JSON.stringify(seen)}`);
+}
+await scaleSettles('auto');
+// Grow the window to 1440p where the screen allows it; the check adapts to the size it got.
+await app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows()[0];
+  win.setFullScreen(false);
+  win.setContentSize(2560, 1440);
+});
+await page.waitForTimeout(400);
+const grown = await scaleSettles('auto');
+if (grown.size.width === 2560 && grown.size.height === 1440) assert.equal(grown.applied, 1.33, '1440p shows the 1080p layout at 133%');
+await page.locator('#hd-title-settings').click();
+const scaleSelect = page.locator('#hd-interface-scale');
+assert.equal(await scaleSelect.locator('option:checked').textContent(), `Auto (${Math.round(grown.applied * 100)}%)`);
+const largest = grown.choices.at(-1);
+await scaleSelect.selectOption(String(largest));
+const chosen = await scaleSettles(largest);
+assert.equal(chosen.applied, largest);
+assert.equal(JSON.parse(fs.readFileSync(path.join(scaleDir, 'window.json'), 'utf8')).uiScale, largest);
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-interface-scale.png') });
+await app.close();
+({ app, page } = await launch({}, scaleDir));
+const remembered = await scaleSettles(largest);
+assert.equal(remembered.setting, largest, 'the chosen scale is remembered');
+await page.locator('#hd-title-settings').click();
+await page.locator('#hd-interface-scale').selectOption('auto');
+await scaleSettles('auto');
+await app.close();
+fs.rmSync(scaleDir, { recursive: true, force: true, maxRetries: 5 });
+const scaleNote = `interface scale (Auto ${Math.round(grown.applied * 100)}% at ${grown.size.width}x${grown.size.height}, chosen ${Math.round(largest * 100)}%)`;
+
 assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
   + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
-  + `window restart passed. Data folder: ${dataDir}`);
+  + `window restart, ${scaleNote} passed. Data folder: ${dataDir}`);

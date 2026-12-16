@@ -12,6 +12,9 @@ export type DesktopCareerRow = {
 };
 export type DesktopCareerCard = Omit<DesktopCareerRow, 'latest' | 'backup' | 'revision'>;
 
+/** Interface scale of the desktop window. `applied` can be lower than a chosen `setting` in a small window. */
+export type InterfaceScale = { setting: 'auto' | number; applied: number; max: number; choices: number[] };
+
 export type DesktopBridge = {
   version: number;
   info(): { version: string; platform: string; savesPath: string; packaged: boolean; bigScreen?: boolean };
@@ -33,6 +36,9 @@ export type DesktopBridge = {
     isFullscreen(): Promise<boolean>;
     setFullscreen(fullscreen: boolean): Promise<boolean>;
     onChange(listener: (fullscreen: boolean) => void): () => void;
+    scale?(): Promise<InterfaceScale | null>;
+    setScale?(setting: 'auto' | number): Promise<InterfaceScale | null>;
+    onScale?(listener: (state: InterfaceScale) => void): () => void;
   };
   openSavesFolder(): Promise<string>;
   /** Appends to Logs/problems.log beside the saves. Missing in shells older than the log. */

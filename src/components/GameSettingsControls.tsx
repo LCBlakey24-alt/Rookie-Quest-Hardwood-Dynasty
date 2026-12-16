@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Maximize, Minimize } from 'lucide-react';
-import { desktopBridge } from '../game/gameStorage';
+import { desktopBridge, type InterfaceScale } from '../game/gameStorage';
 import { brightnessLevels, defaultPresentation, screenTints, textSizes, type PresentationPreferences } from '../game/presentationPreferences';
 
 type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV';
@@ -14,6 +14,8 @@ export type GameSettingsProps = {
   presentation: PresentationPreferences;
   onPresentation: (value: PresentationPreferences) => void;
 };
+
+const percent = (scale: number) => `${Math.round(scale * 100)}%`;
 
 function Choices<T extends string>({ title, value, choices, change }: {
   title: string; value: T; choices: readonly T[]; change: (value: T) => void;
@@ -33,6 +35,14 @@ export function GameSettingsControls(props: GameSettingsProps) {
   const [fullscreen, setFullscreen] = useState(desktop ? false : Boolean(document.fullscreenElement));
   const [fullscreenNotice, setFullscreenNotice] = useState('');
   const [folderNotice, setFolderNotice] = useState('');
+  const [scale, setScale] = useState<InterfaceScale | null>(null);
+  useEffect(() => {
+    if (!desktop?.display.scale) return;
+    let live = true;
+    void desktop.display.scale().then(state => { if (live) setScale(state); });
+    const stop = desktop.display.onScale?.(setScale);
+    return () => { live = false; stop?.(); };
+  }, [desktop]);
   useEffect(() => {
     if (desktop) {
       // The desktop window owns display mode, so F11 / Alt+Enter and this control agree.
@@ -75,6 +85,21 @@ export function GameSettingsControls(props: GameSettingsProps) {
         <Choices title="Display mode" value={fullscreen ? 'Fullscreen' : 'Windowed'} choices={['Windowed', 'Fullscreen'] as const}
           change={mode => void desktop.display.setFullscreen(mode === 'Fullscreen').then(setFullscreen)} />
         <p className="hd-options-help">F11 or Alt+Enter also switches display mode.</p>
+        {scale && <>
+          <label className="hd-options-row">Interface scale
+            <select id="hd-interface-scale" value={String(scale.setting)} onChange={event => {
+              const value = event.target.value;
+              void desktop.display.setScale?.(value === 'auto' ? 'auto' : Number(value)).then(state => { if (state) setScale(state); });
+            }}>
+              <option value="auto">Auto{scale.setting === 'auto' ? ` (${percent(scale.applied)})` : ''}</option>
+              {scale.choices.map(choice => <option key={choice} value={choice}>{percent(choice)}</option>)}
+              {scale.setting !== 'auto' && !scale.choices.includes(scale.setting)
+                && <option value={scale.setting}>{percent(scale.setting)} (shown at {percent(scale.applied)})</option>}
+            </select>
+          </label>
+          <p className="hd-options-help">Auto keeps the 1080p layout and enlarges it on bigger screens, so text does not shrink at 1440p or 4K.
+            {' '}This window has room for up to {percent(scale.max)}.</p>
+        </>}
       </>}
       {!desktop && document.fullscreenEnabled && <div className="hd-options-row">
         <span>Window</span>

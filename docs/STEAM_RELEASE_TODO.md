@@ -479,7 +479,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 - [ ] Colour palette finalised.
 - [ ] Team colours used as accents only.
 - [ ] Mobile/tablet responsive layout.
-- [ ] Desktop layout polished.
+- [ ] Desktop layout polished. (Progress, December 2026: the desktop build scales the interface automatically on 1440p and 4K screens, and career pages are centred on ultrawide screens. Checked at those window sizes on a virtual display, not on real monitors. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md).)
 
 ### Should Have
 
@@ -497,7 +497,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 
 ### Must Have
 
-- [ ] Text is readable at desktop resolutions.
+- [ ] Text is readable at desktop resolutions. (Progress, December 2026: with the desktop build's automatic interface scale, text at 2560×1440 and 3840×2160 is the same size on screen as at 1920×1080 instead of shrinking. Not checked on real monitors or with Windows display scaling.)
 - [ ] Text is readable on smaller screens. (Progress, December 2026: the smallest career-page label is 10.1px at 1280×800 in the Compact layout, above Valve's 9px Deck minimum, and Steam Deck / Big Picture start in the TV layout. Not yet checked on a Deck or a TV.)
 - [ ] Sufficient contrast.
 - [ ] Reduced motion support.

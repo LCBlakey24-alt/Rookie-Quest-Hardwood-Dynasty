@@ -9,6 +9,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createFileStore } = require('./fileStore.cjs');
 const { createProblemLog } = require('./problemLog.cjs');
+const { normalise, scaleState } = require('./uiScale.cjs');
 
 const ORIGIN = 'app://hardwood';
 protocol.registerSchemesAsPrivileged([{
@@ -67,6 +68,20 @@ function writeWindowState(win) {
   if (!fullscreen && !win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds();
   state.maximized = win.isMaximized();
   try { fs.writeFileSync(windowStateFile(), JSON.stringify(state, null, 2)); } catch { /* Next launch uses defaults. */ }
+}
+
+// Interface scale: 'auto' or a fixed choice, kept with the window settings.
+function scaleFor(win, setting = readWindowState().uiScale) {
+  const [width, height] = win.getContentSize();
+  return scaleState(setting, { width, height });
+}
+
+function applyScale(win) {
+  if (win.isDestroyed()) return null;
+  const state = scaleFor(win);
+  if (Math.abs(win.webContents.getZoomFactor() - state.applied) > 0.004) win.webContents.setZoomFactor(state.applied);
+  win.webContents.send('hd:display:scale', state);
+  return state;
 }
 
 function initialBounds(saved) {
@@ -128,6 +143,13 @@ function registerIpc() {
     mainWindow.setFullScreen(Boolean(fullscreen));
     return mainWindow.isFullScreen();
   });
+  ipcMain.handle('hd:display:get-scale', event => (fromGame(event) && mainWindow ? scaleFor(mainWindow) : null));
+  ipcMain.handle('hd:display:set-scale', (event, setting) => {
+    if (!fromGame(event) || !mainWindow) return null;
+    try { fs.writeFileSync(windowStateFile(), JSON.stringify({ ...readWindowState(), uiScale: normalise(setting) }, null, 2)); }
+    catch { /* The scale still applies for this session. */ }
+    return applyScale(mainWindow);
+  });
   ipcMain.handle('hd:app:open-saves', async event => {
     if (!fromGame(event)) return 'Refused.';
     return shell.openPath(store.savesDir);
@@ -148,6 +170,8 @@ function createWindow() {
   // Big-screen default like other PC sports titles; a developer run starts windowed.
   const fullscreen = !forcedWindow && (typeof state.fullscreen === 'boolean' ? state.fullscreen : app.isPackaged);
   const bounds = initialBounds(forcedWindow ? null : state.bounds);
+  // Start at the right scale so the first frame is not drawn small and then enlarged.
+  const firstSize = fullscreen ? screen.getPrimaryDisplay().size : bounds;
   const win = new BrowserWindow({
     ...bounds,
     minWidth: 1280,
@@ -164,6 +188,7 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      zoomFactor: scaleState(state.uiScale, firstSize).applied,
       // Keep the live match clock honest when the window is behind another app.
       backgroundThrottling: false,
     },
@@ -212,6 +237,10 @@ function createWindow() {
     writeWindowState(win);
     if (!win.isDestroyed()) win.webContents.send('hd:display:changed', win.isFullScreen());
   };
+  // Keep the scale matched to the window: after each page load, and shortly after a resize ends.
+  let rescale;
+  win.webContents.on('did-finish-load', () => applyScale(win));
+  win.on('resize', () => { clearTimeout(rescale); rescale = setTimeout(() => applyScale(win), 120); });
   win.on('enter-full-screen', notify);
   win.on('leave-full-screen', notify);
   win.on('close', () => writeWindowState(win));

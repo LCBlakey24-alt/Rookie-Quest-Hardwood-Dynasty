@@ -281,3 +281,9 @@ body:not(:has([data-controller-back], [data-controller-dashboard], dialog[open])
 @media (max-width: 1100px) {
   .controller-input .hd-prompt-bar { inset-inline: .75rem; bottom: .75rem; justify-content: center; border-radius: 1rem; font-size: .88rem; }
 }
+
+/* Ultrawide monitors (21:9 and wider): keep table rows readable instead of stretching them
+   across the whole screen. The career pages sit in a centred column; the sidebar stays put. */
+@media (min-width: 2200px) {
+  .app-shell > .content-area { box-sizing: border-box; width: 100%; max-width: 146rem; margin-inline: auto; }
+}
