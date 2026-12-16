@@ -98,12 +98,12 @@ Recommended target before Steam:
 
 ### Desktop Save Requirements
 
-Status: implemented locally and checked on Linux with a virtual display (December 2026). Windows and Steam Deck are not verified yet. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md).
+Status: implemented locally and checked on Linux with a virtual display and on a Windows CI machine (December 2026). A consumer Windows PC and Steam Deck are not verified yet. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md).
 
 - [x] Replace browser-only localStorage dependency for Steam build.
 - [x] Store saves in desktop-safe app data directory.
-- [x] Verify saves persist after closing/reopening the desktop app. (Electron end-to-end test, Linux.)
-- [x] Verify saves work offline. (The game is served from bundled files with no network requests. Not tested on a Windows machine with no connection.)
+- [x] Verify saves persist after closing/reopening the desktop app. (Electron end-to-end test, Linux and Windows CI.)
+- [x] Verify saves work offline. (The packaged smoke test fails if the game makes any network request, on Linux and Windows CI. Not tried on a PC with the network unplugged.)
 - [x] Add clear error message if save fails.
 
 ## 3. Regular Season Gameplay
@@ -573,17 +573,17 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 
 - [x] Choose desktop wrapper: Tauri or Electron. Electron was chosen because it bundles the same Chromium the browser and controller tests use. Tauri would use WebView2 on Windows and WebKitGTK on Linux and Steam Deck, where gamepad support differs.
 - [x] Package React/Vite app into desktop shell.
-- [x] App launches from desktop executable. (Packaged Linux build; the Windows folder builds but has not been run on Windows.)
-- [ ] Windows build works. The folder is produced, but nobody has run it on Windows yet.
+- [x] App launches from desktop executable. (Packaged Linux build and packaged `Hardwood Dynasty.exe`, both started by the packaged smoke test in CI.)
+- [x] Windows build works. (Verified in CI only: built, packaged and smoke-tested on a GitHub-hosted Windows Server 2025 machine, and kept as an unsigned download. Nobody has played it on a consumer Windows PC yet.)
 - [x] Linux/Steam Deck build considered. (A Linux folder is built; it launches fullscreen at 1280×800.)
-- [x] App icon. (Uses the existing approved `.ico` and PNG. The Windows executable icon needs a Windows or Wine build.)
+- [x] App icon. (Uses the existing approved `.ico` and PNG. The Windows CI build writes the icon, name and version into the `.exe`; the test checks the name and version, not the icon.)
 - [x] Window title.
 - [x] Correct default window size. (Fullscreen in the packaged build, 1600×900 windowed, minimum 1280×720.)
 - [x] Fullscreen/windowed support. (Settings → Display mode, F11, Alt+Enter, remembered.)
 - [x] Save files stored outside browser localStorage.
-- [x] Offline play works. (Bundled assets only. Not tested on Windows with no connection.)
+- [x] Offline play works. (Bundled assets only; the packaged smoke test fails on any network request. Not tried with the network unplugged.)
 - [x] Build script documented.
-- [ ] Release build reproducible. The npm versions are pinned by a lockfile, but signing and a Windows build machine are not set up.
+- [ ] Release build reproducible. The npm versions are pinned by lockfiles and CI builds the Windows folder on every pull request, but signing, an installer and a Steam upload are not set up.
 
 ### Should Have
 

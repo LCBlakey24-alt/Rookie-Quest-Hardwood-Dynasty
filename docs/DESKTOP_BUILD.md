@@ -1,6 +1,6 @@
 # Desktop build (Steam: Windows first, then Linux / Steam Deck)
 
-Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`. It has been run on Linux under a virtual display only. Nobody has yet launched it on Windows, through the Steam client, on a Steam Deck or with a physical gamepad. It has no Steamworks integration and no code signing.
+Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`. It has been run on Linux under a virtual display, and on a GitHub-hosted Windows Server 2025 machine in CI. Nobody has yet launched it on a player's Windows PC, through the Steam client, on a Steam Deck or with a physical gamepad. It has no Steamworks integration and no code signing.
 
 ## What it is
 
@@ -90,13 +90,24 @@ cd desktop
 npm ci                 # Electron 45.7.0 + electron-builder 26.18.0, pinned by desktop/package-lock.json
 npm run dev            # builds the web game, then opens it in Electron (windowed in development)
 npm run pack:win       # release/win-unpacked/Hardwood Dynasty.exe (a Steam depot is this folder)
+npm run pack:win:details   # the same, run on Windows: also writes the icon, name and version into the .exe
 npm run pack:linux     # release/linux-unpacked/hardwood-dynasty
 npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
+npm run test:packaged  # starts the packaged game for this platform and plays a disposable career
 ```
 
-Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the test. CI runs this test in a separate `desktop` job (`.github/workflows/build.yml`) on every pull request. Set `HARDWOOD_DATA_DIR` to point a run at a disposable data folder.
+Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the tests. Set `HARDWOOD_DATA_DIR` to point a run at a disposable data folder.
 
-The Windows folder is built with `signAndEditExecutable: false`, so it builds on Linux without Wine. Before a real release, build on Windows, or with Wine, so the icon and version information are embedded, and sign the executable.
+`npm run pack:win` leaves the `.exe` unedited (`signAndEditExecutable: false`), so it builds on Linux without Wine, but Windows then shows the file as "Electron". `npm run pack:win:details` on Windows writes the icon, game name and version into it. Neither signs the executable.
+
+### CI and the Windows download
+
+`.github/workflows/build.yml` runs two desktop jobs on every pull request and on `main`:
+
+- `desktop` (Linux): the end-to-end test, then it packages the Linux folder and runs the packaged smoke test.
+- `desktop-windows` (Windows): the same end-to-end test, then it packages the Windows folder with the `.exe` details, runs the packaged smoke test against `Hardwood Dynasty.exe`, and keeps the folder as a download.
+
+The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workflow run's page in GitHub Actions. It is kept for 14 days. Unzip it and run `Hardwood Dynasty.exe`. It is unsigned, so Windows SmartScreen will warn before it starts. It is a playtest build, not a release.
 
 ## Verified so far (Linux container, virtual display)
 
@@ -121,10 +132,27 @@ The Windows folder is built with `signAndEditExecutable: false`, so it builds on
   - a simulated disk-full write shows the warning and leaves the file byte-for-byte unchanged
   - a damaged career file still lets the game start, with a message
 - **Packaging.** `electron-builder --linux dir` and `--win dir` both produce app folders. The packaged Linux build launched fullscreen at 1280×800 with no page errors.
+- **Packaged smoke test.** `desktop/test/packaged-smoke.mjs` starts the packaged game from another folder, with a non-ASCII data folder. It covers:
+  - the package carries its own web build and reports itself as packaged
+  - it starts fullscreen with no menu bar and no developer tools
+  - no bundled image is broken, and the game makes no network request at any point
+  - a new disposable career writes a `.hdcareer` file, and Quick Sim checkpoints it
+  - a cold relaunch → Continue opens the same career without rewriting it
+  - Quit to Desktop closes the game
+
+## Verified on Windows (CI only)
+
+Commit `fca00b7` ran the `desktop-windows` job on a GitHub-hosted Windows Server 2025 machine. On it:
+
+- `npm ci` and the web build work on Windows. They did not before: the lockfile listed only the Linux build tools.
+- The end-to-end test above passed in full, with saves under a non-ASCII temporary folder.
+- `Hardwood Dynasty.exe` was packaged and passed the packaged smoke test.
+
+That is a clean server image driven by a test, not a person playing on a home PC. See the list below for what it does not cover.
 
 ## Not verified yet
 
-- Running the Windows build on Windows, including a clean user account, a profile path with non-ASCII characters, OneDrive-redirected folders and antivirus scanning.
+- A person playing the Windows build on a consumer Windows 10 or 11 PC, including a real graphics card and monitor, a profile folder with non-ASCII characters, OneDrive-redirected folders, antivirus scanning and the SmartScreen warning.
 - The Steam client, depots, Steam Cloud and Steam Input glyphs from Steamworks.
 - Steam Deck hardware. Text fields now use the game's own on-screen keyboard, so Steamworks `ShowFloatingGamepadTextInput` is not needed for them; nobody has tried it on a Deck.
 - Physical Xbox and PlayStation pads. The controller tests emulate standard-mapped pads in Chromium.

@@ -4,6 +4,7 @@
 //   node test/packaged-smoke.mjs "path/to/Hardwood Dynasty.exe"
 // On Linux run it under xvfb-run, and as root add ELECTRON_EXTRA_ARGS=--no-sandbox.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,11 +23,29 @@ assert.ok(fs.existsSync(executable), `No packaged game at ${executable}. Build i
 // The packaged game must carry its own web build, not borrow the repository's.
 assert.ok(fs.existsSync(path.join(path.dirname(executable), 'resources', 'web', 'index.html')), 'resources/web/index.html is missing');
 
+// What Windows shows for the file in Explorer and Task Manager. A folder built without
+// editing the .exe (the default, so it also builds on Linux) still says "Electron", so this
+// is only required where the build asked for it: HARDWOOD_EXPECT_EXE_DETAILS=1.
+let exeDetails = '';
+if (process.platform === 'win32') {
+  const details = JSON.parse(execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+    '(Get-Item -LiteralPath $env:HARDWOOD_EXE).VersionInfo | Select-Object ProductName, FileDescription, ProductVersion, CompanyName | ConvertTo-Json'],
+  { env: { ...process.env, HARDWOOD_EXE: executable }, encoding: 'utf8' }));
+  exeDetails = ` File details: ${details.ProductName} ${details.ProductVersion}, ${details.CompanyName}.`;
+  if (process.env.HARDWOOD_EXPECT_EXE_DETAILS === '1') {
+    const pkg = JSON.parse(fs.readFileSync(path.join(desktopDir, 'package.json'), 'utf8'));
+    assert.equal(details.ProductName, pkg.productName, 'the .exe carries the game name');
+    assert.equal(details.FileDescription, pkg.productName);
+    assert.ok(String(details.ProductVersion).startsWith(pkg.version), `the .exe carries version ${pkg.version}, not ${details.ProductVersion}`);
+  }
+}
+
 // Non-ASCII on purpose: Windows profile folders often contain accented or CJK names.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-packaged-Zoë-測試-'));
 const careersDir = path.join(dataDir, 'Saves', 'careers');
 const extraArgs = (process.env.ELECTRON_EXTRA_ARGS ?? '').split(' ').filter(Boolean);
 const pageErrors = [];
+const networkRequests = [];
 const careerFiles = () => fs.existsSync(careersDir) ? fs.readdirSync(careersDir).filter(name => name.endsWith('.hdcareer')) : [];
 
 async function launch() {
@@ -37,6 +56,8 @@ async function launch() {
   const page = await app.firstWindow();
   page.setDefaultTimeout(30000);
   page.on('pageerror', error => pageErrors.push(error.message));
+  // Offline play: everything must come from the bundled files, never the network.
+  page.on('request', request => { if (/^(https?|wss?):/i.test(request.url())) networkRequests.push(request.url()); });
   await page.waitForSelector('#hd-title-new, .hd-skip');
   await page.locator('.hd-skip').click({ timeout: 3000 }).catch(() => {});
   await page.locator('.hd-opening').waitFor({ state: 'detached' });
@@ -106,5 +127,6 @@ await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(n
 
 assert.deepEqual(pageErrors, []);
 fs.rmSync(dataDir, { recursive: true, force: true });
-console.log(`Packaged ${process.platform} build ${info.version}: fullscreen start, bundled art, new career file, checkpoint, `
-  + `cold-start Continue and Quit to Desktop passed. (${executable})`);
+assert.deepEqual(networkRequests, [], 'the packaged game made network requests');
+console.log(`Packaged ${process.platform} build ${info.version}: fullscreen start, bundled art, no network requests, new career file, `
+  + `checkpoint, cold-start Continue and Quit to Desktop passed.${exeDetails} (${executable})`);

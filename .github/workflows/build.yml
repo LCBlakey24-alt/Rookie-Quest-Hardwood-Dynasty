@@ -116,6 +116,8 @@ jobs:
 
       - name: Packaged game smoke test
         working-directory: desktop
+        env:
+          HARDWOOD_EXPECT_EXE_DETAILS: 1
         run: node test/packaged-smoke.mjs
 
       - name: Keep the Windows build as a download
