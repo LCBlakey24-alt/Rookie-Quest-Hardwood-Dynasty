@@ -233,6 +233,37 @@ html:has(body.controller-input .hd-prompt-bar) { scroll-padding-bottom: 5.5rem; 
 [data-controller-face="steam"] .hd-pad-confirm::before { content: "A"; }
 [data-controller-face="steam"] .hd-pad-back::before { content: "B"; }
 [data-controller-face="steam"] .hd-pad-north::before { content: "Y"; }
+[data-controller-face="steam"] .hd-pad-west::before { content: "X"; }
+
+/* On-screen keyboard for pad players (src/controllerKeyboard.ts). */
+.hd-osk {
+  width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto auto 1.25rem;
+  padding: 1rem 1.1rem 1.1rem; border: 1px solid #3a4758; border-radius: .9rem;
+  background: #0d141d; color: #eef4f8; color-scheme: dark; box-shadow: 0 18px 50px rgb(0 0 0 / .6);
+}
+.hd-osk::backdrop { background: rgb(4 8 12 / .55); }
+.hd-osk-label { margin: 0 0 .35rem; color: #a9b8c8; font-size: .82rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.hd-osk-value {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.9rem; margin: 0 0 .8rem;
+  padding: .45rem .8rem; border: 1px solid #506681; border-radius: .45rem; background: #172336;
+  font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere;
+}
+.hd-osk-text { white-space: pre-wrap; max-height: 5.5em; overflow-y: auto; }
+.hd-osk-text::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-inline-start: 2px; background: var(--club-accent, #fb923c); vertical-align: text-bottom; }
+.hd-osk-count { flex: none; color: #a9b8c8; font-size: .78rem; font-weight: 600; }
+.hd-osk-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .35rem; margin-bottom: .35rem; }
+.hd-osk-actions { grid-template-columns: 1.3fr 2.4fr 1.6fr 1.1fr 1.3fr; margin-top: .25rem; }
+.hd-osk button {
+  min-height: 2.75rem; padding: 0 .3rem; border: 1px solid #3d4d60; border-radius: .4rem; background: #1b2838;
+  color: inherit; font: 650 1.15rem/1 system-ui, sans-serif; cursor: pointer;
+}
+.hd-osk-actions button { font-size: .95rem; }
+.hd-osk button:hover { background: #24364c; }
+.hd-osk button[aria-pressed="true"] { background: #f4f7fc; color: #0d141d; }
+.hd-osk button[data-action="done"] { background: var(--club-accent, #fb923c); border-color: transparent; color: #14100b; font-weight: 800; }
+.hd-osk-help { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem 1.1rem; margin: .75rem 0 0; color: #c8d4dc; font-size: .9rem; font-weight: 650; }
+.hd-osk-help > span { display: inline-flex; align-items: center; gap: .4em; }
+body:not(.controller-input) .hd-osk-help { display: none; }
 /* The pad in use disconnected during live play: the match was paused for the player. */
 body[data-controller-lost="paused"]::after {
   content: "Controller disconnected. The match is paused.";

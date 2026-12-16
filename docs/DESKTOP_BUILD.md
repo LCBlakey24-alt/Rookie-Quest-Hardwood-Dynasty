@@ -49,6 +49,7 @@ These controls work in every build, browser included. They follow the convention
 | D-pad / left stick | Move focus. Up and down stay inside the sidebar or the page; left and right cross between them. |
 | A / ✕ | Select. On a dropdown or number field, A opens it, the D-pad changes the value, A keeps it and B restores the old value. |
 | B / ○ | Back, close a dialog, or return to the Dashboard |
+| X / □ | Delete a character while the on-screen keyboard is open |
 | Y / △ | Jump to the day's main action (Advance One Day, Go to match day, Keep Plan at half-time). A then confirms it. In a live match Y plays and pauses straight away. |
 | LB / L1 | Focus the front-office menu |
 | RB / R1 | Jump to the current page's actions |
@@ -62,12 +63,14 @@ These controls work in every build, browser included. They follow the convention
 - **Glyphs.** The labels match the pad: A/B with LB/RB for Xbox, ✕/○ with L1/R1 for PlayStation, and A/B with L1/R1 for Steam Input and Steam Deck.
 - **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row (Advance One Day) is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
 - **Dropdowns and number fields.** Closed, they are passed over like any other control, so a row of them does not trap left and right. In a number field, left and right make small steps and up and down large ones; stepping below the lowest value clears an optional field back to "Auto".
+- **On-screen keyboard.** A on a text field (career, club and player names, searches, kit chest text, feedback) opens a keyboard. The D-pad moves between keys, A types, X deletes, **Done** keeps the text, and B or Menu cancels and restores the old text. It writes into the real field as the player types, so searches filter live and each field keeps its own length limit. A physical keyboard still types while it is open. It is the game's own keyboard, so it does not need Steam's.
 - **Scrolling tables.** A scrolling region that holds controls is not a pad stop itself; the D-pad goes straight to the controls inside it. Before this, the minutes caps on the Staff page could not be reached by pad.
 - **Tests.**
   - `test/browser/gm_controller_pages.py` plays the Today card, Inbox, Board & Finance and the Staff minutes caps by pad at 1920×1080 (Xbox), 1280×800 (Steam Input, in both the Compact and TV layouts) and 1280×720 (DualSense).
   - `test/browser/gm_controller_reach.py` maps every D-pad move on the title and setup screens, all 18 front-office pages, Settings, the phone and a player profile, and fails if any control cannot be reached (494 controls). It runs at 1280×800 in the Compact and TV layouts.
   - `test/browser/gm_controller_match.py` plays the live match and half-time screens by pad, including the disconnect pause, at 1280×800 (TV layout) and 1920×1080.
-- **Not covered.** Text fields (career name, search) still need a keyboard, or Steam's on-screen keyboard. The pad tests use an emulated standard-mapped pad; no physical pad has been tried, and a real disconnect has not been tried.
+  - `test/browser/gm_controller_keyboard.py` names a career and searches the inbox with the on-screen keyboard at 1280×800 (TV layout) and 1280×720.
+- **Not covered.** The on-screen keyboard has letters, digits, space and `' , . -` only, and always adds at the end of the text. The pad tests use an emulated standard-mapped pad; no physical pad has been tried, and a real disconnect has not been tried.
 
 ### Big screens and Steam Deck
 
@@ -123,6 +126,6 @@ The Windows folder is built with `signAndEditExecutable: false`, so it builds on
 
 - Running the Windows build on Windows, including a clean user account, a profile path with non-ASCII characters, OneDrive-redirected folders and antivirus scanning.
 - The Steam client, depots, Steam Cloud and Steam Input glyphs from Steamworks.
-- Steam Deck hardware and the on-screen keyboard for the career-name field. Text entry needs Steamworks `ShowFloatingGamepadTextInput` to open automatically. Until then, players must press Steam + X.
+- Steam Deck hardware. Text fields now use the game's own on-screen keyboard, so Steamworks `ShowFloatingGamepadTextInput` is not needed for them; nobody has tried it on a Deck.
 - Physical Xbox and PlayStation pads. The controller tests emulate standard-mapped pads in Chromium.
 - Installer, upgrade and rollback between versions, code signing, and load time on low-end hardware.

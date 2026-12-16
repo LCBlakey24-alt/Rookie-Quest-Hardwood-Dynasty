@@ -595,13 +595,14 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   content: ""; width: 1em; height: 1em;
   background:
     radial-gradient(circle at 50% 17%, var(--pad-north, #78838f) 13%, transparent 15%),
-    radial-gradient(circle at 17% 50%, #78838f 13%, transparent 15%),
+    radial-gradient(circle at 17% 50%, var(--pad-west, #78838f) 13%, transparent 15%),
     radial-gradient(circle at 83% 50%, var(--pad-east, #78838f) 13%, transparent 15%),
     radial-gradient(circle at 50% 83%, var(--pad-south, #78838f) 13%, transparent 15%);
 }
 .hd-pad-confirm { --pad-south: #fff; }
 .hd-pad-back { --pad-east: #fff; }
 .hd-pad-north { --pad-north: #fff; }
+.hd-pad-west { --pad-west: #fff; }
 [data-controller-face="letters"] .hd-pad-face::before,
 [data-controller-face="symbols"] .hd-pad-face::before { width: auto; height: auto; background: none; }
 [data-controller-face="letters"] .hd-pad-confirm::before { content: "A"; }
@@ -609,6 +610,8 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 [data-controller-face="symbols"] .hd-pad-confirm::before { content: "×"; font-size: 1.4em; }
 [data-controller-face="symbols"] .hd-pad-back::before { content: "○"; font-size: 1.25em; }
 [data-controller-face="letters"] .hd-pad-north::before { content: "Y"; }
+[data-controller-face="letters"] .hd-pad-west::before { content: "X"; }
+[data-controller-face="symbols"] .hd-pad-west::before { content: "□"; font-size: 1.1em; }
 [data-controller-face="symbols"] .hd-pad-north::before { content: "△"; font-size: 1.1em; }
 
 @media (prefers-reduced-motion: no-preference) {

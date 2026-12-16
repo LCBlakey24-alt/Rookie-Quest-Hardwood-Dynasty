@@ -1,3 +1,5 @@
+import { controllerKeyboardErase, controllerKeyboardOpen, openControllerKeyboard, textField } from './controllerKeyboard';
+
 type Direction = 'up' | 'down' | 'left' | 'right';
 const focusable = 'a[href], button, input, select, textarea, summary, [tabindex]';
 const interactive = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="option"]';
@@ -302,6 +304,7 @@ export function enableControllerFocus() {
   let triggerHeld = false;
   let menuHeld = false;
   let primaryHeld = false;
+  let eraseHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
   const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
@@ -311,7 +314,7 @@ export function enableControllerFocus() {
     const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.mapping === 'standard');
     if (!pad) {
       if (document.body.classList.contains('controller-input')) controllerLost();
-      confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = false;
+      confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = eraseHeld = false;
       heldDirection = null;
       hideHints();
       return;
@@ -323,12 +326,14 @@ export function enableControllerFocus() {
     const trigger = pad.buttons[6]?.pressed ? -1 : pad.buttons[7]?.pressed ? 1 : 0;
     const menu = Boolean(pad.buttons[9]?.pressed);
     const primary = Boolean(pad.buttons[3]?.pressed);
+    // X / Square deletes a character while the on-screen keyboard is up.
+    const erase = Boolean(pad.buttons[2]?.pressed) && controllerKeyboardOpen();
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
     const move = direction && (firstMove || now >= nextRepeat);
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
-      || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld))) {
+      || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {
       document.body.classList.add('controller-input');
       document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
@@ -348,12 +353,14 @@ export function enableControllerFocus() {
         }
       }
       if (handled) { /* the open dropdown took this input */ }
+      else if (erase && !eraseHeld) controllerKeyboardErase();
       else if (cancel && !backHeld) back(true);
       else if (menu && !menuHeld) toggleMenu();
       else if (trigger && !triggerHeld) cyclePage(trigger);
       else if (primary && !primaryHeld) focusPrimary();
       else if (confirm && !confirmHeld) {
         if (adjustable(active)) startEditing(active);
+        else if (textField(active)) openControllerKeyboard(active);
         else if (active instanceof HTMLElement && active.matches('button, input, a[href], summary, textarea, [role="button"]')) active.click();
         else moveFocus('down');
       } else if (bumper && !bumperHeld) {
@@ -369,6 +376,7 @@ export function enableControllerFocus() {
     triggerHeld = trigger !== 0;
     menuHeld = menu;
     primaryHeld = primary;
+    eraseHeld = erase;
     heldDirection = direction;
     frame = requestAnimationFrame(poll);
   }
