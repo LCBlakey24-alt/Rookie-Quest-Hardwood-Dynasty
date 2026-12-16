@@ -397,7 +397,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   font-size: 1.28rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; line-height: 1;
 }
 .hd-studio-signature strong { color: #f5bc8b; font: inherit; }
-.hd-studio-signature svg { width: 2.1rem; height: auto; color: #f5bc8b; }
+.hd-studio-signature img { width: 2.3rem; height: auto; }
 .hd-mode-label, .hd-career-label, .hd-presents {
   font: 700 .73rem/1.4 system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase;
 }
@@ -496,7 +496,10 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 .hd-title-subpage::before { opacity: .2; }
 .hd-title-subpage .gm-title-frame { padding-bottom: 2rem; }
 .hd-subpage-brand { padding-block: 1.3rem 1.1rem; }
-.hd-subpage-brand .hd-wordmark { font-size: 2.4rem; }
+/* Tall enough that DYNASTY stays legible: the full logo is not used below about 48px. */
+.hd-subpage-brand .hd-wordmark, .density-tv .hd-subpage-brand .hd-wordmark { width: auto; font-size: 3.3rem; }
+/* Narrow screens at large text sizes: shrink with the frame, keeping the logo's proportions. */
+.hd-subpage-brand .hd-wordmark-logo { width: min(100%, 4.62em); height: auto; }
 .hd-title-subpage .gm-menu-pane {
   width: min(100%, 47rem); padding: clamp(.9rem, 2.2vw, 1.6rem);
   background: #101920fa; border: 1px solid #94a7b53e; border-top: 2px solid var(--club-accent, var(--launch-gold));
@@ -520,7 +523,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 .hd-opening .hd-studio-signature { gap: clamp(.7rem, 1.3vw, 1.5rem); }
 .hd-opening .hd-studio-signature > span { font-size: clamp(1.75rem, 3.5vw, 3.5rem); }
-.hd-opening .hd-studio-signature svg { width: clamp(2rem, 5.4vw, 5.4rem); }
+.hd-opening .hd-studio-signature img { width: clamp(2.2rem, 5.6vw, 5.6rem); }
 .hd-presents { color: #c9c7bd; letter-spacing: .27em; }
 .gm-title-frame[inert] :is(.hd-studio-bar, .gm-title-menu, .hd-title-footer, .gm-menu-notice) { visibility: hidden; }
 .hd-skip {

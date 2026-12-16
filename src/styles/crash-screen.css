@@ -20,7 +20,7 @@
   border-top: 4px solid #e0a53a;
   background: #131b21;
 }
-.hd-crash-kicker { margin: 0; color: #e0a53a; font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.hd-crash-logo { display: block; width: auto; height: 4rem; min-height: 52px; }
 .hd-crash-card h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; }
 .hd-crash-card p { margin: 0; max-width: 62ch; line-height: 1.5; }
 .hd-crash-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .3rem; }

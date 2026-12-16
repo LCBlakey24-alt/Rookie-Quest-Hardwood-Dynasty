@@ -60,6 +60,12 @@ These are older logos kept only so old links do not break. Do not use them:
 `public/branding/hardwood-dynasty/primary.svg`, `wordmark.svg`, `emblem.svg`,
 `monochrome.svg`, `crown.png`, and `public/art/hardwood-dynasty-logo.webp`.
 
-The store artwork in `packaging/brand/library-*` still shows the earlier
-painted logo. It needs re-making with the speed-stripes logo before any store
-release.
+## Store artwork (draft)
+
+`packaging/brand/library-capsule-600x900.png`, `library-square-1024.png` and
+`library-logo-1280x720.png` carry the speed-stripes logo. They are made by
+`packaging/brand/make-library-art.cjs`, which places
+`hardwood-dynasty-logo.svg` unchanged over the arena photograph (or on a
+transparent background for the title overlay); only the photograph is cropped
+and darkened. These layouts are drafts: the owner has not yet approved them
+for a store page. `library-hero-3840x1240.jpg` has no logo on it.

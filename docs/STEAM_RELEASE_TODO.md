@@ -634,9 +634,9 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 - [ ] Small capsule.
 - [ ] Main capsule.
 - [ ] Vertical capsule if needed.
-- [ ] Library capsule.
+- [ ] Library capsule. (Draft with the speed-stripes logo in `packaging/brand`; not yet approved by the owner.)
 - [ ] Library hero.
-- [ ] Library logo.
+- [ ] Library logo. (Draft from the official logo file in `packaging/brand`; not yet approved by the owner.)
 - [ ] Client icon.
 - [ ] Community icon.
 - [ ] Screenshots.
@@ -684,7 +684,7 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 ### Must Have
 
 - [ ] Final game name confirmed.
-- [ ] Final logo confirmed.
+- [x] Final logo confirmed. (The speed-stripes logo, approved by the owner on 16 December 2026: see `docs/BRAND.md`.)
 - [ ] Short pitch.
 - [ ] One-sentence hook.
 - [ ] Steam page copy.

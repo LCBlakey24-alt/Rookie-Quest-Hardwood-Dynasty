@@ -45,7 +45,8 @@ export class GameErrorBoundary extends React.Component<Props, State> {
     return (
       <main className="hd-crash" aria-labelledby="hd-crash-title">
         <section className="hd-crash-card" role="alert">
-          <p className="hd-crash-kicker">Hardwood Dynasty</p>
+          <img className="hd-crash-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/hardwood-dynasty-logo.svg`}
+            width="1752" height="538" alt="Hardwood Dynasty" />
           <h1 id="hd-crash-title">This screen hit a problem</h1>
           <p>The game could not show the screen you were opening, so it stopped here. The problem itself wrote nothing to your career.</p>
           <p>Restart the game and choose <strong>Continue</strong> to carry on from your last checkpoint. If it stops in the same place again,
