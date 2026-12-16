@@ -68,3 +68,60 @@ jobs:
           # Ubuntu runners block Chromium's sandbox; the test uses a disposable data folder.
           ELECTRON_EXTRA_ARGS: --no-sandbox
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node test/desktop-e2e.mjs
+
+      - name: Package the Linux build
+        working-directory: desktop
+        run: npx electron-builder --linux dir
+
+      - name: Packaged game smoke test
+        working-directory: desktop
+        env:
+          ELECTRON_EXTRA_ARGS: --no-sandbox
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node test/packaged-smoke.mjs
+
+  desktop-windows:
+    # The first paid target is Windows on Steam. Run the same save test on Windows,
+    # package the game, start the packaged .exe, and keep it as a download for playtests.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the web game
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the desktop shell
+        working-directory: desktop
+        run: npm ci
+
+      - name: Desktop save and display test
+        working-directory: desktop
+        run: node test/desktop-e2e.mjs
+
+      - name: Package the Windows build
+        working-directory: desktop
+        # On Windows the icon and version details can be written into the .exe. It is not code-signed.
+        run: npx electron-builder --win dir -c.win.signAndEditExecutable=true
+
+      - name: Packaged game smoke test
+        working-directory: desktop
+        run: node test/packaged-smoke.mjs
+
+      - name: Keep the Windows build as a download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Dynasty-Windows-unsigned
+          path: desktop/release/win-unpacked
+          if-no-files-found: error
+          retention-days: 14
