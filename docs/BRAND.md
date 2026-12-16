@@ -28,7 +28,7 @@ Use the files exactly as they are.
 | `public/art/hardwood-dynasty-mini.webp` | Image copy of the mark, used by the in-game signature and club search. |
 | `public/art/hardwood-dynasty-192.png`, `hardwood-dynasty-icon.png` | Square app icons (192 and 512 pixels). |
 | `public/art/hardwood-dynasty.ico`, `packaging/brand/hardwood-dynasty.icns` | Desktop icons for Windows and macOS. |
-| `public/branding/hardwood-dynasty/rookie-quest-games-symbol.webp` | The Rookie Quest Games symbol, for the publisher credit. |
+| `public/branding/hardwood-dynasty/rookie-quest-games-symbol.svg` (WebP copy beside it) | The Rookie Quest Games symbol, shown beside the "Rookie Quest Games" credit on the title screen and opening. |
 
 Below about 48 pixels, use the icon or the mark, not the full logo.
 
