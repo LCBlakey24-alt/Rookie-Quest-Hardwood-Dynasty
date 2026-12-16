@@ -634,9 +634,9 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 - [ ] Small capsule.
 - [ ] Main capsule.
 - [ ] Vertical capsule if needed.
-- [ ] Library capsule. (Draft with the speed-stripes logo in `packaging/brand`; not yet approved by the owner.)
+- [ ] Library capsule. (A 600×900 capsule with the speed-stripes logo is in `packaging/brand`; not yet checked against Steam's current asset rules.)
 - [ ] Library hero.
-- [ ] Library logo. (Draft from the official logo file in `packaging/brand`; not yet approved by the owner.)
+- [ ] Library logo. (A 1280×720 transparent overlay with the speed-stripes logo is in `packaging/brand`; not yet checked against Steam's current asset rules.)
 - [ ] Client icon.
 - [ ] Community icon.
 - [ ] Screenshots.

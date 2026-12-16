@@ -10,6 +10,7 @@ const official = [
   'public/branding/hardwood-dynasty/hardwood-dynasty-logo-light.svg',
   'public/branding/hardwood-dynasty/hardwood-dynasty-icon.svg',
   'public/branding/hardwood-dynasty/hardwood-dynasty-mark.svg',
+  'public/branding/hardwood-dynasty/rookie-quest-games-symbol.svg',
   'public/branding/hardwood-dynasty/rookie-quest-games-symbol.webp',
   'public/art/hardwood-dynasty-mini.webp',
   'public/art/hardwood-dynasty-192.png',
@@ -47,7 +48,7 @@ test('the game, its page and the desktop shell use no retired logo file', () => 
 
 test('the publisher credit and the recovery screen show the official files, not typed or redrawn stand-ins', () => {
   const landing = readFileSync(join(root, 'src/components/LandingScreen.tsx'), 'utf8');
-  assert.match(landing, /branding\/hardwood-dynasty\/rookie-quest-games-symbol\.webp/);
+  assert.match(landing, /branding\/hardwood-dynasty\/rookie-quest-games-symbol\.svg/);
   assert.match(landing, /branding\/hardwood-dynasty\/hardwood-dynasty-logo\.svg/);
   const crash = readFileSync(join(root, 'src/components/CrashScreen.tsx'), 'utf8');
   assert.match(crash, /branding\/hardwood-dynasty\/hardwood-dynasty-logo\.svg/);

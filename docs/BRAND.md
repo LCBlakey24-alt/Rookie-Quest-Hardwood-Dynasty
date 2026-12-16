@@ -28,7 +28,7 @@ Use the files exactly as they are.
 | `public/art/hardwood-dynasty-mini.webp` | Image copy of the mark, used by the in-game signature and club search. |
 | `public/art/hardwood-dynasty-192.png`, `hardwood-dynasty-icon.png` | Square app icons (192 and 512 pixels). |
 | `public/art/hardwood-dynasty.ico`, `packaging/brand/hardwood-dynasty.icns` | Desktop icons for Windows and macOS. |
-| `public/branding/hardwood-dynasty/rookie-quest-games-symbol.webp` | The Rookie Quest Games symbol, for the publisher credit. |
+| `public/branding/hardwood-dynasty/rookie-quest-games-symbol.svg` (WebP copy beside it) | The Rookie Quest Games symbol, shown beside the "Rookie Quest Games" credit on the title screen and opening. |
 
 Below about 48 pixels, use the icon or the mark, not the full logo.
 
@@ -60,12 +60,6 @@ These are older logos kept only so old links do not break. Do not use them:
 `public/branding/hardwood-dynasty/primary.svg`, `wordmark.svg`, `emblem.svg`,
 `monochrome.svg`, `crown.png`, and `public/art/hardwood-dynasty-logo.webp`.
 
-## Store artwork (draft)
-
-`packaging/brand/library-capsule-600x900.png`, `library-square-1024.png` and
-`library-logo-1280x720.png` carry the speed-stripes logo. They are made by
-`packaging/brand/make-library-art.cjs`, which places
-`hardwood-dynasty-logo.svg` unchanged over the arena photograph (or on a
-transparent background for the title overlay); only the photograph is cropped
-and darkened. These layouts are drafts: the owner has not yet approved them
-for a store page. `library-hero-3840x1240.jpg` has no logo on it.
+The store artwork in `packaging/brand/` (capsule, title overlay and square
+tile) was re-made on 16 December 2026 with the speed-stripes logo on brand
+navy. `library-hero-3840x1240.jpg` is an arena backdrop with no logo on it.
