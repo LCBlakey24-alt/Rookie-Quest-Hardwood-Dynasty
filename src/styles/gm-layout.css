@@ -207,7 +207,7 @@
   color: #edf2f6; font-size: .95rem; font-weight: 650; pointer-events: none;
 }
 .hd-prompt-bar > span { display: inline-flex; align-items: center; gap: .4em; white-space: nowrap; }
-.controller-input .app-shell .content-area { padding-bottom: 5rem; }
+.controller-input .app-shell .content-area, .controller-input main.halftime-screen { padding-bottom: 5rem; }
 /* Keep the focused control clear of the prompt bar when focus scrolls the page. */
 html:has(body.controller-input .hd-prompt-bar) { scroll-padding-bottom: 5.5rem; }
 .hd-pad-shoulder {
@@ -233,8 +233,20 @@ html:has(body.controller-input .hd-prompt-bar) { scroll-padding-bottom: 5.5rem; 
 [data-controller-face="steam"] .hd-pad-confirm::before { content: "A"; }
 [data-controller-face="steam"] .hd-pad-back::before { content: "B"; }
 [data-controller-face="steam"] .hd-pad-north::before { content: "Y"; }
-/* The Continue prompt shows only where the page has a main action to jump to. */
-.app-shell:not(:has([data-controller-primary]:not(:disabled))) .hd-prompt-bar [data-prompt="primary"] { display: none; }
+/* The pad in use disconnected during live play: the match was paused for the player. */
+body[data-controller-lost="paused"]::after {
+  content: "Controller disconnected. The match is paused.";
+  position: fixed; inset-block-start: 1rem; inset-inline: 0; z-index: 70; width: max-content; max-width: calc(100vw - 2rem);
+  margin-inline: auto; padding: .7rem 1.2rem; border: 1px solid #fb923c; border-radius: .6rem;
+  background: rgb(8 13 19 / .96); box-shadow: 0 10px 28px rgb(0 0 0 / .5);
+  color: #fff3e6; font: 700 1rem/1.3 system-ui, sans-serif; pointer-events: none;
+}
+/* A prompt shows only where its button does something: Continue needs a main action,
+   Menu and Pages need the front-office menu, Settings its trigger, Back somewhere to go. */
+body:not(:has([data-controller-primary]:not(:disabled))) .hd-prompt-bar [data-prompt="primary"],
+body:not(:has(.sidebar-nav)) .hd-prompt-bar :is([data-prompt="menu"], [data-prompt="pages"]),
+body:not(:has([data-controller-menu])) .hd-prompt-bar [data-prompt="settings"],
+body:not(:has([data-controller-back], [data-controller-dashboard], dialog[open])) .hd-prompt-bar [data-prompt="back"] { display: none; }
 @media (max-width: 1100px) {
   .controller-input .hd-prompt-bar { inset-inline: .75rem; bottom: .75rem; justify-content: center; border-radius: 1rem; font-size: .88rem; }
 }

@@ -9,14 +9,18 @@ function usable(el: HTMLElement) {
 }
 
 function focusCareerArea(area: 'menu' | 'screen') {
-  const view = document.querySelector<HTMLElement>('.gm-career-view');
+  // The front office, or a match screen (live coaching, half-time), which has no menu.
+  const career = document.querySelector<HTMLElement>('.gm-career-view');
+  const view = career ?? document.querySelector<HTMLElement>('main.halftime-screen');
   if (!view || document.querySelector('dialog:modal')) return;
   if (area === 'menu') {
     const menu = document.querySelector<HTMLElement>('.sidebar-nav [aria-current="page"]');
     if (menu && usable(menu)) menu.focus();
     return;
   }
-  const action = view.querySelector<HTMLElement>('[data-opening-decision], .match-day-actions .primary-action:not(:disabled), .result-report-links a');
+  const action = view.querySelector<HTMLElement>(career
+    ? '[data-opening-decision], .match-day-actions .primary-action:not(:disabled), .result-report-links a'
+    : '[data-controller-primary]:not(:disabled)');
   const first = action && usable(action) ? action : Array.from(view.querySelectorAll<HTMLElement>(focusable)).find(usable);
   first?.focus();
 }
@@ -42,7 +46,9 @@ function moveFocus(direction: Direction) {
   const scope = document.querySelector('dialog:modal') ?? document;
   const controls = Array.from(scope.querySelectorAll<HTMLElement>(focusable)).filter(usable);
   if (!(active instanceof HTMLElement) || (!controls.includes(active) && active.tabIndex !== -1) || active === document.body || !scope.contains(active)) {
-    controls[0]?.focus();
+    // Nothing is focused yet. On a match screen start at its main action (Tip Off), not the page's first link.
+    const main = scope === document && !document.querySelector('.sidebar') ? controls.find(control => control.matches('[data-controller-primary]')) : undefined;
+    (main ?? controls[0])?.focus();
     return;
   }
 
@@ -239,13 +245,15 @@ function toggleMenu() {
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
 
-/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day). A then confirms it. */
+/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day); A then
+ *  confirms it. An action marked "press" (play and pause in a live match) is pressed straight away. */
 function focusPrimary() {
   if (document.querySelector('dialog:modal')) return;
   const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
   if (!target) return;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  if (target.dataset.controllerPrimary === 'press') target.click();
 }
 
 /** Right stick scrolls the open dialog or the page, so long reports never need the mouse. */
@@ -255,6 +263,15 @@ function scrollContent(pad: Gamepad) {
   const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.scrollingElement;
   target?.scrollBy({ top: Math.sign(y) * (Math.abs(y) - .2) * 30, behavior: 'instant' });
   return true;
+}
+
+/** The pad in use went away (flat battery, unplugged): pause a running live match and say so, as console games must. */
+function controllerLost() {
+  const playing = document.querySelector('.live-coaching-page .broadcast-state[data-playing="true"]');
+  const pause = document.querySelector<HTMLElement>('.live-coaching-page [data-controller-primary="press"]');
+  if (!playing || !pause) return;
+  pause.click();
+  document.body.dataset.controllerLost = 'paused';
 }
 
 function padFace(id: string) {
@@ -293,6 +310,7 @@ export function enableControllerFocus() {
     frame = 0;
     const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.mapping === 'standard');
     if (!pad) {
+      if (document.body.classList.contains('controller-input')) controllerLost();
       confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = false;
       heldDirection = null;
       hideHints();
@@ -354,9 +372,11 @@ export function enableControllerFocus() {
     heldDirection = direction;
     frame = requestAnimationFrame(poll);
   }
-  const start = () => { if (!frame) frame = requestAnimationFrame(poll); };
+  const clearLost = () => { delete document.body.dataset.controllerLost; };
+  const start = () => { clearLost(); if (!frame) frame = requestAnimationFrame(poll); };
   // TV remotes report arrow keys. Native fields and scrolling tables keep their own keys.
   function arrow(event: KeyboardEvent) {
+    clearLost();
     hideHints();
     if (event.defaultPrevented || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey ||
       !(event.target instanceof HTMLElement)) return;
@@ -373,6 +393,7 @@ export function enableControllerFocus() {
   }
   document.addEventListener('keydown', arrow);
   document.addEventListener('pointerdown', hideHints);
+  document.addEventListener('pointerdown', clearLost);
   window.addEventListener('gamepadconnected', start);
   // A pad can already be connected when returning to the title screen after a reload.
   if (navigator.getGamepads) {
@@ -381,6 +402,7 @@ export function enableControllerFocus() {
   return () => {
     document.removeEventListener('keydown', arrow);
     document.removeEventListener('pointerdown', hideHints);
+    document.removeEventListener('pointerdown', clearLost);
     window.removeEventListener('gamepadconnected', start);
     cancelAnimationFrame(frame);
   };

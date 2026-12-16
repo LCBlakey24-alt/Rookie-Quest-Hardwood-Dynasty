@@ -1,5 +1,6 @@
-"""Pad reachability audit. On every front-office page, and in Settings, each control must be
-reachable with the D-pad alone from where RB (or opening the dialog) puts focus.
+"""Pad reachability audit. On the title and setup screens, every front-office page, Settings, the phone
+and a player profile, each control must be reachable with the D-pad alone from the screen's first control.
+(The match screens are audited in gm_controller_match.py.)
 Uses a disposable fictional career.
 Run against a built preview: GAME_URL=http://127.0.0.1:4173 python test/browser/gm_controller_reach.py"""
 import os
@@ -11,6 +12,7 @@ PAD = """(() => {
     axes: [0, 0, 0, 0], buttons: Array.from({length: 17}, () => ({pressed: false}))};
   Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
   const sample = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  window.padConnected = connected => { pad.connected = connected; if (connected) window.dispatchEvent(new Event('gamepadconnected')); };
   window.padInput = async button => {
     pad.buttons[button].pressed = true;
     await sample();
@@ -54,39 +56,69 @@ def audit(browser, width, height, layout):
     page.add_init_script(PAD)
     page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density', '{layout}')")
     page.goto(URL)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
-        page.get_by_role('button', name=name, exact=True).click()
+    controls = 0
+    problems = []
+
+    def check(name, scope, least=1):
+        nonlocal controls
+        result = page.evaluate(AUDIT, scope)
+        assert result['count'] >= least, (name, result)
+        controls += result['count']
+        if result['unreachable']:
+            problems.append((name, result['unreachable']))
+
+    # Title, club choice and club offer.
+    expect(page.locator('#hd-title-new')).to_be_visible()
+    check('Title', 'main.landing-screen', 3)
+    page.get_by_role('button', name='New GM Career', exact=True).click()
+    expect(page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True)).to_be_visible()
+    check('Club choice', 'main', 20)
+    page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True).click()
+    expect(page.get_by_role('button', name='Accept job', exact=True)).to_be_visible()
+    check('Club offer', 'main', 3)
+    page.get_by_role('button', name='Accept job', exact=True).click()
     expect(page.locator('[data-opening-decision]')).to_be_visible()
     nav = page.get_by_role('navigation', name='Main navigation')
     pages = [name for name in nav.locator('button:enabled').evaluate_all('items => items.map(i => i.getAttribute("aria-label"))')
              if name and name != 'Main menu']
     assert len(pages) >= 18, pages
-    controls = 0
-    problems = []
     for name in pages:
         nav.get_by_role('button', name=name, exact=True).click()
         expect(nav.get_by_role('button', name=name, exact=True)).to_have_attribute('aria-current', 'page')
         page.evaluate('window.padInput(5)')
-        result = page.evaluate(AUDIT, '.content-area')
-        controls += result['count']
-        if result['unreachable']:
-            problems.append((name, result['unreachable']))
-    # Settings, opened with the Menu button.
+        check(name, '.content-area')
+    # Settings, opened with the Menu button and closed with B.
     page.evaluate('window.padInput(9)')
     expect(page.locator('dialog.gm-settings-dialog')).to_have_attribute('open', '')
-    result = page.evaluate(AUDIT, 'dialog.gm-settings-dialog')
-    assert result['count'] >= 10, result
-    controls += result['count']
-    if result['unreachable']:
-        problems.append(('Settings', result['unreachable']))
+    check('Settings', 'dialog.gm-settings-dialog', 10)
+    page.evaluate('window.padInput(1)')
+    expect(page.locator('dialog.gm-settings-dialog')).not_to_have_attribute('open', '')
+    # The phone and its Email and Texts apps.
+    phone = page.locator('dialog.gm-phone-dialog')
+    for name, opener in (('Phone', '.gm-phone-launch'), ('Email', '.gm-phone-quick >> nth=0'), ('Texts', '.gm-phone-quick >> nth=1')):
+        page.locator(opener).click()
+        expect(phone).to_have_attribute('open', '')
+        check(name, 'dialog.gm-phone-dialog', 4)
+        for _ in range(4):
+            if phone.get_attribute('open') is None:
+                break
+            page.evaluate('window.padInput(1)')
+        expect(phone).not_to_have_attribute('open', '')
+    # A player profile, opened from the roster.
+    nav.get_by_role('button', name='Roster', exact=True).click()
+    page.locator('[data-profile-player]').first.click()
+    expect(page.locator('.gm-profile-back')).to_be_visible()
+    check('Player profile', '.content-area', 8)
     assert not problems, problems
     assert not errors, errors
     page.close()
-    print(f'{width}×{height} {layout} layout: all {controls} controls on {len(pages)} pages and in Settings are reachable by D-pad.', flush=True)
+    print(f'{width}×{height} {layout} layout: all {controls} controls on the title and setup screens, {len(pages)} front-office pages, '
+          f'Settings, the phone and a player profile are reachable by D-pad.', flush=True)
 
 
-with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
-    audit(browser, 1280, 800, 'Compact')
-    audit(browser, 1280, 800, 'TV')
-    browser.close()
+if __name__ == '__main__':
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
+        audit(browser, 1280, 800, 'Compact')
+        audit(browser, 1280, 800, 'TV')
+        browser.close()

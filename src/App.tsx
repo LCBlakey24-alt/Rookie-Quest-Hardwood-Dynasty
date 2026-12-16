@@ -1635,6 +1635,7 @@ export function App({ initialNamed, storageNotice }: {
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
+      <ControllerPromptBar primary="Play / Pause" />
       <ClubCalendar calendar={calendar} compact />
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
@@ -1655,6 +1656,7 @@ export function App({ initialNamed, storageNotice }: {
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
       <main className="content-area halftime-screen club-branded" style={{ ...clubThemeProperties(selectedTeam), maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+        <ControllerPromptBar />
         <ClubCalendar calendar={calendar} compact />
         <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
         {saveStatus}
@@ -1670,7 +1672,7 @@ export function App({ initialNamed, storageNotice }: {
           <p><strong>Current pace:</strong> {mySide.tactics.pace}. A change applies to the rest of this game only.</p>
           <p className="muted">Faster pace tends to raise scoring for both teams. Slower pace reduces it. Your first-half stats and regular tactics won’t change.</p>
           <div className="option-row">
-            <button ref={halftimeActionRef} className="primary-action" disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
+            <button ref={halftimeActionRef} className="primary-action" data-controller-primary disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
             {tacticOptions.pace.filter((pace) => pace !== mySide.tactics.pace).map((pace) => (
               <button key={pace} className="secondary-action" disabled={isSimulating} onClick={() => handleFinishPending(pace)}>Switch to {pace}</button>
             ))}

@@ -49,22 +49,25 @@ These controls work in every build, browser included. They follow the convention
 | D-pad / left stick | Move focus. Up and down stay inside the sidebar or the page; left and right cross between them. |
 | A / ✕ | Select. On a dropdown or number field, A opens it, the D-pad changes the value, A keeps it and B restores the old value. |
 | B / ○ | Back, close a dialog, or return to the Dashboard |
-| Y / △ | Jump to the day's main action (Advance One Day, Go to match day). A then confirms it. |
+| Y / △ | Jump to the day's main action (Advance One Day, Go to match day, Keep Plan at half-time). A then confirms it. In a live match Y plays and pauses straight away. |
 | LB / L1 | Focus the front-office menu |
 | RB / R1 | Jump to the current page's actions |
 | LT / RT (L2 / R2) | Previous or next front-office page |
 | Menu / Options | Open or close Settings |
 | Right stick | Scroll long pages and dialogs |
 
-- **Prompt bar.** A bar at the bottom of the career screens shows these buttons while a pad is in use, and hides on mouse or keyboard input.
+- **Prompt bar.** A bar at the bottom of the career and match screens shows these buttons while a pad is in use, and hides on mouse or keyboard input. A prompt appears only where its button does something: the live match shows Select, Play / Pause, Actions and Scroll.
+- **Match screens.** Live coaching and half-time have no menu, so the first press lands on the main action (Tip Off, Keep Plan) and RB returns to it.
+- **Controller disconnect.** If the pad in use disconnects while a live match is playing, the match pauses and a notice says so. Reconnecting, or using the mouse or keyboard, clears the notice.
 - **Glyphs.** The labels match the pad: A/B with LB/RB for Xbox, ✕/○ with L1/R1 for PlayStation, and A/B with L1/R1 for Steam Input and Steam Deck.
 - **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row (Advance One Day) is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
 - **Dropdowns and number fields.** Closed, they are passed over like any other control, so a row of them does not trap left and right. In a number field, left and right make small steps and up and down large ones; stepping below the lowest value clears an optional field back to "Auto".
 - **Scrolling tables.** A scrolling region that holds controls is not a pad stop itself; the D-pad goes straight to the controls inside it. Before this, the minutes caps on the Staff page could not be reached by pad.
 - **Tests.**
   - `test/browser/gm_controller_pages.py` plays the Today card, Inbox, Board & Finance and the Staff minutes caps by pad at 1920×1080 (Xbox), 1280×800 (Steam Input, in both the Compact and TV layouts) and 1280×720 (DualSense).
-  - `test/browser/gm_controller_reach.py` maps every D-pad move on all 18 front-office pages and in Settings, and fails if any control cannot be reached. It runs at 1280×800 in the Compact and TV layouts.
-- **Not covered.** Text fields (career name, search) still need a keyboard, or Steam's on-screen keyboard. The reach test does not yet cover the live match screen, the phone or other dialogs.
+  - `test/browser/gm_controller_reach.py` maps every D-pad move on the title and setup screens, all 18 front-office pages, Settings, the phone and a player profile, and fails if any control cannot be reached (494 controls). It runs at 1280×800 in the Compact and TV layouts.
+  - `test/browser/gm_controller_match.py` plays the live match and half-time screens by pad, including the disconnect pause, at 1280×800 (TV layout) and 1920×1080.
+- **Not covered.** Text fields (career name, search) still need a keyboard, or Steam's on-screen keyboard. The pad tests use an emulated standard-mapped pad; no physical pad has been tried, and a real disconnect has not been tried.
 
 ### Big screens and Steam Deck
 
