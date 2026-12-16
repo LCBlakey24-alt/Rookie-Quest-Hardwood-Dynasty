@@ -65,7 +65,7 @@ function StudioSignature() {
 
 function GameWordmark() {
   return <h1 className="hd-wordmark">
-    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/hardwood-dynasty-logo.webp`} alt="" />
+    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/hardwood-dynasty-logo.svg`} width="1752" height="538" alt="" />
     <span className="hd-wordmark-text">Hardwood Dynasty</span>
   </h1>;
 }
