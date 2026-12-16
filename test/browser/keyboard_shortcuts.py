@@ -20,7 +20,10 @@ def shortcuts(browser):
     expect(page.locator('[data-opening-decision]')).to_be_visible()
     nav = page.get_by_role('navigation', name='Main navigation')
     current = lambda name: expect(nav.get_by_role('button', name=name, exact=True)).to_have_attribute('aria-current', 'page')
-    nothing_selected = lambda: page.evaluate('document.activeElement.blur()')
+    # A page switch moves focus to the new page's first action two frames later. Wait past that
+    # before clearing focus, or it can land after the blur and take Space for itself.
+    nothing_selected = lambda: page.evaluate('''() => new Promise(done => requestAnimationFrame(() =>
+        requestAnimationFrame(() => requestAnimationFrame(() => { document.activeElement.blur(); done(); }))))''')
 
     # Q and E: previous and next page, wrapping at the ends like LT and RT.
     current('Dashboard')
