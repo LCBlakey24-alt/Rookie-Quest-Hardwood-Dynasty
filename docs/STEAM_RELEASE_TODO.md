@@ -6,7 +6,7 @@ The goal is not simply to upload the current app to Steam. The goal is to releas
 
 ## Release Readiness Verdict
 
-Current status: prototype / early vertical slice.
+Current status: prototype / early vertical slice. An item-by-item check of this list against the code, from 17 December 2026, is in [STEAM_RELEASE_AUDIT.md](STEAM_RELEASE_AUDIT.md): many unticked items are already built.
 
 Steam release status: not ready yet.
 
@@ -511,7 +511,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 
 - [x] Text scale setting. (Settings → Text size, 100–200%, plus the Interface layout choice including TV.)
 - [ ] Colour-blind safe mode.
-- [ ] High contrast mode.
+- [x] High contrast mode. (Settings → High contrast; `test/browser/presentation_settings.py`.)
 - [ ] Screen reader pass.
 - [ ] Full keyboard-only pass.
 

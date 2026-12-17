@@ -1,3 +1,4 @@
+import { clubTitles } from './game/clubTitles';
 import { fixtureKits, type KitPair } from './game/fixtureUniforms';
 import { venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
@@ -1977,6 +1978,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
         {activeView === 'Roster' && <RosterScreen
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
+          titles={clubTitles(selectedTeam, careerHistory.champions)}
           profileData={{ season: currentSeason, leagueResults: results,
             playoffResults: playInEnabled ? playoffResults.filter((game) => !isPlayInGame(game)) : playoffResults,
             playInResults: playInEnabled ? playoffResults.filter(isPlayInGame) : undefined, archive: careerHistory.resultArchive,
@@ -2321,6 +2323,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               teams={effectiveTeams}
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
+              titles={{ archived: careerHistory.champions, season: currentSeason }}
               bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey) : playInEnabled ? 10 : 8, field: leagueName === 'IB2' ? goalStandings.slice(1,9) : nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>

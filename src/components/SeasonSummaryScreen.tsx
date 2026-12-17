@@ -3,6 +3,8 @@ import { mvpRace } from '../game/leagueLeaders';
 import { getChampion, type PlayoffSeed } from '../game/playoffs';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
+import type { SeasonChampionRecord } from '../types/careerSave';
+import { clubTitles } from '../game/clubTitles';
 
 type SeasonSummaryScreenProps = {
   gamesPlayed: number;
@@ -13,9 +15,11 @@ type SeasonSummaryScreenProps = {
   userTeamId: string;
   teams: Team[];
   bracket?: { league: string; cutoff: number; field?: Standing[]; playIn: boolean; champion: PlayoffSeed | null; qualified: boolean };
+  /** Champions of the career's archived seasons and this season's number, so title counts include them. */
+  titles?: { archived: SeasonChampionRecord[]; season: number };
 };
 
-export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, standings, totalGames, userTeamId, teams, bracket }: SeasonSummaryScreenProps) {
+export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, standings, totalGames, userTeamId, teams, bracket, titles }: SeasonSummaryScreenProps) {
   const league = bracket?.league ?? 'BSBL';
   const playoffGames = bracket?.playIn ? playoffResults.filter((game) => !isPlayInGame(game)).length : playoffResults.length;
   const playInGames = playoffResults.length - playoffGames;
@@ -29,6 +33,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
   const championTeam = teams.find((team) => team.id === champion?.standing.teamId);
   const seasonVerdict = getSeasonVerdict(Boolean(champion), bracket ? bracket.qualified : Boolean(userStanding && userPosition && userPosition <= 8), champion?.standing.teamId === userTeamId, regularSeasonComplete);
   const awards = getSeasonAwards(teams, standings, champion?.standing.teamId, results);
+  const titleCount = (team: Team) => clubTitles(team, titles?.archived, titles && { seasonNumber: titles.season, championTeamId: champion?.standing.teamId });
 
   if (!champion) {
     return (
@@ -132,8 +137,8 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
             <span className="chip">Legacy</span>
           </div>
           <div className="assistant-notes">
-            <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${userTeam.championships} historical titles since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
-            <SeasonNote title="Champion context" body={championTeam ? `${championTeam.shortName} now stand on ${championTeam.championships} all-time titles in the historical record.` : 'Champion data unavailable.'} />
+            <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${titleCount(userTeam)} titles since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
+            <SeasonNote title="Champion context" body={championTeam ? `${championTeam.shortName} now stand on ${titleCount(championTeam)} all-time titles.` : 'Champion data unavailable.'} />
             <SeasonNote title="Club icons" body={userTeam?.historicPlayers.length ? userTeam.historicPlayers.join(' · ') : 'No club icons listed.'} />
           </div>
         </article>

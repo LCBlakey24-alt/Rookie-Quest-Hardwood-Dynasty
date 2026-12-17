@@ -6,7 +6,7 @@ Invite a small group to a named build that loads without a hosting account. Keep
 
 ## First Windows candidate
 
-Current state: the Electron desktop shell, file saves, display mode and the controller prompt bar are implemented locally and checked on Linux. The Windows folder builds but has not been run on Windows. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md) for what is verified and what is not.
+Current state: the Electron desktop shell, file saves, display mode and the controller prompt bar are implemented and checked on Linux. On every pull request CI also builds the Windows folder on a GitHub-hosted Windows Server machine, runs the desktop end-to-end and packaged smoke tests against `Hardwood Dynasty.exe`, and keeps it as an unsigned download. Nobody has yet played it on a home Windows PC. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md) for what is verified and what is not.
 
 - Select and pin a desktop wrapper and produce an installable Windows x64 build from the exact tested revision. Run without Internet access, with the game and assets bundled locally. No remote dependency for starting, loading, or simulation. Validate on a clean Windows user account.
 - Test keyboard/mouse, display resolution/fullscreen, paths with non-ASCII characters, no-write/disk-full, exit during save, upgrade, rollback, and import/export. Use a durable app save location, not the tester's disposable browser profile. Test controller navigation in desktop and TV layouts as a primary route through the GM career. Record physical gamepad, Steam Input and Steam Deck results separately from emulated browser checks.
