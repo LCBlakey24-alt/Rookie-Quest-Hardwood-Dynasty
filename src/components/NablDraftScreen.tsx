@@ -32,7 +32,7 @@ export function NablDraftScreen({programs,season,lotteryWeights,proFinished,coll
   }).sort((a,b)=>b.season-a.season||a.number-b.number);
   const name=(id:string)=>clubNames.get(id)??id;
   return <section className="league-screen">
-    <CompetitionHeading league="NABL" eyebrow="NABL · Offseason" title="Draft Room" status={`Season ${season}`} />
+    <CompetitionHeading league="NABL" eyebrow={proFinished ? 'NABL · Offseason' : 'NABL · Draft preview'} title="Draft Room" status={`Season ${season}`} />
     <p role="status" aria-label="Active lottery weights">{lotteryMode}</p>
     {notice&&<p role="status">{notice}</p>}
     {!state&&<article className="panel">

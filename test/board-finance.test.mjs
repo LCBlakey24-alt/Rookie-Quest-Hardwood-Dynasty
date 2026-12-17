@@ -53,7 +53,7 @@ test('board facts and payroll reflect the selected display currency', () => {
   assert.ok(html.includes('4–2'));
   assert.ok(html.includes('49%'));
   assert.ok(html.includes('Amounts in USD'));
-  assert.doesNotMatch(html, /£|\bFU\b|Recommended focus|Recruitment stance|Prioritise|should focus/i);
+  assert.doesNotMatch(html, /£|\bFU\b|Prototype|Recommended focus|Recruitment stance|Prioritise|should focus/i);
 });
 
 test('the starter-league finance presentation keeps the pound sign and labels balances as estimates', () => {

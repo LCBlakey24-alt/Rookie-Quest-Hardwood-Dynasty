@@ -41,9 +41,9 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
+export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, onOpenInbox, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
-  onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void;
+  onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
   tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
@@ -309,7 +309,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             </div>
           </article> : <>
             <h3 className="gm-app-title">Email</h3>
-            <p className="gm-phone-muted gm-phone-address">Inbox · gm@{team.id}.hardwood.invalid{emailCount ? ` · ${emailCount} unread` : ''}</p>
+            <p className="gm-phone-muted gm-phone-address">General Manager · {team.name}{emailCount ? ` · ${emailCount} unread` : ''}</p>
             {mail.length ? <ul className="gm-phone-list gm-mail-list">{mail.map((message) => {
               const { name } = splitSender(message.sender);
               const isNew = unreadIds(message).length > 0;
@@ -323,7 +323,10 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
                   <span className="gm-row-preview">{message.tradeLink ? 'Trade correspondence: open to see the full conversation.' : message.body}</span>
                 </span>
               </button></li>;
-            })}</ul> : <p className="gm-phone-muted">No emails yet.</p>}
+            })}</ul> : <>
+              <p className="gm-phone-muted">No personal emails yet. Club reports, results and table updates are in the Inbox.</p>
+              {onOpenInbox && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenInbox)}>Open Inbox</button>}
+            </>}
           </> : currentPerson ? <section className="gm-thread" aria-label={`Conversation with ${currentPerson.name}`}>
             <div className="gm-thread-head">
               <PhoneBack label="Texts" back={() => { setChatId(null); setTypingId(null); title.current?.focus(); }} />

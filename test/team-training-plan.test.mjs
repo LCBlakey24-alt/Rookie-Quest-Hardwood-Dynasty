@@ -21,6 +21,9 @@ test('month presets only replace editable dates and recurrence respects explicit
   const grid = buildTeamTrainingMonth(month,monday,monday-6,nextMonday+8,allowed,new Map([[match,'vs Rival']]),current);
   assert.deepEqual(grid.days.find(c=>c.day===match).plan,{});
   assert.equal(grid.days.find(c=>c.day===match).locked,true);
+  const opening = buildTeamTrainingMonth(month,monday,monday,nextMonday+8,allowed,new Map(),current);
+  assert.equal(opening.days.find(c=>c.inMonth&&c.day===monday-4).outside,true);
+  assert.equal(opening.days.find(c=>c.day===monday).outside,undefined);
   assert.deepEqual(trainingForDay(current,nextMonday),{morning:{session:'spotShooting',intensity:'Normal'}});
   const changed = setTrainingDay(current,nextMonday,{});
   assert.deepEqual(trainingForDay(JSON.parse(JSON.stringify(changed)),nextMonday),{});

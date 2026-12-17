@@ -48,3 +48,20 @@ function getExpectedRank(team: Team, totalTeams: number) {
   if (contenderScore >= 96) return Math.ceil(totalTeams * 0.65);
   return Math.ceil(totalTeams * 0.85);
 }
+
+export type BoardMood = { label: string; tone: 'positive' | 'warning' };
+
+/** The short word shown under the board confidence figure. It follows the board's formal review
+ *  when the club has one, otherwise the confidence level itself, so 80% never reads as a worry. */
+export function describeBoardMood(confidence: number, review?: string): BoardMood {
+  if (review === 'Warning') return { label: 'Board warning', tone: 'warning' };
+  if (review === 'Review') return { label: 'Under review', tone: 'warning' };
+  if (review === 'Dismissed') return { label: 'Dismissed', tone: 'warning' };
+  if (review === 'Praised') return { label: 'Delighted', tone: 'positive' };
+  if (review === 'Settling in') return { label: 'Settling in', tone: 'positive' };
+  if (confidence >= 85) return { label: 'Delighted', tone: 'positive' };
+  if (confidence >= 65) return { label: 'Secure', tone: 'positive' };
+  if (confidence >= 50) return { label: 'Stable', tone: 'positive' };
+  if (confidence >= 35) return { label: 'Watching closely', tone: 'warning' };
+  return { label: 'Under pressure', tone: 'warning' };
+}

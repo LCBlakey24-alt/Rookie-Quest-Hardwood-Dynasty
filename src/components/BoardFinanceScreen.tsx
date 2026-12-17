@@ -109,7 +109,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
       {Boolean(careerState?.careerHistory.boardReviews?.length) && <details className="panel">
         <summary>Past board reviews</summary>
         <ul>{careerState?.careerHistory.boardReviews?.slice(-6).reverse().map(record => (
-          <li key={record.season}>Season {record.season} · {record.clubName} · {record.review} · {record.wins}/{record.targetWins} target wins</li>
+          <li key={record.season}>Season {record.season} · {record.clubName} · {record.review} · {record.wins} wins against a target of {record.targetWins}</li>
         ))}</ul>
       </details>}
 

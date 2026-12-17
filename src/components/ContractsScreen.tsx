@@ -152,8 +152,8 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
   const canRenew = !retiring && !player.nextSeasonContract && contract.yearsRemaining <= 1;
 
   return (
-    <div className="box-score-row">
-      <div>
+    <div className="box-score-row contract-row">
+      <div className="contract-row-info">
         <strong>{player.name}</strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
         {retiring && <span>Retiring at the end of this season.</span>}
@@ -167,14 +167,16 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label="YRS" value={contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
       <StatBlock label="RISK" value={risk} />
-      {canRenew && (
-        <button className="option-button active" disabled={matchInProgress} onClick={() => onRenewContract(player.id)}>
-          Renew
+      <div className="contract-row-actions">
+        {canRenew && (
+          <button className="option-button active" disabled={matchInProgress} onClick={() => onRenewContract(player.id)}>
+            Renew
+          </button>
+        )}
+        <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
+          Release
         </button>
-      )}
-      <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
-        Release
-      </button>
+      </div>
     </div>
   );
 }
