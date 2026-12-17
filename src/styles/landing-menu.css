@@ -182,7 +182,7 @@
   border: 1px solid rgba(249, 115, 22, 0.4);
   color: #fed7aa;
   background: rgba(249, 115, 22, 0.12);
-  font-size: 0.7rem;
+  font-size: .72rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-align: center;
@@ -475,7 +475,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 .hd-career-mark svg, .hd-career-mark img { display: block; max-width: 100%; }
 .hd-career-detail { display: grid; gap: .14rem; overflow-wrap: anywhere; }
-.hd-career-label { color: inherit; letter-spacing: .14em; font-size: .69rem; }
+.hd-career-label { color: inherit; letter-spacing: .14em; font-size: .72rem; }
 .gm-menu-club {
   font: var(--club-heading-weight, 750) clamp(1.6rem, 2.35vw, 2.1rem)/.97 var(--club-heading-font, system-ui);
   letter-spacing: var(--club-heading-tracking, 0); text-transform: var(--club-heading-case, none);
@@ -498,7 +498,10 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 .hd-title-subpage::before { opacity: .2; }
 .hd-title-subpage .gm-title-frame { padding-bottom: 2rem; }
 .hd-subpage-brand { padding-block: 1.3rem 1.1rem; }
-.hd-subpage-brand .hd-wordmark { font-size: 2.4rem; }
+/* Tall enough that DYNASTY stays legible: the full logo is not used below about 48px. */
+.hd-subpage-brand .hd-wordmark, .density-tv .hd-subpage-brand .hd-wordmark { width: auto; font-size: 3.3rem; }
+/* Narrow screens at large text sizes: shrink with the frame, keeping the logo's proportions. */
+.hd-subpage-brand .hd-wordmark-logo { width: min(100%, 4.62em); height: auto; }
 .hd-title-subpage .gm-menu-pane {
   width: min(100%, 47rem); padding: clamp(.9rem, 2.2vw, 1.6rem);
   background: #101920fa; border: 1px solid #94a7b53e; border-top: 2px solid var(--club-accent, var(--launch-gold));
@@ -576,7 +579,12 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .gm-title-menu { gap: .2rem; margin-top: .8rem; }
 }
 
-.hd-studio-actions { display: flex; align-items: center; gap: 1.25rem; }
+.hd-studio-actions { display: flex; align-items: center; gap: 1.25rem; min-width: 0; }
+/* Very narrow windows at large text sizes: let the header wrap rather than overflow. */
+@media (max-width: 480px) {
+  .hd-studio-bar { flex-wrap: wrap; gap: .5rem 1rem; }
+  .hd-mode-label { white-space: normal; }
+}
 .hd-controller-hints { display: none; }
 .controller-input .hd-controller-hints {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1.1em;
@@ -592,19 +600,25 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 .hd-pad-face::before {
   content: ""; width: 1em; height: 1em;
   background:
-    radial-gradient(circle at 50% 17%, #78838f 13%, transparent 15%),
-    radial-gradient(circle at 17% 50%, #78838f 13%, transparent 15%),
+    radial-gradient(circle at 50% 17%, var(--pad-north, #78838f) 13%, transparent 15%),
+    radial-gradient(circle at 17% 50%, var(--pad-west, #78838f) 13%, transparent 15%),
     radial-gradient(circle at 83% 50%, var(--pad-east, #78838f) 13%, transparent 15%),
     radial-gradient(circle at 50% 83%, var(--pad-south, #78838f) 13%, transparent 15%);
 }
 .hd-pad-confirm { --pad-south: #fff; }
 .hd-pad-back { --pad-east: #fff; }
+.hd-pad-north { --pad-north: #fff; }
+.hd-pad-west { --pad-west: #fff; }
 [data-controller-face="letters"] .hd-pad-face::before,
 [data-controller-face="symbols"] .hd-pad-face::before { width: auto; height: auto; background: none; }
 [data-controller-face="letters"] .hd-pad-confirm::before { content: "A"; }
 [data-controller-face="letters"] .hd-pad-back::before { content: "B"; }
 [data-controller-face="symbols"] .hd-pad-confirm::before { content: "×"; font-size: 1.4em; }
 [data-controller-face="symbols"] .hd-pad-back::before { content: "○"; font-size: 1.25em; }
+[data-controller-face="letters"] .hd-pad-north::before { content: "Y"; }
+[data-controller-face="letters"] .hd-pad-west::before { content: "X"; }
+[data-controller-face="symbols"] .hd-pad-west::before { content: "□"; font-size: 1.1em; }
+[data-controller-face="symbols"] .hd-pad-north::before { content: "△"; font-size: 1.1em; }
 
 @media (prefers-reduced-motion: no-preference) {
   body:not(.reduced-motion) .gm-title-screen::before { transition: opacity var(--hd-view-duration) var(--hd-ease-out); }

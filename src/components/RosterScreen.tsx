@@ -12,6 +12,8 @@ type RosterScreenProps = {
   team: Team;
   results: SimulatedGameResult[];
   profileData: ProfileData;
+  /** Club titles including those won during the career; defaults to the club's fixed record. */
+  titles?: number;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
@@ -24,7 +26,7 @@ const roleOrder: Record<PlayerRole, number> = {
 
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
-export function RosterScreen({ team, results, profileData, onChangePlayerPosition }: RosterScreenProps) {
+export function RosterScreen({ team, results, profileData, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
   const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
   const [sortBy, setSortBy] = useState<'Role' | 'OVR' | 'POT' | 'Age' | 'PPG'>('Role');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
@@ -246,7 +248,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
           )}
           <div className="assistant-note">
             <strong>Championship Banners</strong>
-            <span>{team.championships} title{team.championships === 1 ? '' : 's'} won.</span>
+            <span>{titles} title{titles === 1 ? '' : 's'} won.</span>
           </div>
           <div className="assistant-note">
             <strong>Franchise Identity</strong>

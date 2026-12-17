@@ -139,6 +139,15 @@ body:has(.gm-calendar) { overflow-y: auto; }
   scrollbar-color: #758298 #141e29;
   margin: 0;
 }
+/* On a short screen (Steam Deck, 720p) the TV layout's strip would stay pinned over
+   a fifth of the page, so it scrolls away with the header instead. */
+@media (max-height: 900px) {
+  body.density-tv .gm-calendar { position: static; }
+  body.density-tv .content-area { --gm-calendar-clearance: 0px; }
+}
+/* The TV layout's larger type would push game day out of view on a
+   1280-wide screen, and a pad gives no hint that the strip scrolls. */
+body.density-tv .gm-calendar-strip .gm-calendar-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .gm-calendar-days:focus-visible { outline: 2px solid var(--club-accent); outline-offset: 1px; }
 .gm-calendar-strip .gm-calendar-days li {
   padding: .36em .5em;

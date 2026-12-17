@@ -1,3 +1,4 @@
+import { clubTitles } from './game/clubTitles';
 import { fixtureKits, type KitPair } from './game/fixtureUniforms';
 import { venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
@@ -86,7 +87,7 @@ import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
 import { InboxScreen } from './components/InboxScreen';
-import { ControllerHints } from './components/ControllerHints';
+import { ControllerHints, ControllerPromptBar } from './components/ControllerHints';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
@@ -142,6 +143,7 @@ import { calculateWinProbability } from './game/winProbability';
 import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from './types/basketball';
 
 import { createEmptyCareerHistory, type CareerHistory } from './types/careerSave';
+import { desktopBridge } from './game/gameStorage';
 
 type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
@@ -208,8 +210,10 @@ function openingBoardHistory(history: CareerHistory, team: Team, season: number,
     ...(hadMatches ? { protectedFirstSeason: true as const } : {}) } };
 }
 
-export function App({ initialNamed, storageNotice }: {
+export function App({ initialNamed, storageNotice, restartNotice }: {
   initialNamed: Awaited<ReturnType<typeof readSelectedCareer>>; storageNotice?: string;
+  /** Shown once on the title screen. Unlike storageNotice it does not mean saving is in doubt. */
+  restartNotice?: string;
 }) {
   const [startingSave] = useState(() => {
     const loaded = initialNamed?.save ?? loadLocalSeasonSave();
@@ -228,7 +232,7 @@ export function App({ initialNamed, storageNotice }: {
   const writeQueue = useRef<Promise<void>>(Promise.resolve());
   const pendingSaveCount = useRef(0);
   const [savingCareer, setSavingCareer] = useState(false);
-  const [launchNotice, setLaunchNotice] = useState(storageNotice ?? null);
+  const [launchNotice, setLaunchNotice] = useState([restartNotice, storageNotice].filter(Boolean).join(' ') || null);
   const [trainingMonth, setTrainingMonth] = useState<number>();
   const [trainingSelectedDate, setTrainingSelectedDate] = useState<number>();
   const [workloadFixtureFocus, setWorkloadFixtureFocus] = useState<string>();
@@ -276,7 +280,8 @@ export function App({ initialNamed, storageNotice }: {
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
-    return saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV' ? saved : 'Compact';
+    if (saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV') return saved;
+    return desktopBridge()?.info().bigScreen ? 'TV' : 'Compact';
   });
   const [focusMode, setFocusMode] = useState<FocusMode>(() => {
     if (typeof window === 'undefined') return 'My Team';
@@ -1570,7 +1575,7 @@ export function App({ initialNamed, storageNotice }: {
     <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
       <strong>{saveWarning.message}</strong>
       {saveWarning.unsaved && <>
-        <p>{savedAt ? `Last confirmed browser save: ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : 'No confirmed browser save for this session.'}</p>
+        <p>{savedAt ? `Last confirmed ${desktopBridge() ? 'save' : 'browser save'}: ${new Date(savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : desktopBridge() ? 'No confirmed save for this session.' : 'No confirmed browser save for this session.'}</p>
         <button className="secondary-action" onClick={() => handleExportSave()}>Export Current Career</button>
       </>}
     </article>
@@ -1633,6 +1638,7 @@ export function App({ initialNamed, storageNotice }: {
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
+      <ControllerPromptBar primary="Play / Pause" />
       <ClubCalendar calendar={calendar} compact />
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
@@ -1653,6 +1659,7 @@ export function App({ initialNamed, storageNotice }: {
     const awayLeader = leader(firstHalf.awayBoxScore);
     return (
       <main className="content-area halftime-screen club-branded" style={{ ...clubThemeProperties(selectedTeam), maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+        <ControllerPromptBar />
         <ClubCalendar calendar={calendar} compact />
         <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
         {saveStatus}
@@ -1668,7 +1675,7 @@ export function App({ initialNamed, storageNotice }: {
           <p><strong>Current pace:</strong> {mySide.tactics.pace}. A change applies to the rest of this game only.</p>
           <p className="muted">Faster pace tends to raise scoring for both teams. Slower pace reduces it. Your first-half stats and regular tactics won’t change.</p>
           <div className="option-row">
-            <button ref={halftimeActionRef} className="primary-action" disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
+            <button ref={halftimeActionRef} className="primary-action" data-controller-primary disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
             {tacticOptions.pace.filter((pace) => pace !== mySide.tactics.pace).map((pace) => (
               <button key={pace} className="secondary-action" disabled={isSimulating} onClick={() => handleFinishPending(pace)}>Switch to {pace}</button>
             ))}
@@ -1695,6 +1702,7 @@ export function App({ initialNamed, storageNotice }: {
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
+      <ControllerPromptBar />
       <aside className={`sidebar${mobileNavOpen ? ' mobile-nav-is-open' : ''}`} inert={Boolean(nablProgress)}
         onKeyDown={(event) => { if (event.key === 'Escape' && mobileNavOpen) closeMobileNav(); }}>
         <div className="gm-sidebar-controls">
@@ -1848,9 +1856,9 @@ export function App({ initialNamed, storageNotice }: {
               </div>
               {preparationDue && (routine.day === MATCH_DAY
                 ? !nextFixture && nextPlayoffFixture
-                  ? <button className="primary-action gm-advance" onClick={() => setActiveView('Playoffs')}>Go to playoff game</button>
-                  : <a className="primary-action gm-advance" href="#match-day" onClick={jumpToMatchDay}>Go to match day</a>
-                : <button className="primary-action gm-advance" disabled={isSimulating} onClick={() => handleAdvanceDay()}>
+                  ? <button className="primary-action gm-advance" data-controller-primary onClick={() => setActiveView('Playoffs')}>Go to playoff game</button>
+                  : <a className="primary-action gm-advance" data-controller-primary href="#match-day" onClick={jumpToMatchDay}>Go to match day</a>
+                : <button className="primary-action gm-advance" data-controller-primary disabled={isSimulating} onClick={() => handleAdvanceDay()}>
                   {leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>)}
             </div>
             {preparationDue && upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&
@@ -1970,6 +1978,7 @@ export function App({ initialNamed, storageNotice }: {
 
         {activeView === 'Roster' && <RosterScreen
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
+          titles={clubTitles(selectedTeam, careerHistory.champions)}
           profileData={{ season: currentSeason, leagueResults: results,
             playoffResults: playInEnabled ? playoffResults.filter((game) => !isPlayInGame(game)) : playoffResults,
             playInResults: playInEnabled ? playoffResults.filter(isPlayInGame) : undefined, archive: careerHistory.resultArchive,
@@ -2314,6 +2323,7 @@ export function App({ initialNamed, storageNotice }: {
               teams={effectiveTeams}
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
+              titles={{ archived: careerHistory.champions, season: currentSeason }}
               bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey) : playInEnabled ? 10 : 8, field: leagueName === 'IB2' ? goalStandings.slice(1,9) : nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>

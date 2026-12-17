@@ -234,7 +234,7 @@
   padding-block: .72rem;
 }
 .broadcast-event-time { font-size: .88rem; font-variant-numeric: tabular-nums; font-weight: 650; }
-.broadcast-event-time small { color: var(--club-accent); font-size: .68rem; margin-bottom: .18rem; }
+.broadcast-event-time small { color: var(--club-accent); font-size: .72rem; margin-bottom: .18rem; }
 .broadcast-feed > p { padding: 1rem; }
 .live-coaching .result-grid { gap: .9rem; }
 .live-coaching .result-grid fieldset {
@@ -302,7 +302,7 @@
     gap: .2rem;
   }
   .broadcast-club .broadcast-crest { width: 25px !important; height: 25px !important; }
-  .broadcast-identity small { font-size: .66rem; }
+  .broadcast-identity small { font-size: .72rem; }
   .broadcast-team .broadcast-name { font-size: 1.13rem; }
   .broadcast-team > strong, .broadcast-team[data-side="away"] > strong { grid-column: 1; grid-row: 2; font-size: 2.65rem; }
 }

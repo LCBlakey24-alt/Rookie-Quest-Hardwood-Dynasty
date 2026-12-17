@@ -1,13 +1,14 @@
 import { useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
+import { desktopBridge } from '../game/gameStorage';
 
 type CareerSave = { savedAt: string | null; onExport: () => void; onLoad: () => void };
 
 export function GMDashboardSettings({ save, ...props }: GameSettingsProps & { save?: CareerSave }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
-    <button className="nav-item gm-settings-trigger" type="button" aria-label="Settings" aria-haspopup="dialog"
+    <button className="nav-item gm-settings-trigger" type="button" aria-label="Settings" aria-haspopup="dialog" data-controller-menu
       onClick={event => {
         event.currentTarget.focus({ preventScroll: true });
         dialog.current?.showModal();
@@ -22,7 +23,7 @@ export function GMDashboardSettings({ save, ...props }: GameSettingsProps & { sa
       <GameSettingsControls {...props} />
       {save && <section className="gm-settings-save" aria-labelledby="gm-settings-save-title">
         <h3 id="gm-settings-save-title">Career save</h3>
-        <p className="muted">Auto-saves in this browser. {save.savedAt
+        <p className="muted">Auto-saves {desktopBridge() ? 'to this PC' : 'in this browser'}. {save.savedAt
           ? `Last saved ${new Date(save.savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'No saved season yet.'}</p>
         <div className="option-row">
           <button type="button" className="option-button" onClick={save.onExport}>Export Save</button>

@@ -8,6 +8,7 @@ import { resolveGameRotation } from './rotation';
 import { createSeededRng } from './rng';
 import { startMatch, finishMatch, type MatchAtBreak } from './simulateGame';
 import { LATEST_POSSESSION_ENGINE } from './possessionEngine';
+import { gameStorage } from './gameStorage';
 
 export const soloDrills = ['finish', 'pass', 'corner', 'perimeter', 'defensiveBoard'] as const;
 export type SoloDrill = typeof soloDrills[number];
@@ -175,9 +176,10 @@ export function finishSoloFixture(career: SoloCareer, role: OffensiveRole): Solo
 export const soloSavePrefix = 'hardwood-solo-v1:';
 export function listSoloCareers(): SoloCareer[] {
   const careers: SoloCareer[] = [];
-  for (const key of Object.keys(localStorage).filter(k => k.startsWith(soloSavePrefix)).sort().reverse()) {
+  const storage = gameStorage();
+  for (const key of storage.keys().filter(k => k.startsWith(soloSavePrefix)).sort().reverse()) {
     try {
-      const c = JSON.parse(localStorage.getItem(key)!) as SoloCareer;
+      const c = JSON.parse(storage.getItem(key)!) as SoloCareer;
       if (c?.version !== 1 || key !== soloSavePrefix + c.id || !Object.hasOwn(competitions, c.league)
         || !competitions[c.league].teams.some(t => t.id === c.clubId) || !soloPositions.includes(c.position)
         || typeof c.name !== 'string' || !Number.isInteger(c.seed) || !/^\d{1,2}$/.test(c.number)
@@ -217,9 +219,10 @@ export function listSoloCareers(): SoloCareer[] {
 
 export function saveSoloCareer(next: SoloCareer, previous?: SoloCareer) {
   const key = soloSavePrefix + next.id;
-  const prior = localStorage.getItem(key);
+  const storage = gameStorage();
+  const prior = storage.getItem(key);
   if (prior !== (previous ? JSON.stringify(previous) : null)) throw new Error('This player was updated elsewhere. Reopen the career to continue.');
   if (!Number.isInteger(next.face) || next.face < 0 || next.face >= headshotCount ||
       (next.face >= originalHeadshots && next.face !== previous?.face)) throw new Error('Choose a rookie headshot.');
-  localStorage.setItem(key, JSON.stringify(next));
+  storage.setItem(key, JSON.stringify(next));
 }

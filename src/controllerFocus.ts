@@ -1,5 +1,8 @@
+import { controllerKeyboardErase, controllerKeyboardOpen, openControllerKeyboard, textField } from './controllerKeyboard';
+
 type Direction = 'up' | 'down' | 'left' | 'right';
 const focusable = 'a[href], button, input, select, textarea, summary, [tabindex]';
+const interactive = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="option"]';
 const directions: Direction[] = ['up', 'down', 'left', 'right'];
 
 function usable(el: HTMLElement) {
@@ -8,14 +11,18 @@ function usable(el: HTMLElement) {
 }
 
 function focusCareerArea(area: 'menu' | 'screen') {
-  const view = document.querySelector<HTMLElement>('.gm-career-view');
+  // The front office, or a match screen (live coaching, half-time), which has no menu.
+  const career = document.querySelector<HTMLElement>('.gm-career-view');
+  const view = career ?? document.querySelector<HTMLElement>('main.halftime-screen');
   if (!view || document.querySelector('dialog:modal')) return;
   if (area === 'menu') {
     const menu = document.querySelector<HTMLElement>('.sidebar-nav [aria-current="page"]');
     if (menu && usable(menu)) menu.focus();
     return;
   }
-  const action = view.querySelector<HTMLElement>('[data-opening-decision], .match-day-actions .primary-action:not(:disabled), .result-report-links a');
+  const action = view.querySelector<HTMLElement>(career
+    ? '[data-opening-decision], .match-day-actions .primary-action:not(:disabled), .result-report-links a'
+    : '[data-controller-primary]:not(:disabled)');
   const first = action && usable(action) ? action : Array.from(view.querySelectorAll<HTMLElement>(focusable)).find(usable);
   first?.focus();
 }
@@ -41,37 +48,173 @@ function moveFocus(direction: Direction) {
   const scope = document.querySelector('dialog:modal') ?? document;
   const controls = Array.from(scope.querySelectorAll<HTMLElement>(focusable)).filter(usable);
   if (!(active instanceof HTMLElement) || (!controls.includes(active) && active.tabIndex !== -1) || active === document.body || !scope.contains(active)) {
-    controls[0]?.focus();
+    // Nothing is focused yet. On a match screen start at its main action (Tip Off), not the page's first link.
+    const main = scope === document && !document.querySelector('.sidebar') ? controls.find(control => control.matches('[data-controller-primary]')) : undefined;
+    (main ?? controls[0])?.focus();
     return;
   }
 
-  const vertical = direction === 'up' || direction === 'down';
-  const sign = direction === 'up' || direction === 'left' ? -1 : 1;
   const from = active.getBoundingClientRect();
+  // Up/down stays inside the sidebar or the page; left/right (or LB/RB) crosses between them.
+  const region = direction === 'up' || direction === 'down' ? active.closest('.sidebar, .content-area') : null;
   let nearest: HTMLElement | undefined;
-  let best = Infinity;
+  let nearestRect: DOMRect | undefined;
   for (const control of controls) {
-    if (control === active) continue;
+    if (control === active || (region && !region.contains(control))) continue;
+    // A scrolling region that holds controls is not a stop of its own: the D-pad goes
+    // straight to the controls inside it, which would otherwise be out of reach.
+    if (!control.matches(interactive) && controls.some(inner => inner !== control && control.contains(inner))) continue;
     const to = control.getBoundingClientRect();
-    const forward = sign * (vertical ? (to.top + to.bottom - from.top - from.bottom)
-      : (to.left + to.right - from.left - from.right)) / 2;
-    if (forward <= 1) continue;
-    const across = vertical ? Math.max(0, to.left - from.right, from.left - to.right)
-      : Math.max(0, to.top - from.bottom, from.top - to.bottom);
-    const lateral = Math.abs(vertical ? (to.left + to.right - from.left - from.right)
-      : (to.top + to.bottom - from.top - from.bottom)) / 2;
-    const distance = forward + across * 4 + lateral * .5;
-    if (distance < best) { best = distance; nearest = control; }
+    if (!towards(direction, from, to)) continue;
+    if (!nearestRect || betterCandidate(direction, from, to, nearestRect)) { nearest = control; nearestRect = to; }
   }
   nearest?.focus();
+}
+
+// Row-then-beam spatial navigation, as used by TV and console UI toolkits. Up and
+// down go to the nearest row; within rows that overlap, a control in line with the
+// focused one wins. Wide panels therefore do not skip the controls inside them.
+type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
+
+function towards(direction: Direction, from: Box, to: Box) {
+  switch (direction) {
+    case 'down': return (from.top < to.top || from.bottom <= to.top) && from.bottom < to.bottom;
+    case 'up': return (from.bottom > to.bottom || from.top >= to.bottom) && from.top > to.top;
+    case 'right': return (from.left < to.left || from.right <= to.left) && from.right < to.right;
+    case 'left': return (from.right > to.right || from.left >= to.right) && from.left > to.left;
+  }
+}
+
+function inBeam(direction: Direction, from: Box, to: Box) {
+  return direction === 'up' || direction === 'down'
+    ? to.right > from.left && to.left < from.right
+    : to.bottom > from.top && to.top < from.bottom;
+}
+
+function majorGap(direction: Direction, from: Box, to: Box) {
+  const gap = direction === 'down' ? to.top - from.bottom : direction === 'up' ? from.top - to.bottom
+    : direction === 'right' ? to.left - from.right : from.left - to.right;
+  return Math.max(0, gap);
+}
+
+function majorFarEdge(direction: Direction, from: Box, to: Box) {
+  const gap = direction === 'down' ? to.bottom - from.bottom : direction === 'up' ? from.top - to.top
+    : direction === 'right' ? to.right - from.right : from.left - to.left;
+  return Math.max(1, gap);
+}
+
+/** Sideways distance, measured from the nearest edge so a wide panel does not favour its centre. */
+function minorOffset(direction: Direction, from: Box, to: Box) {
+  const vertical = direction === 'up' || direction === 'down';
+  const gap = vertical ? Math.max(0, to.left - from.right, from.left - to.right)
+    : Math.max(0, to.top - from.bottom, from.top - to.bottom);
+  // Ties go to the control that starts nearest the focused one's own start edge, so
+  // leaving a full-width row lands on the first control of the next row, not its middle.
+  const start = vertical ? Math.abs(to.left - from.left) : Math.abs(to.top - from.top);
+  return gap + start * .05;
+}
+
+/** Up/down only: `first` lies wholly in a row nearer than `second`, and is not beside the focused control. */
+function earlierRow(direction: Direction, from: Box, first: Box, second: Box) {
+  if (direction === 'down') return first.top >= from.bottom - 1 && first.bottom <= second.top + 1;
+  if (direction === 'up') return first.bottom <= from.top + 1 && first.top >= second.bottom - 1;
+  return false;
+}
+
+function beamBeats(direction: Direction, from: Box, first: Box, second: Box) {
+  if (!inBeam(direction, from, first) || inBeam(direction, from, second)) return false;
+  if (direction === 'left' || direction === 'right') return true;
+  return majorGap(direction, from, first) < majorFarEdge(direction, from, second);
+}
+
+function betterCandidate(direction: Direction, from: Box, candidate: Box, current: Box) {
+  // Rows are visited in order: a control alone on a nearer row is never skipped
+  // for one that happens to line up further down the page.
+  if (earlierRow(direction, from, candidate, current)) return true;
+  if (earlierRow(direction, from, current, candidate)) return false;
+  if (beamBeats(direction, from, candidate, current)) return true;
+  if (beamBeats(direction, from, current, candidate)) return false;
+  const weight = (box: Box) => 13 * majorGap(direction, from, box) ** 2 + minorOffset(direction, from, box) ** 2;
+  return weight(candidate) < weight(current);
 }
 
 function changeSelection(select: HTMLSelectElement, step: number) {
   const options = Array.from(select.options).filter(option => !option.matches(':disabled'));
   if (!options.length) return;
   const index = options.indexOf(select.selectedOptions[0]);
-  select.value = options[(index + step + options.length) % options.length].value;
+  setSelection(select, options[(index + step + options.length) % options.length].value);
+}
+
+function setSelection(select: HTMLSelectElement, value: string) {
+  if (select.value === value) return;
+  select.value = value;
   select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+// Dropdowns and number fields work as on a console: A opens the control, the D-pad
+// changes it, A keeps the choice and B puts the old one back. Closed, the control is
+// passed over like any other, so a row of them never traps sideways movement.
+type Adjustable = HTMLSelectElement | HTMLInputElement;
+let editing: { control: Adjustable; original: string } | null = null;
+
+function adjustable(el: Element | null): el is Adjustable {
+  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'number' && !el.readOnly);
+}
+
+/** React tracks an input's value, so write through the native setter and report it as typed. */
+function setNumber(input: HTMLInputElement, value: string) {
+  if (input.value === value) return;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** Left/right make a small step and up/down a large one, sized to the field's range. */
+function changeNumber(input: HTMLInputElement, direction: Direction) {
+  const step = Number(input.step) > 0 ? Number(input.step) : 1;
+  const min = input.min === '' ? -Infinity : Number(input.min);
+  const max = input.max === '' ? Infinity : Number(input.max);
+  const steps = (max - min) / step;
+  const wide = Number.isFinite(steps) && steps > 200;
+  const large = wide ? 10 ** Math.floor(Math.log10((max - min) / 50)) : steps > 20 ? step * 5 : step;
+  const small = wide ? Math.max(step, large / 10) : step;
+  const size = direction === 'up' || direction === 'down' ? large : small;
+  const sign = direction === 'up' || direction === 'right' ? 1 : -1;
+  if (input.value === '') {
+    // An optional field ("Auto") starts from its lowest value.
+    setNumber(input, String(Number.isFinite(min) ? min : 0));
+    return;
+  }
+  const current = Number(input.value);
+  // Stepping below the lowest value clears an optional field back to its placeholder.
+  if (sign < 0 && current <= min && input.placeholder && !input.required) { setNumber(input, ''); return; }
+  const next = Math.min(max, Math.max(min, Math.round((current + sign * size) / small) * small));
+  setNumber(input, String(Number(next.toFixed(6))));
+}
+
+function restore(control: Adjustable, value: string) {
+  if (control instanceof HTMLSelectElement) setSelection(control, value);
+  else setNumber(control, value);
+}
+
+function stopEditing(undo = false) {
+  if (!editing) return;
+  const { control, original } = editing;
+  editing = null;
+  delete control.dataset.controllerEditing;
+  if (undo && control.isConnected) restore(control, original);
+}
+
+function startEditing(control: Adjustable) {
+  stopEditing();
+  editing = { control, original: control.value };
+  control.dataset.controllerEditing = '';
+  control.addEventListener('blur', () => { if (editing?.control === control) stopEditing(); }, { once: true });
+}
+
+function adjust(control: Adjustable, direction: Direction) {
+  if (control instanceof HTMLSelectElement) changeSelection(control, direction === 'up' || direction === 'left' ? -1 : 1);
+  else changeNumber(control, direction);
 }
 
 function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
@@ -82,6 +225,64 @@ function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
   const axis = horizontal ? x : y;
   const direction = horizontal ? (axis < 0 ? 'left' : 'right') : (axis < 0 ? 'up' : 'down');
   return Math.abs(axis) >= (held === direction ? .35 : .55) ? direction : null;
+}
+
+/** LT/RT: open the previous or next front-office page, like tab switching in console sports games. */
+function cyclePage(step: number) {
+  if (document.querySelector('dialog:modal') || !document.querySelector('.gm-career-view')) return false;
+  const pages = Array.from(document.querySelectorAll<HTMLButtonElement>('.sidebar-nav .nav-item[aria-label]'))
+    .filter(item => item.getAttribute('aria-label') !== 'Main menu' && !item.disabled);
+  const current = pages.findIndex(item => item.getAttribute('aria-current') === 'page');
+  if (current < 0 || pages.length < 2) return false;
+  pages[(current + step + pages.length) % pages.length].click();
+  // Land on the new page's first action once React has rendered it.
+  requestAnimationFrame(() => requestAnimationFrame(() => focusCareerArea('screen')));
+  return true;
+}
+
+/** Menu/Start: open settings, or close whichever dialog is open. */
+function toggleMenu() {
+  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  if (dialog) { dialog.close(); return; }
+  const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
+  if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
+}
+
+/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day); A then
+ *  confirms it. An action marked "press" (play and pause in a live match) is pressed straight away. */
+function focusPrimary() {
+  if (document.querySelector('dialog:modal')) return false;
+  const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
+  if (!target) return false;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  if (target.dataset.controllerPrimary === 'press') target.click();
+  return true;
+}
+
+/** Right stick scrolls the open dialog or the page, so long reports never need the mouse. */
+function scrollContent(pad: Gamepad) {
+  const y = pad.axes?.[3] ?? 0;
+  if (Math.abs(y) < .25) return false;
+  const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.scrollingElement;
+  target?.scrollBy({ top: Math.sign(y) * (Math.abs(y) - .2) * 30, behavior: 'instant' });
+  return true;
+}
+
+/** The pad in use went away (flat battery, unplugged): pause a running live match and say so, as console games must. */
+function controllerLost() {
+  const playing = document.querySelector('.live-coaching-page .broadcast-state[data-playing="true"]');
+  const pause = document.querySelector<HTMLElement>('.live-coaching-page [data-controller-primary="press"]');
+  if (!playing || !pause) return;
+  pause.click();
+  document.body.dataset.controllerLost = 'paused';
+}
+
+function padFace(id: string) {
+  // Steam Input presents every pad (including Steam Deck) as a Valve virtual pad: A/B faces, L1/R1 shoulders.
+  if (/28de|steam|valve/i.test(id)) return 'steam';
+  if (/dualsense|dualshock|playstation|054c/i.test(id)) return 'symbols';
+  return /xbox|xinput|045e/i.test(id) ? 'letters' : 'positions';
 }
 
 function back(fromPad: boolean) {
@@ -102,15 +303,20 @@ export function enableControllerFocus() {
   let confirmHeld = false;
   let backHeld = false;
   let bumperHeld = false;
+  let triggerHeld = false;
+  let menuHeld = false;
+  let primaryHeld = false;
+  let eraseHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
-  const hideHints = () => { document.body.classList.remove('controller-input'); };
+  const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
 
   function poll(now: number) {
     frame = 0;
     const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.mapping === 'standard');
     if (!pad) {
-      confirmHeld = backHeld = bumperHeld = false;
+      if (document.body.classList.contains('controller-input')) controllerLost();
+      confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = eraseHeld = false;
       heldDirection = null;
       hideHints();
       return;
@@ -119,44 +325,89 @@ export function enableControllerFocus() {
     const confirm = Boolean(pad.buttons[0]?.pressed);
     const cancel = Boolean(pad.buttons[1]?.pressed);
     const bumper = pad.buttons[4]?.pressed ? 'menu' : pad.buttons[5]?.pressed ? 'screen' : null;
+    const trigger = pad.buttons[6]?.pressed ? -1 : pad.buttons[7]?.pressed ? 1 : 0;
+    const menu = Boolean(pad.buttons[9]?.pressed);
+    const primary = Boolean(pad.buttons[3]?.pressed);
+    // X / Square deletes a character while the on-screen keyboard is up.
+    const erase = Boolean(pad.buttons[2]?.pressed) && controllerKeyboardOpen();
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
     const move = direction && (firstMove || now >= nextRepeat);
-    if (document.hasFocus() && (move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld))) {
+    const scrolled = document.hasFocus() && scrollContent(pad);
+    if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
+      || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {
       document.body.classList.add('controller-input');
-      const padId = pad.id ?? '';
-      document.body.dataset.controllerFace = /dualsense|dualshock|playstation|054c/i.test(padId) ? 'symbols'
-        : /xbox|xinput|045e/i.test(padId) ? 'letters' : 'positions';
+      document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
-      if (cancel && !backHeld) back(true);
+      // Focus moved by mouse, or the page re-rendered: the dropdown is no longer open.
+      if (editing && editing.control !== active) stopEditing();
+      let handled = Boolean(editing);
+      if (editing) {
+        if (cancel && !backHeld) stopEditing(true);
+        else if (confirm && !confirmHeld) stopEditing();
+        else if (move && direction) {
+          adjust(editing.control, direction);
+          nextRepeat = now + (firstMove ? 410 : 150);
+        } else if ((bumper && !bumperHeld) || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld)) {
+          // Any other button keeps the choice, closes the dropdown and then does its own job.
+          stopEditing();
+          handled = false;
+        }
+      }
+      if (handled) { /* the open dropdown took this input */ }
+      else if (erase && !eraseHeld) controllerKeyboardErase();
+      else if (cancel && !backHeld) back(true);
+      else if (menu && !menuHeld) toggleMenu();
+      else if (trigger && !triggerHeld) cyclePage(trigger);
+      else if (primary && !primaryHeld) focusPrimary();
       else if (confirm && !confirmHeld) {
-        if (active instanceof HTMLSelectElement) changeSelection(active, 1);
+        if (adjustable(active)) startEditing(active);
+        else if (textField(active)) openControllerKeyboard(active);
         else if (active instanceof HTMLElement && active.matches('button, input, a[href], summary, textarea, [role="button"]')) active.click();
         else moveFocus('down');
       } else if (bumper && !bumperHeld) {
         focusCareerArea(bumper);
       } else if (move && direction) {
-        if (active instanceof HTMLSelectElement && (direction === 'left' || direction === 'right')) {
-          changeSelection(active, direction === 'left' ? -1 : 1);
-        } else moveFocus(direction);
+        moveFocus(direction);
         nextRepeat = now + (firstMove ? 410 : 150);
       }
     }
     confirmHeld = confirm;
     backHeld = cancel;
     bumperHeld = !!bumper;
+    triggerHeld = trigger !== 0;
+    menuHeld = menu;
+    primaryHeld = primary;
+    eraseHeld = erase;
     heldDirection = direction;
     frame = requestAnimationFrame(poll);
   }
-  const start = () => { if (!frame) frame = requestAnimationFrame(poll); };
+  const clearLost = () => { delete document.body.dataset.controllerLost; };
+  const start = () => { clearLost(); if (!frame) frame = requestAnimationFrame(poll); };
   // TV remotes report arrow keys. Native fields and scrolling tables keep their own keys.
   function arrow(event: KeyboardEvent) {
+    clearLost();
     hideHints();
     if (event.defaultPrevented || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey ||
       !(event.target instanceof HTMLElement)) return;
     if (event.key === 'Escape' && !event.repeat && !event.isComposing && !event.target.closest('select, [contenteditable]')) {
       if (back(false)) event.preventDefault();
       return;
+    }
+    // PC keys that mirror the pad. Typing in a field, and the pad keyboard, keep every key.
+    if (!event.repeat && !event.isComposing && !event.target.closest('input, select, textarea, [contenteditable], dialog.hd-osk')) {
+      const letter = event.key.toLowerCase();
+      // Q and E are LT and RT: the previous and next page.
+      if (letter === 'q' || letter === 'e') {
+        if (cyclePage(letter === 'q' ? -1 : 1)) event.preventDefault();
+        return;
+      }
+      // Space is Y: jump to the day's main action, or play and pause a live match. A focused
+      // button, tick box or scrolling table keeps its own Space.
+      if (event.key === ' ' && event.target === document.body && focusPrimary()) {
+        event.preventDefault();
+        return;
+      }
     }
     if (event.target.closest('input, select, textarea, [contenteditable], [role="tablist"], .table-scroll')) return;
     const dir = event.key.slice(5).toLowerCase() as Direction;
@@ -167,6 +418,7 @@ export function enableControllerFocus() {
   }
   document.addEventListener('keydown', arrow);
   document.addEventListener('pointerdown', hideHints);
+  document.addEventListener('pointerdown', clearLost);
   window.addEventListener('gamepadconnected', start);
   // A pad can already be connected when returning to the title screen after a reload.
   if (navigator.getGamepads) {
@@ -175,6 +427,7 @@ export function enableControllerFocus() {
   return () => {
     document.removeEventListener('keydown', arrow);
     document.removeEventListener('pointerdown', hideHints);
+    document.removeEventListener('pointerdown', clearLost);
     window.removeEventListener('gamepadconnected', start);
     cancelAnimationFrame(frame);
   };

@@ -142,8 +142,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
       </MatchScoreboard>
       <div className="live-clock-controls">
         <div className="option-row">
-          {time.finished && !animating ? <button className="primary-action" onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
-            : <button className="primary-action" onClick={watching ? () => setPlayback('paused') : start}>
+          {time.finished && !animating ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
+            : <button className="primary-action" data-controller-primary="press" onClick={watching ? () => setPlayback('paused') : start}>
               {watching ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
               {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
             </button>}

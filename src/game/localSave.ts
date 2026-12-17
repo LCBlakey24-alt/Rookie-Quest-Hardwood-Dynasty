@@ -1,5 +1,6 @@
 import { validArena } from './arenaOperations';
 import { packBrowserSave, unpackBrowserSave } from './savePacking';
+import { gameStorage } from './gameStorage';
 import { restorePendingMatch, type PendingMatch } from './managedMatch';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import { normaliseRoutine, type ManagerRoutine } from './managerRoutine';
@@ -52,7 +53,7 @@ export type LocalSeasonCareerFields = {
 
 export function loadLocalSeasonSave(): LocalSeasonSave | null {
   try {
-    const rawSave = window.localStorage.getItem(SAVE_KEY);
+    const rawSave = gameStorage().getItem(SAVE_KEY);
     if (!rawSave) return null;
 
     return decodeLocalSeasonSave(rawSave);
@@ -113,8 +114,8 @@ export function writeLocalSeason(save: LocalSeasonSave) {
   const stored = packBrowserSave(encoded);
   let existing: string | null;
   try {
-    existing = window.localStorage.getItem(SAVE_KEY);
-    window.localStorage.setItem(SAVE_KEY, stored);
+    existing = gameStorage().getItem(SAVE_KEY);
+    gameStorage().setItem(SAVE_KEY, stored);
   } catch (error) {
     return { save, encoded, primary: 'failed' as const, backup: 'unchanged' as const,
       reason: error instanceof DOMException && error.name === 'QuotaExceededError' ? 'storage full' : 'storage unavailable' };
@@ -124,7 +125,7 @@ export function writeLocalSeason(save: LocalSeasonSave) {
     return { save, encoded, primary: 'saved' as const, backup: 'unchanged' as const };
   }
   try {
-    window.localStorage.setItem(SAVE_BACKUP_KEY, packBrowserSave(existing));
+    gameStorage().setItem(SAVE_BACKUP_KEY, packBrowserSave(existing));
     return { save, encoded, primary: 'saved' as const, backup: 'updated' as const };
   } catch {
     return { save, encoded, primary: 'saved' as const, backup: 'failed' as const };
@@ -133,8 +134,8 @@ export function writeLocalSeason(save: LocalSeasonSave) {
 
 export function clearLocalSeasonSave() {
   try {
-    window.localStorage.removeItem(SAVE_KEY);
-    window.localStorage.removeItem(SAVE_BACKUP_KEY);
+    gameStorage().removeItem(SAVE_KEY);
+    gameStorage().removeItem(SAVE_BACKUP_KEY);
     return true;
   } catch {
     return false;
@@ -145,12 +146,12 @@ const inMemoryPreferences = new Map<string, string>();
 
 export function readLocalPreference(key: string) {
   if (inMemoryPreferences.has(key)) return inMemoryPreferences.get(key) ?? null;
-  try { return window.localStorage.getItem(key); } catch { return null; }
+  try { return gameStorage().getItem(key); } catch { return null; }
 }
 
 export function writeLocalPreference(key: string, value: string) {
   inMemoryPreferences.set(key, value);
-  try { window.localStorage.setItem(key, value); } catch { /* Keep the in-session preference. */ }
+  try { gameStorage().setItem(key, value); } catch { /* Keep the in-session preference. */ }
 }
 
 export function encodeLocalSeasonSave(save: LocalSeasonSave) {
@@ -202,7 +203,7 @@ export function decodeLocalSeasonSave(raw: string) {
 /** Read a menu slot without writing, re-dating or rotating either save. */
 export function readCareerSlot(slot: 'current' | 'backup') {
   try {
-    const raw = window.localStorage.getItem(slot === 'current' ? SAVE_KEY : SAVE_BACKUP_KEY);
+    const raw = gameStorage().getItem(slot === 'current' ? SAVE_KEY : SAVE_BACKUP_KEY);
     if (!raw) return { state: 'empty' as const };
     const save = decodeLocalSeasonSave(raw);
     return save ? { state: 'ready' as const, save } : { state: 'invalid' as const };
@@ -217,24 +218,24 @@ export function replaceLocalCareer(save: LocalSeasonSave) {
   const encoded = encodeLocalSeasonSave(save);
   const stored = packBrowserSave(encoded);
   try {
-    const current = window.localStorage.getItem(SAVE_KEY);
-    const backup = window.localStorage.getItem(SAVE_BACKUP_KEY);
+    const current = gameStorage().getItem(SAVE_KEY);
+    const backup = gameStorage().getItem(SAVE_BACKUP_KEY);
     if (current === stored) return { ok: true as const, encoded };
     const protect = Boolean(current && decodeLocalSeasonSave(current));
     if (protect && current !== backup) {
       try {
-        window.localStorage.setItem(SAVE_BACKUP_KEY, packBrowserSave(current!));
+        gameStorage().setItem(SAVE_BACKUP_KEY, packBrowserSave(current!));
       } catch {
         return { ok: false as const, message: 'Could not protect the current save. Nothing was replaced. Check browser storage before trying again.' };
       }
     }
     try {
-      window.localStorage.setItem(SAVE_KEY, stored);
+      gameStorage().setItem(SAVE_KEY, stored);
     } catch {
       if (protect && current !== backup) {
         try {
-          if (backup === null) window.localStorage.removeItem(SAVE_BACKUP_KEY);
-          else window.localStorage.setItem(SAVE_BACKUP_KEY, backup);
+          if (backup === null) gameStorage().removeItem(SAVE_BACKUP_KEY);
+          else gameStorage().setItem(SAVE_BACKUP_KEY, backup);
         } catch {
           return { ok: false as const, message: 'The current career was preserved, but the previous backup could not be restored.' };
         }
@@ -252,7 +253,7 @@ export function importLocalSeasonSave(rawSave: string) {
   if (!migrated) return null;
   try {
     // Keep this API for existing consumers. The app imports into memory, then autosaves.
-    window.localStorage.setItem(SAVE_KEY, packBrowserSave(encodeLocalSeasonSave(migrated)));
+    gameStorage().setItem(SAVE_KEY, packBrowserSave(encodeLocalSeasonSave(migrated)));
     return migrated;
   } catch {
     return null;
@@ -261,13 +262,13 @@ export function importLocalSeasonSave(rawSave: string) {
 
 export function restoreBackupLocalSeasonSave() {
   try {
-    const backupRaw = window.localStorage.getItem(SAVE_BACKUP_KEY);
+    const backupRaw = gameStorage().getItem(SAVE_BACKUP_KEY);
     if (!backupRaw) return null;
 
     const migratedSave = decodeLocalSeasonSave(backupRaw);
     if (!migratedSave) return null;
 
-    window.localStorage.setItem(SAVE_KEY, packBrowserSave(encodeLocalSeasonSave(migratedSave)));
+    gameStorage().setItem(SAVE_KEY, packBrowserSave(encodeLocalSeasonSave(migratedSave)));
     return migratedSave;
   } catch {
     return null;
@@ -276,7 +277,7 @@ export function restoreBackupLocalSeasonSave() {
 
 export function getBackupLocalSeasonSaveMeta(): Pick<LocalSeasonSaveMeta, 'savedAt' | 'teamId'> | null {
   try {
-    const backupRaw = window.localStorage.getItem(SAVE_BACKUP_KEY);
+    const backupRaw = gameStorage().getItem(SAVE_BACKUP_KEY);
     if (!backupRaw) return null;
 
     const migratedSave = decodeLocalSeasonSave(backupRaw);
@@ -335,7 +336,7 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
 
 function readExistingCareerFields(): Required<LocalSeasonCareerFields> {
   try {
-    const rawSave = window.localStorage.getItem(SAVE_KEY);
+    const rawSave = gameStorage().getItem(SAVE_KEY);
     if (!rawSave) {
       return {
         currentSeason: 1,

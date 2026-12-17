@@ -104,13 +104,15 @@ with sync_playwright() as pw:
     offer = page.get_by_role('region', name='Club offer')
     face = offer.locator('h1').evaluate('(el) => getComputedStyle(el).fontFamily')
     canvas = offer.evaluate("(el) => getComputedStyle(el).getPropertyValue('--club-canvas')")
-    assert face.split(',')[0].strip() != 'system-ui'
+    primary = lambda family: family.split(',')[0].strip()
+    assert primary(face) != 'system-ui'
     offer.locator('.club-kit-preview summary').click()
     wordmark = offer.locator('.club-kits figure svg text').first
-    assert wordmark.evaluate('(el) => getComputedStyle(el).fontFamily') == face
+    # Fallback stacks may differ between HTML and SVG text; the packaged face must match.
+    assert primary(wordmark.evaluate('(el) => getComputedStyle(el).fontFamily')) == primary(face)
     page.get_by_role('button', name='Accept job', exact=True).click()
     expect(page.get_by_role('heading', name='Orlando Comets', exact=True)).to_be_visible()
-    assert page.locator('.gm-club-title h2').evaluate('(el) => getComputedStyle(el).fontFamily') == face
+    assert primary(page.locator('.gm-club-title h2').evaluate('(el) => getComputedStyle(el).fontFamily')) == primary(face)
     assert page.locator('.app-shell').evaluate("(el) => getComputedStyle(el).getPropertyValue('--club-canvas')") == canvas
     page.close()
     print(f'Orlando Comets: packaged font {face} and base {canvas} matched across club offer, kit and dashboard.', flush=True)

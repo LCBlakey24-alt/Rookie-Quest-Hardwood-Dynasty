@@ -142,7 +142,7 @@
 .gm-inbox-main p { margin: 0; color: #c7d3de; font-size: .9rem; line-height: 1.4; }
 .gm-inbox-item:not([data-unread]) .gm-inbox-main p { color: #95a5b4; }
 .gm-inbox-meta { display: flex; flex-wrap: wrap; gap: .3rem; }
-.gm-inbox-pill { font-size: .7rem; font-weight: 700; letter-spacing: .02em; padding: .1rem .45rem; border-radius: 3px; background: #ffffff10; color: #b6c4d1; }
+.gm-inbox-pill { font-size: .72rem; font-weight: 700; letter-spacing: .02em; padding: .1rem .45rem; border-radius: 3px; background: #ffffff10; color: #b6c4d1; }
 .gm-inbox-pill[data-kind=high] { background: #ff6b5f26; color: #ffb3ab; }
 .gm-inbox-pill[data-kind=pin] { background: #f0b27926; color: #f3d0a8; }
 .gm-inbox-actions { display: flex; flex-wrap: wrap; gap: .1rem .6rem; align-items: center; justify-content: flex-end; max-width: 22rem; }
@@ -195,4 +195,95 @@
 }
 @media (pointer: coarse) {
   .gm-inbox-link, .gm-inbox-type { min-height: 44px; padding-inline: .5rem; }
+}
+
+/* Controller prompt bar (career screens). Hidden until a pad is used, like console sports titles. */
+.hd-prompt-bar { display: none; }
+.controller-input .hd-prompt-bar {
+  position: fixed; inset-inline-end: 1rem; bottom: 1rem; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1.15rem; max-width: calc(100vw - 2rem);
+  padding: .55rem 1.05rem; border: 1px solid #2f3e4d; border-radius: 999px;
+  background: rgb(8 13 19 / .92); box-shadow: 0 10px 28px rgb(0 0 0 / .45);
+  color: #edf2f6; font-size: .95rem; font-weight: 650; pointer-events: none;
+}
+.hd-prompt-bar > span { display: inline-flex; align-items: center; gap: .4em; white-space: nowrap; }
+.controller-input .app-shell .content-area, .controller-input main.halftime-screen { padding-bottom: 5rem; }
+/* Keep the focused control clear of the prompt bar when focus scrolls the page. */
+html:has(body.controller-input .hd-prompt-bar) { scroll-padding-bottom: 5.5rem; }
+.hd-pad-shoulder {
+  display: inline-grid; place-items: center; min-width: 2.1em; height: 1.5em; padding-inline: .35em;
+  border: 1.5px solid currentColor; border-radius: .5em .5em .32em .32em;
+  background: #17232d; color: #f2f6fa; font: 700 .76em/1 system-ui, sans-serif;
+}
+.hd-pad-shoulder[data-pad="lb"]::before { content: "L1"; }
+.hd-pad-shoulder[data-pad="rb"]::before { content: "R1"; }
+.hd-pad-shoulder[data-pad="lt"]::before { content: "L2"; }
+.hd-pad-shoulder[data-pad="rt"]::before { content: "R2"; }
+.hd-pad-shoulder[data-pad="menu"]::before { content: "\2261"; font-size: 1.35em; }
+.hd-pad-shoulder[data-pad="rs"]::before { content: "RS"; }
+.hd-pad-shoulder[data-pad="rs"] { border-radius: 100%; min-width: 1.9em; height: 1.9em; padding: 0; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="lb"]::before { content: "LB"; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="rb"]::before { content: "RB"; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="lt"]::before { content: "LT"; }
+[data-controller-face="letters"] .hd-pad-shoulder[data-pad="rt"]::before { content: "RT"; }
+[data-controller-face="symbols"] .hd-pad-shoulder[data-pad="menu"]::before { content: "OPTIONS"; font-size: .8em; }
+[data-controller-face="symbols"] .hd-pad-shoulder[data-pad="rs"]::before { content: "R"; }
+/* Steam Input (and Steam Deck) uses A/B face letters. */
+[data-controller-face="steam"] .hd-pad-face::before { width: auto; height: auto; background: none; }
+[data-controller-face="steam"] .hd-pad-confirm::before { content: "A"; }
+[data-controller-face="steam"] .hd-pad-back::before { content: "B"; }
+[data-controller-face="steam"] .hd-pad-north::before { content: "Y"; }
+[data-controller-face="steam"] .hd-pad-west::before { content: "X"; }
+
+/* On-screen keyboard for pad players (src/controllerKeyboard.ts). */
+.hd-osk {
+  width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto auto 1.25rem;
+  padding: 1rem 1.1rem 1.1rem; border: 1px solid #3a4758; border-radius: .9rem;
+  background: #0d141d; color: #eef4f8; color-scheme: dark; box-shadow: 0 18px 50px rgb(0 0 0 / .6);
+}
+.hd-osk::backdrop { background: rgb(4 8 12 / .55); }
+.hd-osk-label { margin: 0 0 .35rem; color: #a9b8c8; font-size: .82rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.hd-osk-value {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.9rem; margin: 0 0 .8rem;
+  padding: .45rem .8rem; border: 1px solid #506681; border-radius: .45rem; background: #172336;
+  font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere;
+}
+.hd-osk-text { white-space: pre-wrap; max-height: 5.5em; overflow-y: auto; }
+.hd-osk-text::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-inline-start: 2px; background: var(--club-accent, #fb923c); vertical-align: text-bottom; }
+.hd-osk-count { flex: none; color: #a9b8c8; font-size: .78rem; font-weight: 600; }
+.hd-osk-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .35rem; margin-bottom: .35rem; }
+.hd-osk-actions { grid-template-columns: 1.3fr 2.4fr 1.6fr 1.1fr 1.3fr; margin-top: .25rem; }
+.hd-osk button {
+  min-height: 2.75rem; padding: 0 .3rem; border: 1px solid #3d4d60; border-radius: .4rem; background: #1b2838;
+  color: inherit; font: 650 1.15rem/1 system-ui, sans-serif; cursor: pointer;
+}
+.hd-osk-actions button { font-size: .95rem; }
+.hd-osk button:hover { background: #24364c; }
+.hd-osk button[aria-pressed="true"] { background: #f4f7fc; color: #0d141d; }
+.hd-osk button[data-action="done"] { background: var(--club-accent, #fb923c); border-color: transparent; color: #14100b; font-weight: 800; }
+.hd-osk-help { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem 1.1rem; margin: .75rem 0 0; color: #c8d4dc; font-size: .9rem; font-weight: 650; }
+.hd-osk-help > span { display: inline-flex; align-items: center; gap: .4em; }
+body:not(.controller-input) .hd-osk-help { display: none; }
+/* The pad in use disconnected during live play: the match was paused for the player. */
+body[data-controller-lost="paused"]::after {
+  content: "Controller disconnected. The match is paused.";
+  position: fixed; inset-block-start: 1rem; inset-inline: 0; z-index: 70; width: max-content; max-width: calc(100vw - 2rem);
+  margin-inline: auto; padding: .7rem 1.2rem; border: 1px solid #fb923c; border-radius: .6rem;
+  background: rgb(8 13 19 / .96); box-shadow: 0 10px 28px rgb(0 0 0 / .5);
+  color: #fff3e6; font: 700 1rem/1.3 system-ui, sans-serif; pointer-events: none;
+}
+/* A prompt shows only where its button does something: Continue needs a main action,
+   Menu and Pages need the front-office menu, Settings its trigger, Back somewhere to go. */
+body:not(:has([data-controller-primary]:not(:disabled))) .hd-prompt-bar [data-prompt="primary"],
+body:not(:has(.sidebar-nav)) .hd-prompt-bar :is([data-prompt="menu"], [data-prompt="pages"]),
+body:not(:has([data-controller-menu])) .hd-prompt-bar [data-prompt="settings"],
+body:not(:has([data-controller-back], [data-controller-dashboard], dialog[open])) .hd-prompt-bar [data-prompt="back"] { display: none; }
+@media (max-width: 1100px) {
+  .controller-input .hd-prompt-bar { inset-inline: .75rem; bottom: .75rem; justify-content: center; border-radius: 1rem; font-size: .88rem; }
+}
+
+/* Ultrawide monitors (21:9 and wider): keep table rows readable instead of stretching them
+   across the whole screen. The career pages sit in a centred column; the sidebar stays put. */
+@media (min-width: 2200px) {
+  .app-shell > .content-area { box-sizing: border-box; width: 100%; max-width: 146rem; margin-inline: auto; }
 }

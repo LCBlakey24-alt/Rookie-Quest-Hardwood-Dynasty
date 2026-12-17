@@ -1,0 +1,54 @@
+/* Recovery screen. Self-contained on purpose: it must look right whatever state the
+   career screens left the page in. */
+.hd-crash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  overflow: auto;
+  color: #f3f6f8;
+  background: #0b1118;
+}
+.hd-crash-card {
+  display: grid;
+  gap: .9rem;
+  width: min(100%, 52rem);
+  padding: clamp(1.1rem, 3vw, 2rem);
+  border: 1px solid #33424e;
+  border-top: 4px solid #e0a53a;
+  background: #131b21;
+}
+.hd-crash-logo { display: block; width: auto; height: 4rem; min-height: 52px; }
+.hd-crash-card h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; }
+.hd-crash-card p { margin: 0; max-width: 62ch; line-height: 1.5; }
+.hd-crash-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .3rem; }
+.hd-crash-actions button {
+  min-height: 2.9rem;
+  padding: .5rem 1.1rem;
+  border: 1px solid #52636f;
+  border-radius: 0;
+  color: #f3f6f8;
+  background: #1b262e;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hd-crash-actions button:hover { border-color: #e0a53a; }
+.hd-crash-actions .hd-crash-main { border-color: #e0a53a; color: #10161b; background: #e0a53a; }
+.hd-crash :is(button, summary, pre):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.hd-crash-status { min-height: 1.5em; color: #ffe3a8; overflow-wrap: anywhere; }
+.hd-crash-details summary { cursor: pointer; font-weight: 700; padding-block: .4rem; }
+.hd-crash-details pre {
+  max-height: 14rem;
+  margin: .4rem 0 0;
+  padding: .7rem;
+  overflow: auto;
+  border: 1px solid #33424e;
+  background: #0b1118;
+  font-size: .8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

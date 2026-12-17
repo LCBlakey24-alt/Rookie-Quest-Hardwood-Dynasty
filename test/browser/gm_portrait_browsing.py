@@ -1,5 +1,7 @@
 """Playtest the screens a GM revisits: roster dossiers, generated faces and staff offers.
 
+Face images are the portrait <image> with an opacity fade; kit thumbnails and crests in the same SVG have none.
+
 Covers four regressions found in an independent playtest:
 - returning to the roster or revisiting a dossier blanked faces for several frames;
 - the tenth dossier in a browse evicted the first and re-rendered it;
@@ -42,7 +44,7 @@ SAMPLER = r"""{
     return drawImage.apply(this, args);
   };
   const read = svg => {
-    const image = svg.querySelector('image');
+    const image = svg.querySelector('image[opacity]');
     return { label: svg.getAttribute('aria-label'), shown: !!image && image.getAttribute('opacity') === '1' };
   };
   const tick = () => {
@@ -63,7 +65,7 @@ def button(page, name):
 
 
 def png(portrait):
-    image = portrait.locator('image[opacity="1"]')
+    image = portrait.locator('image[opacity="1"]:not([data-uniform-source])')
     expect(image).to_be_visible(timeout=20000)
     data = image.evaluate("""async node => {
       const blob = await (await fetch(node.getAttribute('href'))).blob();
@@ -131,7 +133,7 @@ with sync_playwright() as runner:
         page.get_by_label('Career name').fill('Portrait browsing ' + motion)
         button(page, 'Import and continue').click()
         button(page, 'Roster').click()
-        faces_ready(page, '[data-profile-player] svg.player-portrait image')
+        faces_ready(page, '[data-profile-player] svg.player-portrait image[opacity]')
         button(page, 'Sort: OVR').click()
         ids = page.eval_on_selector_all('[data-profile-player]', 'rows => rows.map(r => r.dataset.profilePlayer)')[:10]
         page.evaluate('window.scrollTo(0, 400)')
@@ -141,11 +143,11 @@ with sync_playwright() as runner:
             start = page.evaluate('portraitFrames.length')
             encodes = page.evaluate('fullHeadEncodes')
             page.locator(f'[data-profile-player="{player}"]').click()
-            faces_ready(page, '.gm-profile-identity svg.player-portrait image')
+            faces_ready(page, '.gm-profile-identity svg.player-portrait image[opacity]')
             button(page, 'Attributes').click()
             opened = page.evaluate('portraitFrames.length')
             button(page, 'Back to roster').click()
-            faces_ready(page, '[data-profile-player] svg.player-portrait image')
+            faces_ready(page, '[data-profile-player] svg.player-portrait image[opacity]')
             page.wait_for_timeout(80)
             frames = page.evaluate('s => portraitFrames.slice(s)', start)
             dossier = [f for f in frames[:opened - start] if f['dossier']]

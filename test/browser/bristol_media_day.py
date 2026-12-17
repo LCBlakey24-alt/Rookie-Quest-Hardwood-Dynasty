@@ -1,4 +1,5 @@
-"""Check the complete Bristol and Orlando media-day rosters and their full player dossiers."""
+"""Check the complete Bristol and Orlando media-day rosters and their full player dossiers.
+Face images are matched by their portraits path: kit thumbnails and crests now sit inside the same portrait SVG."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -29,16 +30,16 @@ def verify_club(browser, club, squad_size):
     if club == 'Bristol Breakers':
         mason = button(page, 'Mason Reid')
         expect(mason.locator('[data-portrait-layer="illustration"]')).to_be_visible()
-        expect(mason.locator('image')).to_have_attribute('opacity', '0')
+        expect(mason.locator('image[href*="/portraits/"]')).to_have_attribute('opacity', '0')
         assert len(pending) == 1
         pending[0].continue_()
-        expect(mason.locator('image')).to_have_attribute('opacity', '1')
+        expect(mason.locator('image[href*="/portraits/"]')).to_have_attribute('opacity', '1')
         page.unroute(mason_path)
 
     rows = page.locator('[data-profile-player]')
     expect(rows).to_have_count(squad_size)
     expect(rows.locator('svg image[opacity="1"]')).to_have_count(squad_size)
-    files = rows.locator('svg image').evaluate_all("(images) => images.map(im => im.getAttribute('href'))")
+    files = rows.locator('svg image[href*="/portraits/"]').evaluate_all("(images) => images.map(im => im.getAttribute('href'))")
     assert len(set(files)) == squad_size and all('/portraits/compact/' in path for path in files)
     assert all('/compact/' in url for url in portrait_requests), portrait_requests
 
@@ -47,7 +48,7 @@ def verify_club(browser, club, squad_size):
         assert small_path.endswith('/' + player.lower().replace(' ', '-') + '.webp'), (player, small_path)
         row.click()
         portrait = page.get_by_role('img', name=f'Portrait of {player}', exact=True)
-        image = portrait.locator('image')
+        image = portrait.locator('image[href*="/portraits/"]')
         expect(image).to_have_attribute('href', small_path.replace('/compact/', '/'))
         expect(image).to_have_attribute('opacity', '1')
         image.evaluate("""async node => {
@@ -67,9 +68,9 @@ def verify_club(browser, club, squad_size):
         button(page, 'Roster').click()
         mason = button(page, 'Mason Reid')
         expect(mason.locator('[data-portrait-layer="illustration"]')).to_be_visible()
-        expect(mason.locator('svg image')).to_have_count(0)
+        expect(mason.locator('svg image[href*="/portraits/"]')).to_have_count(0)
         mason.click()
-        expect(page.get_by_role('img', name='Portrait of Mason Reid').locator('image')).to_have_attribute('href', '/art/portraits/mason-reid.webp')
+        expect(page.get_by_role('img', name='Portrait of Mason Reid').locator('image[href*="/portraits/"]')).to_have_attribute('href', '/art/portraits/mason-reid.webp')
     assert not errors, errors
     page.close()
     print(f'{club}: all {squad_size} compact heads and full dossiers passed with keyboard focus restored.')

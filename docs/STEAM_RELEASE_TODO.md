@@ -6,7 +6,7 @@ The goal is not simply to upload the current app to Steam. The goal is to releas
 
 ## Release Readiness Verdict
 
-Current status: prototype / early vertical slice.
+Current status: prototype / early vertical slice. An item-by-item check of this list against the code, from 17 December 2026, is in [STEAM_RELEASE_AUDIT.md](STEAM_RELEASE_AUDIT.md): many unticked items are already built.
 
 Steam release status: not ready yet.
 
@@ -98,11 +98,13 @@ Recommended target before Steam:
 
 ### Desktop Save Requirements
 
-- [ ] Replace browser-only localStorage dependency for Steam build.
-- [ ] Store saves in desktop-safe app data directory.
-- [ ] Verify saves persist after closing/reopening the desktop app.
-- [ ] Verify saves work offline.
-- [ ] Add clear error message if save fails.
+Status: implemented locally and checked on Linux with a virtual display and on a Windows CI machine (December 2026). A consumer Windows PC and Steam Deck are not verified yet. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md).
+
+- [x] Replace browser-only localStorage dependency for Steam build.
+- [x] Store saves in desktop-safe app data directory.
+- [x] Verify saves persist after closing/reopening the desktop app. (Electron end-to-end test, Linux and Windows CI.)
+- [x] Verify saves work offline. (The packaged smoke test fails if the game makes any network request, on Linux and Windows CI. Not tried on a PC with the network unplugged.)
+- [x] Add clear error message if save fails.
 
 ## 3. Regular Season Gameplay
 
@@ -477,7 +479,7 @@ Recommended target before Steam:
 - [ ] Colour palette finalised.
 - [ ] Team colours used as accents only.
 - [ ] Mobile/tablet responsive layout.
-- [ ] Desktop layout polished.
+- [ ] Desktop layout polished. (Progress, December 2026: the desktop build scales the interface automatically on 1440p and 4K screens, and career pages are centred on ultrawide screens. Checked at those window sizes on a virtual display, not on real monitors. See [DESKTOP_BUILD.md](DESKTOP_BUILD.md).)
 
 ### Should Have
 
@@ -489,14 +491,14 @@ Recommended target before Steam:
 - [ ] Empty states.
 - [ ] Error states.
 - [ ] Tooltips.
-- [ ] Keyboard navigation polish.
+- [ ] Keyboard navigation polish. (Progress, December 2026: Space jumps to the day's main action and plays or pauses a live match, and Q and E switch pages, alongside the existing arrow keys, Enter and Escape. No rebinding and no on-screen key prompts yet.)
 
 ## 17. Accessibility
 
 ### Must Have
 
-- [ ] Text is readable at desktop resolutions.
-- [ ] Text is readable on smaller screens.
+- [ ] Text is readable at desktop resolutions. (Progress, December 2026: with the desktop build's automatic interface scale, text at 2560×1440 and 3840×2160 is the same size on screen as at 1920×1080 instead of shrinking. Not checked on real monitors or with Windows display scaling.)
+- [ ] Text is readable on smaller screens. (Progress, December 2026: the smallest career-page label is 10.1px at 1280×800 in the Compact layout, above Valve's 9px Deck minimum, and Steam Deck / Big Picture start in the TV layout. Not yet checked on a Deck or a TV.)
 - [ ] Sufficient contrast.
 - [ ] Reduced motion support.
 - [ ] Click targets large enough.
@@ -507,9 +509,9 @@ Recommended target before Steam:
 
 ### Should Have
 
-- [ ] Text scale setting.
+- [x] Text scale setting. (Settings → Text size, 100–200%, plus the Interface layout choice including TV.)
 - [ ] Colour-blind safe mode.
-- [ ] High contrast mode.
+- [x] High contrast mode. (Settings → High contrast; `test/browser/presentation_settings.py`.)
 - [ ] Screen reader pass.
 - [ ] Full keyboard-only pass.
 
@@ -526,16 +528,16 @@ Recommended target before Steam:
 - [ ] Fast app startup.
 - [ ] Save/load does not freeze UI.
 - [ ] Simulate rest of season does not freeze badly.
-- [ ] App works offline in desktop build.
+- [x] App works offline in desktop build. (The packaged smoke test fails on any network request, on Linux and Windows CI.)
 
 ### Should Have
 
-- [ ] Performance test for 10+ seasons.
+- [x] Performance test for 10+ seasons. (`desktop/test/soak.mjs` played 23 seasons in the desktop build on 17 December 2026: career file 1.0–1.2 MB throughout, a regular season simulated in 2–3 s, cold load 0.5 s, no page errors. Virtual Linux display, not a player's PC: see `docs/DESKTOP_BUILD.md`. Run by hand, not in CI.)
 - [ ] Performance test for huge history archives.
-- [ ] Automated build check.
-- [ ] Automated smoke tests.
-- [ ] Error boundary.
-- [ ] Crash log screen.
+- [x] Automated build check. (CI: `npm test` including the build, on every pull request.)
+- [x] Automated smoke tests. (CI runs the desktop end-to-end test and the packaged smoke test on Linux and Windows. The browser scenarios in `test/browser/` are still run by hand.)
+- [x] Error boundary. (A screen that cannot be drawn shows a recovery screen with Restart Game, usable by pad; `test/browser/crash_screen.py` and the desktop end-to-end test. Implemented locally, December 2026.)
+- [x] Crash log screen. (The recovery screen shows the problem report and can copy it; the desktop build also writes it to `Logs/problems.log`. Nothing is uploaded. Not yet seen on a real crash from a player.)
 
 ## 19. Codebase Architecture
 
@@ -567,25 +569,27 @@ Recommended target before Steam:
 
 ### Must Have
 
-- [ ] Choose desktop wrapper: Tauri or Electron.
-- [ ] Package React/Vite app into desktop shell.
-- [ ] App launches from desktop executable.
-- [ ] Windows build works.
-- [ ] Linux/Steam Deck build considered.
-- [ ] App icon.
-- [ ] Window title.
-- [ ] Correct default window size.
-- [ ] Fullscreen/windowed support.
-- [ ] Save files stored outside browser localStorage.
-- [ ] Offline play works.
-- [ ] Build script documented.
-- [ ] Release build reproducible.
+Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUILD.md) for exactly what was verified.
+
+- [x] Choose desktop wrapper: Tauri or Electron. Electron was chosen because it bundles the same Chromium the browser and controller tests use. Tauri would use WebView2 on Windows and WebKitGTK on Linux and Steam Deck, where gamepad support differs.
+- [x] Package React/Vite app into desktop shell.
+- [x] App launches from desktop executable. (Packaged Linux build and packaged `Hardwood Dynasty.exe`, both started by the packaged smoke test in CI.)
+- [x] Windows build works. (Verified in CI only: built, packaged and smoke-tested on a GitHub-hosted Windows Server 2025 machine, and kept as an unsigned download. Nobody has played it on a consumer Windows PC yet.)
+- [x] Linux/Steam Deck build considered. (A Linux folder is built; it launches fullscreen at 1280×800.)
+- [x] App icon. (Uses the existing approved `.ico` and PNG. The Windows CI build writes the icon, name and version into the `.exe`; the test checks the name and version, not the icon.)
+- [x] Window title.
+- [x] Correct default window size. (Fullscreen in the packaged build, 1600×900 windowed, minimum 1280×720.)
+- [x] Fullscreen/windowed support. (Settings → Display mode, F11, Alt+Enter, remembered.)
+- [x] Save files stored outside browser localStorage.
+- [x] Offline play works. (Bundled assets only; the packaged smoke test fails on any network request. Not tried with the network unplugged.)
+- [x] Build script documented.
+- [ ] Release build reproducible. The npm versions are pinned by lockfiles and CI builds the Windows folder on every pull request, but signing, an installer and a Steam upload are not set up.
 
 ### Should Have
 
 - [ ] Auto updater later if outside Steam.
-- [ ] Steam Deck control pass.
-- [ ] Controller/mouse hybrid support.
+- [ ] Steam Deck control pass. The 1280×800 layout (Compact and TV), Steam Input glyphs (A/B, L1/R1) and the prompt bar pass in emulation, and every control on the front-office pages and in Settings is reachable by D-pad (`gm_controller_reach.py`). Text fields use the game's own on-screen keyboard (`gm_controller_keyboard.py`). Real hardware is not checked.
+- [x] Controller/mouse hybrid support. (Prompts appear with a pad and hide on mouse or keyboard input.)
 - [ ] Cloud save integration later.
 
 ## 21. Steamworks Setup
@@ -630,9 +634,9 @@ Recommended target before Steam:
 - [ ] Small capsule.
 - [ ] Main capsule.
 - [ ] Vertical capsule if needed.
-- [ ] Library capsule.
+- [ ] Library capsule. (A 600×900 capsule with the speed-stripes logo is in `packaging/brand`; not yet checked against Steam's current asset rules.)
 - [ ] Library hero.
-- [ ] Library logo.
+- [ ] Library logo. (A 1280×720 transparent overlay with the speed-stripes logo is in `packaging/brand`; not yet checked against Steam's current asset rules.)
 - [ ] Client icon.
 - [ ] Community icon.
 - [ ] Screenshots.
@@ -680,7 +684,7 @@ Recommended target before Steam:
 ### Must Have
 
 - [ ] Final game name confirmed.
-- [ ] Final logo confirmed.
+- [x] Final logo confirmed. (The speed-stripes logo, approved by the owner on 16 December 2026: see `docs/BRAND.md`.)
 - [ ] Short pitch.
 - [ ] One-sentence hook.
 - [ ] Steam page copy.

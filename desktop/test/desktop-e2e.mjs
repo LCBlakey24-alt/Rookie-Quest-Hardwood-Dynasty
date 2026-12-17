@@ -1,0 +1,261 @@
+// End-to-end check of the desktop build with a disposable, fictional career.
+// Run from desktop/ after `npm run web`:  xvfb-run -a node test/desktop-e2e.mjs
+// (root/containers also need ELECTRON_EXTRA_ARGS=--no-sandbox).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { _electron } = require(process.env.PLAYWRIGHT_MODULE ?? 'playwright-core');
+const desktopDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const shots = process.env.SCREENSHOT_DIR;
+// Non-ASCII on purpose: Windows profile folders often contain accented or CJK names.
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-Zoë-測試-'));
+const careersDir = path.join(dataDir, 'Saves', 'careers');
+const extraArgs = (process.env.ELECTRON_EXTRA_ARGS ?? '').split(' ').filter(Boolean);
+const pageErrors = [];
+
+async function launch(env = {}, dir = dataDir) {
+  const app = await _electron.launch({
+    args: [desktopDir, ...extraArgs], executablePath: require('electron'),
+    env: { ...process.env, HARDWOOD_DATA_DIR: dir, ...env },
+  });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await titleScreen(page);
+  return { app, page };
+}
+
+async function titleScreen(page) {
+  await page.waitForSelector('#hd-title-new, .hd-skip');
+  // The intro ends on its own too, so the skip button can leave the page
+  // between the check and the click: try once, then wait for the intro to go.
+  await page.locator('.hd-skip').click({ timeout: 3000 }).catch(() => {});
+  await page.locator('.hd-opening').waitFor({ state: 'detached' });
+  await page.waitForSelector('#hd-title-new');
+}
+
+function careerFiles() {
+  return fs.readdirSync(careersDir).filter(name => name.endsWith('.hdcareer'));
+}
+
+function readRow() {
+  const [file] = careerFiles();
+  return JSON.parse(fs.readFileSync(path.join(careersDir, file), 'utf8'));
+}
+
+async function waitFor(check, message, timeout = 20000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try { if (check()) return; } catch { /* Not written yet. */ }
+    if (Date.now() > end) throw new Error(message);
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+}
+
+const isFullScreen = app => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+
+// 1. New career saves to a file, not browser storage.
+let { app, page } = await launch();
+assert.equal(await page.locator('#hd-title-quit').textContent(), 'Quit to Desktop');
+await page.getByRole('button', { name: 'New GM Career' }).click();
+await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
+await page.getByLabel('Career name').fill('Desktop Test Career');
+await page.getByRole('button', { name: 'Accept job', exact: true }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+await waitFor(() => careerFiles().length === 1, 'No career file was written.');
+const first = readRow();
+assert.equal(first.name, 'Desktop Test Career');
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')), { current: first.id });
+assert.equal(await page.evaluate(() => indexedDB.databases().then(list => list.length)), 0, 'nothing went to IndexedDB');
+
+await page.getByRole('button', { name: 'Quick Sim My Next Game', exact: true }).click();
+await waitFor(() => readRow().revision > first.revision, 'The played game was not checkpointed to disk.');
+const played = readRow();
+assert.ok(played.backup, 'the previous checkpoint is kept inside the career file');
+assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')), 'the previous file is kept beside it');
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-dashboard.png') });
+
+// 2. Display mode from Settings, remembered on the next launch.
+await page.getByRole('button', { name: 'Main menu', exact: true }).click();
+await page.locator('#hd-title-settings').click();
+await page.getByText(path.join(dataDir, 'Saves')).waitFor();
+await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+const fullscreenButton = page.getByRole('button', { name: 'Fullscreen', exact: true });
+await page.waitForFunction(button => button.getAttribute('aria-pressed') === 'true', await fullscreenButton.elementHandle());
+assert.equal(await isFullScreen(app), true);
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-settings.png') });
+await app.close();
+
+// 3. Cold relaunch: Continue opens the same career, still fullscreen.
+({ app, page } = await launch());
+assert.equal(await isFullScreen(app), true, 'display mode was remembered');
+// Native key events: Playwright's simulated keys never reach the shell's shortcut handler.
+const pressNative = (keyCode, modifiers = []) => app.evaluate(({ BrowserWindow }, [code, mods]) =>
+  BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers: mods }), [keyCode, modifiers]);
+await pressNative('F11');
+await page.waitForTimeout(800);
+assert.equal(await isFullScreen(app), false, 'F11 toggles display mode');
+await pressNative('Return', ['alt']);
+await page.waitForTimeout(800);
+assert.equal(await isFullScreen(app), true, 'Alt+Enter toggles display mode');
+await pressNative('F11');
+await page.waitForTimeout(800);
+await page.getByRole('button', { name: /Continue/ }).first().click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(readRow().revision, played.revision, 'reopening does not rewrite the career');
+
+// 4. A failed write (disk full) is reported and leaves the file untouched.
+await app.evaluate(() => {
+  const nodeFs = process.mainModule.require('node:fs');
+  globalThis.realWrite = nodeFs.writeFileSync;
+  nodeFs.writeFileSync = () => { throw Object.assign(new Error('Test disk full'), { code: 'ENOSPC' }); };
+});
+const before = fs.readFileSync(path.join(careersDir, played.id + '.hdcareer'), 'utf8');
+await page.getByRole('button', { name: 'Quick Sim My Next Game', exact: true }).click();
+await page.getByText(/disk is full/i).first().waitFor();
+assert.equal(fs.readFileSync(path.join(careersDir, played.id + '.hdcareer'), 'utf8'), before);
+assert.deepEqual(fs.readdirSync(careersDir).filter(name => name.endsWith('.tmp')), []);
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-disk-full.png') });
+await app.evaluate(() => { process.mainModule.require('node:fs').writeFileSync = globalThis.realWrite; });
+await app.close();
+
+// 5. A damaged career file does not stop the game starting, and its previous copy survives.
+fs.writeFileSync(path.join(careersDir, played.id + '.hdcareer'), '{"damaged"');
+({ app, page } = await launch());
+await page.getByText(/damaged/i).first().waitFor();
+assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')));
+await app.close();
+
+// 6. On a Steam Deck (or in Big Picture) a first start uses the TV layout.
+const deckDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-deck-'));
+({ app, page } = await launch({ SteamDeck: '1' }, deckDir));
+assert.ok(await page.evaluate(() => document.body.classList.contains('density-tv')), 'Steam Deck start should use the TV layout');
+await app.close();
+fs.rmSync(deckDir, { recursive: true, force: true });
+
+// 7. A screen that cannot be drawn shows the recovery screen instead of a blank window,
+//    writes a problem report beside the saves and leaves the career file alone.
+const faultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-fault-Zoë-'));
+const faultCareers = path.join(faultDir, 'Saves', 'careers');
+const problemsFile = path.join(faultDir, 'Logs', 'problems.log');
+const faultCareerFile = () => path.join(faultCareers, fs.readdirSync(faultCareers).find(name => name.endsWith('.hdcareer')));
+({ app, page } = await launch({}, faultDir));
+await page.getByRole('button', { name: 'New GM Career' }).click();
+await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
+await page.getByLabel('Career name', { exact: true }).fill('Recovery Test Career');
+await page.getByRole('button', { name: 'Accept job' }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+await waitFor(() => faultCareerFile(), 'the career file was not written');
+const untouched = fs.readFileSync(faultCareerFile(), 'utf8');
+assert.ok(!fs.existsSync(problemsFile), 'a healthy session writes no problem log');
+
+// A fault that does not blank the screen is only noted in the log.
+await page.evaluate(() => { setTimeout(() => { throw new Error('Test fault: button handler'); }); });
+await waitFor(() => /\| error\n[^]*Problem: Error: Test fault: button handler/.test(fs.readFileSync(problemsFile, 'utf8')), 'the fault was not logged');
+assert.equal(await page.locator('main.hd-crash').count(), 0);
+
+await page.evaluate(() => {
+  const fail = function () { throw new Error('Test fault: number display'); };
+  Number.prototype.toLocaleString = fail;
+  Intl.NumberFormat.prototype.format = fail;
+});
+await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Board & Finance', exact: true }).click();
+await page.locator('main.hd-crash').waitFor();
+assert.deepEqual(await page.locator('.hd-crash-actions button').allTextContents(),
+  ['Restart Game', 'Copy Problem Report', 'Open Saves Folder', 'Quit to Desktop']);
+await page.getByText('A problem report was saved to ' + problemsFile).waitFor();
+assert.ok(await page.locator('#hd-crash-restart').evaluate(button => button === document.activeElement), 'Restart is focused');
+const logged = fs.readFileSync(problemsFile, 'utf8');
+assert.match(logged, /\| screen\nVersion: \d+\.\d+\.\d+\nBuild: development\nSystem: .+\nEngine: Electron \d+/);
+assert.match(logged, /Problem: Error: Test fault: number display/);
+assert.ok(!logged.includes('Recovery Test Career') && !logged.includes(faultDir), 'the report holds no career name or local path');
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched, 'the fault wrote nothing to the career');
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-recovery-screen.png') });
+await page.locator('#hd-crash-restart').click();
+await titleScreen(page);
+await page.getByRole('button', { name: /Continue/ }).first().click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched, 'restarting and continuing does not rewrite the career');
+
+// 8. If the game window's process dies, the game restarts at its menu and says so once.
+//    A second failure straight away closes the game instead of looping. The test raises
+//    Electron's own event: really killing the process also kills this test's connection.
+const stopWindow = () => app.evaluate(({ BrowserWindow }) => {
+  BrowserWindow.getAllWindows()[0].webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 133 });
+});
+await stopWindow();
+await titleScreen(page);
+await page.waitForURL('app://hardwood/index.html');
+assert.match(await page.locator('.gm-menu-notice').textContent(), /stopped unexpectedly and has been restarted/);
+assert.equal(await page.evaluate(() => location.search), '', 'the restart marker is cleared, so a later reload does not repeat the notice');
+assert.match(fs.readFileSync(problemsFile, 'utf8'), /\| window stopped\n[^]*The game window stopped: crashed \(exit code 133\)/);
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched);
+await page.getByRole('button', { name: /Continue/ }).first().click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+await app.evaluate(({ dialog }) => { dialog.showErrorBox = () => {}; });
+const closed = app.waitForEvent('close');
+await stopWindow();
+await closed;
+assert.equal(fs.readFileSync(problemsFile, 'utf8').match(/\| window stopped/g).length, 2);
+fs.rmSync(faultDir, { recursive: true, force: true, maxRetries: 5 });
+
+// 9. Interface scale. Auto follows the window, so a 1440p or 4K screen shows the 1080p layout
+//    larger instead of smaller text. A chosen scale applies at once and is remembered.
+const { scaleState } = require('../uiScale.cjs');
+const scaleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-scale-'));
+({ app, page } = await launch({}, scaleDir));
+const contentSize = () => app.evaluate(({ BrowserWindow }) => {
+  const [width, height] = BrowserWindow.getAllWindows()[0].getContentSize();
+  return { width, height };
+});
+const shownScale = () => page.evaluate(async () => ({ ...await window.hardwoodDesktop.display.scale(), innerWidth: window.innerWidth }));
+async function scaleSettles(setting) {
+  let seen, size, wanted;
+  for (const end = Date.now() + 10000; Date.now() < end;) {
+    [seen, size] = [await shownScale(), await contentSize()];
+    wanted = scaleState(setting, size);
+    // The page really is laid out at the scaled size, not just told about it.
+    if (seen.setting === wanted.setting && seen.applied === wanted.applied && Math.abs(seen.innerWidth - size.width / wanted.applied) <= 2) return { ...seen, size };
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  assert.fail(`interface scale did not settle: wanted ${JSON.stringify(wanted)} for ${JSON.stringify(size)}, saw ${JSON.stringify(seen)}`);
+}
+await scaleSettles('auto');
+// Grow the window to 1440p where the screen allows it; the check adapts to the size it got.
+await app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows()[0];
+  win.setFullScreen(false);
+  win.setContentSize(2560, 1440);
+});
+await page.waitForTimeout(400);
+const grown = await scaleSettles('auto');
+if (grown.size.width === 2560 && grown.size.height === 1440) assert.equal(grown.applied, 1.33, '1440p shows the 1080p layout at 133%');
+await page.locator('#hd-title-settings').click();
+const scaleSelect = page.locator('#hd-interface-scale');
+assert.equal(await scaleSelect.locator('option:checked').textContent(), `Auto (${Math.round(grown.applied * 100)}%)`);
+const largest = grown.choices.at(-1);
+await scaleSelect.selectOption(String(largest));
+const chosen = await scaleSettles(largest);
+assert.equal(chosen.applied, largest);
+assert.equal(JSON.parse(fs.readFileSync(path.join(scaleDir, 'window.json'), 'utf8')).uiScale, largest);
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-interface-scale.png') });
+await app.close();
+({ app, page } = await launch({}, scaleDir));
+const remembered = await scaleSettles(largest);
+assert.equal(remembered.setting, largest, 'the chosen scale is remembered');
+await page.locator('#hd-title-settings').click();
+await page.locator('#hd-interface-scale').selectOption('auto');
+await scaleSettles('auto');
+await app.close();
+fs.rmSync(scaleDir, { recursive: true, force: true, maxRetries: 5 });
+const scaleNote = `interface scale (Auto ${Math.round(grown.applied * 100)}% at ${grown.size.width}x${grown.size.height}, chosen ${Math.round(largest * 100)}%)`;
+
+assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
+console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
+  + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
+  + `window restart, ${scaleNote} passed. Data folder: ${dataDir}`);
