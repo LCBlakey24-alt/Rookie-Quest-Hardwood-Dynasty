@@ -176,7 +176,8 @@ function changeNumber(input: HTMLInputElement, direction: Direction) {
   const max = input.max === '' ? Infinity : Number(input.max);
   const steps = (max - min) / step;
   const wide = Number.isFinite(steps) && steps > 200;
-  const large = wide ? 10 ** Math.floor(Math.log10((max - min) / 50)) : steps > 20 ? step * 5 : step;
+  // Scale in whole input steps so a converted wage always stays on its grid.
+  const large = wide ? step * 10 ** Math.floor(Math.log10(steps / 50)) : steps > 20 ? step * 5 : step;
   const small = wide ? Math.max(step, large / 10) : step;
   const size = direction === 'up' || direction === 'down' ? large : small;
   const sign = direction === 'up' || direction === 'right' ? 1 : -1;

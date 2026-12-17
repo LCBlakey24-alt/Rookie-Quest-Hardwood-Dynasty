@@ -193,6 +193,22 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
     hit(DOWN)
     expect(caps.nth(1)).to_be_focused()
     expect(cap).to_have_value('9')
+
+    # Large steps on a currency-converted salary must remain valid offers.
+    button('Settings').click()
+    page.get_by_role('combobox', name='Currency', exact=True).select_option('EUR')
+    button('Done').click()
+    button('Contract Offers').click()
+    page.get_by_role('combobox', name='Free agent').select_option(index=1)
+    salary = page.get_by_label('Annual salary (€)')
+    salary.focus()
+    hit(A)
+    hit(RIGHT)
+    expect(salary).to_have_value('1150')
+    hit(UP)
+    expect(salary).to_have_value('12650')
+    hit(B)
+    expect(salary).to_have_value('')
     assert not errors, errors
     page.close()
     print(f'{width}×{height}{" " + layout + " layout" if layout else ""}, {pad_id}: prompt bar {"/".join(glyphs)}, Today card rows, dropdown open/cancel/keep, Y Continue, Menu settings, RT Inbox filters, '

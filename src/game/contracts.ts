@@ -1,3 +1,4 @@
+import { currencyFor } from './currency';
 import { playerRetiresThisOffseason } from './careerPipeline';
 import type { Player, PlayerContract, Team } from '../types/basketball';
 
@@ -112,13 +113,7 @@ export function getPayrollReleaseOptions(team: Team, wageCeiling: number) {
   return { releases, rosterPlaces, maxSavings, needed, shortfall: Math.max(0, needed - maxSavings) };
 }
 
-export function formatMoney(value: number) {
-  const sign = value < 0 ? '-' : '';
-  const absolute = Math.abs(value);
-
-  if (absolute >= 1000000) return `${sign}£${(absolute / 1000000).toFixed(1)}m`;
-  return `${sign}£${Math.round(absolute / 1000)}k`;
-}
+export const formatMoney = currencyFor('GBP').compact;
 
 function calculateDefaultAnnualWage(player: Player, team: Team) {
   const roleMultiplier = player.role === 'Starter'

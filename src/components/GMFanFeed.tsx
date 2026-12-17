@@ -1,3 +1,4 @@
+import { useCurrency } from './useCurrency';
 import { useState } from 'react';
 import { consultationPosts, currentFanConsultation, defaultFanProposal, eventOptions, matchFanFeed, parkingOptions, recentFanMoves,
   ticketOptions, type FanPost, type FanProposal } from '../game/fanFeed';
@@ -12,6 +13,7 @@ export function GMFanFeed({ history, games, teamId, season }: {
   const rosterFeed = recentFanMoves(history, season);
   const trades = (Array.isArray(history.completedClubTrades) ? history.completedClubTrades : [])
     .filter((trade) => trade?.season === season).slice(-3).reverse();
+  const { exact } = useCurrency();
   const plan = currentFanConsultation(history, season);
   return <>
     <h3>Fan feed</h3>
@@ -33,8 +35,8 @@ export function GMFanFeed({ history, games, teamId, season }: {
               : 'That opens a roster spot. I’m curious whether we bring someone in or give our bench a chance.' }} />)}
       </> : <p className="gm-phone-muted">No confirmed trades, signings or releases this season.</p> :
       plan ? <>
-        <p className="gm-phone-muted">Proposed: £{plan.ticket} · {parkingOptions[plan.parking]} · {eventOptions[plan.event]}. Not confirmed.</p>
-        {consultationPosts(plan).map((post) => <FanComment post={post} key={post.author} />)}
+        <p className="gm-phone-muted">Proposed: {exact(plan.ticket)} · {parkingOptions[plan.parking]} · {eventOptions[plan.event]}. Not confirmed.</p>
+        {consultationPosts(plan, exact).map((post) => <FanComment post={post} key={post.author} />)}
       </> : <p className="gm-phone-muted">Run a fan consultation from Board &amp; Finance to see feedback here.</p>}
   </>;
 }
@@ -51,6 +53,7 @@ function FanComment({ post, second, headline }: { post: FanPost; second?: FanPos
 export function FanConsultationPanel({ history, season, onSave }: {
   history: CareerHistory; season: number; onSave: (plan: FanProposal) => void;
 }) {
+  const { exact } = useCurrency();
   const current = currentFanConsultation(history, season);
   const [plan, setPlan] = useState<FanProposal>(current ?? defaultFanProposal);
   const submitted = current && current.ticket === plan.ticket && current.parking === plan.parking && current.event === plan.event;
@@ -59,7 +62,7 @@ export function FanConsultationPanel({ history, season, onSave }: {
     <p className="muted">Try a ticket price, parking plan and fan night. This is a proposal only: no prices, bookings or club finances change.</p>
     <div className="option-row">
       <label>Standard ticket price <select value={plan.ticket} onChange={(e) => setPlan({ ...plan, ticket: Number(e.target.value) as FanProposal['ticket'] })}>
-        {ticketOptions.map((price) => <option key={price} value={price}>£{price}</option>)}
+        {ticketOptions.map((price) => <option key={price} value={price}>{exact(price)}</option>)}
       </select></label>
       <label>Arena parking and access <select value={plan.parking} onChange={(e) => setPlan({ ...plan, parking: e.target.value as FanProposal['parking'] })}>
         {Object.entries(parkingOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

@@ -1,13 +1,13 @@
-import { budgetMoney } from '../game/clubBudgets';
+import { useCurrency } from './useCurrency';
 import { gateAmounts, gateReinvestment, gateTotals, gateWageAllowance, matchdayVenue, parkingFee, readGateLedger,
   type GateReceipt, type TicketPrice } from '../game/matchdayFinance';
 import type { CareerHistory } from '../types/careerSave';
 
-const money = (amount: number) => budgetMoney(amount, false);
 export function MatchdayFinancePanel({ history, season, clubId, options, currentPrice, locked, onPrice }: {
   history: CareerHistory; season: number; clubId: string; options: GateReceipt[]; currentPrice: TicketPrice;
   locked: boolean; onPrice: (fixtureId: string, price: TicketPrice) => void;
 }) {
+  const { exact: money } = useCurrency();
   const ledger = (readGateLedger(history) ?? []).filter(row => row.clubId === clubId);
   const thisSeason = ledger.filter(row => row.season === season);
   const lastSeason = ledger.filter(row => row.season === season - 1);
@@ -18,7 +18,7 @@ export function MatchdayFinancePanel({ history, season, clubId, options, current
       <span className="chip">{money(net)} net this season</span>
     </div>
     <p>{thisSeason.length} home {thisSeason.length === 1 ? 'game' : 'games'} recorded · {money(income)} ticket sales · {money(parking)} club parking income · {money(costs)} venue and event costs</p>
-    {newBudget && <p className="muted">The board adds 15% of positive matchday surplus (up to £35,000) to next season’s wage allowance only. At today’s surplus: {money(gateReinvestment(net))}.
+    {newBudget && <p className="muted">The board adds 15% of positive matchday surplus (up to {money(35000)}) to next season’s wage allowance only. At today’s surplus: {money(gateReinvestment(net))}.
       {' '}This season’s matchday-funded allowance: {money(gateWageAllowance(history, clubId))}.</p>}
     {!newBudget && <p className="muted">Matchday income is tracked here. It does not change this older save’s wage rules.</p>}
     {options[0] ? <>
@@ -35,7 +35,7 @@ export function MatchdayFinancePanel({ history, season, clubId, options, current
           </button>
         </li>)}
       </ul>
-      <p className="muted">This price applies to this game only. Unpriced games use £18. The price locks at tip-off.</p>
+      <p className="muted">This price applies to this game only. Unpriced games use {money(18)}. The price locks at tip-off.</p>
     </> : <p>No regular-season home games left to price.</p>}
     {thisSeason.length > 0 && <details open><summary>Recent matchday receipts</summary>
       <ol className="assistant-notes" aria-label="Matchday receipts">

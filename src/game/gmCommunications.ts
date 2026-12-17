@@ -31,12 +31,12 @@ export type GMMessage = {
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
-function campEmail(report: CampResult): GMMessage {
+function campEmail(report: CampResult, money: typeof formatMoney): GMMessage {
   const detail = report.status === 'no-show' ? 'The player did not attend. No attributes changed.'
     : report.changes.map(({ label, before, after }) => before === after ? `${label}: no change (${before}).` : `${label}: ${before} → ${after}.`).join(' ');
   return { id: `camp-email-${report.season}`, channel: 'Email', sender: 'Club Development Office',
     date: `Season ${report.season + 1} · Week 1 · Monday`, subject: `${report.playerName}: offseason camp report`,
-    body: `${report.provider}. ${report.fee ? `Fee charged: ${formatMoney(report.fee)}.` : 'No extra fee.'} ${detail}` };
+    body: `${report.provider}. ${report.fee ? `Fee charged: ${money(report.fee)}.` : 'No extra fee.'} ${detail}` };
 }
 
 function campText(report: CampResult, team: Team): GMMessage {
@@ -57,12 +57,12 @@ function campText(report: CampResult, team: Team): GMMessage {
     } };
 }
 
-export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}) {
+export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}, money = formatMoney) {
   const item = visibleMediaCase(history, clock);
   const out: GMMessage[] = item ? [mediaTip(item)] : [];
   const correspondence = tradeEmail(history, clock);
   if (correspondence) out.unshift(correspondence);
-  const contract = contractEmail(history, team, clock);
+  const contract = contractEmail(history, team, clock, money);
   if (contract) out.unshift(contract);
   const staffDue=staffReview?.due?staffDealsEnding(staffReview.department,clock.season):[];
   for (const member of staffDue) out.unshift({id:`staff-expiry-${team.id}-${clock.season}-${member.id}`,
@@ -73,7 +73,7 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
   const records = Array.isArray(history.campResults) ? history.campResults : [];
   for (const report of [...records].reverse()) {
     if (!report || report.season >= clock.season) continue;
-    out.push(campEmail(report));
+    out.push(campEmail(report, money));
     if (report.season + 1 < clock.season || clock.day >= 1 || clock.clubGamesPlayed > 0) {
       out.push(campText(report, team));
     }

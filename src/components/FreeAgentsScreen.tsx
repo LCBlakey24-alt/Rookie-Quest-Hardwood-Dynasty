@@ -1,3 +1,4 @@
+import { useCurrency } from './useCurrency';
 import { PlayerPortraitName } from './PlayerPortrait';
 import { recruitmentRules } from '../data/recruitmentRules';
 import type { LeagueKey } from '../data/competitions';
@@ -6,7 +7,6 @@ import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompa
 import { filterRecruitmentMarket, shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
-import { formatMoney } from '../game/contracts';
 import type { Position, Team } from '../types/basketball';
 import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../types/careerSave';
 
@@ -27,6 +27,7 @@ type FreeAgentsScreenProps = {
 };
 
 export function FreeAgentsScreen({ children, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
+  const { compact: formatMoney } = useCurrency();
   const [query, setQuery] = useState(initialQuery ?? '');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);

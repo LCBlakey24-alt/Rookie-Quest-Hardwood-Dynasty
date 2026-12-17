@@ -1,7 +1,9 @@
+import { CurrencyContext, useCurrency } from './useCurrency';
+import { currencyFor } from '../game/currency';
 import { KitThumbnail } from './UniformImage';
 import { ClubWordmark } from './ClubWordmark';
-import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
-import { BSBL_RULES, quarterLength, regulationPeriods } from '../game/competitionRules';
+import { openingClubBudget } from '../game/clubBudgets';
+import { quarterLength, regulationPeriods } from '../game/competitionRules';
 import { competitions, leagueKeys, type LeagueKey } from '../data/competitions';
 import { ArrowRight, Bookmark, Search, X } from 'lucide-react';
 import { LeagueChooser, LeagueMark, LeagueTitle } from './LeagueIdentity';
@@ -12,7 +14,7 @@ import { clubCrestImage } from '../game/clubCrests';
 import { prepareClubCrest } from '../game/clubCrestUpload';
 import { suggestClub } from '../game/clubIdentity';
 import { generateSeed } from '../game/rng';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { findStartingClubs, readClubShortlist, saveClubShortlist, startingClubDirectory } from '../game/startingClubDirectory';
 import { getTeamProfile } from '../data/teamProfiles';
@@ -60,6 +62,7 @@ function LeagueSetup({ selectedTeamId, teams, leagueName, onCreateCustomTeam, re
     if (returnFocusClubId && returnToCustom) customOfferButton.current?.focus();
   }, [returnFocusClubId, returnToCustom]);
 
+  const currency = useCurrency(leagueName);
   const competition = competitions[leagueName];
   const rules = competition.id;
   const highestReputation = [...teams].sort((a, b) => b.reputation - a.reputation)[0];
@@ -134,7 +137,7 @@ function LeagueSetup({ selectedTeamId, teams, leagueName, onCreateCustomTeam, re
             <li>{regulationPeriods(rules)} × {quarterLength(rules)} min quarters</li>
             {leagueName === 'BSBL' && <li>British academy</li>}
             {leagueName === 'NABL' && <li>College draft</li>}
-            {rules !== BSBL_RULES.id && <li>Budgets in finance units (FU)</li>}
+            <li>Budgets in {currency.code}</li>
           </ul>
         </div>
       </header>
@@ -226,6 +229,7 @@ const pageSize = 18;
 
 export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: (key: LeagueKey) => void }) {
   const { teams, leagueName, chooseLeague, onSelectTeam, returnFocusClubId, returnToCustom } = props;
+  const choice = useContext(CurrencyContext);
   const [query, setQuery] = useState('');
   const [shortlistOnly, setShortlistOnly] = useState(false);
   const [saved, setSaved] = useState(readClubShortlist);
@@ -298,6 +302,7 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
           const rules = competitions[league].id;
           const profile = getTeamProfile(team.id);
           const budget = openingClubBudget(team, rules);
+          const { exact } = currencyFor(choice, league);
 
           return (
             <article className="panel team-select-card" key={team.id} style={clubThemeProperties(team)}>
@@ -317,8 +322,8 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
               </div>
 
               <dl className="club-job-facts" data-comparing={shortlistOnly || undefined}>
-                <div><dt>Annual player budget</dt><dd>{budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</dd></div>
-                {shortlistOnly && <div><dt>Room for signings</dt><dd>{budgetMoney(budget.room, rules !== BSBL_RULES.id)}</dd></div>}
+                <div><dt>Annual player budget</dt><dd>{exact(budget.limit)}</dd></div>
+                {shortlistOnly && <div><dt>Room for signings</dt><dd>{exact(budget.room)}</dd></div>}
                 <div><dt>Reputation</dt><dd>{team.reputation}</dd></div>
                 <div><dt>Titles</dt><dd>{team.championships}</dd></div>
               </dl>

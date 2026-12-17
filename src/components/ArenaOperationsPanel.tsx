@@ -1,3 +1,4 @@
+import { useCurrency } from './useCurrency';
 import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
 import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
@@ -7,7 +8,6 @@ import { getTeamProfile } from '../data/teamProfiles';
 import type { Team, Fixture } from '../types/basketball';
 import { arenaCapacity, bookArenaNight, concessionRate, events, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
   type Arena, type ArenaEvent, type Facility } from '../game/arenaOperations';
-import { budgetMoney } from '../game/clubBudgets';
 import '../styles/arena-operations.css';
 
 const art = (name: string) => import.meta.env.BASE_URL + 'art/arena-interior/' + name + '.webp';
@@ -20,7 +20,7 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
   const [key, setKey] = useState<Facility>('concessions');
   const [tier, setTier] = useState(Math.min(10, arena.levels.concessions + 1));
   const [tab, setTab] = useState<'facilities' | 'events' | 'development' | 'tour'>('facilities');
-  const money = (n: number) => budgetMoney(n, league !== 'BSBL');
+  const { exact: money } = useCurrency(league);
   const venue = venueClasses[arena.site.grade];
   const required = venueClasses.find(v => v.cap >= tier)!;
   const installed = arena.levels[key];

@@ -1,3 +1,4 @@
+import { useCurrency } from './useCurrency';
 import { GMFanFeed } from './GMFanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -9,7 +10,6 @@ import { visibleMediaCase, type MediaReply } from '../game/gmMedia';
 import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
 import { worldNews } from '../game/worldNews';
-import { formatMoney } from '../game/contracts';
 import { StaffPortrait, type StaffIdentity } from './StaffPortrait';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TradeConversationView } from './TradeConversationView';
@@ -450,6 +450,7 @@ function MailText({ message }: { message: GMMessage }) {
 function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
   person: Person; team: Team; heading: RefObject<HTMLHeadingElement | null>; hasThread: boolean; back: () => void; onMessage: () => void;
 }) {
+  const { compact: formatMoney } = useCurrency();
   const player = person.player;
   const contract = player?.contract;
   const rows: [string, string][] = player ? [

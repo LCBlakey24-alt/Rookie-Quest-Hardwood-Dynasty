@@ -1,7 +1,8 @@
+import { useCurrency } from './useCurrency';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { dribblingHandLabel, handSkills } from '../game/courtSkills';
-import { formatMoney, getPlayerContract } from '../game/contracts';
+import { getPlayerContract } from '../game/contracts';
 import { playerSkills, resolvedRole, shotZones, zoneLabels, type OffensiveRole, type ShotLine } from '../game/playerSkills';
 import { profileGameLog, profileSeasonLine, type Competition } from '../game/playerProfile';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -29,6 +30,7 @@ const sections = ['Overview', 'Attributes', 'Stats', 'Game Log'] as const;
 export function PlayerProfileScreen({ data, team, player, back }: {
   data: ProfileData; team: Team; player: Player; back: () => void;
 }) {
+  const { compact: formatMoney } = useCurrency();
   const [section, setSection] = useState<typeof sections[number]>('Overview');
   const [competition, setCompetition] = useState<Competition>('league');
   const [expandedAppearance, setExpandedAppearance] = useState<string | null>(null);
