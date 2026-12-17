@@ -122,7 +122,11 @@ assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).revision, played.revision
 // 4. Quit to Desktop from the title screen ends the process.
 await page.getByRole('button', { name: 'Main menu', exact: true }).click();
 const closed = new Promise(resolve => app.once('close', resolve));
-await page.locator('#hd-title-quit').click();
+// The game can close before the click call returns; that is the success case, so a
+// "target closed" error from the click itself is ignored and the close is what is checked.
+await page.locator('#hd-title-quit').click().catch((error) => {
+  if (!/closed/i.test(String(error?.message))) throw error;
+});
 await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error('Quit to Desktop did not close the game.')), 15000))]);
 
 assert.deepEqual(pageErrors, []);
