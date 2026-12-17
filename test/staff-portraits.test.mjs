@@ -79,7 +79,16 @@ test('staff keep their job-specific clothing through the transition from candida
   assert.equal(face(player),face(moved));
   assert.equal(face(signed),face(neutral));
   assert.doesNotMatch(signed,/data-uniform-source=/);
-  assert.doesNotMatch(player,/data-staff-outfit=/);
+  assert.doesNotMatch(player,/data-staff-outfit=|-collar/);
+  for (const [role, outfit] of Object.entries(outfitForRole)) {
+    const html = render({ member: { ...member, role }, team });
+    const garment = html.indexOf(`data-staff-outfit="${outfit}"`);
+    const neckline = html.match(/<clipPath id="([^"]+-collar)"><path transform="([^"]+)"/);
+    assert.ok(neckline, role);
+    assert.ok(html.includes(`<g transform="${neckline[2]}"><g data-staff-outfit="${outfit}"`), role);
+    const head = html.indexOf(`clip-path="url(#${neckline[1]})"`);
+    assert.ok(garment >= 0 && garment < head && head < html.indexOf('-neck)'), role);
+  }
 });
 
 

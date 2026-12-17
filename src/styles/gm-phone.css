@@ -47,7 +47,7 @@
   width: 1.85rem; height: 1.85rem; flex: none; display: grid; place-items: center;
   border: 1px solid #627995; border-radius: 50%; overflow: hidden; color: #d4e5fa; background: #293e58; font-weight: 800;
 }
-.gm-phone-avatar svg { width: 100%; height: 100%; max-width: 100%; display: block; }
+.gm-phone-avatar > svg { width: 100%; height: 100%; max-width: 100%; display: block; }
 .gm-phone-avatar svg.lucide { width: .9rem; height: .9rem; }
 .gm-contact-search {
   width: 100%; min-height: 1.85rem; padding: .29rem .55rem; border-radius: .45rem;

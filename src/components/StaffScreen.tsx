@@ -84,7 +84,10 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
           <h3>{team.name} backroom team</h3>
           <p className="muted">Review your staff, delegate practice and lineups, and make the final call.</p>
         </div>
-        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span> <a href="#staff-ratings" className="secondary-action">Staff ratings &amp; role fit</a></div>
+        <div className="staff-market-link"><span className="chip">{staff.length}/{budget.maxStaffSlots} staff slots</span>
+          <a href="#staff-workload" className="secondary-action">Workload planner</a>
+          <a href="#staff-ratings" className="secondary-action">Staff ratings &amp; role fit</a>
+        </div>
       </div>
 
       <section className="roster-summary-grid">
@@ -110,11 +113,6 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
         onClose={()=>{setRenewId(undefined);onChange(current=>!blocked&&current.department?.offer?.renewal
           &&current.department.offer.candidateId===renewTarget.id
           ? {...current,department:normaliseDepartment({...current.department,offer:undefined})}:current);}} />}
-      {children}
-
-      <StaffOutfitCollection team={team}/>
-      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
-
       <article className="panel staff-panel">
         <div className="panel-header">
           <div>
@@ -156,6 +154,11 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
           })}
         </div>
       </article>
+
+      {children}
+
+      <StaffOutfitCollection team={team}/>
+      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
 
       <section className="result-grid">
         <article className="panel staff-panel">

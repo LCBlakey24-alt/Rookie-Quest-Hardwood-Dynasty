@@ -21,7 +21,7 @@ export function WorkloadPlanner({ team, fixtures, plans, results, onPlan, initia
   const fixture = fixtures.find((row) => row.id === activeId) ?? fixtures[0];
   const regulation = regulationRotationMinutes(team);
   const recent = recentWorkload(team, results);
-  if (!fixture) return <section className="panel"><h2>Workload planner</h2><p>No upcoming fixtures in this window.</p></section>;
+  if (!fixture) return <section id="staff-workload" tabIndex={-1} className="panel"><h2>Workload planner</h2><p>No upcoming fixtures in this window.</p></section>;
   const plan = plans[fixture.id] ?? {};
   const available = workloadCapacity(team, plan, regulation);
   const known = nextProjection?.id === fixture.id ? nextProjection : undefined;
@@ -40,7 +40,7 @@ export function WorkloadPlanner({ team, fixtures, plans, results, onPlan, initia
     else next[id] = Number(raw);
     onPlan(fixture.id, next);
   }
-  return <section className="panel" aria-label="Workload planner">
+  return <section id="staff-workload" tabIndex={-1} className="panel" aria-label="Workload planner">
     <h2>Workload planner</h2>
     <label>Fixture <select aria-label="Workload fixture" value={fixture.id} onChange={(event) => setSelection({ from: initialFixtureId, id: event.target.value })}>
       {fixtures.map(({id,label,clearDays}) => <option key={id} value={id}>{label}{clearDays === undefined ? '' : ` · ${clearDays} clear days`}</option>)}
