@@ -1,9 +1,9 @@
 .venue-office {color:#f3f4f4;background:#101923;border:1px solid #435161;border-radius:.75rem;overflow:hidden}
-.venue-office>header {display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.4rem;background:linear-gradient(90deg,#101822f7,#101822bd),url('/art/title-arena.webp') center 53%/cover}
+.venue-office>header {display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.4rem;min-height:clamp(10rem,18vw,17rem);background:linear-gradient(0deg,#09121efa,transparent 88%),linear-gradient(90deg,#0c152287,transparent),var(--venue-image) 75% 42%/cover}
 .venue-office header p,.venue-office dt,.venue-item label {margin:0;color:#e6c997;font-size:.8rem;letter-spacing:.04em;font-weight:700}
 .venue-office h2,.venue-office h3 {margin:.25rem 0;font-family:var(--club-heading-font,"Barlow Condensed",sans-serif)}
 .venue-office h2 {font-size:clamp(1.8rem,4vw,3rem);line-height:1}
-.venue-office dl {display:flex;gap:1.5rem;margin:0}.venue-office dd {margin:0;font-size:1.25rem;font-weight:800}
+.venue-office dl {display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin:0}.venue-office dd {margin:0;font-size:1.25rem;font-weight:800}
 .venue-tabs,.venue-shop,.venue-promotions {padding:1rem}.venue-tabs {display:flex;gap:.5rem;border-bottom:1px solid #3a4958}
 .venue-office button,.venue-office select {font:inherit;color:#eff3f6;background:#1d2a37;border:1px solid #4b6070;border-radius:.3rem;padding:.55rem .75rem;min-height:42px}
 .venue-office button:not(:disabled) {cursor:pointer}.venue-office button:disabled {opacity:.62}
@@ -31,5 +31,18 @@
 .venue-project>p {color:#d4e1e9}.venue-project h3 {font-size:1.55rem}.venue-project button {margin:.3rem .5rem .3rem 0}
 .venue-project label {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}.venue-project progress {width:min(100%,28rem);accent-color:#dfbf85}
 
-.venue-project {display:flow-root}.venue-project-photo {float:right;width:min(30%,15rem);max-height:13rem;object-fit:cover;margin:0 0 .7rem 1rem;border-radius:.35rem}
+.venue-project {display:flow-root}.venue-project-photo {float:right;width:min(48%,32rem);aspect-ratio:3/1;object-fit:cover;margin:0 0 .7rem 1rem;border-radius:.35rem}
 @media(max-width:600px){.venue-project-photo{float:none;width:100%;height:8rem;margin:0}}
+.venue-tour { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;padding:1rem }
+.venue-tour figure { margin:0;position:relative;overflow:hidden;background:#192739 }
+.venue-tour figure:first-child { grid-column:1/-1 }
+.venue-tour img { display:block;width:100%;aspect-ratio:1;object-fit:cover }
+.venue-tour figure:first-child img { aspect-ratio:3.4 }
+.venue-tour figcaption { position:absolute;inset:auto 0 0;padding:2.5rem 1rem .75rem;background:linear-gradient(transparent,#060e18f7 80%);font-weight:750;color:white }
+@media(max-width:640px) {
+  .venue-tour { grid-template-columns:1fr }
+  .venue-tour img, .venue-tour figure:first-child img { aspect-ratio:2;object-position:75% center }
+}
+@media (forced-colors:active) { .venue-tour figcaption { position:static;padding:.5rem } }
+:root[data-high-contrast=true] .venue-tour figcaption { position:static;background:black;padding:.5rem }
+:root[data-high-contrast=true] .venue-office>header { background:#050911 }

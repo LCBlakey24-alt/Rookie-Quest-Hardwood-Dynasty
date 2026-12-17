@@ -1,6 +1,7 @@
+import { useCurrency } from './useCurrency';
 import { GMFanFeed } from './GMFanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useImperativeHandle, useEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, BatteryFull, BellRing, ChevronRight, ContactRound, Mail, MessageSquareText, Newspaper, Signal, Smartphone, Wifi, X } from 'lucide-react';
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
@@ -9,13 +10,13 @@ import { visibleMediaCase, type MediaReply } from '../game/gmMedia';
 import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
 import { worldNews } from '../game/worldNews';
-import { formatMoney } from '../game/contracts';
+import { StaffPortrait, type StaffIdentity } from './StaffPortrait';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TradeConversationView } from './TradeConversationView';
 import type { TradeActionKind, TradeConversation } from '../game/tradeConversation';
 import { createPortal } from 'react-dom';
 
-type Person = { id: string; name: string; role: string; player?: Player };
+type Person = { id: string; name: string; role: string; player?: Player; member?: StaffIdentity };
 type AppName = Channel | 'Contacts' | 'News';
 type PhoneView = AppName | 'Home';
 type TextFilter = 'All' | 'Unread' | 'Needs reply';
@@ -40,9 +41,10 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
-  messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: Person[]; clock: GMClock; dayLabel: string;
-  onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void;
+export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, onOpenInbox, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
+  homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
+  messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
+  onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
   tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
@@ -106,7 +108,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
     const timer = window.setTimeout(() => setTypingId(null), TYPING_MS);
     return () => window.clearTimeout(timer);
   }, [typingId]);
-  const people: Person[] = [...team.roster.map((p) => ({ id: p.id, name: p.name, role: p.position, player: p })), ...staff]
+  const people: Person[] = [...team.roster.map((p) => ({ id: p.id, name: p.name, role: p.position, player: p })), ...staff.map(member => ({ id: member.id, name: member.name, role: member.role, member }))]
     .sort((a, b) => a.name.localeCompare(b.name));
   const chats = new Map<string, GMMessage[]>();
   for (const message of messages) if (message.playerId && message.channel === 'Texts') {
@@ -164,6 +166,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
     setView('Contacts');
     requestAnimationFrame(() => heading.current?.focus());
   }
+  useImperativeHandle(homeRef, () => openHome);
   function openHome(button: HTMLButtonElement) {
     button.focus({ preventScroll: true });
     switchView('Home');
@@ -308,7 +311,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             </div>
           </article> : <>
             <h3 className="gm-app-title">Email</h3>
-            <p className="gm-phone-muted gm-phone-address">Inbox · gm@{team.id}.hardwood.invalid{emailCount ? ` · ${emailCount} unread` : ''}</p>
+            <p className="gm-phone-muted gm-phone-address">General Manager · {team.name}{emailCount ? ` · ${emailCount} unread` : ''}</p>
             {mail.length ? <ul className="gm-phone-list gm-mail-list">{mail.map((message) => {
               const { name } = splitSender(message.sender);
               const isNew = unreadIds(message).length > 0;
@@ -322,7 +325,10 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
                   <span className="gm-row-preview">{message.tradeLink ? 'Trade correspondence: open to see the full conversation.' : message.body}</span>
                 </span>
               </button></li>;
-            })}</ul> : <p className="gm-phone-muted">No emails yet.</p>}
+            })}</ul> : <>
+              <p className="gm-phone-muted">No personal emails yet. Club reports, results and table updates are in the Inbox.</p>
+              {onOpenInbox && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenInbox)}>Open Inbox</button>}
+            </>}
           </> : currentPerson ? <section className="gm-thread" aria-label={`Conversation with ${currentPerson.name}`}>
             <div className="gm-thread-head">
               <PhoneBack label="Texts" back={() => { setChatId(null); setTypingId(null); title.current?.focus(); }} />
@@ -449,6 +455,7 @@ function MailText({ message }: { message: GMMessage }) {
 function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
   person: Person; team: Team; heading: RefObject<HTMLHeadingElement | null>; hasThread: boolean; back: () => void; onMessage: () => void;
 }) {
+  const { compact: formatMoney } = useCurrency();
   const player = person.player;
   const contract = player?.contract;
   const rows: [string, string][] = player ? [
@@ -475,6 +482,7 @@ function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
 function PhoneAvatar({ person, team, large }: { person: Person; team: Team; large?: boolean }) {
   return <span className={`gm-phone-avatar${large ? ' gm-avatar-large' : ''}`} aria-hidden="true">
     {person.player ? <PlayerPortrait player={person.player} team={team} compact decorative />
+      : person.member ? <StaffPortrait member={person.member} team={team} />
       : initials(person.name)}
   </span>;
 }

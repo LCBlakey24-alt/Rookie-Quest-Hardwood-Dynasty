@@ -17,6 +17,6 @@ College prospects need the age and played-game thresholds. Eligible seniors join
 ## Release gates, not a production deployment
 
 - The candidate consolidates the audited stacked changes against main without replacing the live game. Compare the hosted preview's commit to the candidate branch before relying on it.
-- Board & Finance shows modelled facts, not unsigned recruitment recommendations. New leagues show prototype finance units in this screen; contract and market flows still have shared prototype wages. No exchange rate, national cap, or real cash ledger is implemented.
+- Board & Finance shows modelled facts, not unsigned recruitment recommendations. The [currency preference](CLUB_BUDGETS.md#choose-a-currency) applies fixed offline rates to fictional budgets and wages. National salary caps and a cash ledger remain outside this model.
 - Condensed schedules show fixture rounds and preparation slots instead of impossible week numbers. Real dates, back-to-backs, travel and rest still need a calendar model.
 - The remaining [GM backlog](GM_RELEASE_AUDIT.md) is still open: protective save slots/checkpoints, connected competition world, actual finances, trade rules, deeper match rules, youth and medical systems, broader device and multi-season testing, and later player career and 3D.

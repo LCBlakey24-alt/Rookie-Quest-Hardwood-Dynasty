@@ -1,0 +1,133 @@
+/* Small layout fixes from the full-game screenshot review (December 2026). */
+
+/* Academy prospects: each fact on its own line, not run together. */
+.box-score-row .academy-meta { display: block; margin-top: .15rem; }
+
+/* Contracts: details stack, the risk label fits, Renew and Release sit together. */
+.box-score-row.contract-row { grid-template-columns: minmax(0, 1fr) 5.75rem 5.75rem 8rem 7rem; align-items: center; }
+.contract-row-info > span { display: block; margin-top: .12rem; }
+.contract-row .stat-block { min-width: 0; }
+.contract-row .stat-block strong { white-space: nowrap; font-size: clamp(.95rem, 1.1vw, 1.25rem); }
+.contract-row-actions { display: flex; flex-direction: column; gap: .35rem; }
+.contract-row-actions > .option-button { width: 100%; min-height: 2.25rem; }
+@media (max-width: 900px) {
+  .box-score-row.contract-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contract-row-info, .contract-row-actions { grid-column: 1 / -1; }
+  .contract-row-actions { flex-direction: row; }
+}
+
+/* League table: club name above its country and table status. */
+.standings-team-cell > div > :is(strong, span) { display: block; }
+.standings-team-cell > div > span { margin-top: .1rem; }
+
+/* Playoff bracket: club name above its record. */
+.seed-team > div > :is(strong, span) { display: block; }
+.seed-team > div > span { margin-top: .1rem; }
+
+/* A main action that cannot be used yet must look unavailable, whatever the club colours. */
+.primary-action:disabled { opacity: .42 !important; filter: grayscale(.7); box-shadow: none !important; }
+
+/* Training calendar: dates outside the club's training window are dimmed. */
+.full-month-cell[data-outside] { opacity: .45; }
+
+/* Roster: the position dropdown gets its own room instead of running into the age. */
+.roster-table .roster-row {
+  grid-template-columns: minmax(12rem, 1.65fr) 4.9rem 2.6rem minmax(4.4rem, .65fr) 2.5rem 2.5rem minmax(5.5rem, .8fr) minmax(4.5rem, .7fr) minmax(7rem, .8fr);
+}
+.roster-row > .position-pill { min-width: 0; }
+.roster-row > .position-pill select { box-sizing: border-box; width: 100%; max-width: 100%; }
+
+/* Compact masthead on every page except the Dashboard: the club stays identified,
+   but the page itself starts much higher up on a 1080p monitor or a Steam Deck. */
+.club-branded .hero-card.gm-club-header[data-compact] {
+  min-height: 0;
+  padding: .4rem .9rem;
+  gap: .3rem .9rem;
+}
+.club-branded .gm-club-header[data-compact] > :first-child { width: 2.6rem !important; height: 2.6rem !important; }
+.club-branded .gm-club-header[data-compact] .club-identity-heading { font-size: clamp(1.2rem, 1.55vw, 1.65rem); line-height: 1.05; }
+/* Every club's wordmark font has its own line height; a fixed title box keeps the header the same height for all clubs. */
+.gm-club-header[data-compact] .gm-club-title { block-size: 2.9rem; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.gm-club-header[data-compact] .club-wordmark-place { display: inline; margin: 0 .45em 0 0; font-size: max(.68rem, .42em); vertical-align: .18em; }
+.gm-club-header[data-compact] .gm-club-title p { margin-top: .08rem; font-size: .76rem; }
+.gm-club-header[data-compact] .gm-club-record { padding-inline-start: .8rem; }
+.gm-club-header[data-compact] .gm-club-record dt { font-size: .68rem; }
+.gm-club-header[data-compact] .gm-club-record dd { font-size: 1.1rem; margin: 0; }
+.gm-club-header[data-compact] .gm-phone-quick { padding-block: .25rem; }
+
+/* The week strip on inner pages: one line per day, full text on hover. */
+.gm-calendar-strip[data-condensed] { padding: .3rem .6rem .35rem; margin-bottom: .5rem; }
+.gm-calendar-strip[data-condensed] .gm-calendar-header { min-height: 0; margin-bottom: .25rem; }
+.gm-calendar-strip[data-condensed] .gm-calendar-open { padding-block: .1rem; }
+.gm-calendar-strip[data-condensed] .gm-calendar-days li {
+  display: flex; align-items: baseline; gap: .45em; min-width: 0;
+  padding: .2em .45em; white-space: nowrap; overflow: hidden; overflow-wrap: normal;
+}
+.gm-calendar-strip[data-condensed] .gm-calendar-days li > strong { flex: none; flex-wrap: nowrap; }
+.gm-calendar-strip[data-condensed] .gm-calendar-days li > span { display: inline; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.gm-calendar-strip[data-condensed] .gm-calendar-days li > .gm-calendar-meeting { display: none; }
+/* Below about 1500px (Steam Deck, 720p) seven one-line days would cut most labels short:
+   stack each day's date over its plan, both kept to a single line. */
+@media (max-width: 1500px) {
+  .gm-calendar-strip[data-condensed] .gm-calendar-days li { display: block; }
+  .gm-calendar-strip[data-condensed] .gm-calendar-days li > :is(strong, span) {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}
+@media (max-width: 1500px) {
+  .gm-calendar-strip[data-condensed] .gm-calendar-days li > strong small { margin-inline-start: .35em; }
+}
+
+/* The Continue dock: one place, bottom right, on every GM page. */
+.gm-continue-dock {
+  position: fixed; inset-inline-end: 1.25rem; bottom: 1.25rem; z-index: 40;
+  display: grid; justify-items: end; gap: .3rem; max-width: min(24rem, calc(100vw - 2.5rem));
+  padding: .55rem .6rem .6rem .85rem; border: 1px solid #3a4758;
+  background: rgb(10 16 24 / .94); box-shadow: 0 12px 30px rgb(0 0 0 / .5);
+}
+.gm-continue-detail {
+  margin: 0; max-width: 100%; overflow: hidden; color: #c6d1df; font-size: .8rem; line-height: 1.25;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.gm-continue-detail > span {
+  margin-inline-end: .5em; color: var(--club-accent, #fb923c); font-size: .72rem; font-weight: 800;
+  letter-spacing: .12em; text-transform: uppercase;
+}
+.gm-continue-dock .gm-continue {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-width: 13rem; min-height: 2.9rem; padding: .55rem 1rem .55rem 1.25rem; font-size: 1.05rem;
+}
+.app-shell .content-area:has(.gm-continue-dock) { padding-bottom: 7.5rem; }
+/* With a pad in hand the prompt bar takes the bottom edge; the dock sits just above it. */
+.controller-input .gm-continue-dock { bottom: 4.6rem; }
+.controller-input .app-shell .content-area:has(.gm-continue-dock) { padding-bottom: 11rem; }
+@media (max-width: 700px) {
+  .gm-continue-dock { inset-inline: .75rem; bottom: .75rem; justify-items: stretch; max-width: none; }
+  .gm-continue-dock .gm-continue { width: 100%; min-width: 0; }
+}
+/* Keyboard and pad focus never scrolls a control to a place under the dock. */
+html:has(.gm-continue-dock) { scroll-padding-bottom: 7.5rem; }
+html:has(.controller-input .gm-continue-dock) { scroll-padding-bottom: 11rem; }
+/* Short screens (Steam Deck, 720p): the week strip already names the next day, so the dock
+   keeps only its button. */
+@media (max-height: 820px) {
+  .gm-continue-detail { display: none; }
+  .gm-continue-dock { padding: .35rem; }
+  .gm-continue-dock .gm-continue { min-width: 0; min-height: 2.6rem; padding-inline: 1rem .8rem; }
+  html:has(.gm-continue-dock) { scroll-padding-bottom: 5.5rem; }
+  .app-shell .content-area:has(.gm-continue-dock) { padding-bottom: 5.5rem; }
+}
+
+/* Playoffs: the same page for every league. Actions sit in one row, and the stage grid fits three to six rounds. */
+.playoff-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: .2rem 1rem; }
+.playoff-actions .playoff-action { inline-size: auto; min-inline-size: 13rem; }
+.playoffs-screen .playoff-stage-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+
+/* League: one table per conference or division, stacked, with the same columns everywhere. */
+.league-screen .league-table-panel + .league-table-panel { margin-top: 1rem; }
+.league-screen .table-zone { white-space: nowrap; }
+.league-screen .table-zone[data-zone="Playoffs"],
+.league-screen .table-zone[data-zone="Promotion"],
+.league-screen .table-zone[data-zone="Promotion playoffs"] { color: var(--hd-success); }
+.league-screen .table-zone[data-zone="Play-In"] { color: var(--hd-warning); }
+.league-screen .table-zone[data-zone="Relegation"] { color: var(--hd-danger, #f87171); }

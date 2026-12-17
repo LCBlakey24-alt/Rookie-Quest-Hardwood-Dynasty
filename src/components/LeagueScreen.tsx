@@ -1,89 +1,109 @@
+import type { ReactNode } from 'react';
 import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import { BSBL_RULES } from '../game/competitionRules';
+import { tableSubtitle, tableZone, type TableGroup, type TableZone } from '../game/leagueTable';
+import type { LeagueKey } from '../data/competitions';
+import { formatForNationalKey, type NationalKey } from '../data/nationalFormats';
 import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
 import type { Standing, Team } from '../types/basketball';
 
 type LeagueScreenProps = {
+  league: LeagueKey;
   focusMode: 'My Team' | 'League';
   gamesPlayed: number;
   standings: Standing[];
-  teams: Team[];
+  groups?: TableGroup[];
+  teams: readonly Team[];
   totalGames: number;
   userTeamId: string;
   usesBSBLRules?: boolean;
   rollover?: CareerHistory['rivalRollover'];
+  children?: ReactNode;
 };
 
-export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGames, userTeamId, rollover, usesBSBLRules }: LeagueScreenProps) {
+const qualifies = (zone: TableZone) => zone === 'Playoffs' || zone === 'Play-In' || zone === 'Promotion' || zone === 'Promotion playoffs';
+const zoneHelper: Record<TableZone, string> = {
+  Playoffs: 'In a playoff place', 'Play-In': 'In a Play-In place', Outside: 'Outside the playoff places',
+  Relegation: 'In a relegation place', Promotion: 'In the automatic promotion place', 'Promotion playoffs': 'In a promotion playoff place',
+};
+
+/** One League page for every competition: heading, rules, summary cards, then the same table for each conference or division. */
+export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups, teams, totalGames, userTeamId, rollover, usesBSBLRules, children }: LeagueScreenProps) {
   const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
-  const userStanding = standings.find((standing) => standing.teamId === userTeamId);
-  const userRank = userStanding ? standings.indexOf(userStanding) + 1 : 0;
-  const playoffTeams = standings.slice(0, BSBL_RULES.playoffQualifiers);
-  const chasingTeams = standings.slice(BSBL_RULES.playoffQualifiers);
-  const leader = standings[0];
-  const playoffCutline = standings[7];
-  const firstOut = standings[8];
+  const tables = groups ?? [{ rows: standings }];
+  const zones = new Map(tables.flatMap((group) => group.rows.map((row, index) => [row.teamId, tableZone(league, group.rows, index, standings)] as const)));
+  const userGroup = tables.find((group) => group.rows.some((row) => row.teamId === userTeamId)) ?? tables[0];
+  const userStanding = userGroup.rows.find((standing) => standing.teamId === userTeamId);
+  const userRank = userStanding ? userGroup.rows.indexOf(userStanding) + 1 : 0;
+  const qualifying = userGroup.rows.filter((row) => qualifies(zones.get(row.teamId) ?? 'Outside')).length;
+  const started = standings.some((row) => row.played > 0);
+  const leader = started ? [...standings].sort((a, b) => b.winPercentage - a.winPercentage || b.pointDifference - a.pointDifference)[0] : undefined;
+  const lastIn = started ? userGroup.rows[qualifying - 1] : undefined;
+  const firstOut = started ? userGroup.rows[qualifying] : undefined;
+  const playoffTeams = userGroup.rows.slice(0, qualifying);
+  const chasingTeams = userGroup.rows.slice(qualifying);
   const bestPointDifference = [...standings].sort((a, b) => b.pointDifference - a.pointDifference)[0];
   const bestOffence = [...standings].sort((a, b) => b.pointsFor - a.pointsFor)[0];
   const bestDefence = [...standings].sort((a, b) => a.pointsAgainst - b.pointsAgainst)[0];
+  const final = gamesPlayed >= totalGames;
+  const where = userGroup.name ? ` in the ${userGroup.name}` : '';
 
   return (
     <section className={focusMode === 'My Team' ? 'league-screen compact-league-screen' : 'league-screen'}>
-      <CompetitionHeading league="BSBL" title="BSBL standings" status={`${gamesPlayed}/${totalGames} games played`}
+      <CompetitionHeading league={league} title={`${league} standings`} status={`${gamesPlayed.toLocaleString('en-GB')}/${totalGames.toLocaleString('en-GB')} games played`}
         detail="Track the full table, playoff race, point difference and regular season progress." />
 
       <details className="panel" aria-label="Competition rules">
         <summary>Competition rules</summary>
-        <p><strong>On court:</strong> {BSBL_RULES.regulationQuarters} × {BSBL_RULES.quarterMinutes}-minute quarters. {usesBSBLRules
-          ? `A tied game plays as many ${BSBL_RULES.overtimeMinutes}-minute overtimes as needed.`
-          : 'This season keeps its original overtime simulation.'}</p>
-        <p><strong>Playoffs:</strong> Top {BSBL_RULES.playoffQualifiers} advance; one game per round.</p>
-        <p><strong>Final tiebreak:</strong> {usesBSBLRules
-          ? 'Head-to-head wins, then head-to-head point difference and points scored. If needed, use overall point difference, overall points scored, then a saved draw.'
-          : 'Overall point difference, then overall points scored. The new rules take effect next season.'}</p>
-        {usesBSBLRules && gamesPlayed < totalGames && <p className="muted">The table is provisional until all regular-season games are played.</p>}
-        <p><strong>Domestic trades:</strong> Through Round {BSBL_RULES.tradeThroughRound}.</p>
+        {competitionRules(league, standings.length, usesBSBLRules).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
+        {league === 'BSBL' && usesBSBLRules && !final && <p className="muted">The table is provisional until all regular-season games are played.</p>}
       </details>
       {rollover && <p className="muted" aria-label="Rival offseason changes">
         Season {rollover.season} rival offseason · {rollover.signings} signings · {rollover.renewed} renewals · {rollover.released} deals expired without renewal · {rollover.retired} retirements
       </p>}
 
       <section className="league-summary-grid">
-        <SummaryCard label="Your Position" value={userStanding ? ordinal(userRank) : '—'} helper={userStanding ? getTableStatus(userRank, standings.length) : 'Current table rank'} />
+        <SummaryCard label="Your Position" value={userStanding?.played ? ordinal(userRank) : '—'}
+          helper={userStanding?.played ? `${zoneHelper[zones.get(userTeamId) ?? 'Outside']}${where}` : 'Ranked after your first game'} />
         <SummaryCard label="League Leader" value={leader?.shortName ?? '—'} helper={leader ? `${leader.wins}-${leader.losses} · ${formatPercentage(leader.winPercentage)}` : 'Awaiting results'} />
-        <SummaryCard label="Playoff Cutline" value={playoffCutline?.shortName ?? '—'} helper={firstOut ? `${firstOut.shortName} chasing from 9th` : 'Top 8 qualify'} />
-        <SummaryCard label="Games Remaining" value={`${totalGames - gamesPlayed}`} helper="Before playoff seeding locks" />
+        <SummaryCard label="Playoff Cutline" value={lastIn?.shortName ?? '—'}
+          helper={lastIn && firstOut ? `${firstOut.shortName} chasing from ${ordinal(qualifying + 1)}` : `Top ${qualifying} qualify${tables.length > 1 ? ' in each table' : ''}`} />
+        <SummaryCard label="Games Remaining" value={Math.max(0, totalGames - gamesPlayed).toLocaleString('en-GB')} helper="Before playoff seeding locks" />
       </section>
 
-      <article className="panel league-table-panel">
+      {tables.map((group) => <article className="panel league-table-panel" key={group.name ?? 'table'}>
         <div className="panel-header">
           <div>
             <p className="eyebrow">Regular Season</p>
-            <h3>Full table</h3>
+            <h3>{group.name ?? 'Full table'}</h3>
           </div>
-          <span className="chip">{usesBSBLRules ? (gamesPlayed < totalGames ? 'Provisional table' : 'Head-to-head first') : 'Point difference tiebreaker'}</span>
+          <span className="chip">{league === 'BSBL' && usesBSBLRules === false ? 'Point difference tiebreaker' : final ? 'Final table' : 'Provisional table'}</span>
         </div>
 
-        <StatsTable label="BSBL regular season standings" columns={['Pos', 'Team', 'P', 'W', 'L', 'Win%', 'PF', 'PA', '+/-']}>
-          {standings.map((standing, index) => (
+        <StatsTable label={group.name ? `${league} ${group.name} standings` : `${league} regular season standings`}
+          columns={['Pos', 'Team', 'P', 'W', 'L', 'Win%', 'PF', 'PA', '+/-', final ? 'Finish' : 'Projected']}>
+          {group.rows.map((standing, index) => (
             <tr key={standing.teamId} aria-current={standing.teamId === userTeamId ? 'true' : undefined}>
-              <td>{index + 1}</td>
+              <td>{standing.played ? index + 1 : '—'}</td>
               <th scope="row">
                 <div className="standings-team-cell">
                   <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-table-logo" decorative />
-                  <div><strong>{standing.teamName}</strong>
-                    <span>{standing.nation} · {getTableStatus(index + 1, standings.length)}</span></div>
+                  <div><strong>{standing.teamName}{standing.teamId === userTeamId ? ' · Your club' : ''}</strong>
+                    <span>{tableSubtitle(league, standing)}</span></div>
                 </div>
               </th>
               <td>{standing.played}</td><td>{standing.wins}</td><td>{standing.losses}</td>
               <td>{formatPercentage(standing.winPercentage)}</td><td>{standing.pointsFor}</td><td>{standing.pointsAgainst}</td>
               <td>{standing.pointDifference > 0 ? `+${standing.pointDifference}` : standing.pointDifference}</td>
+              <td className="table-zone" data-zone={standing.played ? zones.get(standing.teamId) : undefined}>{standing.played ? zones.get(standing.teamId) : '—'}</td>
             </tr>
           ))}
         </StatsTable>
-      </article>
+      </article>)}
+
+      {children}
 
       {focusMode === 'League' && <>
         <section className="league-summary-panels">
@@ -97,8 +117,8 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
           </div>
           <div className="assistant-notes">
             <LeagueNote title="Title race" body={leader ? `${leader.teamName} currently set the pace at ${leader.wins}-${leader.losses}.` : 'The title race will form after fixtures are played.'} />
-            <LeagueNote title="Playoff bubble" body={playoffCutline && firstOut ? `${playoffCutline.teamName} hold 8th while ${firstOut.teamName} chase from 9th.` : 'The playoff bubble is not active yet.'} />
-            <LeagueNote title="Your situation" body={userStanding ? `${userStanding.teamName} are ${ordinal(userRank)} with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Choose a team to track your league status.'} />
+            <LeagueNote title="Playoff bubble" body={lastIn && firstOut ? `${lastIn.teamName} hold ${ordinal(qualifying)}${where} while ${firstOut.teamName} chase from ${ordinal(qualifying + 1)}.` : 'The playoff bubble is not active yet.'} />
+            <LeagueNote title="Your situation" body={userStanding?.played ? `${userStanding.teamName} are ${ordinal(userRank)}${where} with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Your position appears after your first game.'} />
           </div>
         </article>
 
@@ -111,21 +131,19 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
             <span className="chip">Team form</span>
           </div>
           <div className="assistant-notes">
-            <LeagueNote title="Best offence" body={bestOffence ? `${bestOffence.teamName} lead scoring with ${bestOffence.pointsFor} points.` : 'Awaiting games.'} />
-            <LeagueNote title="Best defence" body={bestDefence ? `${bestDefence.teamName} have allowed ${bestDefence.pointsAgainst} points.` : 'Awaiting games.'} />
-            <LeagueNote title="Best differential" body={bestPointDifference ? `${bestPointDifference.teamName} sit at ${bestPointDifference.pointDifference >= 0 ? '+' : ''}${bestPointDifference.pointDifference}.` : 'Awaiting games.'} />
+            <LeagueNote title="Best offence" body={started && bestOffence ? `${bestOffence.teamName} lead scoring with ${bestOffence.pointsFor} points.` : 'Awaiting games.'} />
+            <LeagueNote title="Best defence" body={started && bestDefence ? `${bestDefence.teamName} have allowed ${bestDefence.pointsAgainst} points.` : 'Awaiting games.'} />
+            <LeagueNote title="Best differential" body={started && bestPointDifference ? `${bestPointDifference.teamName} sit at ${bestPointDifference.pointDifference >= 0 ? '+' : ''}${bestPointDifference.pointDifference}.` : 'Awaiting games.'} />
           </div>
         </article>
       </section>
-
-
 
         <section className="league-summary-panels">
         <article className="panel league-mini-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Playoff Zone</p>
-              <h3>Top 8</h3>
+              <p className="eyebrow">Playoff Zone{userGroup.name ? ` · ${userGroup.name}` : ''}</p>
+              <h3>Top {qualifying}</h3>
             </div>
             <span className="chip">In</span>
           </div>
@@ -140,12 +158,56 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
             </div>
             <span className="chip">Out</span>
           </div>
-          <MiniTeamList logoSources={logoSources} standings={chasingTeams} startRank={9} />
+          <MiniTeamList logoSources={logoSources} standings={chasingTeams} startRank={qualifying + 1} />
         </article>
         </section>
       </>}
     </section>
   );
+}
+
+const nationalQualifying: Record<string, string> = {
+  'eight': 'Top eight qualify for the playoffs.',
+  'six-plus-four': 'Top six qualify directly; 7–10 enter the Play-In.',
+  'top-six': 'Top two have a bye. Seeds 3–6 play the first round.',
+  'top-twelve': 'Top four have a bye. Seeds 5–12 play the first round.',
+  'top-sixteen': 'Top sixteen begin in the round of 16.',
+  'japan': 'Top three per division and the next two best overall qualify.',
+  'oceania': 'Top two qualify directly for the semifinals. Seeds 3–6 enter the Play-In.',
+};
+
+/** The rule lines behind each league's table, in the same order for every league. */
+function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: boolean): { label: string; text: string }[] {
+  if (league === 'BSBL') return [
+    { label: 'On court', text: `${BSBL_RULES.regulationQuarters} × ${BSBL_RULES.quarterMinutes}-minute quarters. ${usesBSBLRules
+      ? `A tied game plays as many ${BSBL_RULES.overtimeMinutes}-minute overtimes as needed.` : 'This season keeps its original overtime simulation.'}` },
+    { label: 'Playoffs', text: `Top ${BSBL_RULES.playoffQualifiers} advance; one game per round.` },
+    { label: 'Final tiebreak', text: usesBSBLRules
+      ? 'Head-to-head wins, then head-to-head point difference and points scored. If needed, use overall point difference, overall points scored, then a saved draw.'
+      : 'Overall point difference, then overall points scored. The new rules take effect next season.' },
+    { label: 'Domestic trades', text: `Through Round ${BSBL_RULES.tradeThroughRound}.` },
+  ];
+  if (league === 'NABL') return [
+    { label: 'On court', text: '82 games per club · 41 home / 41 away · 4 × 12-minute quarters · 5-minute overtime · Six personal fouls.' },
+    { label: 'Playoffs', text: 'Per conference: seeds 1–6 enter the playoffs. Seeds 7–10 enter the Play-In. Playoff series are best of seven.' },
+    { label: 'Not included', text: 'The Draft Room uses college and overseas prospects. NABL trade rules and an in-season cup competition are not part of this build.' },
+  ];
+  if (league === 'IBL' || league === 'IB2' || league === 'ECL') {
+    const continental = league === 'ECL';
+    return [
+      { label: 'On court', text: `${continental ? '20 clubs · 38 games per club' : '18 clubs · 34 games per club'} · Home and away · 4 × 10-minute quarters · Five personal fouls.` },
+      { label: 'Playoffs', text: continental ? 'Top six go straight to the quarterfinals; 7–10 enter the Play-In. Best-of-five quarterfinals lead to a single-game Final Four at a neutral venue.'
+        : league === 'IB2' ? 'Regular-season winner goes up. Places 2–9 play best-of-five qualifiers, then a Final Four decides the other promotion spot.'
+        : 'Top eight qualify. Quarterfinals are best of three; semifinals and finals are best of five. The bottom two go down to IB2.' },
+      { label: 'Not included', text: continental ? 'Standalone competition; domestic qualification isn’t linked yet.' : 'Domestic cups, third-tier movement and real registration approvals are not modelled.' },
+    ];
+  }
+  const profile = formatForNationalKey(league as NationalKey);
+  return [
+    { label: 'On court', text: `${clubs} clubs · ${profile.games} games per club · 4 × 10-minute quarters · Five personal fouls.` },
+    { label: 'Playoffs', text: `${nationalQualifying[profile.entry]} Series lengths from first round to final: ${profile.lengths.map((n) => `best of ${n}`).join(', ')}.` },
+    { label: 'Not included', text: 'Cup competitions, promotion/relegation and international qualification aren’t active.' },
+  ];
 }
 
 type SummaryCardProps = {
@@ -192,13 +254,6 @@ function LeagueNote({ body, title }: { body: string; title: string }) {
       <span>{body}</span>
     </div>
   );
-}
-
-function getTableStatus(rank: number, totalTeams: number) {
-  if (rank <= 3) return 'Contender';
-  if (rank <= 8) return 'Playoff zone';
-  if (rank <= Math.ceil(totalTeams * 0.75)) return 'Chasing pack';
-  return 'Struggling';
 }
 
 function formatPercentage(value: number) {

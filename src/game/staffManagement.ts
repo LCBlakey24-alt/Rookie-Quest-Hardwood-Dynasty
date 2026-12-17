@@ -26,6 +26,7 @@ export type StaffTask =
   | 'Opponent Preview';
 
 export type StaffMember = {
+  portrait?: number;
   id: string;
   name: string;
   role: StaffRole;
@@ -72,7 +73,7 @@ export type DelegatedStaffReport = {
 
 export const starterStaffPool: StaffMember[] = [
   {
-    id: 'staff-mara-owen',
+    id: 'staff-mara-owen', portrait: 0,
     name: 'Mara Owen',
     role: 'Assistant Coach',
     salary: 42000,
@@ -88,7 +89,7 @@ export const starterStaffPool: StaffMember[] = [
     assignedTasks: ['Rotation Advice', 'Opponent Preview'],
   },
   {
-    id: 'staff-jalen-reece',
+    id: 'staff-jalen-reece', portrait: 1,
     name: 'Jalen Reece',
     role: 'Head Scout',
     salary: 36000,
@@ -104,7 +105,7 @@ export const starterStaffPool: StaffMember[] = [
     assignedTasks: ['Player Evaluation', 'Scouting Reports', 'Free Agent Shortlist'],
   },
   {
-    id: 'staff-elsie-ward',
+    id: 'staff-elsie-ward', portrait: 2,
     name: 'Elsie Ward',
     role: 'Development Coach',
     salary: 31000,
@@ -120,7 +121,7 @@ export const starterStaffPool: StaffMember[] = [
     assignedTasks: ['Training Plans'],
   },
   {
-    id: 'staff-tommy-kaur',
+    id: 'staff-tommy-kaur', portrait: 3,
     name: 'Tommy Kaur',
     role: 'Physio',
     salary: 28000,

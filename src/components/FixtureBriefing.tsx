@@ -1,7 +1,7 @@
+import { venueArt } from './venueArt';
 import { KitThumbnail } from './UniformImage';
-import { clubStrip, kitSides, type KitSide } from '../game/clubVisuals';
-import { contrast } from '../game/clubTheme';
-import type { KitPair } from '../game/fixtureUniforms';
+import { kitSides, type KitSide } from '../game/clubVisuals';
+import { shirtContrast, fixtureKits, type KitPair } from '../game/fixtureUniforms';
 import { getTeamProfile } from '../data/teamProfiles';
 import { clubThemeProperties } from '../game/clubTheme';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
@@ -17,6 +17,7 @@ type Props = {
   fixture: Fixture;
   day?: number;
   capacity?: number;
+  grade?: number;
   onArena?: () => void;
   home: Team;
   away: Team;
@@ -46,7 +47,7 @@ function RecentForm({ team, games }: { team: Team; games: SimulatedGameResult[] 
   </ol>;
 }
 
-export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, onArena, kits, onKits }: Props) {
+export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, grade, onArena, kits, onKits }: Props) {
   const record = (club: Team) => standings.find(row => row.teamId === club.id);
   const recent = (club: Team) => results.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).slice(-5);
   const homeRow = record(home);
@@ -58,9 +59,10 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results, 
   const venue = fixture.neutralVenue ? 'Neutral court' : getTeamProfile(home.id)?.arena || home.city;
   const average = (row: Standing | undefined, stat: 'pointsFor' | 'pointsAgainst') =>
     row?.played ? (row[stat] / row.played).toFixed(1) : '—';
+  const recommended = kits && fixtureKits(home, away, 0, fixture.id);
   const hasResults = Boolean(homeRow?.played || awayRow?.played);
 
-  return <section className="fixture-briefing" aria-label="Matchup report">
+  return <section className="fixture-briefing" style={venueArt(grade)} data-venue-grade={grade} aria-label="Matchup report">
     <header className="briefing-context">
       <strong>Round {fixture.round}</strong>
       {day !== undefined && <time dateTime={fixtureIsoDate(day)}>{fixtureDate(day, true)}</time>}
@@ -92,8 +94,11 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results, 
             {kitSides.map(side => <option value={side} key={side}>{side==='alternate'?'Third':side==='home'?'Home':'Away'}</option>)}
           </select></span></label>;
       })}
-      {contrast(clubStrip(home,kits.home).body,clubStrip(away,kits.away).body)<3 &&
-        <p role="status">These shirts have similar colours. Choose a contrasting strip.</p>}
+      {shirtContrast(home, kits.home, away, kits.away)<3 &&
+        <p role="status">These shirts have similar colours. Choose a contrasting strip.
+          {onKits && recommended && shirtContrast(home, recommended.home, away, recommended.away) >= 3 &&
+            <button type="button" className="secondary-action" onClick={() => onKits(recommended)}>Use suggested uniforms</button>}
+        </p>}
     </fieldset>}
     <p className="briefing-series"><strong>Last meeting</strong><span>{meeting
       ? `${lastHome.name} ${meeting.homeScore}–${meeting.awayScore} ${lastAway.name}`

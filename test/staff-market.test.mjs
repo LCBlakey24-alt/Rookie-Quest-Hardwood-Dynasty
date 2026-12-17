@@ -65,3 +65,15 @@ test('dedicated recruitment panel exposes role duties, sortable ratings and hone
   assert.match(html, /Writes named scouting reports/);
   assert.match(html, /aria-label="Hire [^"]+"/);
 });
+
+test('staff recruitment uses the same financial units as the club offer', async () => {
+  const { competitions } = await vite.ssrLoadModule('/src/data/competitions.ts');
+  const { CurrencyContext } = await vite.ssrLoadModule('/src/components/useCurrency.ts');
+  const render = (team, code) => renderToStaticMarkup(createElement(CurrencyContext.Provider,
+    { value: code }, createElement(StaffMarket, { team, onHire() {} })));
+  const domestic = render(teams[0], 'GBP');
+  const international = render(competitions.NABL.teams[0], 'USD');
+  assert.match(domestic, /£[\d,]+ remaining/);
+  assert.match(international, /\$[\d,]+ remaining/);
+  assert.doesNotMatch(international, /£/);
+});

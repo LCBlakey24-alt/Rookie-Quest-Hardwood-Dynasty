@@ -56,7 +56,10 @@ with sync_playwright() as pw:
         schedule.press('Enter')
         expect(schedule).to_be_focused()
         expect(schedule).to_have_attribute('aria-current', 'page')
-        assert bounds(calendar)[2:] == calendar_before[2:]
+        # Away from the Dashboard the week strip is condensed on purpose: same width, never taller.
+        expect(calendar).to_have_attribute('data-condensed', 'true')
+        condensed = bounds(calendar)
+        assert condensed[2] == calendar_before[2] and condensed[3] <= calendar_before[3], (condensed, calendar_before)
         # Detect a replaced/animated header, even after the fade would have finished.
         header_handle = header.element_handle()
         page.get_by_role('button', name='Settings', exact=True).click()

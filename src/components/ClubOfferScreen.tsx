@@ -1,5 +1,8 @@
+import { useCurrency } from './useCurrency';
+import { startingGrade } from '../game/arenaDevelopment';
+import { venueArt } from './venueArt';
 import { ClubWordmark } from './ClubWordmark';
-import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
+import { openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import type { BoardEmployment } from '../game/boardEmployment';
 import { ClubKits } from './ClubKits';
@@ -29,15 +32,15 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
-  const money = (value: number) => budgetMoney(value, rules !== BSBL_RULES.id);
   const budget = openingClubBudget(team, rules);
   const league = leagueForRules(rules);
+  const { exact: money } = useCurrency(league);
   const prospect = offer.prospect;
   const featuredPlayers = [...offer.keyPlayers];
   if (prospect && !featuredPlayers.some(player => player.id === prospect.id)) featuredPlayers.push(prospect);
-  const trainingLead = dutyLead(undefined, 'training').member;
-  const lineupLead = dutyLead(undefined, 'lineup').member;
-  const routine = startingManagement(preset, reviewer || null);
+  const routine = startingManagement(preset, reviewer || null, team.id);
+  const trainingLead = dutyLead(routine.department, 'training').member;
+  const lineupLead = dutyLead(routine.department, 'lineup').member;
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -46,7 +49,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
 
   return (
     <section className="gm-job club-branded club-offer" aria-label="Club offer" data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
-      <header className="offer-masthead">
+      <header className="offer-masthead" style={venueArt(startingGrade(team, league))}>
         <div className="offer-club-lockup">
           <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={88} decorative />
           <div>

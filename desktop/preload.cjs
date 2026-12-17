@@ -5,7 +5,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-const careers = Object.fromEntries(['list', 'get', 'put', 'add', 'remove', 'getCurrent', 'setCurrent']
+const careers = Object.fromEntries(['list', 'get', 'previous', 'put', 'add', 'remove', 'getCurrent', 'setCurrent']
   .map(operation => [operation, (...args) => ipcRenderer.invoke('hd:careers:' + operation, ...args)]));
 
 contextBridge.exposeInMainWorld('hardwoodDesktop', {

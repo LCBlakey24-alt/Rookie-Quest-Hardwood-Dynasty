@@ -1,9 +1,9 @@
+import { useCurrency } from './useCurrency';
 import { currentBoardApplication, type BoardEmployment, type BoardVacancy } from '../game/boardEmployment';
 import type { previewClubAppointment } from '../game/clubAppointment';
-import { budgetMoney } from '../game/clubBudgets';
-import { formatMoney } from '../game/contracts';
 
 export function BoardEmploymentPanel({ clubName, board }: { clubName: string; board: BoardEmployment }) {
+  const { exact: formatMoney, boardLetter } = useCurrency();
   return <article className="panel" aria-label="Board of directors">
     <div className="panel-header">
       <div><p className="eyebrow">Board of directors</p><h3>{clubName}</h3></div>
@@ -23,7 +23,7 @@ export function BoardEmploymentPanel({ clubName, board }: { clubName: string; bo
       {board.ledger.slice(-8).reverse().map(({ game, kind, message }, index) => (
         <li key={`${game}-${kind}-${index}`} className="assistant-note">
           <strong>{kind} · {game === 0 ? 'Before league game 1' : `After league game ${game}`}</strong>
-          <span>{message}</span>
+          <span>{boardLetter(message)}</span>
         </li>
       ))}
     </ol>
@@ -34,6 +34,7 @@ export function EmploymentJobCentre({ board, vacancies, formerClub, nextSeason, 
   board: BoardEmployment; vacancies: (BoardVacancy & { budget?: ReturnType<typeof previewClubAppointment> })[]; formerClub: string; nextSeason: number;
   onApply: (id: string) => void; onAccept: (id: string) => void; onMenu: () => void; onExport: () => void;
 }) {
+  const { exact } = useCurrency();
   return <main className="gm-setup-page gm-employment-page">
     <div className="gm-setup-bar">
       <button className="secondary-action" onClick={onMenu}>Main menu</button>
@@ -55,11 +56,11 @@ export function EmploymentJobCentre({ board, vacancies, formerClub, nextSeason, 
               ? <p role="status"><strong>{application.status}.</strong> {application.reason}</p>
               : <button className="secondary-action" onClick={() => onApply(vacancy.clubId)}>Apply to {vacancy.teamName}</button>}
             {vacancy.budget && application?.status !== 'Declined' && <ul aria-label={`${vacancy.teamName} annual player budget`}>
-              <li>Annual player budget: <strong>{budgetMoney(vacancy.budget.limit, false)}</strong></li>
-              <li>Wages already committed: {budgetMoney(vacancy.budget.payroll, false)}</li>
-              <li>Room to sign players: {budgetMoney(vacancy.budget.signingRoom, false)}</li>
+              <li>Annual player budget: <strong>{exact(vacancy.budget.limit)}</strong></li>
+              <li>Wages already committed: {exact(vacancy.budget.payroll)}</li>
+              <li>Room to sign players: {exact(vacancy.budget.signingRoom)}</li>
               {vacancy.budget.boardTarget !== vacancy.budget.limit &&
-                <li>Board wage target: {budgetMoney(vacancy.budget.boardTarget, false)}</li>}
+                <li>Board wage target: {exact(vacancy.budget.boardTarget)}</li>}
             </ul>}
             {application?.status === 'Offered' && vacancy.budget && <button className="primary-action" onClick={() => onAccept(vacancy.clubId)}>
               Accept {vacancy.teamName} job

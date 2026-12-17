@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     button('Accept job').click()
     button('Main menu').click()
     solo()
+    expect(page.locator(".solo-faces img")).to_have_count(6)
     count = page.locator('.solo-faces img').evaluate_all('async imgs => {await Promise.all(imgs.map(i=>i.decode())); return new Set(imgs.map(i=>i.src)).size}')
     assert count == 6
     page.get_by_label('Player name').fill('Jules Rowan')

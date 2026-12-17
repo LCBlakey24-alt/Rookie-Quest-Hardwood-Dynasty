@@ -1,10 +1,10 @@
+import { useCurrency } from './useCurrency';
 import { useState } from 'react';
 import { roleFit, roleInterest, staffRatingGroups, staffRatingLabels, staffRatings, staffRoles, type StaffSkill } from '../game/staffRatings';
 import type { StaffMember, StaffRole } from '../game/staffManagement';
 
-const money = (wage: number) => `£${wage.toLocaleString('en-GB')}/yr`;
-
 export function StaffRatingsPanel({ members, available }: { members: StaffMember[]; available: StaffMember[] }) {
+  const { exact: money } = useCurrency();
   const everyone = [...members, ...available];
   const [personId, setPersonId] = useState(everyone[0]?.id);
   const [targetRole, setTargetRole] = useState<StaffRole>('Recruitment Scout');
@@ -38,7 +38,7 @@ export function StaffRatingsPanel({ members, available }: { members: StaffMember
       <div className="staff-practice-grid">
         <div className="staff-card staff-rating-card" aria-live="polite">
           <h4>{member.name}</h4>
-          <p className="muted">{member.role} · {member.personality} · {money(member.salary)}</p>
+          <p className="muted">{member.role} · {member.personality} · {money(member.salary)}/yr</p>
           <dl className="staff-rating-list">
             <div><dt>Primary role fit</dt><dd>{main.score}/100</dd></div>
             <div><dt>{targetRole} fit</dt><dd>{target.score}/100</dd></div>
@@ -85,7 +85,7 @@ export function StaffRatingsPanel({ members, available }: { members: StaffMember
             <thead><tr><th scope="col">Candidate</th><th scope="col">Primary job</th><th scope="col">Role fit</th><th scope="col">Listed wage</th><th scope="col">Interest</th></tr></thead>
             <tbody>{compare.map(({ candidate, fit, interest: chance }) => <tr key={candidate.id}>
               <th scope="row"><button className="secondary-action" onClick={() => setPersonId(candidate.id)} aria-pressed={member.id === candidate.id}>{candidate.name}</button></th>
-              <td>{candidate.role}</td><td>{fit}/100</td><td>{money(candidate.salary)}</td><td>{chance.level}</td>
+              <td>{candidate.role}</td><td>{fit}/100</td><td>{money(candidate.salary)}/yr</td><td>{chance.level}</td>
             </tr>)}</tbody>
           </table>
         </div>

@@ -26,6 +26,8 @@ export type TeamTrainingPlan = {
 
 export type TrainingMonthDay = {
   day: number; number: number; inMonth: boolean; today: boolean; locked: boolean;
+  /** Before the club's first training week or after its last: no team training happens. */
+  outside?: true;
   match?: string; plan: TrainingDayPlan; individuals?: Record<string, PlayerTrainingAssignment>;
 };
 export type TeamTrainingMonth = {
@@ -101,6 +103,7 @@ export function buildTeamTrainingMonth(month: number, today: number, earliest: n
   return { month, label: gameMonthLabel(month), canPrevious: month > gameDateMonth(earliest), canNext: month < gameDateMonth(latest),
     days: gameMonthCells(month).map((entry) => ({
       ...entry, today: entry.day === today, locked: !entry.inMonth || !editable(entry.day),
+      ...(entry.inMonth && !matches.has(entry.day) && (entry.day < earliest || entry.day > latest) ? { outside: true as const } : {}),
       match: matches.get(entry.day), plan: matches.has(entry.day) ? {} : trainingForDay(plan ? { ...plan, enabled: true } : undefined, entry.day),
       ...(!matches.has(entry.day) && plan?.individual?.[entry.day] ? { individuals: individualTrainingForDay(plan, entry.day) } : {}),
     })) };

@@ -1,3 +1,8 @@
+import { LeadTrack, GameStar } from './Broadcast';
+import { margins } from '../game/broadcast';
+import { GameShotChart } from './GameShotChart';
+import { mergeShotLines } from '../game/playerSkills';
+import { reportClub } from '../game/matchPresentation';
 import { KitThumbnail } from './UniformImage';
 import { ArenaInterior } from './ArenaInterior';
 import type { SimulatedGameResult, PlayerBoxScore } from '../game/simulateGame';
@@ -25,6 +30,7 @@ function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]
 }
 
 export function ResultScorecard({ game, home, away }: { game: SimulatedGameResult; home: Team; away: Team }) {
+  const uniforms = { home: reportClub(home, game.presentation, 'home'), away: reportClub(away, game.presentation, 'away') };
   const winner = game.winnerTeamId === home.id ? home : away;
   const margin = Math.abs(game.homeScore - game.awayScore);
   const overtimeCount = game.overtimePeriods?.length ?? 0;
@@ -40,7 +46,7 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
   const leaders = homeBoxScore.some(row => row.points > 0) && awayBoxScore.some(row => row.points > 0);
 
   return <article className="result-scorecard" aria-labelledby="final-report-heading">
-    <MatchVenueHeader title="Match report" headingId="final-report-heading" home={home} neutral={game.neutralVenue}
+    <MatchVenueHeader title="Match report" grade={game.presentation?.grade} headingId="final-report-heading" home={home} neutral={game.neutralVenue}
       rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
     {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
     {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
@@ -48,9 +54,22 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       <strong>Final</strong>
       {(game.overtime || overtimeCount > 0) && <span>{overtimeCount > 1 ? overtimeCount + 'OT' : 'OT'}</span>}
     </MatchScoreboard>
+    <div className="final-spotlight">
+      <GameStar game={game} home={uniforms.home} away={uniforms.away}/>
+      {splits.length > 0 && <LeadTrack home={uniforms.home} away={uniforms.away} points={margins(splits)} />}
+    </div>
+    {[homeBoxScore, awayBoxScore].map((rows, i) => {
+      if (!rows.some(row => row.shooting?.spots)) return null;
+      const team = i === 0 ? home : away;
+      const shots = rows.map(row => row.shooting).reduce(mergeShotLines, undefined);
+      return <details className="result-uniforms" key={team.id}>
+        <summary>{team.name} shot map</summary>
+        <GameShotChart title={team.shortName + ' shot chart'} shooting={shots} />
+      </details>;
+    })}
     {game.kits && <details className="result-uniforms"><summary>Game uniforms</summary><div className="directory-uniforms">
       {(['home','away'] as const).map(side => {
-        const team = side==='home' ? home : away;
+        const team = uniforms[side];
         const strip = game.kits![side];
         return <figure key={side}><KitThumbnail team={team} side={strip}/><figcaption>{team.shortName} · {strip==='alternate'?'Third':strip==='home'?'Home':'Away'}</figcaption></figure>;
       })}
@@ -68,8 +87,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       </section>}
       {leaders && <section className="result-leaders" aria-labelledby="result-scorers-heading">
         <h3 id="result-scorers-heading">Leading scorers</h3>
-        <ScoringLeaders team={home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
-        <ScoringLeaders team={away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
+        <ScoringLeaders team={uniforms.home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
+        <ScoringLeaders team={uniforms.away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
       </section>}
     </div>}
   </article>;

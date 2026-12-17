@@ -1,4 +1,4 @@
-import { StaffGarment } from './StaffGarment';
+import { StaffGarment, StaffNeckline, staffPortraitFit } from './StaffGarment';
 import type { StaffOutfit } from '../game/staffOutfits';
 import { UniformImage } from './UniformImage';
 import { useStudioPortrait } from './useStudioPortrait';
@@ -117,6 +117,7 @@ type PortraitProps = {
   kitSide?: KitSide;
   staffOutfit?: StaffOutfit;
   staffPortraitId?: string;
+  staffFace?: number;
   mediaFace?: number;
 };
 
@@ -126,7 +127,7 @@ const trainingVest = {
   pattern: 'pillars', wordmark: '', font: undefined,
 } as const;
 
-export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId }: PortraitProps) {
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId, staffFace }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
@@ -138,7 +139,8 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const photo = mediaFace ?? (player.appearance ? undefined : featuredPhotos[player.id]);
   // National rosters number their players in the original lineup. Casting from the
   // permanent ID keeps the same face when a player changes clubs or kit.
-  const stockPlate = portraitPlate(player, compact);
+  const staffPlate = staffFace === undefined ? undefined : import.meta.env.BASE_URL + 'art/staff-portraits/' + staffFace + '.webp';
+  const stockPlate = staffPlate ?? portraitPlate(player, compact);
   const appearance = useMemo(() => {
     if (player.appearance?.version === 2 || photo !== undefined || stockPlate) return player.appearance;
     const face = rosterBankAppearance(player.id);
@@ -202,11 +204,14 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
       </linearGradient>
       <clipPath id={`${id}-head`}><path d={faceShapes[a.face]}/></clipPath>
       <clipPath id={`${id}-hairline`}><path d={hairShape || 'M0 0Z'}/></clipPath>
+      {staffOutfit && <clipPath id={`${id}-collar`}><StaffNeckline outfit={staffOutfit}/></clipPath>}
       <clipPath id={`${id}-jersey`}><path d={uniform}/></clipPath>
     </defs>
     <path d={backboard} fill={`url(#${id}-studio)`}/>
     <path d="M0 0h76L0 87Z" fill="#e2ece2" opacity=".05"/>
     <path d="M120 0v144H31l78-79Z" fill="#0e1723" opacity=".21"/>
+    {staffOutfit && <g transform={staffPortraitFit}><StaffGarment outfit={staffOutfit} team={team}/></g>}
+    <g clipPath={staffOutfit ? `url(#${id}-collar)` : undefined}>
     <path d={staffOutfit ? 'M42 94h36l4 48H38Z' : shoulders} fill={`url(#${id}-neck)`}/>
     {(!studio || studio.failed || loaded === false) && !loaded && <g data-portrait-layer="illustration">
       <path d="M45 96q13 12 30 2l2 6q-13 5-15 15-16-6-17-23Z" fill={shadow} opacity=".62"/>
@@ -287,13 +292,17 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     </g>}
     {studio && !studio.failed && loaded === undefined && <path aria-hidden="true"
       d="M32 64Q29 26 59 25Q91 25 88 59L86 78Q80 99 61 103Q39 100 34 80Z" fill="#334554"/>}
-    {plate && loaded !== false && <image key={plate} href={plate} x={studio || photoPath ? 5 : 18} y="7" width={studio || photoPath ? 110 : 84} height="119"
-      preserveAspectRatio={studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
+    {plate && loaded !== false && <image key={plate} id={staffOutfit ? `${id}-plate` : undefined} href={plate} x={studio || photoPath || staffPlate ? 5 : 18} y={staffPlate ? 5 : 7} width={studio || photoPath || staffPlate ? 110 : 84} height={staffPlate ? 113 : 119}
+      preserveAspectRatio={staffPlate ? 'none' : studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
       onLoad={() => { settle(plate, true); setResolvedPlate({ path: plate, loaded: true }); }}
       onError={() => { settle(plate, false); setResolvedPlate({ path: plate, loaded: false }); }} />}
-    {staffOutfit ? <g transform="translate(-39 88) scale(.825)">
-      <StaffGarment outfit={staffOutfit} team={team} worn/>
-    </g> : <><path d={uniform} fill={jersey.body}/>
+    {/* Extend just the lower neck texture to fill open collars without stretching the face. */}
+    {staffOutfit && plate && loaded && <svg x="0" y={staffPlate ? 112 : 114} width="120" height={staffPlate ? 32 : 30}
+      viewBox={staffPlate ? '0 112 120 3' : '0 114 120 11'} preserveAspectRatio="none" overflow="hidden">
+      <use href={`#${id}-plate`}/>
+    </svg>}
+    </g>
+    {!staffOutfit && <><path d={uniform} fill={jersey.body}/>
     <g clipPath={`url(#${id}-jersey)`}>
       <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
       <path d={uniform} fill={`url(#${id}-cloth)`}/>

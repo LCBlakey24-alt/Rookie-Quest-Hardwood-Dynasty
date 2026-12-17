@@ -10,6 +10,7 @@ export type StaffIdentity = {
   name: string;
   role: StaffRole;
   age?: number;
+  portrait?: number;
   formerPlayerId?: string;
   appearance?: PlayerAppearance;
 };
@@ -27,5 +28,5 @@ export function StaffPortrait({ member, team }: { member: StaffIdentity; team?: 
   // candidates; otherwise every keypress repaints their offline SVG headshots.
   const person = useMemo(() => ({ id, name: member.name, appearance }), [id, member.name, appearance]);
   return <PlayerPortrait player={person} team={team} compact decorative
-    staffOutfit={outfitForRole[member.role]} staffPortraitId={member.id} />;
+    staffFace={member.formerPlayerId ? undefined : member.portrait} staffOutfit={outfitForRole[member.role]} staffPortraitId={member.id} />;
 }

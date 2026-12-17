@@ -12,7 +12,7 @@
 .briefing-table :is(td, th):first-child { text-align: start; }
 .briefing-table :is(td, th):last-child { text-align: end; }
 .briefing-table thead {
-  background: linear-gradient(90deg, #0c1521f0, #0c1521ab, #0c1521e8), var(--game-arena, url('/art/nabl-arena.webp')) center 51% / cover;
+  background: linear-gradient(90deg, #0c1521f0, #0c1521ab, #0c1521e8), var(--venue-image, var(--game-arena, url('/art/nabl-arena.webp'))) 75% 36% / cover;
 }
 .app-shell[data-arena="domestic"] .fixture-briefing { --game-arena: url('/art/bsbl-arena.webp'); }
 .briefing-club { position: relative; display: flex; gap: .65rem; align-items: center; min-height: 5.7rem; }

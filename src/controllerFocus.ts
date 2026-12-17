@@ -60,7 +60,8 @@ function moveFocus(direction: Direction) {
   let nearest: HTMLElement | undefined;
   let nearestRect: DOMRect | undefined;
   for (const control of controls) {
-    if (control === active || (region && !region.contains(control))) continue;
+    // The Continue dock floats over the page: Y (or Space) reaches it, the D-pad passes it by.
+    if (control === active || control.hasAttribute('data-dpad-skip') || (region && !region.contains(control))) continue;
     // A scrolling region that holds controls is not a stop of its own: the D-pad goes
     // straight to the controls inside it, which would otherwise be out of reach.
     if (!control.matches(interactive) && controls.some(inner => inner !== control && control.contains(inner))) continue;
@@ -176,7 +177,8 @@ function changeNumber(input: HTMLInputElement, direction: Direction) {
   const max = input.max === '' ? Infinity : Number(input.max);
   const steps = (max - min) / step;
   const wide = Number.isFinite(steps) && steps > 200;
-  const large = wide ? 10 ** Math.floor(Math.log10((max - min) / 50)) : steps > 20 ? step * 5 : step;
+  // Scale in whole input steps so a converted wage always stays on its grid.
+  const large = wide ? step * 10 ** Math.floor(Math.log10(steps / 50)) : steps > 20 ? step * 5 : step;
   const small = wide ? Math.max(step, large / 10) : step;
   const size = direction === 'up' || direction === 'down' ? large : small;
   const sign = direction === 'up' || direction === 'right' ? 1 : -1;
@@ -248,11 +250,13 @@ function toggleMenu() {
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
 
-/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day); A then
- *  confirms it. An action marked "press" (play and pause in a live match) is pressed straight away. */
+/** Y / Triangle: jump to the page's main "continue" action; A then confirms it. The Continue button
+ *  (marked "continue") wins when it is shown; otherwise the page's first marked action is used, such as
+ *  the next playoff game. An action marked "press" (play and pause in a live match) is pressed straight away. */
 function focusPrimary() {
   if (document.querySelector('dialog:modal')) return false;
-  const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
+  const marked = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).filter(usable);
+  const target = marked.find((control) => control.dataset.controllerPrimary === 'continue') ?? marked[0];
   if (!target) return false;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -309,6 +313,7 @@ export function enableControllerFocus() {
   let eraseHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
+  let directionSamples = 0;
   const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
 
   function poll(now: number) {
@@ -332,7 +337,10 @@ export function enableControllerFocus() {
     const erase = Boolean(pad.buttons[2]?.pressed) && controllerKeyboardOpen();
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
-    const move = direction && (firstMove || now >= nextRepeat);
+    // A long render between the press and the next sample is not evidence
+    // that a tap was intended to repeat. Require one more held sample.
+    directionSamples = !direction ? 0 : firstMove ? 1 : directionSamples + 1;
+    const move = direction && (firstMove || (directionSamples >= 3 && now >= nextRepeat));
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
       || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {

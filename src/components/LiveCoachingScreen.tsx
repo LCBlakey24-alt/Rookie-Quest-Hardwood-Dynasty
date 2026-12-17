@@ -1,3 +1,6 @@
+import { LeadTrack, TipOff } from './Broadcast';
+import { CrowdSound } from './CrowdSound';
+import { intervalRead, margins } from '../game/broadcast';
 import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { MatchVenueHeader } from './MatchVenueHeader';
 import { LivePeriodScores } from './LivePeriodScores';
@@ -21,6 +24,20 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
+  const desk = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const controls = desk.current;
+    const board = controls?.querySelector<HTMLElement>('.broadcast-board');
+    if (!controls || !board) return;
+    // On phones only the score sticks. On TV the entire control bar can wrap.
+    const observer = new ResizeObserver(() => {
+      const height = controls.offsetHeight || board.offsetHeight;
+      controls.parentElement?.style.setProperty('--broadcast-clearance', (height + 12) + 'px');
+    });
+    observer.observe(controls);
+    observer.observe(board);
+    return () => observer.disconnect();
+  }, []);
   const [playback, setPlayback] = useState<'paused' | 'minute' | 'playing'>('paused');
   const [speed, setSpeed] = useState(() => playbackSpeed(readLocalPreference(playbackPreference)));
   const timing = playbackSpeeds[speed];
@@ -131,8 +148,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
-    <MatchVenueHeader title="Match night" home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
-    <div className="broadcast-desk">
+    <MatchVenueHeader title="Match night" grade={match.presentation?.grade} home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
+    <div ref={desk} className="broadcast-desk">
       <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
         away={{ team: match.away.team, score: displayed.away }}
         animateScores={!quiet}>
@@ -159,12 +176,20 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         }}>
           {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
         </select></label>
+        <CrowdSound playing={watching} score={displayed.home + displayed.away} grade={match.presentation?.grade} />
         {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
           ? <span>Pause to make substitutions or change tactics.</span>
           : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
+    {time.total === 0 ? <TipOff match={match} live={live} /> :
+      <LeadTrack home={match.home.team} away={match.away.team}
+        points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),
+          { ...displayed, label: periodName(time.index) })} />}
+    {atBreak && !time.finished && <p className="interval-read">
+      <strong>Coach’s read · </strong>{intervalRead(displayed.home, displayed.away, live.sides === 'home')}
+    </p>}
     {match.neutralVenue && <p className="muted">Neutral court · Neither club has home advantage.</p>}
     {atBreak && !time.finished && <p className="broadcast-break" role="status" ref={intervalBanner} key={time.index}>
       <strong>{periodName(time.index)} complete</strong> · Set the lineup and tactics for {periodName(time.index + 1)}.
@@ -207,7 +232,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
                   {p.name} · {p.position}{p.id !== id ? ' · Bench' : ''}
                   {live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}
                   {p.injury ? ' · Injured' : ''}
-                  {strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}
+                  {strain && !animating && courtRatingLoss(p, strain[p.id] ?? 0) >= .05 ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}
                 </option>)}
             </select>
           </label>;

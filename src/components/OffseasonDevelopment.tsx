@@ -1,6 +1,6 @@
+import { useCurrency } from './useCurrency';
 import { budgetForCamp, campBaseline, campCandidates, campPersonality, campProviders, campSkillCap, campSkills, clubCampCoach,
   providerFocus, type CampPlan, type CampProviderId, type CampSkill } from '../game/developmentCamps';
-import { formatMoney } from '../game/contracts';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { CareerHistory } from '../types/careerSave';
 import type { Team } from '../types/basketball';
@@ -8,6 +8,7 @@ import type { Team } from '../types/basketball';
 export function OffseasonDevelopment({ team, season, history, department, choose }: {
   team: Team; season: number; history: CareerHistory; department?: StaffDepartment; choose: (plan?: CampPlan) => void;
 }) {
+  const { compact: formatMoney } = useCurrency();
   const saved = history.offseasonCamp?.season === season ? history.offseasonCamp : undefined;
   const providerId = saved?.provider && Object.hasOwn(campProviders, saved.provider) ? saved.provider : saved ? 'club' : '';
   const selected = providerId ? campProviders[providerId] : undefined;

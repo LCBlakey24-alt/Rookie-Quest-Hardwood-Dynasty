@@ -346,10 +346,10 @@ function createInboxMessages({
   messages.push({
     id: `league-position-${leaguePosition}-${userStanding?.wins ?? 0}-${userStanding?.losses ?? 0}`,
     type: 'Squad',
-    title: leaguePosition > 0 ? `League position: ${getOrdinalPosition(leaguePosition)}` : 'League position pending',
-    body: userStanding ? `${selectedTeam.name} have a ${userStanding.wins}-${userStanding.losses} record with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Simulate your first game to generate a league position.',
+    title: leaguePosition > 0 && userStanding?.played ? `League position: ${getOrdinalPosition(leaguePosition)}` : 'League position pending',
+    body: userStanding?.played ? `${selectedTeam.name} have a ${userStanding.wins}-${userStanding.losses} record with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Simulate your first game to generate a league position.',
     tag: 'Table',
-    priority: leaguePosition > 0 && leaguePosition > Math.ceil(standings.length / 2) ? 'Normal' : 'Low',
+    priority: userStanding?.played && leaguePosition > Math.ceil(standings.length / 2) ? 'Normal' : 'Low',
   });
 
   const weightedMessages = focusMode === 'My Team'

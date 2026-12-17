@@ -1,3 +1,4 @@
+import { useCurrency } from './useCurrency';
 import { playerRetiresThisOffseason } from '../game/careerPipeline';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
@@ -5,7 +6,7 @@ import { SeasonStatLine } from './SeasonStatLine';
 import { aggregateSeasonPlayers } from '../game/seasonPlayerStats';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { SeasonResultArchive } from '../types/careerSave';
-import { canReleasePlayer, createRenewedContract, formatMoney, getContractRiskLabel, getExpiringPlayers, getPlayerContract, getReleaseSaving, getTeamAnnualWages } from '../game/contracts';
+import { canReleasePlayer, createRenewedContract, getContractRiskLabel, getExpiringPlayers, getPlayerContract, getReleaseSaving, getTeamAnnualWages } from '../game/contracts';
 import type { Player, Team } from '../types/basketball';
 
 type ContractsScreenProps = {
@@ -20,6 +21,7 @@ type ContractsScreenProps = {
 };
 
 export function ContractsScreen({ team, season, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract, matchInProgress }: ContractsScreenProps) {
+  const { compact: formatMoney } = useCurrency();
   const [league, playoffs] = useMemo(() => [leagueResults, playoffResults].map((results) =>
     new Map(aggregateSeasonPlayers(results, team.id).map((row) => [row.playerId, row]))),
     [leagueResults, playoffResults, team.id]);
@@ -61,7 +63,7 @@ export function ContractsScreen({ team, season, leagueResults, playoffResults, p
           </div>
 
           <div className="assistant-notes">
-            {createContractNotes(team).map((note) => (
+            {createContractNotes(team, formatMoney).map((note) => (
               <div className="assistant-note" key={note.title}>
                 <strong>{note.title}</strong>
                 <span>{note.body}</span>
@@ -141,6 +143,7 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
 }
 
 function ContractRow({ onReleasePlayer, onRenewContract, player, team, children, matchInProgress }: { children: ReactNode; matchInProgress: boolean; onReleasePlayer: (playerId: string) => void; onRenewContract: (playerId: string) => void; player: Player; team: Team }) {
+  const { compact: formatMoney } = useCurrency();
   const contract = getPlayerContract(player, team);
   const renewedContract = createRenewedContract(player, team);
   const releaseApproval = canReleasePlayer(team, player.id);
@@ -149,8 +152,8 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
   const canRenew = !retiring && !player.nextSeasonContract && contract.yearsRemaining <= 1;
 
   return (
-    <div className="box-score-row">
-      <div>
+    <div className="box-score-row contract-row">
+      <div className="contract-row-info">
         <strong>{player.name}</strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
         {retiring && <span>Retiring at the end of this season.</span>}
@@ -164,14 +167,16 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label="YRS" value={contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
       <StatBlock label="RISK" value={risk} />
-      {canRenew && (
-        <button className="option-button active" disabled={matchInProgress} onClick={() => onRenewContract(player.id)}>
-          Renew
+      <div className="contract-row-actions">
+        {canRenew && (
+          <button className="option-button active" disabled={matchInProgress} onClick={() => onRenewContract(player.id)}>
+            Renew
+          </button>
+        )}
+        <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
+          Release
         </button>
-      )}
-      <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
-        Release
-      </button>
+      </div>
     </div>
   );
 }
@@ -185,7 +190,7 @@ function StatBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-function createContractNotes(team: Team) {
+function createContractNotes(team: Team, formatMoney: (value: number) => string) {
   const expiringPlayers = getExpiringPlayers(team);
   const renewalNeeded = expiringPlayers.filter((player) => getPlayerContract(player, team).status === 'Renewal Needed');
   const expensivePlayers = team.roster.filter((player) => getContractRiskLabel(player, team) === 'Expensive');
