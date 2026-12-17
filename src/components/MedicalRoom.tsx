@@ -1,5 +1,5 @@
+import { useCurrency } from './useCurrency';
 import { useState } from 'react';
-import { formatMoney } from '../game/contracts';
 import { medicalBalance, medicalProviders, RECOVERY_MINUTES, REHAB_FEE } from '../game/medicalRoom';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
@@ -9,6 +9,7 @@ export function MedicalRoom({ team, department, history, season, onAction }: {
   team: Team; department?: StaffDepartment; history: CareerHistory; season: number;
   onAction: (playerId: string, staffId: string, action: 'assess' | 'rehab') => void;
 }) {
+  const { compact: formatMoney } = useCurrency();
   const providers = medicalProviders(department);
   const [preferred, setPreferred] = useState('');
   const staffId = providers.find(({ id }) => id === preferred)?.id ?? providers[0]?.id ?? '';

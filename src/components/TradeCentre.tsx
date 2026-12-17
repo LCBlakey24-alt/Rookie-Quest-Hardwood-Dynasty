@@ -1,7 +1,8 @@
+import { useCurrency } from './useCurrency';
 import { useState } from 'react';
 import { TradeConversationView } from './TradeConversationView';
 import type { TradeConversation } from '../game/tradeConversation';
-import { formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
+import { getPlayerContract, getTeamAnnualWages } from '../game/contracts';
 import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
 import { rivalCoreRoster } from '../game/rivalRollover';
 
@@ -12,6 +13,7 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
   onScout?: (offerNumber: number) => void; onMedical?: (offerNumber: number) => void;
   prefill?: TradeTerms; conversation?: TradeConversation;
 }) {
+  const { compact: formatMoney } = useCurrency();
   const [rivalId, setRival] = useState(prefill?.rivalId ?? '');
   const [outgoingId, setOutgoing] = useState(prefill?.outgoingId ?? '');
   const [incomingId, setIncoming] = useState(prefill?.incomingId ?? '');

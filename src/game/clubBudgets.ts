@@ -49,11 +49,6 @@ export function openingClubBudget(team: Team, rules?: CompetitionRulesId) {
   return { ...model, payroll, limit, room: Math.max(0, limit - payroll) };
 }
 
-export function budgetMoney(value: number, prototypeUnits: boolean) {
-  const units = new Intl.NumberFormat('en-GB').format(value);
-  return prototypeUnits ? `${units} FU` : `£${units}`;
-}
-
 /** In-game commercial backing, not real league economics. Called only on completed rollover. */
 export function settleClubBudget(history: CareerHistory, rules: CompetitionRulesId, clubId: string,
   table: readonly Standing[], games: readonly Pick<SimulatedGameResult, 'homeScore' | 'awayScore'>[]) {

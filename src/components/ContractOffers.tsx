@@ -1,5 +1,5 @@
-import { budgetMoney } from '../game/clubBudgets';
-import { isBSBLRules } from '../game/competitionRules';
+import { useCurrency } from './useCurrency';
+import { WageInput } from './WageInput';
 import { useState } from 'react';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
 import { contractNegotiationOpen, contractOfferPreview, contractTargets, offerTermsLabel,
@@ -13,11 +13,8 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
   onConfirm: () => void; onWithdraw: () => void; initialPlayerId?: string;
 }) {
   const { history, clock, offseason, blocked } = context;
-  const prototypeUnits = history.clubBudgetVersion === 1 && !isBSBLRules(history.competitionRulesId);
-  const exact = (value: number) => budgetMoney(value, prototypeUnits);
-  const describeTerms = (terms: ContractTerms) => prototypeUnits
-    ? `${exact(terms.annualWage)}/year · ${terms.yearsRemaining} year${terms.yearsRemaining === 1 ? '' : 's'} · ${terms.promisedMinutes} min/game`
-    : offerTermsLabel(terms);
+  const { exact } = useCurrency();
+  const describeTerms = (terms: ContractTerms) => offerTermsLabel(terms, exact);
   const market = [...contractTargets(context)].sort((a, b) => a.player.name.localeCompare(b.player.name, 'en-GB') || a.player.id.localeCompare(b.player.id));
   const [selection, setSelection] = useState<{ id: string; terms: ContractTerms } | undefined>(() =>
     initialPlayerId && market.some(({ player }) => player.id === initialPlayerId) ? { id: initialPlayerId, terms: blankTerms } : undefined);
@@ -72,8 +69,8 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
       </div>
       {selection && <>
         <div className="option-row contract-term-inputs">
-          <label>Annual salary ({prototypeUnits ? 'FU' : '£'}) <input type="number" min={1000} max={1000000} step={1000} value={selection.terms.annualWage || ''}
-            onChange={(event) => patch({ annualWage: Number(event.target.value) })} /></label>
+          <WageInput key={selection.id} label="Annual salary" minimum={1000} maximum={1000000} step={1000}
+            value={selection.terms.annualWage} onChange={annualWage => patch({ annualWage })} />
           <label>Contract length <select value={selection.terms.yearsRemaining}
             onChange={(event) => patch({ yearsRemaining: Number(event.target.value) as ContractTerms['yearsRemaining'] })}>
             <option value={1}>1 year</option><option value={2}>2 years</option><option value={3}>3 years</option>

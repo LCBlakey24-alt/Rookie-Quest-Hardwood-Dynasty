@@ -1,10 +1,11 @@
+import { useCurrency } from './useCurrency';
 import { useState } from 'react';
-import { formatMoney } from '../game/contracts';
 import { budgetForCamp, type CampResult } from '../game/developmentCamps';
 import { departmentMembers, type StaffDepartment } from '../game/staffDepartment';
 import type { CareerHistory } from '../types/careerSave';
 
 export function CampReports({ history, season, department }: { history: CareerHistory; season: number; department?: StaffDepartment }) {
+  const { compact: formatMoney } = useCurrency();
   const [scoutId, setScoutId] = useState('');
   const [reviewed, setReviewed] = useState<{ scout: string; playerId: string } | null>(null);
   const reports = Array.isArray(history.campResults) ? [...history.campResults].reverse() : [];
@@ -33,6 +34,7 @@ export function CampReports({ history, season, department }: { history: CareerHi
 }
 
 function CampReport({ report }: { report: CampResult }) {
+  const { compact: formatMoney } = useCurrency();
   return <section aria-label={`Season ${report.season} camp`}>
     <p><strong>After Season {report.season} · {report.playerName}</strong> · {report.provider} · {report.fee ? formatMoney(report.fee) : 'No fee'}</p>
     {report.status === 'no-show' ? <p>Did not attend. No skill gain. {report.fee > 0 && 'Fee not refunded.'}</p> :

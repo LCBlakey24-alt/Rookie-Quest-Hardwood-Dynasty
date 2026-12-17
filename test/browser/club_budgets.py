@@ -19,14 +19,14 @@ with sync_playwright() as p:
 
     page.get_by_role('button', name='NABL · US & Canada', exact=True).click()
     page.get_by_role('button', name='View club offer: Chicago Railhawks', exact=True).click()
-    expect(offer).to_contain_text('2,678,000 FU')
-    expect(offer).to_contain_text('770,000 FU / yr')
+    expect(offer).to_contain_text('$3,347,500')
+    expect(offer).to_contain_text('$962,500 / yr')
     page.get_by_role('button', name='Accept job', exact=True).click()
     board = page.get_by_role('button', name='Board & Finance', exact=True)
     board.click()
     budget = page.get_by_role('article', name='Player payroll budget')
-    expect(budget).to_contain_text('Annual player budget: 2,678,000 FU')
-    expect(budget).to_contain_text('770,000 FU room / yr')
+    expect(budget).to_contain_text('Annual player budget: $3,347,500')
+    expect(budget).to_contain_text('$962,500 room / yr')
 
     def check_offer_limit():
         page.get_by_role('button', name='Contract Offers', exact=True).click()
@@ -34,13 +34,13 @@ with sync_playwright() as p:
         values = options.locator('option').evaluate_all('(items) => items.map(x => x.value).filter(Boolean)')
         assert values
         options.select_option(values[0])
-        salary = page.get_by_label('Annual salary (FU)')
+        salary = page.get_by_label('Annual salary ($)')
         send = page.get_by_role('button', name='Send contract offer')
-        salary.fill('771000')
+        salary.fill('963750')
         expect(page.get_by_text('Board blocks wages above the signing limit', exact=False)).to_be_visible()
         expect(send).to_be_disabled()
-        salary.fill('770000')
-        expect(page.get_by_text('2,678,000 FU of 2,678,000 FU', exact=False)).to_be_visible()
+        salary.fill('962500')
+        expect(page.get_by_text('$3,347,500 of $3,347,500', exact=False)).to_be_visible()
         expect(send).to_be_enabled()
 
     check_offer_limit()
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     page.reload()
     page.get_by_role('button', name='Continue', exact=True).click()
     board.click()
-    expect(budget).to_contain_text('Annual player budget: 2,678,000 FU')
+    expect(budget).to_contain_text('Annual player budget: $3,347,500')
     check_offer_limit()
     assert not errors, errors
-    print('Compared three job offers; Chicago’s 2,678,000 FU cap and exact offer boundary match the live save after reload.')
+    print('Compared three job offers; Chicago’s $3,347,500 cap and exact offer boundary match the live save after reload.')

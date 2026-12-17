@@ -1,8 +1,8 @@
+import { useCurrency } from './useCurrency';
 import { PlayerPortraitName } from './PlayerPortrait';
 import { useState } from 'react';
 import { ACADEMY_DEAL_WAGE, ACADEMY_DEAL_YEARS, ACADEMY_FINAL_AGE, ACADEMY_SENIOR_MIN_AGE,
   academyPromotionStatus, academyScouts, type BritishAcademyState } from '../game/britishAcademy';
-import { formatMoney } from '../game/contracts';
 import { skillLabels } from '../game/playerSkills';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
@@ -19,6 +19,7 @@ type Props = {
 };
 
 export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote }: Props) {
+  const { compact: formatMoney } = useCurrency();
   const [scoutId, setScoutId] = useState('');
   const scouts = academyScouts(department);
   const scout = scouts.find((row) => row.id === scoutId) ?? scouts[0];

@@ -1,3 +1,4 @@
+import { currencyCodes, currencyChoice, currencies, currencyFor } from '../game/currency';
 import { useEffect, useState } from 'react';
 import { Check, Maximize, Minimize } from 'lucide-react';
 import { desktopBridge, type InterfaceScale } from '../game/gameStorage';
@@ -109,6 +110,21 @@ export function GameSettingsControls(props: GameSettingsProps) {
         </button>
       </div>}
       {fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
+    </section>
+    <section className="hd-options-section">
+      <h3>Finances</h3>
+      <label className="hd-options-row">Currency
+        <select aria-label="Currency" value={presentation.currency}
+          onChange={event => onPresentation({ ...presentation, currency: currencyChoice(event.target.value) })}>
+          <option value="league">Automatic</option>
+          {currencyCodes.map(code => <option key={code} value={code}>{code} · {currencies[code][0]}</option>)}
+        </select>
+      </label>
+      <p className="hd-options-help" aria-live="polite">{presentation.currency === 'league'
+        ? 'Use each league’s currency, or choose one to compare clubs worldwide.'
+        : presentation.currency === 'GBP' ? 'All amounts are shown in British pounds.'
+        : 'At the fixed game rate, £100 equals ' + currencyFor(presentation.currency).exact(100) + '.'}
+        {' '}Applies to all careers on this device. Changing currency keeps budgets and contracts intact.</p>
     </section>
     <section className="hd-options-section">
       <h3>Accessibility</h3>

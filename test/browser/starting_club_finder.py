@@ -37,14 +37,14 @@ with sync_playwright() as pw:
     offer = button('View club offer: Orlando Comets')
     offer.click()
     expect(page.locator('.offer-competition')).to_have_text('NABL · GM job offer')
-    expect(page.get_by_role('region', name='Opening budget')).to_contain_text('FU')
+    expect(page.get_by_role('region', name='Opening budget')).to_contain_text('$')
     button('Back to clubs').click()
     expect(offer).to_be_focused()
     expect(search).to_have_value('comets orlando')
     shortlist.click()
     expect(cards).to_have_count(3)
     expect(page.locator('.competition-choice[aria-pressed=true]')).to_have_count(0)
-    for club, unit in [('Bristol Breakers', '£'), ('Málaga Mareas', 'FU'), ('Orlando Comets', 'FU')]:
+    for club, unit in [('Bristol Breakers', '£'), ('Málaga Mareas', '€'), ('Orlando Comets', '$')]:
         card = cards.filter(has=button(f'Shortlist {club}'))
         expect(card.locator('dl')).to_contain_text('Room for signings')
         expect(card.locator('dd').nth(1)).to_contain_text(unit)

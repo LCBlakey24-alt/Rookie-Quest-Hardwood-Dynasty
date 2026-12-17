@@ -1,4 +1,4 @@
-import { budgetMoney } from '../game/clubBudgets';
+import { useCurrency } from './useCurrency';
 import { StaffOutfitCollection } from './StaffGarment';
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
@@ -21,7 +21,6 @@ import type { Team } from '../types/basketball';
 
 type StaffScreenProps = {
   team: Team;
-  prototypeUnits: boolean;
   routine: ManagerRoutine;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   children: ReactNode;
@@ -31,8 +30,8 @@ type StaffScreenProps = {
   employedElsewhere?: ReadonlySet<string>;
 };
 
-export function StaffScreen({ team, prototypeUnits, routine, onChange, children, employedElsewhere, season, currentSeason, blocked }: StaffScreenProps) {
-  const money = (amount: number) => budgetMoney(amount, prototypeUnits);
+export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, currentSeason, blocked }: StaffScreenProps) {
+  const { exact: money } = useCurrency();
   const [recruiting, setRecruiting] = useState(false);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
@@ -62,7 +61,7 @@ export function StaffScreen({ team, prototypeUnits, routine, onChange, children,
 
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}
-    <StaffMarket prototypeUnits={prototypeUnits} team={team} department={routine.department} employedElsewhere={employedElsewhere} season={season} blocked={blocked}
+    <StaffMarket team={team} department={routine.department} employedElsewhere={employedElsewhere} season={season} blocked={blocked}
       onHire={(id) => onChange((current) => blocked ? current : ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere, season) }))}
       onOffer={(id,terms)=>onChange(current=>{
         if (blocked) return current;
@@ -100,7 +99,7 @@ export function StaffScreen({ team, prototypeUnits, routine, onChange, children,
       </section>
 
       {expiring.length>0 && <p className="warning">Deals ending after Season {currentSeason}: {expiring.map(member=>member.name).join(', ')}.</p>}
-      {renewTarget && <StaffOfferPanel prototypeUnits={prototypeUnits} key={renewTarget.id} team={team} department={routine.department} candidate={renewTarget}
+      {renewTarget && <StaffOfferPanel key={renewTarget.id} team={team} department={routine.department} candidate={renewTarget}
         season={renewSeason} renewal blocked={Boolean(blocked)}
         offer={renewalOffer?.candidateId===renewTarget.id?renewalOffer:undefined}
         onSubmit={terms=>onChange(current=>{
@@ -161,7 +160,7 @@ export function StaffScreen({ team, prototypeUnits, routine, onChange, children,
       {children}
 
       <StaffOutfitCollection team={team}/>
-      <StaffRatingsPanel prototypeUnits={prototypeUnits} members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
+      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
 
       <section className="result-grid">
         <article className="panel staff-panel">

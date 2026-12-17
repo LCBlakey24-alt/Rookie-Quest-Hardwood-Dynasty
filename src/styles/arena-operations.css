@@ -3,7 +3,7 @@
 .venue-office header p,.venue-office dt,.venue-item label {margin:0;color:#e6c997;font-size:.8rem;letter-spacing:.04em;font-weight:700}
 .venue-office h2,.venue-office h3 {margin:.25rem 0;font-family:var(--club-heading-font,"Barlow Condensed",sans-serif)}
 .venue-office h2 {font-size:clamp(1.8rem,4vw,3rem);line-height:1}
-.venue-office dl {display:flex;gap:1.5rem;margin:0}.venue-office dd {margin:0;font-size:1.25rem;font-weight:800}
+.venue-office dl {display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin:0}.venue-office dd {margin:0;font-size:1.25rem;font-weight:800}
 .venue-tabs,.venue-shop,.venue-promotions {padding:1rem}.venue-tabs {display:flex;gap:.5rem;border-bottom:1px solid #3a4958}
 .venue-office button,.venue-office select {font:inherit;color:#eff3f6;background:#1d2a37;border:1px solid #4b6070;border-radius:.3rem;padding:.55rem .75rem;min-height:42px}
 .venue-office button:not(:disabled) {cursor:pointer}.venue-office button:disabled {opacity:.62}

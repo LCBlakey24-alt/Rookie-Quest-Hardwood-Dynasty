@@ -196,7 +196,7 @@ def check_narrow_directory(browser):
     navigate_to(target, lambda: page.keyboard.press('Tab'), 50)
     card = page.get_by_role('article').filter(has=target)
     amount = card.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd').inner_text()
-    assert re.fullmatch(r'[\d,]+ FU', amount), amount
+    assert re.fullmatch(r'\$[\d,]+', amount), amount
     page.keyboard.press('Enter')
     offer = page.get_by_role('region', name='Club offer')
     expect(offer.get_by_role('heading', name='Orlando Comets', exact=True)).to_be_focused()

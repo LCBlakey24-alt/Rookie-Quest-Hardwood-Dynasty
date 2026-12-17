@@ -1,3 +1,5 @@
+import { CurrencyContext } from './components/useCurrency';
+import { currencyFor } from './game/currency';
 import { KitThumbnail } from './components/UniformImage';
 import { matchPresentation } from './game/matchPresentation';
 import { venueArt } from './components/venueArt';
@@ -120,7 +122,7 @@ import { calculateBoardConfidence } from './game/boardConfidence';
 import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
 import { formerClubDepartment, formerClubHireIds, previewClubAppointment, transferClubOffice } from './game/clubAppointment';
 import { BoardEmploymentPanel, EmploymentJobCentre } from './components/BoardEmploymentPanel';
-import { formatMoney, lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
+import { lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract } from './game/contracts';
 import { projectOffseasonRoster } from './game/contractOffseason';
 import { resumePortraitCohort } from './game/portraitCohorts';
 import type { CareerPortraits } from './game/careerPortraits';
@@ -342,6 +344,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const selectedTeam = selectedTeamState.id === selectedTeamId ? selectedTeamState : getTeam(selectedTeamId);
   const rules = careerHistory.competitionRulesId;
   const leagueName = leagueForRules(rules);
+  const currency = currencyFor(presentation.currency, leagueName);
   const isNabl = leagueName === 'NABL';
   const nationalKey = nationalKeyForRules(rules);
   const playInEnabled = hasPlayIn(rules);
@@ -566,7 +569,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   };
   const staffReviewDue = !employment?.outOfWork && (careerPhase !== 'Regular Season' || clubGameCount-phoneClock.clubGamesPlayed<=3);
   const staffDeadlineCount = staffReviewDue ? staffDealsEnding(routine.department,currentSeason).length : 0;
-  const messages = gmMessages(careerHistory, selectedTeam, phoneClock,{department:routine.department,due:staffReviewDue});
+  const messages = gmMessages(careerHistory, selectedTeam, phoneClock,{department:routine.department,due:staffReviewDue}, currency.exact);
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? pendingPlayoffs.find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
@@ -1615,6 +1618,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   if (activeView === 'Team Select') {
     const offerLeague = offerTeam ? leagueForClub(offerTeam.id) : setupLeague;
     return (
+      <CurrencyContext.Provider value={presentation.currency}>
       <main className="gm-setup-page" data-club-offer-open={offerTeam ? true : undefined}
         style={offerTeam ? clubThemeProperties(offerTeam) : undefined}>
         <div className="gm-setup-bar">
@@ -1636,16 +1640,17 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />
         </div>
       </main>
+      </CurrencyContext.Provider>
     );
   }
 
   if (employment?.outOfWork) {
-    return <EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}
+    return <CurrencyContext.Provider value={currency.code}><EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}
       vacancies={boardJobCandidates(employment, effectiveTeams).map(vacancy => {
         const club = effectiveTeams.find(team => team.id === vacancy.clubId);
         return { ...vacancy, budget: club && club.roster.length >= MIN_ROSTER_SIZE ? appointmentOffer(club).budget : undefined };
       })} onApply={handleApplyBoardJob}
-      onAccept={handleAcceptBoardJob} onMenu={() => openMainMenu()} onExport={() => handleExportSave()} />;
+      onAccept={handleAcceptBoardJob} onMenu={() => openMainMenu()} onExport={() => handleExportSave()} /></CurrencyContext.Provider>;
   }
 
   const arenaBooking = arena.booking?.fixtureId === pendingMatch?.fixtureId && arena.booking?.season === currentSeason ? arena.booking : undefined;
@@ -1715,6 +1720,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
+    <CurrencyContext.Provider value={currency.code}>
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2116,7 +2122,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           onWithdraw={(number) => handleTradeAction('withdraw', number)}
           onConfirm={(number) => handleTradeAction('confirm', number)} />}
         {activeView === 'Board & Finance' && <>
-          <BoardFinanceScreen prototypeUnits={leagueName !== 'BSBL'} boardConfidence={boardConfidence} employment={employment}
+          <BoardFinanceScreen boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
             onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
@@ -2157,7 +2163,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
         {activeView === 'Staff' && (<>
-          <StaffScreen prototypeUnits={leagueName !== 'BSBL'} key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
+          <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}
@@ -2350,6 +2356,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         </div>
       </section>
     </main>
+    </CurrencyContext.Provider>
   );
 }
 

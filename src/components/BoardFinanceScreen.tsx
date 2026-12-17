@@ -1,8 +1,9 @@
+import { useCurrency } from './useCurrency';
 import type { ReactNode } from 'react';
-import { activeClubBudget, budgetMoney } from '../game/clubBudgets';
+import { activeClubBudget } from '../game/clubBudgets';
 import { replacementWageLimit } from '../game/freeAgentMarket';
 import { getSigningWageLimit } from '../game/freeAgents';
-import { formatMoney, getPayrollReleaseOptions, getTeamAnnualWages } from '../game/contracts';
+import { getPayrollReleaseOptions, getTeamAnnualWages } from '../game/contracts';
 import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
 import type { BoardEmployment } from '../game/boardEmployment';
@@ -19,7 +20,6 @@ type BoardFinanceScreenProps = {
   selectedTeam: Team;
   standings: Standing[];
   userStanding: Standing | undefined;
-  prototypeUnits?: boolean;
   matchday?: ReactNode;
   children?: ReactNode;
 };
@@ -33,24 +33,22 @@ type FinanceSnapshot = {
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, prototypeUnits = false, matchday, children }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, matchday, children }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
   const history = careerState?.careerHistory;
   const budget = history && activeClubBudget(selectedTeam, history);
   const signingLimit = history && budget ? getSigningWageLimit(selectedTeam, replacementWageLimit(history, selectedTeam)) : undefined;
-  const exact = (value: number) => budgetMoney(value, prototypeUnits);
+  const { exact, compact: displayMoney, code } = useCurrency();
   const finance = employment || signingLimit !== undefined ? { ...model, wageBudget: employment?.wageBudget ?? signingLimit ?? model.wageBudget } : model;
   const expectations = createBoardExpectations(selectedTeam, standings.length);
   const wageUsage = Math.round((finance.currentWages / finance.wageBudget) * 100);
   const wageStatus = finance.currentWages > finance.wageBudget ? 'Over budget'
     : finance.currentWages === finance.wageBudget ? 'At budget' : 'Under budget';
-  const displayMoney = prototypeUnits ? formatFinanceUnits : formatMoney;
   const projectedProfit = finance.projectedRevenue - finance.projectedCosts;
   const spendingRoom = Math.max(0, finance.wageBudget - finance.currentWages);
   const wageAction = employment && employment.wageReview?.status !== 'Cleared'
     ? getPayrollReleaseOptions(selectedTeam, employment.wageBudget) : undefined;
-  const amounts = new Intl.NumberFormat('en-GB', { style:'currency', currency:'GBP', maximumFractionDigits:0 });
 
   return (
     <section className="roster-screen">
@@ -59,10 +57,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <p className="eyebrow">Board & Finance</p>
           <h3>{selectedTeam.name} club office</h3>
           <p className="muted">Board confidence, contract wages and modelled season finances.</p>
-          <p className="muted">{prototypeUnits
-            ? (budget ? 'Prototype finance units (FU). No local currency or exchange rate is modelled. Some older screens still use the shared £ display.'
-              : 'Prototype finance units (FU). No local currency, exchange rate or league-specific scaling is modelled. Contract screens still use the shared £ display.')
-            : 'Prototype figures shown in £. Season forecasts are separate from recorded matchday receipts.'}</p>
+          <p className="muted">Amounts in {code}. Change currency in Settings. Season forecasts are separate from recorded matchday receipts.</p>
         </div>
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
@@ -92,13 +87,13 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           : employment.wageReview.status === 'Deferred' ? 'Wage deadline deferred to next season. The savings target has not been waived.'
           : `Deadline: end of league game ${employment.wageReview.deadline} · ${employment.wageReview.deadline - employment.played} league games left.`}</p>
         {wageAction && wageAction.needed > 0 && <>
-          <p>Free up <strong>{amounts.format(wageAction.needed)}</strong> a year in current player wages to get within the board ceiling.</p>
+          <p>Free up <strong>{exact(wageAction.needed)}</strong> a year in current player wages to get within the board ceiling.</p>
           {wageAction.releases.length > 0 ? <>
-            <p>Maximum release savings without signing replacements: {amounts.format(wageAction.maxSavings)} a year.</p>
+            <p>Maximum release savings without signing replacements: {exact(wageAction.maxSavings)} a year.</p>
             <p className="muted">Up to {Math.min(wageAction.releases.length, wageAction.rosterPlaces)} of the {wageAction.releases.length} eligible contracts can be released without signing replacements.</p>
-            <ul>{wageAction.releases.slice(0, 3).map(player => <li key={player.id}>{player.name} · release saves {amounts.format(player.saving)} a year</li>)}</ul>
+            <ul>{wageAction.releases.slice(0, 3).map(player => <li key={player.id}>{player.name} · release saves {exact(player.saving)} a year</li>)}</ul>
           </> : <p>No player can be released under the current roster and contract rules.</p>}
-          {wageAction.shortfall > 0 && <p>{amounts.format(wageAction.shortfall)} a year would still need to come from other moves. {tradeWindow === 'open'
+          {wageAction.shortfall > 0 && <p>{exact(wageAction.shortfall)} a year would still need to come from other moves. {tradeWindow === 'open'
             ? 'A lower-wage trade could help if both clubs agree.'
             : tradeWindow === 'busy' ? 'Trades are unavailable during a match.' : 'The domestic trade window is closed.'}</p>}
           <p className="muted">{employment.wageReview.status === 'Deferred'
@@ -179,8 +174,8 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <div className="box-score-list full-box-score-list">
             <FinanceRow label="Projected Revenue" value={displayMoney(finance.projectedRevenue)} helper="Estimated from reputation, table position and past titles" />
             <FinanceRow label="Projected Costs" value={displayMoney(finance.projectedCosts)} helper="Contract wages plus modelled costs based on squad size" />
-            <FinanceRow label="Wage Budget" value={displayMoney(finance.wageBudget)} helper={employment ? 'Fixed by the board at the start of the season' : budget ? 'Approved limit for annual squad wages' : 'Modelled budget based on club reputation'} />
-            <FinanceRow label="Current Contract Wages" value={displayMoney(finance.currentWages)} helper="Calculated from player contracts" />
+            <FinanceRow label="Wage Budget" value={exact(finance.wageBudget)} helper={employment ? 'Fixed by the board at the start of the season' : budget ? 'Approved limit for annual squad wages' : 'Modelled budget based on club reputation'} />
+            <FinanceRow label="Current Contract Wages" value={exact(finance.currentWages)} helper="Calculated from player contracts" />
           </div>
         </article>
 
@@ -248,10 +243,6 @@ function createBoardExpectations(team: Team, totalTeams: number) {
         : 'No league table available.',
     },
   ];
-}
-
-function formatFinanceUnits(value: number) {
-  return `${new Intl.NumberFormat('en-GB').format(value)} FU`;
 }
 
 function getOrdinalPosition(position: number) {

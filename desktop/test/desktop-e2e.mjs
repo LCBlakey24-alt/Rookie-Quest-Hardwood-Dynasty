@@ -96,6 +96,7 @@ if (shots) await page.screenshot({ path: path.join(shots, 'desktop-dashboard.png
 await page.getByRole('button', { name: 'Main menu', exact: true }).click();
 await page.locator('#hd-title-settings').click();
 await page.getByText(path.join(dataDir, 'Saves')).waitFor();
+await page.getByRole('combobox', { name: 'Currency', exact: true }).selectOption('EUR');
 await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
 const fullscreenButton = page.getByRole('button', { name: 'Fullscreen', exact: true });
 await page.waitForFunction(button => button.getAttribute('aria-pressed') === 'true', await fullscreenButton.elementHandle());
@@ -119,7 +120,10 @@ await pressNative('F11');
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: /Continue/ }).first().click();
 await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
-assert.equal(readRow().revision, played.revision, 'reopening does not rewrite the career');
+await page.getByRole('button', { name: 'Board & Finance', exact: true }).click();
+await page.getByText(/Amounts in EUR/).waitFor();
+await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+assert.equal(readRow().revision, played.revision, 'currency changes and reopening do not rewrite the career');
 
 // 4. A failed write (disk full) is reported and leaves the file untouched.
 await app.evaluate(() => {

@@ -1,7 +1,8 @@
+import { useCurrency } from './useCurrency';
 import { startingGrade } from '../game/arenaDevelopment';
 import { venueArt } from './venueArt';
 import { ClubWordmark } from './ClubWordmark';
-import { budgetMoney, openingClubBudget } from '../game/clubBudgets';
+import { openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import type { BoardEmployment } from '../game/boardEmployment';
 import { ClubKits } from './ClubKits';
@@ -31,9 +32,9 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
-  const money = (value: number) => budgetMoney(value, rules !== BSBL_RULES.id);
   const budget = openingClubBudget(team, rules);
   const league = leagueForRules(rules);
+  const { exact: money } = useCurrency(league);
   const prospect = offer.prospect;
   const featuredPlayers = [...offer.keyPlayers];
   if (prospect && !featuredPlayers.some(player => player.id === prospect.id)) featuredPlayers.push(prospect);
