@@ -131,7 +131,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
-    <MatchVenueHeader title="Match night" home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
+    <MatchVenueHeader title="Match night" grade={match.presentation?.grade} home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
     <div className="broadcast-desk">
       <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
         away={{ team: match.away.team, score: displayed.away }}

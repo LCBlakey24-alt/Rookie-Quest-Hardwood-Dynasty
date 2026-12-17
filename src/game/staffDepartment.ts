@@ -1,3 +1,4 @@
+import openingStaff from '../data/openingStaff.json';
 import { careerRng, generatedPersonName, staffAptitude } from './careerPipeline';
 import type { PlayerAppearance } from './clubVisuals';
 import { getExpiringPlayers } from './contracts';
@@ -13,7 +14,7 @@ export type StaffNegotiation = {
   candidateId: string; season: number; terms: StaffTerms; reply: 'Accepted'|'Counter'|'Declined';
   counter?: StaffTerms; renewal?: true; reason: string;
 };
-export type StaffDepartment = { hires: string[]; training?: string; lineup?: string; pipeline?: PipelineCandidate[];
+export type StaffDepartment = { openingClubV1?: string; hires: string[]; training?: string; lineup?: string; pipeline?: PipelineCandidate[];
   contracts?: Record<string,StaffEmploymentContract>; renewals?: Record<string,StaffEmploymentContract>; offer?: StaffNegotiation };
 type Policy = 'attack' | 'defence' | 'recovery' | 'youth';
 type Brief = {
@@ -254,7 +255,23 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
     alumni, retiredStaff, expiredStaff: expiring.expired };
 }
 
-const starterLead: Record<StaffDuty, StaffMember> = { training: starterStaffPool[2], lineup: starterStaffPool[0] };
+// Unversioned saves and Bristol use the original four IDs. Appointments at
+// other clubs retain the same local team even when every extra hire leaves.
+const founders: Record<string, { name: string; portrait: number }[]> = openingStaff;
+export function openingDepartment(clubId: string): StaffDepartment | undefined {
+  return Object.hasOwn(founders, clubId) ? { openingClubV1: clubId, hires: [] } : undefined;
+}
+
+function foundingStaff(department?: StaffDepartment): StaffMember[] {
+  const club = department?.openingClubV1;
+  if (!club || !Object.hasOwn(founders, club)) return starterStaffPool;
+  return starterStaffPool.map((role, i) => ({
+    ...role, ...founders[club][i], id: 'staff-club-' + club + '-' + i,
+  }));
+}
+
+const starterLead = (department: StaffDepartment | undefined, duty: StaffDuty) =>
+  foundingStaff(department)[duty === 'training' ? 2 : 0];
 
 export function normaliseDepartment(value?: StaffDepartment | null): StaffDepartment | undefined {
   const ids = new Set(baseMarket.map(({ id }) => id));
@@ -275,8 +292,10 @@ export function normaliseDepartment(value?: StaffDepartment | null): StaffDepart
     return validContract(renewal)&&contracts[id]?.endsAfter===renewal.startsIn-1?[[id,renewal]]:[];
   }));
   const offer=validOffer(value?.offer,candidates,hires,contracts,renewals)?value.offer:undefined;
-  if (!hires.length && !pipeline.length && !offer) return undefined;
-  const next: StaffDepartment = { hires, ...(pipeline.length ? { pipeline } : {}),
+  const openingClubV1 = value?.openingClubV1;
+  const opening = typeof openingClubV1 === 'string' && Object.hasOwn(founders, openingClubV1) ? { openingClubV1 } : undefined;
+  if (!hires.length && !pipeline.length && !offer && !opening) return undefined;
+  const next: StaffDepartment = { ...opening, hires, ...(pipeline.length ? { pipeline } : {}),
     ...(Object.keys(contracts).length?{contracts}:{}),...(Object.keys(renewals).length?{renewals}:{}),...(offer?{offer}:{}) };
   for (const duty of ['training', 'lineup'] as const) {
     const id = value?.[duty];
@@ -286,17 +305,17 @@ export function normaliseDepartment(value?: StaffDepartment | null): StaffDepart
 }
 
 export function departmentMembers(department?: StaffDepartment) {
-  return [...starterStaffPool, ...employedStaffCandidates(department)];
+  return [...foundingStaff(department), ...employedStaffCandidates(department)];
 }
 
 export function dutyOptions(department: StaffDepartment | undefined, duty: StaffDuty) {
-  return [starterLead[duty], ...employedStaffCandidates(department).filter(({ duties }) => duties.includes(duty))];
+  return [starterLead(department, duty), ...employedStaffCandidates(department).filter(({ duties }) => duties.includes(duty))];
 }
 
 export function dutyLead(department: StaffDepartment | undefined, duty: StaffDuty) {
   const id = department?.[duty];
   const candidate = employedStaffCandidates(department).find((entry) => entry.id === id && entry.duties.includes(duty));
-  return { member: candidate ?? starterLead[duty], policy: candidate?.policy };
+  return { member: candidate ?? starterLead(department, duty), policy: candidate?.policy };
 }
 
 export function hireStaff(team: Team, department: StaffDepartment | undefined, candidateId: string,

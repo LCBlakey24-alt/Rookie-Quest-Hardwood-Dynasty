@@ -31,6 +31,7 @@ export type PlayerBoxScore = {
 
 export type SimulatedGameResult = {
   kits?: import('./fixtureUniforms').KitPair;
+  presentation?: import('./matchPresentation').MatchPresentation;
   arenaNight?: import('./arenaOperations').ArenaReceipt;
   fixtureId?: string;
   neutralVenue?: true;
@@ -112,6 +113,7 @@ type MatchSide = {
 
 export type MatchAtBreak = {
   kits?: import('./fixtureUniforms').KitPair;
+  presentation?: import('./matchPresentation').MatchPresentation;
   onCourtFatigue?: true; // Saved fixtures opt in at tip-off and keep their original rules on reload.
   neutralVenue?: true;
   quickClock?: LiveCoaching; // Only newly started BSBL Quick Sim fixtures use the shared clock.
@@ -304,6 +306,7 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
   return {
     homeTeamId: home.team.id, awayTeamId: away.team.id,
     ...(match.kits ? {kits:match.kits} : {}),
+    ...(match.presentation && { presentation: match.presentation }),
     ...(match.neutralVenue ? { neutralVenue: true } : {}),
     homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
     ...(usesCompetitionClock(match.competitionRulesId) ? { competitionRulesId: match.competitionRulesId } : {}),

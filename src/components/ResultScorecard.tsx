@@ -1,3 +1,4 @@
+import { reportClub } from '../game/matchPresentation';
 import { KitThumbnail } from './UniformImage';
 import { ArenaInterior } from './ArenaInterior';
 import type { SimulatedGameResult, PlayerBoxScore } from '../game/simulateGame';
@@ -25,6 +26,7 @@ function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]
 }
 
 export function ResultScorecard({ game, home, away }: { game: SimulatedGameResult; home: Team; away: Team }) {
+  const uniforms = { home: reportClub(home, game.presentation, 'home'), away: reportClub(away, game.presentation, 'away') };
   const winner = game.winnerTeamId === home.id ? home : away;
   const margin = Math.abs(game.homeScore - game.awayScore);
   const overtimeCount = game.overtimePeriods?.length ?? 0;
@@ -40,7 +42,7 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
   const leaders = homeBoxScore.some(row => row.points > 0) && awayBoxScore.some(row => row.points > 0);
 
   return <article className="result-scorecard" aria-labelledby="final-report-heading">
-    <MatchVenueHeader title="Match report" headingId="final-report-heading" home={home} neutral={game.neutralVenue}
+    <MatchVenueHeader title="Match report" grade={game.presentation?.grade} headingId="final-report-heading" home={home} neutral={game.neutralVenue}
       rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
     {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
     {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
@@ -50,7 +52,7 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
     </MatchScoreboard>
     {game.kits && <details className="result-uniforms"><summary>Game uniforms</summary><div className="directory-uniforms">
       {(['home','away'] as const).map(side => {
-        const team = side==='home' ? home : away;
+        const team = uniforms[side];
         const strip = game.kits![side];
         return <figure key={side}><KitThumbnail team={team} side={strip}/><figcaption>{team.shortName} · {strip==='alternate'?'Third':strip==='home'?'Home':'Away'}</figcaption></figure>;
       })}
@@ -68,8 +70,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       </section>}
       {leaders && <section className="result-leaders" aria-labelledby="result-scorers-heading">
         <h3 id="result-scorers-heading">Leading scorers</h3>
-        <ScoringLeaders team={home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
-        <ScoringLeaders team={away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
+        <ScoringLeaders team={uniforms.home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
+        <ScoringLeaders team={uniforms.away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
       </section>}
     </div>}
   </article>;

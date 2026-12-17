@@ -73,8 +73,20 @@ assert.equal(first.name, 'Desktop Test Career');
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')), { current: first.id });
 assert.equal(await page.evaluate(() => indexedDB.databases().then(list => list.length)), 0, 'nothing went to IndexedDB');
 
+// Exercise the pending-write guard without opening a native modal in CI.
+await page.evaluate(() => {
+  const observer = new MutationObserver(() => {
+    if (!document.body.textContent.includes('Saving career…')) return;
+    window.checkpointBlockedClose = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+});
 await page.getByRole('button', { name: 'Quick Sim My Next Game', exact: true }).click();
 await waitFor(() => readRow().revision > first.revision, 'The played game was not checkpointed to disk.');
+await page.getByText('Saving career…', { exact: true }).waitFor({ state: 'hidden' });
+assert.equal(await page.evaluate(() => window.checkpointBlockedClose), true);
+assert.equal(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), true);
 const played = readRow();
 assert.ok(played.backup, 'the previous checkpoint is kept inside the career file');
 assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')), 'the previous file is kept beside it');
@@ -128,7 +140,32 @@ await app.close();
 fs.writeFileSync(path.join(careersDir, played.id + '.hdcareer'), '{"damaged"');
 ({ app, page } = await launch());
 await page.getByText(/damaged/i).first().waitFor();
-assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')));
+const damagedFile = path.join(careersDir, played.id + '.hdcareer');
+const previousFile = damagedFile + '.prev';
+const savedCopy = fs.readFileSync(previousFile, 'utf8');
+await page.getByRole('button', { name: 'Load Game', exact: true }).click();
+const recover = page.locator('#hd-recover-' + played.id);
+await recover.waitFor();
+assert.equal(await page.locator('#hd-delete-' + played.id).count(), 0);
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-recover.png') });
+// A backup can change between listing and reading. Refuse it, then retry.
+fs.writeFileSync(previousFile, '{"bad"');
+await recover.click();
+await page.getByText(/No readable previous checkpoint/).first().waitFor();
+fs.writeFileSync(previousFile, savedCopy);
+await recover.click();
+await page.getByRole('button', { name: 'Recover as new career' }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(careerFiles().length, 2);
+const recoveredId = JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')).current;
+assert.notEqual(recoveredId, played.id);
+assert.equal(fs.readFileSync(damagedFile, 'utf8'), '{"damaged"');
+assert.equal(fs.readFileSync(previousFile, 'utf8'), savedCopy);
+await app.close();
+({ app, page } = await launch());
+await page.getByRole('button', { name: 'Continue', exact: true }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')).current, recoveredId);
 await app.close();
 
 // 6. On a Steam Deck (or in Big Picture) a first start uses the TV layout.

@@ -1,7 +1,7 @@
 import { getTeamAnnualWages } from './contracts';
 import { defaultRoutine, setDecisionOwners } from './managerRoutine';
 import { normaliseReportLead } from './postgameStaff';
-import { departmentMembers } from './staffDepartment';
+import { departmentMembers, openingDepartment } from './staffDepartment';
 import { calculateStaffBudget, calculateUsedStaffBudget } from './staffManagement';
 import type { Team } from '../types/basketball';
 
@@ -22,14 +22,15 @@ export function getSeasonObjective(reputation: number) {
   return { title: 'Build Year', targetRank: 6, summary: 'Board expects competitive progress and squad development.' };
 }
 
-export function startingManagement(preset: ManagementPreset, reviewer?: string | null) {
+export function startingManagement(preset: ManagementPreset, reviewer?: string | null, clubId?: string) {
   const choice = managementPresets.find(({ id }) => id === preset) ?? managementPresets[0];
-  const routine = setDecisionOwners(defaultRoutine, { training: choice.training, lineup: choice.lineup });
+  const department = clubId && openingDepartment(clubId);
+  const routine = setDecisionOwners(department ? { ...defaultRoutine, department } : defaultRoutine, { training: choice.training, lineup: choice.lineup });
   return { ...routine, reportLeadId: normaliseReportLead(routine.department, reviewer) ?? null };
 }
 
 export function clubOffer(team: Team) {
-  const currentStaff = departmentMembers();
+  const currentStaff = departmentMembers(openingDepartment(team.id));
   const staffBudget = calculateStaffBudget(team);
   const staffWages = calculateUsedStaffBudget(currentStaff);
   const sorted = [...team.roster].sort((a, b) => b.overall - a.overall);

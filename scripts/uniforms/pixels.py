@@ -13,3 +13,17 @@ def chest_luminance(file):
 def garment_contrast(root, designs, view):
     lamps = sorted(chest_luminance(root / designs[s]['files'][view + 'Thumb']) for s in ('home','away'))
     return (lamps[1]+.05)/(lamps[0]+.05)
+
+def front_lights(root, clubs):
+    return {club_id: [round(chest_luminance(root / club['designs'][side]['files']['frontThumb']), 9)
+                      for side in ('home', 'away', 'third')]
+            for club_id, club in clubs.items()}
+
+if __name__ == '__main__':
+    import json
+    import sys
+    from pathlib import Path
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('.')
+    manifest = json.loads((root / 'public/assets/kits/manifest.json').read_text())
+    lamps = front_lights(root / 'public', manifest['clubs'])
+    (root / 'src/data/uniformLight.json').write_text(json.dumps(lamps, separators=(',', ':')) + '\n')

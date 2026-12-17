@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { SoloCareerScreen } from './SoloCareerScreen';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
@@ -11,6 +10,8 @@ import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
 import { desktopBridge } from '../game/gameStorage';
+
+const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
 
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo';
 declare const __HARDWOOD_BUILD__: string;
@@ -189,7 +190,9 @@ export function LandingScreen(props: LandingProps) {
     });
   }
 
-  if (page === 'solo') return <SoloCareerScreen back={() => navigate('title')} />;
+  if (page === 'solo') return <Suspense fallback={<main className="landing-screen"><p role="status">Opening player career…</p></main>}>
+    <SoloCareerScreen back={() => navigate('title')} />
+  </Suspense>;
 
   return (
     <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`} onKeyDown={event => {
@@ -274,8 +277,12 @@ export function LandingScreen(props: LandingProps) {
               {cards?.map((card) => (
                 <section key={card.id} className="gm-menu-slot">
                   <h3>{card.name}{card.id === props.activeId && <small> · Current</small>}</h3>
-                  <p>{card.club === card.teamId ? props.teamName({ selectedTeamId: card.teamId, selectedTeamState: null }) : card.club} · Season {card.season} · {card.phase} · {dateLabel(card.savedAt)}</p>
+                  {card.damaged ? <p role="status">Damaged career · {card.backupAt
+                    ? 'Previous copy available · ' + dateLabel(card.backupAt)
+                    : 'No readable previous copy found. You can still import an exported save.'}</p> :
+                  <p>{card.club === card.teamId ? props.teamName({ selectedTeamId: card.teamId, selectedTeamState: null }) : card.club} · Season {card.season} · {card.phase} · {dateLabel(card.savedAt)}</p>}
                   <div className="gm-menu-actions">
+                    {!card.damaged && <>
                     <button className="gm-menu-button gm-menu-primary" disabled={busy} aria-label={`Open ${card.name}`} onClick={() => {
                       if (card.id === props.activeId) props.onContinue(); else void act(() => props.onOpenNamed(card.id));
                     }}>Open</button>
@@ -285,12 +292,13 @@ export function LandingScreen(props: LandingProps) {
                       else props.onExport((await readNamedCareer(card.id)).save);
                       setNotice('Export requested. Check your downloads.');
                     })}>Export</button>
+                    </>}
                     {card.backupAt && <button className="gm-menu-button" disabled={busy} id={`hd-recover-${card.id}`} aria-label={`Recover previous checkpoint for ${card.name}`}
                       onClick={() => void act(async () => {
-                        const checkpoint = await readNamedBackup(card.id);
+                        const checkpoint = await readNamedBackup(card.id, card.damaged);
                         pick({ kind: 'backup', save: checkpoint.save }, careerName(`${checkpoint.name.slice(0, 48)} (Recovered)`, 'Recovered career'));
-                      })}>Recover</button>}
-                    {card.id !== props.activeId && <button className="gm-menu-button" disabled={busy} id={`hd-delete-${card.id}`} aria-label={`Delete ${card.name}`} onClick={() => pick({ kind: 'delete', card })}>Delete</button>}
+                      })}>{card.damaged ? 'Recover as copy' : 'Recover'}</button>}
+                    {!card.damaged && card.id !== props.activeId && <button className="gm-menu-button" disabled={busy} id={`hd-delete-${card.id}`} aria-label={`Delete ${card.name}`} onClick={() => pick({ kind: 'delete', card })}>Delete</button>}
                   </div>
                 </section>
               ))}

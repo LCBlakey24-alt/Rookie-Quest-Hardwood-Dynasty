@@ -152,5 +152,30 @@ test('career ids cannot escape the save folder and damaged files are reported', 
   const read = careers.get('c-3');
   assert.equal(read.ok, false);
   assert.match(read.message, /previous copy/);
-  assert.deepEqual(careers.list().value, [], 'a damaged file does not break the list');
+  const [card] = careers.list().value;
+  assert.equal(card.damaged, true);
+  assert.equal(card.backupAt, undefined);
+  assert.equal(careers.previous('../escape').ok, false);
+});
+
+test('damaged and missing desktop careers expose only their own retained copy without writing to either file', () => {
+  const root = tempRoot();
+  const { careers } = createFileStore(root);
+  const file = path.join(root, 'Saves', 'careers', 'c-4.hdcareer');
+  careers.add(row('c-4'));
+  careers.put(row('c-4', 2, 'second'));
+  careers.add(row('healthy'));
+  fs.writeFileSync(file, '{');
+  const cards = careers.list().value;
+  assert.equal(cards.length, 2);
+  const broken = cards.find(c => c.id === 'c-4');
+  assert.ok(broken.damaged && !('latest' in broken));
+  assert.equal(broken.backupAt, row('c-4').savedAt);
+  assert.deepEqual(careers.previous('c-4').value, row('c-4'));
+  assert.equal(fs.readFileSync(file, 'utf8'), '{');
+  fs.unlinkSync(file);
+  assert.equal(careers.list().value.filter(c => c.damaged).length, 1);
+  fs.writeFileSync(file + '.prev', JSON.stringify(row('healthy')));
+  assert.equal(careers.previous('c-4').value, null);
+  assert.equal(careers.list().value.find(c => c.damaged).backupAt, undefined);
 });

@@ -309,6 +309,7 @@ export function enableControllerFocus() {
   let eraseHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
+  let directionSamples = 0;
   const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
 
   function poll(now: number) {
@@ -332,7 +333,10 @@ export function enableControllerFocus() {
     const erase = Boolean(pad.buttons[2]?.pressed) && controllerKeyboardOpen();
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
-    const move = direction && (firstMove || now >= nextRepeat);
+    // A long render between the press and the next sample is not evidence
+    // that a tap was intended to repeat. Require one more held sample.
+    directionSamples = !direction ? 0 : firstMove ? 1 : directionSamples + 1;
+    const move = direction && (firstMove || (directionSamples >= 3 && now >= nextRepeat));
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
       || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {

@@ -35,7 +35,7 @@ const getHex = (colour: unknown, fallback: string) => typeof colour === 'string'
 function channels(colour: string) {
   return [1, 3, 5].map((offset) => parseInt(colour.slice(offset, offset + 2), 16));
 }
-function brightness(colour: string) {
+export function brightness(colour: string) {
   return channels(colour).reduce((total, channel, index) => {
     const srgb = channel / 255;
     return total + (srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][index];

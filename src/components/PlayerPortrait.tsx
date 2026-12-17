@@ -117,6 +117,7 @@ type PortraitProps = {
   kitSide?: KitSide;
   staffOutfit?: StaffOutfit;
   staffPortraitId?: string;
+  staffFace?: number;
   mediaFace?: number;
 };
 
@@ -126,7 +127,7 @@ const trainingVest = {
   pattern: 'pillars', wordmark: '', font: undefined,
 } as const;
 
-export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId }: PortraitProps) {
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId, staffFace }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
@@ -138,7 +139,8 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const photo = mediaFace ?? (player.appearance ? undefined : featuredPhotos[player.id]);
   // National rosters number their players in the original lineup. Casting from the
   // permanent ID keeps the same face when a player changes clubs or kit.
-  const stockPlate = portraitPlate(player, compact);
+  const staffPlate = staffFace === undefined ? undefined : import.meta.env.BASE_URL + 'art/staff-portraits/' + staffFace + '.webp';
+  const stockPlate = staffPlate ?? portraitPlate(player, compact);
   const appearance = useMemo(() => {
     if (player.appearance?.version === 2 || photo !== undefined || stockPlate) return player.appearance;
     const face = rosterBankAppearance(player.id);
@@ -290,13 +292,13 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     </g>}
     {studio && !studio.failed && loaded === undefined && <path aria-hidden="true"
       d="M32 64Q29 26 59 25Q91 25 88 59L86 78Q80 99 61 103Q39 100 34 80Z" fill="#334554"/>}
-    {plate && loaded !== false && <image key={plate} id={staffOutfit ? `${id}-plate` : undefined} href={plate} x={studio || photoPath ? 5 : 18} y="7" width={studio || photoPath ? 110 : 84} height="119"
-      preserveAspectRatio={studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
+    {plate && loaded !== false && <image key={plate} id={staffOutfit ? `${id}-plate` : undefined} href={plate} x={studio || photoPath || staffPlate ? 5 : 18} y={staffPlate ? 5 : 7} width={studio || photoPath || staffPlate ? 110 : 84} height={staffPlate ? 113 : 119}
+      preserveAspectRatio={staffPlate ? 'none' : studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
       onLoad={() => { settle(plate, true); setResolvedPlate({ path: plate, loaded: true }); }}
       onError={() => { settle(plate, false); setResolvedPlate({ path: plate, loaded: false }); }} />}
     {/* Extend just the lower neck texture to fill open collars without stretching the face. */}
-    {staffOutfit && plate && loaded && <svg x="0" y="114" width="120" height="30"
-      viewBox="0 114 120 11" preserveAspectRatio="none" overflow="hidden">
+    {staffOutfit && plate && loaded && <svg x="0" y={staffPlate ? 112 : 114} width="120" height={staffPlate ? 32 : 30}
+      viewBox={staffPlate ? '0 112 120 3' : '0 114 120 11'} preserveAspectRatio="none" overflow="hidden">
       <use href={`#${id}-plate`}/>
     </svg>}
     </g>

@@ -129,7 +129,7 @@ function registerIpc() {
     event.returnValue = fromGame(event) && typeof key === 'string'
       ? store.removeValue(key) : { ok: false, name: 'SecurityError', message: 'Refused.' };
   });
-  for (const operation of ['list', 'get', 'put', 'add', 'remove', 'getCurrent', 'setCurrent']) {
+  for (const operation of ['list', 'get', 'previous', 'put', 'add', 'remove', 'getCurrent', 'setCurrent']) {
     ipcMain.handle('hd:careers:' + operation, (event, ...args) => fromGame(event)
       ? store.careers[operation](...args) : { ok: false, name: 'SecurityError', message: 'Refused.' });
   }
@@ -243,6 +243,15 @@ function createWindow() {
   win.on('resize', () => { clearTimeout(rescale); rescale = setTimeout(() => applyScale(win), 120); });
   win.on('enter-full-screen', notify);
   win.on('leave-full-screen', notify);
+  win.webContents.on('will-prevent-unload', event => {
+    // Electron honours the renderer veto unless the player opts out.
+    const answer = dialog.showMessageBoxSync(win, {
+      type: 'warning', buttons: ['Stay in game', 'Quit without waiting'], defaultId: 0, cancelId: 0,
+      message: 'Your career is still saving.',
+      detail: 'Wait for the saving message to disappear before quitting to keep the latest changes.',
+    });
+    if (answer === 1) event.preventDefault();
+  });
   win.on('close', () => writeWindowState(win));
   win.on('closed', () => { mainWindow = null; });
 
