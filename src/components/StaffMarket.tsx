@@ -1,3 +1,4 @@
+import { budgetMoney } from '../game/clubBudgets';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { StaffPortrait } from './StaffPortrait';
 import { calculateStaffBudget, calculateUsedStaffBudget, type StaffRole } from '../game/staffManagement';
@@ -12,13 +13,13 @@ import '../styles/staff-market.css';
 const departments = ['Coaching', 'Scouting', 'Performance', 'Front office'] as const;
 const skillOptions = Object.entries(staffRatingLabels) as [StaffSkill, string][];
 const skillLabel = (key: StaffSkill, label: string) => key === 'scouting' ? 'Scouting ability' : label;
-const money = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
-export function StaffMarket({ team, department, employedElsewhere, season, blocked, onHire,onOffer,onConfirm,onWithdraw }: {
-  team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; season?:number; blocked?:boolean;
+export function StaffMarket({ team, prototypeUnits, department, employedElsewhere, season, blocked, onHire,onOffer,onConfirm,onWithdraw }: {
+  team: Team; prototypeUnits: boolean; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; season?:number; blocked?:boolean;
   onHire: (candidateId: string) => void;
   onOffer?:(id:string,terms:StaffTerms)=>void; onConfirm?:(offer:StaffNegotiation)=>void; onWithdraw?:(id:string)=>void;
 }) {
+  const money = (amount: number) => budgetMoney(amount, prototypeUnits);
   const [sort, setSort] = useState<StaffMarketSort>('wage');
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<StaffMarketFilters['department']>();
@@ -58,7 +59,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
     </header>
     <p className="muted">Hire for one season at the listed wage, or negotiate a different job, wage and term. Annual wages use the separate staff allowance.</p>
     {confirmed && <p role="status">{confirmed.name} joined as {confirmed.role}.</p>}
-    {target&&onOffer&&onConfirm&&<StaffOfferPanel key={target.id} team={team} department={department} season={season} blocked={Boolean(blocked)} candidate={target}
+    {target&&onOffer&&onConfirm&&<StaffOfferPanel prototypeUnits={prototypeUnits} key={target.id} team={team} department={department} season={season} blocked={Boolean(blocked)} candidate={target}
       offer={offer?.candidateId===target.id?offer:undefined} onSubmit={terms=>onOffer(target.id,terms)}
       onConfirm={deal=>{onConfirm(deal);setConfirmedId(target.id);}} onClose={()=>{
         if(offer?.candidateId===target.id)onWithdraw?.(target.id);
