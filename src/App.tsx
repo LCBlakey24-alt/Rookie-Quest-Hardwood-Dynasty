@@ -1,3 +1,6 @@
+import { Armchair } from 'lucide-react';
+import { GMOffice } from './components/GMOffice';
+import { intervalRead, onRecord } from './game/broadcast';
 import { CurrencyContext } from './components/useCurrency';
 import { currencyFor } from './game/currency';
 import { KitThumbnail } from './components/UniformImage';
@@ -151,7 +154,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 import { createEmptyCareerHistory, type CareerHistory } from './types/careerSave';
 import { desktopBridge } from './game/gameStorage';
 
-type ActiveView = 'Landing' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
+type ActiveView = 'Landing' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -165,6 +168,7 @@ const navGroups = [
   { name: 'Front office', items: [
     { label: 'Dashboard', icon: Activity, enabled: true },
     { label: 'Inbox', icon: Inbox, enabled: true },
+    { label: 'GM Office', icon: Armchair, enabled: true },
   ] },
   { name: 'Squad', items: [
     { label: 'Roster', icon: Users, enabled: true },
@@ -290,6 +294,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavToggle = useRef<HTMLButtonElement>(null);
   const dashboardContent = useRef<HTMLElement>(null);
+  const phoneHome = useRef<((button: HTMLButtonElement) => void) | null>(null);
   const careerView = useRef<HTMLDivElement>(null);
   const lastViewControl = useRef<HTMLElement | null>(null);
   const matchDayJump = useRef(false);
@@ -1665,7 +1670,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   const arenaBooking = arena.booking?.fixtureId === pendingMatch?.fixtureId && arena.booking?.season === currentSeason ? arena.booking : undefined;
   const arenaLine = pendingMatch && !pendingMatch.playoff && !pendingMatch.match.neutralVenue && pendingMatch.match.home.team.id === selectedTeam.id
-    ? <><p className="muted">{arenaCapacity(selectedTeam, leagueName, arena.levels.seating,arena.site.extraSeats).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p><ArenaInterior levels={arena.levels}/></> : null;
+    ? <><p className="muted">{pendingMatch.gate && 'Attendance ' + pendingMatch.gate.attendance.toLocaleString() + ' / '}{arenaCapacity(selectedTeam, leagueName, arena.levels.seating,arena.site.extraSeats).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p><ArenaInterior levels={arena.levels}/></> : null;
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
@@ -1703,6 +1708,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             away={{ team: away.team, score: firstHalf.awayScore, detail: awayLeader && `${awayLeader.playerName} leads · ${awayLeader.points} pts` }}>
             <span>Interval</span><strong>HT</strong>
           </MatchScoreboard>
+          <p className="interval-read"><strong>Coach’s read · </strong>{intervalRead(firstHalf.homeScore, firstHalf.awayScore, mySide === home)}</p>
           <p><strong>Current pace:</strong> {mySide.tactics.pace}. A change applies to the rest of this game only.</p>
           <p className="muted">Faster pace tends to raise scoring for both teams. Slower pace reduces it. Your first-half stats and regular tactics won’t change.</p>
           <div className="option-row">
@@ -1826,7 +1832,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {userStanding && <dl className="gm-club-record">
             <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
+          <GMPhone homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={leagueName === 'BSBL' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
             onOpenRecruitment={(name) => {
@@ -1852,6 +1858,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)} />
         {saveStatus}
         <div className="gm-career-view" data-office={!['Dashboard', 'Results', 'Playoffs'].includes(activeView) || undefined} ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
+        {activeView === 'GM Office' && <GMOffice team={selectedTeam} clubs={effectiveTeams} league={leagueName} season={currentSeason}
+          grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} championId={champion?.standing.teamId}
+          last={latestResult} next={opponent ?? (nextPlayoffFixture ? getTeam(nextPlayoffFixture.homeTeamId === selectedTeam.id
+            ? nextPlayoffFixture.awayTeamId : nextPlayoffFixture.homeTeamId, effectiveTeams) : undefined)}
+          playoff={scheduleView === 'Playoffs'} navigate={setActiveView} phone={button => phoneHome.current?.(button)}
+          matchDay={nextPlayoffFixture ? () => setActiveView('Playoffs') : goToMatchDay} />}
         {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
           <details className="panel gm-first-week-guide">
             <summary data-opening-decision={weekChoice ? undefined : true}>
@@ -2253,6 +2265,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView === 'Results' && (
           <MatchResultScreen
+            onPressReply={(game, line) => {
+              const update = playoffResults.includes(game) ? setPlayoffResults : setResults;
+              update(games => games.map(g => g === game ? onRecord(g, selectedTeam.id, line) : g));
+            }}
             reportDepartment={routine.department}
             openStaff={() => setActiveView('Staff')}
             requestReview={(game, staffIds) => {

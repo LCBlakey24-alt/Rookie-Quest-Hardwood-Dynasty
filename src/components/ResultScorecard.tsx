@@ -1,3 +1,7 @@
+import { LeadTrack, GameStar } from './Broadcast';
+import { margins } from '../game/broadcast';
+import { GameShotChart } from './GameShotChart';
+import { mergeShotLines } from '../game/playerSkills';
 import { reportClub } from '../game/matchPresentation';
 import { KitThumbnail } from './UniformImage';
 import { ArenaInterior } from './ArenaInterior';
@@ -50,6 +54,19 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       <strong>Final</strong>
       {(game.overtime || overtimeCount > 0) && <span>{overtimeCount > 1 ? overtimeCount + 'OT' : 'OT'}</span>}
     </MatchScoreboard>
+    <div className="final-spotlight">
+      <GameStar game={game} home={uniforms.home} away={uniforms.away}/>
+      {splits.length > 0 && <LeadTrack home={uniforms.home} away={uniforms.away} points={margins(splits)} />}
+    </div>
+    {[homeBoxScore, awayBoxScore].map((rows, i) => {
+      if (!rows.some(row => row.shooting?.spots)) return null;
+      const team = i === 0 ? home : away;
+      const shots = rows.map(row => row.shooting).reduce(mergeShotLines, undefined);
+      return <details className="result-uniforms" key={team.id}>
+        <summary>{team.name} shot map</summary>
+        <GameShotChart title={team.shortName + ' shot chart'} shooting={shots} />
+      </details>;
+    })}
     {game.kits && <details className="result-uniforms"><summary>Game uniforms</summary><div className="directory-uniforms">
       {(['home','away'] as const).map(side => {
         const team = uniforms[side];

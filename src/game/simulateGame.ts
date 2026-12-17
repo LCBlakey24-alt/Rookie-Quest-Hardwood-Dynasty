@@ -30,6 +30,7 @@ export type PlayerBoxScore = {
 };
 
 export type SimulatedGameResult = {
+  pressReply?: { teamId: string; line: import("./broadcast").PressLine };
   kits?: import('./fixtureUniforms').KitPair;
   presentation?: import('./matchPresentation').MatchPresentation;
   arenaNight?: import('./arenaOperations').ArenaReceipt;

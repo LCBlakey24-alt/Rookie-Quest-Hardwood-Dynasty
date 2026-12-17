@@ -1,3 +1,4 @@
+import { pressOptions, pressLines, pressQuote, type PressLine } from '../game/broadcast';
 import { ChartColumn, MessagesSquare, Table2 } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
@@ -23,10 +24,11 @@ type MatchResultScreenProps = {
   openTactics: () => void;
   openStaff: () => void;
   reportDepartment?: StaffDepartment;
+  onPressReply: (game: SimulatedGameResult, line: PressLine) => void;
   requestReview: (game: SimulatedGameResult, staffIds: string[]) => void;
 };
 
-export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
+export function MatchResultScreen({ onPressReply, focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(false);
@@ -76,6 +78,8 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
     );
   }
 
+  const won = latestResult.winnerTeamId === selectedTeamId;
+  const quote = pressQuote(latestResult, selectedTeamId);
   const homeTeam = findTeam(latestResult.homeTeamId, teams);
   const awayTeam = findTeam(latestResult.awayTeamId, teams);
   const sortedPerformers = [...latestResult.topPerformers].sort((a, b) => b.points - a.points);
@@ -93,6 +97,18 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
         <a href="#report-staff"><MessagesSquare aria-hidden="true" />Staff reviews</a>
         <a href="#report-box"><Table2 aria-hidden="true" />Player box scores</a>
       </nav>
+      <details className="panel broadcast-press">
+        <summary>Press conference · {quote ? 'On the record' : 'Take a question'}</summary>
+        <h3>What’s your message after this {Math.abs(latestResult.homeScore - latestResult.awayScore)}-point {won ? 'win' : 'loss'}?</h3>
+        {quote ? <blockquote>“{quote}”</blockquote> : <>
+          <p>Pick one answer for Club TV. Your statement stays with this game and won’t change player ratings.</p>
+          {pressOptions(won).map(line => <button className="secondary-action" key={line}
+            onClick={e => {
+              e.currentTarget.closest('details')?.querySelector('summary')?.focus({ preventScroll: true });
+              onPressReply(latestResult, line);
+            }}>{pressLines[line]}</button>)}
+        </>}
+      </details>
       <div className="result-report-section" id="report-scoring" tabIndex={-1}>
         <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>

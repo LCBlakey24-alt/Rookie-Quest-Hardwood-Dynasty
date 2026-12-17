@@ -44,6 +44,6 @@
 .gm-first-week-guide > summary { font-weight: 700; cursor: pointer; }
 .gm-first-week-guide[open] > summary { margin-bottom: .5rem; }
 @media (max-width: 980px) {
-  .app-shell.sidebar-is-collapsed { grid-template-columns: 1fr; }
+  .app-shell.sidebar-is-collapsed { grid-template-columns: minmax(0, 1fr); }
   .sidebar-is-collapsed .gm-sidebar-controls { flex-direction: row; }
 }
