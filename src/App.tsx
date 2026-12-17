@@ -2139,7 +2139,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
         {activeView === 'Staff' && (<>
-          <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
+          <StaffScreen prototypeUnits={leagueName !== 'BSBL'} key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}

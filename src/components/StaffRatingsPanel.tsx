@@ -1,10 +1,10 @@
+import { budgetMoney } from '../game/clubBudgets';
 import { useState } from 'react';
 import { roleFit, roleInterest, staffRatingGroups, staffRatingLabels, staffRatings, staffRoles, type StaffSkill } from '../game/staffRatings';
 import type { StaffMember, StaffRole } from '../game/staffManagement';
 
-const money = (wage: number) => `£${wage.toLocaleString('en-GB')}/yr`;
-
-export function StaffRatingsPanel({ members, available }: { members: StaffMember[]; available: StaffMember[] }) {
+export function StaffRatingsPanel({ members, available, prototypeUnits }: { prototypeUnits: boolean; members: StaffMember[]; available: StaffMember[] }) {
+  const money = (wage: number) => budgetMoney(wage, prototypeUnits) + '/yr';
   const everyone = [...members, ...available];
   const [personId, setPersonId] = useState(everyone[0]?.id);
   const [targetRole, setTargetRole] = useState<StaffRole>('Recruitment Scout');

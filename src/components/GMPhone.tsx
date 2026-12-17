@@ -10,12 +10,13 @@ import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
 import { worldNews } from '../game/worldNews';
 import { formatMoney } from '../game/contracts';
+import { StaffPortrait, type StaffIdentity } from './StaffPortrait';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TradeConversationView } from './TradeConversationView';
 import type { TradeActionKind, TradeConversation } from '../game/tradeConversation';
 import { createPortal } from 'react-dom';
 
-type Person = { id: string; name: string; role: string; player?: Player };
+type Person = { id: string; name: string; role: string; player?: Player; member?: StaffIdentity };
 type AppName = Channel | 'Contacts' | 'News';
 type PhoneView = AppName | 'Home';
 type TextFilter = 'All' | 'Unread' | 'Needs reply';
@@ -41,7 +42,7 @@ const reducedMotion = () => typeof window !== 'undefined' && (document.body.clas
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 export function GMPhone({ messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
-  messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: Person[]; clock: GMClock; dayLabel: string;
+  messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void;
   tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
@@ -106,7 +107,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
     const timer = window.setTimeout(() => setTypingId(null), TYPING_MS);
     return () => window.clearTimeout(timer);
   }, [typingId]);
-  const people: Person[] = [...team.roster.map((p) => ({ id: p.id, name: p.name, role: p.position, player: p })), ...staff]
+  const people: Person[] = [...team.roster.map((p) => ({ id: p.id, name: p.name, role: p.position, player: p })), ...staff.map(member => ({ id: member.id, name: member.name, role: member.role, member }))]
     .sort((a, b) => a.name.localeCompare(b.name));
   const chats = new Map<string, GMMessage[]>();
   for (const message of messages) if (message.playerId && message.channel === 'Texts') {
@@ -475,6 +476,7 @@ function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
 function PhoneAvatar({ person, team, large }: { person: Person; team: Team; large?: boolean }) {
   return <span className={`gm-phone-avatar${large ? ' gm-avatar-large' : ''}`} aria-hidden="true">
     {person.player ? <PlayerPortrait player={person.player} team={team} compact decorative />
+      : person.member ? <StaffPortrait member={person.member} team={team} />
       : initials(person.name)}
   </span>;
 }

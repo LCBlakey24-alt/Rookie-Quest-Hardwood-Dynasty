@@ -56,7 +56,7 @@ test('a generated hire uses the real staff budget and remains present after JSON
 });
 
 test('dedicated recruitment panel exposes role duties, sortable ratings and honest hire actions', () => {
-  const html = renderToStaticMarkup(createElement(StaffMarket, { team: teams[0], onHire() {} }));
+  const html = renderToStaticMarkup(createElement(StaffMarket, { team: teams[0], prototypeUnits: false, onHire() {} }));
   assert.match(html, /Staff Recruitment/);
   assert.match(html, /Annual wage: cheapest first/);
   assert.match(html, /Scouting ability: highest first/);
@@ -64,4 +64,14 @@ test('dedicated recruitment panel exposes role duties, sortable ratings and hone
   assert.match(html, /Can hire now/);
   assert.match(html, /Writes named scouting reports/);
   assert.match(html, /aria-label="Hire [^"]+"/);
+});
+
+test('staff recruitment uses the same financial units as the club offer', async () => {
+  const { competitions } = await vite.ssrLoadModule('/src/data/competitions.ts');
+  const render = (team, prototypeUnits) => renderToStaticMarkup(createElement(StaffMarket, { team, prototypeUnits, onHire() {} }));
+  const domestic = render(teams[0], false);
+  const international = render(competitions.NABL.teams[0], true);
+  assert.match(domestic, /£[\d,]+ remaining/);
+  assert.match(international, /[\d,]+ FU remaining/);
+  assert.doesNotMatch(international, /£/);
 });
