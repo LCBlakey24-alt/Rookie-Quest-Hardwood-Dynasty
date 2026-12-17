@@ -14,7 +14,8 @@
     "pack:win:details": "npm run web && electron-builder --win dir -c.win.signAndEditExecutable=true",
     "pack:linux": "npm run web && electron-builder --linux dir",
     "test:e2e": "node test/desktop-e2e.mjs",
-    "test:packaged": "node test/packaged-smoke.mjs"
+    "test:packaged": "node test/packaged-smoke.mjs",
+    "test:soak": "node test/soak.mjs"
   },
   "devDependencies": {
     "electron": "45.7.0",

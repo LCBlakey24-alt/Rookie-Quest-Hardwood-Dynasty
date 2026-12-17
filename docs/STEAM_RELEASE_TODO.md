@@ -532,7 +532,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 
 ### Should Have
 
-- [ ] Performance test for 10+ seasons.
+- [x] Performance test for 10+ seasons. (`desktop/test/soak.mjs` played 23 seasons in the desktop build on 17 December 2026: career file 1.0–1.2 MB throughout, a regular season simulated in 2–3 s, cold load 0.5 s, no page errors. Virtual Linux display, not a player's PC: see `docs/DESKTOP_BUILD.md`. Run by hand, not in CI.)
 - [ ] Performance test for huge history archives.
 - [x] Automated build check. (CI: `npm test` including the build, on every pull request.)
 - [x] Automated smoke tests. (CI runs the desktop end-to-end test and the packaged smoke test on Linux and Windows. The browser scenarios in `test/browser/` are still run by hand.)

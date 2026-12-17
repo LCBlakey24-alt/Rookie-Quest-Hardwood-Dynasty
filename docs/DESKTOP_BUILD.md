@@ -129,6 +129,7 @@ npm run pack:win:details   # the same, run on Windows: also writes the icon, nam
 npm run pack:linux     # release/linux-unpacked/hardwood-dynasty
 npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
 npm run test:packaged  # starts the packaged game for this platform and plays a disposable career
+SOAK_SEASONS=25 npm run test:soak   # plays many seasons through the game's screens and records save size, timings and memory
 ```
 
 Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the tests. Set `HARDWOOD_DATA_DIR` to point a run at a disposable data folder.
@@ -178,6 +179,14 @@ The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workfl
   - a new disposable career writes a `.hdcareer` file, and Quick Sim checkpoints it
   - a cold relaunch → Continue opens the same career without rewriting it
   - Quit to Desktop closes the game
+
+- **Long-career soak.** `desktop/test/soak.mjs` (not in `npm test` or CI; about 25 minutes for 25 seasons) plays a disposable Bristol career season after season through the game's own screens: Finish Regular Season, Simulate To Season End, renew what the budget allows, sign free agents through Contract Offers when the squad is short, Start Season N+1. It quits and cold-relaunches at chosen seasons and checks Continue reopens the season the career had reached. It fails on any page error or problem-log entry. A run on 17 December 2026 (revision 15e70e3, Electron 45 on a virtual Linux display, so the times are for this container, not a player's PC):
+  - 23 seasons, then the board ended the contract after a 4–18 season (the script renews whoever it can and signs cheap free agents, so the squad declined). The job centre opened normally. 0 page errors, 0 problem-log bytes.
+  - The career file stayed between 1.03 and 1.20 MB (1.04 MB after season 1, 1.18 MB after season 23); the saves folder, with the previous copy, stayed under 2.4 MB.
+  - Finish Regular Season took 1.9 s in season 1 and 2.7–2.9 s by seasons 21–23; the playoffs 0.4–0.6 s; Start Next Season 0.2–0.4 s.
+  - Cold relaunch after seasons 1, 5, 10, 15 and 20: 0.5 s to the title screen and 0.2 s from Continue to the career every time.
+  - The JavaScript heap moved between 45 and 142 MB with no steady climb.
+  - Pages that keep growing: the Summary page draws every past season, so it went from 660 to about 5,100 page elements and from 90 to 180 ms to open. Other pages stayed between 75 and 185 ms.
 
 ## Verified on Windows (CI only)
 
