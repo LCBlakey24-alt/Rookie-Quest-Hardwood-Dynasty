@@ -54,7 +54,7 @@
       linear-gradient(93deg, color-mix(in srgb, var(--club-secondary) 42%, #0a101b) 0%,
         color-mix(in srgb, var(--club-hero-primary) 82%, transparent) 36%,
         rgb(9 16 29 / .42) 63%, rgb(8 16 28 / .90) 100%),
-      var(--club-arena) center 44% / cover no-repeat !important;
+      var(--room-image, var(--venue-image, var(--club-arena))) 75% 38% / cover no-repeat !important;
     border-block-end: 2px solid var(--club-trim-rule) !important;
   }
   .gm-fixture-pairing .gm-fixture-club {
@@ -124,4 +124,18 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   body:not(.reduced-motion) .team-select-card-header > img { transition: transform 180ms ease; }
   body:not(.reduced-motion) .team-select-card:is(:focus-within, :hover) .team-select-card-header > img { transform: scale(1.055); }
+}
+
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .gm-club-header[style*="--room-image"] {
+    background-size: cover, max(48%, 25rem) auto !important;
+    background-position: center, right 76% !important;
+    background-color: var(--club-ink) !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .match-venue[data-venue-grade] {
+    animation: venue-reveal .38s ease-out;
+  }
+  @keyframes venue-reveal { from { background-position: 75% 30%; } to { background-position: 75% 34%; } }
 }

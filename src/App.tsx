@@ -1,3 +1,6 @@
+import { KitThumbnail } from './components/UniformImage';
+import { matchPresentation } from './game/matchPresentation';
+import { venueArt } from './components/venueArt';
 import { clubTitles } from './game/clubTitles';
 import { fixtureKits, type KitPair } from './game/fixtureUniforms';
 import { venueAt } from './game/arenaDevelopment';
@@ -76,7 +79,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { CareerHistoryPanel } from './components/CareerHistoryPanel';
 import { StaffControlPanel } from './components/StaffControlPanel';
-import { departmentMembers, dutyLead, staffDealsEnding } from './game/staffDepartment';
+import { openingDepartment, departmentMembers, dutyLead, staffDealsEnding } from './game/staffDepartment';
 import { StaffScreen } from './components/StaffScreen';
 import { SponsorLockup } from './components/SponsorLockup';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
@@ -262,6 +265,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [savedAt, setSavedAt] = useState<string | null>(initialSave?.savedAt ?? null);
   const [confirmedKit, setConfirmedKit] = useState(initialSave?.selectedTeamState?.kit);
   const [saveWarning, setSaveWarning] = useState<{ message: string; unsaved: boolean } | null>(null);
+  // A named checkpoint can still be in the renderer's queue on Alt+F4.
+  useEffect(() => {
+    if (!desktopBridge()) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      if (pendingSaveCount.current > 0) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, []);
   const currentSaveRaw = useRef<string | null>(initialSave ? encodeLocalSeasonSave(initialSave) : null);
   const [routine, setRoutine] = useState<ManagerRoutine>(initialSave?.managerRoutine ?? defaultRoutine);
   const simulationLock = useRef(false);
@@ -411,7 +423,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     };
     if (fixture.neutralVenue) return selection;
     const venue = venueAt(careerHistory.arenas?.[home.id] ?? openingArena(), home, leagueName, fixtureDays.get(fixture.id) ?? arenaDay);
-    return { ...selection, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
+    return { ...selection, grade: venue.site.grade, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
   const nextArenaFixture = nextHomeGate(outstanding, selectedTeam.id);
@@ -1151,7 +1163,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       },
     );
     match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
-    const venue = homeIsUser && day !== undefined ? venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(), home.team,leagueName,day) : undefined;
+    const venue = fixture.neutralVenue ? undefined : venueAt(state.arenas?.[home.team.id] ?? openingArena(),
+      home.team, leagueName, day ?? arenaDay);
+    match.presentation = matchPresentation(home.team, away.team, match.kits, venue?.site.grade);
     const gate = leagueName === 'BSBL' && homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
@@ -1168,6 +1182,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     state: ReturnType<typeof createBatchState>, gate?: GateReceipt, pace?: Pace, liveResult?: SimulatedGameResult) {
     const side = match.home.team.id === selectedTeam.id ? 'home' : 'away';
     const result = liveResult ?? finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
+    if (liveResult && match.presentation) result.presentation = match.presentation;
     const day = fixtureDays.get(fixtureId);
     if (day !== undefined) {
       let workload = state.rivalWorkload;
@@ -1477,7 +1492,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling);
     if (appointment === employment) return;
     const team = lockRosterContracts(club);
-    const returningDepartment = formerClubDepartment(careerHistory, team.id, currentSeason);
+    const returningDepartment = formerClubDepartment(careerHistory, team.id, currentSeason)
+      ?? (careerHistory.formerManagedClubs?.[team.id] ? undefined : openingDepartment(team.id));
     setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment, routine.department));
     setSelectedTeamId(team.id);
     setSelectedTeamState(team);
@@ -1757,7 +1773,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       </aside>
 
       <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
-        <header className="hero-card gm-club-header">
+        <header className="hero-card gm-club-header" data-venue-grade={arena.site.grade} style={venueArt(arena.site.grade, activeView)}>
           <TeamLogo club={selectedTeam} teamId={selectedTeam.id} teamName={selectedTeam.name}
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={64} decorative />
           <div className="gm-club-title">
@@ -1825,6 +1841,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             nextAwayTeam={nextAwayTeam}
             nextFixture={nextFixture}
             nextHomeTeam={nextHomeTeam}
+            matchKits={nextFixture && nextHomeTeam && nextAwayTeam
+              ? fixtureKits(nextHomeTeam, nextAwayTeam, currentSeason, nextFixture.id, careerHistory.fixtureUniforms) : undefined}
             briefing={nextFixture && nextHomeTeam && nextAwayTeam && <FixtureBriefing fixture={nextFixture}
               {...fixtureArenaInfo(nextFixture)}
               day={boardFixtureDate} home={nextHomeTeam} away={nextAwayTeam} standings={standings} results={results} />}
@@ -2368,6 +2386,7 @@ type MatchDayPanelProps = {
   opponentName?: string;
   opponentTurnaround?: string;
   briefing: ReactNode;
+  matchKits?: KitPair;
   openTactics: () => void;
   nextMatchupLabel: string | null;
   nextMatchupOdds: string | null;
@@ -2387,10 +2406,11 @@ function HardwoodSignature() {
   </div>;
 }
 
-function FixtureClub({ team, label }: { team: Team; label: string }) {
+function FixtureClub({ team, label, kit }: { team: Team; label: string; kit?: KitPair['home'] }) {
   return <span className="gm-fixture-club" style={clubThemeProperties(team)}>
     <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={48} decorative />
     <span className="gm-fixture-identity"><small>{label}</small><ClubWordmark team={team} compact /></span>
+    {kit && <span className="fixture-shirt" aria-hidden="true"><KitThumbnail team={team} side={kit}/></span>}
   </span>;
 }
 
@@ -2398,7 +2418,7 @@ function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
-  nextMatchupOdds, opponentName, opponentTurnaround, briefing, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent,
+  nextMatchupOdds, opponentName, opponentTurnaround, briefing, matchKits, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent,
   totalRounds, leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
@@ -2410,9 +2430,9 @@ function MatchDayPanel({
           <div className="match-day-header">
             <p className="muted">Round {nextFixture.round} of {totalRounds} · {leagueName} regular season{nextFixture.neutralVenue && ' · Neutral court'}</p>
             <h2 className="gm-fixture-pairing">
-              <FixtureClub team={nextHomeTeam} label={nextFixture.neutralVenue ? 'Listed home' : 'Home'} />
+              <FixtureClub kit={matchKits?.home} team={nextHomeTeam} label={nextFixture.neutralVenue ? 'Listed home' : 'Home'} />
               <span className="gm-fixture-versus">vs</span>
-              <FixtureClub team={nextAwayTeam} label={nextFixture.neutralVenue ? 'Listed away' : 'Away'} />
+              <FixtureClub kit={matchKits?.away} team={nextAwayTeam} label={nextFixture.neutralVenue ? 'Listed away' : 'Away'} />
             </h2>
             <div className="tactics-summary-row">
               {opponentTurnaround && <span aria-label="Opponent schedule">{opponentName}: {opponentTurnaround}</span>}

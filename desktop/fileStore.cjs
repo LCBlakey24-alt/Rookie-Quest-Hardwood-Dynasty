@@ -209,16 +209,42 @@ function createFileStore(root, fsImpl = fs) {
     }
   }
 
+  function previousRow(id) {
+    const file = careerFile(id) + '.prev';
+    if (!fsImpl.existsSync(file)) return null;
+    let row;
+    try { row = readJson(file); } catch (error) { if (error.code) throw error; }
+    return validRow(row) && row.id === id ? row : null;
+  }
+
   const careers = {
+    previous(id) {
+      return guarded(() => previousRow(id));
+    },
     list() {
       return guarded(() => {
         const cards = [];
-        for (const name of fsImpl.readdirSync(careersDir)) {
-          if (!name.endsWith('.hdcareer')) continue;
-          try {
-            const row = readJson(path.join(careersDir, name));
-            if (validRow(row) && row.id + '.hdcareer' === name) cards.push(card(row));
-          } catch { /* An unreadable file does not hide the other careers. */ }
+        const names = new Set(fsImpl.readdirSync(careersDir));
+        for (const name of names) {
+          const match = /^([a-zA-Z0-9-]{1,64})\.hdcareer(\.prev)?$/.exec(name);
+          if (!match) continue;
+          const id = match[1];
+          const file = id + '.hdcareer';
+          if (match[2] && (names.has(file) || names.has(file + '.deleted'))) continue;
+          if (!match[2]) {
+            try {
+              const row = readJson(careerFile(id));
+              if (validRow(row) && row.id === id) {
+                cards.push(card(row));
+                continue;
+              }
+            } catch { /* Continue looking for the last good copy. */ }
+          }
+          let prior;
+          try { prior = previousRow(id); } catch { /* Show the damaged slot even without a readable copy. */ }
+          cards.push(prior
+            ? { ...card(prior), damaged: true, backupAt: prior.savedAt }
+            : { id, name: file, damaged: true, savedAt: '', teamId: '', club: '', season: 0, phase: '' });
         }
         return cards.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)) || a.name.localeCompare(b.name));
       });
@@ -229,7 +255,7 @@ function createFileStore(root, fsImpl = fs) {
         if (!fsImpl.existsSync(file)) return null;
         let row = null;
         try { row = readJson(file); } catch (error) { if (error && error.code) throw error; }
-        if (!validRow(row) || row.id !== id) throw new Error('That career file is damaged. Its previous copy is kept as ' + path.basename(file) + '.prev.');
+        if (!validRow(row) || row.id !== id) throw new Error('That career file is damaged. Open Load Game to look for a previous copy.');
         return row;
       });
     },

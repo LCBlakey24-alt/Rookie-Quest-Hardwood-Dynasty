@@ -33,7 +33,7 @@ export function planningBoard(team: Team) {
 export const confidenceReason = 'The board needs more confidence in the project.';
 export const fundsReason = 'The arena fund cannot cover the quoted contract.';
 
-function startingGrade(team: Team, league: LeagueKey) {
+export function startingGrade(team: Team, league: LeagueKey) {
   if (league === 'NABL') return team.reputation >= 80 ? 4 : 3;
   if (league === 'ECL') return 2;
   if (league === 'BSBL' || league === 'IB2') return team.reputation >= 74 ? 1 : 0;

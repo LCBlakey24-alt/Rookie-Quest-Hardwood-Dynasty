@@ -147,3 +147,10 @@
   }
   :root:is([data-text-size="150"], [data-text-size="200"]) .gm-fixture-versus { display: none; }
 }
+
+.fixture-shirt { margin-left: auto; flex: none; }
+.gm-fixture-club:last-child .fixture-shirt { margin: 0 auto 0 0; }
+.fixture-shirt .uniform-thumb { display: block; height: 4.4rem; width: auto; }
+@media (max-width: 860px) { .fixture-shirt { display: none; } }
+:root:is([data-text-size="150"], [data-text-size="200"]) .fixture-shirt { display: none; }
+.fixture-uniforms [role="status"] button { margin-inline-start: .65rem; }
