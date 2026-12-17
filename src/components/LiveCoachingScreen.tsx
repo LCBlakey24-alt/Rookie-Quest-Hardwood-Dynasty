@@ -1,3 +1,4 @@
+import { LiveCourt } from './LiveCourt';
 import { LeadTrack, TipOff } from './Broadcast';
 import { CrowdSound } from './CrowdSound';
 import { intervalRead, margins } from '../game/broadcast';
@@ -143,6 +144,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   }, [playback, onTick, timing, reduced, reducedMotion, time.remaining, time.total, animating]);
 
   function start() {
+    if (!time.total && desk.current && desk.current.getBoundingClientRect().top > 0) {
+      desk.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
     setPeriodView(-1);
     if (atBreak) advance('playing');
     else setPlayback(warning ? 'minute' : 'playing');
@@ -183,6 +187,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
+    <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
+      locked={watching || animating || time.finished} quiet={quiet} duration={timing.event} pause={() => setPlayback('paused')} />
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
         points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),

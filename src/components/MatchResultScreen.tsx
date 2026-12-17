@@ -1,3 +1,5 @@
+import { SavedCourtReplay } from './CourtReplay';
+import { regulationPeriods } from '../game/competitionRules';
 import { pressOptions, pressLines, pressQuote, type PressLine } from '../game/broadcast';
 import { ChartColumn, MessagesSquare, Table2 } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
@@ -93,6 +95,7 @@ export function MatchResultScreen({ onPressReply, focusMode, latestConditionRepo
     <section className="match-result-screen">
       <ResultScorecard game={latestResult} home={homeTeam} away={awayTeam} />
       <nav className="result-report-links" aria-label="Match report sections">
+        {latestLiveResult === latestResult && <SavedCourtReplay game={latestResult} teams={teams} />}
         <a href="#report-scoring"><ChartColumn aria-hidden="true" />Scoring breakdown</a>
         <a href="#report-staff"><MessagesSquare aria-hidden="true" />Staff reviews</a>
         <a href="#report-box"><Table2 aria-hidden="true" />Player box scores</a>
@@ -190,8 +193,8 @@ export function MatchResultScreen({ onPressReply, focusMode, latestConditionRepo
 
       <ConditionReportPanel conditionReport={latestConditionReport} />
 
-      {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= 4
-        ? <CompletedLiveReplay key={latestLiveResult.fixtureId ?? `${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
+      {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= regulationPeriods(latestLiveResult.competitionRulesId)
+        ? <CompletedLiveReplay showCourt={latestLiveResult !== latestResult} key={latestLiveResult.fixtureId ?? `${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
         : <article className="panel result-detail-panel">
         <div className="panel-header">
           <div>
@@ -392,11 +395,11 @@ function findTeam(teamId: string, teams: Team[]) {
 }
 
 
-function CompletedLiveReplay({ game, teams }: { game: SimulatedGameResult; teams: Team[] }) {
+function CompletedLiveReplay({ game, teams, showCourt }: { showCourt: boolean; game: SimulatedGameResult; teams: Team[] }) {
   const replay = game.liveReplay!;
   const [period, setPeriod] = useState(Math.max(0, replay.periods - 1));
   const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? id;
-  const label = livePeriodLabel(period);
+  const label = livePeriodLabel(period,game.competitionRulesId);
   const events = replay.lines.filter((line) => typeof line === 'string' && line.startsWith(label + ' '));
   return <article className="panel result-detail-panel live-coaching" aria-label="Latest live replay">
     <div className="panel-header">
@@ -405,8 +408,9 @@ function CompletedLiveReplay({ game, teams }: { game: SimulatedGameResult; teams
         <h3>Play-by-play replay</h3>
         <p>{teamName(game.homeTeamId)} {game.homeScore}–{game.awayScore} {teamName(game.awayTeamId)}</p>
       </div>
-      <label>Quarter <select aria-label="Replay quarter" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
-        {Array.from({ length: replay.periods }, (_, i) => <option key={i} value={i}>{livePeriodLabel(i)}</option>)}
+      {showCourt && <SavedCourtReplay game={game} teams={teams}/>}
+      <label>Period <select aria-label="Replay quarter" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+        {Array.from({ length: replay.periods }, (_, i) => <option key={i} value={i}>{livePeriodLabel(i,game.competitionRulesId)}</option>)}
       </select></label>
     </div>
     {events.length ? <ol className="live-feed" aria-label={`${label} play-by-play`} tabIndex={0}>
