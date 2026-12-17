@@ -1,7 +1,7 @@
 /* Keep the score, controls and floor together at normal desktop text sizes. */
 @media (min-width:701px) {
   .live-coaching-page .panel.live-coaching { gap:.54rem; }
-  .live-coaching-page .broadcast-team { padding:.8rem 1.25rem; }
+  .live-coaching-page .broadcast-team { padding:.8rem 1.25rem 1.36rem; }
   .live-coaching-page .broadcast-team > strong { font-size:clamp(2.7rem,5vw,4.25rem); }
   .live-coaching-page .broadcast-clock strong { font-size:clamp(1.6rem,3vw,2.25rem); }
   .live-coaching-page .broadcast-clock h1 { font-size:1.08rem; }
