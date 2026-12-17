@@ -108,10 +108,9 @@ import { getNablClub } from './data/nabl';
 import { europePostseason } from './game/europePostseason';
 import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
 import { nationalPlayoffField, nationalPostseason } from './game/nationalPostseason';
-import { NationalLeague } from './components/NationalLeague';
-import { EuropeLeague } from './components/EuropeLeague';
 import { nablPostseason, nablTables } from './game/nablPostseason';
-import { NablLeague, NablPlayoffs } from './components/NablCompetition';
+import { bsblPlayoffView, plannedStages, seriesPlayoffView, tableQualifiers } from './game/playoffView';
+import { leagueTableGroups } from './game/leagueTable';
 import { calculateStandings } from './game/calculateStandings';
 import { calculateBoardConfidence, describeBoardMood } from './game/boardConfidence';
 import { nextContinueStep } from './game/continueStep';
@@ -436,6 +435,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const post = conferenceTables ? nablPostseason(conferenceTables, playoffResults, results)
     : isIB2Rules(rules) ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
   const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
+  const userInNextPlayoffGame = outstanding.length === 0
+    && pendingPlayoffs.some(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id));
   const champion = outstanding.length === 0 ? (post ? post.champion : getChampion(standings, playoffResults)) : null;
   const offseasonRoster = champion ? projectOffseasonRoster(selectedTeam) : null;
   const draftPending = Boolean(draftState && !draftComplete(draftState));
@@ -1880,7 +1881,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView === 'Dashboard' && (() => {
           const sessionLabel = routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice day' : clearDays === 0 ? 'No passive rest' : 'Recovery day';
-          const daysToGame = leagueName === 'BSBL' && nextFixture ? MATCH_DAY - routine.day : null;
+          const daysToGame = nextFixture ? MATCH_DAY - routine.day : null;
+          const stepUnit = calendar.mode === 'fixture' ? 'prep slot' : 'day';
           const handsOn = routine.training === 'manager' && routine.lineup === 'manager';
           const delegated = routine.training === 'staff' && routine.lineup === 'staff';
           return <article className="panel gm-today" aria-label="Manager routine">
@@ -1888,7 +1890,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               <div>
                 <p className="eyebrow">Today · {calendar.position}</p>
                 <h3>{preparationDue ? sessionLabel : 'No fixture scheduled'}</h3>
-                {preparationDue && <p className="muted">Weekly default: {FOCUS_LABELS[trainingFocus]}{daysToGame !== null && daysToGame > 0 ? ` · ${daysToGame} day${daysToGame === 1 ? '' : 's'} to tip-off` : ''}
+                {preparationDue && <p className="muted">Weekly default: {FOCUS_LABELS[trainingFocus]}{daysToGame !== null && daysToGame > 0 ? ` · ${daysToGame} ${stepUnit}${daysToGame === 1 ? '' : 's'} to tip-off` : ''}
                   </p>}
               </div>
             </div>
@@ -2113,7 +2115,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Trade Centre' && modernFixtures && <article className="panel"><h3>{leagueName} Trade Centre</h3><p>{isNabl ? 'Draft picks exist in the Draft Room. Trading picks or players is not part of this build.' : 'Club-to-club transfers are not part of this build.'} Free agents and contract offers are available.</p></article>}
+        {activeView === 'Trade Centre' && modernFixtures && <section className="panel trade-centre">
+          <h3>Trade Centre</h3>
+          <p className="muted">{leagueName} · {isNabl ? 'Draft picks live in the Draft Room.' : 'No club-to-club transfers.'}</p>
+          <p role="status">Trades between clubs aren’t available in the {leagueName} yet. Free agents and contract offers are open.</p>
+          <p><button type="button" className="secondary-action" onClick={() => setActiveView('Free Agents')}>Open Free Agents</button></p>
+        </section>}
         {activeView === 'Trade Centre' && !modernFixtures && <TradeCentre context={tradeContext}
           key={tradePrefill ? `counter-${tradePrefill.offerNumber}` : 'trade-centre'}
           prefill={tradePrefill?.offerNumber === careerHistory.clubTradeOffer?.number ? tradePrefill : undefined}
@@ -2240,50 +2247,43 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             openTactics={() => setActiveView('Tactics')}
           />
         )}
-        {activeView === 'League' && iberianTier && <IberianPyramidPanel membership={iberianPyramid} currentTier={iberianTier}
-          managedId={selectedTeam.id} clubs={mergeTeamState(iberianClubs, selectedTeam)} latest={careerHistory.iberianLastMovement} />}
-        {activeView === 'League' && (conferenceTables ? <NablLeague clubs={effectiveTeams} tables={conferenceTables} completed={results.length} user={selectedTeam.id} />
-          : nationalKey ? <NationalLeague clubs={effectiveTeams} league={nationalKey} table={standings} completed={results.length} total={seasonFixtures.length} managed={selectedTeam.id} />
-          : leagueName === 'IBL' || leagueName === 'IB2' || leagueName === 'ECL' ? <EuropeLeague clubs={effectiveTeams} name={leagueName} table={standings} gamesPlayed={results.length}
-            total={seasonFixtures.length} user={selectedTeam.id} /> : (
-          <LeagueScreen
+        {activeView === 'League' && <LeagueScreen
+            league={leagueName}
             teams={effectiveTeams}
             gamesPlayed={results.length}
             standings={standings}
+            groups={leagueTableGroups(leagueName, standings, conferenceTables)}
             totalGames={seasonFixtures.length}
             userTeamId={selectedTeam.id}
             focusMode={focusMode}
             rollover={careerHistory.rivalRollover}
             usesBSBLRules={usesBSBLRules}
-          />
-        ))}
+          >
+            {iberianTier && <IberianPyramidPanel membership={iberianPyramid} currentTier={iberianTier}
+              managedId={selectedTeam.id} clubs={mergeTeamState(iberianClubs, selectedTeam)} latest={careerHistory.iberianLastMovement} />}
+          </LeagueScreen>}
         {isNabl && (activeView === 'League' || activeView === 'Summary' && champion) &&
           <NablCouncilPanel key={currentSeason} history={careerHistory} season={currentSeason} complete={Boolean(champion)}
             busy={isSimulating || Boolean(pendingMatch)} clubNames={new Map(effectiveTeams.map(club => [club.id, club.name]))}
             clubId={selectedTeam.id} onOpenBriefing={()=>setActiveView('Board & Finance')} onSubmit={handleCouncilVote} />}
         {activeView === 'League' && <LeagueLeadersPanel results={results} standings={standings} userTeamId={selectedTeam.id} />}
         {activeView === 'League' && <LeagueGovernancePanel key={leagueName} league={leagueName} />}
-        {activeView === 'Playoffs' && (post ? <NablPlayoffs post={post} league={leagueName} playIn={playInEnabled}
-          ready={outstanding.length === 0} gamesLeft={outstanding.length} user={selectedTeam.id}
-          simulate={handleSimulatePlayoffStage} play={() => handlePlayToHalftime(true)}
-          live={() => handlePlayToHalftime(true, true)} /> : (
-          <PlayoffsScreen
+        {activeView === 'Playoffs' && <PlayoffsScreen
+            league={leagueName}
+            ready={outstanding.length === 0}
             gamesPlayed={results.length}
-            onSimulateFinal={handleSimulatePlayoffStage}
-            onPlayMyGame={outstanding.length === 0 && nextPlayoffStage(standings, playoffResults)
-              .some(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id))
-              ? () => handlePlayToHalftime(true) : undefined}
-            onCoachLive={outstanding.length === 0 && nextPlayoffStage(standings, playoffResults)
-              .some(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id))
-              ? () => handlePlayToHalftime(true, true) : undefined}
-            onSimulateQuarterFinals={handleSimulatePlayoffStage}
-            onSimulateSemiFinals={handleSimulatePlayoffStage}
-            playoffResults={playoffResults}
-            standings={standings}
             totalGames={seasonFixtures.length}
+            standings={standings}
+            groups={leagueTableGroups(leagueName, standings, conferenceTables)}
+            view={post ? seriesPlayoffView(post, plannedStages(leagueName), tableQualifiers(leagueName, leagueTableGroups(leagueName, standings, conferenceTables), standings))
+              : bsblPlayoffView(standings, playoffResults)}
             userTeamId={selectedTeam.id}
-          />
-        ))}
+            intro={leagueName === 'IB2' ? 'The regular-season winner takes the first promotion spot. The Final Four winner takes the second.' : undefined}
+            simulateLabel={post ? 'Simulate Next Playoff Games' : undefined}
+            onSimulate={handleSimulatePlayoffStage}
+            onPlayMyGame={userInNextPlayoffGame ? () => handlePlayToHalftime(true) : undefined}
+            onCoachLive={userInNextPlayoffGame ? () => handlePlayToHalftime(true, true) : undefined}
+          />}
         {activeView === 'Training' && <>
           {trainingMonthData && <TeamTrainingCalendar calendar={trainingMonthData}
             initialDay={trainingSelectedDate} busy={isSimulating} enabled={Boolean(detailedTraining?.enabled)} repeatingPreset={detailedTraining?.recurring}

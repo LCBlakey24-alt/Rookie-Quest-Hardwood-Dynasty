@@ -46,6 +46,8 @@
 }
 .club-branded .gm-club-header[data-compact] > :first-child { width: 2.6rem !important; height: 2.6rem !important; }
 .club-branded .gm-club-header[data-compact] .club-identity-heading { font-size: clamp(1.2rem, 1.55vw, 1.65rem); line-height: 1.05; }
+/* Every club's wordmark font has its own line height; a fixed title box keeps the header the same height for all clubs. */
+.gm-club-header[data-compact] .gm-club-title { block-size: 2.9rem; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .gm-club-header[data-compact] .club-wordmark-place { display: inline; margin: 0 .45em 0 0; font-size: max(.68rem, .42em); vertical-align: .18em; }
 .gm-club-header[data-compact] .gm-club-title p { margin-top: .08rem; font-size: .76rem; }
 .gm-club-header[data-compact] .gm-club-record { padding-inline-start: .8rem; }
@@ -115,3 +117,17 @@ html:has(.controller-input .gm-continue-dock) { scroll-padding-bottom: 11rem; }
   html:has(.gm-continue-dock) { scroll-padding-bottom: 5.5rem; }
   .app-shell .content-area:has(.gm-continue-dock) { padding-bottom: 5.5rem; }
 }
+
+/* Playoffs: the same page for every league. Actions sit in one row, and the stage grid fits three to six rounds. */
+.playoff-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: .2rem 1rem; }
+.playoff-actions .playoff-action { inline-size: auto; min-inline-size: 13rem; }
+.playoffs-screen .playoff-stage-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+
+/* League: one table per conference or division, stacked, with the same columns everywhere. */
+.league-screen .league-table-panel + .league-table-panel { margin-top: 1rem; }
+.league-screen .table-zone { white-space: nowrap; }
+.league-screen .table-zone[data-zone="Playoffs"],
+.league-screen .table-zone[data-zone="Promotion"],
+.league-screen .table-zone[data-zone="Promotion playoffs"] { color: var(--hd-success); }
+.league-screen .table-zone[data-zone="Play-In"] { color: var(--hd-warning); }
+.league-screen .table-zone[data-zone="Relegation"] { color: var(--hd-danger, #f87171); }
