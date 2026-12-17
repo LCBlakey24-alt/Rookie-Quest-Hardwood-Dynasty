@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import { SeasonStatLine } from './SeasonStatLine';
 import type { ArchivedGame, CareerHistory } from '../types/careerSave';
 
@@ -22,8 +23,8 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
           </li>
         ));
         return (
-          <details key={champion.seasonNumber}>
-            <summary>Season {champion.seasonNumber} · {club ? `${club.wins}–${club.losses}, placed ${position + 1} · ` : ''}Champion: {champion.championTeamName}</summary>
+          <ArchivedSeason key={champion.seasonNumber}
+            summary={<>Season {champion.seasonNumber} · {club ? `${club.wins}–${club.losses}, placed ${position + 1} · ` : ''}Champion: {champion.championTeamName}</>}>
             {history.retiredPlayers?.filter(({ season }) => season === champion.seasonNumber).map((entry) => <p key={entry.playerId}>
               <strong>{entry.name}</strong> retired at {entry.age}.{entry.staffRole ? ` Entered the staff market as a ${entry.staffRole}.` : ''}
             </p>)}
@@ -62,9 +63,19 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
                 </details>
               </>
             )}
-          </details>
+          </ArchivedSeason>
         );
       })}
     </article>
   );
+}
+
+/** A long career keeps every season here. Each season's tables and scores are drawn only while it
+ *  is open, so the page stays light after dozens of seasons (the soak test reached ~5,000 elements). */
+function ArchivedSeason({ summary, children }: { summary: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{summary}</summary>
+    {open && children}
+  </details>;
 }

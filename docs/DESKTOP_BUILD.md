@@ -187,6 +187,7 @@ The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workfl
   - Cold relaunch after seasons 1, 5, 10, 15 and 20: 0.5 s to the title screen and 0.2 s from Continue to the career every time.
   - The JavaScript heap moved between 45 and 142 MB with no steady climb.
   - Pages that keep growing: the Summary page draws every past season, so it went from 660 to about 5,100 page elements and from 90 to 180 ms to open. Other pages stayed between 75 and 185 ms.
+  - Fixed after that run: past seasons on the Summary page are now drawn only when opened. A 6-season re-run went from 660 to 675 page elements (it was 660 to 1,720 over the same seasons before).
 
 ## Verified on Windows (CI only)
 
