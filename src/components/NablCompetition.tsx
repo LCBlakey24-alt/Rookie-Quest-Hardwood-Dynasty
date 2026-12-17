@@ -41,9 +41,9 @@ export function NablPlayoffs({ post, ready, gamesLeft, user, simulate, play, liv
     {ready && league === 'IB2' && <p>The regular-season winner takes the first promotion spot. The Final Four winner takes the second.</p>}
     {!ready ? <p>{gamesLeft} regular-season fixtures remain. {playIn ? 'Play-In' : 'Playoff'} matchups are set after the regular season.</p> : <>
       {post.next.length > 0 && <article className="panel">
-        <button className="primary-action" onClick={simulate}>Simulate next playoff games</button>{' '}
+        <button className="primary-action" data-controller-primary={own ? undefined : true} onClick={simulate}>Simulate next playoff games</button>{' '}
         {own && <><button className="secondary-action" onClick={play}>Play my game to half-time</button>{' '}
-          <button className="secondary-action" onClick={live}>Coach my game live</button></>}
+          <button className="secondary-action" data-controller-primary onClick={live}>Coach my game live</button></>}
       </article>}
       {[...new Set(post.series.map((s) => s.label))].reverse().map((round) => <article className="panel" key={round}>
         <h3>{round}</h3>

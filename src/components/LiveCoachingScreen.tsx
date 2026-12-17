@@ -207,7 +207,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
                   {p.name} · {p.position}{p.id !== id ? ' · Bench' : ''}
                   {live.personalFouls && !animating ? ` · ${playerFoulCount(live.personalFouls, live.sides, p.id)} PF` : ''}
                   {p.injury ? ' · Injured' : ''}
-                  {strain && !animating ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}
+                  {strain && !animating && courtRatingLoss(p, strain[p.id] ?? 0) >= .05 ? ` · −${courtRatingLoss(p, strain[p.id] ?? 0).toFixed(1)} rating from fatigue` : ''}
                 </option>)}
             </select>
           </label>;

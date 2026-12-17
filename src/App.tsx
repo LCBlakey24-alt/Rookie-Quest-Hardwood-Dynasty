@@ -113,7 +113,9 @@ import { EuropeLeague } from './components/EuropeLeague';
 import { nablPostseason, nablTables } from './game/nablPostseason';
 import { NablLeague, NablPlayoffs } from './components/NablCompetition';
 import { calculateStandings } from './game/calculateStandings';
-import { calculateBoardConfidence } from './game/boardConfidence';
+import { calculateBoardConfidence, describeBoardMood } from './game/boardConfidence';
+import { nextContinueStep } from './game/continueStep';
+import { ContinueDock, type ContinueAction } from './components/ContinueDock';
 import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
 import { formerClubDepartment, formerClubHireIds, previewClubAppointment, transferClubOffice } from './game/clubAppointment';
 import { BoardEmploymentPanel, EmploymentJobCentre } from './components/BoardEmploymentPanel';
@@ -277,6 +279,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const dashboardContent = useRef<HTMLElement>(null);
   const careerView = useRef<HTMLDivElement>(null);
   const lastViewControl = useRef<HTMLElement | null>(null);
+  const matchDayJump = useRef(false);
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
@@ -322,6 +325,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     void getComputedStyle(view).opacity;
     view.classList.remove('gm-view-arriving');
   }, [activeView, isAtHalfTime]);
+
+  // Continue on match day from another page opens the Dashboard at the match-day card.
+  useLayoutEffect(() => {
+    if (!matchDayJump.current || activeView !== 'Dashboard') return;
+    matchDayJump.current = false;
+    scrollToMatchDay();
+  }, [activeView]);
 
   useEffect(() => {
     if (isAtHalfTime && displayDensity === 'TV' && !isSimulating) halftimeActionRef.current?.focus();
@@ -670,7 +680,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const arenaDay = calendar.days[0]?.date ?? (nextFixture ? boardFixtureDate : undefined) ?? lastRegularDay;
   const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
-  const userWonLatestGame = userGameResult?.winnerTeamId === selectedTeam.id;
   const boardConfidence = employment ? Math.max(0,Math.min(100,employment.confidence +
     (employment.outOfWork ? 0 : boardRelationshipEffect(activeDirectorOffice)))) : calculateBoardConfidence({
     standings,
@@ -687,7 +696,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     upcomingBriefing ? `Governor briefing: ${governorFor(selectedTeam.id).name} · ${fixtureDate(upcomingBriefing.date,true)}.` : null,
     nextBoardMeeting ? `Board meeting: ${directorFor(selectedTeam.id,nextBoardMeeting.role).name} · ${fixtureDate(nextBoardMeeting.date,true)}.` : null,
     tiredCount > 0 ? `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` : null,
-    injuredCount > 0 ? `${injuredCount} injury case${injuredCount === 1 ? '' : 's'} need minute protection` : null,
+    injuredCount > 0 ? `${injuredCount} injured player${injuredCount === 1 ? ' needs' : 's need'} their minutes managed` : null,
     developmentReady > 0 ? `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` : null,
     employment?.wageReview?.status === 'Open' ? `Board payroll deadline: end of league game ${employment.wageReview.deadline}.`
       : employment?.wageReview?.status === 'Missed' ? 'Board payroll deadline missed. Review contracts and bring wages back under the ceiling.'
@@ -696,7 +705,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       : !employment && boardConfidence < 55 ? 'Board confidence is below 55%' : null,
   ].filter(Boolean) as string[];
   const seasonObjective = employment ? { title: 'Board win target', targetRank: 0,
-    summary: `${employment.wins} of ${employment.targetWins} target regular-season wins · ${employment.review}` }
+    summary: `${employment.wins} regular-season win${employment.wins === 1 ? '' : 's'} against a target of ${employment.targetWins} · ${employment.review}` }
     : getSeasonObjective(selectedTeam.reputation);
   const goalStandings = conferenceTables?.[getNablClub(selectedTeam.id)?.conference ?? 'East'] ?? standings;
   const objectiveProgress = employment ? Math.min(100, employment.wins / employment.targetWins * 100)
@@ -1687,15 +1696,42 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function jumpToMatchDay(event: MouseEvent<HTMLAnchorElement>) {
+    if (scrollToMatchDay()) event.preventDefault();
+  }
+
+  /** Bring the Dashboard's match-day card into view and give it focus. */
+  function scrollToMatchDay() {
     const content = dashboardContent.current;
     const matchDay = content?.querySelector<HTMLElement>('#match-day');
-    if (!content || !matchDay) return;
-    event.preventDefault();
+    if (!content || !matchDay) return false;
     const clearance = parseFloat(getComputedStyle(content).getPropertyValue('--gm-calendar-clearance')) || 0;
     const target = matchDayScrollTop(matchDay.getBoundingClientRect().top, window.scrollY, clearance);
     matchDay.focus({ preventScroll: true });
     window.scrollTo({ top: target, behavior: 'instant' });
+    return true;
   }
+
+  function goToMatchDay() {
+    if (activeView === 'Dashboard') { scrollToMatchDay(); return; }
+    matchDayJump.current = true;
+    setActiveView('Dashboard');
+  }
+
+  const continueKind = nextContinueStep({
+    outOfWork: Boolean(employment?.outOfWork), matchPending: Boolean(pendingMatch),
+    hasFixture: Boolean(nextFixture), hasPlayoffFixture: Boolean(nextPlayoffFixture), matchDay: routine.day >= MATCH_DAY,
+    regularGamesLeft: outstanding.length, championDecided: Boolean(champion), view: activeView,
+  });
+  const tomorrow = calendar.days[1];
+  const continueAction: ContinueAction | null = continueKind === 'advance' ? {
+    label: leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot', disabled: isSimulating, onPress: () => handleAdvanceDay(),
+    detail: tomorrow ? `Next: ${tomorrow.date !== undefined ? fixtureDate(tomorrow.date) : tomorrow.weekday} · ${tomorrow.label}` : undefined,
+  } : continueKind === 'match-day' ? { label: 'Go to match day', detail: `Match day · ${calendar.days[0]?.label ?? 'Next fixture'}`, onPress: goToMatchDay }
+    : continueKind === 'playoff-game' ? { label: 'Go to playoff game', detail: 'Playoff game day', onPress: () => setActiveView('Playoffs') }
+    : continueKind === 'finish-league' ? { label: 'Finish league games', detail: 'Your games are done. Play out the other fixtures.', disabled: isSimulating, onPress: handleSimulateRestOfSeason }
+    : continueKind === 'playoffs' ? { label: 'Go to playoffs', detail: 'Regular season complete', onPress: () => setActiveView('Playoffs') }
+    : continueKind === 'summary' ? { label: 'Go to season summary', detail: 'Season complete', onPress: () => setActiveView('Summary') }
+    : null;
 
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
@@ -1757,7 +1793,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       </aside>
 
       <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
-        <header className="hero-card gm-club-header">
+        <header className="hero-card gm-club-header" data-compact={activeView !== 'Dashboard' || undefined}>
           <TeamLogo club={selectedTeam} teamId={selectedTeam.id} teamName={selectedTeam.name}
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={64} decorative />
           <div className="gm-club-title">
@@ -1779,6 +1815,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             tradeConversation={tradeThread} onTradeAction={handleTradeAction}
             onOpenContract={() => setActiveView('Contract Offers')}
             onOpenStaff={() => setActiveView('Staff')}
+            onOpenInbox={() => setActiveView('Inbox')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
             onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
@@ -1787,7 +1824,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (next) { setCareerHistory(next.history); setSelectedTeamState(next.team); }
             }} />
         </header>
-        <ClubCalendar calendar={calendar}
+        <ClubCalendar calendar={calendar} condensed={activeView !== 'Dashboard'}
           currentShortcut={activeView === scheduleView ? 'schedule' : activeView === 'Staff' ? 'staff' : undefined}
           openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)} />
         {saveStatus}
@@ -1854,12 +1891,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                 {preparationDue && <p className="muted">Weekly default: {FOCUS_LABELS[trainingFocus]}{daysToGame !== null && daysToGame > 0 ? ` · ${daysToGame} day${daysToGame === 1 ? '' : 's'} to tip-off` : ''}
                   </p>}
               </div>
-              {preparationDue && (routine.day === MATCH_DAY
-                ? !nextFixture && nextPlayoffFixture
-                  ? <button className="primary-action gm-advance" data-controller-primary onClick={() => setActiveView('Playoffs')}>Go to playoff game</button>
-                  : <a className="primary-action gm-advance" data-controller-primary href="#match-day" onClick={jumpToMatchDay}>Go to match day</a>
-                : <button className="primary-action gm-advance" data-controller-primary disabled={isSimulating} onClick={() => handleAdvanceDay()}>
-                  {leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot'}</button>)}
             </div>
             {preparationDue && upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&
               <button className="primary-action gm-today-event" onClick={()=>setActiveView('Board & Finance')}>Open governor briefing</button>}
@@ -1943,6 +1974,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Dashboard' && (
           <DashboardView
             boardConfidence={boardConfidence}
+            boardReview={employment && !employment.outOfWork ? employment.review : undefined}
             developmentReady={developmentReady}
             latestResult={latestResult}
             results={results}
@@ -1953,9 +1985,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             managerTasks={managerTasks}
             seasonObjective={seasonObjective}
             objectiveProgress={objectiveProgress}
-            userGameResult={userGameResult}
             userStanding={userStanding}
-            userWonLatestGame={userWonLatestGame}
           />
         )}
         {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
@@ -2330,6 +2360,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView !== 'Dashboard' && <HardwoodSignature />}
         </div>
+        <ContinueDock action={continueAction} />
       </section>
     </main>
   );
@@ -2473,6 +2504,7 @@ function MatchDayPanel({
 
 type DashboardViewProps = {
   boardConfidence: number;
+  boardReview?: string;
   developmentReady: number;
   latestResult: SimulatedGameResult | null;
   results: SimulatedGameResult[];
@@ -2483,13 +2515,12 @@ type DashboardViewProps = {
   managerTasks: string[];
   seasonObjective: { title: string; targetRank: number; summary: string };
   objectiveProgress: number;
-  userGameResult: SimulatedGameResult | null;
   userStanding: ReturnType<typeof calculateStandings>[number] | undefined;
-  userWonLatestGame: boolean;
 };
 
 function DashboardView({
   boardConfidence,
+  boardReview,
   developmentReady,
   latestResult,
   results,
@@ -2500,28 +2531,25 @@ function DashboardView({
   managerTasks,
   seasonObjective,
   objectiveProgress,
-  userGameResult,
   userStanding,
-  userWonLatestGame,
 }: DashboardViewProps) {
   const position = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const squad = selectedTeam.roster.length;
   const available = selectedTeam.roster.filter((player) => !player.injury).length;
   const record = `${userStanding?.wins ?? 0}–${userStanding?.losses ?? 0}`;
+  const boardMood = describeBoardMood(boardConfidence, boardReview);
   return (
     <section className="dashboard-grid gm-dashboard">
       <article className="panel stat-panel">
         <p className="eyebrow">League position</p>
-        <strong>{position ? getOrdinalPosition(position) : '—'}</strong>
+        <strong>{position && userStanding?.played ? getOrdinalPosition(position) : '—'}</strong>
         <span className="muted">{userStanding?.played ? `${record} after ${userStanding.played} game${userStanding.played === 1 ? '' : 's'}` : results.length ? `${record} · Live standings` : 'Awaiting first game'}</span>
       </article>
 
       <article className="panel stat-panel">
         <p className="eyebrow">Board confidence</p>
         <strong>{boardConfidence}%</strong>
-        <span className={userGameResult && !userWonLatestGame ? 'warning' : 'positive'}>
-          {userGameResult ? (userWonLatestGame ? 'Rising' : 'Watching closely') : 'Stable'}
-        </span>
+        <span className={boardMood.tone}>{boardMood.label}</span>
       </article>
 
       <article className="panel stat-panel">

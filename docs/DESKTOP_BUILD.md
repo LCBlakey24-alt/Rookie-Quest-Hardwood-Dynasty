@@ -52,7 +52,7 @@ These controls work in every build, browser included. They follow the convention
 | A / ✕ | Select. On a dropdown or number field, A opens it, the D-pad changes the value, A keeps it and B restores the old value. |
 | B / ○ | Back, close a dialog, or return to the Dashboard |
 | X / □ | Delete a character while the on-screen keyboard is open |
-| Y / △ | Jump to the day's main action (Advance One Day, Go to match day, Keep Plan at half-time). A then confirms it. In a live match Y plays and pauses straight away. |
+| Y / △ | Jump to the Continue button (Advance One Day, Go to match day, Go to playoffs) from any front-office page. Where the Continue button is hidden, Y jumps to the page's own next action instead: the next playoff game on the Playoffs page, or Keep Plan at half-time. A then confirms it. In a live match Y plays and pauses straight away. |
 | LB / L1 | Focus the front-office menu |
 | RB / R1 | Jump to the current page's actions |
 | LT / RT (L2 / R2) | Previous or next front-office page |
@@ -63,7 +63,8 @@ These controls work in every build, browser included. They follow the convention
 - **Match screens.** Live coaching and half-time have no menu, so the first press lands on the main action (Tip Off, Keep Plan) and RB returns to it.
 - **Controller disconnect.** If the pad in use disconnects while a live match is playing, the match pauses and a notice says so. Reconnecting, or using the mouse or keyboard, clears the notice.
 - **Glyphs.** The labels match the pad: A/B with LB/RB for Xbox, ✕/○ with L1/R1 for PlayStation, and A/B with L1/R1 for Steam Input and Steam Deck.
-- **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row (Advance One Day) is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
+- **Continue button.** Every front-office page has one Continue button in the bottom-right corner; see [the dashboard layout note](GM_DASHBOARD_LAYOUT.md). Y reaches it; the D-pad passes it by, so it never interrupts moving through a page.
+- **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
 - **Dropdowns and number fields.** Closed, they are passed over like any other control, so a row of them does not trap left and right. In a number field, left and right make small steps and up and down large ones; stepping below the lowest value clears an optional field back to "Auto".
 - **On-screen keyboard.** A on a text field (career, club and player names, searches, kit chest text, feedback) opens a keyboard. The D-pad moves between keys, A types, X deletes, **Done** keeps the text, and B or Menu cancels and restores the old text. It writes into the real field as the player types, so searches filter live and each field keeps its own length limit. A physical keyboard still types while it is open. It is the game's own keyboard, so it does not need Steam's.
 - **Scrolling tables.** A scrolling region that holds controls is not a pad stop itself; the D-pad goes straight to the controls inside it. Before this, the minutes caps on the Staff page could not be reached by pad.

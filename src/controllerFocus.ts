@@ -60,7 +60,8 @@ function moveFocus(direction: Direction) {
   let nearest: HTMLElement | undefined;
   let nearestRect: DOMRect | undefined;
   for (const control of controls) {
-    if (control === active || (region && !region.contains(control))) continue;
+    // The Continue dock floats over the page: Y (or Space) reaches it, the D-pad passes it by.
+    if (control === active || control.hasAttribute('data-dpad-skip') || (region && !region.contains(control))) continue;
     // A scrolling region that holds controls is not a stop of its own: the D-pad goes
     // straight to the controls inside it, which would otherwise be out of reach.
     if (!control.matches(interactive) && controls.some(inner => inner !== control && control.contains(inner))) continue;
@@ -248,11 +249,13 @@ function toggleMenu() {
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
 
-/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day); A then
- *  confirms it. An action marked "press" (play and pause in a live match) is pressed straight away. */
+/** Y / Triangle: jump to the page's main "continue" action; A then confirms it. The Continue button
+ *  (marked "continue") wins when it is shown; otherwise the page's first marked action is used, such as
+ *  the next playoff game. An action marked "press" (play and pause in a live match) is pressed straight away. */
 function focusPrimary() {
   if (document.querySelector('dialog:modal')) return false;
-  const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
+  const marked = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).filter(usable);
+  const target = marked.find((control) => control.dataset.controllerPrimary === 'continue') ?? marked[0];
   if (!target) return false;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'center', behavior: 'instant' });

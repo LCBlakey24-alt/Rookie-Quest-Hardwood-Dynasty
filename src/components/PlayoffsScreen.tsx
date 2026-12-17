@@ -100,7 +100,9 @@ export function PlayoffsScreen({
         <div>
           <p className="eyebrow">BSBL Playoffs</p>
           <h3>{champion ? `${champion.standing.teamName} are champions` : 'Postseason bracket'}</h3>
-          <p className="muted">The top 8 regular season teams have qualified. Simulate each stage to crown the BSBL champion.</p>
+          <p className="muted">{champion
+            ? `The top 8 regular season teams qualified. ${champion.standing.teamName} won the final.`
+            : 'The top 8 regular season teams have qualified. Simulate each stage to crown the BSBL champion.'}</p>
         </div>
         <span className="chip">{playoffState}</span>
       </div>
@@ -138,25 +140,25 @@ export function PlayoffsScreen({
           </div>
 
           <div className="assistant-notes">
-            <PlayoffNote title="Favourite" body={topSeed ? `${topSeed.standing.teamName} enter as the top seed with a ${topSeed.standing.wins}-${topSeed.standing.losses} record.` : 'No favourite yet.'} />
-            <PlayoffNote title="Dark horse" body={lowestSeed ? `${lowestSeed.standing.teamName} are the lowest seed but still alive in the bracket.` : 'No dark horse yet.'} />
+            <PlayoffNote title="Favourite" body={topSeed ? `${topSeed.standing.teamName} ${champion ? 'entered' : 'enter'} as the top seed with a ${topSeed.standing.wins}-${topSeed.standing.losses} record.` : 'No favourite yet.'} />
+            <PlayoffNote title="Dark horse" body={lowestSeed ? describeDarkHorse(lowestSeed.standing.teamId, lowestSeed.standing.teamName, playoffResults, champion?.standing.teamId) : 'No dark horse yet.'} />
           </div>
         </article>
       </section>
 
-      {onCoachLive && <button className="primary-action playoff-action" onClick={onCoachLive}>Coach Playoff Game Live</button>}
+      {onCoachLive && <button className="primary-action playoff-action" data-controller-primary onClick={onCoachLive}>Coach Playoff Game Live</button>}
       {onPlayMyGame && <button className="primary-action playoff-action" onClick={onPlayMyGame}>Play My Playoff Game</button>}
 
       {!quarterFinalsComplete && (
-        <button className="primary-action playoff-action" onClick={onSimulateQuarterFinals}>Simulate Quarter-Finals</button>
+        <button className="primary-action playoff-action" data-controller-primary onClick={onSimulateQuarterFinals}>Simulate Quarter-Finals</button>
       )}
 
       {quarterFinalsComplete && !semiFinalsComplete && (
-        <button className="primary-action playoff-action" onClick={onSimulateSemiFinals}>Simulate Semi-Finals</button>
+        <button className="primary-action playoff-action" data-controller-primary onClick={onSimulateSemiFinals}>Simulate Semi-Finals</button>
       )}
 
       {semiFinalsComplete && final && !finalComplete && (
-        <button className="primary-action playoff-action" onClick={onSimulateFinal}>Simulate Final</button>
+        <button className="primary-action playoff-action" data-controller-primary onClick={onSimulateFinal}>Simulate Final</button>
       )}
 
       {champion && (
@@ -293,6 +295,13 @@ function SeedTeam({ resultScore, seed, userTeamId, winnerId }: SeedTeamProps) {
       {typeof resultScore === 'number' && <em>{resultScore}</em>}
     </div>
   );
+}
+
+/** The lowest seed's story so far: still alive, knocked out, or champions. */
+function describeDarkHorse(teamId: string, teamName: string, playoffResults: SimulatedGameResult[], championId?: string) {
+  if (championId === teamId) return `${teamName} went from the lowest seed to champions.`;
+  const knockedOut = playoffResults.some((result) => (result.homeTeamId === teamId || result.awayTeamId === teamId) && result.winnerTeamId !== teamId);
+  return knockedOut ? `${teamName} entered as the lowest seed and have been knocked out.` : `${teamName} are the lowest seed but still alive in the bracket.`;
 }
 
 function findMatchupResult(matchup: PlayoffMatchup, playoffResults: SimulatedGameResult[]) {

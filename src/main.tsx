@@ -33,6 +33,7 @@ import './styles/game-settings.css';
 import './styles/world-fonts.css';
 import './styles/world-presentation.css';
 import './styles/gm-layout.css';
+import './styles/page-polish.css';
 import './styles/crash-screen.css';
 
 

@@ -51,7 +51,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
       </p>}
 
       <section className="league-summary-grid">
-        <SummaryCard label="Your Position" value={userStanding ? ordinal(userRank) : '—'} helper={userStanding ? getTableStatus(userRank, standings.length) : 'Current table rank'} />
+        <SummaryCard label="Your Position" value={userStanding?.played ? ordinal(userRank) : '—'} helper={userStanding?.played ? getTableStatus(userRank, standings.length) : 'Ranked after your first game'} />
         <SummaryCard label="League Leader" value={leader?.shortName ?? '—'} helper={leader ? `${leader.wins}-${leader.losses} · ${formatPercentage(leader.winPercentage)}` : 'Awaiting results'} />
         <SummaryCard label="Playoff Cutline" value={playoffCutline?.shortName ?? '—'} helper={firstOut ? `${firstOut.shortName} chasing from 9th` : 'Top 8 qualify'} />
         <SummaryCard label="Games Remaining" value={`${totalGames - gamesPlayed}`} helper="Before playoff seeding locks" />
@@ -74,7 +74,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
                 <div className="standings-team-cell">
                   <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-table-logo" decorative />
                   <div><strong>{standing.teamName}</strong>
-                    <span>{standing.nation} · {getTableStatus(index + 1, standings.length)}</span></div>
+                    <span>{standing.played ? `${standing.nation} · ${getTableStatus(index + 1, standings.length)}` : standing.nation}</span></div>
                 </div>
               </th>
               <td>{standing.played}</td><td>{standing.wins}</td><td>{standing.losses}</td>

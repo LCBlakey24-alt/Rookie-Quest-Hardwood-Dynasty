@@ -1,5 +1,6 @@
 """Pad reachability audit. On the title and setup screens, every front-office page, Settings, the phone
 and a player profile, each control must be reachable with the D-pad alone from the screen's first control.
+The Continue button is the one exception: the D-pad skips it, so it must be reachable with Y.
 (The match screens are audited in gm_controller_match.py.)
 Uses a disposable fictional career.
 Run against a built preview: GAME_URL=http://127.0.0.1:4173 python test/browser/gm_controller_reach.py"""
@@ -43,6 +44,13 @@ AUDIT = """async scope => {
   const seen = new Set([0]);
   const queue = [0];
   while (queue.length) for (const next of moves[queue.shift()]) if (!seen.has(next)) { seen.add(next); queue.push(next); }
+  // The Continue button is left out of D-pad moves on purpose; Y must reach it instead.
+  for (const [i, control] of controls.entries()) {
+    if (seen.has(i) || !control.matches('[data-dpad-skip][data-controller-primary]')) continue;
+    controls[0].focus();
+    await window.padInput(3);
+    if (document.activeElement === control) seen.add(i);
+  }
   const name = el => el.tagName.toLowerCase() + ' "' + (el.getAttribute('aria-label') || el.labels?.[0]?.textContent ||
     el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40) + '"';
   return {count: controls.length, unreachable: controls.filter((_, i) => !seen.has(i)).map(name)};

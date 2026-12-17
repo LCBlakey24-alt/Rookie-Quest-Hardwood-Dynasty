@@ -23,7 +23,8 @@ test('prototype leagues show neutral model units and earned facts without replac
   assert.ok(html.includes(`${annualWages} FU`));
   assert.ok(html.includes('4–2'));
   assert.ok(html.includes('49%'));
-  assert.ok(html.includes('Contract screens still use the shared £ display.'));
+  assert.ok(html.includes('Contract screens show wages in £.'));
+  assert.doesNotMatch(html, /Prototype/);
   assert.equal((html.match(/£/g) ?? []).length, 1);
   assert.doesNotMatch(html, /Recommended focus|Recruitment stance|Prioritise|should focus/i);
 });

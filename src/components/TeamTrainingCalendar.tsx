@@ -96,13 +96,15 @@ export function TeamTrainingCalendar({
         const count = cell.match ? 0 : TRAINING_PERIODS.filter((period) => cell.plan[period]).length;
         const individuals = view === 'player' && !cell.match
           ? (players ?? []).filter(p => cell.individuals?.[p.id]).length : 0;
-        const details = view === 'player' ? cell.match ?? (individuals ? individuals + ' assigned' : 'No assignments') : cell.match ?? (count ? `${count} session${count === 1 ? '' : 's'}` : 'Rest');
+        const details = cell.outside ? 'No team training'
+          : view === 'player' ? cell.match ?? (individuals ? individuals + ' assigned' : 'No assignments')
+          : cell.match ?? (count ? `${count} session${count === 1 ? '' : 's'}` : enabled ? 'Rest' : 'Weekly plan');
         return <button type="button" className="full-month-cell" key={cell.day} data-selected={cell.day === selected?.day}
-          data-fixture={Boolean(cell.match)} data-sessions={count > 0}
+          data-fixture={Boolean(cell.match)} data-sessions={count > 0} data-outside={cell.outside ? true : undefined}
           aria-pressed={cell.day === selected?.day} aria-current={cell.today ? 'date' : undefined}
           aria-label={`${fixtureDate(cell.day, true)} · ${details}`}
           onClick={() => { setDay(cell.day); setFeedback(''); }}>
-          <time dateTime={fixtureIsoDate(cell.day)}>{cell.number}</time><span>{details}</span>
+          <time dateTime={fixtureIsoDate(cell.day)}>{cell.number}</time><span>{cell.outside ? '—' : details}</span>
         </button>;
       })}
     </div>

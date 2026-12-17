@@ -60,9 +60,9 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <h3>{selectedTeam.name} club office</h3>
           <p className="muted">Board confidence, contract wages and modelled season finances.</p>
           <p className="muted">{prototypeUnits
-            ? (budget ? 'Prototype finance units (FU). No local currency or exchange rate is modelled. Some older screens still use the shared £ display.'
-              : 'Prototype finance units (FU). No local currency, exchange rate or league-specific scaling is modelled. Contract screens still use the shared £ display.')
-            : 'Prototype figures shown in £. Season forecasts are separate from recorded matchday receipts.'}</p>
+            ? (budget ? 'Club money is shown in finance units (FU), not a real currency. Some screens show wages in £.'
+              : 'Club money is shown in finance units (FU), not a real currency. Contract screens show wages in £.')
+            : 'Figures in £. Season forecasts are kept apart from the matchday takings already recorded.'}</p>
         </div>
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
@@ -114,7 +114,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
       {Boolean(careerState?.careerHistory.boardReviews?.length) && <details className="panel">
         <summary>Past board reviews</summary>
         <ul>{careerState?.careerHistory.boardReviews?.slice(-6).reverse().map(record => (
-          <li key={record.season}>Season {record.season} · {record.clubName} · {record.review} · {record.wins}/{record.targetWins} target wins</li>
+          <li key={record.season}>Season {record.season} · {record.clubName} · {record.review} · {record.wins} wins against a target of {record.targetWins}</li>
         ))}</ul>
       </details>}
 
