@@ -1,3 +1,4 @@
+import { playerSignature } from './courtBroadcast';
 import type { CourtSpotId } from './courtSkills';
 import type { CourtAction, CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
@@ -218,6 +219,15 @@ function routesFor(from: Scene, to: Scene) {
   const routes = new Map<Token, Route>();
   const a = to.action;
   const release = releaseAt(from,to);
+  const hoop = orient(rim, !!to.right);
+  const finishSpot = a && to.tokens.find(t => t.side === to.attack && t.id === shooter(a));
+  const drive = a && shot(a) && finishSpot && distance(finishSpot.at,hoop) < 145;
+  // The nearest weak-side defender shades over to stop penetration before
+  // recovering to their own assignment. Never pull the primary defender off.
+  const help = drive && a.defence !== 'Press' ? to.tokens
+    .filter(t => t.side !== to.attack && t.id !== marker(a) &&
+      (t.at[1]-273)*(finishSpot.at[1]-273) <= 0)
+    .sort((p,q) => distance(p.at,hoop)-distance(q.at,hoop))[0] : undefined;
   for (const [i, token] of to.tokens.entries()) {
     const prior = from.tokens.find(t => t.side === token.side && t.id === token.id);
     const start: Point = prior?.at ?? [240 + i*55, 496];
@@ -227,26 +237,36 @@ function routesFor(from: Scene, to: Scene) {
     const handling = a && !defending && token.id === carrier(a);
     const contest = a && defending && token.id === marker(a);
     const board = a?.kind === 'rebound';
-    const delay = finisher || handling ? 0 : contest ? .038 : .018 * (i%5);
+    const { cadence, mirror } = playerSignature(token.id);
+    const delay = finisher || handling ? 0 : contest ? .025 + .024*cadence : .014*(i%5) + .02*cadence;
     const rebounder = board && token.id === a.playerId && token.side === a.side;
     const finish = rebounder ? .71 : board ? .76 + .024*(i%5) : finisher ? release - .055
       : contest ? release + .016 : (defending ? .79 : .83) + .033*(i%5);
     const sprint = clamp(run/460,0,1);
-    const push = .4 - .21*sprint;
+    const push = .35 + .09*cadence - .19*sprint;
     const brake = (contest ? .45 : .36) - .15*sprint;
     const drift = a && shot(a) && !finisher && !contest;
-    const hoop = orient(rim, !!to.right);
+    const isolation = finisher && handling && shot(a) && run > 36;
     // Keep off-ball players in motion while the ball is in flight. Bigs
     // step in to box out, the deepest perimeter player drops back to guard
     // a break. Work backwards from the same saved endpoint used by seeking.
-    const settle = drift ? mix(token.at,hoop,distance(token.at,hoop)>290 ? .07 : -.16) : token.at;
+    const settle = help === token ? mix(token.at,hoop,.38)
+      : drift ? mix(token.at,hoop,distance(token.at,hoop)>290 ? .07 : -.16) : token.at;
     const path = Array.from({length:samples},(_,s) => {
       const offset = s / samples;
       const t = clamp((offset-delay)/(finish-delay),0,1);
       // The passer decelerates into the feed before recovering into space.
       const eased = stride(t,push,drift && handling ? .64 : brake);
       const plant = drift ? stride(clamp((offset-(release-.07))/(finish-release+.07),0,1),.4,.42) : 1;
-      const at = mix(start,mix(settle,token.at,plant),eased);
+      let at = mix(start,mix(settle,token.at,plant),eased);
+      // On a self-created shot the ball handler changes direction before
+      // the gather. Drives cross the lane, jumpers create separation with
+      // a step back. Ease both ends to zero so the saved spot is exact.
+      if (isolation && t > .3 && t < 1) {
+        const move = Math.sin((t-.3)*Math.PI/.7)**2;
+        if (drive) at = [at[0],at[1] + move * (mirror ? 1 : -1) * 26];
+        else at = mix(at,hoop,move*.13);
+      }
       return { at, offset, bend:4*eased*(1-eased) };
     });
     const dx = (start[1]-token.at[1]) / (run || 1);
@@ -417,7 +437,12 @@ export function ballPath(from: Scene, to: Scene) {
     const offset = collect + (feed-collect)*i/(dribbles*8);
     // The bounce accelerates down, reverses at the floor and eases up.
     const drop = (1-Math.abs(1-(i%8)/4))**2;
-    steps.push({at:inHand(passer,offset),offset,height:-16*drop});
+    const hand = inHand(passer,offset);
+    // Push the ball ahead on a running dribble and ease it back into
+    // the gather. A stationary player at the stripe stays planted.
+    const running = a.kind !== 'freeThrows' && a.kind !== 'foul';
+    const reach = running ? 11 * Math.sin((i%8)*Math.PI/8) : 0;
+    steps.push({at:[hand[0]+(to.right ? reach : -reach),hand[1]],offset,height:-16*drop});
   }
   if (pass) arc(catchPoint,catchAt,15,10);
   const release = inHand(receiver,launch);

@@ -1,6 +1,7 @@
 """Exercise both Bristol staff decisions from a new career through the second season."""
 import os
 import re
+from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -78,6 +79,14 @@ def play_second_season_opener(page, renew):
     assert len(dialogs) == 1 and ('Staff deals ending: Elin Morgan' in dialogs[0]) == (not renew), dialogs
     resume(page)
     expect(calendar).to_contain_text('Season 2')
+    button(page, 'League').click()
+    report = page.get_by_role('article', name='Rival offseason changes')
+    expect(report).to_contain_text('Season 2 rival offseason')
+    fields = report.locator('dd').all_text_contents()
+    assert len(fields) == 5 and all(n.isdigit() for n in fields)
+    assert int(fields[0]) + int(fields[1]) == int(re.search(r'(\d+) signings?', report.inner_text())[1])
+    if os.getenv('SCREENSHOT_DIR'):
+        report.screenshot(path=Path(os.environ['SCREENSHOT_DIR']) / 'market.png')
     button(page, 'Staff').click()
     if renew:
         elin = page.locator('.staff-card').filter(has=button(page, 'Release Elin Morgan'))
@@ -96,6 +105,16 @@ def play_second_season_opener(page, renew):
     page.locator('summary').filter(has_text=re.compile(r'Season 1 .*Bristol Breakers .*BSBL .*won the title')).click()
     expect(page.get_by_text('Regular-season scores (132)', exact=True)).to_be_visible()
     expect(page.get_by_text('Playoff scores (7)', exact=True)).to_be_visible()
+    book = page.locator('.club-record-book')
+    book.locator('summary').click()
+    expect(book.get_by_role('combobox').locator('option')).to_have_count(11)
+    expect(book.locator('.story-match').first).to_contain_text('S1')
+    if os.getenv('SCREENSHOT_DIR'):
+        book.screenshot(path=Path(os.environ['SCREENSHOT_DIR']) / 'season-book.png')
+    book.get_by_role('button', name='Milestones').click()
+    expect(book).to_contain_text('First win')
+    if os.getenv('SCREENSHOT_DIR'):
+        book.screenshot(path=Path(os.environ['SCREENSHOT_DIR']) / 'history.png')
     button(page, 'Roster').click()
     expect(button(page, 'Ruben Scott')).to_be_visible()
     button(page, 'Dashboard').click()

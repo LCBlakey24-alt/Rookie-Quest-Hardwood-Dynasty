@@ -71,12 +71,17 @@ test('only managed final boxes capture match-day faces, without copying private 
   assert.ok(saved.awayBoxScore.every(p => p.position && !p.appearance));
   const moved = { ...home, roster: [] };
   assert.deepEqual(copy(reportPlayer(moved, row)), {
-    id: row.playerId, name: row.playerName, position: home.roster[0].position, appearance,
+    id: row.playerId, name: row.playerName, position: home.roster[0].position, appearance, age: home.roster[0].age,
   });
   assert.equal(reportPlayer(away, row), undefined);
   // Existing reports can still recover a known starter after a transfer.
   const legacy = original.homeBoxScore.find(p => p.playerId === row.playerId);
   assert.equal(reportPlayer(moved, legacy).name, legacy.playerName);
+  for (const club of [moved, home]) {
+    assert.equal(reportPlayer(club, legacy).age, undefined);
+    assert.equal(reportPlayer(club, { ...row, age: undefined }).age, undefined);
+    assert.equal(reportPlayer(club, { ...row, age: '25' }).age, undefined);
+  }
   assert.equal(reportPlayer(moved, { ...legacy, playerName: 'Different identity' }), undefined);
   assert.equal(reportPlayer(moved, { ...row, playerId: 'missing', appearance: { version: 2, seed: -1 } }), undefined);
 });
@@ -98,11 +103,12 @@ test('archived film keeps a generated award winner’s face and position after t
   const star = gameStar(restored);
   const team = star.teamId === home.id ? home : away;
   const player = team.roster.find(p => p.id === star.playerId);
-  const replacement = { ...player, position: 'C', appearance: { version: 1, seed: 5 } };
+  const replacement = { ...player, age: player.age + 8, position: 'C', appearance: { version: 1, seed: 5 } };
   for (const roster of [[], [replacement]]) {
     const portrait = reportPlayer({ ...team, roster }, star);
     assert.deepEqual(copy(portrait.appearance), player.appearance);
     assert.equal(portrait.position, player.position);
+    assert.equal(portrait.age, player.age);
   }
 });
 

@@ -10,6 +10,7 @@ import { permanentPractices, readSoloCareers, startSoloFixture, finishSoloFixtur
 import type { Position, Team } from '../types/basketball';
 import { HeadshotGallery } from './HeadshotGallery';
 import { bankAppearance, originalHeadshots } from '../game/careerPortraits';
+import { SoloJournal } from './SoloJournal';
 import { SoloForm } from './SoloForm';
 import { SoloDevelopment } from './SoloDevelopment';
 import { SoloOffseason, SoloCareerHistory, SoloGameLog } from './SoloOffseason';
@@ -18,14 +19,14 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
 import '../styles/solo-career.css';
 
-function PlayerCard({ team, name, number, face, position, id }: {
-  team: Team; name: string; number: string; face: number; position: Position; id: string;
+function PlayerCard({ team, name, number, face, position, id, age }: {
+  team: Team; name: string; number: string; face: number; position: Position; id: string; age: number;
 }) {
   return <aside className="solo-card" aria-label="Player identity">
     <div className="solo-card-top"><TeamLogo club={team} teamId={team.id} teamName={team.name} size={40} decorative />
       <strong>{team.name}</strong></div>
     <div className="solo-portrait"><span aria-hidden="true">{number}</span>
-      <PlayerPortrait player={{ name, id, appearance: face < originalHeadshots ? undefined : bankAppearance(face) }} team={team} mediaFace={face < originalHeadshots ? face : undefined} /></div>
+      <PlayerPortrait player={{ name, id, age, appearance: face < originalHeadshots ? undefined : bankAppearance(face) }} team={team} mediaFace={face < originalHeadshots ? face : undefined} /></div>
     <div className="solo-name"><small>#{number} · {position}</small><strong>{name || 'Your rookie'}</strong></div>
   </aside>;
 }
@@ -113,6 +114,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
         {career && <div className="solo-home-strip" aria-label="Career dashboard"><span>Season <b>{season}</b></span>
           <span>Overall <b>{player!.overall}</b></span>
           <span>Career high <b>{Math.max(0,...career.games.map(g=>g.points),...(career.history ?? []).map(y=>y.games.reduce((best,g)=>Math.max(best,g.points),0)))} PTS</b></span>
+          <a className="journal-shortcut" href="#solo-journal">Career journal <ArrowDown size={14} aria-hidden/></a>
           </div>}
         </div>
         {career && <DevelopmentLink career={career}/>}
@@ -123,13 +125,13 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
         <div className="solo-slot-list">{slots.map(c => {
           const club = competitions[c.league].teams.find(t => t.id === c.clubId)!;
           return <button key={c.id} style={clubThemeProperties(club)} onClick={() => { setCareer(c); setRole(c.halftime?.role ?? 'Automatic'); setError(''); }}>
-            <PlayerPortrait player={{ id:'solo-'+c.id, name:c.name, appearance:c.face < originalHeadshots ? undefined : bankAppearance(c.face) }} team={club} compact decorative
+            <PlayerPortrait player={{ id:'solo-'+c.id, name:c.name, age:18 + soloSeasonNumber(c), appearance:c.face < originalHeadshots ? undefined : bankAppearance(c.face) }} team={club} compact decorative
               mediaFace={c.face < originalHeadshots ? c.face : undefined}/>
             <span><strong>{c.name}</strong><span>{club.name} · Season {soloSeasonNumber(c)} · {c.league} · {c.games.length} games</span></span>
             <ArrowRight size={18}/></button>;
         })}</div><button className="solo-new-slot" onClick={() => setCreating(!creating)}>{creating ? 'Close rookie creator' : 'Create another rookie'}</button></section>}
       {(career || !slots.length || creating) && <div className="solo-grid">
-        <div className="solo-identity-column"><PlayerCard team={team} id={player?.id ?? 'rookie-preview'} name={career?.name ?? name} number={career?.number ?? number}
+        <div className="solo-identity-column"><PlayerCard team={team} age={player?.age ?? 19} id={player?.id ?? 'rookie-preview'} name={career?.name ?? name} number={career?.number ?? number}
           position={career?.position ?? position} face={editingFace ?? career?.face ?? face}/>
           {career && !breakState && (editingFace === undefined ? <button className="solo-edit-face" onClick={() => setEditingFace(career.face)}>Change headshot</button> :
             <section className="solo-photo-editor" aria-label="Edit career portrait">
@@ -190,6 +192,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
         </section>}
         {career && <SoloForm career={career} fixtures={fixtures}/>}
       </div>}
+      {career && <SoloJournal key={'journal-' + career.id} career={career} save={persist}/>}
       {career && <SoloDevelopment key={career.id} career={career} save={persist}/>}
       {career && !next && <SoloOffseason career={career} sign={club => persist(signSoloOffer(career, club))}/>}
       {(career || !slots.length || creating) && <details className="solo-detail"><summary>Your uniforms</summary><ClubKits team={team} player={career ?? { name: name.trim() || team.shortName, number: number || '0' }}/></details>}

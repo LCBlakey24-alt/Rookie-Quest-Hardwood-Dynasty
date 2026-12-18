@@ -146,3 +146,53 @@ dialog.court-replay::backdrop { background:#02070dea; }
   from { opacity:.4; transform:translateY(3px); }
   to { opacity:1; transform:none; }
 }
+
+/* The whole playing surface sits on one perspective plane. Tracking remains
+   local to the lens so switching camera never changes the ball timeline. */
+.court-broadcast { margin:auto 0; overflow:hidden; background:#07111d; container-type:inline-size; }
+.court-benches { width:100%; height:auto; display:block; pointer-events:none; }
+.court-angle {
+  perspective:185cqw;
+  background:radial-gradient(ellipse,#6f5a43 12%,#243346 64%,#091421 78%),
+    #081320;
+}
+.court-lens { transform-origin:50% 50%; box-shadow:0 .3rem .7rem #000a; }
+.court-broadcast[data-camera="broadcast"] .court-lens { transform:translateY(-2%) rotateX(28deg) scale(.93); }
+.court-broadcast[data-camera="corner"] .court-lens { transform:translateY(-2%) rotateY(-22deg) rotateX(28deg) scale(.89); }
+.court-figure { transform-origin:0 12px; }
+.court-accent { opacity:0; pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .court-stage[data-quiet="false"] .court-lens { transition:transform .44s cubic-bezier(.25,.7,.25,1); }
+  .court-stage[data-reacting] .court-figure:not([data-pose="rest"]) {
+    animation:court-rise .43s var(--rise) both cubic-bezier(.24,.8,.32,1);
+  }
+  .court-stage[data-reacting] .court-figure:not([data-pose="rest"]) :is(.court-arm,.court-elbow) {
+    animation:court-lift .28s var(--rise) backwards ease-out;
+  }
+  .court-stage[data-reacting] [data-pose="clap"] .court-elbow {
+    animation:court-clap .2s var(--rise) 3 alternate ease-in-out;
+  }
+  .court-stage[data-reacting] .court-accent { animation:court-pulse .62s ease-out; }
+  .court-stage[data-paused="true"] :is(.court-figure,.court-arm,.court-elbow,.court-accent) {
+    animation-play-state:paused !important;
+  }
+}
+@keyframes court-lift { from { transform:rotate(-8deg); } }
+@keyframes court-clap { from { transform:rotate(62deg); } }
+@keyframes court-rise {
+  from { transform:translateY(10px); }
+  54% { transform:translateY(-2px); }
+  to { transform:translateY(0); }
+}
+@keyframes court-pulse {
+  from { opacity:1; transform:scale(.86); }
+  to { opacity:0; transform:scale(1.6); }
+}
+
+@container (max-width:34rem) {
+  .court-hud { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .court-hud > span { justify-self:center; }
+  .court-panel .court-hud select { padding-inline:.22rem; font-size:.78rem; }
+  .court-hud > button { padding:.2rem; }
+  .court-hud > select:only-of-type + button { grid-column:span 2; }
+}

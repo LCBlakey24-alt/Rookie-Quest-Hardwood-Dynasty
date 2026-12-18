@@ -59,6 +59,7 @@ with sync_playwright() as pw:
     def assert_identity(portrait):
         expect(portrait).to_have_attribute('data-portrait-key', key)
         expect(portrait).to_have_attribute('data-kit-body', colour)
+        expect(portrait).to_have_attribute('data-portrait-age', str(target['age']))
         expect(portrait.locator('image[opacity="1"]')).to_be_attached(timeout=20000)
 
     assert_identity(photo)

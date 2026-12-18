@@ -137,7 +137,10 @@ export type CareerHistory = {
   completedClubTrades?: CompletedClubTrade[];
   medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;
-  rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
+  rivalRollover?: {
+    season: number; retired: number; renewed: number; signings: number; released: number;
+    marketSignings?: number; coverSignings?: number; developed?: number; rebuilding?: number; contending?: number;
+  };
   portraitCohort?: CareerPortraits;
   prospectIntakeSeason?: number;
   talentSeed?: number;

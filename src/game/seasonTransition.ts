@@ -114,7 +114,11 @@ export function startNextSeason(input: SeasonFinish) {
     season, team.id, financeRules === BSBL_RULES.id);
   const withDraft = isNabl ? finishDraftYear(funded,season) : funded;
   const regularClubs = iberianClubs ?? input.clubs;
-  const rolled = regularClubs ? rollRivalClubsForward(withDraft, regularClubs, returning, season + 1) : withDraft;
+  const rolled = regularClubs ? rollRivalClubsForward(withDraft, regularClubs, returning, season + 1, {
+    standings: [...standings, ...(moved?.companionStandings ?? [])],
+    games: [...regularResults, ...playoffResults],
+    draft: isNabl ? (club) => rosterWithRookies({ ...club, roster: [] }, withDraft.nablRookieRights ?? [], season + 1).roster : undefined,
+  }) : withDraft;
   const withRookies = isNabl ? placeRivalRookies(rolled,input.clubs ?? [returning],returning,season+1) : rolled;
   const withPublicStats = recordPublicFreeAgentBoxScores(withRookies, season, regularResults, playoffResults, team.id);
   return {

@@ -19,13 +19,16 @@ const archetypes: Record<Position, Player['archetype']> = {
   PG: 'Floor General', SG: 'Sharpshooter', SF: 'Two-Way Wing', PF: 'Stretch Big', C: 'Rim Protector',
 };
 
-type SoloGame = { fixtureId: string; drill: SoloDrill; role: OffensiveRole; homeScore: number; awayScore: number;
+export type SoloTarget = 'points' | 'rebounds' | 'assists' | 'games';
+export type SoloMatchup = Pick<Player, 'id' | 'name' | 'position' | 'age'> & { points: number };
+type SoloGame = { fixtureId: string; drill: SoloDrill; role: OffensiveRole; homeScore: number; awayScore: number; matchup?: SoloMatchup;
   minutes: number; points: number; rebounds: number; assists: number; levelReached?: number };
 type SoloWorkout = { skill: Skill; fixtureId?: string };
 export type SoloSeason = { league: LeagueKey; clubId: string; games: SoloGame[]; workouts?: SoloWorkout[] };
 export type SoloCareer = { version: 1; id: string; seed: number; name: string; league: LeagueKey; clubId: string;
   /** Only new rookies opt in. An absent version keeps the original ratings and purchase prices. */
   progression?: 2;
+  tracked?: SoloTarget;
   position: Position; number: string; face: number; games: SoloGame[]; history?: SoloSeason[]; workouts?: SoloWorkout[]; upgrades?: Partial<Record<Skill, number>>;
   halftime?: { fixtureId: string; drill: SoloDrill; role: OffensiveRole; match: MatchAtBreak } };
 
@@ -226,6 +229,18 @@ export function finishSoloFixture(career: SoloCareer, role: OffensiveRole): Solo
   const line = (home ? result.homeBoxScore : result.awayBoxScore)?.find(entry => entry.playerId === rookieId);
   const game: SoloGame = { fixtureId, drill, role, homeScore: result.homeScore, awayScore: result.awayScore,
     minutes: line?.minutes ?? 0, points: line?.points ?? 0, rebounds: line?.rebounds ?? 0, assists: line?.assists ?? 0 };
+  // Keep one compact, verified comparison. A matching position does not imply a defensive assignment.
+  if (game.minutes > 0) {
+    const opposition = (home ? match.away : match.home).team;
+    const peers = opposition.roster.filter(p => p.position === career.position);
+    const comparison = (home ? result.awayBoxScore : result.homeBoxScore)
+      ?.filter(row => row.minutes > 0 && peers.some(p => p.id === row.playerId))
+      .sort((a, b) => b.minutes - a.minutes)[0];
+    const peer = peers.find(p => p.id === comparison?.playerId);
+    if (peer && comparison) game.matchup = {
+      id: peer.id, name: peer.name, position: peer.position, age: peer.age, points: comparison.points,
+    };
+  }
   const before = careerProgress(career);
   const after = 1 + Math.floor((before.xp + soloGameXp(game)) / xpPerLevel);
   if (after > before.level) game.levelReached = after;

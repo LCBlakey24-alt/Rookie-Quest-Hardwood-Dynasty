@@ -14,6 +14,8 @@ The specification distinguishes the default branch, development candidates and t
 
 [Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
 
+[Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
+
 ## Vision
 
 Hardwood Dynasty is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.

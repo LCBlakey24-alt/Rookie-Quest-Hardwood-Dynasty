@@ -1,7 +1,8 @@
 import originals from '../data/studioGeometry.json';
 import world from '../data/worldStudioGeometry.json';
 
-type Landmarks = {
+export type Landmarks = {
+  file?: string; eyeX?: number; eyeY?: number; mouthY?: number;
   width: number; height: number; chinY: number; eyeDistance: number;
   neck: number[]; skin: string; shade: string;
 };
@@ -17,6 +18,26 @@ const media: Landmarks[] = [
   { width: 300, height: 369, eyeDistance: 96, chinY: 312, neck: [68, 239], skin: '#b18669', shade: '#9a735a' },
 ];
 const studio: Landmarks[] = [...originals, ...world];
+
+// Classify the source plate, not the player's ID. Recruits can share a
+// source with a named player while retaining their own face and ageing rate.
+const bald = new Set<Landmarks>([originals[5], originals[11], originals[18]]);
+const bearded = new Set<Landmarks>([
+  ...[3, 5, 9, 11, 12, 18, 21].map(i => originals[i]), media[3], media[4],
+  ...world.filter(g => ['kai-mercer', 'ruben-scott', 'theo-banks', 'tariq-mccrae', 'owen-stroud'].includes(g.file)),
+]);
+const fairHair = new Set<Landmarks>([
+  ...[1, 7, 13, 19].map(i => originals[i]), media[1],
+  ...world.filter(g => ['dante-vale', 'kian-porter', 'archie-voss', 'jaden-rhodes', 'bennett-baxter', 'micah-price'].includes(g.file)),
+]);
+
+export function portraitHair(g: Landmarks) {
+  return {
+    beard: bearded.has(g), fair: fairHair.has(g), scalp: !bald.has(g) && g.file !== 'kai-mercer',
+    grey: g.file === 'kai-mercer' || g.file === 'ruben-scott' || g === originals[21],
+  };
+}
+
 const byFile = new Map(world.map(g => [g.file + '.webp', g]));
 
 export function playerLandmarks(photo?: number, studioPlate?: number, stockPath?: string) {

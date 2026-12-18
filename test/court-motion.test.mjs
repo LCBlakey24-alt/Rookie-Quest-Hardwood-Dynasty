@@ -209,3 +209,48 @@ test('automatic changes in the five dissolve into a new setup and preserve the s
   assert.deepEqual(playerPath(finish.tokens.find(t => t.id === 'z'),setup,finish)[0].at,point(setup,'z'));
   assert.deepEqual(finish.ball,start.ball);
 });
+
+const { courtCamera, courtReaction, playerSignature } = await load('courtBroadcast');
+
+test('camera choices are reversible and damaged preferences fall back to the sideline', () => {
+  for (const camera of ['tactical','broadcast','corner']) assert.equal(courtCamera(camera),camera);
+  for (const unknown of [null,'wrong','constructor']) assert.equal(courtCamera(unknown),'broadcast');
+});
+
+test('the bench responds to the resolved play only, with repeatable individual signatures', () => {
+  const before = structuredClone(frame);
+  assert.equal(courtReaction(undefined,false),undefined);
+  assert.equal(courtReaction(frame,true),undefined);
+  const made = courtReaction(frame,false);
+  assert.equal(made.label,'+3');
+  assert.equal(made.side,'home');
+  assert.deepEqual(made.star,playerSignature('b'));
+  const transferred = {...frame,index:9,action:{...frame.action,side:'away'},away:frame.home,home:frame.away,
+    homeScore:0,awayScore:3};
+  assert.deepEqual(courtReaction(transferred,false).star,made.star);
+  assert.equal(courtReaction(transferred,false).side,'away');
+  const gestures = new Set(Array.from({length:80},(_,i) => playerSignature('fictional-'+i).gesture));
+  assert.equal(gestures.size,6);
+  const routine = {...frame,homeScore:30,action:{...frame.action,points:2,spot:'midCentre'}};
+  assert.equal(courtReaction(routine,false).big,false);
+  assert.equal(courtReaction(routine,false).star,undefined);
+  const stop = courtReaction({...frame,action:{kind:'block',side:'away',playerId:'p',secondaryId:'b'}},false);
+  assert.equal(stop.side,'away');
+  assert.equal(stop.big,true);
+  assert.equal(stop.star,undefined);
+  for (const kind of ['turnover','miss','substitution','foul','rebound']) {
+    assert.equal(courtReaction({...frame,action:{kind,side:'home',playerId:'a'}},false),undefined);
+  }
+  assert.deepEqual(frame,before);
+});
+
+test('an isolation jumper steps inside the catch-and-shoot line then plants at the exact recorded spot', () => {
+  const finish = playScene({...frame,action:{...frame.action,handlerId:'b',assistId:undefined,spot:'threeTop'}},2);
+  const start = setupScene(finish);
+  const before = structuredClone(finish);
+  const shooter = finish.tokens.find(t => t.id === 'b');
+  const path = playerPath(shooter,start,finish);
+  assert.ok(path.some(step => step.at[0] > shooter.at[0]+5));
+  assert.deepEqual(path.find(step => step.offset >= shotRelease).at,shotSpots.threeTop);
+  assert.deepEqual(finish,before);
+});

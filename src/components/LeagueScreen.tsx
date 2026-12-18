@@ -62,9 +62,18 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
         {league === 'BSBL' && usesBSBLRules && !final && <p className="muted">The table is provisional until all regular-season games are played.</p>}
       </details>
       <ClubGuide teams={teams} userTeamId={userTeamId} />
-      {rollover && <p className="muted" aria-label="Rival offseason changes">
-        Season {rollover.season} rival offseason · {rollover.signings} signings · {rollover.renewed} renewals · {rollover.released} deals expired without renewal · {rollover.retired} retirements
-      </p>}
+      {rollover && <article className="rival-report" aria-label="Rival offseason changes">
+        <p>
+        Season {rollover.season} rival offseason · {rollover.signings} {rollover.signings === 1 ? 'signing' : 'signings'} · {rollover.renewed} {rollover.renewed === 1 ? 'renewal' : 'renewals'} · {rollover.released} {rollover.released === 1 ? 'deal' : 'deals'} expired without renewal · {rollover.retired} {rollover.retired === 1 ? 'retirement' : 'retirements'}
+        </p>
+        {rollover.marketSignings !== undefined && <dl>
+          <div><dt>Market deals</dt><dd>{rollover.marketSignings}</dd></div>
+          <div><dt>Squad cover</dt><dd>{rollover.coverSignings}</dd></div>
+          <div><dt>Players who gained OVR</dt><dd>{rollover.developed}</dd></div>
+          <div><dt>Clubs rebuilding</dt><dd>{rollover.rebuilding}</dd></div>
+          <div><dt>Clubs contending</dt><dd>{rollover.contending}</dd></div>
+        </dl>}
+      </article>}
 
       <section className="league-summary-grid">
         <SummaryCard label="Your Position" value={userStanding?.played ? ordinal(userRank) : '—'}

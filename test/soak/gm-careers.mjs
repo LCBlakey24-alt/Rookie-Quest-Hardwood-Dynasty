@@ -22,7 +22,7 @@ const { iberianMembership } = await load('game/iberianPyramid');
 const { nationalPostseason } = await load('game/nationalPostseason');
 const { getChampion } = await load('game/playoffs');
 const { nextPlayoffStage, remainingFixtures } = await load('game/seasonProgress');
-const { isPlayInGame, usesIdentifiedFixtures, quarterLength, regulationPeriods } = await load('game/competitionRules');
+const { isPlayInGame, usesIdentifiedFixtures, quarterLength, regulationPeriods, MAX_POSTSEASON_PASSES } = await load('game/competitionRules');
 const { calculateStandings } = await load('game/calculateStandings');
 const { defaultRoutine, prepareForMatch, beginNextWeek, resolveLineup, getPreparationEdge } = await load('game/managerRoutine');
 const { applyPostGameCondition } = await load('game/playerCondition');
@@ -40,6 +40,7 @@ const { activeClubBudget } = await load('game/clubBudgets');
 const { projectOffseasonRoster } = await load('game/contractOffseason');
 const { establishMarketBaseline, prepareProspectMarket, availableMarket, signFromMarket } = await load('game/freeAgentMarket');
 const { applyRivalRosters } = await load('game/rivalMarket');
+const { rivalWageBudget } = await load('game/rivalRollover');
 const { createEmptyCareerHistory } = await load('types/careerSave');
 const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await load('game/localSave');
 const { packBrowserSave } = await load('game/savePacking');
@@ -71,7 +72,7 @@ function completeCollege(season, history) {
 function bracket(key, standings, regular, play) {
   const games = [];
   const tables = key === 'NABL' ? nablTables(standings, regular) : undefined;
-  for (let pass = 0; pass < 30; pass++) {
+  for (let pass = 0; pass < MAX_POSTSEASON_PASSES; pass++) {
     const stage = tables ? nablPostseason(tables, games, regular)
       : key === 'BSBL' ? { next: nextPlayoffStage(standings, games), champion: getChampion(standings, games) }
       : key === 'IB2' ? iberianPromotion(standings, games)
@@ -79,11 +80,11 @@ function bracket(key, standings, regular, play) {
       : europePostseason(competitions[key].id, standings, games);
     if (!stage.next.length) {
       assert.ok(stage.champion);
-      return { games, champion: stage.champion.standing.teamId };
+      return { games, champion: stage.champion.standing.teamId, postseasonPasses: pass + 1 };
     }
     games.push(...stage.next.map(play));
   }
-  assert.fail('Pro bracket did not finish within the app’s 30 passes');
+  assert.fail('Pro bracket did not finish within the app’s ' + MAX_POSTSEASON_PASSES + ' passes');
 }
 
 function run(start) {
@@ -192,7 +193,7 @@ function run(start) {
     }
     const regular = schedule.map(play);
     const standings = calculateStandings(active, regular, key === 'NABL' ? undefined : { drawSeed: seed + ':' + season });
-    const { games, champion } = bracket(key, standings, regular, play);
+    const { games, champion, postseasonPasses } = bracket(key, standings, regular, play);
     assert.equal(Object.keys(rivalWorkload.clubs).length, active.length - 1);
     history = { ...history, rivalWorkload };
     const collegeSeason = key === 'NABL' ? completeCollege(season, history) : undefined;
@@ -223,6 +224,19 @@ function run(start) {
     assert.ok(next, key + ' rollover in Season ' + season);
     ({ team, routine, history } = next);
     checkpoint(next.season);
+    const opening = applyRivalRosters(world.map(c => c.id === id ? team : c), history, next.season, id);
+    const registered = opening.flatMap(c => c.roster.map(p => p.id));
+    assert.equal(new Set(registered).size, registered.length, 'Duplicate opening registration after reload');
+    assert.ok(availableMarket(history, team).every(({ player }) => !registered.includes(player.id)));
+    for (const club of opening.filter(c => c.id !== id)) {
+      const stock = world.find(c => c.id === club.id);
+      assert.ok(getTeamAnnualWages(club) <= rivalWageBudget(stock), club.id + ' exceeds wage budget');
+      assert.equal(new Set(club.roster.map(p => p.position)).size, 5, club.id + ' needs positional cover');
+      assert.ok(club.roster.length >= MIN_ROSTER_SIZE && club.roster.length <= 14);
+    }
+    const rivals = history.rivalRollover;
+    assert.equal(rivals.marketSignings + rivals.coverSignings, rivals.signings);
+    assert.ok(rivals.developed > 0, 'Rival appearances should produce development');
     assert.equal(history.rivalWorkload, undefined, 'Rival workload should reset on rollover');
     wins += regular.filter(g => g.winnerTeamId === id).length;
     losses += regular.filter(g => managed(g) && g.winnerTeamId !== id).length;
@@ -260,7 +274,7 @@ function run(start) {
     }
     const standing = table.find(row => row.teamId === id);
     console.log(JSON.stringify({ seed, key, season, id, wins: standing.wins, losses: standing.losses,
-      champion, regular: regular.length, playoffs: games.length,
+      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals,
       college: collegeSeason?.games.length ?? 0, next: leagueForRules(history.competitionRulesId), packedChars: size }));
   }
 }

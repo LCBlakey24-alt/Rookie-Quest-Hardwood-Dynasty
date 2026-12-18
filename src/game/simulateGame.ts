@@ -19,6 +19,7 @@ export type PlayerBoxScore = {
   playerName: string;
   // Only the managed game's final box carries the match-day portrait.
   position?: Player['position'];
+  age?: number;
   appearance?: Player['appearance'];
   teamId: string;
   teamName: string;
@@ -33,7 +34,7 @@ export type PlayerBoxScore = {
 };
 
 export type SimulatedGameResult = {
-  pressReply?: { teamId: string; line: import("./broadcast").PressLine };
+  pressReply?: { teamId: string; line: import("./broadcast").PressLine; quote?: string };
   kits?: import('./fixtureUniforms').KitPair;
   presentation?: import('./matchPresentation').MatchPresentation;
   arenaNight?: import('./arenaOperations').ArenaReceipt;

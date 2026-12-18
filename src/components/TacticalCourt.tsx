@@ -11,6 +11,9 @@ import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { CourtFloor } from './CourtFloor';
+import { CourtBenches } from './CourtBenches';
+import { cameraPreference, courtCamera, courtCameras, courtReaction } from '../game/courtBroadcast';
+import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { PlayerPortrait } from './PlayerPortrait';
 import '../styles/tactical-court.css';
 
@@ -54,6 +57,14 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
   { duration, quiet, paused, iteration, pending }: Props, cut: boolean, ball: ReturnType<typeof ballPath>) {
   const layer = useRef<SVGGElement>(null);
   const active = useRef<Animation[]>([]);
+  const inFlight = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    // Seeking is a still, never a new score. Animate a cheer only when a
+    // running play actually completes, then pause it with the play clock.
+    const stage = layer.current?.closest('.court-stage');
+    stage?.toggleAttribute('data-reacting', !quiet && !pending && !!frame && inFlight.current === frame.index);
+    inFlight.current = pending ? frame?.index : undefined;
+  }, [frame?.index, pending, quiet]);
   useLayoutEffect(() => {
     const group = layer.current;
     if (!group || !frame || !pending || quiet || !group.animate) return;
@@ -128,9 +139,11 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
 export function TacticalCourt(props: Props) {
   const { home, away, frames, position, kits, lines, box, quiet, paused, replay, controls, onSelect } = props;
   const [closeUp,setCloseUp] = useState(false);
+  const [camera,setCamera] = useState(() => courtCamera(readLocalPreference(cameraPreference)));
   const uid = useId();
   const frame = frames[position];
   const pending = props.pending;
+  const reaction = courtReaction(frame,pending,props.rules);
   const half = regulationPeriods(props.rules)/2;
   const fives = props.starters ?? frame ?? {home:[],away:[]};
   const scene = frame ? sceneAt(frames,position,half) : tipScene(fives);
@@ -182,6 +195,10 @@ export function TacticalCourt(props: Props) {
         onClick={outgoing ? undefined : onSelect && (() => onSelect(id,side))}>
         <title>{props[side].shortName} · {name}</title>
         <ellipse cy="10" rx="23" ry="17" fill="#211506" opacity=".37"/>
+        {isActor && reaction?.star && <g className="court-accent" key={frame?.index}>
+          <circle r="33" stroke={kit.body} strokeWidth="6" fill="none"/>
+          <circle r="33" stroke={kit.trim} strokeWidth="3" fill="none"/>
+        </g>}
         <g data-lift="">
           {isActor && <circle r="29" fill="none" stroke="white" strokeWidth="4" strokeDasharray="19 4"/>}
           <rect x="-22" y="-22" width="44" height="44" rx={radius} fill={kit.body} stroke="#091421" strokeWidth="4"/>
@@ -191,7 +208,7 @@ export function TacticalCourt(props: Props) {
       </g>;
     });
   }
-  return <div className="court-stage" data-quiet={quiet} data-phase={pending ? 'playing' : 'settled'}>
+  return <div className="court-stage" data-quiet={quiet} data-paused={paused} data-phase={pending ? 'playing' : 'settled'}>
     <div className="court-visual">
       <div className="court-hud">
         <span className="court-bug" data-replay={!!replay}><Radio size={16} aria-hidden="true"/>{replay ? 'Replay' : 'Tactical court'}</span>
@@ -200,42 +217,57 @@ export function TacticalCourt(props: Props) {
           {replay && <b>{score(side)}</b>}
         </span>)}
         {props.coverageControl}
+        <select aria-label="Court camera" value={camera} onChange={event => {
+          const value = courtCamera(event.target.value);
+          setCamera(value);
+          writeLocalPreference(cameraPreference,value);
+        }}>
+          {Object.entries(courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Crosshair size={15} aria-hidden="true"/> Follow ball
         </button>
       </div>
-      <div className="court-lens">
-        <svg viewBox="0 0 1000 546" role="img" aria-label={`${home.name} and ${away.name} · Illustrated court`}
-          style={{transform:closeUp ? 'scale(1.3)' : 'none',transformOrigin:origin(framing(scene)),
-            transition:quiet ? 'none' : 'transform 340ms cubic-bezier(.35,0,.35,1)'}}>
-          <defs>
-            <radialGradient id={uid+'ball'} cx=".3" cy=".2" r=".82">
-              <stop stopColor="#ffd786"/><stop offset=".47" stopColor="#ff862c"/><stop offset="1" stopColor="#b53c0f"/>
-            </radialGradient>
-            <linearGradient id={uid+'gloss'} x2="0" y2="1">
-              <stop stopColor="#fff" stopOpacity=".36"/><stop offset=".54" stopColor="#fff" stopOpacity="0"/>
-              <stop offset="1" stopColor="#000" stopOpacity=".33"/>
-            </linearGradient>
-          </defs>
-          <CourtFloor home={home} neutral={props.neutral} />
-          <g ref={layer}>
-            {pending && cut && <g data-outgoing="" pointerEvents="none" opacity="0" aria-hidden="true">
-              {markers(last,true)}
-              <circle cx={last.ball[0]} cy={last.ball[1]} r="12" fill="#ff862c" stroke="#411e0c" strokeWidth="2"/>
-            </g>}
-            <g data-incoming="">
-              {arc && <polyline points={arc.map(({at,height}) => at[0]+','+(at[1]-height)).join(' ')}
-                pathLength={1} data-trace="" fill="none" stroke="#243040" strokeWidth="4" strokeLinecap="round" strokeDasharray="1" opacity=".8"/>}
-              {markers(scene)}
-              {a?.points ? <circle data-flash="" cx={ball[0]} cy={ball[1]} r="30" stroke="#ffed98" fill="#ffac51" opacity="0" strokeWidth="5"/> : null}
-              <ellipse data-shadow="" style={{transform:translate(ball)}} cy="7" rx="11" ry="8" fill="#312311" opacity=".5"/>
-              <g data-ball="" style={{transform:translate(ball)}} stroke="#411e0c" strokeWidth="1.4">
-                <circle r="12" fill={'url(#'+uid+'ball)'} strokeWidth="2.5" />
-                <path d="M-11 0H11M0-11V11M-7-9Q-2 0-7 9M7-9Q2 0 7 9" fill="none"/>
+      <div className="court-broadcast" data-camera={camera}>
+        <CourtBenches colours={colours} reaction={reaction} play={frame?.index}
+          title={reaction ? initials(nameOf(reaction.playerId,reaction.side)) :
+            frame ? livePeriodLabel(frame.period,props.rules) : 'TIP'}
+          event={frame ? (stamp?.[1]?.match(/^[0-9]+:[0-9]{2}$/)?.[0] ?? (replay ? 'FILM' : 'LIVE')) : 'OFF'}/>
+        <div className="court-angle">
+          <div className="court-lens">
+            <svg viewBox="0 0 1000 546" role="img" aria-label={`${home.name} and ${away.name} · Illustrated court`}
+              style={{transform:closeUp ? 'scale(1.3)' : 'none',transformOrigin:origin(framing(scene)),
+                transition:quiet ? 'none' : 'transform 340ms cubic-bezier(.35,0,.35,1)'}}>
+              <defs>
+                <radialGradient id={uid+'ball'} cx=".3" cy=".2" r=".82">
+                  <stop stopColor="#ffd786"/><stop offset=".47" stopColor="#ff862c"/><stop offset="1" stopColor="#b53c0f"/>
+                </radialGradient>
+                <linearGradient id={uid+'gloss'} x2="0" y2="1">
+                  <stop stopColor="#fff" stopOpacity=".36"/><stop offset=".54" stopColor="#fff" stopOpacity="0"/>
+                  <stop offset="1" stopColor="#000" stopOpacity=".33"/>
+                </linearGradient>
+              </defs>
+              <CourtFloor home={home} neutral={props.neutral} />
+              <g ref={layer}>
+                {pending && cut && <g data-outgoing="" pointerEvents="none" opacity="0" aria-hidden="true">
+                  {markers(last,true)}
+                  <circle cx={last.ball[0]} cy={last.ball[1]} r="12" fill="#ff862c" stroke="#411e0c" strokeWidth="2"/>
+                </g>}
+                <g data-incoming="">
+                  {arc && <polyline points={arc.map(({at,height}) => at[0]+','+(at[1]-height)).join(' ')}
+                    pathLength={1} data-trace="" fill="none" stroke="#243040" strokeWidth="4" strokeLinecap="round" strokeDasharray="1" opacity=".8"/>}
+                  {markers(scene)}
+                  {a?.points ? <circle data-flash="" cx={ball[0]} cy={ball[1]} r="30" stroke="#ffed98" fill="#ffac51" opacity="0" strokeWidth="5"/> : null}
+                  <ellipse data-shadow="" style={{transform:translate(ball)}} cy="7" rx="11" ry="8" fill="#312311" opacity=".5"/>
+                  <g data-ball="" style={{transform:translate(ball)}} stroke="#411e0c" strokeWidth="1.4">
+                    <circle r="12" fill={'url(#'+uid+'ball)'} strokeWidth="2.5" />
+                    <path d="M-11 0H11M0-11V11M-7-9Q-2 0-7 9M7-9Q2 0 7 9" fill="none"/>
+                  </g>
+                </g>
               </g>
-            </g>
-          </g>
-        </svg>
+            </svg>
+          </div>
+        </div>
       </div>
       <div className="court-strip">
         {teams.map(side => <div key={side}>
