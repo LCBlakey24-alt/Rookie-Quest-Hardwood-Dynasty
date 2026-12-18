@@ -80,9 +80,9 @@ def exercise(browser, width, height, pad_id, glyph, motion):
     expect(page.locator('[data-opening-decision]')).to_be_focused()
     hit(4)
     expect(button('Dashboard')).to_be_focused()
-    hit(13)
-    hit(13)
-    expect(button('Roster')).to_be_focused()
+    for destination in ('Inbox', 'GM Office', 'Roster'):
+        hit(13)
+        expect(button(destination)).to_be_focused()
     hit(0)
     expect(button('Roster')).to_have_attribute('aria-current','page')
     hit(5)

@@ -1,0 +1,113 @@
+.roster-screen .roster-table {
+  container: roster / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+.roster-screen .roster-table .roster-row {
+  min-width: 0;
+  grid-template-columns: minmax(12rem, 2fr) 4.6rem 2.4rem 5.3rem 7.3rem 2.5rem 2.5rem minmax(7rem, 1fr) minmax(5rem, 1fr) minmax(8rem, 1.1fr);
+}
+.roster-screen .roster-row .roster-slot { font-weight: 700; color: var(--office-muted); }
+.roster-screen .roster-row .roster-slot[data-starter=true] { color: var(--club-accent); }
+.roster-screen .roster-summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.roster-screen .primary-action {
+  width: auto; display: inline-flex; align-items: center; justify-content: center;
+  gap: .5rem; margin: 0; padding: .7rem 1rem;
+}
+.roster-screen .panel-header select { max-width: 100%; width: auto; }
+
+/* Keep position changes and the full season line in reach without horizontal scrolling. */
+@container roster (max-width: 64rem) {
+  .roster-screen .roster-table .roster-row-header { display: none; }
+  .roster-screen .roster-table .roster-row {
+    grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem;
+    padding-block: .85rem;
+  }
+  .roster-screen .roster-row > * { min-width: 0; overflow-wrap: anywhere; }
+  .roster-screen .roster-player-cell { grid-column: span 4; }
+  .roster-screen .roster-row > .position-pill { grid-column: span 2; justify-self: end; width: min(100%, 5rem); }
+  .roster-screen .roster-row .roster-slot { grid-column: span 2; }
+  .roster-screen .roster-row > [data-label]::before {
+    content: attr(data-label); display: block; font-size: .72rem; color: var(--office-muted); font-weight: 600;
+  }
+  .roster-screen .roster-row > .meter-cell { grid-column: span 2; display: grid; grid-template-columns: 1fr auto; gap: .18rem; }
+  .roster-screen .roster-row > .meter-cell::before { grid-column: 1 / -1; }
+  .roster-screen .roster-row > [data-label]:last-child { grid-column: span 2; }
+}
+@container roster (max-width: 33rem) {
+  .roster-screen .roster-row > .role-pill { grid-column: span 2; max-width: 100%; }
+  .roster-screen .roster-row .roster-slot { grid-column: span 3; }
+  .roster-screen .roster-row > strong { grid-column: span 3; }
+  .roster-screen .roster-row > .meter-cell { grid-column: span 3; }
+  .roster-screen .roster-row > [data-label]:last-child { grid-column: span 6; }
+  .roster-screen .roster-row > [data-label]:last-child::before { display: inline; margin-right: .45rem; }
+}
+@container roster (max-width: 17rem) {
+  .roster-screen .roster-player-cell, .roster-screen .roster-row .roster-slot { grid-column: span 6; }
+  .roster-screen .roster-row > .position-pill { grid-column: span 3; justify-self: start; }
+  .roster-screen .roster-row > .role-pill { grid-column: span 6; }
+}
+
+dialog.roster-compare {
+  width: min(58rem, 96vw); max-width: 96vw; max-height: 94dvh;
+  overflow: auto; overscroll-behavior: contain; padding: 0; margin: auto;
+  border: 1px solid var(--office-edge); border-top: .25rem solid var(--club-accent);
+  background: var(--club-ink); color: #f5f8fc; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; container: comparison / inline-size;
+}
+.roster-compare::backdrop { background: #040910d9; }
+.roster-compare :is(header, footer) {
+  display: flex; justify-content: space-between; gap: .6rem; align-items: center; flex-wrap: wrap;
+  background: var(--club-slate); padding: .8rem 1rem;
+}
+.roster-compare header > div { flex: 1; min-width: 0; }
+.roster-compare header .option-button { display: grid; place-items: center; min-height: 2.6rem; min-width: 2.6rem; padding: .5rem; }
+.roster-compare header h2 { font: var(--club-heading-weight, 800) 1.8rem/1.15 var(--club-heading-font), sans-serif; margin: 0; }
+.roster-compare footer { color: var(--office-muted); font-size: .83rem; }
+.roster-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1rem; }
+.roster-side {
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--office-edge); background: var(--club-slate); min-width: 0;
+}
+.roster-side select { width: 100%; max-width: 100%; font-size: .95rem; font-weight: 700; }
+.roster-player-block {
+  display: flex; align-items: center; gap: .85rem; padding: .65rem;
+  background: linear-gradient(110deg, var(--club-support-surface), var(--club-ink));
+  border-bottom: 2px solid var(--club-accent);
+}
+.roster-player-block .player-portrait { width: min(100%, 5.7rem); height: auto; aspect-ratio: 5/6; flex: none; }
+.roster-player-block > div { display: grid; gap: .2rem; }
+.roster-player-block strong { font: var(--club-heading-weight, 800) 1.55rem/1.1 var(--club-heading-font), sans-serif; }
+.roster-player-block span, .roster-availability { color: var(--office-muted); font-size: .86rem; }
+.roster-rating b { font-size: 1.3rem; color: #fff; }
+.roster-availability { display: flex; flex-wrap: wrap; gap: .28rem .75rem; padding: .65rem; }
+.roster-availability strong { color: #fff; }
+.roster-availability [data-alert=true] { color: #ffb5aa; }
+.roster-availability > :last-child { width: 100%; }
+.roster-averages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .55rem; text-align: center; margin: 0; padding: .6rem; background: #0003; }
+.roster-averages dt { color: var(--office-muted); font-weight: 700; font-size: .75rem; }
+.roster-averages dd { margin: .12rem 0 0; font-size: 1.14rem; font-weight: 750; }
+.roster-skills { display: grid; padding: 0 1rem .9rem; gap: .1rem; }
+.roster-skills > div {
+  display: grid; align-items: center; gap: .55rem; text-align: center; padding: .24rem .45rem;
+  grid-template-columns: 2rem 1fr min(13rem, 50%) 1fr 2rem; font-size: .9rem;
+}
+.roster-skills > div:nth-child(odd) { background: var(--club-slate); }
+.roster-skills [aria-hidden] { background: #394553; height: .43rem; }
+.roster-skills i { background: #a7b4c3; display: block; height: 100%; }
+.roster-skills strong + span i { margin-left: auto; }
+.roster-skills [data-leader=true] { color: var(--club-accent); }
+.roster-skills [data-leader=true] + span i, .roster-skills span:has(+ [data-leader=true]) i { background: var(--club-accent); }
+@container comparison (max-width: 41rem) {
+  .roster-duo { gap: .4rem; padding: .6rem .4rem; }
+  .roster-player-block { flex-direction: column; text-align: center; padding: .45rem .25rem; gap: .4rem; }
+  .roster-player-block strong { font-size: 1.2rem; }
+  .roster-averages { grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.1rem), 1fr)); padding: .45rem .2rem; gap: .3rem; }
+  .roster-skills { padding-inline: .4rem; }
+  .roster-skills > div { gap: .3rem; padding-inline: .1rem; }
+}
+@container comparison (max-width: 19rem) {
+  .roster-duo { grid-template-columns: 100%; }
+  .roster-skills [aria-hidden] { display: none; }
+  .roster-skills > div { grid-template-columns: 2rem 1fr 2rem; }
+}

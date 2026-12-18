@@ -1,9 +1,10 @@
-import { Armchair } from 'lucide-react';
+import { Armchair, FastForward, Play, Timer } from 'lucide-react';
 import { GMOffice } from './components/GMOffice';
 import { intervalRead, onRecord } from './game/broadcast';
 import { CurrencyContext } from './components/useCurrency';
 import { currencyFor } from './game/currency';
-import { KitThumbnail } from './components/UniformImage';
+import { FixturePairing } from './components/FixturePairing';
+import { ClubForm } from './components/ClubForm';
 import { matchPresentation } from './game/matchPresentation';
 import { venueArt } from './components/venueArt';
 import { clubTitles } from './game/clubTitles';
@@ -78,7 +79,7 @@ import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { MatchScoreboard } from './components/MatchScoreboard';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
-import { discardOlderLiveReplay, finishLiveCoaching, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { discardOlderLiveReplay, finishLiveCoaching, livePeriodLabel, liveTime, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -713,18 +714,20 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const tiredCount = selectedTeam.roster.filter((player) => (player.fatigue ?? 0) >= 65).length;
   const injuredCount = selectedTeam.roster.filter((player) => Boolean(player.injury)).length;
   const developmentReady = selectedTeam.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential).length;
-  const managerTasks = [
-    upcomingBriefing ? `Governor briefing: ${governorFor(selectedTeam.id).name} · ${fixtureDate(upcomingBriefing.date,true)}.` : null,
-    nextBoardMeeting ? `Board meeting: ${directorFor(selectedTeam.id,nextBoardMeeting.role).name} · ${fixtureDate(nextBoardMeeting.date,true)}.` : null,
-    tiredCount > 0 ? `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` : null,
-    injuredCount > 0 ? `${injuredCount} injured player${injuredCount === 1 ? ' needs' : 's need'} their minutes managed` : null,
-    developmentReady > 0 ? `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` : null,
-    employment?.wageReview?.status === 'Open' ? `Board payroll deadline: end of league game ${employment.wageReview.deadline}.`
+  const managerTasks: ManagerTask[] = [];
+  if (upcomingBriefing) managerTasks.push({ view: 'Board & Finance',
+    text: `Governor briefing: ${governorFor(selectedTeam.id).name} · ${fixtureDate(upcomingBriefing.date,true)}.` });
+  if (nextBoardMeeting) managerTasks.push({ view: 'Board & Finance',
+    text: `Board meeting: ${directorFor(selectedTeam.id,nextBoardMeeting.role).name} · ${fixtureDate(nextBoardMeeting.date,true)}.` });
+  if (tiredCount) managerTasks.push({ view: 'Training', text: `${tiredCount} player${tiredCount === 1 ? '' : 's'} on fatigue watch` });
+  if (injuredCount) managerTasks.push({ view: 'Tactics', text: `${injuredCount} injured player${injuredCount === 1 ? ' needs' : 's need'} their minutes managed` });
+  if (developmentReady) managerTasks.push({ view: 'Development', text: `${developmentReady} prospect${developmentReady === 1 ? '' : 's'} near OVR growth` });
+  const boardTask = employment?.wageReview?.status === 'Open' ? `Board payroll deadline: end of league game ${employment.wageReview.deadline}.`
       : employment?.wageReview?.status === 'Missed' ? 'Board payroll deadline missed. Review contracts and bring wages back under the ceiling.'
       : employment?.wageReview?.status === 'Deferred' ? 'The board deferred the payroll deadline. Any unresolved savings carry into next season.'
       : employment?.review === 'Warning' || employment?.review === 'Review' ? 'The board has formally raised concerns. Read its review in Board & Finance.'
-      : !employment && boardConfidence < 55 ? 'Board confidence is below 55%' : null,
-  ].filter(Boolean) as string[];
+      : !employment && boardConfidence < 55 ? 'Board confidence is below 55%' : null;
+  if (boardTask) managerTasks.push({ view: ['Open', 'Missed'].includes(employment?.wageReview?.status ?? '') ? 'Contracts' : 'Board & Finance', text: boardTask });
   const seasonObjective = employment ? { title: 'Board win target', targetRank: 0,
     summary: `${employment.wins} regular-season win${employment.wins === 1 ? '' : 's'} against a target of ${employment.targetWins} · ${employment.review}` }
     : getSeasonObjective(selectedTeam.reputation);
@@ -1616,8 +1619,22 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   );
 
   if (activeView === 'Landing') {
+    const next = nextFixture ?? nextPlayoffFixture;
+    const opponentId = next && (next.homeTeamId === selectedTeam.id ? next.awayTeamId : next.homeTeamId);
+    const rival = effectiveTeams.find(team => team.id === opponentId);
+    let resumeDetail: string | undefined;
+    if (pendingMatch) {
+      const { home, away, firstHalf } = pendingMatch.match;
+      const clock = pendingMatch.live && liveTime(pendingMatch.live);
+      const period = clock ? clock.finished ? 'Final' : livePeriodLabel(clock.index, pendingMatch.live?.rules) : 'Half-time';
+      resumeDetail = `${period} · ${home.team.shortName} ${clock?.home ?? firstHalf.homeScore}–${clock?.away ?? firstHalf.awayScore} ${away.team.shortName}`;
+    } else if (next && rival && !employment?.outOfWork) {
+      const location = next.neutralVenue || next.homeTeamId === selectedTeam.id ? 'vs' : 'at';
+      resumeDetail = `Next ${location} ${rival.shortName}` + (boardFixtureDate !== undefined ? ' · ' + fixtureDate(boardFixtureDate) : '');
+    }
     return <LandingScreen initialPage={titlePage} fromSetup={titleFromSetup.current}
-      current={hasCareer ? { team: selectedTeam, season: currentSeason,
+      current={hasCareer ? { team: selectedTeam, season: currentSeason, resumeDetail,
+        record: userStanding?.played ? `${userStanding.wins}–${userStanding.losses}` : undefined,
         phase: pendingMatch ? 'Paused match' : careerPhase, savedAt: saveWarning?.unsaved ? null : savedAt,
         saving: savingCareer, warning: saveWarning?.message } : null}
       activeName={activeCareerName} activeId={activeSlot.current?.id} storageNotice={launchNotice ?? undefined}
@@ -1761,6 +1778,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     : continueKind === 'summary' ? { label: 'Go to season summary', detail: 'Season complete', onPress: () => setActiveView('Summary') }
     : null;
 
+  const fixtureInfo = activeView === 'Dashboard' && nextFixture ? fixtureArenaInfo(nextFixture) : undefined;
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
     <CurrencyContext.Provider value={currency.code}>
@@ -1897,10 +1915,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             nextAwayTeam={nextAwayTeam}
             nextFixture={nextFixture}
             nextHomeTeam={nextHomeTeam}
-            matchKits={nextFixture && nextHomeTeam && nextAwayTeam
-              ? fixtureKits(nextHomeTeam, nextAwayTeam, currentSeason, nextFixture.id, careerHistory.fixtureUniforms) : undefined}
+            pairing={nextFixture && nextHomeTeam && nextAwayTeam && <FixturePairing fixture={nextFixture}
+              {...fixtureInfo} day={boardFixtureDate} home={nextHomeTeam} away={nextAwayTeam} league={leagueName}
+              standings={standings} results={results} totalRounds={totalRounds} />}
             briefing={nextFixture && nextHomeTeam && nextAwayTeam && <FixtureBriefing fixture={nextFixture}
-              {...fixtureArenaInfo(nextFixture)}
+              {...fixtureInfo}
               day={boardFixtureDate} home={nextHomeTeam} away={nextAwayTeam} standings={standings} results={results} />}
             openTactics={() => setActiveView('Tactics')}
             opponentTurnaround={opponentTurnaround}
@@ -1911,7 +1930,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             simKeyEvent={simKeyEvent}
             simNotice={simNotice}
             setSimKeyEvent={setSimKeyEvent}
-            totalRounds={totalRounds} leagueName={leagueName}
+            leagueName={leagueName}
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
         )}
@@ -2016,6 +2035,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             developmentReady={developmentReady}
             latestResult={latestResult}
             results={results}
+            playoffResults={playoffResults}
+            teams={effectiveTeams}
+            navigate={setActiveView}
             selectedTeam={selectedTeam}
             tiredCount={tiredCount}
             injuredCount={injuredCount}
@@ -2411,15 +2433,6 @@ function mergeTeamState(teamList: Team[], managedTeam: Team) {
   return teamList.map((team) => (team.id === managedTeam.id ? managedTeam : team));
 }
 
-function ScoreBlock({ team, score, colour }: { team: string; score: number; colour: string }) {
-  return (
-    <div className="score-block" style={{ borderColor: colour }}>
-      <span>{team}</span>
-      <strong>{score}</strong>
-    </div>
-  );
-}
-
 type MatchDayPanelProps = {
   currentRound: number;
   remainingRegularGames: number;
@@ -2440,7 +2453,7 @@ type MatchDayPanelProps = {
   opponentName?: string;
   opponentTurnaround?: string;
   briefing: ReactNode;
-  matchKits?: KitPair;
+  pairing: ReactNode;
   openTactics: () => void;
   nextMatchupLabel: string | null;
   nextMatchupOdds: string | null;
@@ -2448,7 +2461,6 @@ type MatchDayPanelProps = {
   simKeyEvent: SimKeyEvent;
   simNotice: string | null;
   setSimKeyEvent: (event: SimKeyEvent) => void;
-  totalRounds: number;
   leagueName: string;
   hasRivalBids: boolean;
   openFreeAgents: () => void;
@@ -2460,20 +2472,12 @@ function HardwoodSignature() {
   </div>;
 }
 
-function FixtureClub({ team, label, kit }: { team: Team; label: string; kit?: KitPair['home'] }) {
-  return <span className="gm-fixture-club" style={clubThemeProperties(team)}>
-    <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl ?? team.miniLogoUrl} size={48} decorative />
-    <span className="gm-fixture-identity"><small>{label}</small><ClubWordmark team={team} compact /></span>
-    {kit && <span className="fixture-shirt" aria-hidden="true"><KitThumbnail team={team} side={kit}/></span>}
-  </span>;
-}
-
 function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
-  nextMatchupOdds, opponentName, opponentTurnaround, briefing, matchKits, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent,
-  totalRounds, leagueName, hasRivalBids, openFreeAgents,
+  nextMatchupOdds, opponentName, opponentTurnaround, briefing, pairing, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent,
+  leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
     <article id="match-day" className="panel match-day-panel" aria-labelledby="match-day-label" tabIndex={-1}>
@@ -2482,31 +2486,26 @@ function MatchDayPanel({
       {nextFixture && nextHomeTeam && nextAwayTeam ? (
         <>
           <div className="match-day-header">
-            <p className="muted">Round {nextFixture.round} of {totalRounds} · {leagueName} regular season{nextFixture.neutralVenue && ' · Neutral court'}</p>
-            <h2 className="gm-fixture-pairing">
-              <FixtureClub kit={matchKits?.home} team={nextHomeTeam} label={nextFixture.neutralVenue ? 'Listed home' : 'Home'} />
-              <span className="gm-fixture-versus">vs</span>
-              <FixtureClub kit={matchKits?.away} team={nextAwayTeam} label={nextFixture.neutralVenue ? 'Listed away' : 'Away'} />
-            </h2>
-            <div className="tactics-summary-row">
-              {opponentTurnaround && <span aria-label="Opponent schedule">{opponentName}: {opponentTurnaround}</span>}
-              <span>{tactics.pace} pace</span><span>{tactics.offensiveFocus}</span><span>{tactics.defensiveStyle}</span>
-            </div>
+            {pairing}
           </div>
           {hasRivalBids && <p className="match-day-offer">
             Unanswered rival offers can close at tip-off. <button type="button" className="option-button" onClick={openFreeAgents}>Review Rival Offers</button>
           </p>}
           <div className="match-day-actions">
-            <button className="primary-action" disabled={isSimulating} onClick={handleLiveCoaching}>Coach Live</button>
-            <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}>Sim to Half-Time</button>
-            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}>Quick Sim My Next Game</button>
+            <button className="primary-action" disabled={isSimulating} onClick={handleLiveCoaching}><Play fill="currentColor" aria-hidden="true" /> Coach Live</button>
+            <button className="secondary-action" disabled={isSimulating} onClick={handlePlayToHalftime}><Timer aria-hidden="true" /> Sim to Half-Time</button>
+            <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateNextFixture}><FastForward aria-hidden="true" /> Quick Sim My Next Game</button>
+            <div className="tactics-summary-row">
+              {opponentTurnaround && <span aria-label="Opponent schedule">{opponentName}: {opponentTurnaround}</span>}
+              <span>{tactics.pace} pace</span><span>{tactics.offensiveFocus}</span><span>{tactics.defensiveStyle}</span>
+            </div>
           </div>
-          <details className="briefing-disclosure">
-            <summary>Scout this matchup</summary>
-            {briefing}
-            <div className="briefing-actions"><button type="button" className="secondary-action" onClick={openTactics}>Adjust game tactics</button></div>
-          </details>
           <div className="match-day-footer">
+            <details className="briefing-disclosure">
+              <summary>Scout this matchup</summary>
+              {briefing}
+              <div className="briefing-actions"><button type="button" className="secondary-action" onClick={openTactics}>Adjust game tactics</button></div>
+            </details>
             <details className="match-day-shortcuts">
               <summary>Simulation shortcuts</summary>
               <div className="option-row">
@@ -2545,7 +2544,12 @@ function MatchDayPanel({
   );
 }
 
+type ManagerTask = { view: 'Training' | 'Tactics' | 'Development' | 'Contracts' | 'Board & Finance'; text: string };
+
 type DashboardViewProps = {
+  teams: Team[];
+  playoffResults: SimulatedGameResult[];
+  navigate: (view: ActiveView) => void;
   boardConfidence: number;
   boardReview?: string;
   developmentReady: number;
@@ -2555,13 +2559,14 @@ type DashboardViewProps = {
   tiredCount: number;
   injuredCount: number;
   standings: ReturnType<typeof calculateStandings>;
-  managerTasks: string[];
+  managerTasks: ManagerTask[];
   seasonObjective: { title: string; targetRank: number; summary: string };
   objectiveProgress: number;
   userStanding: ReturnType<typeof calculateStandings>[number] | undefined;
 };
 
 function DashboardView({
+  teams, playoffResults, navigate,
   boardConfidence,
   boardReview,
   developmentReady,
@@ -2610,7 +2615,9 @@ function DashboardView({
           <span className="chip">{managerTasks.length ? `${managerTasks.length} to do` : 'All clear'}</span>
         </div>
         {managerTasks.length ? <ul className="gm-task-list">
-          {managerTasks.map((task) => <li key={task}>{task}</li>)}
+          {managerTasks.map(({text, view}) => <li key={text}>
+            <button type="button" onClick={() => navigate(view)}>{text}<span>{view} ›</span></button>
+          </li>)}
         </ul> : <p className="muted">No urgent tasks. Keep momentum and monitor fatigue.</p>}
       </article>
 
@@ -2630,29 +2637,14 @@ function DashboardView({
         </div>
       </article>
 
-      {latestResult && (
-        <article className="panel wide-panel result-panel gm-dashboard-result">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Latest result</p>
-              <h3>{getTeam(latestResult.winnerTeamId).name} win</h3>
-            </div>
-            <span className="chip">{latestResult.matchupLabel}</span>
-          </div>
-          <div className="scoreboard-row">
-            <ScoreBlock team={getTeam(latestResult.homeTeamId).shortName} score={latestResult.homeScore} colour={getTeam(latestResult.homeTeamId).primaryColor} />
-            <span className="versus">—</span>
-            <ScoreBlock team={getTeam(latestResult.awayTeamId).shortName} score={latestResult.awayScore} colour={getTeam(latestResult.awayTeamId).primaryColor} />
-          </div>
-          <p className="muted">{latestResult.summary}</p>
-        </article>
-      )}
+      {latestResult && <ClubForm team={selectedTeam} teams={teams} matches={[...results, ...playoffResults]}
+        openResults={() => navigate('Results')} />}
 
       <article className="panel wide-panel gm-dashboard-standings league-table-panel" data-solo={latestResult ? undefined : 'true'}>
         <h2>League standings</h2>
         <StatsTable label="League standings" columns={['Rank', 'Team', 'P', 'W', 'L', 'PCT', '+/-']}>
           {standings.map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
-            <td>{index + 1}</td><th scope="row">{team.teamName}</th>
+            <td>{team.played ? index + 1 : '—'}</td><th scope="row">{team.teamName}</th>
             <td>{team.played}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
             <td>{team.pointDifference > 0 ? `+${team.pointDifference}` : team.pointDifference}</td>
           </tr>)}
@@ -2692,7 +2684,7 @@ function getObjectiveProgress(
   targetRank: number,
 ) {
   const teamIndex = standings.findIndex((standing) => standing.teamId === selectedTeamId);
-  if (teamIndex === -1) return 0;
+  if (teamIndex === -1 || !standings[teamIndex].played) return 0;
 
   const rank = teamIndex + 1;
   if (rank <= targetRank) return 100;

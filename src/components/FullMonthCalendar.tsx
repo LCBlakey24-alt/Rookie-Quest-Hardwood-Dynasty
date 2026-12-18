@@ -1,3 +1,4 @@
+import { GameReportButton } from './GameReportButton';
 import { useState } from 'react';
 import type { Fixture, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -83,6 +84,7 @@ export function FullMonthCalendar({ fixtures, teams, nextFixture, selectedTeamId
         : <ul>{selectedGames.map(game => {
           const result = resultFor(game);
           return <li key={game.id}><span>{clubNames.get(game.homeTeamId)} vs {clubNames.get(game.awayTeamId)} · {result ? result.homeScore + '–' + result.awayScore + ' Final' : 'Scheduled'}</span>
+            {result && <GameReportButton game={result} teams={teams} />}
             {!result && opponentText(game) && onPlanFixture && <button type="button" className="secondary-action" onClick={() => onPlanFixture(game.id)}>Plan workload</button>}</li>;
         })}</ul>}
     </div>
