@@ -5,7 +5,7 @@ import { CurrencyContext } from './components/useCurrency';
 import { currencyFor } from './game/currency';
 import { FixturePairing } from './components/FixturePairing';
 import { ClubForm } from './components/ClubForm';
-import { matchPresentation } from './game/matchPresentation';
+import { matchPresentation, withMatchPortraits } from './game/matchPresentation';
 import { venueArt } from './components/venueArt';
 import { clubTitles } from './game/clubTitles';
 import { fixtureKits, type KitPair } from './game/fixtureUniforms';
@@ -466,7 +466,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const collegeDraftFinished = Boolean(recapCollegeSeason(careerHistory.collegeBasketball)?.season === currentSeason);
   const rookieForecast = offseasonRoster && isNabl
     ? rosterWithRookies(offseasonRoster.team,availableRookieRights(careerHistory,currentSeason),currentSeason+1) : offseasonRoster?.team;
-  const nextRosterShortage = Math.max(0, MIN_ROSTER_SIZE - (rookieForecast?.roster.length ?? 0));
+  const projectedSquadSize = rookieForecast?.roster.length ?? 0;
+  const nextRosterShortage = Math.max(0, MIN_ROSTER_SIZE - projectedSquadSize);
   const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
   const market = availableMarket(marketHistory, offseasonRoster?.team ?? selectedTeam, effectiveTeams);
   const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
@@ -1250,7 +1251,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         regulationMinutes: regulationPeriods(match.competitionRulesId) * quarterLength(match.competitionRulesId) } : undefined);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
-      result: { ...result, managerPreparation: practice, staffReviewRules: 1 as const,
+      result: { ...withMatchPortraits(result, match.home.team, match.away.team), managerPreparation: practice, staffReviewRules: 1 as const,
         postgameLead: resolveReportLead(preparedRoutine.department, preparedRoutine.reportLeadId) },
       state: {
         ...state,
@@ -2199,7 +2200,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
             onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
-            matchday={leagueName === 'BSBL' && <MatchdayFinancePanel history={careerHistory} season={currentSeason} clubId={selectedTeam.id}
+            matchday={leagueName === 'BSBL' && <MatchdayFinancePanel history={careerHistory} season={currentSeason} team={selectedTeam}
             options={nextTicketFixture ? ticketOptions.flatMap(price => {
               const venue = venueAt(arena,selectedTeam,leagueName,fixtureDays.get(nextTicketFixture.id) ?? arenaDay);
               const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price, venue.levels.seating,venue.site.extraSeats);
@@ -2402,7 +2403,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                   : leagueName === 'IB2' && iberianPromotion(standings, playoffResults).promoted.includes(selectedTeam.id) ? 'Your club has earned promotion to IBL.' : ''}</p>}
               <p><strong>New intake:</strong> Prospects are available in Free Agents. New staff and eligible former players appear after rollover.</p>
               {offseasonRoster.retiring.length > 0 && <p><strong>Retiring:</strong> {offseasonRoster.retiring.map(({ name }) => name).join(', ')}.</p>}
-              <p><strong>Next season:</strong> {rookieForecast?.roster.length ?? offseasonRoster.team.roster.length} players{isNabl ? ' including signed draft selections where there is roster space' : ' in the projected opening squad'}.</p>
+              <p><strong>Next season:</strong> {projectedSquadSize} {projectedSquadSize === 1 ? 'player' : 'players'}{isNabl ? ' including signed draft selections where there is roster space' : ' in the projected opening squad'}.</p>
               {offseasonRoster.departing.length > 0 && <p><strong>Leaving without a renewal:</strong> {offseasonRoster.departing.map((player) => player.name).join(', ')}.</p>}
               {!boardFinal?.outOfWork && nextRosterShortage > 0 && <p role="status">Renew or sign {nextRosterShortage} more {nextRosterShortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
               <button className="secondary-action" onClick={() => setActiveView('Training')}>Plan offseason training</button>

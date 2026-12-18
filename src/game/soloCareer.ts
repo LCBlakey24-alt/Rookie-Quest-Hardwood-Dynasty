@@ -3,12 +3,14 @@ import { competitions, fixturesForLeague, leagueKeys, type LeagueKey } from '../
 import type { Player, Position, Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
 import { defaultTactics } from './tactics';
-import { playerSkills, skillLabels, type Skill, type OffensiveRole } from './playerSkills';
+import { offensiveRoles, playerSkills, skillLabels, type Skill, type OffensiveRole } from './playerSkills';
 import { resolveGameRotation } from './rotation';
 import { createSeededRng } from './rng';
 import { startMatch, finishMatch, type MatchAtBreak } from './simulateGame';
 import { LATEST_POSSESSION_ENGINE } from './possessionEngine';
 import { gameStorage } from './gameStorage';
+import { restorePendingMatch } from './managedMatch';
+import { defaultRoutine } from './managerRoutine';
 
 export const soloDrills = ['finish', 'pass', 'corner', 'perimeter', 'defensiveBoard'] as const;
 export type SoloDrill = typeof soloDrills[number];
@@ -22,6 +24,8 @@ type SoloGame = { fixtureId: string; drill: SoloDrill; role: OffensiveRole; home
 type SoloWorkout = { skill: Skill; fixtureId?: string };
 export type SoloSeason = { league: LeagueKey; clubId: string; games: SoloGame[]; workouts?: SoloWorkout[] };
 export type SoloCareer = { version: 1; id: string; seed: number; name: string; league: LeagueKey; clubId: string;
+  /** Only new rookies opt in. An absent version keeps the original ratings and purchase prices. */
+  progression?: 2;
   position: Position; number: string; face: number; games: SoloGame[]; history?: SoloSeason[]; workouts?: SoloWorkout[]; upgrades?: Partial<Record<Skill, number>>;
   halftime?: { fixtureId: string; drill: SoloDrill; role: OffensiveRole; match: MatchAtBreak } };
 
@@ -40,48 +44,103 @@ export function soloFixtures(career: SoloCareer) {
 export const xpPerLevel = 100;
 export const pointsPerLevel = 2;
 export const campSessions = 3;
+export const permanentPractices = 5;
 export const workoutRewards = { season: { xp: 25, gain: 1 }, offseason: { xp: 50, gain: 2 } } as const;
+
+// Level required for each overall rating from 67 through 88. Rookie gains come quickly.
+const overallLevels = [2, 3, 4, 5, 7, 9, 12, 15, 19, 23, 28, 33, 39, 45, 52, 59, 67, 75, 83, 92, 101, 110];
+
+// Purchases and in-season workouts have independent tiers. A camp session
+// is always worth two and never reprices either type of upgrade.
+function upgradeTotal(career: SoloCareer, count: number) {
+  if (career.progression !== 2) return count;
+  const tiers = Math.floor(count / 3);
+  return 3 * tiers * (tiers + 1) / 2 + count % 3 * (tiers + 1);
+}
+
+// Derive the current block from recorded workouts. No fractional player
+// ratings or additional counters need to be saved across transfers.
+export function workoutBlock(career: SoloCareer, sessions: number) {
+  if (career.progression !== 2) return { gains: sessions, completed: 0, required: 1 };
+  let gains = 0;
+  while (upgradeTotal(career, gains + 1) <= sessions) gains++;
+  const used = upgradeTotal(career, gains);
+  return { gains, completed: sessions - used, required: upgradeTotal(career, gains + 1) - used };
+}
+
+export function soloUpgradeCost(career: SoloCareer, skill: Skill) {
+  const count = career.upgrades?.[skill] ?? 0;
+  return upgradeTotal(career, count + 1) - upgradeTotal(career, count);
+}
 
 export function soloGameXp(game: Pick<SoloGame, 'points' | 'rebounds' | 'assists'>) {
   return 25 + Math.min(15, game.points + game.rebounds + game.assists);
 }
 
-export function soloDevelopment(career: SoloCareer) {
+function careerProgress(career: SoloCareer) {
   let xp = 0;
   let gamesPlayed = 0;
   const gains: Partial<Record<Skill, number>> = { ...career.upgrades };
+  const workouts: Partial<Record<Skill, number>> = {};
+  const practices: Partial<Record<SoloDrill, number>> = {};
   for (const season of [...(career.history ?? []), career]) {
     gamesPlayed += season.games.length;
     for (const game of season.games) {
       xp += soloGameXp(game);
-      gains[game.drill] = (gains[game.drill] ?? 0) + 1;
+      const used = practices[game.drill] ?? 0;
+      // The pregame warm-up still boosts today's lineup after this introductory period.
+      if (career.progression !== 2 || used < permanentPractices) gains[game.drill] = (gains[game.drill] ?? 0) + 1;
+      practices[game.drill] = used + 1;
     }
     for (const workout of season.workouts ?? []) {
       const reward = workout.fixtureId === undefined ? workoutRewards.offseason : workoutRewards.season;
       xp += reward.xp;
-      gains[workout.skill] = (gains[workout.skill] ?? 0) + reward.gain;
+      if (workout.fixtureId === undefined) gains[workout.skill] = (gains[workout.skill] ?? 0) + reward.gain;
+      else workouts[workout.skill] = (workouts[workout.skill] ?? 0) + 1;
     }
   }
+  for (const skill of Object.keys(workouts) as Skill[]) {
+    gains[skill] = (gains[skill] ?? 0) + workoutBlock(career, workouts[skill]!).gains;
+  }
   const levelsGained = Math.floor(xp / xpPerLevel);
-  const spent = Object.values(career.upgrades ?? {}).reduce((sum, n) => sum + n, 0);
-  return { level: 1 + levelsGained, xp, points: levelsGained * pointsPerLevel - spent, gamesPlayed, gains };
+  const spent = Object.values(career.upgrades ?? {}).reduce((sum, n) => sum + upgradeTotal(career, n), 0);
+  const level = 1 + levelsGained;
+  const overall = career.progression === 2 ? 66 + overallLevels.filter(required => level >= required).length : Math.min(88, 65 + level);
+  const nextOverallLevel = career.progression === 2 ? overallLevels[overall - 66] : overall < 88 ? level + 1 : undefined;
+  return { level, overall, nextOverallLevel, xp, points: levelsGained * pointsPerLevel - spent, gamesPlayed, gains, practices, workouts };
 }
 
 export function soloPlayer(career: SoloCareer, practice?: SoloDrill): Player {
-  const development = soloDevelopment(career);
+  return playerAtProgress(career, careerProgress(career), practice);
+}
+
+function playerAtProgress(career: SoloCareer, development: ReturnType<typeof careerProgress>, practice?: SoloDrill): Player {
   const player: Player = { id: 'solo-' + career.id, name: career.name, age: 18 + soloSeasonNumber(career), position: career.position,
-    archetype: archetypes[career.position], overall: Math.min(88, 65 + development.level),
+    archetype: archetypes[career.position], overall: development.overall,
     potential: 88, role: 'Rotation', morale: 75, form: 70, plannedMinutes: Math.min(28, 14 + Math.floor(development.gamesPlayed / 2)) };
-  const skills = playerSkills(player);
+  const skills = playerSkills(career.progression === 2 ? { ...player, overall: 66 } : player);
   for (const skill of Object.keys(development.gains) as Skill[]) skills[skill] = Math.min(99, skills[skill] + development.gains[skill]!);
   if (practice) skills[practice] = Math.min(99, skills[practice] + 1);
   return { ...player, skills, appearance: career.face < originalHeadshots ? undefined : bankAppearance(career.face) };
 }
 
+export function soloDevelopment(career: SoloCareer) {
+  const progress = careerProgress(career);
+  const skills = playerAtProgress(career, progress).skills!;
+  // XP remains a lifetime record. Do not offer points that no attribute can accept.
+  const capacity = (Object.keys(skills) as Skill[]).reduce((sum, skill) => {
+    const paid = career.upgrades?.[skill] ?? 0;
+    return sum + upgradeTotal(career, paid + 99 - skills[skill]!) - upgradeTotal(career, paid);
+  }, 0);
+  // The full balance belongs to the save, including legacy points that cannot be spent.
+  return { ...progress, spendable: Math.min(progress.points, capacity), maxed: capacity === 0 };
+}
+
 export function soloTrainingWindow(career: SoloCareer) {
   const fixture = soloFixtures(career)[career.games.length];
   const sessions = career.workouts ?? [];
-  const remaining = fixture ? Number(!sessions.some(w => w.fixtureId === fixture.id))
+  const remaining = career.halftime || soloDevelopment(career).maxed ? 0
+    : fixture ? Number(!sessions.some(w => w.fixtureId === fixture.id))
     : campSessions - sessions.filter(w => w.fixtureId === undefined).length;
   const phase = fixture ? 'season' : 'offseason';
   return { phase, fixtureId: fixture?.id, remaining, ...workoutRewards[phase],
@@ -96,7 +155,7 @@ export function trainSoloSkill(career: SoloCareer, skill: Skill, windowKey: stri
 }
 
 export function upgradeSoloSkill(career: SoloCareer, skill: Skill): SoloCareer {
-  if (career.halftime || !Object.hasOwn(skillLabels, skill) || soloDevelopment(career).points < 1
+  if (career.halftime || !Object.hasOwn(skillLabels, skill) || soloDevelopment(career).spendable < soloUpgradeCost(career, skill)
     || soloPlayer(career).skills![skill]! >= 99) return career;
   return { ...career, upgrades: { ...career.upgrades, [skill]: (career.upgrades?.[skill] ?? 0) + 1 } };
 }
@@ -138,7 +197,7 @@ function fixtureSeed(career: SoloCareer, fixtureId: string) {
 
 export function startSoloFixture(career: SoloCareer, drill: SoloDrill, role: OffensiveRole): SoloCareer {
   const fixture = soloFixtures(career)[career.games.length];
-  if (!fixture || career.halftime) return career;
+  if (!fixture || career.halftime || !soloDrills.includes(drill) || !offensiveRoles.includes(role)) return career;
   const competition = competitions[career.league];
   const rookie = soloPlayer(career, drill);
   function teamFor(id: string): Team {
@@ -156,7 +215,7 @@ export function startSoloFixture(career: SoloCareer, drill: SoloDrill, role: Off
 }
 
 export function finishSoloFixture(career: SoloCareer, role: OffensiveRole): SoloCareer {
-  if (!career.halftime) return career;
+  if (!career.halftime || !offensiveRoles.includes(role)) return career;
   const { match, fixtureId, drill } = career.halftime;
   const rookieId = 'solo-' + career.id;
   const home = match.home.team.id === career.clubId;
@@ -167,23 +226,25 @@ export function finishSoloFixture(career: SoloCareer, role: OffensiveRole): Solo
   const line = (home ? result.homeBoxScore : result.awayBoxScore)?.find(entry => entry.playerId === rookieId);
   const game: SoloGame = { fixtureId, drill, role, homeScore: result.homeScore, awayScore: result.awayScore,
     minutes: line?.minutes ?? 0, points: line?.points ?? 0, rebounds: line?.rebounds ?? 0, assists: line?.assists ?? 0 };
-  const before = soloDevelopment(career);
+  const before = careerProgress(career);
   const after = 1 + Math.floor((before.xp + soloGameXp(game)) / xpPerLevel);
   if (after > before.level) game.levelReached = after;
   return { ...career, halftime: undefined, games: [...career.games, game] };
 }
 
 export const soloSavePrefix = 'hardwood-solo-v1:';
-export function listSoloCareers(): SoloCareer[] {
+export function readSoloCareers() {
   const careers: SoloCareer[] = [];
   const storage = gameStorage();
-  for (const key of storage.keys().filter(k => k.startsWith(soloSavePrefix)).sort().reverse()) {
+  const keys = storage.keys().filter(k => k.startsWith(soloSavePrefix)).sort().reverse();
+  for (const key of keys) {
     try {
       const c = JSON.parse(storage.getItem(key)!) as SoloCareer;
       if (c?.version !== 1 || key !== soloSavePrefix + c.id || !Object.hasOwn(competitions, c.league)
         || !competitions[c.league].teams.some(t => t.id === c.clubId) || !soloPositions.includes(c.position)
-        || typeof c.name !== 'string' || !Number.isInteger(c.seed) || !/^\d{1,2}$/.test(c.number)
+        || typeof c.name !== 'string' || !c.name.trim() || !Number.isInteger(c.seed) || !/^\d{1,2}$/.test(c.number)
         || !Number.isInteger(c.face) || c.face < 0 || c.face >= headshotCount || !Array.isArray(c.games)) continue;
+      if (c.progression !== undefined && c.progression !== 2) continue;
       if (c.history !== undefined && !Array.isArray(c.history)) continue;
       const validSeason = (entry: SoloSeason, year: number, complete: boolean) => {
         if (!Object.hasOwn(competitions, entry.league) || !competitions[entry.league].teams.some(t => t.id === entry.clubId)
@@ -202,19 +263,32 @@ export function listSoloCareers(): SoloCareer[] {
         }
         return (!complete || entry.games.length === fixtures.length) && entry.games.length <= fixtures.length
           && entry.games.every((g, i) => g.fixtureId === fixtures[i].id && soloDrills.includes(g.drill)
-            && [g.minutes, g.points, g.rebounds, g.assists, g.homeScore, g.awayScore].every(Number.isFinite));
+            && offensiveRoles.includes(g.role) && g.homeScore !== g.awayScore
+            && g.points <= (fixtures[i].homeTeamId === entry.clubId ? g.homeScore : g.awayScore)
+            && [g.minutes, g.points, g.rebounds, g.assists, g.homeScore, g.awayScore].every(n => Number.isSafeInteger(n) && n >= 0));
       };
       if (!validSeason(c, soloSeasonNumber(c), false) || (c.history && !c.history.every((entry, i) => validSeason(entry, i + 1, true)))) continue;
       if (c.upgrades !== undefined && (!c.upgrades || typeof c.upgrades !== 'object' || Array.isArray(c.upgrades)
-        || Object.entries(c.upgrades).some(([key, n]) => !Object.hasOwn(skillLabels, key) || !Number.isSafeInteger(n) || n < 0)
-        || soloDevelopment(c).points < 0)) continue;
-      const schedule = soloFixtures(c);
-      if (c.halftime && (c.halftime.fixtureId !== schedule[c.games.length]?.id || !c.halftime.match?.firstHalf
-        || !soloDrills.includes(c.halftime.drill) || !c.halftime.match.home?.team || !c.halftime.match.away?.team)) continue;
+        || Object.entries(c.upgrades).some(([key, n]) => !Object.hasOwn(skillLabels, key) || !Number.isSafeInteger(n) || n < 0 || n > 99)
+        || careerProgress(c).points < 0)) continue;
+      if (c.halftime) {
+        const fixture = soloFixtures(c)[c.games.length];
+        const { fixtureId, drill, role, match } = c.halftime;
+        if (!fixture || fixtureId !== fixture.id || !soloDrills.includes(drill) || !offensiveRoles.includes(role)
+          || match?.home?.team?.id !== fixture.homeTeamId || match?.away?.team?.id !== fixture.awayTeamId
+          || !restorePendingMatch({ fixtureId, match, playoff: false, preparedRoutine: defaultRoutine }, c.clubId, [])) continue;
+        const side = match.home.team.id === c.clubId ? match.home : match.away;
+        const id = 'solo-' + c.id;
+        if (!side.team.roster.some(p => p.id === id) || !side.rotation.some(r => r.playerId === id)) continue;
+      }
       careers.push(c);
     } catch { /* A damaged slot does not hide the other players. */ }
   }
-  return careers;
+  return { careers, unreadable: keys.length - careers.length };
+}
+
+export function listSoloCareers(): SoloCareer[] {
+  return readSoloCareers().careers;
 }
 
 export function saveSoloCareer(next: SoloCareer, previous?: SoloCareer) {
@@ -222,6 +296,7 @@ export function saveSoloCareer(next: SoloCareer, previous?: SoloCareer) {
   const storage = gameStorage();
   const prior = storage.getItem(key);
   if (prior !== (previous ? JSON.stringify(previous) : null)) throw new Error('This player was updated elsewhere. Reopen the career to continue.');
+  if (previous && next.progression !== previous.progression) throw new Error('This player must keep their original development rules.');
   if (!Number.isInteger(next.face) || next.face < 0 || next.face >= headshotCount ||
       (next.face >= originalHeadshots && next.face !== previous?.face)) throw new Error('Choose a rookie headshot.');
   storage.setItem(key, JSON.stringify(next));

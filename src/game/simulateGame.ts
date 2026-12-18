@@ -17,6 +17,9 @@ import type { Player, RotationPlan, Team } from '../types/basketball';
 export type PlayerBoxScore = {
   playerId: string;
   playerName: string;
+  // Only the managed game's final box carries the match-day portrait.
+  position?: Player['position'];
+  appearance?: Player['appearance'];
   teamId: string;
   teamName: string;
   minutes: number;

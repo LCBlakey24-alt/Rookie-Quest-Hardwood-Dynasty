@@ -2,12 +2,14 @@ import { useCurrency } from './useCurrency';
 import { gateAmounts, gateReinvestment, gateTotals, gateWageAllowance, matchdayVenue, parkingFee, readGateLedger,
   type GateReceipt, type TicketPrice } from '../game/matchdayFinance';
 import type { CareerHistory } from '../types/careerSave';
+import type { Team } from '../types/basketball';
 
-export function MatchdayFinancePanel({ history, season, clubId, options, currentPrice, locked, onPrice }: {
-  history: CareerHistory; season: number; clubId: string; options: GateReceipt[]; currentPrice: TicketPrice;
+export function MatchdayFinancePanel({ history, season, team, options, currentPrice, locked, onPrice }: {
+  history: CareerHistory; season: number; team: Team; options: GateReceipt[]; currentPrice: TicketPrice;
   locked: boolean; onPrice: (fixtureId: string, price: TicketPrice) => void;
 }) {
   const { exact: money } = useCurrency();
+  const clubId = team.id;
   const ledger = (readGateLedger(history) ?? []).filter(row => row.clubId === clubId);
   const thisSeason = ledger.filter(row => row.season === season);
   const lastSeason = ledger.filter(row => row.season === season - 1);
@@ -24,7 +26,7 @@ export function MatchdayFinancePanel({ history, season, clubId, options, current
     {options[0] ? <>
       <h4>Next home game: {options[0].opponent}</h4>
       <p>{options[0].seats.toLocaleString('en-GB')} seats · Current price: <strong>{money(currentPrice)}</strong></p>
-      <p>{matchdayVenue(clubId)} · {gateAmounts(options[0]).parkingSpaces} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
+      <p>{matchdayVenue(team)} · {gateAmounts(options[0]).parkingSpaces} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
       <ul className="gm-price-options" aria-label="Ticket price options">
         {options.map(gate => <li className="gm-price-option" data-selected={gate.price === currentPrice || undefined} key={gate.price}>
           <strong>{money(gate.price)} per ticket</strong>

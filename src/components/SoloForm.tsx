@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { competitions } from '../data/competitions';
 import { fixtureDate, scheduledRoundDay } from '../game/fixtureCalendar';
-import { pointsPerLevel, soloGameXp, soloSeasonNumber, type SoloCareer } from '../game/soloCareer';
+import { soloGameXp, soloSeasonNumber, type SoloCareer } from '../game/soloCareer';
 import { soloForm, type FormStat } from '../game/soloForm';
 import type { Fixture } from '../types/basketball';
 import { TeamLogo } from './TeamLogo';
@@ -67,7 +67,7 @@ export function SoloForm({ career, fixtures }: { career: SoloCareer; fixtures: F
       <h3>Last game <span>+{soloGameXp(last)} XP</span></h3>
       <strong>{won ? 'Win' : 'Loss'} {ours}–{theirs} · {club(opponentId).name}</strong>
       <p>{last.points} PTS · {last.rebounds} REB · {last.assists} AST · {last.minutes} MIN</p>
-      {last.levelReached && <p className="solo-dev-receipt" role="status">Level {last.levelReached} reached · +{pointsPerLevel} skill points</p>}
+      {last.levelReached && <p className="solo-dev-receipt" role="status">Level {last.levelReached} reached</p>}
     </section>
   </section>;
 }

@@ -125,6 +125,7 @@ export function archiveCompletedSeason(input: {
       ...input.history.resultArchive.filter((archive) => archive.seasonNumber !== input.currentSeason),
       {
         seasonNumber: input.currentSeason,
+        managedClubId: input.selectedTeamId,
         ...(usesCompetitionClock(input.history.competitionRulesId) ? { competitionRulesId: input.history.competitionRulesId } : {}),
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
         playoffResults: playoffs.map(archiveScore),
@@ -155,6 +156,24 @@ export function archiveCompletedSeason(input: {
         : previousBestFinish,
     },
   };
+}
+
+// A new appointment must not rewrite the club, record or player totals in
+// previous seasons. Pre-existing careers may lack the explicit archive ID.
+export function managedClubForSeason(history: CareerHistory, season: number, currentId: string) {
+  const archive = history.resultArchive.find(entry => entry.seasonNumber === season);
+  const players = archive?.managedClubPlayers;
+  const recorded = archive?.managedClubId ?? players?.league?.[0]?.teamId ??
+    players?.playIn?.[0]?.teamId ?? players?.playoffs?.[0]?.teamId;
+  if (recorded) return recorded;
+  const reviews = history.boardReviews;
+  const review = Array.isArray(reviews) ? reviews.find(row => row?.season === season) : undefined;
+  const appointments = history.boardEmployment?.appointments;
+  const job = Array.isArray(appointments) ? appointments.filter(row => row?.season <= season).at(-1) : undefined;
+  // Before job changes existed, all seasons belonged to the same club. If
+  // a switch is known but the dates were lost, don't guess who employed us.
+  const singleClub = !Object.keys(history.formerManagedClubs ?? {}).length;
+  return review?.clubId ?? job?.clubId ?? (singleClub ? currentId : undefined);
 }
 
 function archiveOtherStints(results: SimulatedGameResult[], managedId: string, tradedIds: ReadonlySet<string>) {

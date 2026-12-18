@@ -61,6 +61,12 @@ with sync_playwright() as p:
     page.reload()
     page.get_by_role('button', name='Continue', exact=True).click()
     expect(page.get_by_role('heading', name=club, exact=True)).to_be_visible()
+    page.get_by_role('button', name='Summary', exact=True).click()
+    old_season = page.locator('details').filter(has=page.locator('summary').filter(has_text='Season 1 · Bristol Breakers · BSBL'))
+    expect(old_season.locator(':scope > summary')).to_contain_text('0–22')
+    old_season.locator(':scope > summary').click()
+    old_season.get_by_text('Squad performance', exact=True).click()
+    expect(old_season.get_by_label('Archived league performance')).to_contain_text('Kai Mercer')
     assert not errors, errors
     print(f'Warning, dismissal, rejection, offer after reload, {club} Season 2 match and Bristol archive all verified.')
 

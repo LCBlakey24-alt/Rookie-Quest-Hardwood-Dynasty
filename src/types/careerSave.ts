@@ -46,6 +46,7 @@ export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 
 };
 
 export type SeasonResultArchive = {
+  managedClubId?: string; // Older seasons can be identified from their player lines or board records.
   competitionRulesId?: CompetitionRulesId;
   seasonNumber: number;
   regularSeasonResults: ArchivedGame[];

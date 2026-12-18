@@ -1,13 +1,24 @@
 import { americanCulture } from './americanCulture';
 import { campusCulture } from './campusCulture';
+import { allStockClubs } from './competitions';
 import { domesticCulture } from './domesticCulture';
 import { internationalCulture } from './internationalCulture';
 import { pacificCulture } from './pacificCulture';
 import { getTeamProfile } from './teamProfiles';
+import type { Team } from '../types/basketball';
 
 const culture = { ...internationalCulture, ...americanCulture, ...domesticCulture, ...pacificCulture, ...campusCulture };
 
-export function clubCulture(id: string) {
+type Club = Pick<Team, 'id' | 'name' | 'city'>;
+
+// A created club keeps the original fixture slot. Its name and home city
+// distinguish it from the club whose ground and supporters occupied that slot.
+export function clubCulture(club: Club | string) {
+  const id = typeof club === 'string' ? club : club.id;
+  if (typeof club !== 'string') {
+    const stock = allStockClubs.find(team => team.id === id);
+    if (stock && (stock.city !== club.city || stock.name !== club.name)) return;
+  }
   const profile = getTeamProfile(id);
   if (profile?.arena) return { arena: profile.arena, tradition: profile.fanCulture };
   if (Object.hasOwn(culture, id)) {
@@ -16,6 +27,6 @@ export function clubCulture(id: string) {
   }
 }
 
-export function clubArena(id: string, fallback: string) {
-  return clubCulture(id)?.arena ?? fallback;
+export function clubArena(club: Club | string, fallback = typeof club === 'string' ? 'Club arena' : club.city) {
+  return clubCulture(club)?.arena ?? fallback;
 }

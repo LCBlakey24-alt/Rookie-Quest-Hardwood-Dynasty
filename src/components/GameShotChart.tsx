@@ -1,6 +1,7 @@
 import { Film, Play } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { shotChartData } from '../game/shotChart';
+import { reportPlayer } from '../game/matchPresentation';
 import { markerShots, shotFilm, type RecordedShot, type ShotReel } from '../game/shotFilm';
 import { shotZones, type ShotLine } from '../game/playerSkills';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -33,7 +34,7 @@ export function GameShotChart({ shooting, title = 'Game shot chart', result }: P
   const recording = result?.recording;
   const side = recording && (recording.home.id === result?.teamId ? 'home' : recording.away.id === result?.teamId ? 'away' : undefined);
   const team = side && recording?.[side];
-  const portrait = team && player && team.roster.find(p => p.id === player.playerId);
+  const portrait = team && player && reportPlayer(team, player);
   const made = line && shotZones.reduce((sum, zone) => sum + line.zones[zone][0], 0);
   const shots = recording && side ? shotFilm(recording.frames, side, player?.playerId) : [];
   const spots = chart.data.map(row => ({ ...row, clips: shots.filter(shot => shot.spot === row.id) }));

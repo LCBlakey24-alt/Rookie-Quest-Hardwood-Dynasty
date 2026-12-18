@@ -121,7 +121,7 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
     {strip.lowContrast && <p className="muted" role="status">The number may be hard to read against this shirt.</p>}
     {shirtContrast(team, 'home', team, 'away') < 3 &&
       <p className="muted" role="status">Home and away have similar colours.</p>}
-    <ClubKits team={team} />
+    <ClubKits team={team} selection={playerId ? { id: playerId, onChange: setPickedPlayer } : undefined} />
   </fieldset>;
 }
 

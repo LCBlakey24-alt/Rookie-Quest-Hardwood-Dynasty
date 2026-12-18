@@ -1,6 +1,9 @@
-import type { Team } from '../types/basketball';
+import { allStockClubs } from '../data/competitions';
+import type { Player, Team } from '../types/basketball';
+import { isStudioAppearance } from './careerPortraits';
 import { normalizeClubKit, type ClubKit, type KitSide } from './clubVisuals';
 import type { KitPair } from './fixtureUniforms';
+import type { PlayerBoxScore, SimulatedGameResult } from './simulateGame';
 
 // The team IDs and sides are already part of each result. Store only custom
 // clothing alongside them. No roster, photo URLs or image data in the receipt.
@@ -34,4 +37,49 @@ export function reportClub(team: Team, appearance: MatchPresentation | undefined
     ...team, primaryColor: shirt.primaryColor, secondaryColor: shirt.secondaryColor,
     tertiaryColor: shirt.tertiaryColor, kit: normalizeClubKit(shirt.kit, team.id, shirt.primaryColor),
   };
+}
+
+// Keep only the public face recipe. Imported saves can contain extra fields
+// that should never be copied into every subsequent match or archived film.
+function faceRecipe(face: Player['appearance']): Player['appearance'] {
+  if (face?.version === 1 && Number.isInteger(face.seed) && face.seed >= 0 && face.seed <= 0xffffffff)
+    return { version: 1, seed: face.seed };
+  if (isStudioAppearance(face)) {
+    const { version, seed, detailSeed, reserve, bank, faces } = face;
+    return { version, seed, detailSeed, reserve, bank, faces };
+  }
+}
+
+// Enrich only the two final box scores. Period splits, leaderboards and the
+// hundreds of automated rival fixtures need no extra copy of these details.
+export function withMatchPortraits(game: SimulatedGameResult, home: Team, away: Team) {
+  function capture(rows: PlayerBoxScore[] | undefined, team: Team) {
+    return rows?.map(row => {
+      const player = team.roster.find(p => p.id === row.playerId && p.name === row.playerName);
+      if (!player || row.teamId !== team.id) return row;
+      const appearance = faceRecipe(player.appearance);
+      return { ...row, position: player.position, ...(appearance && { appearance }) };
+    });
+  }
+  return { ...game, homeBoxScore: capture(game.homeBoxScore, home), awayBoxScore: capture(game.awayBoxScore, away) };
+}
+
+type MatchPlayer = Pick<Player, 'id' | 'name' | 'position' | 'appearance'>;
+let openingPlayers: Map<string, Player> | undefined;
+
+export function reportPlayer(team: Team, row: PlayerBoxScore): MatchPlayer | undefined {
+  if (team.id !== row.teamId) return;
+  const { playerId: id, playerName: name, position } = row;
+  if (position && ['PG', 'SG', 'SF', 'PF', 'C'].includes(position)) {
+    const appearance = faceRecipe(row.appearance);
+    // Stock faces are selected by permanent ID when a player has no recipe.
+    if (row.appearance === undefined || appearance) return { id, name, position, appearance };
+  }
+  // Legacy reports lack a snapshot. A transferred starter can still be
+  // identified from the opening squads. Never invent a departed recruit.
+  const current = team.roster.find(p => p.id === id && p.name === name);
+  if (current) return current;
+  openingPlayers ??= new Map(allStockClubs.flatMap(club => club.roster.map(player => [player.id, player] as const)));
+  const original = openingPlayers.get(id);
+  return original?.name === name ? original : undefined;
 }

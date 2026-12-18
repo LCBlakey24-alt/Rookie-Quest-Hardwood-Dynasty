@@ -8,10 +8,10 @@ type ClubProfileScreenProps = {
 };
 
 export function ClubProfileScreen({ team }: ClubProfileScreenProps) {
-  const profile = getTeamProfile(team.id);
+  const culture = clubCulture(team);
+  const profile = culture && getTeamProfile(team.id);
 
   if (!profile) {
-    const culture = clubCulture(team.id);
     return (
       <section className="club-profile-screen">
         <div className="screen-heading">

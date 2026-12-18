@@ -9,7 +9,12 @@ after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/' + name + '.ts');
 const { allStockClubs, competitions, leagueKeys, fixturesForLeague } = await load('data/competitions');
 const { fixtureKits, shirtContrast } = await load('game/fixtureUniforms');
-const { matchPresentation, reportClub } = await load('game/matchPresentation');
+const { matchPresentation, reportClub, reportPlayer, withMatchPortraits } = await load('game/matchPresentation');
+const { simulateGame, startMatch } = await load('game/simulateGame');
+const { createSeededRng } = await load('game/rng');
+const { startLiveCoaching, liveTime, tickLiveCoaching, finishLiveCoaching } = await load('game/liveCoaching');
+const { archiveRecordings, readRecording } = await load('game/replayArchive');
+const { gameStar } = await load('game/broadcast');
 const { uniformFabric } = await load('game/uniformFabric');
 const { clubOffer, startingManagement } = await load('game/clubOffer');
 const { departmentMembers, normaliseDepartment, dutyLead } = await load('game/staffDepartment');
@@ -47,6 +52,58 @@ test('archived stock and custom kits survive edits and JSON without saving dupli
   assert.deepEqual(uniformFabric(reportClub(later, receipt, 'home'), 'home'), uniformFabric(home, 'home'));
   assert.deepEqual(uniformFabric(reportClub(away, receipt, 'away'), 'away'), uniformFabric(edited, 'away'));
   assert.equal(reportClub(later, undefined, 'home'), later);
+});
+
+test('only managed final boxes capture match-day faces, without copying private or image data', () => {
+  const [home, away] = copy(competitions.BSBL.teams);
+  const appearance = { version: 2, seed: 121, detailSeed: 4, bank: 2, faces: 3 };
+  home.roster[0].appearance = { ...appearance, image: 'data:image/webp;base64,private' };
+  const game = simulateGame(home, away, { rng: createSeededRng(46) });
+  const original = copy(game);
+  const saved = copy(withMatchPortraits(game, home, away));
+  assert.deepEqual(copy(game), original);
+  assert.equal(JSON.stringify(original).includes('appearance'), false);
+  assert.deepEqual(saved.firstHalf, original.firstHalf);
+  assert.deepEqual(saved.topPerformers, original.topPerformers);
+  assert.ok(JSON.stringify(saved).length - JSON.stringify(original).length < 700);
+  const row = saved.homeBoxScore.find(p => p.playerId === home.roster[0].id);
+  assert.deepEqual(row.appearance, appearance);
+  assert.ok(saved.awayBoxScore.every(p => p.position && !p.appearance));
+  const moved = { ...home, roster: [] };
+  assert.deepEqual(copy(reportPlayer(moved, row)), {
+    id: row.playerId, name: row.playerName, position: home.roster[0].position, appearance,
+  });
+  assert.equal(reportPlayer(away, row), undefined);
+  // Existing reports can still recover a known starter after a transfer.
+  const legacy = original.homeBoxScore.find(p => p.playerId === row.playerId);
+  assert.equal(reportPlayer(moved, legacy).name, legacy.playerName);
+  assert.equal(reportPlayer(moved, { ...legacy, playerName: 'Different identity' }), undefined);
+  assert.equal(reportPlayer(moved, { ...row, playerId: 'missing', appearance: { version: 2, seed: -1 } }), undefined);
+});
+
+test('archived film keeps a generated award winner’s face and position after the roster changes', () => {
+  const [home, away] = copy(competitions.BSBL.teams);
+  for (const team of [home, away]) team.roster.forEach((p, i) => {
+    p.id = 'intake-' + team.id + '-' + i;
+    p.appearance = { version: 2, seed: i, detailSeed: i + 31, reserve: i, faces: 3 };
+  });
+  const match = startMatch(home, away, { tipOffOnly: true, collectSpots: true });
+  const rng = createSeededRng(37);
+  let live = startLiveCoaching(match, 'away');
+  while (!liveTime(live).finished) live = tickLiveCoaching(match, live, rng);
+  const result = withMatchPortraits(finishLiveCoaching(match, live), home, away);
+  const archive = copy(archiveRecordings(1, [result], []));
+  assert.equal(archive[0].game.homeBoxScore, undefined);
+  const restored = readRecording(archive[0].game);
+  const star = gameStar(restored);
+  const team = star.teamId === home.id ? home : away;
+  const player = team.roster.find(p => p.id === star.playerId);
+  const replacement = { ...player, position: 'C', appearance: { version: 1, seed: 5 } };
+  for (const roster of [[], [replacement]]) {
+    const portrait = reportPlayer({ ...team, roster }, star);
+    assert.deepEqual(copy(portrait.appearance), player.appearance);
+    assert.equal(portrait.position, player.position);
+  }
 });
 
 test('all opening clubs retain separate identities, staff portraits, delegated duties and report authors', () => {

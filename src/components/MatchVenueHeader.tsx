@@ -14,7 +14,7 @@ export function MatchVenueHeader({ title, headingId, summary, home, neutral, rul
   const competitionKey = rules ? leagueForRules(rules) : leagueForClub(home.id);
   const league = isCollegeRules(rules) ? 'college' : competitionKey;
   const competition = league === 'college' ? 'US College Basketball' : competitions[league].title;
-  const venue = neutral ? 'Neutral court' : clubArena(home.id, home.city);
+  const venue = neutral ? 'Neutral court' : clubArena(home);
   const site = neutral ? undefined : grade;
   return <header className="match-venue" data-venue-grade={site} style={venueArt(site)} data-arena={league === 'BSBL' ? 'domestic' : 'international'}>
     <LeagueMark league={league} size={52} />

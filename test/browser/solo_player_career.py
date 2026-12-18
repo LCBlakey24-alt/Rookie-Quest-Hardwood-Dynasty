@@ -93,6 +93,10 @@ with sync_playwright() as pw:
     camp_button = button('Complete camp session')
     camp_button.click()
     expect(camp).to_contain_text('2 of 3 camp sessions left')
+    offers = page.get_by_role('region', name='Contract offers')
+    expect(offers).to_contain_text('Signing ends camp with 2 unused sessions')
+    offers.get_by_role('link', name='Return to camp').click()
+    expect(camp).to_be_focused()
     if output := os.getenv('SOLO_CAMP_SCREENSHOT'):
         page.evaluate('document.fonts.ready')
         camp.screenshot(path=output)
@@ -107,7 +111,7 @@ with sync_playwright() as pw:
     camp_level = page.locator('.solo-level-meter').inner_text()
     ft_rating = page.get_by_role('button', name=re.compile('^Select Free throws')).get_attribute('aria-label')
     balance = page.locator('.solo-attribute-points strong').inner_text()
-    offers = page.get_by_role('region', name='Contract offers')
+    expect(offers.get_by_role('link', name='Return to camp')).to_have_count(0)
     expect(offers.locator('article')).to_have_count(3)
     if output := os.getenv('SOLO_OFFSEASON_SCREENSHOT'):
         page.evaluate('document.fonts.ready')
