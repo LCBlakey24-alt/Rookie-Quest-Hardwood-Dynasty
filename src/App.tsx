@@ -2087,7 +2087,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             openTactics: () => setActiveView('Tactics') }}
         />}
         {activeView === 'Development' && <DevelopmentScreen latestDevelopmentReport={latestDevelopmentReport} team={selectedTeam} history={careerHistory} season={currentSeason} department={routine.department} />}
-        {activeView === 'Contracts' && <ContractsScreen
+        {activeView === 'Contracts' && <ContractsScreen history={careerHistory} onOpenMarket={() => setActiveView('Free Agents')}
           team={selectedTeam} season={currentSeason} leagueResults={results} playoffResults={playoffResults}
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}

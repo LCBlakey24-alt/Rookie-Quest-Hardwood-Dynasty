@@ -78,6 +78,7 @@ export type FreeAgentEntry = {
 };
 
 export type RivalSigning = {
+  source?: 'draft' | 'market';
   teamId: string;
   player: Player;
   startsIn: number;

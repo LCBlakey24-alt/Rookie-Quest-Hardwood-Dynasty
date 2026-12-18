@@ -7,6 +7,7 @@ const vite = await createServer({ configFile: false, appType: 'custom', optimize
 after(() => vite.close());
 const load = path => vite.ssrLoadModule('/src/' + path + '.ts');
 const { competitions } = await load('data/competitions');
+const { recruitRivals, rivalAppearances, wageReserve } = await load('game/rivalPlanning');
 const { rollRivalClubsForward, rivalWageBudget } = await load('game/rivalRollover');
 const { getTeamAnnualWages } = await load('game/contracts');
 const { availableMarket } = await load('game/freeAgentMarket');
@@ -127,4 +128,78 @@ test('a rival below its wage budget can honour an advertised bid after the manag
   const active = applyRivalRosters(clubs, accepted.history, 2, managed.id)[1];
   assert.ok(getTeamAnnualWages(active) <= rivalWageBudget(base));
   assert.equal(getRivalBid(candidate('too-expensive', 28, 2000000), clubs, managed, history, 2), undefined);
+});
+
+test('a necessary centre gets the actual 60k offer before two optional bench places, even with two rookies', () => {
+  const [user, club] = competitions.NABL.teams;
+  const picks = ['PG','PF'].map((position, i) => ({ ...club.roster[i], position, id:'pick-' + i,
+    age:20, contract:deal(i ? 66000 : 82000) }));
+  const limit = rivalWageBudget(club);
+  const payroll = limit - 90000 - 148000;
+  const core = club.roster.slice(0, 9).map((p, i) => ({ ...p, age:25,
+    position:p.position === 'C' ? 'SG' : p.position, contract: deal(i ? 175000 : payroll - 8 * 175000) }));
+  const centre = candidate('free-centre', 26, 60000);
+  centre.player.position = 'C';
+  const input = { ...before, competitionRulesId: competitions.NABL.id, rivalRosters: { [club.id]: core },
+    nablRookieRights:picks.map((player, i) => ({player, season:1, teamId:club.id, number:i * 30 + 1})),
+    freeAgentMarket:[centre] };
+  const next = rollRivalClubsForward(input, [user,club], user, 2, {standings:[], games:[], draft: () => picks});
+  const opened = placeRivalRookies(next, [user,club], user, 2);
+  const lineup = applyRivalRosters([user,club], opened, 2, user.id)[1];
+  assert.equal(lineup.roster.length, 12);
+  assert.equal(new Set(lineup.roster.map(p => p.position)).size, 5);
+  assert.equal(lineup.roster.find(p => p.id === 'free-centre').contract.annualWage, 60000);
+  assert.equal(opened.rivalRollover.coverSignings, 0);
+  assert.equal(opened.rivalRollover.marketSignings, 1);
+  assert.equal(opened.nablRookieRights.length, 0);
+  assert.equal(getTeamAnnualWages(lineup), limit - 30000);
+  assert.equal(opened.rivalSignings.filter(p => p.source === 'draft').length, 2);
+  assert.equal(input.nablRookieRights.length, 2);
+});
+
+test('market reserve keeps enough for a centre instead of spending the depth budget on a premium guard', () => {
+  const core = base.roster.slice(0,8).map((p,i) => ({ ...p,position:['PG','SG','SF','PF'][i%4] }));
+  const plan = { club:base, strategy:'rebuild', core, committed:[], target:10, required:10, room:110000 };
+  const big = candidate('big', 29, 65000), elite = candidate('dear', 19, 83000), value = candidate('value', 32, 45000);
+  big.player.position = 'C';
+  elite.player.position = 'SG';
+  const market = [big,elite,value];
+  const reserve = wageReserve(plan,market);
+  assert.equal(reserve(1, value.player),65000);
+  assert.equal(reserve(1, big.player),45000);
+  assert.equal(reserve(2, big.player),45000 + 83000);
+  const signed = recruitRivals([plan], market, rivalAppearances([]), 'test');
+  assert.deepEqual([...signed].sort(),['big','value']);
+  assert.equal(plan.room,0);
+  assert.equal(market[1].player.contract,undefined);
+});
+
+test('draft wages count but the one market bid stays available, including on old saves', () => {
+  const [user, club] = competitions.NABL.teams;
+  const player = { ...club.roster[1],id:'rookie',contract:deal(60000) };
+  const pick = {teamId:club.id,player,startsIn:2,endsAfter:3};
+  const target = candidate('reserve-centre',24,30000);
+  target.player.position='C';
+  const history = { ...before,competitionRulesId:competitions.NABL.id,
+    nablDraftArchive:[{season:1,selections:[{playerId:player.id,teamId:club.id}]}] };
+  const bid = (source, asking=30000) => getRivalBid({ ...target, departure:{ ...target.departure,annualWage:asking } },
+    [user,club],user,{...history,rivalSignings:[{...pick,source}]},2);
+  assert.equal(bid('draft')?.club.id,club.id);
+  assert.equal(bid(undefined)?.club.id,club.id);
+  assert.equal(bid('draft',60000),undefined);
+  assert.equal(bid('market'),undefined);
+});
+
+test('a full returning core may add its only centre above the usual squad size', () => {
+  const core = base.roster.map((p, i) => ({ ...p, age: 25, contract: deal(),
+    position: ['PG', 'SG', 'SF', 'PF'][i % 4] }));
+  const centre = candidate('only-centre', 26);
+  centre.player.position = 'C';
+  const input = { ...before, rivalRosters: { [base.id]: core }, freeAgentMarket: [centre] };
+  const next = rollRivalClubsForward(input, [managed, base], managed, 2);
+  const squad = next.rivalRosters[base.id];
+  assert.equal(squad.length, base.roster.length + 1);
+  assert.equal(squad.find(p => p.position === 'C').id, 'only-centre');
+  assert.equal(next.rivalRollover.coverSignings, 0);
+  assert.ok(getTeamAnnualWages({ ...base, roster: squad }) <= rivalWageBudget(base));
 });

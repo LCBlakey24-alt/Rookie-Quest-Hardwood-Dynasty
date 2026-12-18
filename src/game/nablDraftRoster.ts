@@ -92,7 +92,7 @@ export function placeRivalRookies(history:CareerHistory, clubs:Team[], managed:T
     if(history.rivalRollover?.season === season && committed > rivalWageBudget(club)){left.push(row);continue;}
     payroll.set(row.teamId, committed);
     roster.add(row.player.id);proIds.add(row.player.id);
-    signings.push({teamId:row.teamId,player,startsIn:season,endsAfter:season+years-1});
+    signings.push({teamId:row.teamId,source:'draft',player,startsIn:season,endsAfter:season+years-1});
   }
   return {...history,nablRookieRights:left,rivalSignings:[...(history.rivalSignings??[]),...signings]};
 }

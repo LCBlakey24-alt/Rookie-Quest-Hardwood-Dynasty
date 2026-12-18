@@ -35,7 +35,14 @@ export function applyRivalRosters(clubs: Team[], history: CareerHistory, season:
 
 export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team, history: CareerHistory, season: number): RivalBid | undefined {
   if (!entry.departure) return undefined;
-  const occupied = new Set(activeDeals(history, season).map(({ teamId }) => teamId));
+  // Draft registrations consume wages and places, not the club's market bid.
+  const occupied = new Set(activeDeals(history, season).filter(deal => {
+    if (deal.source) return deal.source === 'market';
+    if (deal.player.plannedMinutes || !Array.isArray(history.nablDraftArchive)) return true;
+    return !history.nablDraftArchive.some(draft => draft?.season < deal.startsIn && Array.isArray(draft.selections)
+      && draft.selections.some(pick => pick?.playerId === deal.player.id && pick.teamId === deal.teamId));
+  })
+    .map(({ teamId }) => teamId));
   const rivals = applyRivalRosters(clubs, history, season, managed.id);
   const bids = rivals.flatMap((club) => {
     if (club.id === managed.id || club.id === entry.departure?.clubId ||
@@ -77,7 +84,7 @@ function acceptRival(history: CareerHistory, entry: FreeAgentEntry, managed: Tea
     { lastWage: bid.annualWage, replacementWageLimit: limit });
   const player = signed === bid.club ? undefined : signed.roster.find(({ id }) => id === entry.player.id);
   if (!player?.contract) return null;
-  const deal: RivalSigning = { teamId: bid.club.id, player, startsIn: season, endsAfter: season + player.contract.yearsRemaining - 1 };
+  const deal: RivalSigning = { source: 'market', teamId: bid.club.id, player, startsIn: season, endsAfter: season + player.contract.yearsRemaining - 1 };
   const next = {
     ...history,
     freeAgentMarket: availableMarket(history, managed).filter(({ player }) => player.id !== entry.player.id),

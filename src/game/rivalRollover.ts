@@ -3,10 +3,11 @@ import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
 import { entrantPortrait } from './portraitCohorts';
 import { createRenewedContract, getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
+import { MAX_RECOMMENDED_ROSTER_SIZE } from './freeAgents';
 import { isNABLRules } from './competitionRules';
 import { seedShootingRatings } from './playerSkills';
 import { availableMarket } from './freeAgentMarket';
-import { assignRivalRoles, canAdd, coverFloor, depth, positions, recruitRivals, recruitmentStrategy, retentionScore, rivalAppearances,
+import { assignRivalRoles, canAdd, coverFloor, depth, positions, recruitRivals, recruitmentStrategy, requiredAfter, retentionScore, rivalAppearances, wageReserve,
   type RivalPlan, type RivalSeason } from './rivalPlanning';
 
 const types = ['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Big', 'Rim Protector'] as const;
@@ -66,6 +67,9 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
     return [{ ...deal, player: { ...aged, contract: { ...contract, yearsRemaining, status: yearsRemaining === 1 ? 'Expiring' as const : 'Secure' as const } } }];
   });
   const used = new Set([...managedIds, ...deals.map(({ player }) => player.id)]);
+  // No club gets to budget with players a later club has not released yet.
+  const openingMarket = availableMarket(history, managed).filter(entry => !used.has(entry.player.id)
+    && entry.departure?.clubId !== managed.id && pool.has(entry.player.id));
   for (const club of [...clubs].sort((a, b) => a.id.localeCompare(b.id))) {
     if (club.id === managed.id) continue;
     const strategy = recruitmentStrategy(completed?.standings.find(row => row.teamId === club.id));
@@ -85,20 +89,33 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       used.add(player.id);
     }
 
-    // Protect existing wages, reserve affordable draft choices in signing order and leave
-    // at least eight core players, even after temporary deals end.
-    let room = rivalWageBudget(club) - getTeamAnnualWages({ ...club, roster: [...next, ...committed] });
     const minimum = Math.max(MIN_ROSTER_SIZE, next.length);
+    const room = rivalWageBudget(club) - getTeamAnnualWages({ ...club, roster: [...next, ...committed] });
+    const plan: RivalPlan = { club, strategy, core: next, committed, room, target: minimum, required: minimum };
+    const reserve = wageReserve(plan, openingMarket);
+    // Treat rookies as active players when planning depth. Always leave enough
+    // room for the normal playing squad, eight core players and each position.
+    const required = (extra: number) => Math.max(minimum, club.roster.length - committed.length - extra);
     for (const rookie of completed?.draft?.(club) ?? []) {
-      if (committed.length + minimum >= 14) break;
-      const wage = getPlayerContract(rookie, club).annualWage;
-      if (used.has(rookie.id) || wage + (minimum - next.length) * coverFloor > room) continue;
+      if (committed.length + minimum >= MAX_RECOMMENDED_ROSTER_SIZE) break;
+      const contract = getPlayerContract(rookie, club);
+      const missing = positions.filter(p => !depth(plan, p) && p !== rookie.position).length;
+      const vacancies = Math.max(required(1) - next.length, missing);
+      if (used.has(rookie.id) || contract.annualWage + reserve(vacancies, rookie) > plan.room
+        || next.length + committed.length + vacancies + 1 > MAX_RECOMMENDED_ROSTER_SIZE) continue;
       committed.push(rookie);
       used.add(rookie.id);
-      room -= wage;
+      plan.room -= contract.annualWage;
+      // Register exactly the funded pick before placing any remaining rights.
+      deals.push({ teamId: club.id, player: rookie, startsIn: season, endsAfter: season + contract.yearsRemaining - 1, source: 'draft' });
     }
-    const target = Math.max(minimum, Math.min(club.roster.length, 14 - committed.length, next.length + Math.floor(room / coverFloor)));
-    const plan = { club, strategy, core: next, committed, room, target };
+    // The last player at a position may have been on an extra deal that expired.
+    const complete = next.length + positions.filter(p => !depth(plan, p)).length;
+    const capacity = Math.min(Math.max(club.roster.length, complete), MAX_RECOMMENDED_ROSTER_SIZE - committed.length);
+    const affordable = next.length + Math.floor(plan.room / coverFloor);
+    const target = Math.max(minimum, Math.min(capacity, affordable));
+    plan.target = target;
+    plan.required = Math.min(target, required(0));
     plans.push(plan);
     const candidates = expiring.get(club.id) ?? [];
     const score = (p: Player) => retentionScore(plan, p, scout.production(club.id, p.id));
@@ -110,7 +127,11 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       const confidence = Math.max(.12, Math.min(.97, .65 + (score(player) - 67) * .025));
       const draw = careerRng(`renew:${history.talentSeed ?? 0}:${club.id}:${season}:${player.id}`)();
       if (used.has(player.id)) continue;
-      if (draw < confidence && canAdd(plan, player.position, contract.annualWage)) {
+      // Let the first player at a position take precedence over optional
+      // depth. Price additional renewals against a full bench.
+      const places = depth(plan, player.position) ? target - next.length - 1 : requiredAfter(plan, player.position);
+      if (draw < confidence && canAdd(plan, player.position, contract.annualWage)
+        && contract.annualWage + reserve(places, player) <= plan.room) {
         next.push({ ...player, contract });
         plan.room -= contract.annualWage;
         used.add(player.id);
@@ -132,7 +153,11 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
   for (const plan of plans) {
     const { club, core: next, target } = plan;
     const rng = careerRng(`rival-roster:${history.talentSeed ?? 0}:${club.id}:${season}`);
-    for (let index = 1; next.length < target; index++) {
+    // A market bid can deepen the bench. Only generate a player if the club
+    // would otherwise fall short of its normal squad or lack a position.
+    const missing = positions.filter(pos => !depth(plan, pos)).length;
+    const needed = Math.min(target, Math.max(plan.required, next.length + missing));
+    for (let index = 1; next.length < needed; index++) {
       const position = [...positions].sort((a, b) => depth(plan, a) - depth(plan, b))[0];
       const id = `rival-${club.id}-${season}-${index}`;
       if (used.has(id) || pool.has(id)) continue;
@@ -141,7 +166,7 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       const age = isNABLRules(history.competitionRulesId) ? 24 + Math.floor(rng() * 9) : 19 + Math.floor(rng() * 14);
       const primary = depth(plan, position) === 0;
       // Last-resort cover is priced as depth, not a source of inexpensive stars.
-      const reserved = (target - next.length - 1) * coverFloor;
+      const reserved = (needed - next.length - 1) * coverFloor;
       const annualWage = Math.max(coverFloor, 1000 * Math.floor(Math.min(primary ? 75000 : 55000, plan.room - reserved) / 1000));
       const overall = Math.round(48 + club.reputation * .1 + (annualWage - coverFloor) / 5000 + rng() * 6);
       const potential = Math.min(85, overall + (age <= 23 ? 6 + Math.floor(rng() * 9) : 2 + Math.floor(rng() * 5)));

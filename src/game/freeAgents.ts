@@ -1,7 +1,7 @@
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import type { Player, Team } from '../types/basketball';
 
-const MAX_RECOMMENDED_ROSTER_SIZE = 14;
+export const MAX_RECOMMENDED_ROSTER_SIZE = 14;
 const MAX_EMERGENCY_COVER_WAGE = 75000;
 
 export const contractMinutes = [8, 18, 28] as const;
