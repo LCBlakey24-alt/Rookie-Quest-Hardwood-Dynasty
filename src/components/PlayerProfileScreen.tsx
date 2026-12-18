@@ -1,3 +1,6 @@
+import { clubPlayerTotals, nextTarget } from '../game/clubStory';
+import { mediaProfile } from '../game/postgamePress';
+import type { GMCommunications } from '../game/gmCommunications';
 import { useCurrency } from './useCurrency';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
@@ -15,6 +18,7 @@ import { GameShotChart } from './GameShotChart';
 import '../styles/player-profile.css';
 
 export type ProfileData = {
+  communications?: GMCommunications;
   season: number;
   leagueResults: SimulatedGameResult[];
   playoffResults: SimulatedGameResult[];
@@ -57,6 +61,11 @@ export function PlayerProfileScreen({ data, team, player, back }: {
     ? profileGameLog(competitionResults, team, player.id, data.teamNames) : [];
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
   const latestPlayIn = !latestPlayoff && data.playInResults ? profileGameLog(data.playInResults, team, player.id, data.teamNames)[0] : undefined;
+  const media = mediaProfile(player.id);
+  const trust = data.communications?.trust?.[player.id] ?? 0;
+  const record = clubPlayerTotals(player.id, team.id, data.archive,
+    [...data.leagueResults, ...(data.playInResults ?? []), ...data.playoffResults]);
+  const target = nextTarget(record.points);
   const latest = latestPlayoff ?? latestPlayIn ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
   const ratings = playerSkills(player);
   const hand = handSkills(player, ratings.handle);
@@ -75,6 +84,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
             <p className="gm-profile-kicker">GM dossier · Season {data.season}</p>
             <h2 ref={heading} tabIndex={-1}>{player.name}</h2>
             <p>{team.name} · {player.position} · Age {player.age} · {player.archetype}</p>
+            <p>Media · {media.label} · Trust {trust > 0 ? '+' : ''}{trust}</p>
           </div>
         </div>
         <div className="gm-profile-ratings" aria-label="Overall and potential">
@@ -87,6 +97,12 @@ export function PlayerProfileScreen({ data, team, player, back }: {
       </div>
       {section === 'Overview' && (
         <>
+          <article className="gm-profile-card player-ledger">
+            <div><p className="gm-profile-kicker">With you at {team.shortName}</p>
+              <strong>{record.games} GP · {record.points} PTS · {record.rebounds} REB · {record.assists} AST</strong>
+              <p>{target - record.points} more to reach {target} points in recorded games.</p></div>
+            <div><p className="gm-profile-kicker">In the spotlight</p><strong>{media.label}</strong><p>{media.clue}</p></div>
+          </article>
           <div className="gm-profile-grid gm-profile-overview">
             <article className="gm-profile-card">
               <h3>Key ratings</h3>

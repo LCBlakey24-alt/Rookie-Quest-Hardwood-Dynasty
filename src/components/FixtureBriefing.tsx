@@ -1,3 +1,4 @@
+import type { ClubBook } from '../game/clubStory';
 import { venueArt } from './venueArt';
 import { KitThumbnail } from './UniformImage';
 import { kitSides, type KitSide } from '../game/clubVisuals';
@@ -12,6 +13,7 @@ import { TeamLogo } from './TeamLogo';
 import '../styles/fixture-briefing.css';
 
 type Props = {
+  series?: ReturnType<ClubBook['against']>;
   kits?: KitPair;
   onKits?: (kits:KitPair) => void;
   fixture: Fixture;
@@ -47,7 +49,7 @@ function RecentForm({ team, games }: { team: Team; games: SimulatedGameResult[] 
   </ol>;
 }
 
-export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, grade, onArena, kits, onKits }: Props) {
+export function FixtureBriefing({ series, fixture, day, home, away, standings, results, capacity, grade, onArena, kits, onKits }: Props) {
   const record = (club: Team) => standings.find(row => row.teamId === club.id);
   const recent = (club: Team) => results.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).slice(-5);
   const homeRow = record(home);
@@ -103,5 +105,11 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results, 
     <p className="briefing-series"><strong>Last meeting</strong><span>{meeting
       ? `${lastHome.name} ${meeting.homeScore}–${meeting.awayScore} ${lastAway.name}`
       : 'First meeting this regular season'}</span></p>
+    {series && (series.last || series.title === 'Traditional rivals') && <p className="club-rival">
+      <strong>{series.title}</strong><span>{series.wins}W {series.losses}L under your management
+        {series.close > 0 && <> · {series.close} decided by three points or fewer</>}
+        {!meeting && series.last && <> · Season {series.last.season} · {series.last.won ? 'W' : 'L'} {series.last.scored}–{series.last.conceded}</>}
+      </span>
+    </p>}
   </section>;
 }

@@ -12,7 +12,9 @@ import type { Fixture, Standing, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
 
 type ScheduleScreenProps = {
-  fixtureArenaInfo: (fixture: Fixture) => { kits?: import('../game/fixtureUniforms').KitPair; onKits?:(pair: import('../game/fixtureUniforms').KitPair)=>void; capacity?: number; onArena?: () => void };
+  fixtureArenaInfo: (fixture: Fixture) => {
+    series?: ReturnType<import('../game/clubStory').ClubBook['against']>;
+    kits?: import('../game/fixtureUniforms').KitPair; onKits?:(pair: import('../game/fixtureUniforms').KitPair)=>void; capacity?: number; onArena?: () => void };
   currentRound: number;
   fixtures: Fixture[];
   focusMode: 'My Team' | 'League';

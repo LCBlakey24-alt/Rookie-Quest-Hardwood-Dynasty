@@ -3,7 +3,10 @@ import { ReplayButton } from './CourtReplay';
 import { savedCourtGame } from './savedCourtGame';
 import type { CourtGame } from './TacticalCourt';
 import { regulationPeriods } from '../game/competitionRules';
-import { pressOptions, pressLines, pressQuote, type PressLine } from '../game/broadcast';
+import type { PressLine } from '../game/broadcast';
+import type { ClubBook } from '../game/clubStory';
+import type { CareerHistory } from '../types/careerSave';
+import { PostgameInterview } from './PostgameInterview';
 import { ChartColumn, MessagesSquare, Table2 } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
@@ -19,6 +22,7 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, Team } from '../types/basketball';
 
 type MatchResultScreenProps = {
+  clubBook: ClubBook; history: CareerHistory; season: number;
   focusMode: 'My Team' | 'League';
   latestConditionReport: PlayerConditionChange[];
   latestResult: SimulatedGameResult | null;
@@ -33,7 +37,7 @@ type MatchResultScreenProps = {
   requestReview: (game: SimulatedGameResult, staffIds: string[]) => void;
 };
 
-export function MatchResultScreen({ onPressReply, focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
+export function MatchResultScreen({ clubBook, history, season, onPressReply, focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(false);
@@ -85,8 +89,6 @@ export function MatchResultScreen({ onPressReply, focusMode, latestConditionRepo
     );
   }
 
-  const won = latestResult.winnerTeamId === selectedTeamId;
-  const quote = pressQuote(latestResult, selectedTeamId);
   const homeTeam = findTeam(latestResult.homeTeamId, teams);
   const awayTeam = findTeam(latestResult.awayTeamId, teams);
   const sortedPerformers = [...latestResult.topPerformers].sort((a, b) => b.points - a.points);
@@ -105,18 +107,9 @@ export function MatchResultScreen({ onPressReply, focusMode, latestConditionRepo
         <a href="#report-staff"><MessagesSquare aria-hidden="true" />Staff reviews</a>
         <a href="#report-box"><Table2 aria-hidden="true" />Player box scores</a>
       </nav>
-      <details className="panel broadcast-press">
-        <summary>Press conference · {quote ? 'On the record' : 'Take a question'}</summary>
-        <h3>What’s your message after this {Math.abs(latestResult.homeScore - latestResult.awayScore)}-point {won ? 'win' : 'loss'}?</h3>
-        {quote ? <blockquote>“{quote}”</blockquote> : <>
-          <p>Pick one answer for Club TV. Your statement stays with this game and won’t change player ratings.</p>
-          {pressOptions(won).map(line => <button className="secondary-action" key={line}
-            onClick={e => {
-              e.currentTarget.closest('details')?.querySelector('summary')?.focus({ preventScroll: true });
-              onPressReply(latestResult, line);
-            }}>{pressLines[line]}</button>)}
-        </>}
-      </details>
+      <PostgameInterview book={clubBook} history={history} season={season} game={latestResult}
+        team={homeTeam.id === selectedTeamId ? homeTeam : awayTeam} opponent={homeTeam.id === selectedTeamId ? awayTeam : homeTeam}
+        onAnswer={line => onPressReply(latestResult, line)} />
       <div className="result-report-section" id="report-scoring" tabIndex={-1}>
         <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>

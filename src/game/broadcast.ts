@@ -43,7 +43,8 @@ export function pressOptions(won: boolean): PressLine[] {
 export function pressQuote(game: SimulatedGameResult, teamId: string) {
   const reply = game.pressReply;
   return reply && reply.teamId === teamId && pressOptions(game.winnerTeamId === teamId).includes(reply.line)
-    ? pressLines[reply.line] : undefined;
+    ? (typeof reply.quote === 'string' && reply.quote.trim() && reply.quote.length <= 300 ? reply.quote : pressLines[reply.line])
+    : undefined;
 }
 export function onRecord(game: SimulatedGameResult, teamId: string, line: PressLine) {
   if ((game.pressReply && pressQuote(game, game.pressReply.teamId)) || ![game.homeTeamId,game.awayTeamId].includes(teamId)

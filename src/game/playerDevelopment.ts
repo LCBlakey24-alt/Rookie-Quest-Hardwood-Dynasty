@@ -7,13 +7,7 @@ export function applyPostGameDevelopment(team: Team, rotation: RotationPlan): { 
 
   const roster = team.roster.map((player) => {
     const minutes = getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0;
-    const progressGain = calculateProgressGain(player, minutes);
-    const currentProgress = player.developmentProgress ?? 0;
-    const rawNextProgress = currentProgress + progressGain;
-    const canImprove = player.overall < player.potential;
-    const overallGain = canImprove ? Math.floor(rawNextProgress / 100) : 0;
-    const overallAfter = Math.min(player.potential, player.overall + overallGain);
-    const nextProgress = canImprove ? rawNextProgress % 100 : 100;
+    const { progressGain, overallAfter, nextProgress } = developmentAfterGame(player, minutes);
 
     changes.push({
       playerId: player.id,
@@ -38,6 +32,18 @@ export function applyPostGameDevelopment(team: Team, rotation: RotationPlan): { 
     team: { ...team, roster },
     changes,
   };
+}
+
+/** Shared by postgame settlement and the deferred processing of rival appearances. */
+export function developmentAfterGame(player: Player, minutes: number) {
+  const progressGain = calculateProgressGain(player, minutes);
+  const currentProgress = player.developmentProgress ?? 0;
+  const rawNextProgress = currentProgress + progressGain;
+  const canImprove = player.overall < player.potential;
+  const overallGain = canImprove ? Math.floor(rawNextProgress / 100) : 0;
+  const overallAfter = Math.min(player.potential, player.overall + overallGain);
+  const nextProgress = canImprove ? rawNextProgress % 100 : 100;
+  return { progressGain, overallAfter, nextProgress };
 }
 
 function calculateProgressGain(player: Player, minutes: number) {

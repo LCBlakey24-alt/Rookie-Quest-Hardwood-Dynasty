@@ -362,7 +362,9 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
                     {state === 'arrived' && (typingHere
                       ? <TypingBubble name={message.sender} />
                       : <p className="gm-chat-bubble inbound"><span className="gm-sr-only">{message.sender}: </span>{reply.followUp?.body}</p>)}
-                  </> : message.options && !message.archived ? <div className="gm-chat-choices gm-chat-compose" role="group" aria-label="Choose your reply">
+                  </> : message.interviewTrust !== undefined
+                    ? <p className="gm-chat-meta">{message.subject} · Trust {signed(message.interviewTrust)}</p>
+                    : message.options && !message.archived ? <div className="gm-chat-choices gm-chat-compose" role="group" aria-label="Choose your reply">
                     <span>Reply to {message.sender.split(' ')[0]}</span>
                     {(Object.keys(message.options) as Reply[]).map((choice) => <button key={choice} type="button"
                       onClick={() => { onReply(message, choice); requestAnimationFrame(() => {

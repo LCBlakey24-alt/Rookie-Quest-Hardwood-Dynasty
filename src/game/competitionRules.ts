@@ -1,5 +1,9 @@
 import { nationalHasPlayIn, nationalKeyForRules, nationalKeys, type NationalRulesId } from '../data/nationalFormats';
 
+// Two play-in dates and four seven-game series can occupy 30 batches.
+// One final pass must be able to observe the champion without playing another game.
+export const MAX_POSTSEASON_PASSES = 2 + 4 * 7 + 1;
+
 /** Fictional BSBL competition rules. The court timing and classification approach are based on FIBA 2026. */
 export const BSBL_RULES = {
   id: 'bsbl-fiba-2026-v1',

@@ -65,3 +65,34 @@ test('portraits use the selected club strip at the correct resolution and respec
   assert.doesNotMatch(render({}), /data-layer="manufacturer"|data-layer="crest"|BREAKERS/);
   assert.doesNotMatch(render({ team, staffFace: 1, staffOutfit: 'polo' }), /data-portrait-layer="jersey"|\/kits\//);
 });
+
+test('player ageing progresses gradually while preserving the original photograph and face recipe', async () => {
+  const { ageDetail, portraitAge } = await server.ssrLoadModule('/src/game/portraitAge.ts');
+  for (const invalid of [undefined, null, '23', NaN, -1, 19.5, 105]) assert.equal(portraitAge(invalid), undefined);
+  for (let seed = 0; seed < 6; seed++) {
+    let previous = ageDetail(17, seed);
+    for (let age = 18; age <= 50; age++) {
+      const current = ageDetail(age, seed);
+      for (const [name, value] of Object.entries(current)) {
+        const change = (value - previous[name]) * (name === 'pigment' ? -1 : 1);
+        assert.ok(change >= 0 && change <= .14, 'no abrupt changes in ' + name);
+      }
+      previous = current;
+    }
+    assert.equal(previous.silver, 1);
+    assert.equal(previous.pigment, 0);
+    assert.equal(ageDetail(24, seed).pigment, 1);
+  }
+  assert.notDeepEqual(ageDetail(32, 0), ageDetail(32, 5));
+  const kai = teams.find(t => t.id === 'bristol-breakers').roster[0];
+  for (const compact of [true, false]) {
+    const render = age => renderToStaticMarkup(createElement(PlayerPortrait, { player: { ...kai, age }, compact }));
+    assert.doesNotMatch(render(undefined), /data-portrait-age/);
+    const young = render(24), veteran = render(39);
+    assert.match(young, /data-portrait-age="24"/);
+    assert.match(veteran, /data-portrait-age="39"/);
+    assert.match(young, /kai-mercer\.webp/);
+    assert.match(veteran, /kai-mercer\.webp/);
+    assert.equal(young.match(/data-face-recipe="[^"]+"/)[0], veteran.match(/data-face-recipe="[^"]+"/)[0]);
+  }
+});

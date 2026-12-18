@@ -2,6 +2,7 @@ import { allStockClubs } from '../data/competitions';
 import type { Player, Team } from '../types/basketball';
 import { isStudioAppearance } from './careerPortraits';
 import { normalizeClubKit, type ClubKit, type KitSide } from './clubVisuals';
+import { portraitAge } from './portraitAge';
 import type { KitPair } from './fixtureUniforms';
 import type { PlayerBoxScore, SimulatedGameResult } from './simulateGame';
 
@@ -58,13 +59,13 @@ export function withMatchPortraits(game: SimulatedGameResult, home: Team, away: 
       const player = team.roster.find(p => p.id === row.playerId && p.name === row.playerName);
       if (!player || row.teamId !== team.id) return row;
       const appearance = faceRecipe(player.appearance);
-      return { ...row, position: player.position, ...(appearance && { appearance }) };
+      return { ...row, position: player.position, age: portraitAge(player.age), ...(appearance && { appearance }) };
     });
   }
   return { ...game, homeBoxScore: capture(game.homeBoxScore, home), awayBoxScore: capture(game.awayBoxScore, away) };
 }
 
-type MatchPlayer = Pick<Player, 'id' | 'name' | 'position' | 'appearance'>;
+type MatchPlayer = Pick<Player, 'id' | 'name' | 'position' | 'appearance'> & Partial<Pick<Player, 'age'>>;
 let openingPlayers: Map<string, Player> | undefined;
 
 export function reportPlayer(team: Team, row: PlayerBoxScore): MatchPlayer | undefined {
@@ -73,13 +74,13 @@ export function reportPlayer(team: Team, row: PlayerBoxScore): MatchPlayer | und
   if (position && ['PG', 'SG', 'SF', 'PF', 'C'].includes(position)) {
     const appearance = faceRecipe(row.appearance);
     // Stock faces are selected by permanent ID when a player has no recipe.
-    if (row.appearance === undefined || appearance) return { id, name, position, appearance };
+    if (row.appearance === undefined || appearance) return { id, name, position, appearance, age: portraitAge(row.age) };
   }
   // Legacy reports lack a snapshot. A transferred starter can still be
   // identified from the opening squads. Never invent a departed recruit.
   const current = team.roster.find(p => p.id === id && p.name === name);
-  if (current) return current;
+  if (current) return { id, name, position: current.position, appearance: current.appearance };
   openingPlayers ??= new Map(allStockClubs.flatMap(club => club.roster.map(player => [player.id, player] as const)));
   const original = openingPlayers.get(id);
-  return original?.name === name ? original : undefined;
+  if (original?.name === name) return { id, name, position: original.position, appearance: original.appearance };
 }

@@ -19,6 +19,11 @@ with sync_playwright() as pw:
         button(item).click()
     court = page.get_by_role('region', name='Tactical court', exact=True)
     expect(court.locator('[data-runner]')).to_have_count(10)
+    camera = court.get_by_label('Court camera')
+    expect(camera).to_have_value('broadcast')
+    camera.select_option('corner')
+    expect(court.locator('.court-broadcast')).to_have_attribute('data-camera','corner')
+    expect(court.locator('[data-bench][data-response=rest]')).to_have_count(2)
     expect(button('Instant replay')).to_be_disabled()
     coverage = page.get_by_label('Court coverage')
     expect(coverage).to_have_value('highlights')
@@ -61,6 +66,12 @@ with sync_playwright() as pw:
     button('Pause replay').click()
     # Pausing even the last play must allow resuming, not rewind the replay.
     expect(button('Play replay')).to_be_visible()
+    replay_camera = dialog.get_by_label('Court camera')
+    expect(replay_camera).to_have_value('corner')
+    replay_camera.select_option('tactical')
+    expect(dialog.locator('.court-broadcast')).to_have_attribute('data-camera','tactical')
+    expect(dialog.locator('[data-bench][data-response=rest]')).to_have_count(2)
+    expect(dialog.locator('[data-celebration]')).to_have_count(0)
     page.get_by_label('Replay speed').select_option('0.5')
     dialog.get_by_role('button',name='Follow ball').click()
     expect(dialog.get_by_role('button',name='Follow ball')).to_have_attribute('aria-pressed','true')
@@ -102,6 +113,8 @@ with sync_playwright() as pw:
     page.reload()
     button('Continue').click()
     expect(coverage).to_have_value('all')
+    expect(camera).to_have_value('tactical')
+    camera.select_option('broadcast')
     coverage.select_option('highlights')
     expect(button('Instant replay')).to_be_enabled()
     for _ in range(80):
@@ -126,6 +139,18 @@ with sync_playwright() as pw:
     button('Next play').click()
     page.get_by_label('Replay plays').select_option('scores')
     expect(dialog.locator('.court-kicker')).to_contain_text('PT')
+    # Every basket gets one correct bench. A three has an individual
+    # signature, even when seeking a still with reduced motion enabled.
+    expect(dialog.locator('[data-bench]:not([data-response=rest])')).to_have_count(1)
+    timeline.press('Home')
+    for _ in range(int(timeline.get_attribute('max'))):
+        if dialog.locator('[data-celebration]').count():
+            break
+        button('Next play').click()
+    expect(dialog.locator('[data-celebration]')).to_have_count(1)
+    expect(dialog.locator('[data-response=rise]')).to_have_count(1)
+    expect(dialog.locator('.court-stage[data-reacting]')).to_have_count(0)
+    assert not dialog.locator('.court-benches').evaluate('node => node.getAnimations({subtree:true}).length')
     page.get_by_label('Replay plays').select_option('1')
     expect(dialog.locator('.court-kicker')).to_contain_text('Q2')
     for width in (360, 740, 1280):

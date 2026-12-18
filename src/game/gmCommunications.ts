@@ -1,3 +1,4 @@
+import { pressNotes, type PressNote } from './postgamePress';
 import { contractEmail } from './contractNegotiation';
 import { tradeEmail } from './clubTrades';
 import type { Team } from '../types/basketball';
@@ -22,12 +23,14 @@ export function replyState(reply: ReplyRecord, clock: GMClock) {
 }
 export const followUpId = (id: string) => `${id}-follow-up`;
 export type GMCommunications = {
+  press?: { version: 1; notes: PressNote[] };
   read?: string[];
   replies?: Record<string, ReplyRecord>;
   trust?: Record<string, number>;
 };
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
+  interviewTrust?: number;
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
@@ -77,6 +80,16 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
     if (report.season + 1 < clock.season || clock.day >= 1 || clock.clubGamesPlayed > 0) {
       out.push(campText(report, team));
     }
+  }
+  // A post-game message is newer than that season's opening camp messages.
+  // Keep the most recent game first within each thread.
+  for (const note of pressNotes(history).reverse()) {
+    const reaction = note.reaction;
+    if (!reaction || note.clubId !== team.id || note.season > clock.season) continue;
+    const i = out.findIndex(m => m.channel === 'Texts' && Number(m.date.match(/^Season (\d+)/)?.[1]) <= note.season);
+    out.splice(i < 0 ? out.length : i, 0, { id: note.id, channel: 'Texts', sender: reaction.playerName,
+      playerId: reaction.playerId, date: `Season ${note.season} · Game ${note.game}`, subject: `Club TV · ${note.opponent}`,
+      body: reaction.message, interviewTrust: reaction.change, archived: !team.roster.some(p => p.id === reaction.playerId) });
   }
   return out;
 }
