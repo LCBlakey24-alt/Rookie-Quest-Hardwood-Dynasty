@@ -33,7 +33,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
-  const culture = clubCulture(team.id);
+  const culture = clubCulture(team);
   const budget = openingClubBudget(team, rules);
   const league = leagueForRules(rules);
   const { exact: money } = useCurrency(league);

@@ -148,6 +148,7 @@ test('every senior and college club has a distinct identity and home crowd, stab
   for (const team of clubs) {
     const { arena, tradition } = clubCulture(team.id);
     assert.equal(clubArena(team.id, team.city), arena);
+    assert.equal(clubArena(team), arena);
     assert.match(team.shortName, /^[A-Z]{3}$/);
     assert.ok(team.name.startsWith(team.city + ' '));
     const nickname = team.name.slice(team.city.length + 1).replace(/ College$/, '');
@@ -164,6 +165,21 @@ test('every senior and college club has a distinct identity and home crowd, stab
   }
   assert.equal(clubCulture('unlisted'), undefined);
   assert.equal(clubArena('unlisted', 'My Club'), 'My Club');
+});
+
+test('expansion clubs sharing a slot keep their own home city and avoid inherited traditions', async () => {
+  const { clubCulture, clubArena } = await server.ssrLoadModule('/src/data/clubCulture.ts');
+  const { matchdayVenue } = await server.ssrLoadModule('/src/game/matchdayFinance.ts');
+  for (const id of ['bristol-breakers', 'nabl-orl']) {
+    const team = allStockClubs.find(t => t.id === id);
+    assert.equal(matchdayVenue(team), clubCulture(team.id).arena);
+    for (const changed of [{ name: 'Expansion Club' }, { city: 'Lincoln' }]) {
+      const expansion = { ...team, ...changed };
+      assert.equal(clubCulture(expansion), undefined);
+      assert.equal(clubArena(expansion), expansion.city);
+      assert.equal(matchdayVenue(expansion), expansion.city);
+    }
+  }
 });
 
 test('old stock careers refresh codes and badges without touching edits, rosters or historical text', async () => {

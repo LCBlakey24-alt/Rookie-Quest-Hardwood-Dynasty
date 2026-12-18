@@ -17,7 +17,7 @@ type PairingProps = {
 };
 
 export function FixturePairing({ home, away, fixture, standings, results, totalRounds, league, day, kits, grade, capacity }: PairingProps) {
-  const venue = fixture.neutralVenue ? 'Neutral court' : clubArena(home.id, home.city);
+  const venue = fixture.neutralVenue ? 'Neutral court' : clubArena(home);
   function club(team: Team, side: keyof KitPair) {
     const record = standings.find(row => row.teamId === team.id);
     const { games } = clubForm(team.id, results);

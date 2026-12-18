@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { clubTheme } from '../game/clubTheme';
+import { reportPlayer } from '../game/matchPresentation';
 import { gameStar, type Margin } from '../game/broadcast';
 import { selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak, SimulatedGameResult } from '../game/simulateGame';
@@ -48,7 +49,7 @@ export function GameStar({ game, home, away }: { game: SimulatedGameResult; home
   if (!star) return null;
   const side = home.id === star.teamId ? 'home' : 'away';
   const team = side === 'home' ? home : away;
-  const player = team.roster.find(p => p.id === star.playerId);
+  const player = reportPlayer(team, star);
   return <section className="game-star" style={{ '--squad': clubTheme(team).accent } as CSSProperties}>
     {player && <PlayerPortrait player={player} team={team} kitSide={game.kits?.[side] ?? side} decorative compact />}
     <div><h3>Player of the game · {team.shortName}</h3>

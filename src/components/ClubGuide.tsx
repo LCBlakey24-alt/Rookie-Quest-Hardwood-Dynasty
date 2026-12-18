@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { clubCulture } from '../data/clubCulture';
-import { allStockClubs } from '../data/competitions';
 import { clubThemeProperties } from '../game/clubTheme';
 import { kitSides } from '../game/clubVisuals';
 import type { Team } from '../types/basketball';
@@ -11,9 +10,7 @@ import { KitThumbnail } from './UniformImage';
 import '../styles/club-guide.css';
 
 function ClubProfile({ team }: { team: Team }) {
-  // An expansion club can reuse a franchise slot in a completely different city.
-  const stock = allStockClubs.find(club => club.id === team.id);
-  const culture = stock && stock.city !== team.city ? undefined : clubCulture(team.id);
+  const culture = clubCulture(team);
   const colours = [team.primaryColor, team.secondaryColor, team.tertiaryColor].filter(Boolean).join(', ');
 
   return <div className="club-guide-profile">
@@ -54,7 +51,7 @@ export function ClubGuide({ teams, userTeamId }: { teams: readonly Team[]; userT
           </select>
           <button type="button" onClick={() => step(1)} aria-label="Next club" disabled={teams.length < 2}><ChevronRight aria-hidden size={19} /></button>
         </div>
-        <span>{team.nation} · Founded {team.foundedYear}</span>
+        <span>{team.nation}{clubCulture(team) && ' · Founded ' + team.foundedYear}</span>
       </div>
       <div aria-live="polite" aria-atomic="true"><ClubProfile key={team.id} team={team} /></div>
     </div>}

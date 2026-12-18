@@ -93,7 +93,7 @@ def play_second_season_opener(page, renew):
         expect(button(page, 'Release Malik Barnes')).to_be_visible()
 
     button(page, 'Summary').click()
-    page.locator('summary').filter(has_text=re.compile(r'Season 1 .*Champion:')).click()
+    page.locator('summary').filter(has_text=re.compile(r'Season 1 .*Bristol Breakers .*BSBL .*won the title')).click()
     expect(page.get_by_text('Regular-season scores (132)', exact=True)).to_be_visible()
     expect(page.get_by_text('Playoff scores (7)', exact=True)).to_be_visible()
     button(page, 'Roster').click()

@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Crosshair, Radio } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { clubStrip } from '../game/clubVisuals';
+import { reportPlayer } from '../game/matchPresentation';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
 import { ballPath, crowdedTransition, framing, jumpPath, playerPath, releaseAt, sceneAt, setupScene, tipScene, trackingPath, type Point, type Scene, type Side } from '../game/courtMotion';
@@ -147,7 +148,9 @@ export function TacticalCourt(props: Props) {
   const focusId = a?.kind === 'substitution' ? a.secondaryId ?? a.playerId
     : pending && defending ? a.secondaryId : pending && a?.kind === 'rebound' ? undefined : a?.playerId;
   const focusSide = pending && defending ? scene.attack : a?.side;
-  const focus = focusSide && props[focusSide].roster.find(player => player.id === focusId);
+  const focusRow = focusSide && box?.find(row => row.teamId === props[focusSide].id && row.playerId === focusId);
+  const focus = focusSide && (focusRow ? reportPlayer(props[focusSide], focusRow)
+    : props[focusSide].roster.find(player => player.id === focusId));
   const colours = {
     home: clubStrip(home,kits?.home ?? 'home'),
     away: clubStrip(away,kits?.away ?? 'away'),

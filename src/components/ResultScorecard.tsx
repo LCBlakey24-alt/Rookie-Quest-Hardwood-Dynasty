@@ -4,7 +4,7 @@ import { margins } from '../game/broadcast';
 import type { CourtGame } from './TacticalCourt';
 import { GameShotChart } from './GameShotChart';
 import { mergeShotLines } from '../game/playerSkills';
-import { reportClub } from '../game/matchPresentation';
+import { reportClub, reportPlayer } from '../game/matchPresentation';
 import { KitThumbnail } from './UniformImage';
 import { ArenaInterior } from './ArenaInterior';
 import type { SimulatedGameResult, PlayerBoxScore } from '../game/simulateGame';
@@ -22,7 +22,7 @@ function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]
   const high = Math.max(...box.map(player => player.points));
   if (!(high > 0)) return null;
   const leaders = box.filter(player => player.points === high);
-  const portrait = leaders.length === 1 && team.roster.find(player => player.id === leaders[0].playerId);
+  const portrait = leaders.length === 1 && reportPlayer(team, leaders[0]);
   return <div className="result-scoring-leader">
     {portrait ? <PlayerPortrait player={portrait} team={team} kitSide={side} compact decorative /> :
       <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.miniLogoUrl ?? team.logoUrl} size={32} decorative />}
@@ -70,7 +70,7 @@ export function ResultScorecard({ game, home, away, recording }: Props) {
       rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
     {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
     {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
-    <MatchScoreboard label="Final score" home={{ team: home, score: game.homeScore }} away={{ team: away, score: game.awayScore }}>
+    <MatchScoreboard label="Final score" home={{ team: uniforms.home, score: game.homeScore }} away={{ team: uniforms.away, score: game.awayScore }}>
       <strong>Final</strong>
       {(game.overtime || overtimeCount > 0) && <span>{overtimeCount > 1 ? overtimeCount + 'OT' : 'OT'}</span>}
     </MatchScoreboard>

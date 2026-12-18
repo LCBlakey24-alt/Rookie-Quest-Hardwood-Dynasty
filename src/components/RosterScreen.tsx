@@ -67,8 +67,8 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
   }
   if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} back={() => setSelectedPlayerId(null)} />;
 
-  const profile = getTeamProfile(team.id);
-  const culture = clubCulture(team.id);
+  const culture = clubCulture(team);
+  const profile = culture && getTeamProfile(team.id);
   const plan = new Map(normaliseRotation(team, profileData.rotation).map(slot => [slot.playerId, slot]));
   const sortedRoster = [...team.roster].sort((a, b) => {
     if (sortBy === 'OVR') return b.overall - a.overall;
@@ -248,7 +248,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
             <p className="eyebrow">Club Identity</p>
             <h3>{team.shortName} legacy</h3>
           </div>
-          <span className="chip">Founded {team.foundedYear}</span>
+          <span className="chip">{culture ? 'Founded ' + team.foundedYear : team.city}</span>
         </div>
 
         <div className="assistant-notes">
@@ -288,10 +288,10 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
             <strong>Legacy Story</strong>
             <span>{team.legacyStory}</span>
           </div>
-          <div className="assistant-note">
+          {culture && team.historicPlayers.length > 0 && <div className="assistant-note">
             <strong>Historic Players</strong>
             <span>{team.historicPlayers.join(' · ')}</span>
-          </div>
+          </div>}
         </div>
       </article>
 

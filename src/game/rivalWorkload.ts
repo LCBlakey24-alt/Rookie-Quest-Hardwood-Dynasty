@@ -2,14 +2,14 @@ import type { PlayerInjury, RotationPlan, Team } from '../types/basketball';
 import { clearDaysBetweenFixtures } from './fixtureCalendar';
 import { defaultRoutine, prepareForMatch, recommendLineup } from './managerRoutine';
 import { advanceKneeCase, newKneeCase } from './medicalRoom';
-import { gameFatigueChange, workloadInjuryRisk } from './playerCondition';
+import { gameFatigueChange, postGameForm, workloadInjuryRisk } from './playerCondition';
 import { regulationRotationMinutes } from './rotation';
 import type { PlayerBoxScore as GamePlayerBoxScore } from './simulateGame';
 
 type RivalInjuryCase = { clubId: string; lastDay: number; injury: PlayerInjury };
 export type RivalWorkloads = {
   season: number;
-  clubs: Record<string, { lastDay: number; fatigue: Record<string, number> }>;
+  clubs: Record<string, { lastDay: number; fatigue: Record<string, number>; form?: Record<string, number> }>;
   injuries?: Record<string, RivalInjuryCase>;
 };
 type RivalOptions = { injuries?: boolean };
@@ -75,11 +75,16 @@ export function prepareRival(team: Team, record: RivalWorkloads | undefined, sea
     const stored = clearDays !== undefined ? own(previous?.fatigue, player.id) : undefined;
     // Emergency reserve selection can see availability, but not the private diagnosis or timetable.
     const fatigue = typeof stored === 'number' && Number.isFinite(stored) ? boundedFatigue(stored) : player.fatigue;
-    return { ...player, fatigue };
+    const recent = clearDays !== undefined ? own(previous?.form, player.id) : undefined;
+    const form = typeof recent === 'number' && Number.isInteger(recent) && recent >= 40 && recent <= 99 ? recent : player.form;
+    return { ...player, fatigue, form };
   });
   const eligible = { ...team, roster };
   const prepared = day === undefined ? eligible : prepareForMatch(eligible, freshRoutine, 'Balanced', clearDays).team;
-  const ready = { ...eligible, roster: roster.map((player, i) => ({ ...player, fatigue: prepared.roster[i].fatigue })) };
+  // Apply practice to the temporary lineup only. Fatigue-only histories have
+  // no form baseline, so use their original ratings until the next full box.
+  const ready = { ...eligible, roster: roster.map((player, i) => ({ ...player, fatigue: prepared.roster[i].fatigue,
+    form: clearDays !== undefined && previous?.form ? prepared.roster[i].form : player.form })) };
   const evaluated = !reserves.size ? ready : { ...ready, roster: ready.roster.map((player) =>
     reserves.has(player.id) ? { ...player, overall: player.overall - 35 } : player) };
   return { team: ready, rotation: recommendLineup(evaluated, undefined, clearDays) };
@@ -145,6 +150,12 @@ export function recordRivalWorkload(record: RivalWorkloads | undefined, season: 
       }
     }
   }
-  return { season, clubs: { ...clubs, [team.id]: { lastDay: day, fatigue } },
+  const form = box.some(row => Number.isFinite(row.points)) ? Object.fromEntries(team.roster.map(player => {
+    const injury = own(injuries, player.id);
+    const justInjured = Boolean(injury && !own(ledger?.injuries, player.id));
+    return [player.id, postGameForm(player, minutes.get(player.id) ?? 0, box.find(row => row.playerId === player.id),
+      Boolean(injury || player.injury), justInjured)];
+  })) : undefined;
+  return { season, clubs: { ...clubs, [team.id]: { lastDay: day, fatigue, ...(form ? { form } : {}) } },
     ...(injuries && Object.keys(injuries).length ? { injuries } : {}) };
 }

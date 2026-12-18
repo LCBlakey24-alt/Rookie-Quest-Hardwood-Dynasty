@@ -52,7 +52,7 @@ export function WorkloadPlanner({ team, fixtures, plans, results, onPlan, initia
     <p className="muted">Blank = automatic. 0 = rest. Caps apply to Quick Sim and live matches, even when you delegate the rotation. Medical limits apply unless a shortage forces an emergency appearance.</p>
     {available < regulation * 5 && <p role="alert">This plan is {regulation * 5 - available} player-minutes short. Raise caps to avoid emergency minutes.</p>}
     <p className="muted">{known ? 'Fatigue estimate includes remaining prep and a default rotation within your limits, before overtime.' : 'Later fixtures use today’s condition as the starting point. The estimate excludes intervening games, prep and overtime.'}</p>
-    <StatsTable label="Fixture minutes and projected fatigue" columns={['Player', `Last ${recent.games || 3} games`, 'Fatigue now → est.', 'Medical', 'Fixture minutes cap']}>
+    <StatsTable label="Fixture minutes and projected fatigue" columns={['Player', recent.games === 1 ? 'Last game' : `Last ${recent.games || 3} games`, 'Fatigue now → est.', 'Medical', 'Fixture minutes cap']}>
       {team.roster.map((p) => <tr key={p.id}>
       <th scope="row">{p.name} · {p.position}</th>
       <td>{recent.games ? (recent.totals.get(p.id) ?? 0) + ' min' : '—'}</td><td>{Math.round(p.fatigue ?? 0)} → {projectedFatigue(p.id)}</td>

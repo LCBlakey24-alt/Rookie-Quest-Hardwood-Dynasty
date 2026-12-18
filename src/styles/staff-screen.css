@@ -8,6 +8,22 @@
   gap: 1rem;
 }
 
+/* Long fixture and adviser options must not widen the whole grid past its panel. */
+.staff-panel,
+.match-analysis-panel[aria-labelledby="staff-reviews-title"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gm-career-view .panel:where(.staff-panel, #staff-workload, [aria-labelledby="staff-reviews-title"]) {
+  label:has(> select) { min-width: 0; max-width: 100%; }
+
+  @media (max-width: 700px) {
+    label:has(> select) { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+    select { width: 100%; text-overflow: ellipsis; }
+    > label + label { margin-top: .75rem; }
+  }
+}
+
 .staff-delegation-list,
 .staff-opinion-list {
   display: grid;

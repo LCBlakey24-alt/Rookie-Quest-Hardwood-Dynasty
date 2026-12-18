@@ -66,16 +66,16 @@
 .gm-calendar-strip[data-condensed] .gm-calendar-days li > strong { flex: none; flex-wrap: nowrap; }
 .gm-calendar-strip[data-condensed] .gm-calendar-days li > span { display: inline; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .gm-calendar-strip[data-condensed] .gm-calendar-days li > .gm-calendar-meeting { display: none; }
-/* Below about 1500px (Steam Deck, 720p) seven one-line days would cut most labels short:
-   stack each day's date over its plan, both kept to a single line. */
+/* Keep Today next to the date when there is room, or beneath it at larger text sizes. */
 @media (max-width: 1500px) {
   .gm-calendar-strip[data-condensed] .gm-calendar-days li { display: block; }
-  .gm-calendar-strip[data-condensed] .gm-calendar-days li > :is(strong, span) {
-    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
+  .gm-calendar-strip[data-condensed] .gm-calendar-days li > strong { flex-wrap: wrap; white-space: normal; }
+  .gm-calendar-strip[data-condensed] .gm-calendar-days li > span { display: block; }
 }
-@media (max-width: 1500px) {
-  .gm-calendar-strip[data-condensed] .gm-calendar-days li > strong small { margin-inline-start: .35em; }
+/* Touch users cannot hover for the full plan. Let the existing week strip pan. */
+@media (max-width: 1050px) {
+  .gm-calendar-strip[data-condensed] .gm-calendar-days { grid-template-columns: repeat(7, minmax(11.25em, 1fr)); }
+  .gm-calendar-strip[data-condensed] .gm-calendar-days li > span { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* The Continue dock: one place, bottom right, on every GM page. */

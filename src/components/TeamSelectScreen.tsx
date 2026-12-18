@@ -124,7 +124,8 @@ function LeagueSetup({ selectedTeamId, teams, leagueName, onCreateCustomTeam, re
     shortName: sanitizedShortName || selectedTeam.shortName, brand: customBrand, kit: customKit,
     primaryColor: customPrimaryColor, secondaryColor: customSecondaryColor, tertiaryColor: customTertiaryColor,
   };
-  const customTeam = { ...identity, logoUrl: customLogoUrl ?? clubCrestImage(identity), miniLogoUrl: customMiniLogoUrl };
+  const customTeam = { ...identity, roster: selectedTeam.roster,
+    logoUrl: customLogoUrl ?? clubCrestImage(identity), miniLogoUrl: customMiniLogoUrl };
 
   return (
     <>
