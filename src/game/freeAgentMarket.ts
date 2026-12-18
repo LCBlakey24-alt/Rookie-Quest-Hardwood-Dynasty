@@ -1,3 +1,4 @@
+import { pruneRoom } from './dressingRoom';
 import { activeClubBudget } from './clubBudgets';
 import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
@@ -79,7 +80,7 @@ export function releaseToMarket(team: Team, history: CareerHistory, playerId: st
   if (next === team) return null;
   return {
     team: next,
-    history: { ...history,
+    history: { ...pruneRoom(history, next),
       freeAgentMarket: recordDepartures(availableMarket(history, team), [player], team, 'Released'),
       replacementWageLimit: baseReplacementWageLimit(history, team),
     },

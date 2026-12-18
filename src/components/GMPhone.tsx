@@ -2,7 +2,7 @@ import { useCurrency } from './useCurrency';
 import { GMFanFeed } from './GMFanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import { useImperativeHandle, useEffect, useRef, useState, type RefObject } from 'react';
-import { ArrowLeft, BatteryFull, BellRing, ChevronRight, ContactRound, Mail, MessageSquareText, Newspaper, Signal, Smartphone, Wifi, X } from 'lucide-react';
+import { ArrowLeft, BatteryFull, BellRing, ChevronRight, ContactRound, Mail, MessageSquareText, Newspaper, Signal, Smartphone, Users, Wifi, X } from 'lucide-react';
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
@@ -41,10 +41,11 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, onOpenInbox, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
+export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
   homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
+  onOpenTalk?: (playerId: string) => void;
   tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
@@ -80,6 +81,7 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
   const currentEmail = mail.find(({ id }) => id === emailId)
     ?? (tradeNumber(emailId) ? mail.find((m) => m.tradeLink && tradeNumber(m.id) === tradeNumber(emailId)) : undefined);
   const followedId = currentEmail && currentEmail.id !== emailId ? currentEmail.id : null;
+  const meetingId = currentEmail?.archived ? undefined : currentEmail?.meetingLink;
   useEffect(() => {
     // The GM is already reading this offer's thread, so its re-issued email is read too.
     if (!followedId) return;
@@ -272,6 +274,7 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
                 onVerify={onVerifyMedia} onReply={onMediaReply} />}
           </> : view === 'Contacts' ? currentContact ? <ContactCard person={currentContact} team={team} heading={heading}
               hasThread={chats.has(currentContact.id)} back={() => { setContactId(null); title.current?.focus(); }}
+              onTalk={onOpenTalk && currentContact.player ? closeThen(() => onOpenTalk(currentContact.id)) : undefined}
               onMessage={() => selectChat(currentContact.id)} />
           : <>
             <h3 className="gm-app-title">Contacts</h3>
@@ -303,6 +306,8 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
                 : <MailText message={currentEmail} />}
             </div>
             <div className="gm-mail-actions">
+              {meetingId && onOpenTalk && team.roster.some(p => p.id === meetingId) &&
+                <button type="button" className="gm-media-verify" onClick={closeThen(() => onOpenTalk(meetingId))}>Open one-to-one</button>}
               {currentEmail.staffLink && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenStaff)}>Open Club Staff</button>}
               {currentEmail.contractLink && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenContract)}>Open Contract Offers</button>}
               {currentEmail.tradeLink && !tradeConversation && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenTrade)}>Open Trade Centre</button>}
@@ -454,8 +459,9 @@ function MailText({ message }: { message: GMMessage }) {
   </>;
 }
 
-function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
+function ContactCard({ person, team, heading, hasThread, back, onMessage, onTalk }: {
   person: Person; team: Team; heading: RefObject<HTMLHeadingElement | null>; hasThread: boolean; back: () => void; onMessage: () => void;
+  onTalk?: () => void;
 }) {
   const { compact: formatMoney } = useCurrency();
   const player = person.player;
@@ -473,6 +479,7 @@ function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
     </div>
     <div className="gm-contact-actions">
       <button type="button" onClick={onMessage}><MessageSquareText size={17} aria-hidden="true" /><span>Message</span></button>
+      {onTalk && <button type="button" onClick={onTalk}><Users size={17} aria-hidden="true" /><span>One-to-one</span></button>}
     </div>
     {!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. A thread starts when a club event involves {person.name.split(' ')[0]}.</p>}
     <dl className="gm-contact-details">

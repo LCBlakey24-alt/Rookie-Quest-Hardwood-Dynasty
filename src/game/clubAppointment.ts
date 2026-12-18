@@ -46,7 +46,7 @@ export function transferClubOffice(history: CareerHistory, former: Team, next: T
     rivalSignings: history.rivalSignings?.filter(({ teamId, player }) => teamId !== next.id || !signed.has(player.id)),
     britishAcademy: undefined, firstWeek: undefined,
     medicalFund: undefined, developmentFund: undefined, offseasonCamp: undefined,
-    gmCommunications: undefined, mediaCase: undefined, fanConsultation: undefined,
+    gmCommunications: undefined, renewalTalk: undefined, mediaCase: undefined, fanConsultation: undefined,
     teamTraining: undefined, teamTrainingLog: undefined, workloadPlans: undefined,
     contractOffer: undefined, recruitmentReports: undefined, recruitmentShortlist: undefined, clubTradeOffer: undefined,
   }, next);

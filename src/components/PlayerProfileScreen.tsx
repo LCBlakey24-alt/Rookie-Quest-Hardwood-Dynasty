@@ -1,9 +1,10 @@
 import { clubPlayerTotals, nextTarget } from '../game/clubStory';
+import { activePair, otherMember, playerPersonality, playerTrust, roomState } from '../game/dressingRoom';
 import { mediaProfile } from '../game/postgamePress';
 import type { GMCommunications } from '../game/gmCommunications';
 import { useCurrency } from './useCurrency';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clock3, Handshake, MessagesSquare, ShieldCheck, Trophy } from 'lucide-react';
 import { dribblingHandLabel, handSkills } from '../game/courtSkills';
 import { getPlayerContract } from '../game/contracts';
 import { playerSkills, resolvedRole, shotZones, zoneLabels, type OffensiveRole, type ShotLine } from '../game/playerSkills';
@@ -30,9 +31,15 @@ export type ProfileData = {
   openTactics: () => void;
 };
 
+export type ProfileRoom = {
+  requests: readonly string[];
+  onTalk: (playerId: string) => void;
+  blocked?: boolean;
+};
+const priorityIcons = { minutes: Clock3, security: ShieldCheck, winning: Trophy, loyalty: Handshake };
 const sections = ['Overview', 'Attributes', 'Stats', 'Game Log'] as const;
-export function PlayerProfileScreen({ data, team, player, back }: {
-  data: ProfileData; team: Team; player: Player; back: () => void;
+export function PlayerProfileScreen({ data, team, player, back, room }: {
+  data: ProfileData; team: Team; player: Player; back: () => void; room?: ProfileRoom;
 }) {
   const { compact: formatMoney } = useCurrency();
   const [section, setSection] = useState<typeof sections[number]>('Overview');
@@ -62,7 +69,13 @@ export function PlayerProfileScreen({ data, team, player, back }: {
   const latestPlayoff = profileGameLog(data.playoffResults, team, player.id, data.teamNames)[0];
   const latestPlayIn = !latestPlayoff && data.playInResults ? profileGameLog(data.playInResults, team, player.id, data.teamNames)[0] : undefined;
   const media = mediaProfile(player.id);
-  const trust = data.communications?.trust?.[player.id] ?? 0;
+  const personality = playerPersonality(player);
+  const PriorityIcon = priorityIcons[personality.priority];
+  const trust = playerTrust({ gmCommunications: data.communications }, player.id);
+  const dressingRoom = roomState(data.communications, team, data.season);
+  const member = dressingRoom.players[player.id];
+  const pair = activePair(dressingRoom, player.id);
+  const partner = pair && team.roster.find(p => p.id === otherMember(pair, player.id));
   const record = clubPlayerTotals(player.id, team.id, data.archive,
     [...data.leagueResults, ...(data.playInResults ?? []), ...data.playoffResults]);
   const target = nextTarget(record.points);
@@ -84,12 +97,25 @@ export function PlayerProfileScreen({ data, team, player, back }: {
             <p className="gm-profile-kicker">GM dossier · Season {data.season}</p>
             <h2 ref={heading} tabIndex={-1}>{player.name}</h2>
             <p>{team.name} · {player.position} · Age {player.age} · {player.archetype}</p>
-            <p>Media · {media.label} · Trust {trust > 0 ? '+' : ''}{trust}</p>
+            <p>Media · {media.label} · <strong>Trust {trust > 0 ? '+' : ''}{trust}</strong></p>
           </div>
         </div>
-        <div className="gm-profile-ratings" aria-label="Overall and potential">
-          <div><span>Overall</span><strong>{player.overall}</strong></div>
-          <div><span>Potential</span><strong>{player.potential}</strong></div>
+        <div className="gm-profile-personality">
+          <p className="gm-profile-kicker"><PriorityIcon size={16} aria-hidden="true" /> Dressing room</p>
+          <strong>{personality.name}</strong>
+          <p>{personality.description}</p>
+          {member?.request && <p className="gm-profile-transfer">Transfer requested · {member.request === 'broken' ? 'Broken promise' : 'Playing time'}</p>}
+          {member?.pledge && <p>Role review · {member.pledge.target} min/game · {member.pledge.minutes.length} of 3 games</p>}
+          {pair && partner && <p>Paired with {partner.name} · {pair.games} of 3 games</p>}
+          {room?.blocked && <p>Finish the game to hold a one-to-one.</p>}
+        </div>
+        <div className="gm-profile-summary">
+          <div className="gm-profile-ratings" aria-label="Overall and potential">
+            <div><span>Overall</span><strong>{player.overall}</strong></div>
+            <div><span>Potential</span><strong>{player.potential}</strong></div>
+          </div>
+          {room && <button type="button" className="gm-profile-button gm-profile-action" disabled={room.blocked}
+            onClick={() => room.onTalk(player.id)}><MessagesSquare size={17} aria-hidden="true" /> One-to-one</button>}
         </div>
       </header>
       <div className="gm-profile-switcher" role="group" aria-label="Profile sections">
@@ -151,7 +177,9 @@ export function PlayerProfileScreen({ data, team, player, back }: {
                 ['Annual wage', formatMoney(contract.annualWage)],
                 ['Contract', `${contract.yearsRemaining} yr · ${contract.status}`],
                 ['Development progress', `${player.developmentProgress ?? 0}%`],
+                ...(contract.promisedMinutes !== undefined ? [['Promised minutes', `${contract.promisedMinutes} min/game`] as const] : []),
                 ...(player.nextSeasonContract ? [['Next season agreement', `${formatMoney(player.nextSeasonContract.annualWage)} / yr · ${player.nextSeasonContract.yearsRemaining} yr`] as const] : []),
+                ...(player.nextSeasonContract?.promisedMinutes !== undefined ? [['Next season promise', `${player.nextSeasonContract.promisedMinutes} min/game`] as const] : []),
               ]} />
             </article>
           </div>
