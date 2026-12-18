@@ -228,7 +228,27 @@ function run(start) {
     const registered = opening.flatMap(c => c.roster.map(p => p.id));
     assert.equal(new Set(registered).size, registered.length, 'Duplicate opening registration after reload');
     assert.ok(availableMarket(history, team).every(({ player }) => !registered.includes(player.id)));
-    for (const club of opening.filter(c => c.id !== id)) {
+    const opponents = opening.filter(c => c.id !== id);
+    const rosterSizes = opponents.map(c => c.roster.length);
+    const payroll = {
+      clubs: opponents.length, smallest: Math.min(...rosterSizes), largest: Math.max(...rosterSizes),
+      players: rosterSizes.reduce((n, size) => n + size, 0),
+      firstRoundSigned: 0, picksSigned: 0, rightsHeld: 0,
+    };
+    if (collegeSeason) {
+      const held = new Map(history.nablRookieRights.map(r => [r.player.id, r.teamId]));
+      const current = history.nablDraftArchive.at(-1).selections;
+      for (const { playerId, teamId, round } of current.filter(p => p.teamId !== id)) {
+        const joined = opponents.find(c => c.id === teamId).roster.some(p => p.id === playerId);
+        assert.equal(Number(joined) + Number(held.get(playerId) === teamId), 1, 'Lost or duplicated draft rights');
+        if (joined) {
+          payroll.picksSigned++;
+          if (round === 1) payroll.firstRoundSigned++;
+        } else payroll.rightsHeld++;
+      }
+      assert.ok([...held.keys()].every(pid => !registered.includes(pid)), 'Registered rookie still held as an unsigned right');
+    }
+    for (const club of opponents) {
       const stock = world.find(c => c.id === club.id);
       assert.ok(getTeamAnnualWages(club) <= rivalWageBudget(stock), club.id + ' exceeds wage budget');
       assert.equal(new Set(club.roster.map(p => p.position)).size, 5, club.id + ' needs positional cover');
@@ -274,7 +294,7 @@ function run(start) {
     }
     const standing = table.find(row => row.teamId === id);
     console.log(JSON.stringify({ seed, key, season, id, wins: standing.wins, losses: standing.losses,
-      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals,
+      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals, payroll,
       college: collegeSeason?.games.length ?? 0, next: leagueForRules(history.competitionRulesId), packedChars: size }));
   }
 }

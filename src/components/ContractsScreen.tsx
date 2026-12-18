@@ -2,16 +2,19 @@ import { useCurrency } from './useCurrency';
 import { playerRetiresThisOffseason } from '../game/careerPipeline';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
+import { ContractsPlanner } from './ContractsPlanner';
 import { SeasonStatLine } from './SeasonStatLine';
 import { aggregateSeasonPlayers } from '../game/seasonPlayerStats';
 import type { SimulatedGameResult } from '../game/simulateGame';
-import type { SeasonResultArchive } from '../types/careerSave';
+import type { CareerHistory, SeasonResultArchive } from '../types/careerSave';
 import { canReleasePlayer, createRenewedContract, getContractRiskLabel, getExpiringPlayers, getPlayerContract, getReleaseSaving, getTeamAnnualWages } from '../game/contracts';
 import type { Player, Team } from '../types/basketball';
 
 type ContractsScreenProps = {
   team: Team;
   season: number;
+  history: CareerHistory;
+  onOpenMarket: () => void;
   leagueResults: SimulatedGameResult[];
   playoffResults: SimulatedGameResult[];
   previousSeason?: SeasonResultArchive;
@@ -20,7 +23,7 @@ type ContractsScreenProps = {
   onRenewContract: (playerId: string) => void;
 };
 
-export function ContractsScreen({ team, season, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract, matchInProgress }: ContractsScreenProps) {
+export function ContractsScreen({ team, season, history, onOpenMarket, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract, matchInProgress }: ContractsScreenProps) {
   const { compact: formatMoney } = useCurrency();
   const [league, playoffs] = useMemo(() => [leagueResults, playoffResults].map((results) =>
     new Map(aggregateSeasonPlayers(results, team.id).map((row) => [row.playerId, row]))),
@@ -44,6 +47,8 @@ export function ContractsScreen({ team, season, leagueResults, playoffResults, p
         </div>
         <span className="chip">{formatMoney(annualWages)} annual wages</span>
       </div>
+
+      <ContractsPlanner key={season} team={team} history={history} season={season} onOpenMarket={onOpenMarket} />
 
       <section className="roster-summary-grid">
         <SummaryCard label="Annual Wages" value={formatMoney(annualWages)} helper="Current squad commitment" />
