@@ -1,0 +1,149 @@
+import { useState } from 'react';
+import { ArrowRight, HeartHandshake, MessagesSquare, Target, Users } from 'lucide-react';
+import type { Player, Team } from '../types/basketball';
+import type { CareerHistory } from '../types/careerSave';
+import { activePair, canPair, otherMember, playerPersonality, playerTrust, roleTarget, talkCooldown,
+  type RoomState, type TalkAction } from '../game/dressingRoom';
+import { PlayerPortrait } from './PlayerPortrait';
+import { TeamLogo } from './TeamLogo';
+import './dressing-room.css';
+
+type Props = {
+  team: Team; history: CareerHistory; room: RoomState; selectedId?: string; onSelect: (id: string) => void; blocked: boolean; canPlay: boolean;
+  onTalk: (id: string, action: TalkAction, serial: number, partner?: string) => void;
+  onContracts: () => void; onTactics: () => void; onTrade?: (id: string) => void;
+};
+const signed = (value: number) => value > 0 ? '+' + value : String(value);
+const average = (values: number[]) => Number((values.reduce((n, v) => n + v, 0) / values.length).toFixed(1));
+const games = (n: number) => n + (n === 1 ? ' game' : ' games');
+
+export function DressingRoom(props: Props) {
+  const { room, selectedId: id, onSelect: select, team } = props;
+  const requested = team.roster.filter(p => room.players[p.id]?.request);
+  const focused = team.roster.find(p => p.id === id) ?? requested[0]
+    ?? team.roster.find(p => room.players[p.id]?.pledge) ?? team.roster[0];
+  if (!focused) return null;
+  const pending = team.roster.filter(p => room.players[p.id]?.pledge).length;
+  const status = (p: Player) => room.players[p.id]?.request ? 'Transfer request'
+    : room.players[p.id]?.pledge ? 'Role review' : activePair(room, p.id) ? 'Partnered' : playerPersonality(p).name;
+  return <section className="room-page">
+    <div className="screen-heading">
+      <div><p className="eyebrow">Squad · Season {room.season}</p><h2>Dressing room</h2></div>
+      <div className="room-summary"><span><b>{requested.length}</b> Transfer requests</span><span><b>{pending}</b> Role reviews</span>
+        <span><b>{room.pairs.filter(p => p.games < 3).length}</b> Active partnerships</span></div>
+    </div>
+    <div className="room-layout">
+      <aside aria-label="Team directory" className="room-directory">
+        <h3>Players <span>{team.roster.length}</span></h3>
+        {team.roster.map(p => <button type="button" key={p.id} aria-pressed={focused.id === p.id}
+          aria-label={'Meet ' + p.name} onClick={() => select(p.id)}>
+          <PlayerPortrait team={team} player={p} decorative compact />
+          <span>{p.name}<small data-urgent={room.players[p.id]?.request || undefined}>{status(p)}</small></span>
+          <b>{p.position}</b>
+        </button>)}
+      </aside>
+      <label className="room-switch">Meet with
+        <select value={focused.id} onChange={e => select(e.target.value)}>
+          {team.roster.map(p => <option key={p.id} value={p.id}>{p.name} · {status(p)}</option>)}
+        </select>
+      </label>
+      <Meeting {...props} key={focused.id} player={focused} />
+    </div>
+  </section>;
+}
+
+function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onContracts, onTactics, onTrade }: Props & {player: Player}) {
+  const profile = playerPersonality(p);
+  const row = room.players[p.id];
+  const minutes = row?.recent ?? [];
+  const pledge = row?.pledge;
+  const target = pledge?.target ?? roleTarget(p);
+  const cooldown = talkCooldown(room, p.id);
+  const request = row?.request;
+  const trust = playerTrust(history, p.id);
+  const pair = activePair(room, p.id);
+  const partner = pair && team.roster.find(x => x.id === otherMember(pair, p.id));
+  const eligible = team.roster.filter(m => canPair(room, p, m));
+  const [partnerId, setPartner] = useState('');
+  const mate = eligible.find(x => x.id === partnerId) ?? eligible[0];
+  const entries = room.events.filter(e => e.playerId === p.id || e.partnerId === p.id);
+  const direct = entries.find(e => e.playerId === p.id);
+  const canMove = request && onTrade && !p.nextSeasonContract && p.contract?.yearsRemaining !== 0;
+  const inactive = !canPlay || Boolean(p.injury) || p.contract?.yearsRemaining === 0;
+  const say = pledge ? 'We agreed on my role. Let’s see how the next few games go.'
+    : request ? 'I’ve asked for a move. It’ll take a real change in my minutes to convince me to stay.'
+    : direct?.body ?? profile.voice;
+  const historyEntries = entries.filter(e => e.body !== say);
+  const act = (kind: TalkAction) => onTalk(p.id, kind, room.serial, kind === 'paired' ? mate?.id : undefined);
+  return <article className="room-meeting" aria-label={'One-to-one with ' + p.name}>
+    <div className="room-hero">
+      <div className="room-emblem"><TeamLogo club={team} teamId={team.id} teamName={team.name} size={190} decorative /></div>
+      <div className="room-photo"><PlayerPortrait player={p} team={team} cutout /></div>
+      <div className="room-bio">
+        <p className="eyebrow">{p.position} &nbsp; / &nbsp; {p.role} &nbsp; / &nbsp; Age {p.age}</p>
+        <h3>{p.name}</h3>
+        <strong>{profile.name}</strong>
+        <p>{profile.description}</p>
+      </div>
+    </div>
+    <dl className="room-numbers">
+      <div><dt>Trust in you</dt><dd>{signed(trust)}</dd></div>
+      <div><dt>Morale</dt><dd>{p.morale}<small> / 99</small></dd></div>
+      <div><dt>{minutes.length ? 'Last ' + games(minutes.length) : 'Minutes per game'}</dt><dd>{minutes.length ? average(minutes) : '—'}<small>{minutes.length ? ' MPG' : ''}</small></dd></div>
+      <div><dt>{p.contract?.promisedMinutes ? 'Contract role' : 'Role target'}</dt><dd>{target}<small> MPG</small></dd></div>
+    </dl>
+    <section className="room-talk">
+      <div className="room-heading"><MessagesSquare size={18}/><h4>{request ? 'Transfer request' : 'One-to-one'}</h4></div>
+      <div aria-live="polite">
+        <blockquote>“{say}”</blockquote>
+        {direct && (direct.morale !== 0 || direct.trust !== 0) && <p className="room-delta">{direct.subject} · {signed(direct.trust)} trust · {signed(direct.morale)} morale</p>}
+      </div>
+      {blocked ? <p>Finish the current game before making a commitment.</p> : <>
+        {pledge ? <div className="room-progress">
+          <strong>Role review · {pledge.minutes.length} of 3 games</strong>
+          <div className="room-slots">{[0, 1, 2].map(i => <span key={i} data-done={pledge.minutes[i] !== undefined}>
+            Game {i + 1} &nbsp; {pledge.minutes[i] === undefined ? '—' : Number(pledge.minutes[i].toFixed(1)) + ' min'}</span>)}</div>
+          <p>Target of {target} MPG across three games when fit. {pledge.minutes.length ? 'Current average is ' + average(pledge.minutes) + ' MPG.' : 'Injuries pause the count.'}
+            {request && ' Meet it to withdraw the request.'}</p>
+        </div> : cooldown ? <p>Next conversation in {games(cooldown)}.</p> : <>
+          {request && <p>{request === 'broken' ? 'You missed the agreed minutes.' : 'A long spell without enough court time led to this request.'} Renewals are on hold. Meet a three-game target to rebuild trust.</p>}
+          <div className="room-actions">
+            {!request && <>
+              <button type="button" onClick={() => act('check-in')}><HeartHandshake size={18}/>Offer support</button>
+              <button type="button" onClick={() => act('challenge')}><Target size={18}/>Challenge player</button>
+            </>}
+            <button type="button" disabled={inactive} onClick={() => act('pledge')}><MessagesSquare size={18}/>Promise {target} MPG</button>
+          </div>
+          <p className="room-hint">{inactive ? p.injury ? 'Wait for medical clearance before promising minutes.'
+            : 'Playing-time reviews open when a game is scheduled.' : 'Your promise covers the next three games when the player is fit. A missed target can lead to a transfer request. Set minutes in Tactics.'}</p>
+        </>}
+        <div className="room-links">
+          {canMove && <button type="button" onClick={() => onTrade(p.id)}>Explore trade <ArrowRight size={15}/></button>}
+          <button type="button" onClick={onTactics}>Open Tactics <ArrowRight size={15}/></button>
+          <button type="button" onClick={onContracts}>Review contracts <ArrowRight size={15}/></button>
+        </div>
+        {request && !canMove && <p className="room-hint">A trade is unavailable. You can review the contract and release rules or rebuild the player’s trust on court.</p>}
+      </>}
+    </section>
+    <section className="room-pair">
+      <div className="room-heading"><Users size={18}/><h4>Teammate partnership</h4></div>
+      {partner && pair ? <div className="room-partner"><PlayerPortrait player={partner} team={team} compact decorative />
+        <div><strong>{partner.name} · {pair.games} of 3 games</strong><p>{pair.shared} of 2 qualifying games together</p></div></div>
+        : mate && !inactive && !blocked ? <div className="room-pick">
+          <select aria-label="Choose a teammate" value={mate.id} onChange={e => setPartner(e.target.value)}>
+            {eligible.map(m => <option key={m.id} value={m.id}>{m.name} · {m.position}</option>)}
+          </select>
+          <button type="button" onClick={() => act('paired')}>Pair players</button>
+        </div> : <p>No new partnerships available right now.</p>}
+      <p className="room-hint">Give both players at least five minutes each in two of their next three games together to improve morale and trust. Only games when both are fit count.</p>
+      {room.pairs.filter(x => x.games === 3 && (x.a === p.id || x.b === p.id)).reverse().slice(0, 3).map(x =>
+        <p className="room-link-result" key={x.season + otherMember(x, p.id)}>{team.roster.find(m => m.id === otherMember(x, p.id))?.name} · {x.shared >= 2 ? 'Strong link' : 'Still developing'} · Season {x.season}</p>)}
+    </section>
+    {historyEntries.length > 0 && <section className="room-history"><h4>Recent conversations</h4>
+      {historyEntries.slice(0, 5).map(e => <div key={e.id}>
+        <small>Season {e.season} · {e.game ? 'After game ' + e.game : 'Preseason'}</small>
+        <strong>{e.subject}</strong>
+        <p>{e.partnerId === p.id ? 'With ' + (team.roster.find(x => x.id === e.playerId)?.name ?? 'a former teammate') : e.body}</p>
+      </div>)}</section>}
+  </article>;
+}

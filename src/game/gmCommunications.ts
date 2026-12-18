@@ -1,4 +1,5 @@
 import { pressNotes, type PressNote } from './postgamePress';
+import { roomMessages, type RoomState } from './dressingRoom';
 import { contractEmail } from './contractNegotiation';
 import { tradeEmail } from './clubTrades';
 import type { Team } from '../types/basketball';
@@ -23,6 +24,7 @@ export function replyState(reply: ReplyRecord, clock: GMClock) {
 }
 export const followUpId = (id: string) => `${id}-follow-up`;
 export type GMCommunications = {
+  room?: RoomState;
   press?: { version: 1; notes: PressNote[] };
   read?: string[];
   replies?: Record<string, ReplyRecord>;
@@ -30,6 +32,7 @@ export type GMCommunications = {
 };
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
+  meetingLink?: string;
   interviewTrust?: number;
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
@@ -91,7 +94,7 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
       playerId: reaction.playerId, date: `Season ${note.season} · Game ${note.game}`, subject: `Club TV · ${note.opponent}`,
       body: reaction.message, interviewTrust: reaction.change, archived: !team.roster.some(p => p.id === reaction.playerId) });
   }
-  return out;
+  return [...roomMessages(history, team), ...out];
 }
 
 export function hasReadGMMessage(history: CareerHistory, id: string) {

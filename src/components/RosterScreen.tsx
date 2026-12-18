@@ -8,7 +8,7 @@ import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, PlayerRole, RotationEntry, Team } from '../types/basketball';
-import { PlayerProfileScreen, type ProfileData } from './PlayerProfileScreen';
+import { PlayerProfileScreen, type ProfileData, type ProfileRoom } from './PlayerProfileScreen';
 import { RosterComparison } from './RosterComparison';
 import '../styles/roster.css';
 
@@ -16,6 +16,7 @@ type RosterScreenProps = {
   team: Team;
   results: SimulatedGameResult[];
   profileData: ProfileData;
+  room?: ProfileRoom;
   /** Club titles including those won during the career; defaults to the club's fixed record. */
   titles?: number;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
@@ -34,7 +35,7 @@ const sorts = ['Role', 'MIN', 'OVR', 'POT', 'Age', 'PPG'] as const;
 
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
-export function RosterScreen({ team, results, profileData, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
+export function RosterScreen({ team, results, profileData, room, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
   const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
   const [position, setPosition] = useState<Player['position'] | ''>('');
   const [sortBy, setSortBy] = useState<typeof sorts[number]>('Role');
@@ -65,7 +66,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
     };
     setSelectedPlayerId(id);
   }
-  if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} back={() => setSelectedPlayerId(null)} />;
+  if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} room={room} back={() => setSelectedPlayerId(null)} />;
 
   const culture = clubCulture(team);
   const profile = culture && getTeamProfile(team.id);
@@ -167,6 +168,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
               team={team}
               key={player.id}
               line={lines.get(player.id)}
+              transferRequested={room?.requests.includes(player.id)}
               slot={plan.get(player.id)!}
               onSelectPlayer={openProfile}
               onChangePlayerPosition={onChangePlayerPosition}
@@ -320,12 +322,14 @@ type RosterRowProps = {
   team: Team;
   slot: RotationEntry;
   line?: SeasonPlayerRow;
+  transferRequested?: boolean;
   onSelectPlayer: (playerId: string) => void;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
-function RosterRow({ player, team, slot, line, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
+function RosterRow({ player, team, slot, line, transferRequested, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
   const warmup = useDossierWarmup(player.appearance);
+  const status = getPlayerStatusTag(player);
   return (
     <div className="roster-row">
       <div className="roster-player-cell">
@@ -335,7 +339,9 @@ function RosterRow({ player, team, slot, line, onSelectPlayer, onChangePlayerPos
           <span className="roster-player-copy">
             <strong>{player.name}</strong>
             <small id={`roster-note-${player.id}`}>
-              {player.archetype} · <span className={player.injury ? 'injury' : undefined}>{getPlayerStatusTag(player)}</span>
+              {player.archetype}
+              {(!transferRequested || status !== 'Stable') && <> · <span className={player.injury ? 'injury' : undefined}>{status}</span></>}
+              {transferRequested && <b className="roster-transfer">Transfer requested</b>}
             </small>
           </span>
         </button>

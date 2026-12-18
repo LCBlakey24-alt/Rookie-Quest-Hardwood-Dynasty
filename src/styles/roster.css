@@ -9,6 +9,7 @@
 }
 .roster-screen .roster-row .roster-slot { font-weight: 700; color: var(--office-muted); }
 .roster-screen .roster-row .roster-slot[data-starter=true] { color: var(--club-accent); }
+.roster-screen .roster-transfer { display: block; margin-top: .15rem; color: #ffbd94; }
 .roster-screen .roster-summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 .roster-screen .primary-action {
   width: auto; display: inline-flex; align-items: center; justify-content: center;

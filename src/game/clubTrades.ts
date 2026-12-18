@@ -1,3 +1,4 @@
+import { pruneRoom } from './dressingRoom';
 import { BSBL_RULES, usesIdentifiedFixtures } from './competitionRules';
 import type { CareerHistory } from '../types/careerSave';
 import type { Player, Team } from '../types/basketball';
@@ -243,7 +244,7 @@ export function confirmClubTrade(context: TradeContext, offerNumber?: number) {
   const completed: CompletedClubTrade = { rivalId, outgoingId, incomingId, rivalName, outgoingName, incomingName,
     season: clock.season, round: context.round! };
   const recent = Array.isArray(history.completedClubTrades) ? history.completedClubTrades : [];
-  return { team: moved, history: { ...history,
+  return { team: moved, history: { ...pruneRoom(history, moved),
     rivalRosters: { ...history.rivalRosters, [rivalId]: preview.nextRivalCore.roster },
     freeAgentMarket: availableMarket(history, team).filter(({ player }) => player.id !== outgoingId && player.id !== incomingId),
     replacementWageLimit: baseReplacementWageLimit(history, team),

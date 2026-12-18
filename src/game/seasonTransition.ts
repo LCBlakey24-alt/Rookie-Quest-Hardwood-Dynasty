@@ -1,3 +1,4 @@
+import { pruneRoom } from './dressingRoom';
 import { resolveNablCouncil } from './nablCouncil';
 import { rollMatchdaySeason } from './matchdayFinance';
 import { settleClubBudget } from './clubBudgets';
@@ -123,7 +124,7 @@ export function startNextSeason(input: SeasonFinish) {
   const withPublicStats = recordPublicFreeAgentBoxScores(withRookies, season, regularResults, playoffResults, team.id);
   return {
     season: season + 1,
-    history: { ...withPublicStats,
+    history: { ...pruneRoom(withPublicStats, returning, season + 1),
       rivalWorkload: undefined,
       ...(moved ? { iberianPyramid: moved.membership,
         iberianLastMovement: { season, moves: moved.moves, companionLeague: moved.companionLeague, companionStandings: moved.companionStandings } } : {}),
