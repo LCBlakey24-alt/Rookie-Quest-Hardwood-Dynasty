@@ -2,11 +2,17 @@
 
 Choose **Coach Live** on match day or for an eligible playoff fixture. Pick **Tip Off** for continuous play or **Play Next Minute** for one game-clock minute. The game stops at each period break under the competition's clock rules. A tie at the end of regulation leads to playable five-minute overtime periods.
 
+## Choose which plays to watch
+
+**Highlights** is the default above the court. It shows three-pointers, assisted finishes at the rim, scores that tie the game or change the lead, steals, blocks and substitutions. In the final regulation period and overtime, it also includes baskets and made free throws that leave either side within five points or take them out of that range.
+
+Choose **Every play** to see the full sequence. Switching coverage keeps the current play and takes effect on the next one. The browser remembers your preference. Skipped possessions still count towards the score and stats. You can follow the full commentary below the court or tick **Key plays only** to filter that list separately.
+
 ## Read the court
 
 Circles are the home side and squares are the visitors. Markers use the match kits. The highlighted player is featured beside the floor. Use **Follow ball** to zoom in, or toggle it off for the full court. Reduced motion groups the commentary by minute and shows static positions.
 
-The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
+The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
 
 ## Make a substitution
 
@@ -16,7 +22,7 @@ The simulation records the players involved, their lineups, the score and the sh
 
 ## Watch a replay
 
-**Instant replay** pauses the match. It opens on the last few revealed plays, or on the most recent play in reduced motion. Seek with the timeline, step through individual plays, filter by period or scoring plays, and switch between half, normal and double speed. On a controller, press A to edit the timeline, use the D-pad to move, then press A to confirm or B to undo. Closing the replay leaves the match paused.
+**Instant replay** pauses the match. It opens on the last few revealed plays, or on the most recent play in reduced motion. Seek with the timeline, step through individual plays, filter by highlights, period or scoring plays, and switch between half, normal and double speed. On a controller, press A to edit the timeline, use the D-pad to move, then press A to confirm or B to undo. Closing the replay leaves the match paused. Completed highlight reels include the closing score.
 
 The engine resolves a minute at a time. Playback speed and replay controls never advance the simulation themselves. A reload restores the last committed minute, including its full commentary, score, lineup, tactics and random state.
 

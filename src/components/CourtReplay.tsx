@@ -3,15 +3,19 @@ import { ChevronLeft, ChevronRight, Film, Pause, Play, RotateCcw, X } from 'luci
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { courtFrames } from '../game/courtTape';
 import { isScoring } from '../game/courtMotion';
+import { isCourtHighlight } from '../game/courtHighlights';
+import { coveragePreference, courtCoverage, movementTime, type Coverage } from '../game/courtPlayback';
+import { readLocalPreference } from '../game/localSave';
+import { usePlayClock } from './usePlayClock';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { reportClub } from '../game/matchPresentation';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { TacticalCourt, type CourtGame } from './TacticalCourt';
 
-type Props = { game: CourtGame; instant?: boolean; onOpen?: () => void; reduced?: boolean };
+type Props = { game: CourtGame; instant?: boolean; coverage?: Coverage; onOpen?: () => void; reduced?: boolean };
 
-export function ReplayButton({ game, instant, onOpen, reduced }: Props) {
+export function ReplayButton({ game, instant, coverage, onOpen, reduced }: Props) {
   const [open,setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return <>
@@ -19,27 +23,49 @@ export function ReplayButton({ game, instant, onOpen, reduced }: Props) {
       aria-haspopup="dialog" onClick={() => { onOpen?.(); setOpen(true); }}>
       <Film size={18} aria-hidden="true" />{instant ? 'Instant replay' : 'Watch replay'}
     </button>
-    {open && createPortal(<Replay game={game} instant={instant} reduced={reduced} close={() => {
+    {open && createPortal(<Replay game={game} instant={instant} coverage={coverage} reduced={reduced} close={() => {
       setOpen(false);
       button.current?.focus({preventScroll:true});
     }} />, document.body)}
   </>;
 }
 
-function Replay({ game, instant, reduced, close }: Props & { close: () => void }) {
+function Replay({ game, instant, reduced, coverage, close }: Props & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [quiet,setQuiet] = useState(() => Boolean(reduced || document.body.classList.contains('reduced-motion') ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches));
-  const [filter,setFilter] = useState('all');
-  const [position,setPosition] = useState(instant ? Math.max(0,game.frames.length-(quiet ? 1 : 4)) : 0);
+  const { frames, rules } = game;
+  const highlights = useMemo(() => {
+    const selected = new Set<number>();
+    let lastBasket = -1;
+    frames.forEach((frame,i) => {
+      if (isCourtHighlight(frame,rules)) selected.add(i);
+      if (isScoring(frame)) lastBasket = i;
+    });
+    // Include the closing score in a completed highlights reel, even in
+    // a blowout. Never use the end of a live excerpt to pick a highlight.
+    if (!instant && lastBasket >= 0) selected.add(lastBasket);
+    return selected;
+  }, [frames, rules, instant]);
+  const [filter,setFilter] = useState<string>(() => highlights.size
+    ? coverage ?? courtCoverage(readLocalPreference(coveragePreference)) : 'all');
+  function indexes(mode: string) {
+    return frames.flatMap((frame,i) => {
+      if (mode === 'all') return [i];
+      if (mode === 'highlights') return highlights.has(i) ? [i] : [];
+      if (mode === 'scores') return isScoring(frame) ? [i] : [];
+      return frame.period === Number(mode) ? [i] : [];
+    });
+  }
+  const choices = indexes(filter);
+  const [position,setPosition] = useState(() => choices[instant ? Math.max(0,choices.length-(quiet ? 1 : 3)) : 0]);
   const [state,setState] = useState<'playing' | 'paused' | 'stopped' | 'ended'>(quiet ? 'stopped' : 'playing');
   const [iteration,setIteration] = useState(0);
-  const elapsed = useRef(0);
+  const [moving,setMoving] = useState(!quiet);
+  const pending = !quiet && moving;
   const playing = state === 'playing';
   const [rate,setRate] = useState(1);
-  const duration = 1900 / rate;
-  const { frames, rules } = game;
-  const choices = frames.flatMap((frame,i) => filter === 'all' || (filter === 'scores' ? isScoring(frame) : frame.period === Number(filter)) ? [i] : []);
+  const duration = movementTime(frames[position], 'highlights', 'Medium') / rate;
   const current = choices.indexOf(position);
   const next = choices[current+1];
   const prior = choices[current-1];
@@ -54,31 +80,21 @@ function Replay({ game, instant, reduced, close }: Props & { close: () => void }
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, [reduced]);
-  useEffect(() => {
-    if (!playing) return;
-    // Keep the same point in a play across pauses and speed changes.
-    const start = performance.now();
-    let finished = false;
-    const timer = window.setTimeout(() => {
-      finished = true;
-      elapsed.current = 0;
-      if (next === undefined) setState('ended');
-      else setPosition(next);
-    }, duration * (1 - elapsed.current));
-    return () => {
-      window.clearTimeout(timer);
-      if (!finished) elapsed.current = Math.min(1,elapsed.current + (performance.now() - start) / duration);
-    };
-  }, [duration, playing, next, position]);
+  usePlayClock([iteration,position,pending].join('/'), playing, pending ? duration : (quiet ? 1900 : 700)/rate, () => {
+    if (pending) setMoving(false);
+    else if (next === undefined) setState('ended');
+    else { setPosition(next); setMoving(!quiet); }
+  });
   function seek(index: number) {
     setState('stopped');
+    setMoving(false);
     setPosition(index);
     setIteration(i => i + 1);
   }
   function toggle() {
     if (state === 'ended') setPosition(choices[0]);
     if (state === 'stopped' || state === 'ended') {
-      elapsed.current = 0;
+      setMoving(!quiet);
       setIteration(i => i + 1);
     }
     setState(playing ? 'paused' : 'playing');
@@ -91,7 +107,7 @@ function Replay({ game, instant, reduced, close }: Props & { close: () => void }
       <button onClick={() => dialog.current?.close()}><X size={16} aria-hidden="true"/>{instant ? 'Back to match' : 'Close replay'}</button>
     </header>
     <div className="court-panel">
-      <TacticalCourt {...game} replay iteration={iteration} position={position} duration={duration} quiet={quiet} paused={!playing} />
+      <TacticalCourt {...game} replay iteration={iteration} position={position} previous={prior ?? -1} pending={pending} duration={duration} quiet={quiet} paused={!playing} />
       <div className="court-transport">
         <label>
           <span>Play {current+1} of {choices.length}</span>
@@ -108,8 +124,9 @@ function Replay({ game, instant, reduced, close }: Props & { close: () => void }
           <select aria-label="Replay plays" value={filter} onChange={event => {
             const choice = event.target.value;
             setFilter(choice);
-            seek(frames.findIndex(frame => choice === 'all' || (choice === 'scores' ? isScoring(frame) : frame.period === Number(choice))));
+            seek(indexes(choice)[0]);
           }}>
+            {highlights.size > 0 && <option value="highlights">Highlights</option>}
             <option value="all">All plays</option>
             {frames.some(isScoring) && <option value="scores">Scoring plays</option>}
             {periods.map(period => <option key={period} value={period}>{livePeriodLabel(period,rules)}</option>)}

@@ -20,6 +20,8 @@ with sync_playwright() as pw:
     court = page.get_by_role('region', name='Tactical court', exact=True)
     expect(court.locator('[data-runner]')).to_have_count(10)
     expect(button('Instant replay')).to_be_disabled()
+    coverage = page.get_by_label('Court coverage')
+    expect(coverage).to_have_value('highlights')
     button('Make substitution').click()
     expect(button('Confirm substitution')).to_be_disabled()
     page.keyboard.press('Escape')
@@ -48,6 +50,8 @@ with sync_playwright() as pw:
     button('Instant replay').click()
     dialog = page.get_by_role('dialog', name='Match replay')
     expect(dialog).to_be_visible()
+    clips = page.get_by_label('Replay plays')
+    expect(clips).to_have_value('highlights')
     expect(dialog.locator('[data-runner]')).to_have_count(10)
     score = page.locator('.broadcast-board')
     frozen = score.inner_text()
@@ -69,6 +73,17 @@ with sync_playwright() as pw:
     expect(button('Instant replay')).to_be_focused()
     assert score.inner_text() == frozen
     expect(court.locator('.court-subs-bar')).to_contain_text('Finish this minute')
+    # A different coverage setting must not replay the held shot, advance
+    # the live score or reveal its result in the player card.
+    stage = court.locator('.court-stage')
+    expect(stage).to_have_attribute('data-phase','playing')
+    expect(stage.locator('.court-kicker b')).to_have_count(0)
+    page.wait_for_timeout(120)
+    held = ball.evaluate(transform)
+    coverage.select_option('all')
+    page.wait_for_timeout(240)
+    assert score.inner_text() == frozen
+    assert held == ball.evaluate(transform), 'Coverage change moved a paused ball'
     page.emulate_media(reduced_motion='reduce')
     expect(button('Make substitution')).to_be_enabled()
     expect(court.locator('.court-feature h2')).not_to_have_text('Ready for tip-off')
@@ -78,6 +93,8 @@ with sync_playwright() as pw:
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)
     page.reload()
     button('Continue').click()
+    expect(coverage).to_have_value('all')
+    coverage.select_option('highlights')
     expect(button('Instant replay')).to_be_enabled()
     for _ in range(80):
         if button('View Results').count():
@@ -88,12 +105,19 @@ with sync_playwright() as pw:
     button('Watch replay').click()
     expect(dialog.locator('.court-lens > svg')).to_be_visible()
     assert dialog.locator('.court-lens > svg').bounding_box()['height'] > 250
+    expect(clips).to_have_value('highlights')
+    timeline.press('End')
+    assert dialog.locator('.court-hud b').all_text_contents() == final
+    reel = int(timeline.get_attribute('max')) + 1
+    clips.select_option('all')
+    full = int(timeline.get_attribute('max')) + 1
+    assert 0 < reel < full, (reel, full)
     timeline.press('End')
     assert dialog.locator('.court-hud b').all_text_contents() == final
     button('Previous play').click()
     button('Next play').click()
     page.get_by_label('Replay plays').select_option('scores')
-    expect(dialog.locator('.court-kicker')).to_contain_text('PTS')
+    expect(dialog.locator('.court-kicker')).to_contain_text('PT')
     page.get_by_label('Replay plays').select_option('1')
     expect(dialog.locator('.court-kicker')).to_contain_text('Q2')
     for width in (360, 740, 1280):
