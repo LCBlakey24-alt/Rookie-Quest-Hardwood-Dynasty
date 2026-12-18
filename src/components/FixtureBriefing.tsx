@@ -2,7 +2,7 @@ import { venueArt } from './venueArt';
 import { KitThumbnail } from './UniformImage';
 import { kitSides, type KitSide } from '../game/clubVisuals';
 import { shirtContrast, fixtureKits, type KitPair } from '../game/fixtureUniforms';
-import { getTeamProfile } from '../data/teamProfiles';
+import { clubArena } from '../data/clubCulture';
 import { clubThemeProperties } from '../game/clubTheme';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -56,7 +56,7 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results, 
     || (game.homeTeamId === away.id && game.awayTeamId === home.id)).at(-1);
   const lastHome = meeting?.homeTeamId === home.id ? home : away;
   const lastAway = lastHome === home ? away : home;
-  const venue = fixture.neutralVenue ? 'Neutral court' : getTeamProfile(home.id)?.arena || home.city;
+  const venue = fixture.neutralVenue ? 'Neutral court' : clubArena(home.id, home.city);
   const average = (row: Standing | undefined, stat: 'pointsFor' | 'pointsAgainst') =>
     row?.played ? (row[stat] / row.played).toFixed(1) : '—';
   const recommended = kits && fixtureKits(home, away, 0, fixture.id);

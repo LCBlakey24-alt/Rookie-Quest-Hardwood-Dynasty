@@ -12,6 +12,8 @@ For Codex or Claude Code: “Read the README, AGENTS.md and the game specificati
 
 The specification distinguishes the default branch, development candidates and the [public browser playtest](https://hardwood-dynasty-playtest.lcblakey24.chatgpt.site/). It does not describe every planned feature as shipped.
 
+[Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
+
 ## Vision
 
 Hardwood Dynasty is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.

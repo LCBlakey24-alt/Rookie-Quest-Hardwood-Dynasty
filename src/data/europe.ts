@@ -22,7 +22,7 @@ const continental: ClubSpec[] = [
   ['Milan', 'Spindles', 'MIS', '#B74361', 'Italy'], ['Bologna', 'Porticoes', 'BLP', '#CC7744', 'Italy'],
   ['Athens', 'Marble', 'ATM', '#358A85', 'Greece'], ['Piraeus', 'Beacons', 'PIB', '#8D57A7', 'Greece'],
   ['Istanbul', 'Straits', 'ISS', '#AD7838', 'Türkiye'], ['Izmir', 'Gulf', 'IZG', '#BA4D60', 'Türkiye'],
-  ['Belgrade', 'Confluence', 'BEC', '#417BBC', 'Serbia'], ['Ljubljana', 'Dragons', 'LJD', '#488462', 'Slovenia'],
+  ['Belgrade', 'Confluence', 'BEC', '#417BBC', 'Serbia'], ['Ljubljana', 'Zmaji', 'LJD', '#488462', 'Slovenia'],
   ['Kaunas', 'Current', 'KAC', '#688C43', 'Lithuania'], ['Riga', 'Amber', 'RIA', '#BC7A2F', 'Latvia'],
   ['Zagreb', 'Forges', 'ZAF', '#B05073', 'Croatia'], ['Prague', 'Spire', 'PRS', '#526DAF', 'Czechia'],
   ['Bucharest', 'Arches', 'BUA', '#6B57B8', 'Romania'], ['Brussels', 'Mosaic', 'BRM', '#498DA6', 'Belgium'],

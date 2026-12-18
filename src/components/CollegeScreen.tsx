@@ -6,6 +6,7 @@ import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import { useMemo, useState } from 'react';
 import { collegeClassLabels, collegeConferences, type CollegeTeam } from '../data/collegeTeams';
+import { clubCulture } from '../data/clubCulture';
 import { collegeCandidates, collegeOverview, collegeWinner, type CollegeCandidate, type CollegeFixture, type CollegeSeason, type CollegeRecap } from '../game/collegeCompetition';
 import { recruitmentScouts } from '../game/recruitment';
 import type { StaffDepartment } from '../game/staffDepartment';
@@ -29,6 +30,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
   const availableScout=scouts.find(s=>s.id===scoutId)?.id??scouts[0]?.id??'';
   const idMap=useMemo(()=>new Map(teams.map(t=>[t.id,t])),[teams]);
   const selectedSchool=idMap.get(school);
+  const culture=selectedSchool && clubCulture(selectedSchool.id);
   const view=useMemo(()=>collegeOverview(teams,schedule,state.games),[teams,schedule,state.games]);
   const candidates=useMemo(()=>section==='Prospect board'?collegeCandidates(teams,state.games):[],[section,teams,state.games]);
   const selection=candidates.filter(({player,school:club})=>(school==='all'||school===club.id)
@@ -106,6 +108,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
         <TeamLogo club={selectedSchool} teamId={selectedSchool.id} teamName={selectedSchool.name} logoSrc={selectedSchool.logoUrl} size={48} decorative />
         <div><p className="eyebrow">Prospect board</p>
           <h3 aria-label={selectedSchool.name}><ClubWordmark team={selectedSchool} /></h3>
+          {culture && <p className="muted"><strong>{culture.arena}</strong> · {culture.tradition}</p>}
         </div>
       </header> : <h3>College prospect board</h3>}
       {previous?.reports?.length ? <details><summary>Archived scout reports · season {previous.season}</summary>

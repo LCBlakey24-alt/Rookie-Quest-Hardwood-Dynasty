@@ -1,6 +1,7 @@
 import { ChevronRight, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { readRecording } from '../game/replayArchive';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { ReplayButton } from './CourtReplay';
@@ -35,8 +36,9 @@ export function GameReportButton({ game, teams, children, className = '' }: Matc
 
 // Saved facts only. Staff requests, press choices and today's fitness report
 // belong to the current game and must never be attached to an older fixture.
-function PastReport({ game, teams, home, away, close }: Match & { home: Team; away: Team; close: () => void }) {
+function PastReport({ game: result, teams, home, away, close }: Match & { home: Team; away: Team; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const game = useMemo(() => result.recording ? readRecording(result) ?? result : result, [result]);
   const recording = useMemo(() => savedCourtGame(game, teams), [game, teams]);
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -49,6 +51,7 @@ function PastReport({ game, teams, home, away, close }: Match & { home: Team; aw
     <div className="match-result-screen">
       <ResultScorecard game={game} home={home} away={away} recording={recording} />
       {recording && <ReplayButton game={recording} />}
+      {game.recording && !recording && <p role="status">Recording unavailable. Only saved match details are shown.</p>}
       <section className="result-grid result-report-section" aria-label="Player box scores">
         <TeamBoxScorePanel team={home} partial={!game.homeBoxScore}
           boxScore={game.homeBoxScore ?? game.topPerformers.filter(row => row.teamId === home.id)} />

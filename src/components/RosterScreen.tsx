@@ -1,3 +1,4 @@
+import { clubCulture } from '../data/clubCulture';
 import { normaliseRotation } from '../game/rotation';
 import { aggregateSeasonPlayers, type SeasonPlayerRow } from '../game/seasonPlayerStats';
 import { PlayerPortrait } from './PlayerPortrait';
@@ -67,6 +68,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
   if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} back={() => setSelectedPlayerId(null)} />;
 
   const profile = getTeamProfile(team.id);
+  const culture = clubCulture(team.id);
   const plan = new Map(normaliseRotation(team, profileData.rotation).map(slot => [slot.playerId, slot]));
   const sortedRoster = [...team.roster].sort((a, b) => {
     if (sortBy === 'OVR') return b.overall - a.overall;
@@ -250,16 +252,20 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
         </div>
 
         <div className="assistant-notes">
-          {profile && (
+          {culture && (
             <>
               <div className="assistant-note">
                 <strong>Arena</strong>
-                <span>{profile.arena} · {profile.motto}</span>
+                <span>{culture.arena}{profile && ' · ' + profile.motto}</span>
               </div>
               <div className="assistant-note">
                 <strong>Fan Culture</strong>
-                <span>{profile.fanCulture}</span>
+                <span>{culture.tradition}</span>
               </div>
+            </>
+          )}
+          {profile && (
+            <>
               <div className="assistant-note">
                 <strong>Rivalries</strong>
                 <span>{profile.rivalries.join(' · ')}</span>

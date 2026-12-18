@@ -7,6 +7,7 @@ import type { LeagueKey } from '../data/competitions';
 import { formatForNationalKey, type NationalKey } from '../data/nationalFormats';
 import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
+import { ClubGuide } from './ClubGuide';
 import type { Standing, Team } from '../types/basketball';
 
 type LeagueScreenProps = {
@@ -60,6 +61,7 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
         {competitionRules(league, standings.length, usesBSBLRules).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
         {league === 'BSBL' && usesBSBLRules && !final && <p className="muted">The table is provisional until all regular-season games are played.</p>}
       </details>
+      <ClubGuide teams={teams} userTeamId={userTeamId} />
       {rollover && <p className="muted" aria-label="Rival offseason changes">
         Season {rollover.season} rival offseason · {rollover.signings} signings · {rollover.renewed} renewals · {rollover.released} deals expired without renewal · {rollover.retired} retirements
       </p>}

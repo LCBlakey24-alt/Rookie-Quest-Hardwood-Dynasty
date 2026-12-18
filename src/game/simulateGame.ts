@@ -50,6 +50,7 @@ export type SimulatedGameResult = {
   summary: string;
   playByPlay?: string[];
   liveReplay?: LiveReplay;
+  recording?: import('./replayArchive').PackedRecording;
   managerPreparation?: PracticeEffect[];
   // Captured from the prepared routine, so a later appointment does not rewrite this report.
   postgameLead?: PostgameLead | null;

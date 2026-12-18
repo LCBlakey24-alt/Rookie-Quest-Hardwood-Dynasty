@@ -1,4 +1,6 @@
 // Original two-tone silhouettes. The cut-outs survive at standings and scorebug size.
+import { worldIdentities } from '../data/worldIdentity';
+import { varsityMark } from './varsityMark';
 import { blend, contrast } from './clubTheme';
 import { seededDrawKey } from './competitionRules';
 import type { Team } from '../types/basketball';
@@ -56,9 +58,11 @@ function pigment(raw: string, fallback: string) {
   return /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback;
 }
 
+const clubCodes = new Map(Object.values(worldIdentities).map(([name, code]) => [name, code]));
+
 export function clubInsignia(name: string) {
   const nickname = name.replace(/ College$/, '').trim().split(/\s+/).at(-1)?.toLowerCase() ?? '';
-  return byName.get(nickname);
+  return byName.get(nickname) ?? (clubCodes.has(name) ? 'varsity' : undefined);
 }
 
 const header = '<svg xmlns="http://www.w3.org/2000/svg" data-club-crest="1"';
@@ -77,7 +81,9 @@ function orlandoComet(variant: CrestVariant, field: string, ink: string, light: 
 
 export function clubCrestImage(team: CrestClub, variant: CrestVariant = 'badge') {
   const motif = clubInsignia(team.name) ?? 'compass';
-  const art = insignias[motif];
+  const art = motif === 'varsity'
+    ? { body: '', detail: 'M2 5H30L27 7H5ZM5 25H27L16 28Z' }
+    : insignias[motif];
   const primary = pigment(team.primaryColor, '#4067a2');
   const secondary = pigment(team.secondaryColor, '#172132');
   const field = blend(secondary, '#0c131b', .52);
@@ -90,13 +96,14 @@ export function clubCrestImage(team: CrestClub, variant: CrestVariant = 'badge')
   }
   const frame = outlines[seededDrawKey(team.id, 'club-crest-frame-v1') % outlines.length];
   const code = team.shortName.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
+  const initials = motif === 'varsity' ? varsityMark(clubCodes.get(team.name)!, variant === 'mono' ? '#f4f4ed' : light) : '';
   let mark: string;
   if (variant === 'mono') {
-    mark = `<path d="${art.body} ${art.detail ?? ''}" fill-rule="evenodd" fill="#f4f4ed"/>`;
+    mark = initials + `<path d="${art.body} ${art.detail ?? ''}" fill-rule="evenodd" fill="#f4f4ed"/>`;
   } else {
     const full = variant === 'badge';
     const base = `<path d="${frame}" fill="${field}" stroke="${ink}" stroke-width="${full ? 4 : 7}"/>`;
-    const icon = `<path d="${art.body}" fill-rule="evenodd" fill="${light}"/>` +
+    const icon = (initials || `<path d="${art.body}" fill-rule="evenodd" fill="${light}"/>`) +
       (art.detail ? `<path d="${art.detail}" fill-rule="evenodd" fill="${ink}"/>` : '');
     // Broad field division and an inset nameplate are reserved for the full crest.
     const division = full ? `<clipPath id="field"><path d="${frame}" transform="translate(3.8 3.8) scale(.92)"/></clipPath><g clip-path="url(#field)"><path d="M2 43 96 9v12L2 56Z" fill="${ink}" opacity=".22"/><path d="M2 58 96 24v2L2 60Z" fill="${ink}"/><path d="M1 71h94v22H1Z" fill="${ink}"/></g>` : '';

@@ -79,7 +79,8 @@ import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { MatchScoreboard } from './components/MatchScoreboard';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
-import { discardOlderLiveReplay, finishLiveCoaching, livePeriodLabel, liveTime, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { compactRecording } from './game/replayArchive';
+import { finishLiveCoaching, livePeriodLabel, liveTime, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -100,6 +101,7 @@ import { ControllerHints, ControllerPromptBar } from './components/ControllerHin
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
+import { ReplayLibrary } from './components/ReplayLibrary';
 import { MatchResultScreen } from './components/MatchResultScreen';
 import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { LeagueLeadersPanel } from './components/LeagueLeadersPanel';
@@ -1311,9 +1313,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     if (!result) return;
     runSimAction(() => {
       const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pendingMatch.gate, undefined, result);
-      if (modernFixtures) settled.result.fixtureId = pendingMatch.fixtureId;
-      const previousRegular = results.map(discardOlderLiveReplay);
-      const previousPlayoffs = playoffResults.map(discardOlderLiveReplay);
+      settled.result.fixtureId = pendingMatch.fixtureId;
+      const previousRegular = results.map(game => compactRecording(game, currentSeason));
+      const previousPlayoffs = playoffResults.map(game => compactRecording(game, currentSeason));
       setResults(playoff ? previousRegular : [...previousRegular, settled.result]);
       setPlayoffResults(playoff ? [...previousPlayoffs, settled.result] : previousPlayoffs);
       commitBatchState(settled.state);
@@ -2284,6 +2286,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           <FirstWeekReview team={selectedTeam} decision={weekChoice} game={firstWeekResult}
             openTactics={() => setActiveView('Tactics')}
             finish={() => chooseFirstWeek({ ...weekChoice, reviewed: true })} />
+        )}
+        {activeView === 'Results' && (
+          <ReplayLibrary teams={effectiveTeams} former={careerHistory.formerManagedClubs} season={currentSeason}
+            regular={results} postseason={playoffResults} archive={careerHistory.replayArchive} />
         )}
         {activeView === 'Results' && (
           <MatchResultScreen

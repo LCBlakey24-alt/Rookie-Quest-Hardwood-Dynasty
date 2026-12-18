@@ -9,6 +9,7 @@ const {competitions,leagueKeys,fixturesForLeague,allStockClubs}=await load('data
 const {startMatch,simulateGame}=await load('game/simulateGame');
 const {createSeededRng}=await load('game/rng');
 const {courtFrames}=await load('game/courtTape');
+const {archiveRecordings,readRecording}=await load('game/replayArchive');
 const {startLiveCoaching,tickLiveCoaching,finishLiveCoaching,liveTime,
   selectLiveFive,setLiveFive,validLiveCoaching}=await load('game/liveCoaching');
 const {lockRosterContracts}=await load('game/contracts');
@@ -49,7 +50,10 @@ for(const key of leagueKeys) test(key+' every club: quick and live opener parity
       }
       assert.ok(finished,'simulated clock finished');
       const result=finishLiveCoaching(match,live);
-      const replay=JSON.parse(JSON.stringify(result.liveReplay));
+      const [entry]=archiveRecordings(1,[{...result,fixtureId:f.id}],[]);
+      assert.ok(entry,'finished live game is retained at rollover');
+      const replay=readRecording(JSON.parse(JSON.stringify(entry.game)))?.liveReplay;
+      assert.deepEqual(replay,JSON.parse(JSON.stringify(result.liveReplay)),'archived events match the original live feed');
       const frames=courtFrames(replay.court,replay.lines);
       const last=frames.at(-1);
       assert.ok(last,'restored replay has court coverage');

@@ -28,6 +28,9 @@ const orient = ([x,y]: Point, right: boolean): Point => right ? [x,y] : [1000-x,
 const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix = (a: Point, b: Point, t: number): Point => t === 1 ? b : [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const rim: Point = [912,273];
+const jump = { shot:12, contest:9, rebound:11 };
+const contestDelay = .048;
+const reboundCatch = .73;
 
 export function tipScene(fives: Fives): Scene {
   const ready: Point[] = [[248,273],[396,117],[411,433],[480,193],[464,273]];
@@ -62,6 +65,8 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 const shooter = (a: CourtAction) => a.side === attackOf(a) ? a.playerId : a.secondaryId;
 const carrier = (a: CourtAction) => a.assistId ?? a.handlerId ?? shooter(a);
 const atHand = (p: Point, right: boolean): Point => [p[0] + (right ? 24 : -24), p[1] - 10];
+const shot = (a: CourtAction) => a.kind === 'make' || a.kind === 'miss' || a.kind === 'block';
+const marker = (a: CourtAction) => a.side === attackOf(a) ? a.defenderId : a.playerId;
 
 // These stoppages do not send the other nine players back to the centre circle.
 function substitute(frame: CourtFrame, previous: Scene): Scene {
@@ -92,9 +97,15 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
     : line ? [766,273] : a.kind === 'rebound' ? loose ? [loose[0]-20, loose[1]+12] : [865,273 + sign*53]
     : [691,273 + sign*95];
   const actor = shooter(a);
-  const guard = a.side !== attack ? a.playerId : a.defenderId;
+  const guard = marker(a);
   if (actor) slot(actor,attack,focal);
-  if (guard) slot(guard,other(attack),a.kind === 'rebound' ? focal : mix(focal,rim,0.35));
+  if (guard) {
+    // Stay on the basket side of the shooter. A wing closeout needs to
+    // arrive within reach even when a long jumper starts well outside.
+    const pressure = a.defence === 'Press' ? 54 : a.defence === 'Zone' ? 69 : 60;
+    const closeout = mix(focal,rim,Math.min(.62,pressure / distance(focal,rim)));
+    slot(guard,other(attack),a.kind === 'rebound' ? focal : closeout);
+  }
 
   // Keep each wing in a consistent running lane through a change of possession.
   // On a miss the other players squeeze towards the paint to box out.
@@ -105,7 +116,18 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
   frame[attack].forEach((id,i) => {
     if (id === actor) return;
     const [x,y] = line ? free[i] : spread[i];
-    settle(id,attack,[x, right ? y : 546-y]);
+    let target: Point = [x, right ? y : 546-y];
+    if (shot(a)) {
+      const [sx,sy] = target;
+      const sameSide = (sy - 273) * (focal[1] - 273) > 0;
+      // On a drive the near wing lifts to open a passing lane, and the
+      // opposite wing drifts to the corner. Keep the safety above the arc.
+      if (i === 0) target = [sx - 22,sy + (focal[1] - sy)*.28];
+      else if (i < 3 && focal[0] > 775)
+        target = sameSide ? [sx - 45, sy + (273 - sy)*.28] : [sx + 82, sy + Math.sign(sy-273)*38];
+      else if (i === 4) target = [sx, focal[1] > 273 ? 196 : 350];
+    }
+    settle(id,attack,target);
   });
   const help = guard ? frame[other(attack)].indexOf(guard) : -1;
   frame[other(attack)].forEach((id,i) => {
@@ -127,7 +149,7 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
   const ball: Point = a.kind === 'make' || (line && a.points) ? orient(rim,right)
     : a.kind === 'miss' || line ? orient([884,273 - sign*36],right)
     : a.kind === 'turnover' ? orient(space([focal[0]+90, focal[1]+sign*58],tokens),right)
-    : atHand(focus, a.kind === 'block' || a.kind === 'steal' ? !right : right);
+    : atHand(focus, a.side !== attack && a.kind !== 'foul' ? !right : right);
   return { tokens: ordered, ball, attack, action:a, right };
 }
 
@@ -152,8 +174,13 @@ export function setupScene(scene: Scene): Scene {
   for (const t of scene.tokens) {
     const [x,y] = orient(t.at,right);
     const cutting = t.side === scene.attack && t.id === shooter(a);
-    const back = cutting ? (x > 780 ? 112 : 60) : t.side === scene.attack ? 46 : 24;
-    const target: Point = [Math.max(525,x-back), y+(y < 273 ? 1 : -1)*(cutting ? 50 : 22)];
+    const closeout = t.side !== scene.attack && t.id === marker(a);
+    const back = cutting ? (x > 780 ? 162 : 70) : t.side === scene.attack ? 61 : 42;
+    const wing = Math.sign(273-y) || 1;
+    // A long jumper draws a defender out of the lane. On a drive the
+    // defender instead drops back, protecting the restricted area.
+    const target: Point = closeout && x < 825 ? mix([x,y], rim, .44)
+      : [Math.max(525,x-back), y+wing*(cutting ? 78 : 34)];
     local.push({ ...t, at:a.kind === 'freeThrows' ? [x,y] : space(target,local) });
   }
   const tokens = local.map(t => ({ ...t, at:orient(t.at,right) }));
@@ -162,6 +189,21 @@ export function setupScene(scene: Scene): Scene {
 }
 
 export const shotRelease = .57;
+// Give a fast break time to cross the centre line before the final pass.
+// All cues share the same normalised clock at every playback speed.
+export function releaseAt(from: Scene, to: Scene) {
+  return from.right !== undefined && from.right !== to.right && to.action && shot(to.action) ? .71 : shotRelease;
+}
+
+// Integrate a ramp up to cruising speed, a steady run and a shorter braking
+// step. Long sprints can now cover ground without a burst of speed at halfway.
+function stride(t: number, push: number, brake: number) {
+  const duration = 1 - (push + brake) / 2;
+  if (t < push) return t*t / (2 * push * duration);
+  if (t > 1-brake) return 1 - (1-t)**2 / (2 * brake * duration);
+  return (t - push/2) / duration;
+}
+
 type Step = { at:Point; offset:number };
 type Route = Step[];
 const samples = 40;
@@ -175,25 +217,41 @@ function routesFor(from: Scene, to: Scene) {
   if (cached?.from === from) return cached;
   const routes = new Map<Token, Route>();
   const a = to.action;
+  const release = releaseAt(from,to);
   for (const [i, token] of to.tokens.entries()) {
     const prior = from.tokens.find(t => t.side === token.side && t.id === token.id);
     const start: Point = prior?.at ?? [240 + i*55, 496];
     const run = distance(start, token.at);
-    const active = token.side === to.attack && a && (token.id === shooter(a) || token.id === carrier(a));
-    const contest = a && (token.id === a.defenderId || token.id === a.playerId);
     const defending = token.side !== to.attack;
-    const delay = active ? 0 : contest ? .035 : .012 * (i%5);
-    const finish = a?.kind === 'rebound' ? .72 + .02*(i%5) : active ? .5 : contest ? .58
-      : (defending ? .59 : .66) + .033*(i%5);
+    const finisher = a && !defending && token.id === shooter(a);
+    const handling = a && !defending && token.id === carrier(a);
+    const contest = a && defending && token.id === marker(a);
+    const board = a?.kind === 'rebound';
+    const delay = finisher || handling ? 0 : contest ? .038 : .018 * (i%5);
+    const rebounder = board && token.id === a.playerId && token.side === a.side;
+    const finish = rebounder ? .71 : board ? .76 + .024*(i%5) : finisher ? release - .055
+      : contest ? release + .016 : (defending ? .79 : .83) + .033*(i%5);
+    const sprint = clamp(run/460,0,1);
+    const push = .4 - .21*sprint;
+    const brake = (contest ? .45 : .36) - .15*sprint;
+    const drift = a && shot(a) && !finisher && !contest;
+    const hoop = orient(rim, !!to.right);
+    // Keep off-ball players in motion while the ball is in flight. Bigs
+    // step in to box out, the deepest perimeter player drops back to guard
+    // a break. Work backwards from the same saved endpoint used by seeking.
+    const settle = drift ? mix(token.at,hoop,distance(token.at,hoop)>290 ? .07 : -.16) : token.at;
     const path = Array.from({length:samples},(_,s) => {
       const offset = s / samples;
       const t = clamp((offset-delay)/(finish-delay),0,1);
-      const eased = t*t*(3-2*t);
-      return { at:mix(start,token.at,eased), offset, bend:4*eased*(1-eased) };
+      // The passer decelerates into the feed before recovering into space.
+      const eased = stride(t,push,drift && handling ? .64 : brake);
+      const plant = drift ? stride(clamp((offset-(release-.07))/(finish-release+.07),0,1),.4,.42) : 1;
+      const at = mix(start,mix(settle,token.at,plant),eased);
+      return { at, offset, bend:4*eased*(1-eased) };
     });
     const dx = (start[1]-token.at[1]) / (run || 1);
     const dy = (token.at[0]-start[0]) / (run || 1);
-    const lane = (token.side === 'home' ? 1 : -1) * Math.min(36,run*.15);
+    const lane = (start[1] < 273 ? -1 : 1) * (to.right ? 1 : -1) * Math.min(48,run*(defending ? .12 : .21));
     let best = Infinity;
     let chosen: Route = [];
     for (const bend of [lane,-lane,2*lane,-2*lane,0,3*lane,-3*lane]) {
@@ -280,13 +338,36 @@ function separate(routes: Route[]) {
 // A dense change of ends can leave no clear lane for all ten players.
 // Use the same short dissolve as a time jump, then show the attack in full.
 export function crowdedTransition(from: Scene, to: Scene) {
-  if (!to.action || to.action.kind === 'rebound') return false;
-  return !routesFor(from,to).clear;
+  if (!to.action) return false;
+  // Automatic changes between minutes do not have an entrance event. A
+  // dissolve preserves the new five without racing them in from the bench.
+  if (from.tokens.length !== to.tokens.length || to.tokens.some(token =>
+    !from.tokens.some(t => t.id === token.id && t.side === token.side))) return true;
+  return to.action.kind !== 'rebound' && !routesFor(from,to).clear;
 }
 
 export function playerPath(token: Token, from: Scene, to: Scene): Route {
   const target = to.tokens.find(t => t.side === token.side && t.id === token.id) ?? token;
   return routesFor(from,to).routes.get(target)!;
+}
+
+// Lift is visual only. Keep the marker's ground contact and collision path
+// separate from its vertical takeoff, reach and landing.
+export function jumpPath(token: Token, from: Scene, to: Scene) {
+  const a = to.action;
+  if (!a) return [];
+  const shooterJump = shot(a) && token.side === to.attack && token.id === shooter(a);
+  const contest = shot(a) && token.side !== to.attack && token.id === marker(a);
+  const board = a.kind === 'rebound' && token.side === a.side && token.id === a.playerId;
+  if (!shooterJump && !contest && !board) return [];
+  const apex = board ? reboundCatch : releaseAt(from,to) + (contest ? contestDelay : 0);
+  const height = board ? jump.rebound : contest ? jump.contest : jump.shot;
+  return [
+    { offset:0, lift:0 }, { offset:apex-.14, lift:0 }, { offset:apex-.102, lift:-2 },
+    { offset:apex-.046, lift:height*.8 }, { offset:apex, lift:height },
+    { offset:apex+.06, lift:height*.74 }, { offset:apex+.123, lift:-1.5 },
+    { offset:apex+.17, lift:0 }, {offset:1, lift:0},
+  ];
 }
 
 export function ballPath(from: Scene, to: Scene) {
@@ -302,36 +383,54 @@ export function ballPath(from: Scene, to: Scene) {
     return atHand(p,!!to.right);
   };
   const steps = [{at:from.ball,offset:0,height:0}];
-  function arc(to: Point, until: number, peak: number, count: number) {
+  function arc(to: Point, until: number, peak: number, count: number, catchHeight = 0) {
     const start = steps.at(-1)!;
     for (let i=1; i<=count; i++) {
       const t = i/count;
       const at = mix(start.at,to,t);
-      steps.push({at,offset:start.offset+(until-start.offset)*t,height:4*peak*t*(1-t)});
+      steps.push({at,offset:start.offset+(until-start.offset)*t,height:start.height*(1-t)+catchHeight*t+4*peak*t*(1-t)});
     }
   }
+  function land(catchAt: number, height: number) {
+    steps.push({at:to.ball,offset:catchAt+.06,height:height*.74},{at:to.ball,offset:catchAt+.123,height:0});
+  }
   if (a.kind === 'rebound') {
-    arc(to.ball,.73,13,10);
+    // Rise with the rebounder, secure the ball, then come down together.
+    arc(to.ball,reboundCatch,9,10,jump.rebound);
+    land(reboundCatch,jump.rebound);
     return steps;
   }
   const passer = carrier(a);
   const receiver = shooter(a);
-  // Follow the actual runner's hand through each bounce, then lead the
-  // receiver into the catch instead of passing to their final position.
-  arc(inHand(passer,.1),.1,8,4);
+  const launch = releaseAt(from,to);
+  // Throw to where the receiver will be, leaving a short gather before
+  // release. A longer outlet needs more time than a short handoff.
   const pass = passer !== receiver;
-  const dribbles = pass ? 2 : 3;
-  for (let i=1; i<=dribbles*4; i++) {
-    const offset = .1 + (pass ? .23 : .37)*i/(dribbles*4);
-    steps.push({at:inHand(passer,offset),offset,height:9*Math.abs(Math.sin(i*Math.PI/4))});
+  const catchAt = launch - .105;
+  const catchPoint = inHand(receiver,catchAt);
+  const passTime = clamp(distance(inHand(passer,catchAt-.16),catchPoint)/1600,.115,.23);
+  const feed = pass ? catchAt-passTime : catchAt;
+  const collect = Math.min(feed-.04,clamp(distance(from.ball,inHand(passer,.1))/1400,.055,.205));
+  arc(inHand(passer,collect),collect,8,6);
+  const dribbles = clamp(Math.round((feed-collect)*6),1,3);
+  for (let i=1; i<=dribbles*8; i++) {
+    const offset = collect + (feed-collect)*i/(dribbles*8);
+    // The bounce accelerates down, reverses at the floor and eases up.
+    const drop = (1-Math.abs(1-(i%8)/4))**2;
+    steps.push({at:inHand(passer,offset),offset,height:-16*drop});
   }
-  if (pass) arc(inHand(receiver,.5),.5,15,8);
-  const release = inHand(receiver,shotRelease);
-  steps.push({at:release,offset:shotRelease,height:0});
-  if (['make','miss','freeThrows','block'].includes(a.kind)) {
+  if (pass) arc(catchPoint,catchAt,15,10);
+  const release = inHand(receiver,launch);
+  if (shot(a)) steps.push({at:inHand(receiver,launch-.046),offset:launch-.046,height:jump.shot*.8});
+  steps.push({at:release,offset:launch,height:shot(a) ? jump.shot : 0});
+  if (a.kind === 'block') {
+    // A block is made near the release, before either jumper has landed.
+    arc(to.ball,launch+contestDelay,2,6,jump.contest);
+    land(launch+contestDelay,jump.contest);
+  } else if (shot(a) || a.kind === 'freeThrows') {
     const miss = a.kind === 'miss' || (a.kind === 'freeThrows' && !a.points);
-    const target = a.kind === 'block' ? to.ball : hoop;
-    arc(target,miss ? .82 : .92,Math.min(68,20+distance(release,target)*.23),18);
+    const landing = miss ? (launch > shotRelease ? .885 : .82) : .94;
+    arc(hoop,landing,Math.min(68,20+distance(release,hoop)*.23),18);
     if (miss) arc(to.ball,.98,11,8);
   } else if (a.kind === 'turnover') {
     arc(mix(release,to.ball,.55),.74,10,7);
@@ -345,4 +444,43 @@ export function ballPath(from: Scene, to: Scene) {
 
 export function isScoring(frame: CourtFrame) {
   return (frame.action.points ?? 0) > 0;
+}
+
+// In close-up, frame the shot and the basket together once the ball lands.
+// Coordinates are the zoom centre in the same space as the court.
+export function framing(scene: Scene): Point {
+  const a = scene.action;
+  const actor = a && shot(a) && scene.tokens.find(t => t.side === scene.attack && t.id === shooter(a));
+  if (!actor) return scene.ball;
+  const [x,y] = mix(scene.ball,actor.at,.68);
+  // At a corner three, anchor the near sideline in the viewport so even
+  // the top of a jumping shooter remains visible at full zoom.
+  return [x,actor.at[1] < 80 ? 0 : actor.at[1] > 466 ? 546 : y];
+}
+
+export function trackingPath(last: Scene, to: Scene, ball: ReturnType<typeof ballPath>, cut: boolean) {
+  const start = framing(last), finish = framing(to);
+  const path = Array.from({length:samples+1},(_,i) => {
+    const offset = i/samples;
+    if (!i) return start;
+    if (!ball.length) return mix(start,finish,stride(Math.min(1,offset/.32),.42,.42));
+    // Follow the floor projection, ignoring height so dribbles never shake
+    // the lens. Ease toward the release point and rim as the shot goes up.
+    const next = ball.findIndex(p => p.offset >= offset);
+    const previous = ball[next-1];
+    const current = next > 0 ? mix(previous.at,ball[next].at,(offset-previous.offset)/(ball[next].offset-previous.offset)) : to.ball;
+    const target = mix(current,finish,stride(clamp((offset-.6)/.38,0,1),.4,.4));
+    if (finish[1] === 0 || finish[1] === 546) {
+      target[1] = mix(target,finish,stride(clamp((offset-.2)/.28,0,1),.4,.4))[1];
+    }
+    return mix(start,target,stride(Math.min(1,offset/(cut ? .34 : .21)),.4,.4));
+  });
+  // A symmetric averaging window anticipates passes without lagging behind
+  // their catch. Preserve the exact endpoints through play/hold/seek.
+  return path.map((at,i) => {
+    const span = Math.min(3,i,samples-i);
+    let centre = at;
+    for (let d=1; d<=span; d++) centre = mix(centre,mix(path[i-d],path[i+d],.5),2/(2*d+1));
+    return { offset:i/samples, at:centre };
+  });
 }

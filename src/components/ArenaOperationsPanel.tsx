@@ -4,7 +4,7 @@ import { VenueProjectPanel } from './VenueProjectPanel';
 import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
-import { getTeamProfile } from '../data/teamProfiles';
+import { clubArena } from '../data/clubCulture';
 import type { Team, Fixture } from '../types/basketball';
 import { arenaCapacity, bookArenaNight, concessionRate, events, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
   type Arena, type ArenaEvent, type Facility } from '../game/arenaOperations';
@@ -31,7 +31,7 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
     : key === 'concessions' ? money(concessionRate(tier)) + ' in concession income per attending fan.'
     : money(nightlyValue(key, tier)) + ' in ' + incomeLabels[key] + ' per home game.';
   return <section className="venue-office" aria-labelledby="venue-heading">
-    <header style={venueArt(arena.site.grade)} data-venue-grade={arena.site.grade}><div><p>{getTeamProfile(team.id)?.arena ?? team.city} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Equipment up to level {venue.cap}</span></div>
+    <header style={venueArt(arena.site.grade)} data-venue-grade={arena.site.grade}><div><p>{clubArena(team.id, team.city)} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Equipment up to level {venue.cap}</span></div>
       <dl><div><dt>Arena fund</dt><dd>{money(arena.balance)}</dd></div><div><dt>Capacity</dt><dd>{arenaCapacity(team,league,arena.levels.seating,arena.site.extraSeats).toLocaleString()}</dd></div></dl></header>
     <div className="venue-tabs">{(['facilities','events','development','tour'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'tour' ? 'Club tour' : t === 'development' ? 'Arena development' : t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
     {tab === 'tour' ? <section className="venue-tour" aria-label="Club tour">

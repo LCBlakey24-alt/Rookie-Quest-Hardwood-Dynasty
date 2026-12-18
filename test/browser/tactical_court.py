@@ -65,10 +65,16 @@ with sync_playwright() as pw:
     dialog.get_by_role('button',name='Follow ball').click()
     expect(dialog.get_by_role('button',name='Follow ball')).to_have_attribute('aria-pressed','true')
     page.wait_for_timeout(1300)
+    # Zoom and speed changes must retain the same paused tracking timeline.
+    lens = dialog.locator('.court-lens > svg')
+    tracking = """el => el.getAnimations().find(a =>
+        a.effect.getKeyframes().some(k => k.transformOrigin))?.playState"""
+    assert lens.evaluate(tracking) == 'paused'
     assert frozen == score.inner_text()
     assert int(timeline.get_attribute('max')) == total
     button('Play replay').click()
     expect(button('Pause replay')).to_be_visible()
+    assert lens.evaluate(tracking) == 'running'
     button('Back to match').click()
     expect(button('Instant replay')).to_be_focused()
     assert score.inner_text() == frozen
@@ -88,6 +94,8 @@ with sync_playwright() as pw:
     expect(button('Make substitution')).to_be_enabled()
     expect(court.locator('.court-feature h2')).not_to_have_text('Ready for tip-off')
     assert ball.evaluate('node => !node.getAnimations().length')
+    assert not court.locator('.court-lens > svg').evaluate(tracking)
+    assert not court.locator('[data-lift]').evaluate_all('nodes => nodes.some(el => el.getAnimations().length)')
     assert name in page.locator('.broadcast-feed').inner_text()
     button('Restore auto').click()
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)

@@ -1,3 +1,4 @@
+import { clubCulture } from '../data/clubCulture';
 import { ClubKits } from './ClubKits';
 import { getTeamProfile } from '../data/teamProfiles';
 import type { Team } from '../types/basketball';
@@ -10,13 +11,14 @@ export function ClubProfileScreen({ team }: ClubProfileScreenProps) {
   const profile = getTeamProfile(team.id);
 
   if (!profile) {
+    const culture = clubCulture(team.id);
     return (
       <section className="club-profile-screen">
         <div className="screen-heading">
           <div>
             <p className="eyebrow">Club Profile</p>
             <h3>{team.name}</h3>
-            <p className="muted">No extended club profile has been added for this team yet.</p>
+            <p className="muted">{culture ? culture.arena + " · " + culture.tradition : team.legacyStory}</p>
           </div>
           <span className="chip">{team.shortName}</span>
         </div>

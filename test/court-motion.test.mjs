@@ -6,7 +6,8 @@ const vite = await createServer({ configFile: false, appType:'custom',
   optimizeDeps:{ noDiscovery:true, include:[] }, server:{ middlewareMode:true, watch:null, ws:false } });
 after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
-const { playScene, crowdedTransition, sceneAt, setupScene, tipScene, playerPath, ballPath, shotSpots, shotRelease } = await load('courtMotion');
+const { playScene, crowdedTransition, sceneAt, setupScene, tipScene, playerPath, ballPath, shotSpots,
+  shotRelease, releaseAt, jumpPath, trackingPath, framing } = await load('courtMotion');
 const { courtSpots } = await load('courtSkills');
 const frame = {
   period:0, homeScore:3, awayScore:0, index:2,
@@ -75,7 +76,7 @@ test('a cut to a highlight begins in the attacking half and feeds a moving recei
     assert.deepEqual(ball[0].at,start.ball);
     assert.deepEqual(ball.at(-1).at,finish.ball);
     assert.ok(ball.every((p,i) => p.offset <= 1 && (!i || p.offset > ball[i-1].offset)));
-    assert.ok(ball.some(p => p.offset < .3 && p.height > 5), 'missing dribble');
+    assert.ok(ball.some(p => p.offset < shotRelease && p.height < -10), 'missing dribble');
     assert.ok(ball.some(p => p.offset > .3 && p.offset < shotRelease && p.height > 10), 'missing pass');
     const release = ball.find(p => p.offset === shotRelease);
     assert.ok(gap(release.at,point(finish,'b')) < 30);
@@ -144,4 +145,67 @@ test('an obstructed route is cut to a clean setup without moving the recorded sh
   assert.equal(crowdedTransition(setup,end),false);
   assert.deepEqual(ballPath(setup,end).at(-1).at,end.ball);
   assert.deepEqual(point(end,'b'),shotSpots.threeLeftWing);
+});
+
+const apex = (start,finish,id) => jumpPath(finish.tokens.find(p => p.id === id),start,finish)
+  .reduce((best,p) => p.lift > best.lift ? p : best);
+
+test('a break gives the runners more time, then the shooter elevates and the closeout arrives', () => {
+  const start = playScene({...frame,action:{kind:'steal',side:'home',playerId:'a',secondaryId:'q'}},2);
+  const finish = playScene(frame,2);
+  const release = releaseAt(start,finish);
+  assert.ok(release > shotRelease);
+  const shooter = apex(start,finish,'b'), guard = apex(start,finish,'t');
+  const ball = ballPath(start,finish);
+  assert.equal(shooter.offset,release);
+  assert.equal(shooter.lift,ball.find(p => p.offset === release).height);
+  assert.ok(guard.offset > release && guard.offset < ball.at(-1).offset);
+  assert.ok(gap(point(finish,'b'),point(finish,'t')) <= 65);
+  assert.ok(gap(point(finish,'t'),finish.ball) < gap(point(finish,'b'),finish.ball));
+  const recovering = finish.tokens.filter(token => {
+    const path = playerPath(token,start,finish);
+    return gap(path.find(p => p.offset > release).at,token.at) > 2;
+  });
+  assert.ok(recovering.length >= 3, 'off-ball movement stopped at release');
+});
+
+test('a defender meets a blocked shot or secures a rebound at the apex and lands with the ball', () => {
+  for (const kind of ['block','rebound']) {
+    const start = playScene({...frame,action:{...frame.action,kind:'miss',points:undefined}},2);
+    const finish = playScene({...frame,action:{kind,side:'away',playerId:'p',
+      ...(kind === 'block' ? {secondaryId:'b',spot:'threeLeftWing'} : {offensive:false})}},2,start);
+    const flight = ballPath(start,finish);
+    const top = apex(start,finish,'p');
+    const contact = flight.find(p => p.offset === top.offset);
+    assert.deepEqual(contact.at,finish.ball);
+    assert.equal(contact.height,top.lift);
+    assert.equal(flight.at(-1).height,0);
+    assert.ok(flight.every((p,i) => p.offset <= 1 && (!i || p.offset > flight[i-1].offset)));
+  }
+});
+
+test('ball tracking eases between exact stills without dribble shake or clipping a corner shooter', () => {
+  const start = tipScene(frame);
+  for (const spot of ['threeRightCorner','threeLeftCorner','threeTop']) for (const period of [0,2]) {
+    const finish = playScene({...frame,period,action:{...frame.action,spot}},2);
+    const flight = ballPath(start,finish);
+    const pan = trackingPath(start,finish,flight,false);
+    assert.deepEqual(pan[0].at,framing(start));
+    assert.deepEqual(pan.at(-1).at,framing(finish));
+    assert.deepEqual(pan,trackingPath(start,finish,flight.map(p => ({...p,height:0})),false));
+    assert.ok(pan.every((p,i) => !i || (p.offset > pan[i-1].offset && gap(p.at,pan[i-1].at) < 95)));
+    const focus = pan.find(p => p.offset >= shotRelease).at;
+    const screenY = point(finish,'b')[1] * 1.3 - focus[1] * .3;
+    assert.ok(screenY > 60 && screenY < 546-42, spot);
+  }
+});
+
+test('automatic changes in the five dissolve into a new setup and preserve the shot', () => {
+  const start = playScene(frame,2);
+  const finish = playScene({...frame,away:['z','q','r','s','t']},2);
+  assert.equal(crowdedTransition(start,finish),true);
+  const setup = setupScene(finish);
+  assert.equal(crowdedTransition(setup,finish),false);
+  assert.deepEqual(playerPath(finish.tokens.find(t => t.id === 'z'),setup,finish)[0].at,point(setup,'z'));
+  assert.deepEqual(finish.ball,start.ball);
 });

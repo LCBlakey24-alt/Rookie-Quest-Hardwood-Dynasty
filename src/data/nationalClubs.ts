@@ -1,3 +1,4 @@
+import { worldIdentities } from './worldIdentity';
 import { nationalSupportingColours } from './clubSupportingColours';
 import { nationalFormats, nationalKeys, type NationalKey } from './nationalFormats';
 import { clubCrestImage } from '../game/clubCrests';
@@ -19,7 +20,6 @@ const cities: Record<NationalKey, string> = {
  CPL: 'Beijing|Beijing|Shanghai|Guangzhou|Dongguan|Shenzhen|Hangzhou|Ningbo|Nanjing|Suzhou|Jinan|Qingdao|Shenyang|Changchun|Tianjin|Taiyuan|Chengdu|Ürümqi|Quanzhou|Jinhua',
  JPL: 'Sapporo|Sendai|Akita|Utsunomiya|Maebashi|Ota|Koshigaya|Funabashi|Kashiwa|Tokyo|Tachikawa|Yokohama|Kawasaki|Niigata|Toyama|Kanazawa|Nagoya|Kariya|Toyohashi|Kyoto|Osaka|Kobe|Shiga|Hiroshima|Saga|Naha',
 };
-const clubNames = ['Signal','Forge','Breakwater','Meridian','Crest','Orbit','Watch','Bridge','Mosaic','Palisade','Freight','Forgefront','Pharos','Summit','Foundry','Aviators','Cyclones','Arc','Ripple','Garrison','Helix','Granite','Harbour','Kiln','Gliders','Wayfarers'];
 const colours = ['#418EC2','#B65776','#D17B43','#6660C9','#339775','#B88B3E','#469994','#9966AD','#C55C4A','#677BA9','#BD6B8D','#7A8F56'];
 const positions = ['PG','SG','SF','PF','C'] as const;
 const archetypes: Player['archetype'][] = ['Floor General','Sharpshooter','Two-Way Wing','Stretch Big','Rim Protector','Sixth Man','Slasher','Lockdown Defender','Glass Cleaner','Playmaking Big','Veteran Leader','Raw Prospect'];
@@ -63,8 +63,7 @@ function createTeams(key: NationalKey): Team[] {
   const tag = key.toLowerCase();
   return cities[key].split('|').map((city, i) => {
     const id = `${tag}-${String(i+1).padStart(2,'0')}`;
-    const name = `${city} ${clubNames[i]}`;
-    const shortName = `${city.normalize('NFKD').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase()}${(i+1).toString(36).toUpperCase()}`;
+    const [name, shortName] = worldIdentities[id];
     const draw = (field: string) => seededDrawKey(id, field);
     const reputation = 63 + draw('rep') % 25;
     const primaryColor = colours[(i + tag.charCodeAt(0)) % colours.length];
