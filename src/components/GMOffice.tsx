@@ -1,3 +1,4 @@
+import { SavedCourtReplay } from './CourtReplay';
 import { useRef, useState, type CSSProperties } from 'react';
 import { CalendarDays, ClipboardList, Landmark, Laptop, Radio, Smartphone, Trophy, Users } from 'lucide-react';
 import { venueClasses } from '../game/arenaDevelopment';
@@ -88,7 +89,10 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
         {star && <p>Player of the game · {star.playerName} · {star.points} PTS / {star.rebounds} REB / {star.assists} AST</p>}
         {!!film?.length && <ol>{film.map((line,i) => <li key={i}>{line}</li>)}</ol>}
         {quote && <blockquote>“{quote}” — {team.shortName} GM</blockquote>}
-        <button className="primary-action" onClick={() => navigate('Results')}>Full match report</button>
+        <div className="office-tv-controls">
+          <SavedCourtReplay game={last} teams={clubs} />
+          <button className="primary-action" onClick={() => navigate('Results')}>Full match report</button>
+        </div>
       </> : <>
         <h3>{next ? team.name + ' vs ' + next.name : 'Awaiting a fixture'}</h3>
         <p>Your first result and highlights will appear here after the game.</p>

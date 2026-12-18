@@ -1,3 +1,8 @@
+import { LiveCourt } from './LiveCourt';
+import { usePlayClock } from './usePlayClock';
+import { courtFrames } from '../game/courtTape';
+import { isCourtHighlight } from '../game/courtHighlights';
+import { coveragePreference, courtCoverage, movementTime, nextCourtBeat, settledCursor } from '../game/courtPlayback';
 import { LeadTrack, TipOff } from './Broadcast';
 import { CrowdSound } from './CrowdSound';
 import { intervalRead, margins } from '../game/broadcast';
@@ -11,7 +16,7 @@ import { isCollegeRules, isNABLRules, quarterLength, regulationPeriods } from '.
 import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
 import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
@@ -49,7 +54,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     query.addEventListener('change', change);
     return () => query.removeEventListener('change', change);
   }, []);
-  const [cursor, setCursor] = useState({ minute: -1, count: 0 });
+  const [coverage, setCoverage] = useState(() => courtCoverage(readLocalPreference(coveragePreference)));
+  const frames = useMemo(() => courtFrames(live.court, live.feed), [live.court, live.feed]);
   const [periodView, setPeriodView] = useState(-1);
   const [workloadPlayer, setWorkloadPlayer] = useState('');
   const time = liveTime(live);
@@ -76,15 +82,15 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const batch = live.lastMinute;
   const length = batch?.events.length ?? 0;
   const quiet = reduced || reducedMotion;
+  const [cursor, setCursor] = useState(() => settledCursor(time.total, length, frames, coverage, live.rules));
   const revealed = cursor.minute !== time.total || quiet ? length : Math.min(length, cursor.count);
   // Grouped playback commits the whole minute, including when motion is restored mid-match.
   useLayoutEffect(() => {
-    if (quiet && cursor.minute === time.total && cursor.count < length) {
-      setCursor({ minute: time.total, count: length });
-    }
-  }, [quiet, cursor.minute, cursor.count, time.total, length]);
+    if (quiet) setCursor(settledCursor(time.total, length, frames, coverage, live.rules));
+  }, [quiet, time.total, length, frames, coverage, live.rules]);
   const hidden = length - revealed;
   const animating = hidden > 0;
+  const inFlight = animating && cursor.inFlight;
   const watching = playback === 'playing' || (playback === 'minute' && animating);
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const atBreak = warning && !animating;
@@ -96,10 +102,17 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const clock = displayMatchClock(time.remaining, revealed, length);
   const visibleCount = live.feed.length - hidden;
   const periodPrefix = periodName(shown) + ' ';
+  // A separate text filter lets a GM see the whole log while the court
+  // plays highlights. Keep coaching and period messages without court frames.
+  const routine = useMemo(() => new Set(frames.filter(frame => !isCourtHighlight(frame,live.rules))
+    .map(frame => frame.index)), [frames,live.rules]);
   const feed = [];
   for (let index = visibleCount - 1; index >= 0; index--) {
     const line = live.feed[index];
-    if (line.startsWith(periodPrefix) && (!highlights || /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line))) {
+    if (!line.startsWith(periodPrefix)) continue;
+    const legacy = !frames.length || index < frames[0].index;
+    if (!highlights || (legacy ? /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line)
+      : !routine.has(index))) {
       feed.push({ line, index });
     }
   }
@@ -124,27 +137,22 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
 
   function advance(mode: 'playing' | 'minute' = 'minute') {
     setPlayback(time.remaining === 1 ? 'minute' : mode);
-    setCursor({ minute: time.total + 1, count: 0 });
+    setCursor({ ...cursor, minute: time.total + 1, count: 0, inFlight: false });
     onTick();
   }
-  useEffect(() => {
-    if (!animating || playback === 'paused') return;
-    const timer = window.setTimeout(() => setCursor((value) => ({ ...value, count: value.count + 1 })), timing.event);
-    return () => window.clearTimeout(timer);
-  }, [animating, playback, timing.event, revealed]);
-  useEffect(() => {
-    if (playback !== 'playing' || animating || !time.remaining) return;
-    const timer = window.setTimeout(() => {
-      setCursor({ minute: time.total + 1, count: 0 });
-      if (time.remaining === 1) setPlayback('minute');
-      onTick();
-    }, reduced || reducedMotion ? timing.grouped : timing.gap);
-    return () => window.clearTimeout(timer);
-  }, [playback, onTick, timing, reduced, reducedMotion, time.remaining, time.total, animating]);
+  const beat = animating ? nextCourtBeat(cursor, frames, live.feed.length - length, length, coverage, speed, live.rules) : null;
+  const step = [time.total, revealed, inFlight, quiet].join('/');
+  usePlayClock(step, watching && (animating || time.remaining > 0), beat?.duration ?? (quiet ? timing.grouped : timing.gap), () => {
+    if (beat) setCursor(beat.next);
+    else advance('playing');
+  });
 
   function start() {
+    if (!time.total && desk.current && desk.current.getBoundingClientRect().top > 0) {
+      desk.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
     setPeriodView(-1);
-    if (atBreak) advance('playing');
+    if (atBreak || !time.total) advance('playing');
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
@@ -183,6 +191,11 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
+    <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
+      frames={frames} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
+      coverage={coverage} onCoverage={next => { setCoverage(next); writeLocalPreference(coveragePreference, next); }}
+      locked={watching || animating || time.finished} quiet={quiet}
+      duration={movementTime(frames[cursor.position], coverage, speed)} pause={() => setPlayback('paused')} />
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
         points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),

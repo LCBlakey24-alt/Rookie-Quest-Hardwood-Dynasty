@@ -1,18 +1,33 @@
-# Live coaching prototype
+# Coach Live
 
-On Match Day, choose **Coach Live**. This is a second way to manage the fixture, alongside the existing half-time route and Quick Sim. It also appears in Playoffs when your club is playing the active stage.
+Choose **Coach Live** on match day or for an eligible playoff fixture. Pick **Tip Off** for continuous play or **Play Next Minute** for one game-clock minute. The game stops at each period break under the competition's clock rules. A tie at the end of regulation leads to playable five-minute overtime periods.
 
-1. Tip off, or advance a single game-clock minute. The score updates and the play-by-play shows actual simulated field goals, free throws, turnovers and rebounds from that minute.
-2. Play pauses at every ten-minute quarter break. Pause during a quarter to change the five on court, return lineup decisions to automatic rotation, or change Pace, Offence, Defence or Rebounding.
-3. Those changes only affect possessions subsequently simulated. Nothing is precomputed and revealed as a replay. Live tactics do not overwrite the franchise's saved plan. Score and minutes from every quarter roll into the existing box score, results and staff report. Tied regulation proceeds to playable five-minute overtime periods.
-4. Reload or import a saved live match to resume paused with its clock, RNG, lineup, tactics and completed play-by-play intact. Coaching results record the quarter scores. No platform-specific controller/console validation yet.
+## Choose which plays to watch
 
-The prototype batches plays into one-minute windows, not separate play clocks or graphical animations. It retains the existing possession model. Live rotation uses whole minutes; post-game condition is based on those minutes (capped at 40 by the current regulation workload model).
+**Highlights** is the default above the court. It shows three-pointers, assisted finishes at the rim, scores that tie the game or change the lead, steals, blocks and substitutions. In the final regulation period and overtime, it also includes baskets and made free throws that leave either side within five points or take them out of that range.
 
-## Basket-by-basket playback
+Choose **Every play** to see the full sequence. Switching coverage keeps the current play and takes effect on the next one. The browser remembers your preference. Skipped possessions still count towards the score and stats. You can follow the full commentary below the court or tick **Key plays only** to filter that list separately.
 
-The engine still resolves one minute at a time using the original possession schedule. Normal and Slow display the resulting events in order, moving the appropriate score only on scoring events. Fast and reduced motion show a resolved minute immediately. Pausing flushes the already-played minute and stops before any new simulation; a reload restores that same committed boundary. Slot changes and tactics are noted on the first minute they apply, not on every edit or automatic substitution.
+## Read the court
 
-At full time, View Results saves the fixture once. Results has a quarter picker for the newest completed Coach Live match in the current season, including if you have quick-simmed a newer game. Keep one full event timeline per active season; the previous result retains its quarter scores and box score after another live game, and season history remains compact.
+Circles are the home side and squares are the visitors. Markers use the match kits. The highlighted player is featured beside the floor. Use **Follow ball** to zoom in, or toggle it off for the full court. Reduced motion groups the commentary by minute and shows static positions.
 
-Comparison against the preceding draft: all 60 seeded Coach Live results, game statistics and 117,200 total random draws were unchanged, ignoring the new replay-only field.
+The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
+
+## Make a substitution
+
+1. Before tip-off or while paused at a minute boundary, choose **Make substitution**. During a partially displayed minute, choose **Finish this minute** first. The existing lineup editor also remains available.
+2. Select a player to take off and a replacement. Check position, minutes, fouls and fatigue. The drawer uses the match engine's eligibility checks, including workload limits. You can cancel without changing the rotation.
+3. Choose **Confirm substitution**. The manual five takes effect next minute. **Restore auto** returns the choice to the coach. In-game changes leave your franchise plan intact.
+
+## Watch a replay
+
+**Instant replay** pauses the match. It opens on the last few revealed plays, or on the most recent play in reduced motion. Seek with the timeline, step through individual plays, filter by highlights, period or scoring plays, and switch between half, normal and double speed. On a controller, press A to edit the timeline, use the D-pad to move, then press A to confirm or B to undo. Closing the replay leaves the match paused. Completed highlight reels include the closing score.
+
+The engine resolves a minute at a time. Playback speed and replay controls never advance the simulation themselves. A reload restores the last committed minute, including its full commentary, score, lineup, tactics and random state.
+
+**View Results** saves the fixture once. Results keeps the newest completed Coach Live replay in the active season, even after a newer Quick Sim. The GM office's **Club TV** also offers the recording when its featured match has one. Earlier games retain summary statistics. Quick Sim does not record a court replay. Existing text-only replays still work, and a resumed older live save can start recording new plays without inventing earlier action.
+
+## Local checks
+
+Run `npm test` for the simulation, save and build checks. With the game running at `GAME_URL`, run `python test/browser/tactical_court.py` and `python test/browser/live_scoreboard.py` using Playwright and Chromium. The controller scenario uses simulated input. Physical controllers and consoles still need device testing.

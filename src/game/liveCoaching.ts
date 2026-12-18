@@ -1,3 +1,4 @@
+import { recordMinute, type CourtAction, type CourtMinute, type CourtTape } from './courtTape';
 import { normaliseWorkload, workloadLimit, type FixtureWorkload, type WorkloadException } from './fixtureWorkload';
 import { newPersonalFouls, newTeamFouls, personalFoulLimit, playerFoulCount, teamFoulBucket, validPersonalFouls, validTeamFouls, type LivePersonalFouls, type LiveTeamFouls, type PersonalFoulWindow } from './liveTeamFouls';
 import { BSBL_RULES, NABL_RULES, isCollegeRules, regulationPeriods, isNABLRules, usesCompetitionClock, quarterLength, type CompetitionRulesId } from './competitionRules';
@@ -14,7 +15,7 @@ type Side = MatchAtBreak[End];
 export type LiveQuarter = MatchPeriod & { minutes: number };
 type MinuteEvent = { line: string; side?: End; points?: number };
 export type LiveMinute = { fromHome: number; fromAway: number; events: MinuteEvent[] };
-export type LiveReplay = { periods: number; lines: string[] };
+export type LiveReplay = { periods: number; lines: string[]; court?: CourtTape };
 
 export function revealedScore(minute: LiveMinute, count: number) {
   const score = { home: minute.fromHome, away: minute.fromAway };
@@ -40,6 +41,7 @@ export type LiveCoaching = {
   strain?: Record<End, CourtStrain>;
   starters: Record<End, string[]>;
   feed: string[];
+  court?: CourtTape;
   lastMinute?: LiveMinute;
   teamFouls?: LiveTeamFouls;
   personalFouls?: LivePersonalFouls;
@@ -241,6 +243,13 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const away = useSide('away', awayFive);
   const mark = `${livePeriodLabel(index, state.rules)} · ${(index < regulationPeriods(state.rules) ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes) - periods[index].minutes}:00`;
   const events: MinuteEvent[] = [];
+  // Only live tip-offs own an animated replay. Older match snapshots with
+  // a pre-simulated first half have no corresponding possession feed.
+  const plays: CourtMinute['plays'] | undefined = !silent && !match.firstHalf?.homeBoxScore?.length ? [] : undefined;
+  const report = (event: MinuteEvent, action?: CourtAction) => {
+    if (action) plays?.push({ index: state.feed.length + events.length, action });
+    events.push(event);
+  };
   const appliedPlan = { five: state.sides === 'home' ? homeFive : awayFive, manual: manualApplied, tactics: state.tactics };
   if (!silent) {
     const prior = state.appliedPlan;
@@ -250,7 +259,8 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     const players = (ids: string[]) => ids.map((id) => own.team.roster.find((p) => p.id === id)?.name ?? id).join(', ');
     const out = oldFive.filter((id) => !appliedPlan.five.includes(id));
     const entering = appliedPlan.five.filter((id) => !oldFive.includes(id));
-    if (appliedPlan.manual && entering.length) events.push({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` });
+    if (appliedPlan.manual && entering.length) report({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` },
+      out.length ? { kind: 'substitution', side: state.sides, playerId: out[0], secondaryId: entering[0] } : undefined);
     if (Boolean(prior?.manual) !== appliedPlan.manual) events.push({ line: `${mark} · Coaching change: ${appliedPlan.manual ? 'manual lineup' : 'automatic rotation'} takes over.` });
     const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play' } as const;
     for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
@@ -286,9 +296,9 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
       penalty.counts[side]++;
       if (inLastTwo) penalty.late[side]++;
       return due;
-    } : undefined, trackOnCourtPair: match.collectLivePair, observe: silent ? undefined : (event, scoring) => events.push({ line: `${mark} · ${event}`, ...(scoring ? {
+    } : undefined, trackOnCourtPair: match.collectLivePair, observe: silent ? undefined : (event, scoring, action) => report({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
-    } : {}) }),
+    } : {}) }, action),
   }, match.collectImpact && (match.engineVersion === 5 || match.engineVersion === 6) ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
   const updateStrain = (end: End, side: Side) => {
     const played = new Set(part[box(end)].filter((p) => p.minutes > 0 || p.appeared).map((p) => p.playerId));
@@ -333,7 +343,10 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   if (automatic && !silent) events.push({line: `${mark} · Workload cap: automatic rotation takes over for the next minute.`});
   const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
   return { ...state, manualFive, ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
-    ...(silent ? {} : { lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)] }) };
+    ...(silent ? {} : {
+      ...(plays && { court: recordMinute(state.court, { period: index, home: homeFive, away: awayFive, fromHome: time.home, fromAway: time.away, plays }) }),
+      lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)],
+    }) };
 }
 
 export function mergeLivePeriods(match: MatchAtBreak, periods: LiveQuarter[]): MatchPeriod {
@@ -357,7 +370,7 @@ export function finishLiveCoaching(match: MatchAtBreak, live: LiveCoaching) {
     secondHalfPace: undefined,
     ...(live.workloadExceptions?.length ? { workloadExceptions: live.workloadExceptions } : {}),
     ...(live.teamFouls ? { teamFouls: live.teamFouls, quarterScores: quarterScores(live) } : {}),
-    liveReplay: { periods: live.periods.length, lines: live.feed },
+    liveReplay: { periods: live.periods.length, lines: live.feed, ...(live.court && { court: live.court }) },
     playByPlay: [...live.periods.map((p, i) => `${livePeriodLabel(i, live.rules)} scoring · ${p.homeScore}–${p.awayScore}`),
       `Final · ${result.homeScore}–${result.awayScore}`],
   };
