@@ -1248,7 +1248,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus, recordedMinutes,
       match.onCourtFatigue ? { clearDays: fixtureTurnarounds.get(fixtureId),
         recoverySlots: datedRecovery + practice.filter(({ focus }) => focus === 'Conditioning').length,
-        regulationMinutes: regulationPeriods(match.competitionRulesId) * quarterLength(match.competitionRulesId) } : undefined);
+        regulationMinutes: regulationPeriods(match.competitionRulesId) * quarterLength(match.competitionRulesId) } : undefined, played);
     const development = applyPostGameDevelopment(condition.team, lineup);
     return {
       result: { ...withMatchPortraits(result, match.home.team, match.away.team), managerPreparation: practice, staffReviewRules: 1 as const,

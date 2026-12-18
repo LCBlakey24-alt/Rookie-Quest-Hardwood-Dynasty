@@ -1,5 +1,6 @@
 // Optional, CPU-intensive. Run from the repository root:
 // node test/soak/gm-careers.mjs 5 BSBL NABL IB2 FPL
+// GM_SEED=7229 GM_CLUB_ID=ops-07 node test/soak/gm-careers.mjs 5 OPS
 // No prefilled scores. Each year starts from the last decoded career, including
 // roster moves, archived results, contracts and the simulation RNG stream.
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true, watch: null, ws: false } });
 const load = path => server.ssrLoadModule('/src/' + path + '.ts');
-const { competitions, fixturesForLeague, leagueForRules } = await load('data/competitions');
+const { competitions, fixturesForLeague, leagueForClub, leagueForRules } = await load('data/competitions');
 const { nationalKeys } = await load('data/nationalFormats');
 const { collegeTeams } = await load('data/collegeTeams');
 const { collegeScheduleFor, collegeOverview, simulateCollegeFixture } = await load('game/collegeCompetition');
@@ -21,15 +22,17 @@ const { iberianMembership } = await load('game/iberianPyramid');
 const { nationalPostseason } = await load('game/nationalPostseason');
 const { getChampion } = await load('game/playoffs');
 const { nextPlayoffStage, remainingFixtures } = await load('game/seasonProgress');
-const { isPlayInGame, usesIdentifiedFixtures, quarterLength } = await load('game/competitionRules');
+const { isPlayInGame, usesIdentifiedFixtures, quarterLength, regulationPeriods } = await load('game/competitionRules');
 const { calculateStandings } = await load('game/calculateStandings');
 const { defaultRoutine, prepareForMatch, beginNextWeek, resolveLineup, getPreparationEdge } = await load('game/managerRoutine');
 const { applyPostGameCondition } = await load('game/playerCondition');
 const { applyPostGameDevelopment } = await load('game/playerDevelopment');
 const { defaultTactics } = await load('game/tactics');
 const { createDefaultRotation } = await load('game/rotation');
-const { clubFixtureTurnarounds } = await load('game/fixtureCalendar');
-const { compactFixtureResult, simulateGame } = await load('game/simulateGame');
+const { clubFixtureTurnarounds, scheduledRoundDay } = await load('game/fixtureCalendar');
+const { prepareRival, recordRivalWorkload } = await load('game/rivalWorkload');
+const { coachPlayProfile } = await load('game/playbook');
+const { compactFixtureResult, startMatch, finishMatch } = await load('game/simulateGame');
 const { createSeededRng } = await load('game/rng');
 const { startNextSeason } = await load('game/seasonTransition');
 const { lockRosterContracts, MIN_ROSTER_SIZE, renewPlayerContract, getTeamAnnualWages } = await load('game/contracts');
@@ -41,9 +44,11 @@ const { createEmptyCareerHistory } = await load('types/careerSave');
 const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await load('game/localSave');
 const { packBrowserSave } = await load('game/savePacking');
 
-const seed = 4427;
+const seed = Number(process.env.GM_SEED?.trim() || 4427);
+const selected = process.env.GM_CLUB_ID?.trim();
 const years = Number(process.argv[2] ?? 5);
-const keys = process.argv.length > 3 ? process.argv.slice(3) : ['BSBL', 'NABL', 'IB2', 'FPL'];
+const keys = process.argv.length > 3 ? process.argv.slice(3)
+  : selected ? [leagueForClub(selected)] : ['BSBL', 'NABL', 'IB2', 'FPL'];
 
 function completeCollege(season, history) {
   const previous = history.nablDraftArchive?.flatMap(draft => [...new Set([
@@ -83,7 +88,10 @@ function bracket(key, standings, regular, play) {
 
 function run(start) {
   const stock = competitions[start].teams;
-  let team = lockRosterContracts(stock.find(c => ['Orlando Comets', 'Bristol Breakers'].includes(c.name)) ?? stock[0]);
+  const defaultId = { BSBL: 'bristol-breakers', NABL: 'nabl-orl' }[start] ?? stock[0].id;
+  const opening = stock.find(c => c.id === (selected || defaultId));
+  assert.ok(opening, 'Unknown starting club in ' + start + ': ' + (selected || defaultId));
+  let team = lockRosterContracts(opening);
   const id = team.id;
   const managed = game => game.homeTeamId === id || game.awayTeamId === id;
   let history = establishMarketBaseline({ ...createEmptyCareerHistory(), clubBudgetVersion: 1,
@@ -105,6 +113,7 @@ function run(start) {
     assert.equal(restored.rngCalls, calls);
     assert.equal(restored.results.length, results.length);
     assert.equal(restored.playoffResults.length, playoffs.length);
+    assert.deepEqual(restored.careerHistory.rivalWorkload, history.rivalWorkload);
     assert.deepEqual(activeClubBudget(restored.selectedTeamState, restored.careerHistory), activeClubBudget(team, history));
     assert.deepEqual(restored.selectedTeamState.roster.map(p => p.id), team.roster.map(p => p.id));
     assert.equal(getTeamAnnualWages(restored.selectedTeamState), getTeamAnnualWages(team));
@@ -130,30 +139,52 @@ function run(start) {
     const schedule = fixturesForLeague(key, season, prior, members);
     assert.equal(new Set(schedule.map(f => f.id)).size, schedule.length);
     const rest = clubFixtureTurnarounds(key, season, schedule.filter(managed));
+    const dates = new Map(schedule.map(f => [f.id, scheduledRoundDay(key, season, f.round)]));
+    const regulationMinutes = regulationPeriods(rules) * quarterLength(rules);
+    const workload = history.workloadPlans?.season === season ? history.workloadPlans : undefined;
+    let rivalWorkload = history.rivalWorkload;
     function play(fixture) {
       const own = managed(fixture);
       const side = fixture.homeTeamId === id ? 'home' : 'away';
       const clearDays = rest.get(fixture.id);
       if (own) ({ team, routine } = prepareForMatch(team, routine, 'Balanced', clearDays));
-      const rotation = own && resolveLineup(team, createDefaultRotation(team), routine, clearDays);
-      const club = cid => cid === id ? team : byId.get(cid);
-      const game = simulateGame(club(fixture.homeTeamId), club(fixture.awayTeamId), {
+      // Match the delegated Quick Sim path. The schedule supplies dates only for regular games.
+      const day = dates.get(fixture.id);
+      const prepare = clubId => clubId === id
+        ? { team, rotation: resolveLineup(team, createDefaultRotation(team), routine, clearDays) }
+        : prepareRival(byId.get(clubId), rivalWorkload, season, day, { injuries: true });
+      const home = prepare(fixture.homeTeamId), away = prepare(fixture.awayTeamId);
+      const match = startMatch(home.team, away.team, {
+        homeRotation: home.rotation, awayRotation: away.rotation,
         rng, competitionRulesId: rules, neutralVenue: fixture.neutralVenue, onCourtFatigue: true,
         collectShotQuality: own, collectSpots: own, enablePlaybook: own, collectImpact: own, collectPlaybook: own,
-        ...(own && { [side + 'Rotation']: rotation, [side + 'Preparation']: getPreparationEdge(routine.completed) }),
+        ...(own && {
+          [side + 'Workload']: workload?.limits?.[fixture.id] ?? {},
+          [side + 'Preparation']: { ...getPreparationEdge(routine.completed), playCoach: coachPlayProfile(routine.department) },
+        }),
       });
+      const game = finishMatch(match, rng);
       assert.notEqual(game.homeScore, game.awayScore);
       for (const end of ['home', 'away']) {
         const box = game[end + 'BoxScore'];
+        const club = match[end].team;
         assert.equal(box.reduce((n, p) => n + p.points, 0), game[end + 'Score']);
-        assert.ok(box.every(p => p.teamId === game[end + 'TeamId']));
+        assert.ok(box.every(p => p.teamId === club.id));
+        if (day !== undefined && club.id !== id && box.length) {
+          rivalWorkload = recordRivalWorkload(rivalWorkload, season, day, club, box,
+            { injuries: true, roster: byId.get(club.id).roster });
+        }
       }
       if (own) {
-        const minutes = new Map(game[side + 'BoxScore'].map(p => [p.playerId, p.minutes]));
-        const played = rotation.map(row => ({ ...row, minutes: minutes.get(row.playerId) ?? 0 }));
+        const box = new Map(game[side + 'BoxScore'].map(p => [p.playerId, p]));
+        const minutes = new Map(team.roster.map(p => [p.id, box.get(p.id)?.minutes ?? 0]));
+        const played = match[side].rotation.map(row => ({ ...row,
+          minutes: Math.min(regulationMinutes, minutes.get(row.playerId) ?? 0),
+          isStarter: box.get(row.playerId)?.isStarter ?? false,
+        }));
         team = applyPostGameCondition(lockRosterContracts(team), played, routine.completed.at(-1)?.focus ?? 'Balanced',
-          minutes, { clearDays, recoverySlots: routine.completed.filter(s => s.focus === 'Conditioning').length,
-            regulationMinutes: 4 * quarterLength(rules) }).team;
+          minutes, { clearDays, regulationMinutes, recoverySlots: routine.completed.filter(s => s.focus === 'Conditioning').length },
+          game[side + 'BoxScore']).team;
         team = applyPostGameDevelopment(team, played).team;
         routine = beginNextWeek(routine);
       }
@@ -162,6 +193,8 @@ function run(start) {
     const regular = schedule.map(play);
     const standings = calculateStandings(active, regular, key === 'NABL' ? undefined : { drawSeed: seed + ':' + season });
     const { games, champion } = bracket(key, standings, regular, play);
+    assert.equal(Object.keys(rivalWorkload.clubs).length, active.length - 1);
+    history = { ...history, rivalWorkload };
     const collegeSeason = key === 'NABL' ? completeCollege(season, history) : undefined;
     if (collegeSeason) {
       const draft = startDraft({ season, seed, standings, regularResults: regular, playoffResults: games, collegeSeason,
@@ -190,6 +223,7 @@ function run(start) {
     assert.ok(next, key + ' rollover in Season ' + season);
     ({ team, routine, history } = next);
     checkpoint(next.season);
+    assert.equal(history.rivalWorkload, undefined, 'Rival workload should reset on rollover');
     wins += regular.filter(g => g.winnerTeamId === id).length;
     losses += regular.filter(g => managed(g) && g.winnerTeamId !== id).length;
     for (const game of playoffResults.filter(managed)) {
@@ -224,14 +258,21 @@ function run(start) {
       const picks = history.nablDraftArchive.flatMap(d => d.selections.map(p => p.playerId));
       assert.equal(new Set(picks).size, 60 * season);
     }
-    console.log(JSON.stringify({ key, season, id, champion, regular: regular.length, playoffs: games.length,
+    const standing = table.find(row => row.teamId === id);
+    console.log(JSON.stringify({ seed, key, season, id, wins: standing.wins, losses: standing.losses,
+      champion, regular: regular.length, playoffs: games.length,
       college: collegeSeason?.games.length ?? 0, next: leagueForRules(history.competitionRulesId), packedChars: size }));
   }
 }
 
 try {
   assert.ok(Number.isInteger(years) && years > 0);
-  for (const key of keys) run(key);
+  assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'GM_SEED must be an unsigned 32-bit integer');
+  assert.ok(!selected || keys.length === 1, 'Specify one starting league when using GM_CLUB_ID');
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(competitions, key), 'Unknown starting league: ' + key);
+    run(key);
+  }
 } finally {
   await server.close();
 }

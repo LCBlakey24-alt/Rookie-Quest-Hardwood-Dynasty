@@ -8,6 +8,9 @@ after(() => server.close());
 const { prepareRival, recordRivalWorkload } = await server.ssrLoadModule('/src/game/rivalWorkload.ts');
 const { competitions } = await server.ssrLoadModule('/src/data/competitions.ts');
 const { getTotalRotationMinutes } = await server.ssrLoadModule('/src/game/rotation.ts');
+const { applyPostGameCondition, postGameForm } = await server.ssrLoadModule('/src/game/playerCondition.ts');
+const { createDefaultRotation } = await server.ssrLoadModule('/src/game/rotation.ts');
+const { prepareForMatch, defaultRoutine } = await server.ssrLoadModule('/src/game/managerRoutine.ts');
 const base = competitions.NABL.teams[0];
 const [heavy, light, benched] = base.roster;
 const club = { ...base, roster: base.roster.map((p) => ({...p, fatigue: 35, injury: null })) };
@@ -59,4 +62,48 @@ test('a new season, undated games and a changed roster never inherit unrelated f
   assert.deepEqual(prepareRival(club,state,1), {team: club, rotation: null});
   const updated = recordRivalWorkload(state, 1, 101, ready.team, []);
   assert.equal(updated.clubs[club.id].fatigue[heavy.id], undefined);
+});
+
+const output = (points, minutes = 24) => ({ playerId: heavy.id, minutes, points, assists: 3, rebounds: 4, shooting: { used: 12 } });
+
+test('form responds to recent play, wears off and ignores tiny samples', () => {
+  const player = { ...heavy, form: 70, fatigue: 0 };
+  const after = (form, line) => postGameForm({ ...player, form }, line.minutes, line);
+  const hot = after(70, output(23));
+  const cold = after(70, output(2));
+  assert.ok(hot > 70 && cold < 70);
+  assert.equal(after(70, output(4, 1)), after(70, output(0, 1)));
+  assert.equal(after(70, output(24, 38)), hot - 3);
+  for (let form of [40, cold, hot, 99]) {
+    for (let i = 0; i < 10; i++) form = postGameForm({ ...player, form }, 0);
+    assert.equal(form, 70);
+  }
+});
+
+test('identical managed and rival finals produce identical form and survive one settlement and reload', () => {
+  const box = [output(23)];
+  const minutes = new Map(club.roster.map(p => [p.id, p.id === heavy.id ? 24 : 0]));
+  const managed = applyPostGameCondition(club, createDefaultRotation(club), 'Balanced', minutes,
+    { clearDays: 3, recoverySlots: 0, regulationMinutes: 48 }, box);
+  const ledger = recordRivalWorkload(undefined, 1, 100, club, box);
+  const saved = JSON.parse(JSON.stringify(ledger));
+  assert.equal(recordRivalWorkload(saved, 1, 100, club, [output(0)]), saved);
+  for (const p of managed.team.roster) assert.equal(p.form, saved.clubs[club.id].form[p.id]);
+  const prepared = prepareRival(club, saved, 1, 104);
+  const regular = prepareForMatch(managed.team, { ...defaultRoutine, training: 'staff' }, 'Balanced', 3);
+  assert.deepEqual(prepared.team.roster.map(p => p.form), regular.team.roster.map(p => p.form));
+  assert.deepEqual(prepareRival(club, saved, 2, 104), prepareRival(club, undefined, 2, 104));
+  assert.deepEqual(ledger, saved);
+});
+
+test('a season of daily practice cannot lock the entire squad at 99 form', () => {
+  let squad = { ...club, roster: club.roster.map(p => ({ ...p, form: 99, fatigue: 0 })) };
+  for (let i = 0; i < 82; i++) {
+    const prepared = prepareForMatch(squad, defaultRoutine, 'Offense', 3).team;
+    const box = squad.roster.map(p => ({ ...output(24, 20), playerId: p.id }));
+    const minutes = new Map(squad.roster.map(p => [p.id, 20]));
+    squad = applyPostGameCondition(prepared, createDefaultRotation(prepared), 'Offense', minutes,
+      { clearDays: 3, recoverySlots: 0, regulationMinutes: 48 }, box).team;
+    if (i > 8) assert.ok(squad.roster.every(p => p.form < 92));
+  }
 });
