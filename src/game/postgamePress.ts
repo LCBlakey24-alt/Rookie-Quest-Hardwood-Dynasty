@@ -64,6 +64,18 @@ function response(playerId: string, angle: Angle) {
   return reactions[mediaProfile(playerId).label][angle];
 }
 
+function statLine(player: PlayerBoxScore) {
+  const stats = [
+    { value: player.points, unit: 'point' },
+    { value: player.assists, unit: 'assist' },
+    { value: player.rebounds, unit: 'rebound' },
+  ];
+  const doubles = stats.filter(s => s.value >= 10);
+  if (doubles.length === 3) return 'a triple-double';
+  const headline = doubles.length ? doubles : [stats.reduce((a, b) => a.value >= b.value ? a : b)];
+  return headline.map(({ value, unit }) => `${value} ${unit}${value === 1 ? '' : 's'}`).join(' and ');
+}
+
 export function pressBrief(game: SimulatedGameResult, team: Team, opponent: Team, book: ClubBook) {
   const player = pressPlayer(game, team);
   const won = game.winnerTeamId === team.id;
@@ -75,17 +87,12 @@ export function pressBrief(game: SimulatedGameResult, team: Team, opponent: Team
   const margin = Math.abs(scored - allowed);
   const result = won ? 'win' : 'loss';
   const subject = player?.playerName;
-  const double = player && [player.points, player.assists, player.rebounds].filter(n => n >= 10).length;
-  const line = player && (double === 3 ? 'a triple-double' : double === 2
-    ? [player.points >= 10 && player.points + ' points', player.assists >= 10 && player.assists + ' assists',
-        player.rebounds >= 10 && player.rebounds + ' rebounds'].filter(Boolean).join(' and ')
-    : player.assists >= 10 ? `${player.assists} assists` : player.rebounds >= 10
-    ? `${player.rebounds} rebounds` : player.points > 0 ? `${player.points} ${player.points === 1 ? 'point' : 'points'}` : `${player.assists + player.rebounds} assists and rebounds combined`);
+  const line = player && statLine(player);
   const question = previous && previous.won !== won
     ? `A different result against ${opponent.name} this time. What changed since that ${previous.scored}–${previous.conceded} game?`
     : margin <= 3 ? `Just ${margin === 1 ? 'one point' : margin + ' points'} in it. What do you take from a finish that tight?`
     : won && book.streak >= 3 ? `That’s ${book.streak} wins in a row. What’s keeping this group together?`
-    : player ? `${subject} finished with ${line}. How do you read that performance in a ${margin}-point ${result}?`
+    : player ? `${subject} finished with ${line}. How do you rate that performance after today’s ${margin}-point ${result}?`
     : `What’s your message after this ${margin}-point ${result} against ${opponent.name}?`;
   const angles: Record<PressLine, Angle> = { team: 'team', own: 'team', work: 'film', focus: 'player' };
   const film = previous && allowed !== previous.conceded

@@ -104,3 +104,11 @@ test('malformed or older histories are safe and only 24 recent interviews are ke
   assert.equal(pressNotes(next.history).at(-1).id, 'old22');
   assert.deepEqual(pressNotes({}), []);
 });
+
+test('the press desk asks about the actual double-double and result, including an 18-point loss', () => {
+  const report = { ...game, homeScore:80, awayScore:98, winnerTeamId:rival.id };
+  const question = stats => pressBrief({ ...report, homeBoxScore:[{ ...player, ...stats }] }, team, rival, book).question;
+  assert.match(question({ points:12, assists:3, rebounds:14 }), /12 points and 14 rebounds.*today’s 18-point loss/);
+  assert.match(question({ points:0, assists:1, rebounds:0 }), /with 1 assist\./);
+  assert.match(question({ rebounds:10 }), /a triple-double/);
+});
