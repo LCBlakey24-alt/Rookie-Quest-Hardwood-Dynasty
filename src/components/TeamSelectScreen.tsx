@@ -17,6 +17,7 @@ import { generateSeed } from '../game/rng';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { findStartingClubs, readClubShortlist, saveClubShortlist, startingClubDirectory } from '../game/startingClubDirectory';
+import { clubCulture } from '../data/clubCulture';
 import { getTeamProfile } from '../data/teamProfiles';
 import type { Team } from '../types/basketball';
 
@@ -301,6 +302,7 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
         {visible.map(({ team, league }) => {
           const rules = competitions[league].id;
           const profile = getTeamProfile(team.id);
+          const culture = clubCulture(team.id);
           const budget = openingClubBudget(team, rules);
           const { exact } = currencyFor(choice, league);
 
@@ -335,9 +337,9 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
                   {(['home','away','alternate'] as const).map(side => <figure key={side}><KitThumbnail team={team} side={side}/>
                     <figcaption>{side==='alternate'?'Third':side==='home'?'Home':'Away'}</figcaption></figure>)}
                 </div>
-                {profile && <div className="team-profile-mini">
-                  <strong>{profile.arena}</strong><span>{profile.motto}</span><span>{profile.fanCulture}</span>
-                  <span>Rivals · {profile.rivalries.join(' · ')}</span>
+                {culture && <div className="team-profile-mini">
+                  <strong>{culture.arena}</strong>{profile && <span>{profile.motto}</span>}<span>{culture.tradition}</span>
+                  {profile && <span>Rivals · {profile.rivalries.join(' · ')}</span>}
                 </div>}
                 {team.historicPlayers.length > 0 && <p>Club icons · {team.historicPlayers.join(' · ')}</p>}
               </details>

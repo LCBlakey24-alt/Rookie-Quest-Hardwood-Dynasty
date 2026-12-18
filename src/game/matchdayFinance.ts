@@ -1,4 +1,4 @@
-import { getTeamProfile } from '../data/teamProfiles';
+import { clubArena } from '../data/clubCulture';
 import { arenaCapacity } from './arenaOperations';
 import { ticketOptions } from './fanFeed';
 import type { Fixture, Team } from '../types/basketball';
@@ -93,7 +93,7 @@ export function gateTotals(ledger: readonly GateReceipt[]) {
   }, { income: 0, parking: 0, costs: 0, net: 0 });
 }
 
-export const matchdayVenue = (clubId: string) => getTeamProfile(clubId)?.arena ?? 'Club arena';
+export const matchdayVenue = (clubId: string) => clubArena(clubId, 'Club arena');
 
 export function gateReinvestment(net: number) {
   return Math.min(gateReinvestmentLimit, Math.floor(Math.max(0, net) * .15));

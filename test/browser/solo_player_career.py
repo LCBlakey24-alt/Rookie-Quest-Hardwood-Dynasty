@@ -148,7 +148,7 @@ with sync_playwright() as pw:
     button('Main menu').click()
     button('New GM Career').click()
     button('FPL · France').click()
-    button('View club offer: Paris Signal').click()
+    button('View club offer: Paris Muses').click()
     page.get_by_text(re.compile(r'^Full squad')).click()
     squad = page.locator('.offer-roster')
     expect(squad.locator('[data-portrait-kind="media-day"]')).to_have_count(1)

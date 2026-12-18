@@ -15,6 +15,7 @@ import type { Team } from '../types/basketball';
 import { TeamLogo } from './TeamLogo';
 import { PlayerPortrait, PlayerPortraitName } from './PlayerPortrait';
 import { LeagueMark } from './LeagueIdentity';
+import { clubCulture } from '../data/clubCulture';
 import { leagueForRules } from '../data/competitions';
 import '../styles/club-offer.css';
 
@@ -32,6 +33,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   const [reviewer, setReviewer] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
+  const culture = clubCulture(team.id);
   const budget = openingClubBudget(team, rules);
   const league = leagueForRules(rules);
   const { exact: money } = useCurrency(league);
@@ -106,6 +108,9 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
                 <PlayerPortraitName player={player} team={team} position />
               </li>)}</ul>}
             </details>
+            {culture && <details className="offer-disclosure"><summary>Home court · {culture.arena}</summary>
+              <p>{culture.tradition}</p>
+            </details>}
             <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} league={league} /></details>
           </section>
         </div>

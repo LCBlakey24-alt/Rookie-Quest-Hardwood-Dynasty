@@ -1,3 +1,4 @@
+import { archiveRecordings } from './replayArchive';
 import { publicBoxScoreStints } from './publicRecruitment';
 import { hasPlayIn, isPlayInGame, usesCompetitionClock } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
@@ -109,8 +110,10 @@ export function archiveCompletedSeason(input: {
     ...(playInEnabled ? { playIn: archiveOtherStints(playIn, input.selectedTeamId, tradedIds) } : {}),
   } : undefined;
 
+  const replayArchive = archiveRecordings(input.currentSeason, input.regularSeasonResults, input.playoffResults, input.history.replayArchive);
   return {
     ...input.history,
+    ...(replayArchive.length ? { replayArchive } : {}),
     champions: input.championRecord
       ? [...input.history.champions.filter((record) => record.seasonNumber !== input.currentSeason), input.championRecord]
       : input.history.champions,

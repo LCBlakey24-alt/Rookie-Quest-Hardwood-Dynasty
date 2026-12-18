@@ -139,3 +139,51 @@ test('every fictional partner has packaged art and the jersey matches the club o
   const office = renderToStaticMarkup(createElement(SponsorLockup, { owner: club.id, label: 'Club partner' }));
   assert.ok(office.includes(`src="${artwork}"`));
 });
+
+test('every senior and college club has a distinct identity and home crowd, stable across intakes', async () => {
+  const { clubCulture, clubArena } = await server.ssrLoadModule('/src/data/clubCulture.ts');
+  const clubs = [...allStockClubs, ...collegeTeams(1, 19)];
+  const seen = new Map();
+  assert.equal(clubs.length, 386);
+  for (const team of clubs) {
+    const { arena, tradition } = clubCulture(team.id);
+    assert.equal(clubArena(team.id, team.city), arena);
+    assert.match(team.shortName, /^[A-Z]{3}$/);
+    assert.ok(team.name.startsWith(team.city + ' '));
+    const nickname = team.name.slice(team.city.length + 1).replace(/ College$/, '');
+    for (const [key, value] of Object.entries({ nickname, code: team.shortName, arena, tradition })) {
+      assert.ok(value.trim().length, team.id);
+      const canonical = key + '/' + value.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase();
+      assert.ok(!seen.has(canonical), team.name + ' shares ' + key + ' with ' + seen.get(canonical));
+      seen.set(canonical, team.name);
+    }
+    if (getStockMark(team.id)) continue;
+    assert.equal(clubStrip(team, 'home').wordmark, nickname);
+    assert.equal(clubStrip(team, 'away').wordmark, team.city);
+    assert.doesNotMatch(decodeURIComponent(clubCrestImage(team, 'mono')), /undefined|NaN/);
+  }
+  assert.equal(clubCulture('unlisted'), undefined);
+  assert.equal(clubArena('unlisted', 'My Club'), 'My Club');
+});
+
+test('old stock careers refresh codes and badges without touching edits, rosters or historical text', async () => {
+  const { currentClubIdentity } = await server.ssrLoadModule('/src/game/legacyClubIdentity.ts');
+  const { decodeLocalSeasonSave, encodeLocalSeasonSave } = await server.ssrLoadModule('/src/game/localSave.ts');
+  const paris = allStockClubs.find(t => t.id === 'fpl-01');
+  const old = { ...paris, name: 'Paris Signal', shortName: 'PA1', kit: { pattern: 'tide', away: '#faf6e8' },
+    brand: { base: '#192922', font: 'london-lionsgate' }, primaryColor: '#fcb12c' };
+  const raw = { version: 11, selectedTeamId: old.id, selectedTeamState: old, tactics: {}, results: [] };
+  const save = decodeLocalSeasonSave(JSON.stringify(raw));
+  const { roster, ...former } = old;
+  save.careerHistory.formerManagedClubs = { [old.id]: { ...former, logoUrl: '/uploaded.webp' } };
+  const restored = decodeLocalSeasonSave(encodeLocalSeasonSave(save));
+  assert.deepEqual(restored.selectedTeamState, { ...old, name: paris.name, shortName: paris.shortName,
+    logoUrl: clubCrestImage({ ...old, name: paris.name, shortName: paris.shortName }) });
+  assert.deepEqual(restored.careerHistory.formerManagedClubs[old.id], {
+    ...former, name: paris.name, shortName: paris.shortName, logoUrl: '/uploaded.webp',
+  });
+  for (const change of [{ name: 'Paris Custom' }, { shortName: 'CTM' }, { city: 'Bruges' }]) {
+    const edited = { ...old, ...change };
+    assert.equal(currentClubIdentity(edited), edited);
+  }
+});

@@ -1,5 +1,5 @@
 import { CalendarDays, MapPin } from 'lucide-react';
-import { getTeamProfile } from '../data/teamProfiles';
+import { clubArena } from '../data/clubCulture';
 import { clubForm } from '../game/clubForm';
 import { clubThemeProperties } from '../game/clubTheme';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
@@ -17,7 +17,7 @@ type PairingProps = {
 };
 
 export function FixturePairing({ home, away, fixture, standings, results, totalRounds, league, day, kits, grade, capacity }: PairingProps) {
-  const venue = fixture.neutralVenue ? 'Neutral court' : getTeamProfile(home.id)?.arena || home.city;
+  const venue = fixture.neutralVenue ? 'Neutral court' : clubArena(home.id, home.city);
   function club(team: Team, side: keyof KitPair) {
     const record = standings.find(row => row.teamId === team.id);
     const { games } = clubForm(team.id, results);

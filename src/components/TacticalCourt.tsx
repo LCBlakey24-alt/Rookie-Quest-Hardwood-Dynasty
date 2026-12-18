@@ -4,7 +4,7 @@ import { livePeriodLabel } from '../game/liveCoaching';
 import { clubStrip } from '../game/clubVisuals';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
-import { ballPath, crowdedTransition, playerPath, sceneAt, setupScene, shotRelease, tipScene, type Point, type Scene, type Side } from '../game/courtMotion';
+import { ballPath, crowdedTransition, framing, jumpPath, playerPath, releaseAt, sceneAt, setupScene, tipScene, trackingPath, type Point, type Scene, type Side } from '../game/courtMotion';
 import type { CourtAction, CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -25,6 +25,9 @@ type Props = CourtGame & {
   subSide?: Side; onSelect?: (id: string, side: Side) => void;
 };
 const translate = ([x,y]: Point) => `translate(${x}px,${y}px)`;
+// Restrict the pan near the baseline so the ball and the backboard stay
+// inside the viewport at 1.3×, even for a corner shot.
+const origin = ([x,y]: Point) => `${Math.min(90,Math.max(10,x/10))}% ${y/5.46}%`;
 const teams: Side[] = ['home','away'];
 const labels: Record<CourtAction['kind'],string> = {
   make: 'Basket', miss: 'Missed shot', block: 'Block', turnover: 'Turnover',
@@ -46,16 +49,16 @@ function initials(name: string) {
 // Browser timelines interpolate SVG geometry without rendering React or
 // advancing the simulation on every animation frame. The DOM rests on the
 // actual endpoint so pausing, seeking and reduced motion have static fallbacks.
-function useMovement(frame: CourtFrame | undefined, before: Scene, scene: Scene,
-  { duration, quiet, paused, iteration, pending }: Props, cut: boolean) {
+function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, scene: Scene,
+  { duration, quiet, paused, iteration, pending }: Props, cut: boolean, ball: ReturnType<typeof ballPath>) {
   const layer = useRef<SVGGElement>(null);
   const active = useRef<Animation[]>([]);
   useLayoutEffect(() => {
     const group = layer.current;
     if (!group || !frame || !pending || quiet || !group.animate) return;
     const animations: Animation[] = [];
-    function move(selector: string, frames: Keyframe[]) {
-      const node = group?.querySelector(selector);
+    function move(selector: string | Element | null, frames: Keyframe[]) {
+      const node = typeof selector === 'string' ? group?.querySelector(selector) : selector;
       if (node && frames.length) animations.push(node.animate(frames, { duration, fill: 'backwards' }));
     }
     if (cut) {
@@ -66,9 +69,21 @@ function useMovement(frame: CourtFrame | undefined, before: Scene, scene: Scene,
     }
     scene.tokens.forEach((token,i) => {
       const steps = playerPath(token,before,scene).map(({at,offset}) => ({transform:translate(at),offset}));
-      move(`[data-runner="${i}"]`, [...steps,{...steps.at(-1)!,offset:1}]);
+      const marker = `[data-runner="${i}"]`;
+      move(marker, [...steps,{...steps.at(-1)!,offset:1}]);
+      const jump = jumpPath(token,before,scene);
+      if (jump.length) {
+        move(marker+' [data-lift]',jump.map(({offset,lift}) => ({
+          offset,transform:`translateY(${-lift}px) scale(${1+lift/170})`,
+        })));
+        move(marker+' ellipse',jump.map(({offset,lift}) => ({offset,opacity:.37-lift*.015})));
+      }
     });
-    const ball = ballPath(before,scene);
+    // Animate only the origin. The Follow ball button can independently
+    // ease the zoom in or out without restarting a play or its clock.
+    move(group.ownerSVGElement,trackingPath(last,scene,ball,cut).map(({offset,at}) => ({
+      offset,transformOrigin:origin(at),
+    })));
     if (ball.length) {
       const arrival = ball.at(-1)!.offset;
       const spin = ball.map(({at,offset,height}) => ({
@@ -80,8 +95,8 @@ function useMovement(frame: CourtFrame | undefined, before: Scene, scene: Scene,
         offset, opacity: .55-height*.005, transform: translate(at),
       })));
     }
-    move('[data-trace]',[{strokeDashoffset:1,opacity:0},{offset:shotRelease,strokeDashoffset:1,opacity:.85},
-      {offset:.94,strokeDashoffset:0,opacity:.8},{offset:1,strokeDashoffset:0,opacity:.8}]);
+    move('[data-trace]',[{strokeDashoffset:1,opacity:0},{offset:releaseAt(before,scene),strokeDashoffset:1,opacity:.85},
+      {offset:ball.at(-1)?.offset ?? .94,strokeDashoffset:0,opacity:.8},{offset:1,strokeDashoffset:0,opacity:.8}]);
     if (frame.action.points) move('[data-flash]',[
       {opacity:0,offset:0},{opacity:0,offset:.9},{opacity:1,offset:.95},{opacity:0,offset:1},
     ]);
@@ -123,7 +138,8 @@ export function TacticalCourt(props: Props) {
   const cut = !!frame && (props.previous !== position-1 || (!!prior && prior.period !== frame.period)
     || crowdedTransition(last,scene));
   const previous = cut ? setupScene(scene) : last;
-  const layer = useMovement(frame,previous,scene,props,cut);
+  const flight = ballPath(previous,scene);
+  const layer = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
   // During a steal or a block, follow the attacker until the defender actually
   // makes the stop. No points, assists or result text before the ball lands.
@@ -141,11 +157,8 @@ export function TacticalCourt(props: Props) {
   const stamp = frame && !pending ? lines[frame.index]?.split(' · ') : undefined;
   const spot = a?.spot && courtSpots.find(s => s.id === a.spot)?.label;
   const aimed = a && ['make','miss','freeThrows','block'].includes(a.kind);
-  const arc = aimed && ballPath(previous,scene).filter(step => step.offset >= shotRelease);
+  const arc = aimed && flight.filter(step => step.offset >= releaseAt(previous,scene));
   const ball = scene.ball;
-  // Keep the release as well as the hoop in shot for corner threes.
-  const focalY = scene.tokens.find(t => t.id === (defending ? a.secondaryId : a?.playerId))?.at[1] ?? ball[1];
-  const cam = closeUp && scene.attack ? `scale(1.32) translate(${scene.right ? -119 : 119}px, ${Math.min(64,Math.max(-64,(273-focalY)*.32))}px)` : 'none';
   const between = !replay && lines.length > (frame?.index ?? -1)+1;
   const action = !a ? between ? 'In play' : 'Ready for tip-off'
     : !pending || a.kind === 'substitution' ? playLabel(a)
@@ -166,10 +179,12 @@ export function TacticalCourt(props: Props) {
         onClick={outgoing ? undefined : onSelect && (() => onSelect(id,side))}>
         <title>{props[side].shortName} · {name}</title>
         <ellipse cy="10" rx="23" ry="17" fill="#211506" opacity=".37"/>
-        {isActor && <circle r="29" fill="none" stroke="white" strokeWidth="4" strokeDasharray="19 4"/>}
-        <rect x="-22" y="-22" width="44" height="44" rx={radius} fill={kit.body} stroke="#091421" strokeWidth="4"/>
-        <rect x="-20" y="-20" width="40" height="40" rx={radius} fill={'url(#'+uid+'gloss)'} stroke={kit.trim} strokeWidth="2"/>
-        <text fontFamily="Barlow Condensed, sans-serif" y="7" textAnchor="middle" fontWeight="800" fontSize="23" fill={kit.text}>{initials(name)}</text>
+        <g data-lift="">
+          {isActor && <circle r="29" fill="none" stroke="white" strokeWidth="4" strokeDasharray="19 4"/>}
+          <rect x="-22" y="-22" width="44" height="44" rx={radius} fill={kit.body} stroke="#091421" strokeWidth="4"/>
+          <rect x="-20" y="-20" width="40" height="40" rx={radius} fill={'url(#'+uid+'gloss)'} stroke={kit.trim} strokeWidth="2"/>
+          <text fontFamily="Barlow Condensed, sans-serif" y="7" textAnchor="middle" fontWeight="800" fontSize="23" fill={kit.text}>{initials(name)}</text>
+        </g>
       </g>;
     });
   }
@@ -188,7 +203,8 @@ export function TacticalCourt(props: Props) {
       </div>
       <div className="court-lens">
         <svg viewBox="0 0 1000 546" role="img" aria-label={`${home.name} and ${away.name} · Illustrated court`}
-          style={{transform:cam,transition:quiet ? 'none' : `transform ${Math.min(1050,props.duration*(cut ? .27 : .5))}ms cubic-bezier(.35,0,.35,1)`}}>
+          style={{transform:closeUp ? 'scale(1.3)' : 'none',transformOrigin:origin(framing(scene)),
+            transition:quiet ? 'none' : 'transform 340ms cubic-bezier(.35,0,.35,1)'}}>
           <defs>
             <radialGradient id={uid+'ball'} cx=".3" cy=".2" r=".82">
               <stop stopColor="#ffd786"/><stop offset=".47" stopColor="#ff862c"/><stop offset="1" stopColor="#b53c0f"/>

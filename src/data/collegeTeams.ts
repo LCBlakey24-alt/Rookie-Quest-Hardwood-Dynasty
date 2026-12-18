@@ -1,3 +1,4 @@
+import { worldIdentities } from './worldIdentity';
 import { collegeSupportingColours } from './clubSupportingColours';
 import { entrantPortrait } from '../game/portraitCohorts';
 import type { CareerPortraits } from '../game/careerPortraits';
@@ -29,7 +30,6 @@ export const collegeConferences = Object.keys(campuses) as Array<keyof typeof ca
 export const collegeClassLabels = ['Freshman','Sophomore','Junior','Senior'] as const;
 const given = 'Aaron|Adrian|Amari|Andre|Ashton|Blake|Brandon|Bryce|Caleb|Cam|Carter|Cedric|Cole|Damon|Darius|Devin|Eli|Elijah|Evan|Felix|Griffin|Isaac|Jamal|Jalen|Jared|Jeremy|Jonah|Jordan|Julian|Kendrick|Kyle|Leon|Malik|Marcus|Micah|Miles|Nate|Nolan|Omar|Parker|Quincy|Rafael|Reed|Riley|Samir|Tariq|Theo|Trent|Tyler|Victor|Zane'.split('|');
 const families = 'Adams|Allen|Avery|Banks|Baxter|Bennett|Boone|Brooks|Calder|Carter|Cross|Davis|Dawson|Ellis|Emery|Finch|Ford|Foster|Gaines|Graves|Hall|Harris|Hayes|Hill|Holt|Irwin|James|King|Lane|Lewis|Mason|Mills|Moore|Nash|Owens|Parker|Perry|Reed|Reyes|Rhodes|Robins|Shaw|Scott|Stone|Taylor|Turner|Vance|West|White|Young|York'.split('|');
-const nicknames = ['Foundry','Kestrels','Gales','Comets','Timberline','Railhawks','Stonebreakers','Cyclones','Halos','Voyagers','Oaks','Dunes','Anchors','Thunderheads','Meridians','Pioneers'];
 const palette = ['#3076BC','#B95072','#CB7036','#723CB3','#247C76','#A66D20','#498C5D','#4C71C4'];
 const positions = ['PG','SG','SF','PF','C'] as const;
 const archetypes: Player['archetype'][] = ['Floor General','Sharpshooter','Two-Way Wing','Stretch Big','Rim Protector','Sixth Man','Slasher','Lockdown Defender','Glass Cleaner','Playmaking Big'];
@@ -43,12 +43,10 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
   return collegeConferences.flatMap((conference, group) => campuses[conference].split('|').map((locality, slot) => {
     const i = group * 6 + slot;
     const id = `col-${group+1}-${slot+1}`;
-    const shortName = `U${(i+1).toString(36).toUpperCase().padStart(2,'0')}`;
-    const nickname = nicknames[(i*7 + group)%nicknames.length];
+    const [name, shortName] = worldIdentities[id];
     const primaryColor = palette[(slot + 3*group) % palette.length];
     const [secondaryColor, tertiaryColor] = collegeSupportingColours(conference, slot);
     const reputation = 57+seededDrawKey(id,'program')%29;
-    const name = `${locality} ${nickname} College`;
     // Four staggered recruiting places age together. Graduating players make room for the next intake.
     const roster = Array.from({length:10},(_,j):CollegePlayer=>{
       const base=j%4;

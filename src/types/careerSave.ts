@@ -150,6 +150,7 @@ export type CareerHistory = {
   champions: SeasonChampionRecord[];
   standingsArchive: SeasonStandingArchive[];
   resultArchive: SeasonResultArchive[];
+  replayArchive?: import('../game/replayArchive').ArchivedRecording[];
   managerRecord: ManagerCareerRecord;
 };
 
