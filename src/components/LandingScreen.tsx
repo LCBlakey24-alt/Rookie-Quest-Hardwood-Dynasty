@@ -18,7 +18,7 @@ declare const __HARDWOOD_BUILD__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
   fromSetup: boolean;
-  current: { team: Team; season: number; phase: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
+  current: { team: Team; season: number; phase: string; resumeDetail?: string; record?: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
   activeName: string | null;
   activeId?: string;
   storageNotice?: string;
@@ -232,7 +232,10 @@ export function LandingScreen(props: LandingProps) {
                   <span className="hd-career-detail">
                     <span className="hd-career-label">Continue</span>
                     <strong id="hd-career-club" className="gm-menu-club"><ClubWordmark team={props.current.team} compact /></strong>
-                    <span id="hd-career-summary">Season {props.current.season} · {props.current.phase}</span>
+                    <span id="hd-career-summary">Season {props.current.season} · {props.current.phase}
+                      {props.current.record && <span title="League wins and losses"> · {props.current.record}</span>}
+                      {props.current.resumeDetail && <span className="hd-resume-detail">{props.current.resumeDetail}</span>}
+                    </span>
                   </span>
                   <ChevronRight aria-hidden="true" size={20} />
                 </button>

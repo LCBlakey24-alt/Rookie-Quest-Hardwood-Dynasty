@@ -8,7 +8,7 @@ import { TeamLogo } from './TeamLogo';
 
 export function SoloOffseason({ career, sign }: { career: SoloCareer; sign: (clubId: string) => void }) {
   const offers = useMemo(() => soloOffers(career), [career]);
-  return <section className="solo-offseason" aria-labelledby="solo-contract-title">
+  return <section id="solo-offers" tabIndex={-1} className="solo-offseason" aria-labelledby="solo-contract-title">
     <header><p>Season {soloSeasonNumber(career) + 1}</p><h2 id="solo-contract-title">Contract offers</h2>
       <span>Compare your projected opening-night role and minutes. Sign one offer to start the next regular season.</span></header>
     <div className="solo-offer-grid">{offers.map(({ team, league, kind, starter, minutes }) =>

@@ -2,6 +2,7 @@
 main action and plays or pauses a live match. They must never steal keys from a text field or
 from a focused control. Uses a disposable fictional career.
 Run against a built preview: GAME_URL=http://127.0.0.1:4173 python test/browser/keyboard_shortcuts.py"""
+import os
 from playwright.sync_api import expect, sync_playwright
 from gm_controller_reach import URL
 
@@ -94,7 +95,7 @@ def shortcuts(browser):
 
 if __name__ == '__main__':
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
         shortcuts(browser)
         browser.close()
     print('Keyboard: Q/E switch pages, Space finds and presses the main action and plays/pauses a live match; fields and focused controls keep their keys.')

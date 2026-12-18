@@ -1,12 +1,15 @@
-import { appearedInBoxScore } from '../game/boxScoreAppearance';
+import { normaliseRotation } from '../game/rotation';
+import { aggregateSeasonPlayers, type SeasonPlayerRow } from '../game/seasonPlayerStats';
 import { PlayerPortrait } from './PlayerPortrait';
 import { useDossierWarmup, useSquadWarmup } from './useStudioPortrait';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
 import type { SimulatedGameResult } from '../game/simulateGame';
-import type { Player, PlayerRole, Team } from '../types/basketball';
+import type { Player, PlayerRole, RotationEntry, Team } from '../types/basketball';
 import { PlayerProfileScreen, type ProfileData } from './PlayerProfileScreen';
+import { RosterComparison } from './RosterComparison';
+import '../styles/roster.css';
 
 type RosterScreenProps = {
   team: Team;
@@ -24,11 +27,18 @@ const roleOrder: Record<PlayerRole, number> = {
   Prospect: 4,
 };
 
+const hasHighUpside = (player: Player) => player.potential - player.overall >= 8;
+const positions = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
+const sorts = ['Role', 'MIN', 'OVR', 'POT', 'Age', 'PPG'] as const;
+
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
 export function RosterScreen({ team, results, profileData, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
   const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
-  const [sortBy, setSortBy] = useState<'Role' | 'OVR' | 'POT' | 'Age' | 'PPG'>('Role');
+  const [position, setPosition] = useState<Player['position'] | ''>('');
+  const [sortBy, setSortBy] = useState<typeof sorts[number]>('Role');
+  // Share the profile's club-only league totals across sorting, rows and comparisons.
+  const lines = useMemo(() => new Map(aggregateSeasonPlayers(results, team.id).map(line => [line.playerId, line])), [results, team.id]);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const rosterPane = useRef<HTMLElement>(null);
   const returnTo = useRef<{ id: string; top: number; left: number; tableLeft: number } | null>(null);
@@ -57,27 +67,31 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
   if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} back={() => setSelectedPlayerId(null)} />;
 
   const profile = getTeamProfile(team.id);
+  const plan = new Map(normaliseRotation(team, profileData.rotation).map(slot => [slot.playerId, slot]));
   const sortedRoster = [...team.roster].sort((a, b) => {
     if (sortBy === 'OVR') return b.overall - a.overall;
     if (sortBy === 'POT') return b.potential - a.potential;
     if (sortBy === 'Age') return a.age - b.age;
-    if (sortBy === 'PPG') return getPlayerAverages(b.id, results).ppg - getPlayerAverages(a.id, results).ppg;
+    if (sortBy === 'PPG') return pointsPerGame(lines.get(b.id)) - pointsPerGame(lines.get(a.id));
+    if (sortBy === 'MIN') return plan.get(b.id)!.minutes - plan.get(a.id)!.minutes;
     return roleOrder[a.role] - roleOrder[b.role] || b.overall - a.overall;
   });
   const filteredRoster = sortedRoster.filter((player) => {
-    if (filter === 'Starters') return player.role === 'Starter';
+    if (position && player.position !== position) return false;
+    if (filter === 'Starters') return plan.get(player.id)!.isStarter;
     if (filter === 'Tired') return (player.fatigue ?? 0) >= 65;
     if (filter === 'Injured') return Boolean(player.injury);
-    if (filter === 'High Upside') return player.potential - player.overall >= 8;
+    if (filter === 'High Upside') return hasHighUpside(player);
     return true;
   });
   const averageOverall = Math.round(average(team.roster.map((player) => player.overall)));
   const averagePotential = Math.round(average(team.roster.map((player) => player.potential)));
   const bestProspect = [...team.roster].sort((a, b) => b.potential - a.potential)[0];
   const squadLeader = [...team.roster].sort((a, b) => b.overall - a.overall)[0];
-  const starters = team.roster.filter((player) => player.role === 'Starter').length;
+  const starters = team.roster.filter(player => plan.get(player.id)!.isStarter).length;
   const tiredPlayers = team.roster.filter((player) => (player.fatigue ?? 0) >= 65);
   const injuredPlayers = team.roster.filter((player) => player.injury);
+  const watchList = new Set([...tiredPlayers, ...injuredPlayers]);
   const readyToGrow = team.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential);
   const attributeLeaders = featuredAttributes.map((attribute) => getAttributeLeader(team.roster, attribute));
 
@@ -87,26 +101,30 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
         <div>
           <p className="eyebrow">Roster Management</p>
           <h3>{team.name} squad</h3>
-          <p className="muted">Review your starters, bench rotation, depth pieces, prospects and squad morale.</p>
+          <p className="muted">{team.playStyle} · {team.roster.length} players · {starters} starters</p>
         </div>
-        <span className="chip">{team.roster.length} players · {starters} starters</span>
+        <RosterComparison team={team} roster={sortedRoster} first={filteredRoster[0]} plan={plan}
+          lines={lines} season={profileData.season} openTactics={profileData.openTactics} />
       </div>
 
       <section className="roster-summary-grid">
         <SummaryCard label="Avg Overall" value={averageOverall.toString()} helper="Current squad level" />
         <SummaryCard label="Avg Potential" value={averagePotential.toString()} helper="Future squad ceiling" />
-        <SummaryCard label="Fitness Watch" value={(tiredPlayers.length + injuredPlayers.length).toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
+        <SummaryCard label="Fitness Watch" value={watchList.size.toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
         <SummaryCard label="Near Growth" value={readyToGrow.length.toString()} helper="75%+ development" />
       </section>
 
       <article className="panel roster-panel">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Full Squad</p>
+            <p className="eyebrow" role="status">{filteredRoster.length} of {team.roster.length} players</p>
             <h3>Current Rotation</h3>
-            <p className="muted">Open a player’s name for their GM profile.</p>
+            <p className="muted">Plan shows your lineup and minutes from Tactics. Averages cover league games for this club.</p>
           </div>
-          <span className="chip">{team.playStyle}</span>
+          <select aria-label="Filter by position" value={position} onChange={event => setPosition(event.target.value as typeof position)}>
+            <option value="">All positions</option>
+            {positions.map(pos => <option key={pos}>{pos}</option>)}
+          </select>
         </div>
 
         <div className="gm-roster-tools">
@@ -120,7 +138,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
           </div>
           <div className="option-row" role="group" aria-label="Sort roster">
             <span className="gm-tool-label">Sort by</span>
-            {(['Role', 'OVR', 'POT', 'Age', 'PPG'] as const).map((option) => (
+            {sorts.map((option) => (
               <button type="button" aria-label={`Sort: ${option}`} aria-pressed={sortBy === option} className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
                 {option}
               </button>
@@ -133,6 +151,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
             <span>Pos</span>
             <span>Age</span>
             <span>Role</span>
+            <span title="Planned minutes">Plan</span>
             <span>OVR</span>
             <span>POT</span>
             <span>Development</span>
@@ -145,12 +164,17 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
               player={player}
               team={team}
               key={player.id}
-              results={results}
+              line={lines.get(player.id)}
+              slot={plan.get(player.id)!}
               onSelectPlayer={openProfile}
               onChangePlayerPosition={onChangePlayerPosition}
             />
           ))}
         </div>
+        {!filteredRoster.length && <div className="option-row">
+          <p>No players match these filters.</p>
+          <button type="button" className="option-button" onClick={() => { setFilter('All'); setPosition(''); }}>Clear filters</button>
+        </div>}
       </article>
 
       <section className="result-grid">
@@ -288,13 +312,13 @@ function SummaryCard({ label, value, helper }: SummaryCardProps) {
 type RosterRowProps = {
   player: Player;
   team: Team;
-  results: SimulatedGameResult[];
+  slot: RotationEntry;
+  line?: SeasonPlayerRow;
   onSelectPlayer: (playerId: string) => void;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
 };
 
-function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
-  const stats = getPlayerAverages(player.id, results);
+function RosterRow({ player, team, slot, line, onSelectPlayer, onChangePlayerPosition }: RosterRowProps) {
   const warmup = useDossierWarmup(player.appearance);
   return (
     <div className="roster-row">
@@ -312,36 +336,32 @@ function RosterRow({ player, team, results, onSelectPlayer, onChangePlayerPositi
       </div>
       <span className="position-pill">
         <select aria-label={`Position for ${player.name}`} value={player.position} onChange={(event) => onChangePlayerPosition(player.id, event.target.value as Player['position'])}>
-          {(['PG', 'SG', 'SF', 'PF', 'C'] as const).map((position) => (
+          {positions.map((position) => (
             <option key={position} value={position}>{position}</option>
           ))}
         </select>
       </span>
-      <span>{player.age}</span>
+      <span data-label="Age">{player.age}</span>
       <span className={`role-pill role-${player.role.toLowerCase()}`}>{player.role}</span>
-      <strong>{player.overall}</strong>
-      <strong>{player.potential}</strong>
-      <Meter value={player.developmentProgress ?? 0} />
-      <Meter value={player.form} />
-      <span>{stats.games ? `${stats.ppg.toFixed(1)} / ${stats.rpg.toFixed(1)} / ${stats.apg.toFixed(1)}` : '—'}</span>
+      <span className="roster-slot" data-starter={slot.isStarter}>{slot.isStarter ? 'Start' : 'Bench'} · {slot.minutes} min</span>
+      <strong data-label="OVR">{player.overall}</strong>
+      <strong data-label="POT">{player.potential}</strong>
+      <Meter label="Development" value={player.developmentProgress ?? 0} />
+      <Meter label="Form" value={player.form} />
+      <span data-label="PTS / REB / AST">{line
+        ? [line.points, line.rebounds, line.assists].map(total => (total / line.games).toFixed(1)).join(' / ')
+        : '—'}</span>
     </div>
   );
 }
 
-function getPlayerAverages(playerId: string, results: SimulatedGameResult[]) {
-  const boxScores = results.flatMap((result) => [...(result.homeBoxScore ?? []), ...(result.awayBoxScore ?? [])])
-    .filter((player) => player.playerId === playerId && appearedInBoxScore(player));
-  const games = boxScores.length;
-  if (!games) return { games, ppg: 0, rpg: 0, apg: 0 };
-  const points = boxScores.reduce((total, entry) => total + entry.points, 0);
-  const rebounds = boxScores.reduce((total, entry) => total + entry.rebounds, 0);
-  const assists = boxScores.reduce((total, entry) => total + entry.assists, 0);
-  return { games, ppg: points / games, rpg: rebounds / games, apg: assists / games };
+function pointsPerGame(line?: SeasonPlayerRow) {
+  return line ? line.points / line.games : 0;
 }
 
-function Meter({ value }: { value: number }) {
+function Meter({ label, value }: { label: string; value: number }) {
   return (
-    <div className="meter-cell" aria-label={`${value} out of 100`}>
+    <div className="meter-cell" data-label={label} aria-label={`${label} ${value} out of 100`}>
       <div className="meter-track">
         <div className="meter-fill" style={{ width: `${value}%` }} />
       </div>
@@ -387,7 +407,7 @@ function getPlayerStatusTag(player: Player) {
   if ((player.fatigue ?? 0) >= 80) return 'Exhausted';
   if ((player.fatigue ?? 0) >= 65) return 'Tired';
   if ((player.developmentProgress ?? 0) >= 75 && player.overall < player.potential) return 'Near growth';
-  if (player.potential - player.overall >= 10) return 'High upside';
+  if (hasHighUpside(player)) return 'High upside';
   if (player.form >= 78) return 'In form';
   if (player.form <= 60) return 'Cold form';
   return 'Stable';

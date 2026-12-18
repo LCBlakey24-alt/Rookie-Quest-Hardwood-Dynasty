@@ -1,5 +1,7 @@
+import { useId } from 'react';
 import { LeadTrack, GameStar } from './Broadcast';
 import { margins } from '../game/broadcast';
+import type { CourtGame } from './TacticalCourt';
 import { GameShotChart } from './GameShotChart';
 import { mergeShotLines } from '../game/playerSkills';
 import { reportClub } from '../game/matchPresentation';
@@ -29,7 +31,25 @@ function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]
   </div>;
 }
 
-export function ResultScorecard({ game, home, away }: { game: SimulatedGameResult; home: Team; away: Team }) {
+type Props = { game: SimulatedGameResult; home: Team; away: Team; recording?: CourtGame };
+
+export function ResultShotMaps({ game, home, away, recording }: Props) {
+  const { homeBoxScore = [], awayBoxScore = [] } = game;
+  return [homeBoxScore, awayBoxScore].map((rows, i) => {
+    if (!rows.some(row => row.shooting?.spots)) return null;
+    const team = i === 0 ? home : away;
+    const shots = rows.map(row => row.shooting).reduce(mergeShotLines, undefined);
+    return <details className="result-uniforms" key={game.fixtureId + '/' + team.id}>
+      <summary>{team.name} shot map</summary>
+      <GameShotChart title={team.shortName + ' shot chart'} shooting={shots} result={{ teamId: team.id, players: rows, recording }} />
+    </details>;
+  });
+}
+
+export function ResultScorecard({ game, home, away, recording }: Props) {
+  const headingId = useId();
+  const periodsId = useId();
+  const leadersId = useId();
   const uniforms = { home: reportClub(home, game.presentation, 'home'), away: reportClub(away, game.presentation, 'away') };
   const winner = game.winnerTeamId === home.id ? home : away;
   const margin = Math.abs(game.homeScore - game.awayScore);
@@ -45,8 +65,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
   const { homeBoxScore = [], awayBoxScore = [] } = game;
   const leaders = homeBoxScore.some(row => row.points > 0) && awayBoxScore.some(row => row.points > 0);
 
-  return <article className="result-scorecard" aria-labelledby="final-report-heading">
-    <MatchVenueHeader title="Match report" grade={game.presentation?.grade} headingId="final-report-heading" home={home} neutral={game.neutralVenue}
+  return <article className="result-scorecard" aria-labelledby={headingId}>
+    <MatchVenueHeader title="Match report" grade={game.presentation?.grade} headingId={headingId} home={home} neutral={game.neutralVenue}
       rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
     {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
     {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
@@ -58,15 +78,7 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       <GameStar game={game} home={uniforms.home} away={uniforms.away}/>
       {splits.length > 0 && <LeadTrack home={uniforms.home} away={uniforms.away} points={margins(splits)} />}
     </div>
-    {[homeBoxScore, awayBoxScore].map((rows, i) => {
-      if (!rows.some(row => row.shooting?.spots)) return null;
-      const team = i === 0 ? home : away;
-      const shots = rows.map(row => row.shooting).reduce(mergeShotLines, undefined);
-      return <details className="result-uniforms" key={team.id}>
-        <summary>{team.name} shot map</summary>
-        <GameShotChart title={team.shortName + ' shot chart'} shooting={shots} />
-      </details>;
-    })}
+    <ResultShotMaps game={game} home={home} away={away} recording={recording} />
     {game.kits && <details className="result-uniforms"><summary>Game uniforms</summary><div className="directory-uniforms">
       {(['home','away'] as const).map(side => {
         const team = uniforms[side];
@@ -75,8 +87,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
       })}
     </div></details>}
     {(splits.length > 0 || leaders) && <div className="result-scorecard-evidence">
-      {splits.length > 0 && <section className="result-linescore" aria-labelledby="result-periods-heading">
-        <h3 id="result-periods-heading">Score by period</h3>
+      {splits.length > 0 && <section className="result-linescore" aria-labelledby={periodsId}>
+        <h3 id={periodsId}>Score by period</h3>
         <StatsTable label="Score by period" columns={['Club', ...splits.map(period => period.label), 'Final']}>
           {([home, away] as const).map((team, index) => <tr key={team.id}>
             <th scope="row"><abbr title={team.name}>{team.shortName}</abbr></th>
@@ -85,8 +97,8 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
           </tr>)}
         </StatsTable>
       </section>}
-      {leaders && <section className="result-leaders" aria-labelledby="result-scorers-heading">
-        <h3 id="result-scorers-heading">Leading scorers</h3>
+      {leaders && <section className="result-leaders" aria-labelledby={leadersId}>
+        <h3 id={leadersId}>Leading scorers</h3>
         <ScoringLeaders team={uniforms.home} box={homeBoxScore} side={game.kits?.home ?? "home"} />
         <ScoringLeaders team={uniforms.away} box={awayBoxScore} side={game.kits?.away ?? "away"} />
       </section>}
