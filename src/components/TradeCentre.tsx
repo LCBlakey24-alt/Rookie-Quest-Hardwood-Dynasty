@@ -3,7 +3,7 @@ import { TradeConversationView } from './TradeConversationView';
 import type { TradeConversation } from '../game/tradeConversation';
 import { formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
 import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
-import { isBSBLRules } from '../game/competitionRules';
+import { usesFinanceUnits } from '../game/clubBudgets';
 import type { LeagueKey } from '../data/competitions';
 import { rivalCoreRoster } from '../game/rivalRollover';
 
@@ -33,7 +33,7 @@ export function TradeCentre({ context, league = 'BSBL', onOffer, onConfirm, onWi
   const eligibleScout = qualifiedTradeReviewer(context.reviewers?.scout);
   const eligibleMedic = qualifiedTradeReviewer(context.reviewers?.medic);
   // Wages read in the same units as the league's contract offers.
-  const units = history.clubBudgetVersion === 1 && !isBSBLRules(history.competitionRulesId);
+  const units = usesFinanceUnits(history);
   const money = (value: number) => units ? `${new Intl.NumberFormat('en-GB').format(value)} FU` : formatMoney(value);
   return <section className="panel trade-centre">
     <h3>Trade Centre</h3>

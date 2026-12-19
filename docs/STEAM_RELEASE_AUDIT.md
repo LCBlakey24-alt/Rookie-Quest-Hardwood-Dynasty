@@ -109,4 +109,4 @@ These files are complete but nothing imports them. Each is either a feature that
 
 ## Systems that only run in one league
 
-Board employment, board notes, objectives that refresh each season, dismissal, attendance and gate income run only for BSBL clubs (`App.tsx`, `leagueName !== 'BSBL'`). The academy covers British clubs only. A career in another league does not have these.
+Board employment, board notes, objectives that refresh each season, dismissal, attendance and gate income run only for BSBL clubs (`App.tsx`, `leagueName !== 'BSBL'`). The Club Academy and the Trade Centre now run in every league (December 2026, implemented locally). A career in another league does not yet have the board and gate systems above.

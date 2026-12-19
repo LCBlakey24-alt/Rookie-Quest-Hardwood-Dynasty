@@ -16,7 +16,7 @@ import { nablLotteryWeights, resolveNablCouncil, type CouncilAdvice } from './ga
 import { LeagueGovernancePanel } from './components/LeagueGovernancePanel';
 import { MatchdayFinancePanel } from './components/MatchdayFinancePanel';
 import { confirmTicketPrice, nextHomeGate, readGateLedger, runGate, settleGate, standardTicketPrice, ticketPriceFor, type GateReceipt, type TicketPrice } from './game/matchdayFinance';
-import { openingClubBudget } from './game/clubBudgets';
+import { openingClubBudget, usesFinanceUnits } from './game/clubBudgets';
 import { getSigningWageLimit } from './game/freeAgents';
 import { NablDraftScreen } from './components/NablDraftScreen';
 import { advanceDraft, draftComplete, startDraft } from './game/nablDraft';
@@ -30,7 +30,7 @@ import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
 import { IberianPyramidPanel } from './components/IberianPyramidPanel';
 import { BritishAcademy } from './components/BritishAcademy';
-import { academyFor, promoteAcademyProspect, scoutAcademyProspect } from './game/britishAcademy';
+import { academyFor, academyNamesFor, academyPathway, promoteAcademyProspect, scoutAcademyProspect } from './game/britishAcademy';
 import { iberianMembership } from './game/iberianPyramid';
 import { iberianPromotion } from './game/iberianPromotion';
 import { trainingTarget, type PlayerTrainingAssignment } from './game/individualTrainingTargets';
@@ -657,6 +657,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       fixture.id===nextFixture?.id?routine.day:0)) : [];
   const briefingEvidence = isNabl&&activeView==='Board & Finance' ? governorEvidence(selectedTeam,standings) : undefined;
   const academyPrefix = `brit-academy-${selectedTeam.id}-`;
+  // One academy per club in every league; every caller reads the same intake for this club and season.
+  const clubAcademy = (history: CareerHistory) => academyFor(history.britishAcademy, selectedTeam, currentSeason,
+    history.talentSeed ?? rngSeed, history.portraitCohort, academyNamesFor(leagueName, competitions[leagueName].teams));
   const academyMinutes = activeView === 'Board & Finance' ? results.filter(involvesClub).reduce((total,result) => {
     const box = result.homeTeamId===selectedTeam.id ? result.homeBoxScore : result.awayBoxScore;
     return total + (box ?? []).reduce((minutes,row) => minutes+(row.playerId.startsWith(academyPrefix) ? row.minutes : 0),0);
@@ -2080,24 +2083,24 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             })),
           }}
         >
-          {leagueName === 'BSBL' && <BritishAcademy
-          academy={academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed, careerHistory.portraitCohort)} team={selectedTeam}
+          <BritishAcademy pathway={academyPathway(leagueName)} units={usesFinanceUnits(careerHistory)}
+          academy={clubAcademy(careerHistory)} team={selectedTeam}
           season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
           blocked={isSimulating || Boolean(pendingMatch || champion)}
           onScout={(id, scoutId) => {
             if (simulationLock.current || pendingMatch || champion) return;
             setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(
-              academyFor(previous.britishAcademy, selectedTeam, currentSeason, previous.talentSeed ?? rngSeed, previous.portraitCohort), id, scoutId, routine.department) }));
+              clubAcademy(previous), id, scoutId, routine.department) }));
           }}
           onPromote={(id) => {
             if (simulationLock.current || pendingMatch || champion) return;
-            const change = promoteAcademyProspect(academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed, careerHistory.portraitCohort),
+            const change = promoteAcademyProspect(clubAcademy(careerHistory),
               selectedTeam, id, currentSeason, replacementWageLimit(careerHistory, selectedTeam));
             if (!change) return;
             setSelectedTeamState(change.team);
             setRotationPlan(normaliseRotation(change.team, rotation));
             setCareerHistory(recordFanMove({ ...careerHistory, britishAcademy: change.academy }, selectedTeam, change.team, id, currentSeason));
-          }} />}
+          }} />
         </FreeAgentsScreen>}
         {activeView === 'Contract Offers' && <ContractOffers context={contractContext} initialPlayerId={contractTargetId}
           onSubmit={(id, terms) => {

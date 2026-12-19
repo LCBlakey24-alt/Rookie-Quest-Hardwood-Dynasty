@@ -16,20 +16,24 @@ type Props = {
   blocked?: boolean;
   onScout: (id: string, scoutId: string) => void;
   onPromote: (id: string) => void;
+  /** Eyebrow naming the pathway, from `academyPathway`. */
+  pathway?: string;
+  /** Show wages in finance units, as the league's contract offers do. */
+  units?: boolean;
 };
 
-export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote }: Props) {
+export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote, pathway = 'British development pathway', units = false }: Props) {
   const [scoutId, setScoutId] = useState('');
   const scouts = academyScouts(department);
   const scout = scouts.find((row) => row.id === scoutId) ?? scouts[0];
   const promotions = academy.promotions.filter((row) => row.season === season);
   return <section className="panel recruitment-compare" aria-label="Club Academy">
     <div className="panel-header">
-      <div className="section-heading"><p className="eyebrow">British development pathway</p><h3>Club Academy</h3></div>
+      <div className="section-heading"><p className="eyebrow">{pathway}</p><h3>Club Academy</h3></div>
       <span className="chip">{academy.prospects.length} registered · Season {season}</span>
     </div>
-    <p className="muted">The {team.name} intake is attached to your club. Eligible players can join the senior squad directly; there is no draft.</p>
-    <p className="muted">Academy rules: ages 16–{ACADEMY_FINAL_AGE}, senior promotion from {ACADEMY_SENIOR_MIN_AGE}, and a {ACADEMY_DEAL_YEARS}-season youth deal at {formatMoney(ACADEMY_DEAL_WAGE)}/year. Promotions use an available senior squad place and wage budget.</p>
+    <p className="muted">The {team.name} intake is attached to your club. Eligible players can join the senior squad directly, without going through a draft.</p>
+    <p className="muted">Academy rules: ages 16–{ACADEMY_FINAL_AGE}, senior promotion from {ACADEMY_SENIOR_MIN_AGE}, and a {ACADEMY_DEAL_YEARS}-season youth deal at {units ? `${new Intl.NumberFormat('en-GB').format(ACADEMY_DEAL_WAGE)} FU` : formatMoney(ACADEMY_DEAL_WAGE)}/year. Promotions use an available senior squad place and wage budget.</p>
     <label>Academy scout <select value={scout?.id ?? ''} disabled={!scout || blocked} onChange={(event) => setScoutId(event.target.value)}>
       {!scout && <option value="">No scout available</option>}
       {scouts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
