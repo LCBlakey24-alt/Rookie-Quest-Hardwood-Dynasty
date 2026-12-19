@@ -142,6 +142,12 @@ test('matchday, board and job-centre panels outside the BSBL show finance units,
   assert.match(matchday, /up to 35,000 FU/);
   assert.match(matchday, /Unpriced games use 18 FU/);
   assert.match(matchday, new RegExp(club.city));
+  const nabl = competitions.NABL.teams[0];
+  const nablGate = firstHomeGate('NABL', nabl);
+  const big = renderToStaticMarkup(createElement(MatchdayFinancePanel, { history: { ...history, competitionRulesId: competitions.NABL.id },
+    season: 1, clubId: nabl.id, city: nabl.city, options: [runGate(nablGate.fixture, 1, nabl, nablGate.opponent, 18, 1, 0, 'NABL')],
+    currentPrice: 18, locked: false, onPrice: () => {}, units: true }));
+  assert.match(big, /\d{1,2},\d{3} parking spaces/);
   assert.doesNotMatch(matchday, /£/);
 
   const board = startBoardEmployment(club, 1, clubGames('FPL', club.id).length, undefined, undefined, 'FU');

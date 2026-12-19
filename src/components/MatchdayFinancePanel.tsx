@@ -24,7 +24,7 @@ export function MatchdayFinancePanel({ history, season, clubId, city, options, c
     {options[0] ? <>
       <h4>Next home game: {options[0].opponent}</h4>
       <p>{options[0].seats.toLocaleString('en-GB')} seats · Current price: <strong>{money(currentPrice)}</strong></p>
-      <p>{matchdayVenue(clubId, city)} · {gateAmounts(options[0]).parkingSpaces} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
+      <p>{matchdayVenue(clubId, city)} · {gateAmounts(options[0]).parkingSpaces.toLocaleString('en-GB')} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
       <ul className="gm-price-options" aria-label="Ticket price options">
         {options.map(gate => <li className="gm-price-option" data-selected={gate.price === currentPrice || undefined} key={gate.price}>
           <strong>{money(gate.price)} per ticket</strong>
