@@ -43,11 +43,13 @@
 }
 
 @media not (forced-colors: active) {
+  /* Venue backdrops follow the venue grade of the club or court shown (src/game/arenaDevelopment.ts):
+     0 Sports hall, 1 Community arena, 2 Regional arena, 3 Major arena, 4 Championship arena.
+     Until each grade has its own picture, a grade uses the nearer of the hall and arena pictures. */
+  :root:not([data-high-contrast="true"]) [data-venue-grade] { --venue-art: url('/art/nabl-arena.webp'); }
+  :root:not([data-high-contrast="true"]) :is([data-venue-grade="0"], [data-venue-grade="1"]) { --venue-art: url('/art/bsbl-arena.webp'); }
   :root:not([data-high-contrast="true"]) :is(.app-shell, .club-offer) {
-    --club-arena: url('/art/nabl-arena.webp');
-  }
-  :root:not([data-high-contrast="true"]) [data-arena="domestic"] {
-    --club-arena: url('/art/bsbl-arena.webp');
+    --club-arena: var(--venue-art, url('/art/nabl-arena.webp'));
   }
   :root:not([data-high-contrast="true"]) .club-branded :is(.hero-card.gm-club-header, .offer-masthead) {
     background:

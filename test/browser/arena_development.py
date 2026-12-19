@@ -19,6 +19,8 @@ with sync_playwright() as pw:
     button('New GM Career').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
+    shell = page.locator('main.app-shell')
+    expect(shell).to_have_attribute('data-venue-grade', '0')  # Bristol open in a sports hall.
     button('Board & Finance').click()
     page.get_by_label('Explore installation level').select_option('4')
     expect(button('Requires community arena')).to_be_disabled()
@@ -50,6 +52,7 @@ with sync_playwright() as pw:
     button('Finish Regular Season').click()
     office()
     expect(project).to_contain_text('Community arena opened on')
+    expect(shell).to_have_attribute('data-venue-grade', '1')  # The header backdrop follows the new arena.
     button('Permanent facilities').click()
     page.get_by_label('Explore installation level').select_option('4')
     expect(button('Install for £25,200')).to_be_enabled()
@@ -57,5 +60,6 @@ with sync_playwright() as pw:
     expect(button('Installed')).to_be_disabled()
     reload()
     expect(project).to_contain_text('Community arena opened on')
+    expect(shell).to_have_attribute('data-venue-grade', '1')
     browser.close()
     print('Equipment cap, board discussion, approval, contract, construction reload and dated opening passed.')

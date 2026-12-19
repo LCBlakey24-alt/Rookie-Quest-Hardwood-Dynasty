@@ -17,6 +17,8 @@ type Props = {
   fixture: Fixture;
   day?: number;
   capacity?: number;
+  /** Venue grade of the court the fixture is played on (home club's arena, or a neutral hall). */
+  venueGrade?: number;
   onArena?: () => void;
   home: Team;
   away: Team;
@@ -46,7 +48,7 @@ function RecentForm({ team, games }: { team: Team; games: SimulatedGameResult[] 
   </ol>;
 }
 
-export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, onArena, kits, onKits }: Props) {
+export function FixtureBriefing({ fixture, day, home, away, standings, results, capacity, venueGrade, onArena, kits, onKits }: Props) {
   const record = (club: Team) => standings.find(row => row.teamId === club.id);
   const recent = (club: Team) => results.filter(game => game.homeTeamId === club.id || game.awayTeamId === club.id).slice(-5);
   const homeRow = record(home);
@@ -60,7 +62,7 @@ export function FixtureBriefing({ fixture, day, home, away, standings, results, 
     row?.played ? (row[stat] / row.played).toFixed(1) : '—';
   const hasResults = Boolean(homeRow?.played || awayRow?.played);
 
-  return <section className="fixture-briefing" aria-label="Matchup report">
+  return <section className="fixture-briefing" aria-label="Matchup report" data-venue-grade={venueGrade}>
     <header className="briefing-context">
       <strong>Round {fixture.round}</strong>
       {day !== undefined && <time dateTime={fixtureIsoDate(day)}>{fixtureDate(day, true)}</time>}

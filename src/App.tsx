@@ -1,6 +1,6 @@
 import { clubTitles } from './game/clubTitles';
 import { fixtureKits, type KitPair } from './game/fixtureUniforms';
-import { venueAt } from './game/arenaDevelopment';
+import { matchVenueGrade, venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
 import { ArenaOperationsPanel } from './components/ArenaOperationsPanel';
 import { openingArena, closeArenaNight, arenaCapacity, events as arenaEvents } from './game/arenaOperations';
@@ -418,9 +418,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       onKits:(pair:KitPair) => setCareerHistory(history => ({...history, fixtureUniforms:{
         ...pair, season:currentSeason,fixtureId:fixture.id,homeId:home.id,awayId:away.id}}))
     };
-    if (fixture.neutralVenue) return selection;
     const venue = venueAt(careerHistory.arenas?.[home.id] ?? openingArena(), home, leagueName, fixtureDays.get(fixture.id) ?? arenaDay);
-    return { ...selection, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
+    if (fixture.neutralVenue) return { ...selection, venueGrade: matchVenueGrade(venue.site.grade, { neutral: true }) };
+    return { ...selection, venueGrade: venue.site.grade, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
   const nextArenaFixture = nextHomeGate(outstanding, selectedTeam.id);
@@ -1654,6 +1654,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       {saveStatus}
       {arenaLine}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
+        homeVenueGrade={match.home.team.id === selectedTeam.id ? arena.site.grade : undefined}
         onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
@@ -1736,7 +1737,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-venue-grade={arena.site.grade} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
       <ControllerPromptBar />
@@ -2242,6 +2243,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             latestResult={latestResult}
             results={results}
             selectedTeamId={selectedTeam.id}
+            userVenueGrade={arena.site.grade}
             teams={effectiveTeams}
             focusMode={focusMode}
             openTactics={() => setActiveView('Tactics')}

@@ -13,6 +13,7 @@ import { TeamLogo } from './TeamLogo';
 import { PlayerPortrait, PlayerPortraitName } from './PlayerPortrait';
 import { LeagueMark } from './LeagueIdentity';
 import { leagueForRules } from '../data/competitions';
+import { venueGrade } from '../game/arenaDevelopment';
 import '../styles/club-offer.css';
 
 export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules = BSBL_RULES.id }: {
@@ -45,7 +46,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   }, []);
 
   return (
-    <section className="gm-job club-branded club-offer" aria-label="Club offer" data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
+    <section className="gm-job club-branded club-offer" aria-label="Club offer" data-venue-grade={venueGrade(team, league)} style={clubThemeProperties(team)}>
       <header className="offer-masthead">
         <div className="offer-club-lockup">
           <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={88} decorative />

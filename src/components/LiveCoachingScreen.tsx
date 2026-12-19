@@ -15,8 +15,8 @@ import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion }: {
-  match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion, homeVenueGrade }: {
+  match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void; homeVenueGrade?: number;
   onFinal: () => void; reducedMotion: boolean;
   onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
@@ -131,7 +131,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
-    <MatchVenueHeader title="Match night" home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
+    <MatchVenueHeader title="Match night" home={match.home.team} neutral={match.neutralVenue} rules={live.rules} homeVenueGrade={homeVenueGrade} />
     <div className="broadcast-desk">
       <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
         away={{ team: match.away.team, score: displayed.away }}

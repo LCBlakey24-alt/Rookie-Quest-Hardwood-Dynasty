@@ -24,7 +24,7 @@ function ScoringLeaders({ team, box, side }: { team: Team; box: PlayerBoxScore[]
   </div>;
 }
 
-export function ResultScorecard({ game, home, away }: { game: SimulatedGameResult; home: Team; away: Team }) {
+export function ResultScorecard({ game, home, away, homeVenueGrade }: { game: SimulatedGameResult; home: Team; away: Team; homeVenueGrade?: number }) {
   const winner = game.winnerTeamId === home.id ? home : away;
   const margin = Math.abs(game.homeScore - game.awayScore);
   const overtimeCount = game.overtimePeriods?.length ?? 0;
@@ -41,7 +41,7 @@ export function ResultScorecard({ game, home, away }: { game: SimulatedGameResul
 
   return <article className="result-scorecard" aria-labelledby="final-report-heading">
     <MatchVenueHeader title="Match report" headingId="final-report-heading" home={home} neutral={game.neutralVenue}
-      rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
+      rules={game.competitionRulesId} homeVenueGrade={homeVenueGrade} summary={`${winner.name} win by ${margin}`} />
     {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
     {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
     <MatchScoreboard label="Final score" home={{ team: home, score: game.homeScore }} away={{ team: away, score: game.awayScore }}>

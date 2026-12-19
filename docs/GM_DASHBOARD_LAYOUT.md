@@ -21,6 +21,7 @@ Status: implemented locally and checked with the browser scenarios listed in the
   - *Playoffs* shows the playoff race until the regular season ends, then the bracket: four summary cards, Postseason control and Seeds and threats, the actions in one row, and a panel per stage with a card per matchup. Single games (BSBL) and series (every other league) use the same cards; a series shows games won, its length and the next host. Stages not drawn yet show as locked. The rules are `bsblPlayoffView` and `seriesPlayoffView` in `src/game/playoffView.ts`.
   - The Trade Centre outside the BSBL uses the same panel as the BSBL's, says trades aren't available in that league yet, and links to Free Agents.
   - The compact header has a fixed title height, so every club's header is the same height whatever its wordmark font.
+  - The header backdrop follows the club's venue grade instead of its league, and moves up when the GM opens a bigger arena (see the visual design system).
 - **Dashboard cards:**
   - Three cards sit under the match card: League position (with the record), Board confidence, and Squad availability (fit players out of the squad, plus injured, tired and near-growth counts).
   - Below them are Manager tasks and the Season objective, then the latest result beside the league table. The table adds games played and points difference, and highlights your club.

@@ -19,6 +19,8 @@ type MatchResultScreenProps = {
   latestLiveResult?: SimulatedGameResult | null;
   results: SimulatedGameResult[];
   selectedTeamId: string;
+  /** The user's club venue grade, so its home match reports show the arena as developed. */
+  userVenueGrade?: number;
   teams: Team[];
   openTactics: () => void;
   openStaff: () => void;
@@ -26,7 +28,7 @@ type MatchResultScreenProps = {
   requestReview: (game: SimulatedGameResult, staffIds: string[]) => void;
 };
 
-export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
+export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, userVenueGrade, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(false);
@@ -87,7 +89,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
   return (
     <section className="match-result-screen">
-      <ResultScorecard game={latestResult} home={homeTeam} away={awayTeam} />
+      <ResultScorecard game={latestResult} home={homeTeam} away={awayTeam} homeVenueGrade={homeTeam.id === selectedTeamId ? userVenueGrade : undefined} />
       <nav className="result-report-links" aria-label="Match report sections">
         <a href="#report-scoring"><ChartColumn aria-hidden="true" />Scoring breakdown</a>
         <a href="#report-staff"><MessagesSquare aria-hidden="true" />Staff reviews</a>
