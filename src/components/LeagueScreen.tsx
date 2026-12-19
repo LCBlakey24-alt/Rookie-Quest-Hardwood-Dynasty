@@ -19,6 +19,8 @@ type LeagueScreenProps = {
   totalGames: number;
   userTeamId: string;
   usesBSBLRules?: boolean;
+  /** Last round of the league's trade window. */
+  tradeThroughRound?: number;
   rollover?: CareerHistory['rivalRollover'];
   children?: ReactNode;
 };
@@ -30,7 +32,7 @@ const zoneHelper: Record<TableZone, string> = {
 };
 
 /** One League page for every competition: heading, rules, summary cards, then the same table for each conference or division. */
-export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups, teams, totalGames, userTeamId, rollover, usesBSBLRules, children }: LeagueScreenProps) {
+export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups, teams, totalGames, userTeamId, rollover, usesBSBLRules, tradeThroughRound, children }: LeagueScreenProps) {
   const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
   const tables = groups ?? [{ rows: standings }];
   const zones = new Map(tables.flatMap((group) => group.rows.map((row, index) => [row.teamId, tableZone(league, group.rows, index, standings)] as const)));
@@ -57,7 +59,7 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
 
       <details className="panel" aria-label="Competition rules">
         <summary>Competition rules</summary>
-        {competitionRules(league, standings.length, usesBSBLRules).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
+        {competitionRules(league, standings.length, usesBSBLRules, tradeThroughRound).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
         {league === 'BSBL' && usesBSBLRules && !final && <p className="muted">The table is provisional until all regular-season games are played.</p>}
       </details>
       {rollover && <p className="muted" aria-label="Rival offseason changes">
@@ -177,7 +179,12 @@ const nationalQualifying: Record<string, string> = {
 };
 
 /** The rule lines behind each league's table, in the same order for every league. */
-function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: boolean): { label: string; text: string }[] {
+function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: boolean, tradeRound?: number): { label: string; text: string }[] {
+  const trades = { label: 'Trades', text: `One-for-one player swaps with clubs in this league through Round ${tradeRound ?? BSBL_RULES.tradeThroughRound}.` };
+  return [...leagueRules(league, clubs, usesBSBLRules), trades];
+}
+
+function leagueRules(league: LeagueKey, clubs: number, usesBSBLRules?: boolean): { label: string; text: string }[] {
   if (league === 'BSBL') return [
     { label: 'On court', text: `${BSBL_RULES.regulationQuarters} × ${BSBL_RULES.quarterMinutes}-minute quarters. ${usesBSBLRules
       ? `A tied game plays as many ${BSBL_RULES.overtimeMinutes}-minute overtimes as needed.` : 'This season keeps its original overtime simulation.'}` },
@@ -185,12 +192,11 @@ function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: bool
     { label: 'Final tiebreak', text: usesBSBLRules
       ? 'Head-to-head wins, then head-to-head point difference and points scored. If needed, use overall point difference, overall points scored, then a saved draw.'
       : 'Overall point difference, then overall points scored. The new rules take effect next season.' },
-    { label: 'Domestic trades', text: `Through Round ${BSBL_RULES.tradeThroughRound}.` },
   ];
   if (league === 'NABL') return [
     { label: 'On court', text: '82 games per club · 41 home / 41 away · 4 × 12-minute quarters · 5-minute overtime · Six personal fouls.' },
     { label: 'Playoffs', text: 'Per conference: seeds 1–6 enter the playoffs. Seeds 7–10 enter the Play-In. Playoff series are best of seven.' },
-    { label: 'Not included', text: 'The Draft Room uses college and overseas prospects. NABL trade rules and an in-season cup competition are not part of this build.' },
+    { label: 'Not included', text: 'The Draft Room uses college and overseas prospects. Draft-pick trades and an in-season cup competition are not part of this build.' },
   ];
   if (league === 'IBL' || league === 'IB2' || league === 'ECL') {
     const continental = league === 'ECL';

@@ -2,7 +2,7 @@
 
 Status: first version implemented locally (December 2026). It has not been verified in a release candidate or live.
 
-A BSBL player swap now reads as one dated conversation. The GM phone's trade email and the Trade Centre's correspondence panel both show it. Each entry states who said it and what kind of statement it is:
+A player swap now reads as one dated conversation, in every league. The GM phone's trade email and the Trade Centre's correspondence panel both show it. Each entry states who said it and what kind of statement it is:
 
 | Entry | Author | Standing |
 | --- | --- | --- |
@@ -32,7 +32,14 @@ A replaced offer moves to a read-only *Earlier offers* list with its final statu
 
 ## Scope
 
-BSBL only. All 12 BSBL clubs get the supported route. The other 278 stock clubs have no trade window, no trade conversation and no trade action. Free Agents and Contract Offers are unchanged.
+Every league. All 290 stock clubs get the same Trade Centre and conversation, for one-for-one swaps with clubs in their own league (`tradeDeadlineRound` in `src/game/clubTrades.ts`):
+
+- The BSBL window stays open through Round 16. Every other league closes its window two-thirds of the way through its own regular season, for example Round 60 of 90 in the NABL and Round 20 of 30 in the FPL. The League page's Competition rules box shows the deadline.
+- In leagues that count prep slots between games, dates read as "Season 1 · Prep slot 2 before game 4" instead of a weekday.
+- Wages show in the same units as that league's contract offers.
+- No cash, draft picks or cross-league deals, in any league.
+
+Free Agents and Contract Offers are unchanged.
 
 ## Verification
 
@@ -40,11 +47,13 @@ BSBL only. All 12 BSBL clubs get the supported route. The other 278 stock clubs 
   - successful, refused, failed, stale, withdrawn and replaced offers
   - a repeated confirm
   - a JSON round trip
-  - all 12 BSBL clubs and the 278 other stock clubs
+  - all 290 stock clubs, each reaching an agreed swap with a club in its own league
+  - each league's deadline and calendar dates
 - `test/browser/gm_trade_inbox.py` runs against a built preview, with Bristol in the phone thread:
   - scout, medical, then a double-clicked confirm, giving exactly one completed trade
   - after a reload, the outcome is shown once in the Trade Centre
   - a counter leads to *Revisit terms* (prefilled), then *Withdraw offer*
+- `test/browser/league_trades.py` makes a trade with Orlando (NABL) and Paris (FPL): offer, reply after a prep slot, confirmation and roster change, and Orlando's trade after a reload.
 - Untested: phone-sized viewports and touch input.
 
 ## Screenshots

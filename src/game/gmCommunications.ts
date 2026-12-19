@@ -9,7 +9,8 @@ import { formatMoney } from './contracts';
 
 export type Channel = 'Email' | 'Texts';
 export type Reply = 'support' | 'accountability';
-export type GMClock = { season: number; day: number; clubGamesPlayed: number };
+/** `prep` marks a league that counts prep slots between games instead of weekdays; it only changes how dates read. */
+export type GMClock = { season: number; day: number; clubGamesPlayed: number; prep?: boolean };
 export type ReplyRecord = { choice: Reply; playerId: string; trustChange: number; moraleChange: number;
   sentText?: string; followUp?: { sentAt: GMClock; body: string } };
 export function replyState(reply: ReplyRecord, clock: GMClock) {

@@ -1,4 +1,5 @@
-import { BSBL_RULES, usesIdentifiedFixtures } from './competitionRules';
+import { BSBL_RULES } from './competitionRules';
+import type { LeagueKey } from '../data/competitions';
 import type { CareerHistory } from '../types/careerSave';
 import type { Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
@@ -9,9 +10,16 @@ import { getSuggestedWageBudget } from './freeAgents';
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { playerSkills } from './playerSkills';
-import { WEEK_DAYS } from './managerRoutine';
+import { MATCH_DAY, WEEK_DAYS } from './managerRoutine';
 
 export const starterTradeRules = { id: 'bsbl-domestic-v1', throughRound: BSBL_RULES.tradeThroughRound } as const;
+
+/** Last round a league's clubs can swap players. The BSBL keeps its published deadline; every other league
+ * closes its window two-thirds of the way through its own regular season. */
+export function tradeDeadlineRound(league: LeagueKey, regularSeasonRounds: number) {
+  if (league === 'BSBL') return starterTradeRules.throughRound;
+  return Math.max(1, Math.round(regularSeasonRounds * 2 / 3));
+}
 export type TradeTerms = { rivalId: string; outgoingId: string; incomingId: string };
 type RivalReply = { kind: 'accept' | 'reject'; reason: string }
   | { kind: 'counter'; reason: string; outgoingId: string; outgoingName: string };
@@ -39,12 +47,14 @@ const ARCHIVE_LIMIT = 8;
 export type CompletedClubTrade = TradeTerms & { season: number; round: number; rivalName: string; outgoingName: string; incomingName: string };
 export type TradeContext = {
   team: Team; clubs: Team[]; history: CareerHistory; clock: GMClock; round?: number; busy?: boolean;
+  /** From `tradeDeadlineRound`; older callers without one use the BSBL deadline. */
+  throughRound?: number;
   reviewers?: { scout?: ReviewStaff; medic?: ReviewStaff };
   currentInjury?: (clubId: string, playerId: string) => Player['injury'];
 };
 
-export function tradeWindowOpen({ round, busy, history }: Pick<TradeContext, 'round' | 'busy' | 'history'>) {
-  return !usesIdentifiedFixtures(history.competitionRulesId) && !busy && typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= starterTradeRules.throughRound;
+export function tradeWindowOpen({ round, busy, throughRound = starterTradeRules.throughRound }: Pick<TradeContext, 'round' | 'busy' | 'throughRound'>) {
+  return !busy && typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= throughRound;
 }
 
 function swap(from: Team, out: Player, other: Team, incoming: Player): Team {
@@ -55,9 +65,9 @@ function swap(from: Team, out: Player, other: Team, incoming: Player): Team {
 export function tradePreview(context: TradeContext, terms: TradeTerms) {
   const { team, clubs, history, clock } = context;
   const fail = (reason: string) => ({ ok: false as const, reason });
-  if (!tradeWindowOpen(context)) return fail('The domestic trade window is closed or a match is in progress.');
+  if (!tradeWindowOpen(context)) return fail('The trade window is closed or a match is in progress.');
   const rivalBase = clubs.find(({ id }) => id === terms.rivalId && id !== team.id);
-  if (!rivalBase) return fail('Only clubs registered in the BSBL can trade in this ruleset.');
+  if (!rivalBase) return fail('Only clubs in your league can trade with you.');
   const core = rivalCoreRoster(history, rivalBase);
   const outgoing = team.roster.find(({ id }) => id === terms.outgoingId);
   const incoming = core.find(({ id }) => id === terms.incomingId);
@@ -261,8 +271,13 @@ export function withdrawClubTrade(history: CareerHistory, clock: GMClock, offerN
   return { ...history, clubTradeOffer: { ...offer, closed: 'withdrawn', closedAt: { ...clock } } };
 }
 
-/** Trades are BSBL-only, so the club's weekly calendar gives an exact, readable date. */
+/** A readable date in the club's own calendar: weekdays in the BSBL, prep slots between games elsewhere. */
 export function tradeClockLabel(clock: GMClock) {
+  if (clock.prep) {
+    const game = clock.clubGamesPlayed + 1;
+    return clock.day === MATCH_DAY ? `Season ${clock.season} · Game ${game} match day`
+      : `Season ${clock.season} · Prep slot ${clock.day + 1} before game ${game}`;
+  }
   const day = WEEK_DAYS[clock.day] ?? `Day ${clock.day + 1}`;
   return `Season ${clock.season} · Week ${clock.clubGamesPlayed + 1} · ${day}`;
 }

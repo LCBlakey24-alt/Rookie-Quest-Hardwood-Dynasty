@@ -42,7 +42,7 @@ import { gameDateMonth } from './game/monthCalendar';
 import { WorkloadPlanner } from './components/WorkloadPlanner';
 import { normaliseWorkload, type FixtureWorkload } from './game/fixtureWorkload';
 import { TradeCentre } from './components/TradeCentre';
-import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade, tradeWindowOpen, withdrawClubTrade, type TradeTerms } from './game/clubTrades';
+import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade, tradeDeadlineRound, tradeWindowOpen, withdrawClubTrade, type TradeTerms } from './game/clubTrades';
 import { tradeConversation, type TradeActionKind } from './game/tradeConversation';
 import { recruitmentScouts, requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
 import { MedicalRoom } from './components/MedicalRoom';
@@ -455,7 +455,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const academyPromoted = careerHistory.britishAcademy?.clubId === selectedTeam.id
     && careerHistory.britishAcademy.promotions?.some(row => row.season === currentSeason);
   const boardStored = careerHistory.boardEmployment;
-  const boardTradeWindowClosed = !tradeWindowOpen({ round: nextFixture?.round, busy: false, history: careerHistory });
+  const boardTradeWindowClosed = !tradeWindowOpen({ round: nextFixture?.round, busy: false, throughRound: tradeDeadlineRound(leagueName, totalRounds) });
   const employment = useMemo(() => {
     if (leagueName !== 'BSBL') return undefined;
     const restored = normaliseBoardEmployment(boardStored);
@@ -524,11 +524,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
   const phoneClock = { season: currentSeason, day: routine.day,
-    clubGamesPlayed: results.filter(involvesClub).length + playoffResults.filter(involvesClub).length };
+    clubGamesPlayed: results.filter(involvesClub).length + playoffResults.filter(involvesClub).length,
+    ...(leagueName !== 'BSBL' ? { prep: true } : {}) };
   const leadScout = [...recruitmentScouts(routine.department)].sort((a,b) => b.scouting - a.scouting)[0];
   const leadMedic = medicalProviders(routine.department)[0];
   const tradeContext = { team: selectedTeam, clubs: teams, history: careerHistory, clock: phoneClock,
-    round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating,
+    round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating, throughRound: tradeDeadlineRound(leagueName, totalRounds),
     reviewers: { scout: leadScout && { name: leadScout.name, ability: leadScout.scouting },
       medic: leadMedic && { name: leadMedic.name, ability: leadMedic.medical } },
     currentInjury: (clubId: string, playerId: string) => {
@@ -540,7 +541,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       return isKnown ? rivalInjuryForStaff(ledger, currentSeason, clubId, playerId, day) : undefined;
     },
   };
-  const tradeThread = usesIdentifiedFixtures(rules) ? undefined : tradeConversation(tradeContext);
+  const tradeThread = tradeConversation(tradeContext);
   // One entry point for every offer action, from the phone or the Trade Centre.
   // An action names its offer; anything aimed at a replaced or closed offer is ignored.
   const handleTradeAction = (kind: TradeActionKind, offerNumber: number) => {
@@ -2116,13 +2117,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Trade Centre' && modernFixtures && <section className="panel trade-centre">
-          <h3>Trade Centre</h3>
-          <p className="muted">{leagueName} · {isNabl ? 'Draft picks live in the Draft Room.' : 'No club-to-club transfers.'}</p>
-          <p role="status">Trades between clubs aren’t available in the {leagueName} yet. Free agents and contract offers are open.</p>
-          <p><button type="button" className="secondary-action" onClick={() => setActiveView('Free Agents')}>Open Free Agents</button></p>
-        </section>}
-        {activeView === 'Trade Centre' && !modernFixtures && <TradeCentre context={tradeContext}
+        {activeView === 'Trade Centre' && <TradeCentre context={tradeContext} league={leagueName}
           key={tradePrefill ? `counter-${tradePrefill.offerNumber}` : 'trade-centre'}
           prefill={tradePrefill?.offerNumber === careerHistory.clubTradeOffer?.number ? tradePrefill : undefined}
           conversation={tradeThread}
@@ -2256,6 +2251,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             standings={standings}
             groups={leagueTableGroups(leagueName, standings, conferenceTables)}
             totalGames={seasonFixtures.length}
+            tradeThroughRound={tradeDeadlineRound(leagueName, totalRounds)}
             userTeamId={selectedTeam.id}
             focusMode={focusMode}
             rollover={careerHistory.rivalRollover}

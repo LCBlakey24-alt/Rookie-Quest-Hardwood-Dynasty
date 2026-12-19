@@ -3,10 +3,12 @@ import { TradeConversationView } from './TradeConversationView';
 import type { TradeConversation } from '../game/tradeConversation';
 import { formatMoney, getPlayerContract, getTeamAnnualWages } from '../game/contracts';
 import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
+import { isBSBLRules } from '../game/competitionRules';
+import type { LeagueKey } from '../data/competitions';
 import { rivalCoreRoster } from '../game/rivalRollover';
 
-export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, onMedical, prefill, conversation }: {
-  context: TradeContext; onOffer: (terms: TradeTerms) => void;
+export function TradeCentre({ context, league = 'BSBL', onOffer, onConfirm, onWithdraw, onScout, onMedical, prefill, conversation }: {
+  context: TradeContext; league?: LeagueKey; onOffer: (terms: TradeTerms) => void;
   // Every offer action names the offer it was shown for, so it cannot land on a replacement.
   onConfirm: (offerNumber: number) => void; onWithdraw: (offerNumber: number) => void;
   onScout?: (offerNumber: number) => void; onMedical?: (offerNumber: number) => void;
@@ -30,9 +32,12 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
   const medicalBlock = active ? tradeMedicalBlock(active, clock) : undefined;
   const eligibleScout = qualifiedTradeReviewer(context.reviewers?.scout);
   const eligibleMedic = qualifiedTradeReviewer(context.reviewers?.medic);
+  // Wages read in the same units as the league's contract offers.
+  const units = history.clubBudgetVersion === 1 && !isBSBLRules(history.competitionRulesId);
+  const money = (value: number) => units ? `${new Intl.NumberFormat('en-GB').format(value)} FU` : formatMoney(value);
   return <section className="panel trade-centre">
     <h3>Trade Centre</h3>
-    <p className="muted">BSBL · One contracted player each · Through Round {starterTradeRules.throughRound}. No cash, draft picks or cross-league deals.</p>
+    <p className="muted">{league} · One contracted player each · Through Round {context.throughRound ?? starterTradeRules.throughRound}. No cash, draft picks or cross-league deals.</p>
     {!windowOpen && <p role="status">The trade window is closed or a match is underway.</p>}
     {refused && <article className="panel" aria-label="Refused medical inspection">
       <h4>Medical inspection refused</h4>
@@ -91,18 +96,18 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
         <label>Offer player <select value={outgoingId} onChange={(event) => setOutgoing(event.target.value)}>
           <option value="">Choose your player</option>
           {team.roster.map((player) => <option key={player.id} value={player.id} disabled={!!player.nextSeasonContract}>
-            {player.name} · {player.position} · {formatMoney(getPlayerContract(player, team).annualWage)}
+            {player.name} · {player.position} · {money(getPlayerContract(player, team).annualWage)}
           </option>)}
         </select></label>
         <label>Request player <select value={incomingId} disabled={!rival} onChange={(event) => setIncoming(event.target.value)}>
           <option value="">Choose their player</option>
           {rival && rivalCoreRoster(history, rival).map((player) => <option key={player.id} value={player.id} disabled={!!player.nextSeasonContract}>
-            {player.name} · {player.position} · {formatMoney(getPlayerContract(player, rival).annualWage)}
+            {player.name} · {player.position} · {money(getPlayerContract(player, rival).annualWage)}
           </option>)}
         </select></label>
       </div>
       {preview && <p className="muted">{preview.ok
-        ? `Your annual wages: ${formatMoney(getTeamAnnualWages(team))} → ${formatMoney(preview.homeWages)} (limit ${formatMoney(preview.homeLimit)}).`
+        ? `Your annual wages: ${money(getTeamAnnualWages(team))} → ${money(preview.homeWages)} (limit ${money(preview.homeLimit)}).`
         : preview.reason}</p>}
       <button className="option-button" type="button" disabled={!preview?.ok} onClick={() => onOffer(terms)}>Send trade offer</button>
     </fieldset>
