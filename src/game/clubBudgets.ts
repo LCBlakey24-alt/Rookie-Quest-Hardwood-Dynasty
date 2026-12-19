@@ -38,7 +38,7 @@ export function activeClubBudget(team: Team, history: CareerHistory) {
   if (history.clubBudgetVersion !== 1 || !rules) return undefined;
   const award = history.clubBudgetAward;
   const model = budgetModel(team, rules, growthFor(history, rules), award?.clubId === team.id && award.rules === rules);
-  const matchdayAllowance = rules === BSBL_RULES.id ? gateWageAllowance(history, team.id) : 0;
+  const matchdayAllowance = gateWageAllowance(history, team.id);
   return { ...model, matchdayAllowance, modelLimit: model.modelLimit + matchdayAllowance };
 }
 

@@ -57,6 +57,6 @@ test('wage action separates the release maximum from the remaining shortfall and
   const protectedTeam = { ...nine, roster:nine.roster.slice(0,8).map(p=>({...p,nextSeasonContract:p.contract})) };
   const late = render({...props,selectedTeam:protectedTeam,employment:{...employment,played:19,wageReview:{openedAt:19,deadline:22,status:'Open'}}});
   assert.match(late, /No player can be released/);
-  assert.match(late, /The domestic trade window is closed/);
+  assert.match(late, /The trade window is closed/);
   assert.doesNotMatch(late, /Open Trade Centre|Review contracts/);
 });

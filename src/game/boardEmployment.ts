@@ -21,10 +21,14 @@ export type BoardEmployment = {
 const bounded = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const targetRate = (rep: number) => rep >= 82 ? .68 : rep >= 74 ? .55 : .40;
 const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const plain = new Intl.NumberFormat('en-GB');
+/** BSBL boards write in pounds; every other league's board writes in finance units (FU). */
+export type BoardUnits = 'GBP' | 'FU';
+const boardMoney = (amount: number, units: BoardUnits = 'GBP') => units === 'FU' ? `${plain.format(amount)} FU` : pounds.format(amount);
 export const materialWageOverage = (ceiling: number) => Math.max(10_000, Math.ceil(ceiling * .05));
 const severeWageOverage = (ceiling: number) => Math.max(20_000, Math.ceil(ceiling * .10));
 
-function reviewWages(board: BoardEmployment, payroll: number, played: number, ledger: BoardLedgerEntry[], blockedAtOpening: boolean) {
+function reviewWages(board: BoardEmployment, payroll: number, played: number, ledger: BoardLedgerEntry[], blockedAtOpening: boolean, units: BoardUnits) {
   const prior = board.wageReview;
   const over = payroll - board.wageBudget;
   if (!prior) {
@@ -39,7 +43,7 @@ function reviewWages(board: BoardEmployment, payroll: number, played: number, le
       return { openedAt: played, deadline, status: 'Deferred', ...(shortWindow ? { shortWindow: true } as const : {}) } satisfies BoardWageReview;
     }
     ledger.push({ game: played, kind: 'Wage warning', message:
-      `Player payroll is ${pounds.format(over)} above the board ceiling. Get it to ${pounds.format(board.wageBudget)} or below before the end of league game ${deadline}.` });
+      `Player payroll is ${boardMoney(over, units)} above the board ceiling. Get it to ${boardMoney(board.wageBudget, units)} or below before the end of league game ${deadline}.` });
     return { openedAt: played, deadline, status: 'Open' } satisfies BoardWageReview;
   }
   if (over <= 0 && prior.status !== 'Cleared') {
@@ -68,7 +72,8 @@ function reviewWages(board: BoardEmployment, payroll: number, played: number, le
   return prior;
 }
 
-export function startBoardEmployment(team: Team, season: number, totalGames: number, previous?: BoardEmployment, backedCeiling?: number): BoardEmployment {
+export function startBoardEmployment(team: Team, season: number, totalGames: number, previous?: BoardEmployment, backedCeiling?: number,
+  units: BoardUnits = 'GBP'): BoardEmployment {
   if (previous?.outOfWork || (previous?.clubId === team.id && previous.season === season)) return previous;
   const payroll = getTeamAnnualWages(team);
   const targetWins = Math.max(1, Math.round(totalGames * targetRate(team.reputation)));
@@ -83,14 +88,14 @@ export function startBoardEmployment(team: Team, season: number, totalGames: num
   const wageBudget = Math.min(ordinaryBudget, carriedWageCeiling ?? ordinaryBudget);
   const academyGoal = team.reputation < 74;
   return { clubId: team.id, season, totalGames, targetWins, wageBudget, academyGoal, confidence: 70, review: 'Settling in', played: 0, wins: 0,
-    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${carriedWageCeiling !== undefined ? 'The board carried forward the unresolved wage review. ' : recoveryBrief ? 'The board kept you on after last season’s shortfall but reduced the wage ceiling. ' : ''}${targetWins} wins from ${totalGames} games; annual player wage ceiling ${pounds.format(wageBudget)}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
+    payroll, academyPromoted: false, ledger: [{ game: 0, kind:'Brief', message: `${carriedWageCeiling !== undefined ? 'The board carried forward the unresolved wage review. ' : recoveryBrief ? 'The board kept you on after last season’s shortfall but reduced the wage ceiling. ' : ''}${targetWins} wins from ${totalGames} games; annual player wage ceiling ${boardMoney(wageBudget, units)}${academyGoal ? '; give an academy player a senior deal' : ''}.` }],
     applications: previous?.applications.filter((row) => row.status === 'Accepted') ?? [],
     appointments: previous?.appointments ?? [{clubId:team.id,season}] };
 }
 
 export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   results: readonly Pick<SimulatedGameResult, 'fixtureId'|'homeTeamId'|'awayTeamId'|'winnerTeamId'>[], seasonEnded = false,
-  options: { academyPromoted?: boolean; tradeWindowClosed?: boolean } = {}): BoardEmployment {
+  options: { academyPromoted?: boolean; tradeWindowClosed?: boolean; units?: BoardUnits } = {}): BoardEmployment {
   if (board.outOfWork || team.id !== board.clubId) return board;
   const seen = new Set<string>();
   const games = results.filter((g) => {
@@ -132,7 +137,8 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   // recruiting a replacement, and the trade window is closed by rule.
   const blockedAtOpening = !board.wageReview && options.tradeWindowClosed === true
     && team.roster.every(player => !releaseContractEligibility(player).approved || getPlayerContract(player, team).annualWage <= 0);
-  const wageReview = reviewWages(board, payroll, games.length, ledger, blockedAtOpening);
+  const units = options.units ?? 'GBP';
+  const wageReview = reviewWages(board, payroll, games.length, ledger, blockedAtOpening, units);
   if (wageReview?.status === 'Open' || wageReview?.status === 'Deferred') {
     confidence = Math.max(20, confidence - 5);
     if (review !== 'Review') review = 'Warning';
@@ -147,7 +153,7 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   if (finished && !board.protectedFirstSeason && (resultsDismissal || financialDismissal)) {
     review = 'Dismissed';
     confidence = Math.min(confidence, 28);
-    ledger.push({game:games.length,kind:'Dismissal',message: financialDismissal ? `Contract ended: player wages remained ${pounds.format(payroll - board.wageBudget)} over the ceiling after the game ${wageReview.deadline} deadline.`
+    ledger.push({game:games.length,kind:'Dismissal',message: financialDismissal ? `Contract ended: player wages remained ${boardMoney(payroll - board.wageBudget, units)} over the ceiling after the game ${wageReview.deadline} deadline.`
       : `Contract ended: ${wins} wins from ${board.totalGames}, against a ${board.targetWins}-win brief and a prior formal warning.`});
   } else if (finished) {
     if (wins >= board.targetWins && wageReview?.status !== 'Missed' && wageReview?.status !== 'Deferred') review = 'Praised';
@@ -192,10 +198,11 @@ export function applyBoardJob(board: BoardEmployment, clubs: readonly Team[], cl
   return {...board,applications:[...board.applications,{clubId,status,reason:vacancy.description}]};
 }
 
-export function acceptBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string, season: number, totalGames: number, backedCeiling?: number): BoardEmployment {
+export function acceptBoardJob(board: BoardEmployment, clubs: readonly Team[], clubId: string, season: number, totalGames: number, backedCeiling?: number,
+  units: BoardUnits = 'GBP'): BoardEmployment {
   const team = clubs.find((c) => c.id === clubId);
   if (!team || !board.outOfWork || season !== board.season + 1 || currentBoardApplication(board, clubId)?.status !== 'Offered') return board;
-  const brief = startBoardEmployment(team,season,totalGames,undefined,backedCeiling);
+  const brief = startBoardEmployment(team,season,totalGames,undefined,backedCeiling,units);
   return {...brief,appointments:[...board.appointments,{clubId,season,formerClubId:board.clubId}],
     applications:[...board.applications.filter((row) => row.status === 'Accepted'),{clubId,status:'Accepted',reason:'Appointment confirmed.'}]};
 }

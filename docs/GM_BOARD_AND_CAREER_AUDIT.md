@@ -10,7 +10,9 @@ Findings and current changes:
 - British offseason forecast mentioned draft picks despite that league using academies and direct recruitment. Draft-specific wording now appears only in NABL.
 - Camp results existed but were easy to miss. A new-season dashboard notice points directly to the relevant Development panel while the opening fixture is still unplayed.
 
-## Board lifecycle, playable in the British league first
+## Board lifecycle, playable in every league
+
+The board below started in the British league. It now runs for every club in every league (implemented locally, December 2026; not yet verified in a candidate or live). Its targets come from that club's own number of regular-season games. Outside the BSBL, its wage notices are written in finance units (FU). NABL clubs keep the Governor briefing as their board meeting; the two board directors meet clubs in every other league. A career saved in another league before this change gets a board on its next load. If that season already has results, the board cannot dismiss the GM until it ends.
 
 Objectives are frozen on appointment/season start: target wins, annual player wage ceiling, and where relevant an academy promotion. A warning needs a sustained shortfall plus weak recent form, not one score or an arbitrary opening rank. Academy promotion earns a named board message. At season close the board records the actual outcomes and can end the GM’s contract after a severe full-season shortfall and formal warning. Existing careers imported with matches already played have dismissal protection until next season. New jobs start in the following season to avoid crediting a GM for games before they were hired. After dismissal, a shortlist can decline stretch applications or offer a lower-pressure vacancy; accept explicitly to continue the same career. The outgoing club stays in the league with evolved players and signed deals; caretaker depth fills genuine shortages, not refunded wage or player changes on the incoming team.
 

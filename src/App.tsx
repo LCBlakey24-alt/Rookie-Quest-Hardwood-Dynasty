@@ -198,16 +198,27 @@ function validCareerClub(save: LocalSeasonSave) {
   return competitions[league].teams.some((team) => team.id === save.selectedTeamId);
 }
 
+/** BSBL boards write in pounds; every other league's board writes in finance units. */
+const boardUnits = (league: LeagueKey) => league === 'BSBL' ? 'GBP' as const : 'FU' as const;
+
+/** Regular-season games for one club, using this season's Iberian membership where it applies. */
+function clubSeasonGames(league: LeagueKey, history: CareerHistory, clubId: string, season: number) {
+  const membership = league === 'IBL' || league === 'IB2' ? iberianMembership(history.iberianPyramid, season)[league] : undefined;
+  return fixturesForLeague(league, season, undefined, membership).filter(f => f.homeTeamId === clubId || f.awayTeamId === clubId).length;
+}
+
+// Every league has a board. A career that predates its board cannot be dismissed in a season that already has results.
 function openingBoardHistory(history: CareerHistory, team: Team, season: number, games: readonly SimulatedGameResult[]): CareerHistory {
-  if (leagueForRules(history.competitionRulesId) !== 'BSBL') return history;
+  const league = leagueForRules(history.competitionRulesId);
   const restored = normaliseBoardEmployment(history.boardEmployment);
   if (restored?.clubId === team.id && (restored.outOfWork ? restored.season + 1 === season && !games.length : restored.season === season)) {
     return { ...history, boardEmployment: restored };
   }
-  const count = fixturesForLeague('BSBL', season).filter(f => f.homeTeamId === team.id || f.awayTeamId === team.id).length;
+  const count = clubSeasonGames(league, history, team.id, season);
+  if (count < 6) return history;
   const hadMatches = games.some(f => f.homeTeamId === team.id || f.awayTeamId === team.id);
   return { ...history, boardEmployment: { ...startBoardEmployment(team, season, count, undefined, history.clubBudgetVersion === 1
-    ? getSigningWageLimit(team, replacementWageLimit(history, team)) : undefined),
+    ? getSigningWageLimit(team, replacementWageLimit(history, team)) : undefined, boardUnits(league)),
     ...(hadMatches ? { protectedFirstSeason: true as const } : {}) } };
 }
 
@@ -424,7 +435,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
   const nextArenaFixture = nextHomeGate(outstanding, selectedTeam.id);
-  const nextTicketFixture = leagueName === 'BSBL' ? nextArenaFixture : undefined;
+  const nextTicketFixture = nextArenaFixture;
   const confirmedTicketPrice = nextTicketFixture ? ticketPriceFor(careerHistory.matchdayTicket, {
     season: currentSeason, clubId: selectedTeam.id, fixtureId: nextTicketFixture.id,
   }) : standardTicketPrice;
@@ -457,15 +468,17 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const boardStored = careerHistory.boardEmployment;
   const boardTradeWindowClosed = !tradeWindowOpen({ round: nextFixture?.round, busy: false, throughRound: tradeDeadlineRound(leagueName, totalRounds) });
   const employment = useMemo(() => {
-    if (leagueName !== 'BSBL') return undefined;
+    if (clubGameCount < 6) return undefined;
     const restored = normaliseBoardEmployment(boardStored);
     const previous = restored?.clubId === selectedTeam.id &&
       (restored.outOfWork ? restored.season + 1 === currentSeason && !results.length : restored.season === currentSeason) ? restored : undefined;
-    const board = startBoardEmployment(selectedTeam, currentSeason, clubGameCount, previous);
-    return reviewBoardEmployment(board, selectedTeam, results, false, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed });
+    const board = startBoardEmployment(selectedTeam, currentSeason, clubGameCount, previous, undefined, boardUnits(leagueName));
+    return reviewBoardEmployment(board, selectedTeam, results, false,
+      { academyPromoted, tradeWindowClosed: boardTradeWindowClosed, units: boardUnits(leagueName) });
   }, [leagueName, boardStored, selectedTeam, currentSeason, clubGameCount, results, academyPromoted, boardTradeWindowClosed]);
   const boardFinal = employment && champion && !employment.outOfWork
-    ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed }) : undefined;
+    ? reviewBoardEmployment(employment, selectedTeam, results, true,
+      { academyPromoted, tradeWindowClosed: boardTradeWindowClosed, units: boardUnits(leagueName) }) : undefined;
   // Keep the first wage deadline even if the player never reloads or visits Board & Finance.
   useEffect(() => {
     if (!employment?.wageReview || employment.outOfWork || !hasCareer) return;
@@ -1166,10 +1179,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     );
     match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
     const venue = homeIsUser && day !== undefined ? venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(), home.team,leagueName,day) : undefined;
-    const gate = leagueName === 'BSBL' && homeIsUser && fixtureDays.has(fixture.id)
+    const gate = homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
-        }), venue?.levels.seating, venue?.site.extraSeats) : undefined;
+        }), venue?.levels.seating, venue?.site.extraSeats, leagueName) : undefined;
     const directorOffice = prepared ? resolveDirectorMeeting(state.directorOffice,
       { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.directorOffice : state.directorOffice;
     const governor = prepared && state.governorOffice ? resolveGovernorMeeting(
@@ -1193,7 +1206,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       }
       state = { ...state, rivalWorkload: workload };
     }
-    if (gate && leagueName === 'BSBL' && preparedRoutine && fixtureDays.has(fixtureId) && gate.fixtureId === fixtureId &&
+    if (gate && preparedRoutine && fixtureDays.has(fixtureId) && gate.fixtureId === fixtureId &&
         gate.clubId === selectedTeam.id && gate.season === currentSeason && result.homeTeamId === selectedTeam.id) {
       state = { ...state, matchdayReceipts: settleGate(state.matchdayReceipts, gate) };
     }
@@ -1488,7 +1501,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const club = effectiveTeams.find(team => team.id === id);
     if (!club || club.roster.length < MIN_ROSTER_SIZE) return;
     const { games, budget } = appointmentOffer(club);
-    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling);
+    const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling, boardUnits(leagueName));
     if (appointment === employment) return;
     const team = lockRosterContracts(club);
     const returningDepartment = formerClubDepartment(careerHistory, team.id, currentSeason);
@@ -1545,8 +1558,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         days: Object.fromEntries(Object.entries(train.days ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)),
         individual: Object.fromEntries(Object.entries(train.individual ?? {}).filter(([day]) => Number(day) >= openingDay - MATCH_DAY)) };
       const nextBoard = boardFinal
-        ? startBoardEmployment(next.team, next.season, clubGameCount, boardFinal, next.history.clubBudgetVersion === 1
-          ? getSigningWageLimit(next.team, replacementWageLimit(next.history, next.team)) : undefined) : undefined;
+        ? startBoardEmployment(next.team, next.season, clubSeasonGames(leagueForRules(next.history.competitionRulesId), next.history, next.team.id, next.season),
+          boardFinal, next.history.clubBudgetVersion === 1 ? getSigningWageLimit(next.team, replacementWageLimit(next.history, next.team)) : undefined,
+          boardUnits(leagueForRules(next.history.competitionRulesId))) : undefined;
       const nextHistory = { ...next.history, teamTraining: retainedTraining, boardEmployment: nextBoard,
         ...(boardFinal ? { boardReviews: [...(next.history.boardReviews ?? []), { clubId: selectedTeam.id, clubName: selectedTeam.name,
           season: currentSeason, review: boardFinal.review, wins: boardFinal.wins, targetWins: boardFinal.targetWins, ledger: boardFinal.ledger }] } : {}) };
@@ -1622,9 +1636,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {setupError && <p role="alert">{setupError}</p>}
         </div>
         {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[offerLeague].id} saving={setupSaving}
-          boardBrief={offerLeague === 'BSBL' ? startBoardEmployment(offerTeam, 1,
-            fixturesForLeague('BSBL', 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
-            undefined, openingClubBudget(offerTeam, competitions.BSBL.id).limit) : undefined}
+          boardBrief={startBoardEmployment(offerTeam, 1,
+            fixturesForLeague(offerLeague, 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
+            undefined, openingClubBudget(offerTeam, competitions[offerLeague].id).limit, boardUnits(offerLeague))}
           accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
           back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
         <div className="career-market-layout" hidden={Boolean(offerTeam)}>
@@ -1639,6 +1653,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   if (employment?.outOfWork) {
     return <EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}
+      league={competitions[leagueName].title} units={leagueName !== 'BSBL'}
       vacancies={boardJobCandidates(employment, effectiveTeams).map(vacancy => {
         const club = effectiveTeams.find(team => team.id === vacancy.clubId);
         return { ...vacancy, budget: club && club.roster.length >= MIN_ROSTER_SIZE ? appointmentOffer(club).budget : undefined };
@@ -2138,10 +2153,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
             onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
-            matchday={leagueName === 'BSBL' && <MatchdayFinancePanel history={careerHistory} season={currentSeason} clubId={selectedTeam.id}
+            matchday={<MatchdayFinancePanel history={careerHistory} season={currentSeason} clubId={selectedTeam.id} city={selectedTeam.city} units={leagueName !== 'BSBL'}
             options={nextTicketFixture ? ticketOptions.flatMap(price => {
               const venue = venueAt(arena,selectedTeam,leagueName,fixtureDays.get(nextTicketFixture.id) ?? arenaDay);
-              const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price, venue.levels.seating,venue.site.extraSeats);
+              const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price,
+                venue.levels.seating, venue.site.extraSeats, leagueName);
               return gate ? [gate] : [];
             }) : []}
             currentPrice={confirmedTicketPrice} locked={isSimulating || Boolean(pendingMatch)}
@@ -2164,7 +2180,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             busy={isSimulating||Boolean(pendingMatch)} detailed={detailedThisFixture}
             trainingLead={dutyLead(routine.department,'training').member.name} evidence={briefingEvidence}
             onBook={handleBookGovernor} onResolve={handleGovernorBriefing} />}
-          {employment && !employment.outOfWork && meetingEvidence &&
+          {!isNabl && employment && !employment.outOfWork && meetingEvidence &&
             <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
               day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
               trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
@@ -2322,7 +2338,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView === 'Summary' && (
           <>
-            {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} />}
+            {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} units={leagueName !== 'BSBL'} />}
             {offseasonRoster && !boardFinal?.outOfWork && <OffseasonDevelopment team={selectedTeam} season={currentSeason}
               history={careerHistory} department={routine.department}
               choose={(plan) => setCareerHistory((history) => ({ ...history, offseasonCamp: plan }))} />}

@@ -50,7 +50,6 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
   const spendingRoom = Math.max(0, finance.wageBudget - finance.currentWages);
   const wageAction = employment && employment.wageReview?.status !== 'Cleared'
     ? getPayrollReleaseOptions(selectedTeam, employment.wageBudget) : undefined;
-  const amounts = new Intl.NumberFormat('en-GB', { style:'currency', currency:'GBP', maximumFractionDigits:0 });
 
   return (
     <section className="roster-screen">
@@ -84,7 +83,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <p className="muted">Finish in the top quarter to earn a one-season award. League backing grows if at least 30% of regular-season games finish within eight points.</p>
       </article>}
       {matchday}
-      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
+      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} units={prototypeUnits} />}
       {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
         <h3>Board wage action</h3>
         <p>{employment.wageReview.status === 'Cleared' ? 'Payroll recovery cleared.'
@@ -92,15 +91,15 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           : employment.wageReview.status === 'Deferred' ? 'Wage deadline deferred to next season. The savings target has not been waived.'
           : `Deadline: end of league game ${employment.wageReview.deadline} · ${employment.wageReview.deadline - employment.played} league games left.`}</p>
         {wageAction && wageAction.needed > 0 && <>
-          <p>Free up <strong>{amounts.format(wageAction.needed)}</strong> a year in current player wages to get within the board ceiling.</p>
+          <p>Free up <strong>{exact(wageAction.needed)}</strong> a year in current player wages to get within the board ceiling.</p>
           {wageAction.releases.length > 0 ? <>
-            <p>Maximum release savings without signing replacements: {amounts.format(wageAction.maxSavings)} a year.</p>
+            <p>Maximum release savings without signing replacements: {exact(wageAction.maxSavings)} a year.</p>
             <p className="muted">Up to {Math.min(wageAction.releases.length, wageAction.rosterPlaces)} of the {wageAction.releases.length} eligible contracts can be released without signing replacements.</p>
-            <ul>{wageAction.releases.slice(0, 3).map(player => <li key={player.id}>{player.name} · release saves {amounts.format(player.saving)} a year</li>)}</ul>
+            <ul>{wageAction.releases.slice(0, 3).map(player => <li key={player.id}>{player.name} · release saves {exact(player.saving)} a year</li>)}</ul>
           </> : <p>No player can be released under the current roster and contract rules.</p>}
-          {wageAction.shortfall > 0 && <p>{amounts.format(wageAction.shortfall)} a year would still need to come from other moves. {tradeWindow === 'open'
+          {wageAction.shortfall > 0 && <p>{exact(wageAction.shortfall)} a year would still need to come from other moves. {tradeWindow === 'open'
             ? 'A lower-wage trade could help if both clubs agree.'
-            : tradeWindow === 'busy' ? 'Trades are unavailable during a match.' : 'The domestic trade window is closed.'}</p>}
+            : tradeWindow === 'busy' ? 'Trades are unavailable during a match.' : 'The trade window is closed.'}</p>}
           <p className="muted">{employment.wageReview.status === 'Deferred'
             ? 'The board can still act on poor results, but this deferred wage warning cannot cost you the job this season.'
             : 'Missing the deadline lowers confidence. A serious unresolved overage can cost you the job at season close.'}</p>

@@ -64,8 +64,8 @@ export function startNextSeason(input: SeasonFinish) {
   const projection = projectOffseasonRoster(team);
   const rights = isNabl ? availableRookieRights(history,season) : [];
   // A departing GM is not forced to renew their former employer's contracts.
-  const leavingBritishClub = input.dismissed === true && (rules === undefined || rules === BSBL_RULES.id);
-  if (!leavingBritishClub && rosterWithRookies(projection.team,rights,season+1).roster.length < MIN_ROSTER_SIZE) return null;
+  const leavingClub = input.dismissed === true;
+  if (!leavingClub && rosterWithRookies(projection.team,rights,season+1).roster.length < MIN_ROSTER_SIZE) return null;
   const { offseasonCamp, collegeBasketball, ...retained } = history;
   const settledHistory: CareerHistory = isNabl ? resolveNablCouncil(retained, {
     season, seed: input.talentSeed ?? history.talentSeed ?? 0, clubId: team.id, standings,
@@ -81,7 +81,7 @@ export function startNextSeason(input: SeasonFinish) {
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
     : { team: projection.team, history: consolidated };
   const projected = rosterWithRookies(camp.team,rights,season+1);
-  const returning = leavingBritishClub ? fillCaretakerRoster(projected, season + 1, history.talentSeed ?? input.talentSeed ?? 0, history.portraitCohort) : projected;
+  const returning = leavingClub ? fillCaretakerRoster(projected, season + 1, history.talentSeed ?? input.talentSeed ?? 0, history.portraitCohort) : projected;
   const market = prepareProspectMarket(camp.history, team, season + 1, input.talentSeed ?? 0);
   const iberianClubs = iberianTier ? (input.clubs ?? [...competitions.IBL.teams, ...competitions.IB2.teams]) : undefined;
   const moved = iberianTier && iberianClubs ? settleIberianPyramid({
@@ -111,7 +111,7 @@ export function startNextSeason(input: SeasonFinish) {
   }), team, returning, projection.departing, season + 1, projection.retiring);
   const financeRules = usesCompetitionClock(rules) ? rules : BSBL_RULES.id;
   const funded = rollMatchdaySeason(settleClubBudget(nextHistory, financeRules, team.id, standings, regularResults),
-    season, team.id, financeRules === BSBL_RULES.id);
+    season, team.id);
   const withDraft = isNabl ? finishDraftYear(funded,season) : funded;
   const regularClubs = iberianClubs ?? input.clubs;
   const rolled = regularClubs ? rollRivalClubsForward(withDraft, regularClubs, returning, season + 1) : withDraft;

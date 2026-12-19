@@ -107,6 +107,6 @@ These files are complete but nothing imports them. Each is either a feature that
 - `createDelegatedStaffReport` and the "Opponent Preview" and "Rotation Advice" staff outputs in `src/game/staffManagement.ts`.
 - Old `src/gameSim.js`, `league.js`, `player.js`, `storage.js` and `team.js` appear unused.
 
-## Systems that only run in one league
+## Systems that used to run in one league
 
-Board employment, board notes, objectives that refresh each season, dismissal, attendance and gate income run only for BSBL clubs (`App.tsx`, `leagueName !== 'BSBL'`). The Club Academy and the Trade Centre now run in every league (December 2026, implemented locally). A career in another league does not yet have the board and gate systems above.
+Board employment, board notes, objectives that refresh each season, dismissal and the job centre, ticket pricing, gate income and the matchday wage reinvestment now run for every club in every league. So do the Club Academy and the Trade Centre. All of this was implemented locally in December 2026 and has not been verified in a candidate or live. Outside the BSBL, board and matchday money is shown in finance units (FU). NABL clubs keep the Governor briefing as their board meeting; the two board directors meet clubs in every other league. Job vacancies after a dismissal are still in the GM's current league only.

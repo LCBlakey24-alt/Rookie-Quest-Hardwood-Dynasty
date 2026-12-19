@@ -1,6 +1,7 @@
 import { getTeamProfile } from '../data/teamProfiles';
 import { arenaCapacity } from './arenaOperations';
 import { ticketOptions } from './fanFeed';
+import type { LeagueKey } from '../data/competitions';
 import type { Fixture, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 
@@ -9,7 +10,11 @@ export type TicketSelection = { season: number; clubId: string; fixtureId: strin
 export type GateReceipt = TicketSelection & { opponent: string; seats: number; attendance: number; costs: number; parkingShare: 0 | 50 | 100 };
 export const standardTicketPrice = 18;
 export const gateReinvestmentLimit = 35_000;
-// Fictional terms for this starting league. Shared is the standard venue deal.
+// Seat bounds for a stored receipt: the smallest local hall up to the largest
+// fully developed NABL bowl, with headroom so a valid gate is never rejected.
+const minimumGateSeats = 1_200;
+const maximumGateSeats = 80_000;
+// Fictional terms for a few BSBL clubs. Shared is the standard venue deal everywhere else.
 const parkingTerms: Record<string, 0 | 50 | 100> = {
   'nottingham-outlaws': 100, 'london-lionsgate': 0, 'brighton-waves': 0,
 };
@@ -44,9 +49,10 @@ export function confirmTicketPrice(history: CareerHistory, next: Fixture | undef
 }
 
 /** Fictional demand and capacity: deterministic and independent of game simulation RNG. */
-export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1, extraSeats = 0): GateReceipt | undefined {
+export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1, extraSeats = 0,
+  league: LeagueKey = 'BSBL'): GateReceipt | undefined {
   if (fixture.neutralVenue || fixture.homeTeamId !== club.id || fixture.awayTeamId !== opponent.id || !isTicketPrice(price)) return undefined;
-  const seats = arenaCapacity(club, 'BSBL', seating, extraSeats);
+  const seats = arenaCapacity(club, league, seating, extraSeats);
   const homeInterest = Math.max(-.20, Math.min(.20, (club.reputation - 68) * .009));
   const awayInterest = Math.max(-.08, Math.min(.08, (opponent.reputation - 70) * .004));
   const attendance = Math.round(seats * Math.min(1, Math.max(.12, rates[price] + homeInterest + awayInterest)));
@@ -55,7 +61,7 @@ export function runGate(fixture: Fixture, season: number, club: Team, opponent: 
 }
 
 export function normaliseGateReceipt(entry: GateReceipt | undefined) {
-  return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, 1200, 20600) &&
+  return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, minimumGateSeats, maximumGateSeats) &&
     [0, 50, 100].includes(entry.parkingShare) && validInt(entry.attendance, 0, entry.seats) && entry.costs === 3000 + Math.round(entry.seats * 1.5) ? entry : undefined;
 }
 
@@ -93,16 +99,18 @@ export function gateTotals(ledger: readonly GateReceipt[]) {
   }, { income: 0, parking: 0, costs: 0, net: 0 });
 }
 
-export const matchdayVenue = (clubId: string) => getTeamProfile(clubId)?.arena ?? 'Club arena';
+/** Named BSBL arenas; elsewhere the club's city, as on the arena and match headers. */
+export const matchdayVenue = (clubId: string, city?: string) => getTeamProfile(clubId)?.arena ?? city ?? 'Club arena';
 
 export function gateReinvestment(net: number) {
   return Math.min(gateReinvestmentLimit, Math.floor(Math.max(0, net) * .15));
 }
 
-export function rollMatchdaySeason(history: CareerHistory, season: number, clubId: string, british: boolean): CareerHistory {
+/** Every league on the club-budget model reinvests part of a positive matchday surplus. */
+export function rollMatchdaySeason(history: CareerHistory, season: number, clubId: string): CareerHistory {
   const receipts = readGateLedger(history)?.filter(row => row.season === season);
   const net = gateTotals(receipts?.filter(row => row.clubId === clubId) ?? []).net;
-  const amount = british && history.clubBudgetVersion === 1 ? gateReinvestment(net) : 0;
+  const amount = history.clubBudgetVersion === 1 ? gateReinvestment(net) : 0;
   return {
     ...history, matchdayReceipts: receipts, matchdayTicket: undefined,
     matchdayWageAward: amount ? { clubId, amount } : undefined,
