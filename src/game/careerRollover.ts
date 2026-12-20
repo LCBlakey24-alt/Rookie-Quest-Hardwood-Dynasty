@@ -1,3 +1,4 @@
+import { transferMoves } from './transferBook';
 import { archiveRecordings } from './replayArchive';
 import { publicBoxScoreStints } from './publicRecruitment';
 import { hasPlayIn, isPlayInGame, usesCompetitionClock } from './competitionRules';
@@ -104,6 +105,9 @@ export function archiveCompletedSeason(input: {
   const trades = (Array.isArray(input.history.completedClubTrades) ? input.history.completedClubTrades : [])
     .filter((trade) => trade?.season === input.currentSeason);
   const tradedIds = new Set(trades.flatMap(({ outgoingId, incomingId }) => [outgoingId, incomingId]));
+  for (const move of transferMoves(input.history)) {
+    if (move?.season === input.currentSeason) tradedIds.add(move.playerId);
+  }
   const otherTradeStints = tradedIds.size ? {
     league: archiveOtherStints(input.regularSeasonResults, input.selectedTeamId, tradedIds),
     playoffs: archiveOtherStints(playoffs, input.selectedTeamId, tradedIds),

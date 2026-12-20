@@ -3,6 +3,7 @@ import { getPlayerContract } from '../game/contracts';
 import { offerTermsLabel } from '../game/contractNegotiation';
 import { playerPersonality, transferRequested } from '../game/dressingRoom';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
+import { transferAgent } from '../game/transferAgents';
 import { openingTerms, renewalDecision, renewalPreview, type RenewalAction, type RenewalTalk } from '../game/renewalTalks';
 import { seasonPayroll } from '../game/seasonPayroll';
 import type { Player, Team } from '../types/basketball';
@@ -51,6 +52,7 @@ export function RenewalTalks({ team, history, season, player, talk, busy, onActi
         <p className="eyebrow">Renewal talks · Season {season + 1}</p>
         <h3>{player.name}</h3>
         <p>{player.position} · {personality.name} · Currently {exact(getPlayerContract(player, team).annualWage)}/year</p>
+        <p>Agent · {transferAgent(player).name}</p>
       </div>
     </header>
     {requested ? <p role="status">This player has asked to leave. Resolve their request before agreeing a new deal.</p> : <>

@@ -36,7 +36,16 @@ export function applyPostGameDevelopment(team: Team, rotation: RotationPlan): { 
 
 /** Shared by postgame settlement and the deferred processing of rival appearances. */
 export function developmentAfterGame(player: Player, minutes: number) {
-  const progressGain = calculateProgressGain(player, minutes);
+  return applyProgress(player, calculateProgressGain(player, minutes));
+}
+
+/** An off-screen host can coach a loanee but cannot create match appearances.
+ * Use the player's normal development factors at a reduced practice rate. */
+export function developmentAfterLoanTraining(player: Player, roleMinutes: number) {
+  return applyProgress(player, Math.round(.7 * calculateProgressGain(player, roleMinutes)));
+}
+
+function applyProgress(player: Player, progressGain: number) {
   const currentProgress = player.developmentProgress ?? 0;
   const rawNextProgress = currentProgress + progressGain;
   const canImprove = player.overall < player.potential;

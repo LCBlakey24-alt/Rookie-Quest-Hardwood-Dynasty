@@ -341,6 +341,7 @@ function RosterRow({ player, team, slot, line, transferRequested, onSelectPlayer
             <small id={`roster-note-${player.id}`}>
               {player.archetype}
               {(!transferRequested || status !== 'Stable') && <> · <span className={player.injury ? 'injury' : undefined}>{status}</span></>}
+              {player.loan && <b className="roster-transfer">On loan from {player.loan.parentName}</b>}
               {transferRequested && <b className="roster-transfer">Transfer requested</b>}
             </small>
           </span>

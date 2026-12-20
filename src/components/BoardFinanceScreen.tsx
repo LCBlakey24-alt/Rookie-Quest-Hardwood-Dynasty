@@ -1,3 +1,4 @@
+import { transferFinances, transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import type { ReactNode } from 'react';
 import { activeClubBudget } from '../game/clubBudgets';
@@ -15,6 +16,7 @@ type BoardFinanceScreenProps = {
   employment?: BoardEmployment;
   onReviewContracts?: () => void;
   onReviewTrades?: () => void;
+  onTransfers?: () => void;
   tradeWindow: 'open' | 'busy' | 'closed';
   careerState?: CareerState;
   selectedTeam: Team;
@@ -28,14 +30,15 @@ type FinanceSnapshot = {
   balance: number;
   wageBudget: number;
   currentWages: number;
-  transferBudget: number;
   projectedRevenue: number;
   projectedCosts: number;
 };
 
-export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, tradeWindow, careerState, selectedTeam, standings, userStanding, matchday, children }: BoardFinanceScreenProps) {
+export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, onTransfers, tradeWindow, careerState, selectedTeam, standings, userStanding, matchday, children }: BoardFinanceScreenProps) {
   const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
-  const model = createFinanceSnapshot(selectedTeam, userStanding, leaguePosition, standings.length);
+  const model = createFinanceSnapshot(selectedTeam, leaguePosition, standings.length);
+  const season = careerState?.currentSeason ?? 1;
+  const fees = transferFinances({ season, moves: careerState ? transferMoves(careerState.careerHistory, season) : [] }, selectedTeam);
   const history = careerState?.careerHistory;
   const budget = history && activeClubBudget(selectedTeam, history);
   const signingLimit = history && budget ? getSigningWageLimit(selectedTeam, replacementWageLimit(history, selectedTeam)) : undefined;
@@ -45,7 +48,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
   const wageUsage = Math.round((finance.currentWages / finance.wageBudget) * 100);
   const wageStatus = finance.currentWages > finance.wageBudget ? 'Over budget'
     : finance.currentWages === finance.wageBudget ? 'At budget' : 'Under budget';
-  const projectedProfit = finance.projectedRevenue - finance.projectedCosts;
+  const projectedProfit = finance.projectedRevenue - finance.projectedCosts + fees.received - fees.paid;
   const spendingRoom = Math.max(0, finance.wageBudget - finance.currentWages);
   const wageAction = employment && employment.wageReview?.status !== 'Cleared'
     ? getPayrollReleaseOptions(selectedTeam, employment.wageBudget) : undefined;
@@ -78,6 +81,16 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         </ul>
         <p className="muted">Finish in the top quarter to earn a one-season award. League backing grows if at least 30% of regular-season games finish within eight points.</p>
       </article>}
+      <article className="panel" aria-label="Transfer finances">
+        <div className="panel-header">
+          <div><p className="eyebrow">Season {season}</p><h3>Transfer fund</h3></div>
+          <span className="chip">{exact(fees.balance)} remaining</span>
+        </div>
+        <p>Allocation {exact(fees.allocation)} · Fees received {exact(fees.received)} · Fees paid {exact(fees.paid)}</p>
+        <p className="muted">Sales and loan fees go back into the fund. The receiving club covers the full wage.
+          Unspent fees expire when the new season begins.</p>
+        {onTransfers && <button type="button" className="secondary-action" onClick={onTransfers}>Open transfer market</button>}
+      </article>
       {matchday}
       {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
       {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
@@ -114,9 +127,9 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
       </details>}
 
       <section className="roster-summary-grid">
-        <SummaryCard label="Estimated Balance" value={displayMoney(finance.balance)} helper="Starting model estimate" />
+        <SummaryCard label="Estimated Balance" value={displayMoney(finance.balance)} helper="This estimate is not spendable cash." />
         <SummaryCard label="Wage Status" value={wageStatus} helper={`${wageUsage}% used · ${displayMoney(spendingRoom)} room`} />
-        <SummaryCard label="Estimated Transfer Pot" value={displayMoney(finance.transferBudget)} helper="Forecast only; not spendable cash" />
+        <SummaryCard label="Transfer fund" value={displayMoney(fees.balance)} helper={tradeWindow === 'closed' ? 'Registration closed' : 'Remaining fee budget'} />
         <SummaryCard label="Projection" value={displayMoney(projectedProfit)} helper={projectedProfit >= 0 ? 'Projected profit' : 'Projected loss'} />
       </section>
 
@@ -174,6 +187,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <div className="box-score-list full-box-score-list">
             <FinanceRow label="Projected Revenue" value={displayMoney(finance.projectedRevenue)} helper="Estimated from reputation, table position and past titles" />
             <FinanceRow label="Projected Costs" value={displayMoney(finance.projectedCosts)} helper="Contract wages plus modelled costs based on squad size" />
+            <FinanceRow label="Net transfer income" value={exact(fees.received - fees.paid)} helper="Confirmed fees included in the season projection" />
             <FinanceRow label="Wage Budget" value={exact(finance.wageBudget)} helper={employment ? 'Fixed by the board at the start of the season' : budget ? 'Approved limit for annual squad wages' : 'Modelled budget based on club reputation'} />
             <FinanceRow label="Current Contract Wages" value={exact(finance.currentWages)} helper="Calculated from player contracts" />
           </div>
@@ -221,17 +235,16 @@ function FinanceRow({ label, value, helper }: { label: string; value: string; he
   );
 }
 
-function createFinanceSnapshot(team: Team, standing: Standing | undefined, leaguePosition: number, totalTeams: number): FinanceSnapshot {
+function createFinanceSnapshot(team: Team, leaguePosition: number, totalTeams: number): FinanceSnapshot {
   const reputationFactor = team.reputation / 100;
   const titleBonus = Math.min(team.championships, 8) * 35000;
   const tableBonus = leaguePosition > 0 ? Math.max(0, totalTeams - leaguePosition + 1) * 18000 : 0;
   const balance = Math.round(650000 + team.reputation * 12500 + titleBonus);
   const wageBudget = Math.round(240000 + team.reputation * 3900);
   const currentWages = getTeamAnnualWages(team);
-  const transferBudget = Math.round(Math.max(60000, balance * 0.16 + (standing?.wins ?? 0) * 4500));
   const projectedRevenue = Math.round(420000 + reputationFactor * 720000 + tableBonus + titleBonus);
   const projectedCosts = Math.round(currentWages + 320000 + team.roster.length * 12500);
-  return { balance, wageBudget, currentWages, transferBudget, projectedRevenue, projectedCosts };
+  return { balance, wageBudget, currentWages, projectedRevenue, projectedCosts };
 }
 
 function createBoardExpectations(team: Team, totalTeams: number) {

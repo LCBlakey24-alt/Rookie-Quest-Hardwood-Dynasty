@@ -1,5 +1,6 @@
 import type { Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, MarketDecision, RivalSigning } from '../types/careerSave';
+import { returningTeam } from './loanReturns';
 import { getTeamAnnualWages } from './contracts';
 import { canSignFreeAgent, createFreeAgentContract, signFreeAgent } from './freeAgents';
 import { availableMarket, signFromMarket } from './freeAgentMarket';
@@ -53,8 +54,10 @@ export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team,
     const minutes = depth.length < 2 ? 16 : 12;
     const annualWage = createFreeAgentContract(entry.player, club, entry.departure?.annualWage).annualWage;
     const budgetBase = clubs.find(({ id }) => id === club.id) ?? club;
-    const clubLimit = rivalWageBudget(budgetBase);
-    if (getTeamAnnualWages(club) + annualWage > clubLimit ||
+    const clubLimit = rivalWageBudget(budgetBase, history);
+    const returning = returningTeam(club, history, managed);
+    if (returning.roster.length >= 14 || getTeamAnnualWages(returning) + annualWage > clubLimit ||
+      getTeamAnnualWages(club) + annualWage > clubLimit ||
       !canSignFreeAgent(entry.player, club, false, { lastWage: annualWage, replacementWageLimit: clubLimit }).approved) return [];
     return [{ club, minutes, annualWage }];
   });

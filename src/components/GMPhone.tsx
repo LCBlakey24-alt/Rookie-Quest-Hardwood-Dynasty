@@ -41,10 +41,11 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
+export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
   homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
+  onOpenTransfers?: (id?: string) => void;
   onOpenTalk?: (playerId: string) => void;
   tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
@@ -94,7 +95,8 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
     const fresh = messages.filter((m) => unreadIds(m).length > 0);
     const keys = fresh.map((m) => unreadIds(m).at(-1)!);
     if (seen.current === null) { seen.current = new Set(keys); return; }
-    const arrived = fresh.filter((m) => !seen.current!.has(unreadIds(m).at(-1)!));
+    // An immediate answer to a GM action is already visible on the market screen.
+    const arrived = fresh.filter((m) => !m.quiet && !seen.current!.has(unreadIds(m).at(-1)!));
     keys.forEach((key) => seen.current!.add(key));
     if (arrived.length && !dialog.current?.open) setToast(arrived[0]);
     // unreadKey captures every change that matters here.
@@ -306,6 +308,11 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
                 : <MailText message={currentEmail} />}
             </div>
             <div className="gm-mail-actions">
+              {currentEmail.transferLink && onOpenTransfers && <button type="button" className="gm-media-verify"
+                onClick={closeThen(() => onOpenTransfers(currentEmail.transferLink!))}>Compare offers</button>}
+              {currentEmail.agentOffer && currentEmail.agentOffer === history.transferMarket?.offer?.id && onOpenTransfers &&
+                <button type="button" className="gm-media-verify"
+                  onClick={closeThen(() => onOpenTransfers())}>Review negotiation</button>}
               {meetingId && onOpenTalk && team.roster.some(p => p.id === meetingId) &&
                 <button type="button" className="gm-media-verify" onClick={closeThen(() => onOpenTalk(meetingId))}>Open one-to-one</button>}
               {currentEmail.staffLink && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenStaff)}>Open Club Staff</button>}

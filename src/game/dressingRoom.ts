@@ -63,14 +63,15 @@ export function roomState(comm: GMCommunications | undefined, team: Team, season
     || !Number.isSafeInteger(r.tick) || !Number.isSafeInteger(r.serial)
     || !Array.isArray(r.fixtures) || !Array.isArray(r.events) || !Array.isArray(r.pairs)
     || !r.players || typeof r.players !== 'object') return blank(team.id, season);
-  const present = new Set(team.roster.map(p => p.id));
+  const present = new Map(team.roster.map(p => [p.id, p]));
   const players: RoomState['players'] = {};
-  for (const id of present) {
+  for (const [id, player] of present) {
     const row = r.players[id];
     if (!row || !validMinutes(row.recent)) continue;
     const pledge = row.pledge;
     players[id] = { recent: r.season === season ? row.recent.slice(-6) : [],
-      request: row.request === 'minutes' || row.request === 'broken' ? row.request : undefined,
+      request: (row.request === 'minutes' || row.request === 'broken') && !player.loan
+        ? row.request : undefined,
       lastTalk: Number.isInteger(row.lastTalk) ? row.lastTalk : undefined,
       lastReview: Number.isInteger(row.lastReview) ? row.lastReview : undefined,
       pledge: pledge && validMinutes(pledge.minutes) && pledge.minutes.length < 3
@@ -216,7 +217,8 @@ export function settleRoom(before: Team, after: Team, comm: GMCommunications | u
           read + (asked ? 'I want to stay. Please take my name off the list.' : 'Thanks for giving me that run. I know I can count on you.'),
           style === 'loyalty' ? 6 : 5, 3);
       } else {
-        const leave = Boolean(row.request) || avg < target * .75 || style === 'minutes' || playerTrust({ gmCommunications: comm }, p.id) < 0;
+        const leave = !p.loan && (Boolean(row.request) || avg < target * .75 || style === 'minutes'
+          || playerTrust({ gmCommunications: comm }, p.id) < 0);
         if (leave) row.request = 'broken';
         tx.record(p.id, leave ? 'request' : 'missed', leave ? 'Transfer request' : 'About my minutes',
           read + (leave ? 'I’m asking for a move. If you want me to stay, show me my role can change.'
@@ -232,6 +234,12 @@ export function settleRoom(before: Team, after: Team, comm: GMCommunications | u
     const target = roleTarget(p);
     if (run.length < wait || (won && style === 'winning' && run.some(n => n > 0))
       || run.some(n => n >= target * .6) || run.reduce((s, n) => s + n, 0) >= wait * target * .4) continue;
+    if (p.loan) {
+      row.lastReview = r.tick;
+      tx.record(p.id, 'missed', 'My loan minutes',
+        'I came here to play. My loan ends this season and I’m running out of games. Can we talk about the rotation?', -3, -2);
+      continue;
+    }
     row.request = 'minutes';
     tx.record(p.id, 'request', 'Transfer request',
       'I’ve played ' + Number(run.reduce((s, n) => s + n, 0).toFixed(1)) + ' minutes across my last ' + wait

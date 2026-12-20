@@ -1,8 +1,8 @@
 # Trade conversation in the GM inbox
 
-Status: first version implemented locally (December 2026). It has not been verified in a release candidate or live.
+The December 2026 review branch includes all pro leagues. Public release parity remains unverified.
 
-A BSBL player swap now reads as one dated conversation. The GM phone's trade email and the Trade Centre's correspondence panel both show it. Each entry states who said it and what kind of statement it is:
+A domestic player swap reads as one dated conversation. The GM phone's trade email and the Trade Centre's correspondence panel both show it. Each entry identifies its author and the kind of statement they made.
 
 | Entry | Author | Standing |
 | --- | --- | --- |
@@ -15,7 +15,9 @@ A BSBL player swap now reads as one dated conversation. The GM phone's trade ema
 
 In the phone, the conversation is laid out as an email chain, with a *To:* line, greeting and sign-off on each message, and your confirmation email before the registration notice. Each reply button shows the email it sends. See [GM_PHONE_AND_BROWSER_SAVES.md](GM_PHONE_AND_BROWSER_SAVES.md#phone-button-notifications-and-reply-tone-december-2026).
 
-Dates use the club calendar (`Season S · Week W · Day`). Saves from before this change, without recorded dates for scout reviews, leave that entry undated.
+British dates use the club calendar (`Season S · Week W · Day`). Other competitions with several games in one week show the preparation slot or match day for a numbered game. Older entries keep their original dates. A scout review saved without a date stays undated.
+
+For cash offers, agents, rival bids and loans, see the [international transfer market](TRANSFER_MARKET.md). The Inbox groups these separate decisions by player.
 
 ## Next actions
 
@@ -32,7 +34,7 @@ A replaced offer moves to a read-only *Earlier offers* list with its final statu
 
 ## Scope
 
-BSBL only. All 12 BSBL clubs get the supported route. The other 278 stock clubs have no trade window, no trade conversation and no trade action. Free Agents and Contract Offers are unchanged.
+All 290 starting clubs have a domestic trade window. The eligible opponent must share your current division, including after promotion or relegation. A conflicting registration closes the conversation. The [transfer market](TRANSFER_MARKET.md) handles purchase offers and loans separately, with a same-day medical required for incoming players.
 
 ## Verification
 

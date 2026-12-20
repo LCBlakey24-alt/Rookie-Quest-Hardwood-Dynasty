@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { TradeConversationView } from './TradeConversationView';
 import type { TradeConversation } from '../game/tradeConversation';
 import { getPlayerContract, getTeamAnnualWages } from '../game/contracts';
-import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, starterTradeRules, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
+import { medicalReviewIsCurrent, qualifiedTradeReviewer, replyIsVisible, tradeMedicalBlock, tradePreview, tradeWindowOpen, type TradeContext, type TradeTerms } from '../game/clubTrades';
+import { transferDeadline } from '../game/transferWindow';
+import { leagueForRules } from '../data/competitions';
 import { rivalCoreRoster } from '../game/rivalRollover';
 
-export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, onMedical, prefill, conversation }: {
-  context: TradeContext; onOffer: (terms: TradeTerms) => void;
+export function TradeCentre({ context, onMarket, onOffer, onConfirm, onWithdraw, onScout, onMedical, prefill, conversation }: {
+  context: TradeContext; onMarket?: () => void; onOffer: (terms: TradeTerms) => void;
   // Every offer action names the offer it was shown for, so it cannot land on a replacement.
   onConfirm: (offerNumber: number) => void; onWithdraw: (offerNumber: number) => void;
   onScout?: (offerNumber: number) => void; onMedical?: (offerNumber: number) => void;
@@ -33,8 +35,10 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
   const eligibleScout = qualifiedTradeReviewer(context.reviewers?.scout);
   const eligibleMedic = qualifiedTradeReviewer(context.reviewers?.medic);
   return <section className="panel trade-centre">
-    <h3>Trade Centre</h3>
-    <p className="muted">BSBL · One contracted player each · Through Round {starterTradeRules.throughRound}. No cash, draft picks or cross-league deals.</p>
+    <div className="panel-header"><h3>Trade Centre</h3>
+      {onMarket && <button type="button" className="secondary-action" onClick={onMarket}>Purchases and loans</button>}
+    </div>
+    <p className="muted">{leagueForRules(history.competitionRulesId)} · One contracted player each · Through Round {transferDeadline(history.competitionRulesId)}. Both players keep their contracts.</p>
     {!windowOpen && <p role="status">The trade window is closed or a match is underway.</p>}
     {refused && <article className="panel" aria-label="Refused medical inspection">
       <h4>Medical inspection refused</h4>
@@ -44,7 +48,7 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
     {active && <article className="panel" aria-label="Current offer">
       <h4>{active.rivalName} · {active.rivalGM}</h4>
       <p>{active.outgoingName} for {active.incomingName}</p>
-      {isWaiting ? <p role="status">Awaiting their reply · Next simulated day</p> : <>
+      {isWaiting ? <p role="status">Awaiting their reply · {leagueForRules(history.competitionRulesId) === 'BSBL' ? 'Next simulated day' : 'Advance one prep slot or play your next game'}</p> : <>
         <p role="status">{active.reply.kind === 'accept' ? 'Accepted in principle' : active.reply.kind === 'counter' ? 'Counteroffer' : 'Declined'}: {active.reply.reason}</p>
         {active.reply.kind === 'counter' && <p>They asked for {active.reply.outgoingName} instead.</p>}
         {active.claim && <div>
@@ -92,14 +96,14 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
         </select></label>
         <label>Offer player <select value={outgoingId} onChange={(event) => setOutgoing(event.target.value)}>
           <option value="">Choose your player</option>
-          {team.roster.map((player) => <option key={player.id} value={player.id} disabled={!!player.nextSeasonContract}>
-            {player.name} · {player.position} · {formatMoney(getPlayerContract(player, team).annualWage)}
+          {team.roster.map((player) => <option key={player.id} value={player.id} disabled={!!player.nextSeasonContract || !!player.loan}>
+            {player.name} · {player.position} · {formatMoney(getPlayerContract(player, team).annualWage)}{player.loan ? ' · On loan' : player.nextSeasonContract ? ' · Renewed' : ''}
           </option>)}
         </select></label>
         <label>Request player <select value={incomingId} disabled={!rival} onChange={(event) => setIncoming(event.target.value)}>
           <option value="">Choose their player</option>
-          {rival && rivalCoreRoster(history, rival).map((player) => <option key={player.id} value={player.id} disabled={!!player.nextSeasonContract}>
-            {player.name} · {player.position} · {formatMoney(getPlayerContract(player, rival).annualWage)}
+          {rival && rivalCoreRoster(history, rival).map((player) => <option key={player.id} value={player.id} disabled={!!player.nextSeasonContract || !!player.loan}>
+            {player.name} · {player.position} · {formatMoney(getPlayerContract(player, rival).annualWage)}{player.loan ? ' · On loan' : player.nextSeasonContract ? ' · Renewed' : ''}
           </option>)}
         </select></label>
       </div>

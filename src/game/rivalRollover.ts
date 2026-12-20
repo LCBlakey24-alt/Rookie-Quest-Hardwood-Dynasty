@@ -1,15 +1,19 @@
+import { openingClubBudget } from './clubBudgets';
+import { allStockClubs, competitions, leagueKeys } from '../data/competitions';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
 import { entrantPortrait } from './portraitCohorts';
 import { createRenewedContract, getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import { MAX_RECOMMENDED_ROSTER_SIZE } from './freeAgents';
-import { isNABLRules } from './competitionRules';
+import { isNABLRules, NABL_RULES } from './competitionRules';
 import { seedShootingRatings } from './playerSkills';
 import { availableMarket } from './freeAgentMarket';
 import { assignRivalRoles, canAdd, coverFloor, depth, positions, recruitRivals, recruitmentStrategy, requiredAfter, retentionScore, rivalAppearances, wageReserve,
   type RivalPlan, type RivalSeason } from './rivalPlanning';
 
+const nablIds = new Set(competitions.NABL.teams.map(c => c.id));
+const clubRules = new Map(leagueKeys.flatMap(key => competitions[key].teams.map(c => [c.id, competitions[key].id] as const)));
 const types = ['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Big', 'Rim Protector'] as const;
 
 export function rivalCoreRoster(history: CareerHistory, club: Team) {
@@ -19,12 +23,26 @@ export function rivalCoreRoster(history: CareerHistory, club: Team) {
     [p.age, p.overall, p.potential, p.form, p.morale].every(Number.isFinite)) ? roster : club.roster;
 }
 
-export function rivalWageBudget(club: Team) {
-  return getTeamAnnualWages(club) + 45000 + club.reputation * 750;
+export function rivalWageBudget(club: Team, history?: CareerHistory) {
+  const ordinary = getTeamAnnualWages(club) + 45000 + club.reputation * 750;
+  // Use the club's opening board backing for all recruitment and renewal
+  // decisions. Its existing contracts may outlive the visible transfer log
+  // or a stay in a higher division. Older careers retain their original cap.
+  const rules = clubRules.get(club.id);
+  if (history?.clubBudgetVersion !== 1 || !rules) return ordinary;
+  return Math.max(ordinary, openingClubBudget(club, rules).limit);
 }
 
 export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], managed: Team, season: number, completed?: RivalSeason): CareerHistory {
   if ((history.rivalRollover?.season ?? 0) >= season) return history;
+  // Keep foreign registrations once a deal has made a league relevant.
+  // Only touched clubs join the annual process, with their original payroll
+  // baseline. Sorting later ensures the order of deals does not break ties.
+  const domestic = new Set(clubs.map(club => club.id));
+  const foreign = allStockClubs.filter(club => !domestic.has(club.id) && history.rivalRosters?.[club.id]
+    && rivalCoreRoster(history, club) === history.rivalRosters[club.id]);
+  clubs = [...clubs, ...foreign];
+  const foreignNabl = new Set(foreign.filter(club => nablIds.has(club.id)).map(club => club.id));
   const rosterMap: NonNullable<CareerHistory['rivalRosters']> = {};
   const report = { season, retired: 0, renewed: 0, signings: 0, released: 0,
     marketSignings: 0, coverSignings: 0, developed: 0, rebuilding: 0, contending: 0 };
@@ -70,6 +88,8 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
   // No club gets to budget with players a later club has not released yet.
   const openingMarket = availableMarket(history, managed).filter(entry => !used.has(entry.player.id)
     && entry.departure?.clubId !== managed.id && pool.has(entry.player.id));
+  const openingNabl = foreignNabl.size ? availableMarket({ ...history, competitionRulesId: NABL_RULES.id,
+    freeAgentMarket: openingMarket }, managed) : openingMarket;
   for (const club of [...clubs].sort((a, b) => a.id.localeCompare(b.id))) {
     if (club.id === managed.id) continue;
     const strategy = recruitmentStrategy(completed?.standings.find(row => row.teamId === club.id));
@@ -90,13 +110,13 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
     }
 
     const minimum = Math.max(MIN_ROSTER_SIZE, next.length);
-    const room = rivalWageBudget(club) - getTeamAnnualWages({ ...club, roster: [...next, ...committed] });
+    const room = rivalWageBudget(club, history) - getTeamAnnualWages({ ...club, roster: [...next, ...committed] });
     const plan: RivalPlan = { club, strategy, core: next, committed, room, target: minimum, required: minimum };
-    const reserve = wageReserve(plan, openingMarket);
+    const reserve = wageReserve(plan, foreignNabl.has(club.id) ? openingNabl : openingMarket);
     // Treat rookies as active players when planning depth. Always leave enough
     // room for the normal playing squad, eight core players and each position.
     const required = (extra: number) => Math.max(minimum, club.roster.length - committed.length - extra);
-    for (const rookie of completed?.draft?.(club) ?? []) {
+    for (const rookie of domestic.has(club.id) ? completed?.draft?.(club) ?? [] : []) {
       if (committed.length + minimum >= MAX_RECOMMENDED_ROSTER_SIZE) break;
       const contract = getPlayerContract(rookie, club);
       const missing = positions.filter(p => !depth(plan, p) && p !== rookie.position).length;
@@ -146,6 +166,13 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       // The manager's own departures still go through the first-week counter-offer window.
       && entry.departure?.clubId !== managed.id
       && (completed || entry.rivalDepartureSeason !== season));
+  // A foreign NABL office cannot approach a prospect who still needs
+  // draft clearance, even though the managed league allows that signing.
+  if (foreignNabl.size) {
+    const eligible = new Set(availableMarket({ ...history, competitionRulesId: NABL_RULES.id,
+      rivalRosters: {}, rivalSignings: deals, freeAgentMarket: market }, managed).map(({ player }) => player.id));
+    for (const plan of plans) if (foreignNabl.has(plan.club.id)) plan.eligibleMarket = eligible;
+  }
   const signed = recruitRivals(plans, market, scout, (history.talentSeed ?? 0) + ':' + season);
   report.marketSignings = signed.size;
   signed.forEach(id => used.add(id));
@@ -163,7 +190,8 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       if (used.has(id) || pool.has(id)) continue;
       // NABL core emergency replacements are fictional previously eligible
       // veterans; the real new-prospect route is the separate draft.
-      const age = isNABLRules(history.competitionRulesId) ? 24 + Math.floor(rng() * 9) : 19 + Math.floor(rng() * 14);
+      const nabl = domestic.has(club.id) ? isNABLRules(history.competitionRulesId) : foreignNabl.has(club.id);
+      const age = nabl ? 24 + Math.floor(rng() * 9) : 19 + Math.floor(rng() * 14);
       const primary = depth(plan, position) === 0;
       // Last-resort cover is priced as depth, not a source of inexpensive stars.
       const reserved = (needed - next.length - 1) * coverFloor;

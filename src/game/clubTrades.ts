@@ -1,18 +1,25 @@
 import { pruneRoom } from './dressingRoom';
-import { BSBL_RULES, usesIdentifiedFixtures } from './competitionRules';
+import { isNABLRules, quarterLength, regulationPeriods } from './competitionRules';
+import { competitions, leagueForRules } from '../data/competitions';
+import { iberianMembership } from './iberianPyramid';
+import { returningTeam } from './loanReturns';
+import { replyIsVisible, tradeStamp, tradeWindowOpen } from './transferWindow';
+import { reconcileRivalBids } from './transferRegistry';
+import { squadForRound, swappedThisSeason, transferBook, transferMoves } from './transferBook';
 import type { CareerHistory } from '../types/careerSave';
 import type { Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
 import { careerRng, generatedPersonName } from './careerPipeline';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import { availableMarket, baseReplacementWageLimit, replacementWageLimit } from './freeAgentMarket';
-import { getSuggestedWageBudget } from './freeAgents';
+import { getSuggestedWageBudget, MAX_RECOMMENDED_ROSTER_SIZE } from './freeAgents';
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { playerSkills } from './playerSkills';
-import { WEEK_DAYS } from './managerRoutine';
+import { MATCH_DAY, WEEK_DAYS } from './managerRoutine';
 
-export const starterTradeRules = { id: 'bsbl-domestic-v1', throughRound: BSBL_RULES.tradeThroughRound } as const;
+export { replyIsVisible, tradeDeadlineRound, tradeWindowOpen } from './transferWindow';
+export const rivalManager = (clubId: string) => generatedPersonName(careerRng('club-gm:' + clubId));
 export type TradeTerms = { rivalId: string; outgoingId: string; incomingId: string };
 type RivalReply = { kind: 'accept' | 'reject'; reason: string }
   | { kind: 'counter'; reason: string; outgoingId: string; outgoingName: string };
@@ -22,7 +29,7 @@ type TradeScoutReview = { by: string; read: string; confidence: 'limited' | 'goo
 export type TradeMedicalReview = { by: string; kind: 'cleared' | 'failed' | 'refused'; clock: GMClock; report: string };
 export type ClubTradeOffer = TradeTerms & {
   number: number; sent: GMClock; reply: RivalReply; rivalName: string; rivalGM: string; outgoingName: string; incomingName: string;
-  closed?: 'withdrawn' | 'completed' | 'rival-withdrew';
+  closed?: 'withdrawn' | 'completed' | 'rival-withdrew' | 'registration-changed';
   closedAt?: GMClock; // Older saves omit it; the conversation then shows the outcome undated.
   claim?: RivalClaim;
   scout?: TradeScoutReview;
@@ -30,7 +37,7 @@ export type ClubTradeOffer = TradeTerms & {
   // Earlier reviews of these same terms stay on record, oldest first, once a newer one replaces them.
   medicalHistory?: TradeMedicalReview[];
 };
-export type TradeOutcome = 'declined' | 'countered' | 'agreed-unconfirmed' | 'awaiting-reply' | 'withdrawn' | 'completed' | 'rival-withdrew';
+export type TradeOutcome = 'declined' | 'countered' | 'agreed-unconfirmed' | 'awaiting-reply' | NonNullable<ClubTradeOffer['closed']>;
 /** A replaced offer, kept read-only so the GM can see the negotiation without acting on it. */
 export type ArchivedTradeOffer = {
   number: number; sent: GMClock; rivalId: string; rivalName: string; rivalGM: string; outgoingName: string; incomingName: string;
@@ -40,12 +47,17 @@ const ARCHIVE_LIMIT = 8;
 export type CompletedClubTrade = TradeTerms & { season: number; round: number; rivalName: string; outgoingName: string; incomingName: string };
 export type TradeContext = {
   team: Team; clubs: Team[]; history: CareerHistory; clock: GMClock; round?: number; busy?: boolean;
+  windowGames?: number;
   reviewers?: { scout?: ReviewStaff; medic?: ReviewStaff };
   currentInjury?: (clubId: string, playerId: string) => Player['injury'];
 };
 
-export function tradeWindowOpen({ round, busy, history }: Pick<TradeContext, 'round' | 'busy' | 'history'>) {
-  return !usesIdentifiedFixtures(history.competitionRulesId) && !busy && typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= starterTradeRules.throughRound;
+function registeredTogether({ history, clock, team }: TradeContext, rivalId: string) {
+  const league = leagueForRules(history.competitionRulesId);
+  const membership = league === 'IBL' || league === 'IB2'
+    ? iberianMembership(history.iberianPyramid, clock.season)[league]
+    : competitions[league].teams.map(club => club.id);
+  return membership.includes(team.id) && membership.includes(rivalId);
 }
 
 function swap(from: Team, out: Player, other: Team, incoming: Player): Team {
@@ -58,30 +70,52 @@ export function tradePreview(context: TradeContext, terms: TradeTerms) {
   const fail = (reason: string) => ({ ok: false as const, reason });
   if (!tradeWindowOpen(context)) return fail('The domestic trade window is closed or a match is in progress.');
   const rivalBase = clubs.find(({ id }) => id === terms.rivalId && id !== team.id);
-  if (!rivalBase) return fail('Only clubs registered in the BSBL can trade in this ruleset.');
+  if (!rivalBase || !registeredTogether(context, terms.rivalId)) return fail('Both clubs must be registered in the same league to swap players.');
   const core = rivalCoreRoster(history, rivalBase);
   const outgoing = team.roster.find(({ id }) => id === terms.outgoingId);
   const incoming = core.find(({ id }) => id === terms.incomingId);
   if (!outgoing || !incoming) return fail('One of those players is no longer eligible for this swap.');
   const rivals = applyRivalRosters(clubs.map((club) => club.id === team.id ? team : club), history, clock.season, team.id);
-  const rivalsWithIds = (id: string) => rivals.filter((club) => club.roster.some((p) => p.id === id));
-  if (rivalsWithIds(outgoing.id).length !== 1 || rivalsWithIds(incoming.id).length !== 1 || outgoing.id === incoming.id) {
+  const registrations = (id: string) => rivals.reduce((total, club) =>
+    total + club.roster.filter(p => p.id === id).length, 0);
+  if (registrations(outgoing.id) !== 1 || registrations(incoming.id) !== 1 || outgoing.id === incoming.id) {
     return fail('The player registrations are not unique.');
   }
-  if (outgoing.nextSeasonContract || incoming.nextSeasonContract) return fail('A player with an agreed future contract cannot be traded in this first ruleset.');
+  if (isNABLRules(history.competitionRulesId) && (outgoing.age < 19 || incoming.age < 19)) {
+    return fail('Both players must be at least 19 for an NABL swap.');
+  }
+  if (transferMoves(history).some(m => m.season === clock.season && [incoming.id, outgoing.id].includes(m.playerId)))
+    return fail('A player who moved through the transfer market must wait until next season.');
+  if ([incoming.id, outgoing.id].some(id => swappedThisSeason(history, clock.season, id)))
+    return fail('A player who already swapped clubs must wait until next season.');
+  if (outgoing.loan || incoming.loan) return fail('A player on loan must return to their parent club before a swap.');
+  if (outgoing.nextSeasonContract || incoming.nextSeasonContract) return fail('A player with an agreed future contract cannot be traded.');
   if (![getPlayerContract(outgoing, team), getPlayerContract(incoming, rivalBase)]
-    .every((deal) => deal.annualWage > 0 && deal.yearsRemaining > 0)) return fail('Both players need an active paid contract.');
+    .every((deal) => Number.isFinite(deal.annualWage) && deal.annualWage > 0 && Number.isInteger(deal.yearsRemaining) && deal.yearsRemaining > 0)) return fail('Both players need an active paid contract.');
   const rival = rivals.find(({ id }) => id === rivalBase.id)!;
+  if (context.round! > 1 && squadForRound(rival, history, clock.season, context.round! - 1).roster.length <= 5)
+    return fail('The other club needs five players for its previous round.');
   const nextTeam = swap(team, outgoing, rivalBase, incoming);
   const nextRivalCore = swap({ ...rivalBase, roster: core }, incoming, team, outgoing);
   const nextRival = swap(rival, incoming, team, outgoing);
-  if ([nextTeam, nextRival].some((club) => club.roster.length < MIN_ROSTER_SIZE || club.roster.length > 14)) {
-    return fail('Both clubs must stay within the league roster limits.');
+  const homeReturning = returningTeam(nextTeam);
+  const awayReturning = returningTeam(nextRival, history, nextTeam);
+  const rosters = [nextTeam, nextRival, homeReturning, awayReturning];
+  if (rosters.some((club) => club.roster.length < MIN_ROSTER_SIZE || club.roster.length > MAX_RECOMMENDED_ROSTER_SIZE)) {
+    return fail('Both clubs must stay within the league roster limits, including loan returns.');
+  }
+  const minutes = 5 * regulationPeriods(history.competitionRulesId) * quarterLength(history.competitionRulesId);
+  if (rosters.some(club => club.roster.reduce((sum, p) => sum + (p.contract?.promisedMinutes ?? 0), 0) > minutes)) {
+    return fail('The swap would commit more playing time than a team can offer.');
   }
   const homeLimit = Math.max(getSuggestedWageBudget(team), replacementWageLimit(history, team));
   const homeWages = getTeamAnnualWages(nextTeam), awayWages = getTeamAnnualWages(nextRival);
   if (homeWages > homeLimit) return fail('The swap would exceed your approved wage limit.');
-  if (awayWages > rivalWageBudget(rivalBase)) return fail('The swap would exceed the other club’s wage limit.');
+  const awayLimit = rivalWageBudget(rivalBase, history);
+  if (awayWages > awayLimit) return fail('The swap would exceed the other club’s wage limit.');
+  if (getTeamAnnualWages(homeReturning) > homeLimit || getTeamAnnualWages(awayReturning) > awayLimit) {
+    return fail('The swap leaves too little wage room for returning loans.');
+  }
   return { ok: true as const, outgoing, incoming, rival, nextTeam, nextRivalCore, homeWages, homeLimit, awayWages };
 }
 
@@ -118,11 +152,6 @@ function archiveOffer(history: CareerHistory, offer: ClubTradeOffer | undefined,
     outcome: !offer.closed && offer.sent.season !== clock.season ? 'expired' as const : tradeOutcome(offer, clock), replacedBy }].slice(-ARCHIVE_LIMIT);
 }
 
-export function replyIsVisible(offer: ClubTradeOffer, clock: GMClock) {
-  return clock.season > offer.sent.season || (clock.season === offer.sent.season &&
-    (clock.clubGamesPlayed > offer.sent.clubGamesPlayed || (clock.clubGamesPlayed === offer.sent.clubGamesPlayed && clock.day > offer.sent.day)));
-}
-
 export function submitClubTrade(context: TradeContext, terms: TradeTerms): CareerHistory | null {
   const prior = context.history.clubTradeOffer;
   if (prior && !prior.closed && prior.sent.season === context.clock.season &&
@@ -145,8 +174,8 @@ export function submitClubTrade(context: TradeContext, terms: TradeTerms): Caree
   }
   const number = (Number.isSafeInteger(prior?.number) ? prior!.number : 0) + 1;
   return { ...context.history, pastTradeOffers: archiveOffer(context.history, prior, number, context.clock),
-    clubTradeOffer: { ...terms, number, sent: { ...context.clock }, reply,
-    rivalName: preview.rival.name, rivalGM: generatedPersonName(careerRng(`club-gm:${preview.rival.id}`)),
+    clubTradeOffer: { ...terms, number, sent: tradeStamp(context), reply,
+    rivalName: preview.rival.name, rivalGM: rivalManager(preview.rival.id),
     outgoingName: preview.outgoing.name, incomingName: preview.incoming.name,
     ...(reply.kind !== 'reject' ? { claim: rivalSellingPoint(preview, context.clock.season) } : {}) } };
 }
@@ -197,7 +226,7 @@ export function requestTradeScout(context: TradeContext, offerNumber?: number): 
     observed >= 71 ? 'I see a usable skill in the right role. I would not pay a premium on that claim alone.' :
     'I would not plan a role around that claim. My scouting read does not support it.') +
     ' This is a scouting opinion, not a medical clearance.';
-  return { ...context.history, clubTradeOffer: { ...deal.offer, scout: { by: scout.name, read, confidence: scout.ability >= 75 ? 'good' : 'limited', clock: { ...context.clock } } } };
+  return { ...context.history, clubTradeOffer: { ...deal.offer, scout: { by: scout.name, read, confidence: scout.ability >= 75 ? 'good' : 'limited', clock: tradeStamp(context) } } };
 }
 
 export function medicalReviewIsCurrent(offer: ClubTradeOffer, clock: GMClock) {
@@ -222,13 +251,13 @@ export function requestTradeMedical(context: TradeContext, offerNumber?: number)
   const roll = careerRng(`trade-medical:${offer.rivalId}:${offer.incomingId}:${offer.outgoingId}:${context.clock.season}`)();
   const refused = roll < (interest < 3 ? .34 : .1);
   const medical: TradeMedicalReview = refused
-    ? { by: medic.name, kind: 'refused', clock: { ...context.clock }, report: `${offer.rivalGM} refused the inspection and withdrew the offer. No fitness conclusion can be drawn.` }
+    ? { by: medic.name, kind: 'refused', clock: tradeStamp(context), report: `${offer.rivalGM} refused the inspection and withdrew the offer. No fitness conclusion can be drawn.` }
     : currentMedicalState(context, preview)
-      ? { by: medic.name, kind: 'failed', clock: { ...context.clock }, report: 'Not cleared for a full workload now. I would not complete this trade on the present terms.' }
-      : { by: medic.name, kind: 'cleared', clock: { ...context.clock }, report: 'Cleared for a normal workload today. This is not a guarantee of future fitness.' };
+      ? { by: medic.name, kind: 'failed', clock: tradeStamp(context), report: 'Not cleared for a full workload now. I would not complete this trade on the present terms.' }
+      : { by: medic.name, kind: 'cleared', clock: tradeStamp(context), report: 'Cleared for a normal workload today. This is not a guarantee of future fitness.' };
   const earlier = [...(Array.isArray(offer.medicalHistory) ? offer.medicalHistory : []), ...(offer.medical ? [offer.medical] : [])];
   return { ...context.history, clubTradeOffer: { ...offer, medical, ...(earlier.length ? { medicalHistory: earlier } : {}),
-    ...(refused ? { closed: 'rival-withdrew' as const, closedAt: { ...context.clock } } : {}) } };
+    ...(refused ? { closed: 'rival-withdrew' as const, closedAt: tradeStamp(context) } : {}) } };
 }
 
 export function confirmClubTrade(context: TradeContext, offerNumber?: number) {
@@ -244,13 +273,18 @@ export function confirmClubTrade(context: TradeContext, offerNumber?: number) {
   const completed: CompletedClubTrade = { rivalId, outgoingId, incomingId, rivalName, outgoingName, incomingName,
     season: clock.season, round: context.round! };
   const recent = Array.isArray(history.completedClubTrades) ? history.completedClubTrades : [];
-  return { team: moved, history: { ...pruneRoom(history, moved),
+  const market = history.transferMarket && transferBook(context);
+  const changed = (id: string) => id === incomingId || id === outgoingId;
+  return reconcileRivalBids(context, { team: moved, history: { ...pruneRoom(history, moved),
+    ...(market?.season === clock.season && { transferMarket: { ...market, serial: market.serial + 1,
+      bids: market.bids.filter(b => !changed(b.playerId)), races: market.races.filter(r => !changed(r.playerId)),
+      offer: market.offer && !changed(market.offer.playerId) ? market.offer : undefined } }),
     rivalRosters: { ...history.rivalRosters, [rivalId]: preview.nextRivalCore.roster },
     freeAgentMarket: availableMarket(history, team).filter(({ player }) => player.id !== outgoingId && player.id !== incomingId),
     replacementWageLimit: baseReplacementWageLimit(history, team),
     completedClubTrades: [...recent, completed],
-    clubTradeOffer: { ...offer, closed: 'completed' as const, closedAt: { ...clock } },
-  } };
+    clubTradeOffer: { ...offer, closed: 'completed' as const, closedAt: tradeStamp(context) },
+  } });
 }
 
 /** Walk away from the live offer. A stale, closed or already-declined offer is left exactly as it was,
@@ -259,17 +293,27 @@ export function withdrawClubTrade(history: CareerHistory, clock: GMClock, offerN
   const offer = history.clubTradeOffer;
   if (!offer || offer.closed || !isCurrentTradeOffer(history, offerNumber)) return history;
   if (offer.reply.kind === 'reject' && replyIsVisible(offer, clock)) return history;
-  return { ...history, clubTradeOffer: { ...offer, closed: 'withdrawn', closedAt: { ...clock } } };
+  return { ...history, clubTradeOffer: { ...offer, closed: 'withdrawn', closedAt: tradeStamp({ history, clock }) } };
 }
 
-/** Trades are BSBL-only, so the club's weekly calendar gives an exact, readable date. */
+/** A week can include multiple games outside Britain. Keep the original clock on archived mail. */
 export function tradeClockLabel(clock: GMClock) {
+  if (clock.prep) {
+    const game = clock.clubGamesPlayed + 1;
+    return clock.day === MATCH_DAY ? `Season ${clock.season} · Game ${game} match day`
+      : `Season ${clock.season} · Prep slot ${clock.day + 1} before game ${game}`;
+  }
   const day = WEEK_DAYS[clock.day] ?? `Day ${clock.day + 1}`;
   return `Season ${clock.season} · Week ${clock.clubGamesPlayed + 1} · ${day}`;
 }
 
 export function tradeEmail(history: CareerHistory, clock: GMClock): GMMessage | undefined {
   const offer = history.clubTradeOffer;
+  if (offer?.closed === 'registration-changed') return {
+    id: 'club-trade-' + offer.number + '-moved', channel: 'Email', tradeLink: true,
+    sender: 'League office', date: tradeClockLabel(offer.closedAt ?? offer.sent), subject: 'Swap cancelled',
+    body: 'The proposed swap with ' + offer.rivalName + ' closed because a player changed clubs.',
+  };
   if (!offer || offer.closed === 'withdrawn' || !replyIsVisible(offer, clock)) return;
   const expired = offer.sent.season !== clock.season && offer.closed !== 'completed';
   const counter = offer.reply.kind === 'counter' ? ` They asked for ${offer.reply.outgoingName} instead.` : '';

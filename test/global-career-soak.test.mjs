@@ -30,7 +30,21 @@ const { packBrowserSave } = await load('game/savePacking');
 const { createSeededRng } = await load('game/rng');
 const { simulateGame } = await load('game/simulateGame');
 
-const seed = 4427, years = 40;
+// Optional extended run with all 290 clubs in every registration check.
+// TRANSFER_SOAK=1 GM_SEED=4427 node --test test/global-career-soak.test.mjs
+const transfers = process.env.TRANSFER_SOAK === '1'
+  ? await (await import('./soak/transfer-window.mjs')).loadTransferChecks(load) : undefined;
+const seed = transfers ? Number(process.env.GM_SEED || 4427) : 4427, years = 40;
+
+function runWindow(key, season, team, history, clubs, schedule, totals) {
+  const fixtures = schedule.filter(f => f.homeTeamId === team.id || f.awayTeamId === team.id);
+  const market = transfers.open(key, season, team, { ...history, talentSeed: seed }, clubs, fixtures);
+  ({ team, history } = market);
+  for (let i = 0; i < fixtures.length; i++) history = market.afterGame(team, history);
+  const yearly = market.close(team, history);
+  for (const [metric, n] of Object.entries(yearly)) totals[metric] = (totals[metric] ?? 0) + n;
+  return { team, history };
+}
 const score = (f, winner) => ({
   fixtureId:f.id, homeTeamId:f.homeTeamId, awayTeamId:f.awayTeamId, winnerTeamId:winner,
   homeScore:f.homeTeamId===winner?96:89, awayScore:f.awayTeamId===winner?96:89,
@@ -81,13 +95,15 @@ function collegeYear(year, history, seen) {
   assert.fail('college tournament did not finish');
 }
 
-test('North American franchise: forty actual season transitions, sixty picks per draft, portable saves', {timeout:150_000}, t => {
+test('North American franchise: forty actual season transitions, sixty picks per draft, portable saves', {timeout:transfers?360_000:150_000}, t => {
+  const deals = transfers && {};
   const rules=competitions.NABL.id;
   let team=lockRosterContracts(nablTeams[0]), routine=defaultRoutine;
   let history=establishMarketBaseline({...createEmptyCareerHistory(),competitionRulesId:rules,clubBudgetVersion:1},team);
   const drafted=new Set(), entrants=new Set();
   let bytes=0, signed=0, retirements=0;
   for(let year=1;year<=years;year++) {
+    if (transfers) ({team,history}=runWindow('NABL',year,team,history,nablTeams,createNablSchedule(year),deals));
     const clubs=applyRivalRosters(nablTeams.map(c=>c.id===team.id?team:c),history,year,team.id);
     checkRosters(clubs,year);
     const rng=createSeededRng(seed+year);
@@ -140,17 +156,20 @@ test('North American franchise: forty actual season transitions, sixty picks per
   assert.equal(drafted.size,2400);
   assert.ok(signed>=1200,'at least half of new picks get opening-day roster spots in the fixed soak');
   assert.ok(retirements>0);
-  t.diagnostic(JSON.stringify({drafted:drafted.size,signed,retirements,bytes,unsignedRights:history.nablRookieRights.length,
+  transfers?.checkWorld(team,history,years+1,true);
+  t.diagnostic(JSON.stringify({seed,deals,drafted:drafted.size,signed,retirements,bytes,unsignedRights:history.nablRookieRights.length,
     oldestUnsigned:Math.min(...history.nablRookieRights.map(r=>r.season))}));
 });
 
-test('Iberian career: forty actual season transitions across two divisions without lost teams or careers', {timeout:100_000}, t => {
+test('Iberian career: forty actual season transitions across two divisions without lost teams or careers', {timeout:transfers?360_000:100_000}, t => {
+  const deals = transfers && {};
   const originals=[...competitions.IBL.teams,...competitions.IB2.teams];
   let tier='IB2', team=lockRosterContracts(competitions[tier].teams[0]), routine=defaultRoutine;
   let history=establishMarketBaseline({...createEmptyCareerHistory(),competitionRulesId:competitions[tier].id,clubBudgetVersion:1},team);
   let up=0, down=0, bytes=0;
   for(let year=1;year<=years;year++) {
     const member=iberianMembership(history.iberianPyramid,year), rules=competitions[tier].id;
+    if (transfers) ({team,history}=runWindow(tier,year,team,history,originals,fixturesForLeague(tier,year,undefined,member[tier]),deals));
     const clubs=applyRivalRosters(originals.map(c=>c.id===team.id?team:c),history,year,team.id);
     checkRosters(clubs,year);
     const byId=new Map(clubs.map(c=>[c.id,c]));
@@ -205,5 +224,6 @@ test('Iberian career: forty actual season transitions across two divisions witho
     if(year%10===0) ({team,history,routine,bytes}=reload(year+1,{team,history,routine}));
   }
   assert.ok(up>=2 && down>=2);
-  t.diagnostic(JSON.stringify({up,down,bytes}));
+  transfers?.checkWorld(team,history,years+1,true);
+  t.diagnostic(JSON.stringify({seed,deals,up,down,bytes}));
 });

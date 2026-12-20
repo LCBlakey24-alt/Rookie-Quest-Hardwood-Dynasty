@@ -3,7 +3,8 @@ import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import { BSBL_RULES } from '../game/competitionRules';
 import { tableSubtitle, tableZone, type TableGroup, type TableZone } from '../game/leagueTable';
-import type { LeagueKey } from '../data/competitions';
+import { competitions, type LeagueKey } from '../data/competitions';
+import { transferDeadline } from '../game/transferWindow';
 import { formatForNationalKey, type NationalKey } from '../data/nationalFormats';
 import type { CareerHistory } from '../types/careerSave';
 import { TeamLogo } from './TeamLogo';
@@ -59,6 +60,8 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
       <details className="panel" aria-label="Competition rules">
         <summary>Competition rules</summary>
         {competitionRules(league, standings.length, usesBSBLRules).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
+        <p><strong>Trade Centre</strong> · One-for-one player swaps with clubs in this league through Round {transferDeadline(competitions[league].id)}.
+          International purchases and loans follow the same deadline in Transfer market.</p>
         {league === 'BSBL' && usesBSBLRules && !final && <p className="muted">The table is provisional until all regular-season games are played.</p>}
       </details>
       <ClubGuide teams={teams} userTeamId={userTeamId} />
@@ -196,12 +199,11 @@ function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: bool
     { label: 'Final tiebreak', text: usesBSBLRules
       ? 'Head-to-head wins, then head-to-head point difference and points scored. If needed, use overall point difference, overall points scored, then a saved draw.'
       : 'Overall point difference, then overall points scored. The new rules take effect next season.' },
-    { label: 'Domestic trades', text: `Through Round ${BSBL_RULES.tradeThroughRound}.` },
   ];
   if (league === 'NABL') return [
     { label: 'On court', text: '82 games per club · 41 home / 41 away · 4 × 12-minute quarters · 5-minute overtime · Six personal fouls.' },
     { label: 'Playoffs', text: 'Per conference: seeds 1–6 enter the playoffs. Seeds 7–10 enter the Play-In. Playoff series are best of seven.' },
-    { label: 'Not included', text: 'The Draft Room uses college and overseas prospects. NABL trade rules and an in-season cup competition are not part of this build.' },
+    { label: 'Draft and trades', text: 'The Draft Room includes college and overseas prospects. Swaps require two professionals aged 19 or over.' },
   ];
   if (league === 'IBL' || league === 'IB2' || league === 'ECL') {
     const continental = league === 'ECL';

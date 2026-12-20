@@ -1,3 +1,4 @@
+import { transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import { useState } from 'react';
 import { consultationPosts, currentFanConsultation, defaultFanProposal, eventOptions, matchFanFeed, parkingOptions, recentFanMoves,
@@ -11,6 +12,8 @@ export function GMFanFeed({ history, games, teamId, season }: {
   const [section, setSection] = useState<'Games' | 'Roster' | 'Matchday'>('Games');
   const gamesFeed = matchFanFeed(games, teamId);
   const rosterFeed = recentFanMoves(history, season);
+  const transfers = transferMoves(history, season).filter(m => m.season === season && (m.to === teamId || m.from === teamId))
+    .slice(-3).reverse();
   const trades = (Array.isArray(history.completedClubTrades) ? history.completedClubTrades : [])
     .filter((trade) => trade?.season === season).slice(-3).reverse();
   const { exact } = useCurrency();
@@ -25,7 +28,18 @@ export function GMFanFeed({ history, games, teamId, season }: {
     {section === 'Games' ? gamesFeed.length ? gamesFeed.map((row, index) =>
       <FanComment key={index} post={row.post} second={row.statsPost} headline={`${row.result} · ${row.label} · ${row.score}`} />
     ) : <p className="gm-phone-muted">Match comments appear after your club plays.</p> :
-      section === 'Roster' ? rosterFeed.length || trades.length ? <>
+      section === 'Roster' ? rosterFeed.length || trades.length || transfers.length ? <>
+        {transfers.map(m => {
+          const incoming = m.to === teamId;
+          const loan = m.kind === 'loan';
+          const headline = (loan ? 'Loan' : 'Transfer') + (incoming ? ' in' : ' out') + ' · ' + m.playerName;
+          const body = incoming
+            ? loan ? 'Only here until the end of the season. Can we get ' + m.playerName + ' straight into the rotation?'
+              : 'I’ve been watching ' + m.playerName + ' at ' + m.fromName + '. Looking forward to that first home game.'
+            : loan ? 'I hope ' + m.toName + ' give ' + m.playerName + ' a proper run. I want to see what comes back next season.'
+              : 'Good luck at ' + m.toName + '. I wonder who gets those minutes now.';
+          return <FanComment key={m.playerId} headline={headline} post={{ author: incoming ? 'Lower Bowl Lou' : 'Away By Half Ten', body }}/>;
+        })}
         {trades.map((trade, index) => <FanComment key={`trade-${index}`}
           headline={`Trade confirmed · ${trade.incomingName} in · ${trade.outgoingName} out`}
           post={{ author: 'Depth Chart Dan', body: `The deal with ${trade.rivalName} is official. Interested to see how the rotation changes.` }} />)}

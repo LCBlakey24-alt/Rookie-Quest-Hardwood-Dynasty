@@ -62,6 +62,16 @@ export type Player = {
   teamTraining?: TeamTrainingProgress;
   lastDevelopmentCamp?: Pick<CampResult, 'season' | 'provider' | 'status' | 'changes'>;
   lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };
+  // Registered with the borrower until the end of the current season.
+  loan?: {
+    parentId: string;
+    parentName: string;
+    borrowerId: string;
+    borrowerName: string;
+    season: number;
+    parentMinutes?: number;
+    parentRole?: PlayerRole;
+  };
   contract?: PlayerContract;
   nextSeasonContract?: PlayerContract;
   plannedMinutes?: number;
@@ -92,6 +102,8 @@ export type Team = {
     wins: number;
     losses: number;
   };
+  // Parent contracts only. The active registration is on the borrower's roster.
+  loanedOut?: Player[];
   roster: Player[];
 };
 

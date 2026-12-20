@@ -11,7 +11,7 @@ import './dressing-room.css';
 type Props = {
   team: Team; history: CareerHistory; room: RoomState; selectedId?: string; onSelect: (id: string) => void; blocked: boolean; canPlay: boolean;
   onTalk: (id: string, action: TalkAction, serial: number, partner?: string) => void;
-  onContracts: () => void; onTactics: () => void; onTrade?: (id: string) => void;
+  onContracts: () => void; onTactics: () => void; onTrade?: (id: string) => void; onMarket?: (id: string) => void;
 };
 const signed = (value: number) => value > 0 ? '+' + value : String(value);
 const average = (values: number[]) => Number((values.reduce((n, v) => n + v, 0) / values.length).toFixed(1));
@@ -52,7 +52,7 @@ export function DressingRoom(props: Props) {
   </section>;
 }
 
-function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onContracts, onTactics, onTrade }: Props & {player: Player}) {
+function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onContracts, onTactics, onTrade, onMarket }: Props & {player: Player}) {
   const profile = playerPersonality(p);
   const row = room.players[p.id];
   const minutes = row?.recent ?? [];
@@ -68,7 +68,7 @@ function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onC
   const mate = eligible.find(x => x.id === partnerId) ?? eligible[0];
   const entries = room.events.filter(e => e.playerId === p.id || e.partnerId === p.id);
   const direct = entries.find(e => e.playerId === p.id);
-  const canMove = request && onTrade && !p.nextSeasonContract && p.contract?.yearsRemaining !== 0;
+  const canMove = request && onTrade && !p.loan && !p.nextSeasonContract && p.contract?.yearsRemaining !== 0;
   const inactive = !canPlay || Boolean(p.injury) || p.contract?.yearsRemaining === 0;
   const say = pledge ? 'We agreed on my role. Let’s see how the next few games go.'
     : request ? 'I’ve asked for a move. It’ll take a real change in my minutes to convince me to stay.'
@@ -118,6 +118,7 @@ function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onC
             : 'Playing-time reviews open when a game is scheduled.' : 'Your promise covers the next three games when the player is fit. A missed target can lead to a transfer request. Set minutes in Tactics.'}</p>
         </>}
         <div className="room-links">
+          {onMarket && !p.loan && !p.nextSeasonContract && <button type="button" onClick={() => onMarket(p.id)}>Review offers <ArrowRight size={15}/></button>}
           {canMove && <button type="button" onClick={() => onTrade(p.id)}>Explore trade <ArrowRight size={15}/></button>}
           <button type="button" onClick={onTactics}>Open Tactics <ArrowRight size={15}/></button>
           <button type="button" onClick={onContracts}>Review contracts <ArrowRight size={15}/></button>

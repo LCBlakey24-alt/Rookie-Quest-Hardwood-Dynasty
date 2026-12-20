@@ -54,12 +54,12 @@ These are planned features, not claims about what has shipped. Prioritize decisi
 
 ### 1. Actionable GM inbox (build first)
 
-Status: first version (BSBL trade conversation) implemented locally and covered by unit and browser tests; not yet verified in a release candidate or live. See [GM_TRADE_INBOX.md](GM_TRADE_INBOX.md).
+The review branch supports domestic swaps and the [international transfer market](TRANSFER_MARKET.md) across all 17 pro competitions. [Trade correspondence](GM_TRADE_INBOX.md), incoming bids and the current agent reply are available on the GM phone. Public release parity remains unverified.
 
 Start with one trade from the first scout's message through the final outcome. Put the other GM's claim or decision, the named scout's opinion and the medical assessment in one dated conversation. Show what is known, who said it, and the next action actually available: review the offer, request a medical, revisit the terms where supported, confirm or walk away. Reuse Trade Centre rules. Scope links and actions to the specific offer so an old message cannot act on its replacement.
 
 - A past clearance stays in the history but is clearly marked out of date once it is no longer valid. Refusal is not a diagnosis; a failed or stale review must not let the GM confirm. Show the trade outcome once and preserve it through save/reload.
-- The first version is BSBL-only. Check that all 12 eligible clubs get the supported route and the other 278 do not see an unavailable trade action; keep Free Agents and Contract Offers working there. Test successful, refused, failed, stale, withdrawn and replaced offers, and verify a double click cannot complete a swap twice.
+- Verify the correct registration deadline in every competition. Keep free agents, negotiated renewals and swaps compatible with loan returns and permanent moves. Check that a competing bid can win a target, that a managed player only leaves with explicit consent, and that old messages cannot settle a second deal.
 
 ### 2. Film room that informs the next match
 

@@ -1,0 +1,172 @@
+.transfer-search {
+  container-type: inline-size;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.transfer-search :is(h3,h4,p,dl,dd) { margin: 0; }
+.ts-filters {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.5fr) minmax(11rem, 1fr) 7rem 9.5rem max-content;
+  gap: .7rem;
+  margin-bottom: 1rem;
+  align-items: end;
+}
+.gm-career-view .transfer-search label:not(.ts-budget) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .35rem;
+  color: var(--office-muted);
+  font-size: .87rem;
+  min-width: 0;
+}
+.gm-career-view .transfer-search :is(select, input:not([type=checkbox])) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.65rem;
+  font-size: 1rem;
+}
+.ts-budget {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.65rem;
+  font-size: .93rem;
+  cursor: pointer;
+}
+.ts-budget input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--club-accent); }
+.ts-layout { display: grid; grid-template-columns: minmax(19rem, 36%) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ts-list, .ts-empty, .ts-profile, .ts-bids { border: 1px solid var(--office-edge); background: var(--club-slate); min-width: 0; }
+.ts-empty { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: 1rem; }
+.ts-empty .secondary-action { width: auto; }
+.ts-list-head, .ts-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: .45rem .7rem;
+  gap: .45rem;
+  color: var(--office-muted);
+  font-size: .87rem;
+}
+.gm-career-view .transfer-search .ts-list-head select { width: auto; font-size: .91rem; }
+.ts-players button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: .68rem;
+  align-items: center;
+  color: inherit;
+  border: 0;
+  border-top: 1px solid #ffffff1e;
+  background: none;
+  padding: .67rem .8rem;
+  font: inherit;
+  text-align: left;
+}
+.ts-players button:hover { background: #25374a; }
+.ts-players button[aria-pressed=true] {
+  box-shadow: inset 4px 0 var(--club-accent);
+  background: color-mix(in srgb, var(--club-accent) 13%, #0f1b2a);
+}
+.ts-players button:focus-visible { outline-offset: -3px; }
+.ts-players small { display: block; margin-top: .18rem; font-size: .8rem; color: var(--office-muted); }
+.ts-players strong { font-size: .95rem; }
+.ts-price { text-align: right; font-size: .91rem; }
+.ts-pick { display: none; }
+.ts-pages { border-top: 1px solid var(--office-edge); }
+.ts-pages button.secondary-action { display: grid; place-items: center; margin: 0; width: 3rem; min-height: 2.65rem; }
+.ts-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: .6rem;
+  padding-right: .95rem;
+  background: linear-gradient(112deg, var(--club-hero-primary), #0e1b2b 73%, var(--club-hero-secondary));
+  border-bottom: 3px solid var(--club-accent);
+  overflow: hidden;
+}
+.ts-hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(ellipse at 10% 100%, #ffffff25, transparent 50%),
+    linear-gradient(115deg, #ffffff0a 28%, transparent 28% 29%, #ffffff12 29% 29.4%, transparent 29.4%);
+}
+.ts-photo { flex: 0 0 clamp(130px, 16cqw, 184px); position: relative; min-height: 155px; }
+.ts-photo .player-portrait {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  height: 97%;
+  max-height: 210px;
+  width: auto;
+  max-width: 110%;
+  background: none;
+  border: 0;
+}
+.ts-hero > div:last-child { align-self: center; padding-block: 1rem; }
+.ts-hero small { color: #dae5ee; font-size: .91rem; }
+.ts-hero h3.club-identity-title { margin-block: .4rem .65rem; font-size: clamp(1.65rem, 3.5cqw, 3rem); letter-spacing: var(--club-heading-tracking); }
+.ts-hero p, .ts-deal b, .ts-bids b, .ts-bids small { display: flex; align-items: center; gap: .55rem; }
+.ts-hero p { font-size: .98rem; font-weight: 650; }
+.ts-profile dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); background: var(--club-ink); padding: .85rem 0; }
+.ts-profile dl div { padding: 0 1.15rem; }
+.ts-profile dl div + div { border-left: 1px solid var(--office-edge); }
+.ts-profile dt { font-size: .83rem; color: var(--office-muted); }
+.ts-profile dd { font-size: 1.1rem; font-weight: 700; margin-top: .27rem; }
+.ts-deal, .ts-bids > div { padding: 1rem 1.15rem; display: grid; gap: .8rem; }
+.ts-deal, .ts-bids > div + div { border-top: 1px solid var(--office-edge); }
+.ts-deal p, .ts-bids p { color: #c7d7e4; line-height: 1.4; font-size: .94rem; }
+.ts-deal b { color: var(--club-accent); font-size: .93rem; }
+.ts-agent p { color: #f1f6fc; margin-top: .38rem; font-size: 1.05rem; }
+.ts-offer { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: .8rem; }
+.ts-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.ts-actions button:is(.primary-action, .secondary-action) { width: auto; margin: 0; min-height: 2.65rem; }
+.ts-bids > div { gap: .5rem; }
+.ts-bids h4 { font-size: 1.26rem; }
+.ts-bids small { font-size: .85rem; color: var(--office-muted); }
+.ts-bids small svg { flex-shrink: 0; }
+.ts-bids .ts-challenge { background: var(--club-ink); }
+.ts-clearance p { margin-top: .4rem; }
+@container (max-width: 890px) {
+  .ts-filters { grid-template-columns: 1fr 1fr 1fr; }
+  .ts-filters label:first-child { grid-column: span 2; }
+  .ts-layout { grid-template-columns: minmax(0,1fr); }
+  .ts-players { display: none; }
+  .ts-list { padding-inline: .7rem; }
+  .ts-pages, .ts-list-head { padding-inline: 0; border-top: none; }
+  .ts-pick { display: block; }
+  .ts-bids > div { padding-block: .7rem; }
+  .ts-bids .ts-actions { display: flex; }
+}
+@container (max-width: 570px) {
+  .ts-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .ts-budget { gap: .3rem; font-size: .85rem; }
+  .ts-hero { padding-right: .5rem; }
+  .ts-hero small, .ts-hero p { font-size: .84rem; }
+  .ts-hero h3.club-identity-title { font-size: 1.45rem; }
+  .ts-photo { flex-basis: 32%; min-height: 8.6rem; }
+  .ts-photo .player-portrait { max-width: none; width: 107%; height: auto; }
+  .ts-profile dl { grid-template-columns: 1fr 1fr; row-gap: .65rem; }
+  .ts-profile dl div { padding-inline: .75rem; }
+  .ts-profile dl div:last-child { grid-column: 1 / -1; border: 0; display: flex; align-items: baseline; gap: .65rem; }
+  .ts-profile dd { font-size: 1rem; }
+  .ts-deal, .ts-bids > div { padding: .8rem; }
+  .ts-actions button:is(.primary-action, .secondary-action) { flex: 1 1 10rem; }
+  .ts-offer { gap: .5rem; }
+  .ts-hero p img { width: 23px !important; height: 23px !important; }
+}
+@container (max-width: 370px) {
+  .ts-offer { grid-template-columns: minmax(0,1fr); }
+  .ts-list-head { flex-wrap: wrap; }
+}
+
+.ts-races { padding: .85rem 1rem; margin-bottom: .85rem; background: var(--club-slate); border-left: 3px solid var(--club-accent); }
+.ts-races h3 { font-size: 1.05rem; }
+.ts-races > div { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .55rem; }
+.ts-races p { flex: 1 1 17rem; line-height: 1.4; font-size: .94rem; }
+.ts-races p small { display: block; }
+.ts-races button.secondary-action { width: auto; margin: 0; }

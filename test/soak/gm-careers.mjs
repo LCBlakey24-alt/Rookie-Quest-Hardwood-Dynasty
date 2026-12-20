@@ -1,5 +1,6 @@
 // Optional, CPU-intensive. Run from the repository root:
 // node test/soak/gm-careers.mjs 5 BSBL NABL IB2 FPL
+// TRANSFER_SOAK=1 node test/soak/gm-careers.mjs 3 BSBL NABL IB2 FPL
 // GM_SEED=7229 GM_CLUB_ID=ops-07 node test/soak/gm-careers.mjs 5 OPS
 // No prefilled scores. Each year starts from the last decoded career, including
 // roster moves, archived results, contracts and the simulation RNG stream.
@@ -40,10 +41,13 @@ const { activeClubBudget } = await load('game/clubBudgets');
 const { projectOffseasonRoster } = await load('game/contractOffseason');
 const { establishMarketBaseline, prepareProspectMarket, availableMarket, signFromMarket } = await load('game/freeAgentMarket');
 const { applyRivalRosters } = await load('game/rivalMarket');
+const { squadForRound } = await load('game/transferBook');
 const { rivalWageBudget } = await load('game/rivalRollover');
 const { createEmptyCareerHistory } = await load('types/careerSave');
 const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await load('game/localSave');
 const { packBrowserSave } = await load('game/savePacking');
+const transfers = process.env.TRANSFER_SOAK === '1'
+  ? await (await import('./transfer-window.mjs')).loadTransferChecks(load) : undefined;
 
 const seed = Number(process.env.GM_SEED?.trim() || 4427);
 const selected = process.env.GM_CLUB_ID?.trim();
@@ -115,6 +119,7 @@ function run(start) {
     assert.equal(restored.results.length, results.length);
     assert.equal(restored.playoffResults.length, playoffs.length);
     assert.deepEqual(restored.careerHistory.rivalWorkload, history.rivalWorkload);
+    if (transfers) assert.deepEqual(restored.careerHistory.transferMarket, JSON.parse(exported).careerHistory.transferMarket);
     assert.deepEqual(activeClubBudget(restored.selectedTeamState, restored.careerHistory), activeClubBudget(team, history));
     assert.deepEqual(restored.selectedTeamState.roster.map(p => p.id), team.roster.map(p => p.id));
     assert.equal(getTeamAnnualWages(restored.selectedTeamState), getTeamAnnualWages(team));
@@ -128,22 +133,26 @@ function run(start) {
     const key = leagueForRules(rules);
     const iberian = ['IBL', 'IB2'].includes(key);
     const world = iberian ? [...competitions.IBL.teams, ...competitions.IB2.teams] : competitions[key].teams;
-    const clubs = applyRivalRosters(world.map(c => c.id === id ? team : c), history, season, id);
+    const members = iberian ? iberianMembership(history.iberianPyramid, season)[key] : undefined;
+    const prior = history.standingsArchive.at(-1)?.standings.map(row => row.teamId);
+    const schedule = fixturesForLeague(key, season, prior, members);
+    const market = transfers?.open(key, season, team, history, world, schedule.filter(managed));
+    if (market) ({ team, history } = market);
+    const rosters = () => applyRivalRosters(world.map(c => c.id === id ? team : c), history, season, id);
+    let clubs = rosters();
     const byId = new Map(clubs.map(c => [c.id, c]));
     const ids = clubs.flatMap(c => c.roster.map(p => p.id));
     assert.equal(new Set(ids).size, ids.length, 'Duplicate player registration');
     assert.ok(clubs.every(c => c.roster.length >= MIN_ROSTER_SIZE && c.roster.length <= 14));
-    const members = iberian ? iberianMembership(history.iberianPyramid, season)[key] : undefined;
-    const active = members ? members.map(mid => byId.get(mid)) : clubs;
+    let active = members ? members.map(mid => byId.get(mid)) : clubs;
     assert.ok(active.some(c => c.id === id));
-    const prior = history.standingsArchive.at(-1)?.standings.map(row => row.teamId);
-    const schedule = fixturesForLeague(key, season, prior, members);
     assert.equal(new Set(schedule.map(f => f.id)).size, schedule.length);
     const rest = clubFixtureTurnarounds(key, season, schedule.filter(managed));
     const dates = new Map(schedule.map(f => [f.id, scheduledRoundDay(key, season, f.round)]));
     const regulationMinutes = regulationPeriods(rules) * quarterLength(rules);
     const workload = history.workloadPlans?.season === season ? history.workloadPlans : undefined;
     let rivalWorkload = history.rivalWorkload;
+    const appearances = new Set();
     function play(fixture) {
       const own = managed(fixture);
       const side = fixture.homeTeamId === id ? 'home' : 'away';
@@ -153,7 +162,8 @@ function run(start) {
       const day = dates.get(fixture.id);
       const prepare = clubId => clubId === id
         ? { team, rotation: resolveLineup(team, createDefaultRotation(team), routine, clearDays) }
-        : prepareRival(byId.get(clubId), rivalWorkload, season, day, { injuries: true });
+        : prepareRival(squadForRound(byId.get(clubId), history, season, day === undefined ? undefined : fixture.round),
+          rivalWorkload, season, day, { injuries: true });
       const home = prepare(fixture.homeTeamId), away = prepare(fixture.awayTeamId);
       const match = startMatch(home.team, away.team, {
         homeRotation: home.rotation, awayRotation: away.rotation,
@@ -171,6 +181,11 @@ function run(start) {
         const club = match[end].team;
         assert.equal(box.reduce((n, p) => n + p.points, 0), game[end + 'Score']);
         assert.ok(box.every(p => p.teamId === club.id));
+        if (market && day !== undefined) for (const player of box.filter(p => p.minutes > 0)) {
+          const key = fixture.round + ':' + player.playerId;
+          assert.ok(!appearances.has(key), 'Player appeared twice in round ' + key);
+          appearances.add(key);
+        }
         if (day !== undefined && club.id !== id && box.length) {
           rivalWorkload = recordRivalWorkload(rivalWorkload, season, day, club, box,
             { injuries: true, roster: byId.get(club.id).roster });
@@ -188,6 +203,15 @@ function run(start) {
           game[side + 'BoxScore']).team;
         team = applyPostGameDevelopment(team, played).team;
         routine = beginNextWeek(routine);
+        if (market && day !== undefined) {
+          const previous = history.rivalRosters;
+          history = market.afterGame(team, { ...history, rivalWorkload }, day);
+          if (previous !== history.rivalRosters) {
+            clubs = rosters();
+            for (const club of clubs) byId.set(club.id, club);
+            active = members ? members.map(mid => byId.get(mid)) : clubs;
+          }
+        }
       }
       return usesIdentifiedFixtures(rules) ? { ...(own ? game : compactFixtureResult(game)), fixtureId: fixture.id } : game;
     }
@@ -196,6 +220,7 @@ function run(start) {
     const { games, champion, postseasonPasses } = bracket(key, standings, regular, play);
     assert.equal(Object.keys(rivalWorkload.clubs).length, active.length - 1);
     history = { ...history, rivalWorkload };
+    const deals = market?.close(team, history);
     const collegeSeason = key === 'NABL' ? completeCollege(season, history) : undefined;
     if (collegeSeason) {
       const draft = startDraft({ season, seed, standings, regularResults: regular, playoffResults: games, collegeSeason,
@@ -224,6 +249,7 @@ function run(start) {
     assert.ok(next, key + ' rollover in Season ' + season);
     ({ team, routine, history } = next);
     checkpoint(next.season);
+    transfers?.checkWorld(team, history, next.season, true);
     const opening = applyRivalRosters(world.map(c => c.id === id ? team : c), history, next.season, id);
     const registered = opening.flatMap(c => c.roster.map(p => p.id));
     assert.equal(new Set(registered).size, registered.length, 'Duplicate opening registration after reload');
@@ -250,14 +276,18 @@ function run(start) {
     }
     for (const club of opponents) {
       const stock = world.find(c => c.id === club.id);
-      assert.ok(getTeamAnnualWages(club) <= rivalWageBudget(stock), club.id + ' exceeds wage budget');
+      assert.ok(getTeamAnnualWages(club) <= rivalWageBudget(stock, history), club.id + ' exceeds wage budget');
       assert.equal(new Set(club.roster.map(p => p.position)).size, 5, club.id + ' needs positional cover');
       assert.ok(club.roster.length >= MIN_ROSTER_SIZE && club.roster.length <= 14);
     }
     const rivals = history.rivalRollover;
     assert.equal(rivals.marketSignings + rivals.coverSignings, rivals.signings);
     assert.ok(rivals.developed > 0, 'Rival appearances should produce development');
-    assert.equal(history.rivalWorkload, undefined, 'Rival workload should reset on rollover');
+    if (market && history.rivalWorkload) {
+      assert.equal(history.rivalWorkload.season, next.season);
+      assert.deepEqual(history.rivalWorkload.clubs, {});
+      assert.ok(Object.keys(history.rivalWorkload.injuries).length, 'Only returning injuries should carry over');
+    } else assert.equal(history.rivalWorkload, undefined, 'Rival workload should reset on rollover');
     wins += regular.filter(g => g.winnerTeamId === id).length;
     losses += regular.filter(g => managed(g) && g.winnerTeamId !== id).length;
     for (const game of playoffResults.filter(managed)) {
@@ -294,7 +324,7 @@ function run(start) {
     }
     const standing = table.find(row => row.teamId === id);
     console.log(JSON.stringify({ seed, key, season, id, wins: standing.wins, losses: standing.losses,
-      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals, payroll,
+      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals, payroll, deals,
       college: collegeSeason?.games.length ?? 0, next: leagueForRules(history.competitionRulesId), packedChars: size }));
   }
 }

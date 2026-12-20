@@ -253,3 +253,17 @@ test('every playable club can open a review and a partnership without changing a
     assert.equal(history.gmCommunications, undefined);
   }
 });
+
+test('a borrowed player can complain about minutes but cannot request another move during the loan', () => {
+  const borrowed = { ...starter, loan: { parentId: 'former', parentName: 'Another club', season: 1 } };
+  const setup = { ...initial, team: { ...bristol, roster: bristol.roster.map(p => p.id === starter.id ? borrowed : p) } };
+  const withoutMinutes = (s, n) => play(s, n, { [starter.id]: 0 });
+  const missed = [1, 2, 3].reduce(withoutMinutes, talk(setup, borrowed, 'pledge'));
+  assert.equal(wantsMove(missed, borrowed), false);
+  assert.equal(state(missed).events[0].kind, 'missed');
+  const benched = [1, 2, 3, 4, 5, 6].reduce(withoutMinutes, setup);
+  assert.equal(wantsMove(benched, borrowed), false);
+  assert.equal(state(benched).events[0].kind, 'missed');
+  assert.match(state(benched).events[0].body, /loan ends/);
+  assert.ok(morale(benched, borrowed) < starter.morale);
+});

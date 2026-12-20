@@ -1,3 +1,4 @@
+import { transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import { playerRetiresThisOffseason } from '../game/careerPipeline';
 import type { ReactNode } from 'react';
@@ -24,10 +25,11 @@ type ContractsScreenProps = {
   matchInProgress: boolean;
   onReleasePlayer: (playerId: string) => void;
   onRenewContract: (action: RenewalAction) => void;
+  onTransfer?: (playerId: string) => void;
   onTalk?: (playerId: string) => void;
 };
 
-export function ContractsScreen({ team, season, history, onOpenMarket, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract, matchInProgress, onTalk }: ContractsScreenProps) {
+export function ContractsScreen({ team, season, history, onOpenMarket, leagueResults, playoffResults, previousSeason, onReleasePlayer, onRenewContract, matchInProgress, onTalk, onTransfer }: ContractsScreenProps) {
   const { compact: formatMoney } = useCurrency();
   const [league, playoffs] = useMemo(() => [leagueResults, playoffResults].map((results) =>
     new Map(aggregateSeasonPlayers(results, team.id).map((row) => [row.playerId, row]))),
@@ -63,6 +65,15 @@ export function ContractsScreen({ team, season, history, onOpenMarket, leagueRes
       </div>
 
       <ContractsPlanner key={season} team={team} history={history} season={season} onOpenMarket={onOpenMarket} />
+
+      {team.loanedOut?.length ? <article className="panel" aria-label="Returning loans">
+        <h3>Returning from loan</h3>
+        <p className="muted">The borrowing club covers this season’s wage. These players count towards your next payroll.</p>
+        {team.loanedOut.map(p => {
+          const move = transferMoves(history, season).find(m => m.playerId === p.id && m.season === season);
+          return <p key={p.id}><strong>{p.name}</strong> · {move?.toName ?? 'On loan'} · {formatMoney(getPlayerContract(p, team).annualWage)} per year</p>;
+        })}
+      </article> : null}
 
       {negotiating ? <RenewalTalks key={`${negotiating.id}-${talk?.round ?? 0}`} player={negotiating}
         team={team} history={history} season={season} talk={talk} busy={matchInProgress}
@@ -141,7 +152,7 @@ export function ContractsScreen({ team, season, history, onOpenMarket, leagueRes
           {sortedRoster.map((player) => (
             <ContractRow key={player.id} player={player} team={team} history={history} season={season}
               matchInProgress={matchInProgress} onReleasePlayer={onReleasePlayer} onRenewContract={act}
-              onTalk={onTalk} activeId={negotiating?.id} onNegotiate={() => setDraftId(player.id)}>
+              onTransfer={onTransfer} onTalk={onTalk} activeId={negotiating?.id} onNegotiate={() => setDraftId(player.id)}>
               <details>
                 <summary>{player.name} season performance</summary>
                 <p><strong>Season {season} league:</strong> <SeasonStatLine row={league.get(player.id)} /></p>
@@ -172,11 +183,11 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
 }
 
 type ContractRowProps = Pick<ContractsScreenProps, 'team' | 'history' | 'season' | 'matchInProgress' |
-  'onReleasePlayer' | 'onRenewContract' | 'onTalk'> & {
+  'onReleasePlayer' | 'onRenewContract' | 'onTalk' | 'onTransfer'> & {
     player: Player; children: ReactNode; activeId?: string; onNegotiate: () => void;
   };
 function ContractRow({ onReleasePlayer, onRenewContract, player, team, children, matchInProgress,
-  onTalk, activeId, onNegotiate, history, season }: ContractRowProps) {
+  onTransfer, onTalk, activeId, onNegotiate, history, season }: ContractRowProps) {
   const { compact: formatMoney } = useCurrency();
   const contract = getPlayerContract(player, team);
   const renewedContract = createRenewedContract(player, team);
@@ -184,7 +195,7 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
   const risk = getContractRiskLabel(player, team);
   const retiring = playerRetiresThisOffseason(player);
   const requested = transferRequested(history, team, season, player.id);
-  const canRenew = !retiring && !requested && !player.nextSeasonContract && contract.yearsRemaining <= 1;
+  const canRenew = !player.loan && !retiring && !requested && !player.nextSeasonContract && contract.yearsRemaining <= 1;
   const standard = canRenew && renewalPreview(team, history, season, player);
 
   return (
@@ -201,10 +212,10 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
         {requested && <span>Transfer requested · Renewals on hold</span>}
         {canRenew && activeId && <span>{activeId === player.id ? 'Renewal talks open above' : 'Finish the open talks to negotiate.'}</span>}
         {children}
-        <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {matchInProgress ? 'Finish the match before releasing players' : releaseApproval.reason}</span>
+        {player.loan ? <span>Borrowed from {player.loan.parentName} until season end. You cover the full wage.</span> : <span>Release saving: {formatMoney(getReleaseSaving(player, team))} · {matchInProgress ? 'Finish the match before releasing players' : releaseApproval.reason}</span>}
       </div>
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
-      <StatBlock label="YRS" value={contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
+      <StatBlock label={player.loan ? "LOAN" : "YRS"} value={player.loan ? "Season end" : contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
       <StatBlock label="RISK" value={risk} />
       <div className="contract-row-actions">
         {canRenew && <>
@@ -213,9 +224,11 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
           <button className="option-button" disabled={matchInProgress || !!activeId} onClick={onNegotiate}>Negotiate</button>
         </>}
         {requested && onTalk && <button className="option-button active" onClick={() => onTalk(player.id)}>Talk to player</button>}
-        <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
+        {onTransfer && !player.loan && !player.nextSeasonContract && <button className="option-button"
+          onClick={() => onTransfer(player.id)}>Review offers</button>}
+        {!player.loan && <button className="option-button" disabled={!releaseApproval.approved || matchInProgress} onClick={() => onReleasePlayer(player.id)}>
           Release
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -289,6 +302,7 @@ function getContractPriorityScore(player: Player, team: Team) {
 
 function getContractTag(player: Player, team: Team) {
   const risk = getContractRiskLabel(player, team);
+  if (risk === 'On loan') return 'Season loan';
   if (risk === 'High risk') return 'Priority renewal';
   if (risk === 'Expiring') return 'Expiring deal';
   if (risk === 'Expensive') return 'Wage concern';

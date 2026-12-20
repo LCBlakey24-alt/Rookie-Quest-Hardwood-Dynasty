@@ -72,6 +72,7 @@ export type RivalPlan = {
   strategy: Strategy;
   core: Player[];
   committed: Player[]; // includes existing deals and budgeted draft picks
+  eligibleMarket?: ReadonlySet<string>;
   target: number;
   room: number;
   // Extra seats for depth can stay open. The core and all five positions cannot.
@@ -174,6 +175,7 @@ type Proposal = { plan: RivalPlan; player: Player; appeal: number; score: number
 
 function propose(plan: RivalPlan, market: FreeAgentEntry[], scout: ReturnType<typeof rivalAppearances>, seed: string) {
   const { club, strategy } = plan;
+  if (plan.eligibleMarket) market = market.filter(entry => plan.eligibleMarket!.has(entry.player.id));
   const team = { ...club, roster: [...plan.core, ...plan.committed] };
   const reserve = wageReserve(plan, market);
   const remaining = plan.target - plan.core.length - 1;

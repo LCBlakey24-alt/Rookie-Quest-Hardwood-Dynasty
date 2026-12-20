@@ -112,3 +112,16 @@ test('sample scores are deterministic after reload, do not depend on stepping or
   assert.match(markup, /not full tables or career results/);
   assert.doesNotMatch(markup, /signed with|hidden ratings/);
 });
+
+test('international news only publishes confirmed moves and keeps negotiation and health details private', () => {
+  const move = { season: 1, game: 1, from: bristol.id, to: nabl.id, fromName: bristol.name, toName: nabl.name,
+    kind: 'loan', playerName: 'Test player', playerId: 'fictional', minutes: 13, annualWage: 87500, fee: 25000 };
+  const history = { transferMarket: { version: 1, clubId: bristol.id, season: 1, moves: [move, move, null, { ...move, season: 2 }],
+    bids: [{ reason: 'private minutes' }], offer: { medical: { by: 'private staff' } } } };
+  const news = worldNews({ history, team: bristol, season: 1, league: 'BSBL' });
+  assert.deepEqual(news.transfers, [{ id: move.playerId, season: 1, player: move.playerName, from: bristol.name, to: nabl.name, loan: true }]);
+  const html = renderToStaticMarkup(createElement(GMWorldNews, { news }));
+  assert.match(html, /Confirmed transfers/);
+  assert.match(html, /Season loan/);
+  assert.doesNotMatch(html, /private |87500|25000/);
+});

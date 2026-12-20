@@ -96,6 +96,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  transferMarket?: import('../game/transferRegistry').TransferBook;
   boardEmployment?: import('../game/boardEmployment').BoardEmployment;
   boardDirectors?: Record<string, import('../game/boardDirectors').DirectorOffice>;
   boardReviews?: (Pick<import('../game/boardEmployment').BoardEmployment, 'clubId' | 'season' | 'review' | 'wins' | 'targetWins' | 'ledger'> & { clubName: string })[];

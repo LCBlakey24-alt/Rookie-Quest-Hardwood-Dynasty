@@ -1,3 +1,4 @@
+import { returningTeam } from './loanReturns';
 import { isNABLRules } from './competitionRules';
 import { projectOffseasonRoster } from './contractOffseason';
 import { getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
@@ -21,7 +22,7 @@ export function seasonPayroll(team: Team, history: CareerHistory, season: number
   const budget = getSigningWageLimit(team, replacementWageLimit(history, team));
   const room = budget - wages;
   // A new offseason signing fills an existing vacancy rather than raising the default target.
-  const currentSize = team.roster.filter(player => player.contract?.yearsRemaining !== 0).length;
+  const currentSize = returningTeam(team).roster.filter(player => player.contract?.yearsRemaining !== 0).length;
   const size = Math.min(MAX_RECOMMENDED_ROSTER_SIZE, Math.max(MIN_ROSTER_SIZE, target ?? currentSize));
   const places = Math.max(0, size - opening.roster.length);
   return {

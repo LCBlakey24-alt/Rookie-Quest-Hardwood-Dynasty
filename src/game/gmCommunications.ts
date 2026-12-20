@@ -11,7 +11,7 @@ import { formatMoney } from './contracts';
 
 export type Channel = 'Email' | 'Texts';
 export type Reply = 'support' | 'accountability';
-export type GMClock = { season: number; day: number; clubGamesPlayed: number };
+export type GMClock = { season: number; day: number; clubGamesPlayed: number; prep?: boolean };
 export type ReplyRecord = { choice: Reply; playerId: string; trustChange: number; moraleChange: number;
   sentText?: string; followUp?: { sentAt: GMClock; body: string } };
 export function replyState(reply: ReplyRecord, clock: GMClock) {
@@ -32,7 +32,7 @@ export type GMCommunications = {
 };
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
-  meetingLink?: string;
+  meetingLink?: string; transferLink?: string; agentOffer?: number; quiet?: boolean;
   interviewTrust?: number;
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };

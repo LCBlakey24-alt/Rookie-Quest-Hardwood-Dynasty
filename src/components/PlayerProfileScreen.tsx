@@ -1,3 +1,4 @@
+import { transferAgent } from '../game/transferAgents';
 import { clubPlayerTotals, nextTarget } from '../game/clubStory';
 import { activePair, otherMember, playerPersonality, playerTrust, roomState } from '../game/dressingRoom';
 import { mediaProfile } from '../game/postgamePress';
@@ -34,6 +35,7 @@ export type ProfileData = {
 export type ProfileRoom = {
   requests: readonly string[];
   onTalk: (playerId: string) => void;
+  onTransfer?: (id: string) => void;
   blocked?: boolean;
 };
 const priorityIcons = { minutes: Clock3, security: ShieldCheck, winning: Trophy, loyalty: Handshake };
@@ -174,6 +176,8 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
             <article className="gm-profile-card">
               <h3>Contract &amp; development</h3>
               <Metrics items={[
+                ['Agent', transferAgent(player).name],
+                ...(player.loan ? [['Loan', 'From ' + player.loan.parentName + ' until season end'] as const] : []),
                 ['Annual wage', formatMoney(contract.annualWage)],
                 ['Contract', `${contract.yearsRemaining} yr · ${contract.status}`],
                 ['Development progress', `${player.developmentProgress ?? 0}%`],
@@ -181,6 +185,8 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
                 ...(player.nextSeasonContract ? [['Next season agreement', `${formatMoney(player.nextSeasonContract.annualWage)} / yr · ${player.nextSeasonContract.yearsRemaining} yr`] as const] : []),
                 ...(player.nextSeasonContract?.promisedMinutes !== undefined ? [['Next season promise', `${player.nextSeasonContract.promisedMinutes} min/game`] as const] : []),
               ]} />
+              {room?.onTransfer && !player.loan && !player.nextSeasonContract && <button className="gm-profile-button gm-profile-action"
+                onClick={() => room.onTransfer?.(player.id)}>Review offers <ChevronRight size={17} aria-hidden="true" /></button>}
             </article>
           </div>
         </>

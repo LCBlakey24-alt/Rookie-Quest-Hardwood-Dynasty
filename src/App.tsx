@@ -1,7 +1,14 @@
+import type { RecruitmentControls } from './components/RecruitmentCompare';
+import { TransferMarket } from './components/TransferMarket';
+import { TransferDecisions } from './components/TransferDecisions';
+import { transferDeadline } from './game/transferWindow';
+import { advanceTransfers, applyTransfer, transferBook, transferEmails } from './game/transferMarket';
+import { squadForRound } from './game/transferBook';
+import { returningTeam } from './game/loanReturns';
 import { DressingRoom } from './components/DressingRoom';
 import { holdTalk, roomState, settleRoom, type TalkAction } from './game/dressingRoom';
 import { applyRenewal, type RenewalAction } from './game/renewalTalks';
-import { MessagesSquare, Armchair, FastForward, Play, Timer } from 'lucide-react';
+import { Globe2, ArrowLeftRight, MessagesSquare, Armchair, FastForward, Play, Timer } from 'lucide-react';
 import { GMOffice } from './components/GMOffice';
 import { intervalRead } from './game/broadcast';
 import { seriesHistory } from './game/clubStory';
@@ -160,10 +167,10 @@ import { defaultTactics, tacticOptions, type Pace, type TacticalSettings } from 
 import { calculateWinProbability } from './game/winProbability';
 import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, RotationPlan, Team } from './types/basketball';
 
-import { createEmptyCareerHistory, type CareerHistory } from './types/careerSave';
+import { createEmptyCareerHistory, type CareerHistory, type FreeAgentEntry } from './types/careerSave';
 import { desktopBridge } from './game/gameStorage';
 
-type ActiveView = 'Landing' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
+type ActiveView = 'Landing' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Transfer market' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -187,8 +194,9 @@ const navGroups = [
     { label: 'Tactics', icon: Shield, enabled: true },
   ] },
   { name: 'Recruitment', items: [
+    { label: 'Transfer market', icon: Globe2, enabled: true },
     { label: 'Free Agents', icon: UserPlus, enabled: true },
-    { label: 'Trade Centre', icon: UserPlus, enabled: true },
+    { label: 'Trade Centre', icon: ArrowLeftRight, enabled: true },
     { label: 'College Basketball', icon: Users, enabled: true },
     { label: 'Draft Room', icon: Medal, enabled: true },
     { label: 'Contracts', icon: ScrollText, enabled: true },
@@ -247,6 +255,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const activeSlot = useRef<CareerSelection | null>(startingSave && initialNamed ? initialNamed.selection : null);
   const [activeCareerName, setActiveCareerName] = useState(startingSave && initialNamed ? initialNamed.card.name : null);
   const [setupSaving, setSetupSaving] = useState(false);
+  const [marketLink, setMarketLink] = useState<{ playerId?: string; visit: number }>();
   const [talkTarget, setTalkTarget] = useState<string>();
   const [tradePrefill, setTradePrefill] = useState<TradeTerms & { offerNumber: number } | undefined>();
   const setupLock = useRef(false);
@@ -569,20 +578,33 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
   const leadScout = [...recruitmentScouts(routine.department)].sort((a,b) => b.scouting - a.scouting)[0];
   const leadMedic = medicalProviders(routine.department)[0];
-  const tradeContext = { team: selectedTeam, clubs: teams, history: careerHistory, clock: phoneClock,
+  const futureClubFixtures = outstanding.filter(involvesClub);
+  const deadlineRound = transferDeadline(careerHistory.competitionRulesId);
+  const tradeContext = { team: selectedTeam, clubs: competitionClubs, history: careerHistory, clock: phoneClock,
+    windowGames: futureClubFixtures.filter(f => f.round <= deadlineRound).length,
     round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating,
     reviewers: { scout: leadScout && { name: leadScout.name, ability: leadScout.scouting },
       medic: leadMedic && { name: leadMedic.name, ability: leadMedic.medical } },
     currentInjury: (clubId: string, playerId: string) => {
-      if (!effectiveTeams.find(club => club.id === clubId)?.roster.some(p => p.id === playerId)) return undefined;
+      const roster = effectiveTeams.find(club => club.id === clubId)?.roster ?? careerHistory.rivalRosters?.[clubId];
+      if (!Array.isArray(roster) || !roster.some(p => p?.id === playerId)) return undefined;
       const ledger = careerHistory.rivalWorkload;
       const isKnown = ledger?.season === currentSeason && ledger.injuries && Object.hasOwn(ledger.injuries, playerId);
       const nextDay = nextFixture && fixtureDays.get(nextFixture.id);
       const day = nextDay !== undefined && leagueName === 'BSBL' ? nextDay - MATCH_DAY + routine.day : nextDay;
-      return isKnown ? rivalInjuryForStaff(ledger, currentSeason, clubId, playerId, day) : undefined;
+      // A returning loanee's local season can open before the parent's. Never
+      // interpret a date before the parent's injury record as a clearance.
+      const record = isKnown && ledger.injuries?.[playerId];
+      return record ? rivalInjuryForStaff(ledger, currentSeason, clubId, playerId,
+        day === undefined ? undefined : Math.max(record.lastDay, day)) : undefined;
     },
   };
-  const tradeThread = usesIdentifiedFixtures(rules) ? undefined : tradeConversation(tradeContext);
+  const tradeThread = tradeConversation(tradeContext);
+  const transfers = transferBook(tradeContext);
+  function openTransferMarket(playerId?: string) {
+    setMarketLink(last => ({ playerId, visit: (last?.visit ?? 0) + 1 }));
+    setActiveView('Transfer market');
+  }
   // One entry point for every offer action, from the phone or the Trade Centre.
   // An action names its offer; anything aimed at a replaced or closed offer is ignored.
   const handleTradeAction = (kind: TradeActionKind, offerNumber: number) => {
@@ -607,10 +629,21 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   };
   const staffReviewDue = !employment?.outOfWork && (careerPhase !== 'Regular Season' || clubGameCount-phoneClock.clubGamesPlayed<=3);
   const staffDeadlineCount = staffReviewDue ? staffDealsEnding(routine.department,currentSeason).length : 0;
-  const messages = gmMessages(careerHistory, selectedTeam, phoneClock,{department:routine.department,due:staffReviewDue}, currency.exact);
+  const messages = [...transferEmails(tradeContext, currency.exact),
+    ...gmMessages(careerHistory, selectedTeam, phoneClock,{department:routine.department,due:staffReviewDue}, currency.exact)];
   const nextPlayoffFixture = outstanding.length === 0 && !champion
     ? pendingPlayoffs.find(involvesClub) : undefined;
   const preparationDue = Boolean(nextFixture || nextPlayoffFixture);
+  // A single shortlist and the same scout reports follow a player between
+  // contracted and free-agent pools. Refresh estimates from today's roster.
+  const recruitmentFor = (pool: FreeAgentEntry[]): RecruitmentControls => ({
+    history: careerHistory, department: routine.department, clock: phoneClock,
+    onShortlist: id => setCareerHistory(previous => toggleRecruitmentShortlist(previous, pool, id)),
+    onReport: (playerId, scoutId, focus) => setCareerHistory(previous => requestRecruitmentReport(previous, {
+      playerId, scoutId, focus, market: pool, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
+      requestedAt: !champion && preparationDue ? phoneClock : undefined,
+    })),
+  });
   const contractContext = { team: selectedTeam, clubs: teams, history: marketHistory, clock: phoneClock,
     offseason: Boolean(champion), blocked: Boolean(pendingMatch) || isSimulating || (!champion && !preparationDue) };
   const currentOffer = careerHistory.contractOffer;
@@ -623,7 +656,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const workloadPlans = careerHistory.workloadPlans?.season === currentSeason ? careerHistory.workloadPlans : undefined;
   const recoveryFor = (id: string | undefined) => Boolean(id && Array.isArray(workloadPlans?.recovery) && workloadPlans.recovery.includes(id));
   const recoveryFixture = recoveryFor(nextFixture?.id);
-  const futureClubFixtures = outstanding.filter(involvesClub);
   const firstPlanningDate = futureClubFixtures[0] && fixtureDays.get(futureClubFixtures[0].id);
   const fixturesToPlan = futureClubFixtures.filter((fixture, index) => {
     const d = fixtureDays.get(fixture.id);
@@ -739,6 +771,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   if (requests.length) managerTasks.push({ view: 'Dressing room', text: requests.length === 1
     ? selectedTeam.roster.find(p => p.id === requests[0])!.name + ' has requested a transfer'
     : requests.length + ' players have requested transfers' });
+  if (transfers.bids.length || transfers.offer || transfers.races.length) managerTasks.push({ view: 'Transfer market',
+    text: transfers.bids.length ? transfers.bids.length + (transfers.bids.length === 1 ? ' bid for your players' : ' bids for your players')
+      : !transfers.offer ? 'Review active rival bids' : 'Review your ' + (transfers.offer?.kind === 'loan' ? 'loan' : 'transfer') + ' negotiation' });
   if (upcomingBriefing) managerTasks.push({ view: 'Board & Finance',
     text: `Governor briefing: ${governorFor(selectedTeam.id).name} · ${fixtureDate(upcomingBriefing.date,true)}.` });
   if (nextBoardMeeting) managerTasks.push({ view: 'Board & Finance',
@@ -875,6 +910,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       ? save.selectedTeamState : getTeam(save.selectedTeamId));
     const nextSeed = save.rngSeed > 0 ? save.rngSeed : generateSeed();
     setTalkTarget(undefined);
+    setMarketLink(undefined);
     setTradePrefill(undefined);
     setSelectedTeamId(save.selectedTeamId);
     setSelectedTeamState(team);
@@ -937,7 +973,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: openingBoardHistory(establishMarketBaseline({
-        ...createEmptyCareerHistory(), portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
+        ...createEmptyCareerHistory(), talentSeed: seed, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
         competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
@@ -1173,6 +1209,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const history = settleMarket ? clearUnansweredBids(careerHistory, selectedTeam, teams, currentSeason) : careerHistory;
     if (history !== careerHistory) setCareerHistory(history);
     return {
+      marketHistory: history,
       communications: history.gmCommunications,
       clubGames: phoneClock.clubGamesPlayed,
       rivalWorkload: history.rivalWorkload,
@@ -1199,10 +1236,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const day = fixtureDays.get(fixture.id);
+    const rival = (id: string) => prepareRival(squadForRound(getTeam(id, state.clubs), state.marketHistory,
+      currentSeason, day === undefined ? undefined : fixture.round), state.rivalWorkload, currentSeason, day, { injuries: true });
     const home = homeIsUser && prepared ? { team: prepared.team, rotation: lineup }
-      : prepareRival(getTeam(fixture.homeTeamId, state.clubs), state.rivalWorkload, currentSeason, day, { injuries: true });
+      : rival(fixture.homeTeamId);
     const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
-      : prepareRival(getTeam(fixture.awayTeamId, state.clubs), state.rivalWorkload, currentSeason, day, { injuries: true });
+      : rival(fixture.awayTeamId);
     const match = startMatch(home.team, away.team, {
         homeTactics: homeIsUser ? tactics : defaultTactics,
         awayTactics: awayIsUser ? tactics : defaultTactics,
@@ -1292,6 +1331,23 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const settledRoom = recordedMinutes ? settleRoom(team, development.team, state.communications, currentSeason,
       clubGames, fixtureId, recordedMinutes, (result.homeScore > result.awayScore) === (side === 'home'))
       : { team: development.team, communications: state.communications };
+    // Keep the same market clock for quick, live, halftime and batched fixtures.
+    // A completed rival bid must change the lineups used by the rest of this batch.
+    const fixture = clubFixtures[clubGames - 1];
+    if (fixture?.id === fixtureId && tradeWindowOpen({ round: fixture.round, history: state.marketHistory })) {
+      const nextRound = clubFixtures[clubGames]?.round;
+      const changed = advanceTransfers({
+        team: settledRoom.team, clubs: competitionClubs, round: fixture.round,
+        history: { ...state.marketHistory, gmCommunications: settledRoom.communications, rivalWorkload: state.rivalWorkload },
+        clock: { season: currentSeason, clubGamesPlayed: clubGames, day: 0 },
+        currentInjury: (id, playerId) => state.rivalWorkload?.injuries?.[playerId]
+          ? rivalInjuryForStaff(state.rivalWorkload, currentSeason, id, playerId,
+            day === undefined ? undefined : Math.max(state.rivalWorkload.injuries[playerId].lastDay, day)) : undefined,
+      }, !tradeWindowOpen({ round: nextRound, history: state.marketHistory }));
+      const clubs = changed.rivalRosters === state.marketHistory.rivalRosters ? state.clubs
+        : applyRivalRosters(mergeTeamState(competitionClubs, settledRoom.team), changed, currentSeason, selectedTeam.id);
+      state = { ...state, clubs, marketHistory: changed };
+    }
     return {
       result: { ...withMatchPortraits(result, match.home.team, match.away.team), managerPreparation: practice, staffReviewRules: 1 as const,
         postgameLead: resolveReportLead(preparedRoutine.department, preparedRoutine.reportLeadId) },
@@ -1389,10 +1445,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       const directorChanged = state.directorOffice && state.directorOffice!==previous.boardDirectors?.[selectedTeam.id];
       const governorChanged = state.governorOffice && state.governorOffice!==previous.nablGovernors?.[selectedTeam.id];
       return (!directorChanged && !governorChanged && previous.gmCommunications === state.communications
+      && previous.transferMarket === state.marketHistory.transferMarket
       && previous.rivalWorkload === state.rivalWorkload
       && previous.arenas === state.arenas && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
-      : { ...previous, gmCommunications: state.communications, arenas: state.arenas, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
+      : { ...previous, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
+        clubTradeOffer: state.marketHistory.clubTradeOffer,
+        freeAgentMarket: state.marketHistory.freeAgentMarket, replacementWageLimit: state.marketHistory.replacementWageLimit,
+        gmCommunications: state.communications, arenas: state.arenas, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
         ...(directorChanged && { boardDirectors:{ ...previous.boardDirectors,[selectedTeam.id]:state.directorOffice! } }),
         ...(governorChanged && { nablGovernors:{ ...previous.nablGovernors,[selectedTeam.id]:state.governorOffice! } }) };
     });
@@ -1870,7 +1930,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
                   key={item.label}
-                  onClick={() => { if (item.enabled) { closeMobileNav(); setRecruitmentLead(undefined); if (item.label === 'Dressing room') setTalkTarget(undefined); setActiveView(item.label as ActiveView); } }}
+                  onClick={() => { if (item.enabled) { closeMobileNav(); setRecruitmentLead(undefined); if (item.label === 'Dressing room') setTalkTarget(undefined); if (item.label === 'Transfer market') setMarketLink(undefined); setActiveView(item.label as ActiveView); } }}
                 >
                   <Icon size={16} />
                   <span className="nav-label">{item.label}</span>
@@ -1901,7 +1961,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {userStanding && <dl className="gm-club-record">
             <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
+          <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={leagueName === 'BSBL' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
             onOpenRecruitment={(name) => {
@@ -2088,7 +2148,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             results={results}
             playoffResults={playoffResults}
             teams={effectiveTeams}
-            navigate={view => view === 'Dressing room' && requests.length ? openTalk(requests[0]) : setActiveView(view)}
+            navigate={view => view === 'Dressing room' && requests.length ? openTalk(requests[0])
+              : view === 'Transfer market' ? openTransferMarket(transfers.bids[0]?.playerId) : setActiveView(view)}
             selectedTeam={selectedTeam}
             tiredCount={tiredCount}
             injuredCount={injuredCount}
@@ -2102,6 +2163,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
         {activeView === 'Inbox' && (
           <InboxScreen
+            transferDecisions={<TransferDecisions context={tradeContext} book={transfers} onReview={id => {
+              const read = messages.filter(message => id ? message.transferLink === id : message.agentOffer).map(message => message.id);
+              setCareerHistory(previous => read.reduce(readGMMessage, previous));
+              openTransferMarket(id);
+            }} />}
             boardConfidence={boardConfidence}
             currentRound={currentRound}
             latestConditionReport={latestConditionReport}
@@ -2121,11 +2187,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           key={selectedTeam.id} team={selectedTeam} history={careerHistory} room={room}
           selectedId={talkTarget} onSelect={setTalkTarget} blocked={Boolean(pendingMatch) || isSimulating} canPlay={preparationDue}
           onTalk={handlePlayerTalk} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
+          onMarket={tradeWindowOpen(tradeContext) ? openTransferMarket : undefined}
           onTrade={tradeWindowOpen(tradeContext) ? id => {
             setTradePrefill({ outgoingId: id, incomingId: '', rivalId: '', offerNumber: 0 });
             setActiveView('Trade Centre');
           } : undefined} />}
-        {activeView === 'Roster' && <RosterScreen room={{ requests, onTalk: openTalk, blocked: Boolean(pendingMatch) }}
+        {activeView === 'Roster' && <RosterScreen room={{ requests, onTalk: openTalk, onTransfer: tradeWindowOpen(tradeContext) ? openTransferMarket : undefined, blocked: Boolean(pendingMatch) }}
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
           titles={clubTitles(selectedTeam, careerHistory.champions)}
           profileData={{ season: currentSeason, leagueResults: results, communications: careerHistory.gmCommunications,
@@ -2135,7 +2202,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             openTactics: () => setActiveView('Tactics') }}
         />}
         {activeView === 'Development' && <DevelopmentScreen latestDevelopmentReport={latestDevelopmentReport} team={selectedTeam} history={careerHistory} season={currentSeason} department={routine.department} />}
-        {activeView === 'Contracts' && <ContractsScreen onTalk={openTalk} history={careerHistory} onOpenMarket={() => setActiveView('Free Agents')}
+        {activeView === 'Contracts' && <ContractsScreen onTransfer={tradeWindowOpen(tradeContext) ? openTransferMarket : undefined} onTalk={openTalk} history={careerHistory} onOpenMarket={() => setActiveView('Free Agents')}
           team={selectedTeam} season={currentSeason} leagueResults={results} playoffResults={playoffResults}
           previousSeason={careerHistory.resultArchive.find(({ seasonNumber }) => seasonNumber === currentSeason - 1)}
           onReleasePlayer={handleReleasePlayer} onRenewContract={handleRenewContract} matchInProgress={Boolean(pendingMatch)}
@@ -2145,7 +2212,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           proFinished={Boolean(champion)} collegeFinished={collegeDraftFinished} state={draftState} managedId={selectedTeam.id}
           clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} reports={collegeState.reports}
           archive={careerHistory.nablDraftArchive ?? []} rights={careerHistory.nablRookieRights ?? []}
-          canClaim={selectedTeam.roster.length<NABL_ROSTER_LIMIT} busy={isSimulating} notice={draftNotice}
+          canClaim={selectedTeam.roster.length < NABL_ROSTER_LIMIT && returningTeam(selectedTeam).roster.length < NABL_ROSTER_LIMIT} busy={isSimulating} notice={draftNotice}
           onStart={() => {
             if (!champion || draftState || simulationLock.current) return;
             const draft = startDraft({ season:currentSeason, seed:rngSeed, portraits:careerHistory.portraitCohort, standings, regularResults:results,
@@ -2187,13 +2254,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
           publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
           onOpenOffers={(id) => { setContractTargetId(id); setActiveView('Contract Offers'); }}
-          recruitment={{ history: careerHistory, department: routine.department, clock: phoneClock,
-            onShortlist: (id) => setCareerHistory((history) => toggleRecruitmentShortlist(history, market, id)),
-            onReport: (playerId, scoutId, focus) => setCareerHistory((history) => requestRecruitmentReport(history, {
-              playerId, scoutId, focus, market, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
-              requestedAt: !champion && preparationDue ? phoneClock : undefined,
-            })),
-          }}
+          recruitment={recruitmentFor(market)}
         >
           {leagueName === 'BSBL' && <BritishAcademy
           academy={academyFor(careerHistory.britishAcademy, selectedTeam, currentSeason, careerHistory.talentSeed ?? rngSeed, careerHistory.portraitCohort)} team={selectedTeam}
@@ -2232,13 +2293,26 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Trade Centre' && modernFixtures && <section className="panel trade-centre">
-          <h3>Trade Centre</h3>
-          <p className="muted">{leagueName} · {isNabl ? 'Draft picks live in the Draft Room.' : 'No club-to-club transfers.'}</p>
-          <p role="status">Trades between clubs aren’t available in the {leagueName} yet. Free agents and contract offers are open.</p>
-          <p><button type="button" className="secondary-action" onClick={() => setActiveView('Free Agents')}>Open Free Agents</button></p>
-        </section>}
-        {activeView === 'Trade Centre' && !modernFixtures && <TradeCentre context={tradeContext}
+        {activeView === 'Transfer market' && <TransferMarket context={tradeContext}
+          recruitmentFor={recruitmentFor} publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
+          key={selectedTeam.id + '-' + (marketLink?.visit ?? 0)} initialPlayer={marketLink?.playerId}
+          onSwaps={() => { setTradePrefill(undefined); setActiveView('Trade Centre'); }}
+          onTactics={() => setActiveView('Tactics')}
+          onAction={action => {
+            if (simulationLock.current) return null;
+            const next = applyTransfer(tradeContext, action);
+            if (!next) return null;
+            setCareerHistory(next.history);
+            if (next.team !== selectedTeam) {
+              setSelectedTeamState(next.team);
+              const arrival = next.team.roster.find(p => !selectedTeam.roster.some(row => p.id === row.id));
+              setRotationPlan(arrival?.contract?.promisedMinutes
+                ? updateRotationMinutes(next.team, rotation, arrival.id, arrival.contract.promisedMinutes)
+                : normaliseRotation(next.team, rotation));
+            }
+            return next;
+          }} />}
+        {activeView === 'Trade Centre' && <TradeCentre context={tradeContext} onMarket={() => openTransferMarket()}
           key={tradePrefill ? `counter-${tradePrefill.offerNumber}` : 'trade-centre'}
           prefill={tradePrefill && (tradePrefill.offerNumber === careerHistory.clubTradeOffer?.number
             || tradePrefill.offerNumber === 0 && requests.includes(tradePrefill.outgoingId)) ? tradePrefill : undefined}
@@ -2256,7 +2330,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           <BoardFinanceScreen boardConfidence={boardConfidence} employment={employment}
             careerState={{ currentSeason, careerPhase, careerHistory }} onReviewContracts={() => setActiveView('Contracts')}
             tradeWindow={boardTradeWindowClosed ? 'closed' : tradeContext.busy ? 'busy' : 'open'}
-            onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
+            onTransfers={() => openTransferMarket()} onReviewTrades={() => setActiveView('Trade Centre')} selectedTeam={selectedTeam} standings={standings} userStanding={userStanding}
             matchday={leagueName === 'BSBL' && <MatchdayFinancePanel history={careerHistory} season={currentSeason} team={selectedTeam}
             options={nextTicketFixture ? ticketOptions.flatMap(price => {
               const venue = venueAt(arena,selectedTeam,leagueName,fixtureDays.get(nextTicketFixture.id) ?? arenaDay);
@@ -2616,7 +2690,7 @@ function MatchDayPanel({
   );
 }
 
-type ManagerTask = { view: 'Dressing room' | 'Training' | 'Tactics' | 'Development' | 'Contracts' | 'Board & Finance'; text: string };
+type ManagerTask = { view: 'Transfer market' | 'Dressing room' | 'Training' | 'Tactics' | 'Development' | 'Contracts' | 'Board & Finance'; text: string };
 
 type DashboardViewProps = {
   teams: Team[];

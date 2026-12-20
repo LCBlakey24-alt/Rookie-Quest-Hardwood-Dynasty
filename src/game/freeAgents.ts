@@ -1,4 +1,5 @@
-import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
+import { returningTeam } from './loanReturns';
+import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE, nextSeasonDeal } from './contracts';
 import type { Player, Team } from '../types/basketball';
 
 export const MAX_RECOMMENDED_ROSTER_SIZE = 14;
@@ -69,12 +70,29 @@ export function canSubmitFreeAgentOffer(player: Player, team: Team, offseason = 
   if (rules.negotiatedTerms && !validContractTerms(rules.negotiatedTerms)) {
     return { approved: false, reason: 'Offer requires a valid salary, term and playing-time promise', ...figures };
   }
+  if (player.loan || team.loanedOut?.some(candidate => candidate.id === player.id)) {
+    return { approved: false, reason: 'Player is under a loan agreement', ...figures };
+  }
   if (team.roster.some((candidate) => candidate.id === player.id)) {
     return { approved: false, reason: 'Already signed', ...figures };
   }
 
   if (team.roster.length >= MAX_RECOMMENDED_ROSTER_SIZE) {
     return { approved: false, reason: 'Roster full', ...figures };
+  }
+
+  // A one-year replacement can cover a loanee's absence. A longer deal
+  // must still leave room for everyone who is due back next season.
+  if (contract.yearsRemaining > 1 && team.loanedOut?.length) {
+    const returning = returningTeam(team);
+    const commitments = returning.roster.flatMap(candidate => {
+      const deal = nextSeasonDeal(candidate, returning);
+      return deal ? [deal.annualWage] : [];
+    });
+    if (commitments.length >= MAX_RECOMMENDED_ROSTER_SIZE ||
+      commitments.reduce((sum, wage) => sum + wage, contract.annualWage) > wageLimit) {
+      return { approved: false, reason: 'Keep room for returning loans next season', ...figures };
+    }
   }
 
   if (projectedWages > wageLimit) {

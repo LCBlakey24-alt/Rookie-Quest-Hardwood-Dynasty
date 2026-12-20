@@ -2,6 +2,7 @@ import { useCurrency } from './useCurrency';
 import { WageInput } from './WageInput';
 import { useState } from 'react';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
+import { transferAgent } from '../game/transferAgents';
 import { contractNegotiationOpen, contractOfferPreview, contractTargets, offerTermsLabel,
   visibleContractReply, type NegotiationContext } from '../game/contractNegotiation';
 
@@ -40,6 +41,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
     {blocked && <p role="status">Offers are unavailable until the club can advance its week or enters the offseason.</p>}
     {current && (active || current.closed === 'signed') && <article className="panel" aria-label="Negotiation status">
       <h4>{current.playerName}</h4>
+      <p className="muted">Agent · {transferAgent({ id: current.playerId }).name}</p>
       <p>{describeTerms(current.terms)} · {exact(current.terms.annualWage * current.terms.yearsRemaining)} total</p>
       {current.closed === 'signed' ? <p role="status">Signed · Starts Season {current.startsSeason}</p> :
         waiting ? <p role="status">Awaiting the player’s reply · Next simulated day</p> : <>
@@ -68,6 +70,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
         </select></label>
       </div>
       {selection && <>
+        <p className="muted">Agent · {transferAgent({ id: selection.id }).name}</p>
         <div className="option-row contract-term-inputs">
           <WageInput key={selection.id} label="Annual salary" minimum={1000} maximum={1000000} step={1000}
             value={selection.terms.annualWage} onChange={annualWage => patch({ annualWage })} />
