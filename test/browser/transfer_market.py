@@ -242,6 +242,7 @@ def loans(page, path, destination):
         expect(button(offer, 'Send counteroffer')).to_be_disabled()
         promised += 1
         offer.get_by_label('Requested minutes').select_option(str(promised))
+        expect(offer.locator('.market-revision span')).to_have_text('Same fee · +1 min/game')
         fits(page, 'counter')
         capture(page, 'counter', offer)
         click(offer, 'Send counteroffer')

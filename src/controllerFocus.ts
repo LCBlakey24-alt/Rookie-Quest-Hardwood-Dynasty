@@ -301,7 +301,9 @@ function back(fromPad: boolean) {
     if (fromPad) dialog.close();
     return fromPad;
   }
-  const target = document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
+  // Several bids can have draft replies open. Cancel the one being edited first.
+  const target = document.activeElement?.closest('[data-controller-step]')?.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
+    document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
     (fromPad ? document.querySelector<HTMLButtonElement>('button[data-controller-dashboard]') : null);
   if (!target || target.disabled || target.closest('[hidden],[inert]') || !target.getClientRects().length) return false;
   target.click();

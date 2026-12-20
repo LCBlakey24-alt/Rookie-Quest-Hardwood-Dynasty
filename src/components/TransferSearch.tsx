@@ -15,6 +15,7 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
 import { RivalBids } from './RivalBids';
 import { WageInput } from './WageInput';
+import { marketFocus } from './marketFocus';
 import { useCurrency } from './useCurrency';
 import './transfer-search.css';
 
@@ -161,6 +162,11 @@ function BidSummary({ desk, offer, player, onAction }: Props & { offer: Offer; p
   const [conceding, setConceding] = useState(false);
   const competitor = rival && member(desk, rival.clubId)?.club;
   const summary = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  function showConcession(open: boolean) {
+    marketFocus(actions.current, open ? '[data-controller-back]' : '[data-concede]');
+    setConceding(open);
+  }
   useEffect(() => {
     summary.current?.focus({ preventScroll: true });
     summary.current?.scrollIntoView({ block: 'nearest' });
@@ -180,16 +186,16 @@ function BidSummary({ desk, offer, player, onAction }: Props & { offer: Offer; p
       <p>{exact(rival.fee)} · {rival.minutes} min/game</p>
       <p>They can sign the player at expiry, even if you withdraw.</p>
     </div>}
-    <div className="ts-actions">
+    <div className="ts-actions" ref={actions} data-controller-step={conceding || undefined}>
       <button type="button" className="secondary-action" disabled={desk.context.busy}
         onClick={() => onAction({ type: 'withdraw', id: offer.id, serial: desk.serial })}>Withdraw offer</button>
       {rival && offer.kind === 'permanent' && (conceding ? <>
         <p>Let {rival.clubName} sign the player now?</p>
         <button type="button" className="secondary-action" disabled={!desk.open}
           onClick={() => onAction({ type: 'concede', id: offer.id, serial: desk.serial })}>Confirm concession</button>
-        <button type="button" className="secondary-action" onClick={() => setConceding(false)}>Cancel</button>
-      </> : <button type="button" className="secondary-action" disabled={!desk.open}
-        onClick={() => setConceding(true)}>Concede to {rival.clubName}</button>)}
+        <button type="button" className="secondary-action" data-controller-back onClick={() => showConcession(false)}>Cancel</button>
+      </> : <button type="button" className="secondary-action" data-concede disabled={!desk.open}
+        onClick={() => showConcession(true)}>Concede to {rival.clubName}</button>)}
     </div>
   </aside>;
 }
@@ -247,7 +253,7 @@ function Approach({ desk, target, kind, onAction, onShortlist }: Props & Shortli
       </div>
       {loan && <p>You cover the full wage. The player returns to {club.name} at the season change.</p>}
       {accepted ? <>
-        <div className="ts-clearance" role="status">
+        <div className="ts-clearance" role="status" tabIndex={-1}>
           <b><ShieldCheck size={19} />{current ? medical.cleared ? 'Medical passed' : 'Medical failed' : medical ? 'Medical expired' : 'Medical required'}</b>
           <p>{current ? medical.by : 'Clearance is valid for the current day only.'}</p>
           {current && !medical.cleared && <p>Check again on another day before the deadline, or withdraw your offer.</p>}

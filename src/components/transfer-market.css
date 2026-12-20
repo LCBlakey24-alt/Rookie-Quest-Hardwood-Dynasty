@@ -53,6 +53,7 @@
 .market-incoming h3 span { color: var(--club-accent); }
 .market-incoming p,.market-log p { font-size: .94rem; line-height: 1.43; color: var(--market-text); }
 .market-bid { display: grid; gap: .68rem; margin-bottom: .7rem; padding: 1rem 1.15rem; }
+.market-bid:focus-within { border-color: var(--club-accent); box-shadow: inset 3px 0 var(--club-accent); }
 .market-bid-header,.market-log article { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: .8rem; align-items: center; }
 .market-bid-header h4,.market-log h4 { font-size: 1.16rem; margin-top: .2rem; }
 .market-amount { text-align: right; }
@@ -63,6 +64,8 @@
 .market-tags svg { flex: none; }
 .market-bid p.warning { color: #ffd496; }
 .market-confirm { background: var(--club-ink); padding: .9rem; }
+.market-revision { display: flex; justify-content: space-between; align-items: baseline; gap: .35rem .8rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.market-revision span { color: var(--club-accent); font-size: .92rem; font-weight: 700; }
 .market-confirm .ts-offer { grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); margin-bottom: .7rem; }
 .market-confirm .wage-field { min-width: 0; }
 .market-confirm .ts-actions { margin-top: .75rem; }

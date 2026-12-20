@@ -35,14 +35,21 @@ async def negotiate(page, market, budget, opening, player):
     minimum = await counter.get_attribute('min')
     assert int(minimum) == int(re.sub(r'\D', '', price))
     send = button(first, 'Send counteroffer')
+    changes = first.locator('.market-revision span')
+    await expect(first.locator('.market-revision strong')).to_have_text(player)
+    opening_delta = int(await counter.input_value()) - int(minimum)
+    assert int(re.sub(r'\D', '', await changes.text_content())) == opening_delta
     await counter.fill(str(int(minimum) + 1))
+    await expect(changes).to_have_text('Check terms')
     await expect(send).to_be_disabled()
     await counter.fill(minimum)
+    await expect(changes).to_have_text('No change')
     await expect(send).to_be_disabled()
     if old == 28:
         await button(first, 'Cancel').click()
         return False
     await minutes.select_option(str(old + 1))
+    await expect(changes).to_have_text('Same fee · +1 min/game')
     await send.click()
     await expect(first).to_contain_text('Opening offer')
     await expect(budget).to_have_text(opening)
@@ -96,7 +103,13 @@ async def test_league(browser, league, limit):
             departing = await market.locator('.market-sell .ts-hero h3').text_content()
             revised = await negotiate(page, market, budget, opening, departing)
             print(key, 'reloaded revised role' if revised else 'cancelled at maximum role', flush=True)
+            first_bid = market.locator('.market-bid').first
+            amount = await first_bid.locator('.market-amount b').text_content()
+            role = (await first_bid.locator('.market-amount small').text_content()).split()[0]
             await button(market, 'Accept sale').first.click()
+            confirmation = first_bid.locator('.market-confirm')
+            for detail in (departing, amount, role + ' minutes per game'):
+                await expect(confirmation).to_contain_text(detail)
             await button(market, 'Confirm sale').click()
             await expect(market.locator('.market-log')).to_contain_text(departing)
             await expect(budget).not_to_have_text(opening)

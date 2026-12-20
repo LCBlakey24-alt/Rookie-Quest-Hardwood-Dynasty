@@ -1,5 +1,6 @@
 import { DealLog } from './TransferLedger';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { marketFocus } from './marketFocus';
 import { Bookmark, ArrowLeftRight, ArrowRight, CalendarDays, CheckCircle2, Clock3, Handshake, MessageSquareQuote, Search, ScrollText } from 'lucide-react';
 import { competitions } from '../data/competitions';
 import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
@@ -42,6 +43,10 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
   const [target, setTarget] = useState<string>();
   const [notice, setNotice] = useState<{ text: string; error?: boolean; move?: TransferMove }>();
   const feedback = useRef<HTMLDivElement>(null);
+  const market = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (initialPlayer) marketFocus(market.current, '.market-bid [data-accept]:enabled');
+  }, [initialPlayer]);
   const deadline = transferDeadline(history.competitionRulesId);
   const status = !context.round || context.round > deadline ? 'Window closed'
     : context.busy ? 'Game in progress' : 'Round ' + context.round + ' of ' + deadline;
@@ -50,8 +55,10 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
     const next = result?.history.transferMarket;
     if (!result || !next) {
       setNotice({ text: 'The deal can no longer go through on these terms. Check the registration and both clubs’ budgets.', error: true });
+      marketFocus(market.current, '.market-notice');
       return;
     }
+    let focusBid: number | undefined;
     const move = next.moves.length > desk.moves.length ? next.moves.at(-1) : undefined;
     if (move) {
       const destination = move.to === desk.clubId ? 'your squad' : move.toName;
@@ -59,20 +66,28 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
         + ' for ' + exact(move.fee) + '. ' + (move.kind === 'loan' ? 'Returns to ' + move.fromName + ' at season end.' : 'Registration confirmed.') });
       setTab('Loans & deals');
     } else if (action.type === 'invite') {
-      const count = next.bids.filter(b => b.kind === action.kind && b.playerId === action.playerId).length;
+      const replies = next.bids.filter(b => b.kind === action.kind && b.playerId === action.playerId);
+      const count = replies.length;
+      focusBid = replies[0]?.id;
       setNotice({ text: count ? count + (count === 1 ? ' club submitted terms.' : ' clubs submitted terms.') + ' Compare the offers before accepting.'
         : 'No club made a firm offer. Try again after three games, or consider a different type of deal.' });
     } else if (action.type === 'negotiate') {
       const improved = next.bids.find(b => b.id > desk.serial);
+      focusBid = improved?.id;
       setNotice({ text: improved ? improved.clubName + ' agreed to ' + exact(improved.fee) + ' and ' + improved.minutes + ' minutes per game. Review their final offer.'
         : 'The club walked away from your counteroffer. You keep the player.' });
     } else if (action.type === 'reject') setNotice({ text: 'Bid declined. The player stays with you.' });
     else if (action.type === 'withdraw') setNotice({ text: desk.offer?.rival
       ? 'You withdrew. The rival bid remains active until the deadline.' : 'Offer withdrawn. Your budget is unchanged.' });
-    else { setNotice(undefined); return; }
-    requestAnimationFrame(() => feedback.current?.scrollIntoView({ block: 'nearest' }));
+    else {
+      if (action.type === 'medical') marketFocus(market.current, '.ts-clearance');
+      setNotice(undefined);
+      return;
+    }
+    const target = focusBid ? '[data-bid="' + focusBid + '"] [data-accept]' : '.market-notice';
+    if (!marketFocus(market.current, target)) requestAnimationFrame(() => feedback.current?.scrollIntoView({ block: 'nearest' }));
   }
-  return <section className="market-page" aria-label="Transfer market">
+  return <section ref={market} className="market-page" aria-label="Transfer market">
     <div className="screen-heading">
       <div><p className="eyebrow">Recruitment &nbsp; / &nbsp; Season {clock.season}</p><h2>Transfer market</h2></div>
       <dl className="market-numbers">
@@ -93,7 +108,7 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
     </div>
     {!desk.open && <p className="market-lock">{context.busy ? 'Finish the match to continue negotiations.'
       : 'The registration window has closed. You can still research players and review past deals.'}</p>}
-    {notice && <div className={'market-notice' + (notice.error ? ' warning' : '')} ref={feedback} role="status">
+    {notice && <div className={'market-notice' + (notice.error ? ' warning' : '')} ref={feedback} role="status" tabIndex={-1}>
       {!notice.error && <CheckCircle2 size={18}/>}<span>{notice.text}</span>
       {notice.move && (notice.move.from === team.id || notice.move.to === team.id) &&
         <button type="button" onClick={onTactics}>Review rotation <ArrowRight size={16}/></button>}
@@ -231,13 +246,20 @@ function SellPlayer({ desk, player, onAction, requested }: MarketProps & { playe
   </div>;
 }
 
-function Counteroffer({ desk, bid, onAction, cancel }: MarketProps & { bid: ClubBid; cancel: () => void }) {
+function Counteroffer({ desk, bid, player, onAction, cancel }: MarketProps & { bid: ClubBid; player: Player; cancel: () => void }) {
   const { exact } = useCurrency();
   const [fee, setFee] = useState(counterFee(bid.fee));
   const [minutes, setMinutes] = useState(bid.minutes);
   const terms = { fee, minutes };
   const ready = isImprovement(bid, terms);
-  return <div className="market-confirm">
+  const feeChange = fee > bid.fee ? '+' + exact(fee - bid.fee) : 'Same fee';
+  const roleChange = minutes === bid.minutes ? 'Same minutes' : '+' + (minutes - bid.minutes) + ' min/game';
+  return <div className="market-confirm" data-controller-step>
+    <div className="market-revision">
+      <strong>{player.name}</strong>
+      <span aria-live="polite" aria-atomic="true">{ready ? feeChange + ' · ' + roleChange
+        : fee === bid.fee && minutes === bid.minutes ? 'No change' : 'Check terms'}</span>
+    </div>
     <div className="ts-offer">
       <WageInput label="Counter fee" value={fee} minimum={bid.fee} maximum={1000000} step={1000} onChange={setFee}/>
       <label>Requested minutes
@@ -256,7 +278,7 @@ function Counteroffer({ desk, bid, onAction, cancel }: MarketProps & { bid: Club
     <div className="ts-actions">
       <button type="button" className="primary-action" disabled={!ready}
         onClick={() => onAction({ type: 'negotiate', id: bid.id, serial: desk.serial, terms })}>Send counteroffer</button>
-      <button type="button" className="secondary-action" onClick={cancel}>Cancel</button>
+      <button type="button" className="secondary-action" data-controller-back onClick={cancel}>Cancel</button>
     </div>
   </div>;
 }
@@ -266,13 +288,20 @@ function BidCard({ desk, bid, player, preferred, highest, onAction }: MarketProp
 }) {
   const { exact } = useCurrency();
   const [confirm, setConfirm] = useState<'accept' | 'negotiate'>();
+  const card = useRef<HTMLElement>(null);
+  function respond(next?: 'accept' | 'negotiate') {
+    const opener = confirm === 'accept' ? '[data-accept]' : '[data-negotiate]';
+    // A second tap must never sell or lend the player.
+    marketFocus(card.current, next === 'accept' ? '[data-controller-back]' : next === 'negotiate' ? 'input' : opener);
+    setConfirm(next);
+  }
   const entry = member(desk, bid.clubId);
   const meeting = nextMeeting(desk.context, bid.clubId);
   const blocked = bidBlock(desk, bid);
   const noun = bid.kind === 'loan' ? 'loan' : 'sale';
   const amount = counterFee(bid.fee);
   const act = (type: 'accept' | 'reject') => onAction({ type, id: bid.id, serial: desk.serial });
-  return <article className="market-bid" aria-label={label(bid.kind) + ' bid from ' + bid.clubName}>
+  return <article ref={card} className="market-bid" data-bid={bid.id} aria-label={label(bid.kind) + ' bid from ' + bid.clubName}>
     <div className="market-bid-header">
       <TeamLogo club={entry?.club} teamId={bid.clubId} teamName={bid.clubName} size={46} decorative />
       <div><small className="market-origin">
@@ -296,19 +325,20 @@ function BidCard({ desk, bid, player, preferred, highest, onAction }: MarketProp
       ? 'Development follows the minutes played in this league.'
       : 'Training at the host club follows the agreed role. Match stats are unavailable in this league.'}</p>}
     {blocked && <p className="warning">{blocked}</p>}
-    {confirm === 'negotiate' && !blocked ? <Counteroffer {...{ desk, bid, onAction }} cancel={() => setConfirm(undefined)}/>
-    : confirm === 'accept' && !blocked ? <div className="market-confirm">
-      <p>{player.name + ' will leave immediately. ' + bid.clubName + ' will cover the full wage.'
+    {confirm === 'negotiate' && !blocked ? <Counteroffer {...{ desk, bid, player, onAction }} cancel={() => respond()}/>
+    : confirm === 'accept' && !blocked ? <div className="market-confirm" data-controller-step>
+      <p>{player.name + ' will leave immediately for ' + exact(bid.fee) + '. ' + bid.clubName
+          + ' will cover the full wage and promise ' + bid.minutes + ' minutes per game.'
           + (noun === 'loan' ? ' The player returns at season end.' : ' This is a permanent move.')
           + ' Other offers for this player will close.'}</p>
       <div className="ts-actions"><button type="button" className="primary-action" onClick={() => act('accept')}>
         Confirm {noun}</button>
-        <button type="button" className="secondary-action" onClick={() => setConfirm(undefined)}>Cancel</button>
+        <button type="button" className="secondary-action" data-controller-back onClick={() => respond()}>Cancel</button>
       </div>
     </div> : <div className="ts-actions">
-      <button type="button" className="primary-action" disabled={!!blocked} onClick={() => setConfirm('accept')}>Accept {noun}</button>
+      <button type="button" className="primary-action" data-accept disabled={!!blocked} onClick={() => respond('accept')}>Accept {noun}</button>
       {!bid.revised && (amount > bid.fee || bid.minutes < 28) &&
-        <button type="button" className="secondary-action" disabled={!!blocked} onClick={() => setConfirm('negotiate')}>
+        <button type="button" className="secondary-action" data-negotiate disabled={!!blocked} onClick={() => respond('negotiate')}>
           {amount > bid.fee ? 'Ask ' + exact(amount) : 'Ask for more minutes'}
         </button>}
       <button type="button" className="secondary-action" disabled={!desk.open} onClick={() => act('reject')}>Decline</button>
