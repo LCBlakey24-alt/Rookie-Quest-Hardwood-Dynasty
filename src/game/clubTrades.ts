@@ -7,7 +7,7 @@ import { replyIsVisible, tradeStamp, tradeWindowOpen } from './transferWindow';
 import { reconcileRivalBids } from './transferRegistry';
 import { squadForRound, swappedThisSeason, transferBook, transferMoves } from './transferBook';
 import type { CareerHistory } from '../types/careerSave';
-import type { Player, Team } from '../types/basketball';
+import type { Fixture, Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
 import { careerRng, generatedPersonName } from './careerPipeline';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
@@ -48,6 +48,7 @@ export type CompletedClubTrade = TradeTerms & { season: number; round: number; r
 export type TradeContext = {
   team: Team; clubs: Team[]; history: CareerHistory; clock: GMClock; round?: number; busy?: boolean;
   windowGames?: number;
+  futureClubFixtures?: readonly Fixture[];
   reviewers?: { scout?: ReviewStaff; medic?: ReviewStaff };
   currentInjury?: (clubId: string, playerId: string) => Player['injury'];
 };

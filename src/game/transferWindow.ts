@@ -38,6 +38,16 @@ export function timeLeft(context: Pick<TradeContext, 'clock' | 'windowGames'>, e
   return count === 1 ? 'Decide before your next game' : count + ' games left';
 }
 
+// Use the club's actual unplayed schedule. A league code alone cannot tell us
+// whether the two clubs still meet this season or which side hosts the game.
+export function nextMeeting({ team, futureClubFixtures }: Pick<TradeContext, 'team' | 'futureClubFixtures'>, rivalId: string) {
+  const fixture = futureClubFixtures?.find(f => (f.homeTeamId === team.id && f.awayTeamId === rivalId)
+    || (f.awayTeamId === team.id && f.homeTeamId === rivalId));
+  if (!fixture) return;
+  return { round: fixture.round, nextOpponent: fixture === futureClubFixtures?.[0],
+    venue: fixture.neutralVenue ? 'Neutral venue' : fixture.homeTeamId === team.id ? 'Home' : 'Away' };
+}
+
 export function tradeStamp({ clock, history }: Pick<TradeContext, 'clock' | 'history'>): GMClock {
   return usesIdentifiedFixtures(history.competitionRulesId) ? { ...clock, prep: true } : { ...clock };
 }

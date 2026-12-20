@@ -580,6 +580,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const futureClubFixtures = outstanding.filter(involvesClub);
   const deadlineRound = transferDeadline(careerHistory.competitionRulesId);
   const tradeContext = { team: selectedTeam, clubs: competitionClubs, history: careerHistory, clock: phoneClock,
+    futureClubFixtures,
     windowGames: futureClubFixtures.filter(f => f.round <= deadlineRound).length,
     round: nextFixture?.round, busy: Boolean(pendingMatch) || isSimulating,
     reviewers: { scout: leadScout && { name: leadScout.name, ability: leadScout.scouting },

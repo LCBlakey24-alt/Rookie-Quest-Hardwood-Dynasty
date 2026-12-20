@@ -16,7 +16,8 @@ const { decodeLocalSeasonSave, encodeLocalSeasonSave, makeLocalSeasonSave } = aw
 const { defaultTactics } = await load('game/tactics');
 const { transferDemand } = await load('game/transferAgents');
 const { feeFund } = await load('game/transferRegistry');
-const { applyTransfer, saleBlock, targetBlock, transferDesk } = await load('game/transferMarket');
+const { advanceTransfers, applyTransfer, saleBlock, targetBlock, transferDesk } = await load('game/transferMarket');
+const { bidders } = await load('game/transferBids');
 
 function opening(league, stock) {
   const team = lockRosterContracts(stock);
@@ -24,6 +25,51 @@ function opening(league, stock) {
     clubBudgetVersion: 1, talentSeed: 120611 }, team);
   return transferDesk({ team, history, clubs: league.teams, round: 1, clock: { season: 1, day: 0, clubGamesPlayed: 0 } });
 }
+
+test('scouting changes who calls first, never eligibility, registration terms or the result after a reshuffle', () => {
+  const terms = rows => rows.map(({ clubId, fee, minutes }) => [clubId, fee, minutes]);
+  const byClub = (a, b) => a[0].localeCompare(b[0]);
+  for (const league of Object.values(competitions)) {
+    const desk = opening(league, league.teams[0]);
+    const seller = desk.world.find(row => row.club.id === desk.clubId);
+    const renamed = { ...desk, world: [...desk.world].reverse().map(row =>
+      ({ ...row, club: { ...row.club, name: 'New name ' + row.club.id } })) };
+    for (const kind of ['permanent', 'loan']) {
+      const p = seller.club.roster.filter(p => !saleBlock(desk, p, kind))
+        .sort((a, b) => a.contract.annualWage - b.contract.annualWage)[0];
+      const offers = bidders(desk, p, seller, kind);
+      const calls = bidders(desk, p, seller, kind, { unsolicited: true });
+      assert.ok(calls.length > 1 && calls.every(b => Number.isFinite(b.score)));
+      assert.deepEqual(terms(calls).sort(byClub), terms(offers).sort(byClub));
+      assert.deepEqual(terms(bidders(renamed, p, seller, kind, { unsolicited: true })), terms(calls));
+    }
+  }
+});
+
+test('opening enquiries reach every league with both local and international interest', () => {
+  const clubs = new Map(leagueKeys.flatMap(key => competitions[key].teams.map(team => [team.id, key])));
+  for (const game of [1, 5]) {
+    const approaches = new Set();
+    const first = new Set();
+    let local = 0;
+    for (const key of leagueKeys) {
+      for (const team of competitions[key].teams) {
+        const { context } = opening(competitions[key], team);
+        const { bids } = advanceTransfers({ ...context, clock: { ...context.clock, clubGamesPlayed: game } }).transferMarket;
+        assert.ok(bids.length && bids.every(b => b.unsolicited && b.kind === (game === 1 ? 'permanent' : 'loan')));
+        const buyer = clubs.get(bids[0].clubId);
+        assert.ok(buyer);
+        if (buyer === key) local++;
+        first.add(bids[0].clubId);
+        for (const bid of bids) approaches.add(clubs.get(bid.clubId));
+      }
+    }
+    // Broad regression bounds for this fixed opening world, never simulation quotas.
+    assert.deepEqual(approaches, new Set(leagueKeys));
+    assert.ok(first.size > clubs.size * .45, 'a narrow group of clubs dominates first approaches');
+    assert.ok(local > clubs.size * .12 && local < clubs.size * .5, 'check the reach of local scouts');
+  }
+});
 
 function act(desk, action) {
   const result = applyTransfer(desk.context, { ...action, serial: desk.serial });

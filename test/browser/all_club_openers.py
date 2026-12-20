@@ -44,6 +44,13 @@ async def opening_sale(page, league, name):
     fund = market.locator('.market-numbers dd').first
     opening = await fund.text_content()
     buyer = await bid.locator('h4').text_content()
+    source = await bid.locator('.market-origin').inner_text()
+    assert 'Club approach' in source and 'Invited bid' not in source, source
+    buyer_league = source.split(' · ')[0]
+    meeting = await bid.locator('.market-meeting').all_inner_texts()
+    if meeting:
+        assert buyer_league == league.split(' · ')[0], (source, league)
+        assert re.fullmatch(r'Next (opponent|meeting) · Round \d+ · (Home|Away|Neutral venue)', meeting[0].strip()), meeting
     fee = await bid.locator('.market-amount b').text_content()
     target = await bid.locator('.market-amount small').text_content()
     agent = await market.locator('.market-sell .ts-agent b').text_content()
@@ -73,7 +80,8 @@ async def opening_sale(page, league, name):
     await expect(page.get_by_text('Roster Management', exact=True).first).to_be_visible()
     await expect(button(page, player)).to_have_count(0)
     print('BID ' + json.dumps(dict(league=league, club=name, player=player, offers=count, agent=agent,
-          buyer=buyer, price=fee, target=target, openingFund=opening, finalFund=closing), ensure_ascii=False), flush=True)
+          buyer=buyer, buyerLeague=buyer_league, meeting=meeting, price=fee, target=target, openingFund=opening,
+          finalFund=closing), ensure_ascii=False), flush=True)
 
 
 async def check(browser, league, name):

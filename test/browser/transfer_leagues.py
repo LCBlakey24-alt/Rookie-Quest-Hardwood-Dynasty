@@ -25,6 +25,7 @@ async def negotiate(page, market, budget, opening, player):
     # Work entirely in the current display currency. The club agreed to the
     # opening fee, so ask for one extra minute whenever the role permits it.
     first = market.locator('.market-bid').first
+    await expect(first.locator('.market-origin')).to_contain_text('Invited bid')
     buyer = await first.locator('h4').text_content()
     price = await first.locator('.market-amount b').text_content()
     await first.get_by_role('button', name=re.compile('^Ask ')).click()
@@ -52,6 +53,7 @@ async def negotiate(page, market, budget, opening, player):
     await button(market, 'Your players').click()
     await button(market, 'Manage offers for ' + player).click()
     await expect(first.locator('h4')).to_have_text(buyer)
+    await expect(first.locator('.market-origin')).to_contain_text('Invited bid · Final offer')
     await expect(first.locator('.market-amount b')).to_have_text(price)
     await expect(first.locator('.market-amount small')).to_have_text(str(old + 1) + ' min/game')
     await expect(first).to_contain_text('Opening offer')

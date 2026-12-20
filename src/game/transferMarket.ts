@@ -35,7 +35,8 @@ export function callWait(d: TransferDesk, p: Player, kind: TransferKind) {
 function invite(d: TransferDesk, p: Player, kind: TransferKind, book: TransferBook, auto = false) {
   if ((kind !== 'permanent' && kind !== 'loan') || saleBlock(d, p, kind) || callWait(d, p, kind)) return;
   const expires = d.context.clock.clubGamesPlayed + 3;
-  const offers = bidders(d, p, member(d, d.clubId)!, kind, requested(d, p)).slice(0, auto ? 2 : 3);
+  const offers = bidders(d, p, member(d, d.clubId)!, kind, { wantsOut: requested(d, p), unsolicited: auto })
+    .slice(0, auto ? 2 : 3);
   if (!offers.length && auto) return;
   book.calls = { ...book.calls, [callKey(p, kind)]: expires };
   const used = new Set(book.bids.filter(b => b.playerId === p.id).map(b => b.reason));

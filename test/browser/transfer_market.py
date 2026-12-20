@@ -119,6 +119,7 @@ def recruit(page):
     click(mail, 'Compare offers')
     expect(market.locator('.market-sell h3.club-identity-title')).to_have_text(approached)
     expect(market.locator('.market-bid')).to_have_count(2)
+    expect(market.locator('.market-origin').filter(has_text='Club approach')).to_have_count(2)
     fits(page, 'inbox')
     # Make the demonstration useful even if the first unsolicited approach was for a different player.
     for name in ['Kai Mercer', 'Dante Vale', 'Mason Reid', 'Owen Stroud']:

@@ -1,20 +1,44 @@
-import { leagueKeys } from '../data/competitions';
+import { competitions, leagueKeys, type LeagueKey } from '../data/competitions';
 import type { Player } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
 import { getPlayerContract, MIN_ROSTER_SIZE } from './contracts';
-import { transferInterest, type TransferKind } from './transferAgents';
+import { transferInterest, transferPreference, type TransferKind } from './transferAgents';
 import { buyerBlock, core, healthBlocked, registrationBlock, type TransferBook, type TransferDesk } from './transferRegistry';
 import { transferDeadline } from './transferWindow';
 import type { TransferClub } from './transferWorld';
 
-export function bidders(d: TransferDesk, p: Player, seller: TransferClub, kind: TransferKind, wantsOut = false) {
+// Scouts see more of their own competition, the other tier in the Iberian
+// pyramid, then their region. Use current divisions, including promotions.
+function familiarity(from: LeagueKey, to: LeagueKey) {
+  if (from === to) return 8;
+  if ((from === 'IBL' && to === 'IB2') || (from === 'IB2' && to === 'IBL')) return 5;
+  return competitions[from].zone === competitions[to].zone ? 2 : 0;
+}
+
+// Gumbel top-k samples distinct approaches without excluding distant clubs.
+// Every 3.5 points multiplies the relative odds by e. Keep the 32-bit draw
+// strictly inside (0, 1) so even the extreme seeds produce finite scores.
+function scoutingDraw(key: number) {
+  const u = (key + 1) / (2 ** 32 + 1);
+  return -3.5 * Math.log(-Math.log(u));
+}
+
+type Enquiry = { wantsOut?: boolean; unsolicited?: boolean };
+export function bidders(d: TransferDesk, p: Player, seller: TransferClub, kind: TransferKind,
+  { wantsOut = false, unsolicited = false }: Enquiry = {}) {
   const wage = getPlayerContract(p, seller.club).annualWage;
   const seed = d.context.history.talentSeed ?? 0;
   return d.world.flatMap(dest => {
     if (dest.club.id === d.clubId || dest.club.id === seller.club.id) return [];
     const interest = transferInterest(p, seller.club, dest.club, kind, wantsOut);
     if (!interest || buyerBlock(d, dest, p, wage, kind, interest)) return [];
-    const variation = seededDrawKey(seed, [d.season, d.context.clock.clubGamesPlayed, dest.club.id, p.id, kind].join(':')) % 80 / 10;
+    const draw = seededDrawKey(seed, [d.season, d.context.clock.clubGamesPlayed, dest.club.id, p.id, kind].join(':'));
+    // When no offers were invited, weight the likelihood of first contact by
+    // both the scout's reach and the player's appetite for the proposed role.
+    // Eligibility, the actual terms and open bidding stay independent of this.
+    const variation = unsolicited
+      ? familiarity(seller.league, dest.league) + transferPreference(p, dest.club, kind, interest.minutes) + scoutingDraw(draw)
+      : draw % 80 / 10;
     return [{ ...interest, score: interest.score + variation, clubId: dest.club.id, clubName: dest.club.name }];
   }).sort((a, b) => b.score - a.score || a.clubId.localeCompare(b.clubId));
 }

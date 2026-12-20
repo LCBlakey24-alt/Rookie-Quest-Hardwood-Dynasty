@@ -14,7 +14,7 @@ const { roomState } = await load('game/dressingRoom');
 const { submitClubTrade, tradeEmail, confirmClubTrade, tradePreview } = await load('game/clubTrades');
 const { tradeConversation } = await load('game/tradeConversation');
 const { transferDemand } = await load('game/transferAgents');
-const { gamesLeft, timeLeft } = await load('game/transferWindow');
+const { gamesLeft, nextMeeting, timeLeft } = await load('game/transferWindow');
 const { member, feeFund, dealLeague } = await load('game/transferRegistry');
 const { applyTransfer, advanceTransfers, counterFee, transferDesk, transferEmails, callWait, targetBlock } = await load('game/transferMarket');
 
@@ -44,6 +44,19 @@ function tick(d, game, closing = false) {
 function owners(d, id) {
   return d.world.flatMap(({ club }) => club.roster.filter(p => p.id === id).map(() => club.id));
 }
+
+test('the decision to sell uses the actual next meeting, including byes, neutral venues and played legs', () => {
+  const home = { round: 6, homeTeamId: team.id, awayTeamId: 'rival' };
+  const other = { round: 7, homeTeamId: team.id, awayTeamId: 'another' };
+  const away = { round: 12, homeTeamId: 'rival', awayTeamId: team.id };
+  const against = (...futureClubFixtures) => nextMeeting({ team, futureClubFixtures }, 'rival');
+  assert.deepEqual(against(home, other, away), { round: 6, nextOpponent: true, venue: 'Home' });
+  assert.deepEqual(against(other, away), { round: 12, nextOpponent: false, venue: 'Away' });
+  assert.deepEqual(against({ ...away, neutralVenue: true }), { round: 12, nextOpponent: true, venue: 'Neutral venue' });
+  assert.equal(against(other), undefined);
+  assert.equal(against({ ...away, awayTeamId: 'another' }), undefined);
+  assert.equal(nextMeeting(context, 'rival'), undefined);
+});
 
 test('clubs approach first, bids survive a reload, repeated or expired actions cannot take a managed player', () => {
   const d = tick(initial, 1);

@@ -1,6 +1,7 @@
 import { DealLog } from './TransferLedger';
 import { useRef, useState } from 'react';
-import { Bookmark, ArrowLeftRight, ArrowRight, CheckCircle2, Clock3, Handshake, MessageSquareQuote, Search, ScrollText } from 'lucide-react';
+import { Bookmark, ArrowLeftRight, ArrowRight, CalendarDays, CheckCircle2, Clock3, Handshake, MessageSquareQuote, Search, ScrollText } from 'lucide-react';
+import { competitions } from '../data/competitions';
 import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
 import { shortlistIds } from '../game/recruitment';
@@ -9,7 +10,7 @@ import type { Player } from '../types/basketball';
 import { getPlayerContract } from '../game/contracts';
 import type { TradeContext } from '../game/clubTrades';
 import { transferRequested } from '../game/dressingRoom';
-import { timeLeft, transferDeadline } from '../game/transferWindow';
+import { nextMeeting, timeLeft, transferDeadline } from '../game/transferWindow';
 import { preferenceReason, transferAgent, transferAsk, transferPreference, type TransferKind } from '../game/transferAgents';
 import { core, member, type TransferMove } from '../game/transferRegistry';
 import { bidBlock, callWait, counterFee, isImprovement, saleBlock, transferDesk, type ClubBid, type TransferAction, type TransferDesk } from '../game/transferMarket';
@@ -266,6 +267,7 @@ function BidCard({ desk, bid, player, preferred, highest, onAction }: MarketProp
   const { exact } = useCurrency();
   const [confirm, setConfirm] = useState<'accept' | 'negotiate'>();
   const entry = member(desk, bid.clubId);
+  const meeting = nextMeeting(desk.context, bid.clubId);
   const blocked = bidBlock(desk, bid);
   const noun = bid.kind === 'loan' ? 'loan' : 'sale';
   const amount = counterFee(bid.fee);
@@ -273,12 +275,20 @@ function BidCard({ desk, bid, player, preferred, highest, onAction }: MarketProp
   return <article className="market-bid" aria-label={label(bid.kind) + ' bid from ' + bid.clubName}>
     <div className="market-bid-header">
       <TeamLogo club={entry?.club} teamId={bid.clubId} teamName={bid.clubName} size={46} decorative />
-      <div><small>{entry?.league} · {label(bid.kind)}{bid.revised && ' · Final offer'}</small><h4>{bid.clubName}</h4></div>
+      <div><small className="market-origin">
+        {entry && entry.league + ' · ' + competitions[entry.league].region + ' · '}{label(bid.kind)}
+        {bid.unsolicited === true ? ' · Club approach' : bid.unsolicited === false ? ' · Invited bid' : ''}
+        {bid.revised && ' · Final offer'}
+      </small><h4>{bid.clubName}</h4></div>
       <div className="market-amount"><b>{exact(bid.fee)}</b><small>{bid.minutes} min/game</small></div>
     </div>
     <div className="market-tags">
       {preferred && <b>Player’s choice · {preferred}</b>}{highest && <b>Highest fee</b>}
       <small><Clock3 size={14}/> {timeLeft(desk.context, bid.expires)}</small>
+      {meeting && <small className="market-meeting" data-next={meeting.nextOpponent || undefined}>
+        <CalendarDays size={14} aria-hidden="true"/>
+        {meeting.nextOpponent ? 'Next opponent' : 'Next meeting'} · Round {meeting.round} · {meeting.venue}
+      </small>}
     </div>
     <p>“{bid.reason}”</p>
     {bid.original && <p>Opening offer · {exact(bid.original.fee)} and {bid.original.minutes} min/game</p>}
