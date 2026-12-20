@@ -15,7 +15,7 @@ const { submitClubTrade, tradeEmail, confirmClubTrade, tradePreview } = await lo
 const { tradeConversation } = await load('game/tradeConversation');
 const { transferDemand } = await load('game/transferAgents');
 const { gamesLeft, timeLeft } = await load('game/transferWindow');
-const { member, feeFund } = await load('game/transferRegistry');
+const { member, feeFund, dealLeague } = await load('game/transferRegistry');
 const { applyTransfer, advanceTransfers, counterFee, transferDesk, transferEmails, callWait, targetBlock } = await load('game/transferMarket');
 
 const clubs = competitions.BSBL.teams;
@@ -112,6 +112,60 @@ test('inviting offers has a cooldown, and asking for more can improve the fee or
   assert.equal(outcomes.size, 2);
   assert.equal(initial.bids.length, 0);
   assert.equal(initial.context.history.transferMarket, undefined);
+});
+
+test('a selling GM can set a fee, keep other bids open and refuse an expensive final offer', () => {
+  const d = step(initial, sale);
+  const [bid, ...alternatives] = d.bids;
+  const ask = (fee, minutes = bid.minutes) => ({ type: 'negotiate', id: bid.id, terms: { fee, minutes } });
+  for (const invalid of [ask(bid.fee), ask(bid.fee - 1000), ask(bid.fee + 1), ask(Infinity), ask(1001000),
+    ask(bid.fee + 1000, bid.minutes - 1), ask(bid.fee, 29)]) {
+    assert.equal(act(d, invalid), null);
+  }
+  const walked = step(d, ask(1000000));
+  assert.deepEqual(walked.bids, alternatives);
+  assert.equal(walked.fund, d.fund);
+  assert.deepEqual(owners(walked, bid.playerId), [team.id]);
+  const custom = ask(bid.fee + 1000);
+  const reply = step(d, custom);
+  const [final, ...others] = reply.bids;
+  assert.deepEqual(others, alternatives);
+  assert.deepEqual(final.original, { fee: bid.fee, minutes: bid.minutes });
+  assert.equal(final.fee, custom.terms.fee);
+  assert.equal(final.minutes, bid.minutes);
+  assert.equal(final.expires, bid.expires);
+  assert.equal(act(reply, custom), null);
+  const declined = step(reply, { type: 'reject', id: final.id });
+  assert.deepEqual(declined.bids, alternatives);
+  assert.equal(declined.fund, d.fund);
+  assert.deepEqual(owners(declined, bid.playerId), [team.id]);
+});
+
+test('a loan counter can ask just for court time and its exact promise travels with the borrower', () => {
+  const prospect = team.roster.find(p => p.role === 'Prospect');
+  const listed = step(initial, { ...sale, kind: 'loan', playerId: prospect.id });
+  const bid = listed.bids.find(b => b.minutes < 28);
+  assert.ok(bid);
+  const terms = { fee: bid.fee, minutes: bid.minutes + 1 };
+  const action = { type: 'negotiate', id: bid.id, terms };
+  const reply = step(listed, action);
+  const restored = transferDesk(JSON.parse(JSON.stringify(reply.context)));
+  const [final] = restored.bids;
+  assert.deepEqual(final.original, { fee: bid.fee, minutes: bid.minutes });
+  assert.equal(final.minutes, terms.minutes);
+  assert.equal(final.fee, bid.fee);
+  assert.equal(final.expires, bid.expires);
+  assert.equal(restored.fund, initial.fund);
+  assert.equal(act(restored, { ...action, id: final.id }), null);
+  assert.ok(transferEmails(restored.context, String)[0].body.includes(terms.minutes + ' minutes'));
+  const signed = step(restored, { type: 'accept', id: final.id });
+  const player = member(signed, bid.clubId).club.roster.find(p => p.id === prospect.id);
+  assert.equal(player.loan.parentId, team.id);
+  assert.equal(player.plannedMinutes, terms.minutes);
+  assert.equal(player.contract.promisedMinutes, terms.minutes);
+  assert.equal(signed.moves[0].minutes, terms.minutes);
+  assert.equal(signed.fund, initial.fund + bid.fee);
+  assert.equal(act(signed, { type: 'accept', id: final.id }), null);
 });
 
 test('fee, role, competition, medical and registration are distinct decisions, charged once', () => {
@@ -317,6 +371,7 @@ test('a missing or damaged optional book cannot create budget or stale instructi
 
 test('an unprompted buyer makes a real, interruptible offer independent of the GM’s shortlist', () => {
   const announced = tick(initial, 4);
+  assert.equal(announced.races.length, 6);
   const race = announced.races[0];
   assert.equal(race.announced, true);
   assert.equal(announced.offer, undefined);
@@ -328,7 +383,7 @@ test('an unprompted buyer makes a real, interruptible offer independent of the G
   assert.deepEqual(tick(privateBook, 4).races, announced.races);
   const ignored = tick(announced, 7);
   assert.deepEqual(owners(ignored, race.playerId), [race.rival.clubId]);
-  assert.equal(ignored.moves.length, 1);
+  assert.equal(ignored.moves.length, announced.races.length);
   assert.equal(ignored.fund, initial.fund);
   const terms = proposal(announced, 'permanent', race.sellerId, race.playerId);
   const lead = step(announced, { ...terms, fee: Math.ceil(race.rival.fee * 1.25 / 1000) * 1000, minutes: 28 });
@@ -338,16 +393,35 @@ test('an unprompted buyer makes a real, interruptible offer independent of the G
   const signed = step(checked, { type: 'sign', id: lead.offer.id });
   const later = tick(signed, 7);
   assert.deepEqual(owners(later, race.playerId), [team.id]);
-  assert.equal(later.moves.length, 1);
+  assert.equal(later.moves.length, announced.races.length);
+  assert.equal(later.moves.filter(m => m.playerId === race.playerId).length, 1);
+  assert.deepEqual(later.moves.filter(m => m.playerId !== race.playerId), ignored.moves.filter(m => m.playerId !== race.playerId));
   assert.equal(later.races.length, 0);
   assert.equal(later.fund, initial.fund - lead.offer.fee);
 });
 
-test('all 17 league calendars generate independent offers within the window and rotate source leagues', async () => {
+test('the transfer register keeps the league at signing if a club changes division later', () => {
+  const IBL = competitions.IBL.teams.map(c => c.id);
+  const IB2 = competitions.IB2.teams.map(c => c.id);
+  const old = { season: 1, from: IBL[0], to: IB2[0], fromLeague: 'IBL', toLeague: 'IB2' };
+  [IBL[0], IB2[0]] = [IB2[0], IBL[0]];
+  const next = transferDesk({ ...context, clock: { ...context.clock, season: 2 },
+    history: { ...history, iberianPyramid: { IBL, IB2, season: 2 } } });
+  assert.equal(member(next, old.from).league, 'IB2');
+  assert.equal(member(next, old.to).league, 'IBL');
+  assert.equal(dealLeague(next, old, 'from'), 'IBL');
+  assert.equal(dealLeague(next, old, 'to'), 'IB2');
+  const legacy = { season: 1, from: old.from, to: team.id };
+  assert.equal(dealLeague(next, legacy, 'from'), undefined);
+  assert.equal(dealLeague(next, legacy, 'to'), 'BSBL');
+  assert.equal(dealLeague(next, { ...legacy, season: 2 }, 'from'), 'IB2');
+});
+
+test('every league calendar has independent races from all 17 competitions, with distinct clubs and durable registrations', async () => {
   const { transferDeadline } = await load('game/transferWindow');
   const { leagueKeys } = await load('data/competitions');
-  const sources = new Set();
   for (const key of leagueKeys) {
+    const sources = new Set();
     const league = competitions[key];
     const home = lockRosterContracts(league.teams[0]);
     const step = Math.max(4, Math.floor(transferDeadline(league.id) / 4));
@@ -356,18 +430,33 @@ test('all 17 league calendars generate independent offers within the window and 
     let state = start;
     for (let phase = 1; phase <= 3; phase++) {
       state = tick(state, step * phase);
-      const race = state.races.find(r => r.announced);
-      assert.ok(race, key + ' period ' + phase);
-      assert.notEqual(race.sellerId, home.id);
-      assert.notEqual(race.rival.clubId, home.id);
-      sources.add(member(state, race.sellerId).league);
-      state = tick(state, step * phase + 3);
-      assert.deepEqual(owners(state, race.playerId), [race.rival.clubId]);
+      const races = state.races.filter(r => r.announced);
+      assert.equal(races.length, phase === 3 ? 5 : 6, key + ' period ' + phase);
+      const participants = races.flatMap(r => [r.sellerId, r.rival.clubId]);
+      assert.equal(new Set(participants).size, participants.length);
+      assert.ok(!participants.includes(home.id));
+      for (const race of races) {
+        const source = member(state, race.sellerId).league;
+        assert.ok(!sources.has(source));
+        sources.add(source);
+        assert.deepEqual(owners(state, race.playerId), [race.sellerId]);
+      }
+      const reopened = transferDesk({ ...state.context, history: JSON.parse(JSON.stringify(state.context.history)) });
+      assert.deepEqual(reopened.races, races);
+      state = tick(reopened, step * phase + 3);
+      for (const race of races) {
+        assert.deepEqual(owners(state, race.playerId), [race.rival.clubId]);
+        const move = state.moves.find(m => m.playerId === race.playerId);
+        assert.equal(move.fromLeague, member(reopened, race.sellerId).league);
+        assert.equal(move.toLeague, member(reopened, race.rival.clubId).league);
+        assert.equal(move.fee, race.rival.fee);
+        assert.equal(move.eligibleRound, reopened.context.round + 1);
+      }
       assert.equal(state.fund, start.fund);
     }
-    assert.equal(state.moves.length, 3);
+    assert.deepEqual(sources, new Set(leagueKeys));
+    assert.equal(state.moves.length, leagueKeys.length);
     assert.equal(state.context.team, home);
     assert.deepEqual(state.races, []);
   }
-  assert.ok(sources.size > 10);
 });

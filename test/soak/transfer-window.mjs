@@ -55,6 +55,7 @@ export async function loadTransferChecks(load) {
 
   function open(league, season, team, history, clubs, fixtures) {
     const initial = checkWorld(team, history, season, true);
+    const openingMarket = availableMarket(history, team);
     let desk = transferDesk({ team, history, clubs, round: fixtures[0].round,
       clock: { season, clubGamesPlayed: 0, day: 0 } });
     const allocation = desk.fund;
@@ -99,6 +100,8 @@ export async function loadTransferChecks(load) {
     let game = 0, bids = 0;
     return {
       team: desk.context.team, history: desk.context.history,
+      freeAgents: openingMarket.length,
+      positions: new Set(openingMarket.map(e => e.player.position)).size,
       afterGame(team, history, day) {
         const round = fixtures[game++]?.round;
         if (!tradeWindowOpen({ history, round })) return history;

@@ -9,6 +9,7 @@ import { MAX_RECOMMENDED_ROSTER_SIZE } from './freeAgents';
 import { isNABLRules, NABL_RULES } from './competitionRules';
 import { seedShootingRatings } from './playerSkills';
 import { availableMarket } from './freeAgentMarket';
+import { testingFreeAgency } from './transferAgents';
 import { assignRivalRoles, canAdd, coverFloor, depth, positions, recruitRivals, recruitmentStrategy, requiredAfter, retentionScore, rivalAppearances, wageReserve,
   type RivalPlan, type RivalSeason } from './rivalPlanning';
 
@@ -173,7 +174,11 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       rivalRosters: {}, rivalSignings: deals, freeAgentMarket: market }, managed).map(({ player }) => player.id));
     for (const plan of plans) if (foreignNabl.has(plan.club.id)) plan.eligibleMarket = eligible;
   }
-  const signed = recruitRivals(plans, market, scout, (history.talentSeed ?? 0) + ':' + season);
+  // These players can still take rival offers through the normal opening-week
+  // process. The next offseason does not reserve them again.
+  const waiting = testingFreeAgency(market, season, history.talentSeed ?? 0);
+  const signed = recruitRivals(plans, market.filter(entry => !waiting.has(entry.player.id)), scout,
+    (history.talentSeed ?? 0) + ':' + season);
   report.marketSignings = signed.size;
   signed.forEach(id => used.add(id));
 

@@ -491,9 +491,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const nextRosterShortage = Math.max(0, MIN_ROSTER_SIZE - projectedSquadSize);
   const marketHistory = champion ? prepareProspectMarket(careerHistory, selectedTeam, currentSeason + 1, rngSeed) : careerHistory;
   const market = availableMarket(marketHistory, offseasonRoster?.team ?? selectedTeam, effectiveTeams);
-  const activeBids = Object.fromEntries(market.map((entry) => [entry.player.id,
-    getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0))]));
-  const hasRivalBids = Object.values(activeBids).some(Boolean);
+  const hasRivalBids = market.some(entry =>
+    getRivalBid(entry, teams, selectedTeam, careerHistory, currentSeason + (champion ? 1 : 0)));
   const clubGameCount = seasonFixtures.filter(game => game.homeTeamId === selectedTeam.id || game.awayTeamId === selectedTeam.id).length;
   const openingCampResult = careerHistory.campResults?.find(camp =>
     camp.season === currentSeason - 1 && selectedTeam.roster.some(player => player.id === camp.playerId));

@@ -19,48 +19,65 @@ export function bidders(d: TransferDesk, p: Player, seller: TransferClub, kind: 
   }).sort((a, b) => b.score - a.score || a.clubId.localeCompare(b.clubId));
 }
 
-// Three opportunities in a normal window. Pace them by the managed club's
-// games so byes cannot suppress a round. A window may end before the last one.
+// Three groups in a normal window. Use games played so byes cannot
+// suppress a round. A window may end before the last group.
 const bidInterval = (rules?: string) => Math.max(4, Math.floor(transferDeadline(rules) / 4));
 export function marketBidDue({ history, clock }: TransferDesk['context']) {
   const step = bidInterval(history.competitionRulesId);
   return clock.clubGamesPlayed > 0 && clock.clubGamesPlayed % step === 0 && clock.clubGamesPlayed <= step * 3;
 }
 
-// Rival clubs can initiate a deal without the manager making an approach.
-// Move between source leagues over time. Use IDs for the draw, never a private
-// shortlist, the displayed club names or the managed match random stream.
-export function openMarketBid(d: TransferDesk): TransferBook['races'][number] | undefined {
+// Distribute every competition across three dates. Shift the starting point
+// each season and draw from stable IDs, independent of presentation, private
+// shortlists and the random stream used by matches.
+export function openMarketBids(d: TransferDesk): TransferBook['races'] {
+  if (!d.open || !marketBidDue(d.context)) return [];
   const { history, clock } = d.context;
   const seed = history.talentSeed ?? 0;
   const stage = d.season + ':' + clock.clubGamesPlayed;
-  const step = bidInterval(history.competitionRulesId);
-  const index = (seededDrawKey(seed, 'league-market') + (d.season - 1) * 3 + clock.clubGamesPlayed / step) % leagueKeys.length;
+  const phase = clock.clubGamesPlayed / bidInterval(history.competitionRulesId);
+  const start = seededDrawKey(seed, 'league-market') + (d.season - 1) * 3 + 1;
   const rank = (id: string) => seededDrawKey(seed, id + ':bid:' + stage);
   const occupied = new Set([...d.races.map(r => r.playerId), d.offer?.playerId,
     ...d.moves.filter(m => m.season === d.season).map(m => m.playerId)]);
   const swap = history.clubTradeOffer;
   if (swap && !swap.closed && swap.sent.season === d.season) occupied.add(swap.incomingId);
-  const distance = (league: typeof leagueKeys[number]) => (leagueKeys.indexOf(league) - index + leagueKeys.length) % leagueKeys.length;
-  const sellers = d.world.filter(row => row.club.id !== d.clubId && row.club.roster.length > MIN_ROSTER_SIZE)
-    .sort((a, b) => distance(a.league) - distance(b.league) || rank(a.club.id) - rank(b.club.id) || a.club.id.localeCompare(b.club.id));
-
-  for (const seller of sellers) {
+  // A club can only make one of these bids at a time. Don't let a second
+  // signing spend the same allocation or change its first player's role.
+  const committed = new Set([d.clubId, ...d.races.flatMap(r => [r.rival.clubId, r.sellerId])]);
+  const leagues = new Map(d.world.map(entry => [entry.club.id, entry.league]));
+  const bids: TransferBook['races'] = [];
+  function approach(seller: TransferClub) {
     const roster = core(d, seller);
-    if (roster.filter(p => !p.loan).length <= MIN_ROSTER_SIZE) continue;
+    if (roster.filter(p => !p.loan).length <= MIN_ROSTER_SIZE) return;
     // An overloaded position or expiring deal is more likely to open up.
     const merit = (p: Player) => roster.filter(row => row.position === p.position).length * 4
       + (getPlayerContract(p, seller.club).yearsRemaining === 1 ? 4 : 0) + (rank(p.id) % 11);
     const available = roster.filter(p => !p.loan && !p.nextSeasonContract && !occupied.has(p.id)
       && !healthBlocked(d, seller, p)).sort((a, b) => merit(b) - merit(a) || a.id.localeCompare(b.id));
     for (const player of available) {
-      const leader = bidders(d, player, seller, 'permanent')[0];
+      const interested = bidders(d, player, seller, 'permanent').filter(b => !committed.has(b.clubId));
+      // Prefer a domestic move when a home bidder is close on sporting fit.
+      const leader = interested.find(b => leagues.get(b.clubId) === seller.league && b.score >= interested[0].score - 4)
+        ?? interested[0];
       if (!leader) continue;
       const buyer = d.world.find(row => row.club.id === leader.clubId)!;
       if (registrationBlock(d, seller, buyer, player, 'permanent', leader)) continue;
       const { clubId, clubName, fee, minutes } = leader;
-      return { playerId: player.id, sellerId: seller.club.id, rival: { clubId, clubName, fee, minutes },
-        expires: clock.clubGamesPlayed + 3, announced: true };
+      committed.add(seller.club.id);
+      committed.add(clubId);
+      occupied.add(player.id);
+      bids.push({ playerId: player.id, sellerId: seller.club.id, rival: { clubId, clubName, fee, minutes },
+        expires: clock.clubGamesPlayed + 3, announced: true });
+      return true;
     }
   }
+  for (let slot = phase - 1; slot < leagueKeys.length; slot += 3) {
+    const league = leagueKeys[(start + slot) % leagueKeys.length];
+    const sellers = d.world.filter(row => row.league === league && !committed.has(row.club.id)
+      && row.club.roster.length > MIN_ROSTER_SIZE)
+      .sort((a, b) => rank(a.club.id) - rank(b.club.id) || a.club.id.localeCompare(b.club.id));
+    sellers.some(approach);
+  }
+  return bids;
 }

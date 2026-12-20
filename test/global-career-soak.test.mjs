@@ -39,6 +39,11 @@ const seed = transfers ? Number(process.env.GM_SEED || 4427) : 4427, years = 40;
 function runWindow(key, season, team, history, clubs, schedule, totals) {
   const fixtures = schedule.filter(f => f.homeTeamId === team.id || f.awayTeamId === team.id);
   const market = transfers.open(key, season, team, { ...history, talentSeed: seed }, clubs, fixtures);
+  if (season > 1) {
+    totals.minFreeAgents = Math.min(totals.minFreeAgents ?? Infinity, market.freeAgents);
+    totals.minPositions = Math.min(totals.minPositions ?? Infinity, market.positions);
+    assert.ok(market.freeAgents > 0, key + ' has no opening market in season ' + season);
+  }
   ({ team, history } = market);
   for (let i = 0; i < fixtures.length; i++) history = market.afterGame(team, history);
   const yearly = market.close(team, history);

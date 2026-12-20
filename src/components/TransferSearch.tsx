@@ -13,6 +13,7 @@ import { approachBlock, targetBlock, type TransferAction, type TransferDesk } fr
 import type { Player, Team } from '../types/basketball';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
+import { RivalBids } from './RivalBids';
 import { WageInput } from './WageInput';
 import { useCurrency } from './useCurrency';
 import './transfer-search.css';
@@ -28,7 +29,8 @@ const defaultFilters = { query: '', league: '', position: '', budget: false, sor
 
 export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props & Shortlist & { targetId?: string }) {
   const { world, context: { history, team }, offer, fund, wageRoom } = desk;
-  const { compact, exact } = useCurrency();
+  const { compact } = useCurrency();
+  const recruitment = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState(defaultFilters);
   const [kind, setKind] = useState<TransferKind>(offer?.kind ?? 'permanent');
   const [selection, select] = useState(targetId ?? '');
@@ -72,6 +74,7 @@ export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props 
         <button type="button" className="secondary-action" disabled={desk.context.busy}
           onClick={() => onAction({ type: 'withdraw', id: offer.id, serial: desk.serial })}>Withdraw offer</button>
       </div>}
+      <RivalBids desk={desk} onShortlist={onShortlist}/>
     </section>;
   }
 
@@ -80,24 +83,16 @@ export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props 
   const first = Math.floor(selectedIndex / pageSize) * pageSize;
   const visible = results.slice(first, first + pageSize);
   return <section className="transfer-search" aria-label="Player search">
-    {desk.races.length > 0 && <section className="ts-races" aria-label="Active rival bids">
-      <h3>Active rival bids</h3>
-      {desk.races.map(({ sellerId, playerId, rival, expires, announced }) => {
-        const seller = member(desk, sellerId);
-        const player = seller?.club.roster.find(p => p.id === playerId);
-        if (!seller || !player) return null;
-        return <div key={playerId}>
-          <TeamLogo club={member(desk, rival.clubId)?.club} teamId={rival.clubId} teamName={rival.clubName} size={34} decorative/>
-          <p><b>{rival.clubName}</b> bid {exact(rival.fee)} for <b>{player.name}</b> from {seller.club.name} · {rival.minutes} min/game
-            <small>{timeLeft(desk.context, expires)}. The player may join them if you wait.</small></p>
-          <button className="secondary-action" type="button" onClick={() => {
-            setKind('permanent');
-            setFilters({ ...defaultFilters, query: player.name, league: seller.league });
-            select(player.id);
-          }}>{announced ? 'Approach' : 'Revisit'} {player.name}</button>
-        </div>;
-      })}
-    </section>}
+    <RivalBids desk={desk} onShortlist={onShortlist} onApproach={(id, name, league) => {
+      setKind('permanent');
+      setFilters({ ...defaultFilters, query: name, league });
+      select(id);
+      requestAnimationFrame(() => {
+        const profile = recruitment.current?.querySelector('.ts-profile');
+        profile?.querySelector<HTMLButtonElement>('.ts-actions button')?.focus({ preventScroll: true });
+        profile?.scrollIntoView({ block: 'nearest' });
+      });
+    }}/>
     <div className="ts-filters">
       <label>Search players and clubs
         <input type="search" value={filters.query} placeholder="Name, club or country" onChange={e => change({ query: e.target.value })}/>
@@ -128,7 +123,7 @@ export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props 
     {!target ? <div className="ts-empty">
       <p role="status">No {kind === 'loan' ? 'loan ' : ''}targets match these filters.</p>
       <button className="secondary-action" type="button" onClick={() => change(defaultFilters)}>Clear filters</button>
-    </div> : <div className="ts-layout">
+    </div> : <div className="ts-layout" ref={recruitment}>
       <aside className="ts-list" aria-label="Search results">
         <div className="ts-list-head">
           <span role="status">{first + 1}–{first + visible.length} of {results.length}</span>

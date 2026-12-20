@@ -1,4 +1,5 @@
-import type { Player, Team } from '../types/basketball';
+import type { Player, Position, Team } from '../types/basketball';
+import type { FreeAgentEntry } from '../types/careerSave';
 import { careerRng, playerRetiresThisOffseason } from './careerPipeline';
 import { getPlayerContract } from './contracts';
 import { playerPersonality, roleTarget } from './dressingRoom';
@@ -38,6 +39,34 @@ function representative(player: Pick<Player, 'id'>) {
 export function transferAgent(player: Pick<Player, 'id'>) {
   const { name, priority, brief } = representative(player);
   return { name, priority, brief };
+}
+
+/** Some agents wait for opening rosters to settle before committing. In a
+ * large class, leave one client per ten expiries (at most three per position)
+ * to negotiate in the ordinary free-agent market. Draw across wage bands so
+ * clubs with a small payroll can still participate. No new players are made. */
+export function testingFreeAgency(market: FreeAgentEntry[], season: number, seed: number) {
+  const entrants = new Map<Position, { id: string; wage: number; patience: number }[]>();
+  for (const { player, departure, rivalDepartureSeason } of market) {
+    if (rivalDepartureSeason !== season || departure?.kind !== 'Expired') continue;
+    const candidates = entrants.get(player.position) ?? [];
+    const { priority } = transferAgent(player);
+    const patience = careerRng('free-agency:' + seed + ':' + season + ':' + player.id)()
+      + (priority === 'minutes' || priority === 'winning' ? .5 : 0);
+    candidates.push({ id: player.id, wage: departure.annualWage, patience });
+    entrants.set(player.position, candidates);
+  }
+  const waiting = new Set<string>();
+  for (const candidates of entrants.values()) {
+    const count = Math.min(3, Math.floor(candidates.length / 10));
+    if (!count) continue;
+    candidates.sort((a, b) => a.wage - b.wage || a.id.localeCompare(b.id));
+    for (let band = 0; band < count; band++) {
+      const group = candidates.slice(Math.floor(band * candidates.length / count), Math.floor((band + 1) * candidates.length / count));
+      waiting.add(group.reduce((a, b) => a.patience >= b.patience ? a : b).id);
+    }
+  }
+  return waiting;
 }
 
 const roundFee = (n: number) => Math.max(1000, Math.round(n / 1000) * 1000);

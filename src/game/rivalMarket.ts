@@ -20,13 +20,20 @@ function activeDeals(history: CareerHistory, season: number) {
 
 /** Use the same signed players for league, playoff, and manual match entry points. */
 export function applyRivalRosters(clubs: Team[], history: CareerHistory, season: number, managedId: string): Team[] {
-  const deals = activeDeals(history, season);
+  const signings = new Map<string, RivalSigning[]>();
+  for (const deal of activeDeals(history, season)) {
+    const group = signings.get(deal.teamId);
+    if (group) group.push(deal);
+    else signings.set(deal.teamId, [deal]);
+  }
   const cores = clubs.map((club) => club.id === managedId ? club : { ...club, roster: rivalCoreRoster(history, club) });
+  if (!signings.size) return cores;
   const used = new Set(cores.flatMap((club) => club.roster.map((player) => player.id)));
   return cores.map((club) => {
-    if (club.id === managedId) return club;
+    const deals = signings.get(club.id);
+    if (club.id === managedId || !deals) return club;
     const recruits = deals.filter((deal) => {
-      if (deal.teamId !== club.id || used.has(deal.player.id)) return false;
+      if (used.has(deal.player.id)) return false;
       used.add(deal.player.id);
       return true;
     });

@@ -90,17 +90,25 @@ export function requiredAfter(plan: RivalPlan, position: Position) {
   return Math.max(missing, plan.required - plan.core.length - 1);
 }
 
-export function canAdd(plan: RivalPlan, position: Position, wage: number) {
-  const required = requiredAfter(plan, position);
-  return required < plan.target - plan.core.length && wage > 0 && wage + required * coverFloor <= plan.room;
+function spendingLimit(plan: RivalPlan, required: number) {
+  return required < plan.target - plan.core.length ? plan.room - required * coverFloor : 0;
 }
+
+export function canAdd(plan: RivalPlan, position: Position, wage: number) {
+  return wage > 0 && wage <= spendingLimit(plan, requiredAfter(plan, position));
+}
+
+type Price = { id: string; wage: number };
+const byPrice = (a: Price, b: Price) => a.wage - b.wage || a.id.localeCompare(b.id);
+// Three is the depth limit. Keep a spare and the potential signing.
+const priceCount = 5;
 
 /** Price the remaining vacancies with the same contracts as actual offers.
  * Each position keeps one alternative where possible, as bids are simultaneous.
  * Never count the same cheap player for two slots or as their own replacement. */
 export function wageReserve(plan: RivalPlan, market: FreeAgentEntry[]) {
   const team = { ...plan.club, roster: [...plan.core, ...plan.committed] };
-  const prices = new Map(positions.map(pos => [pos, [] as { id: string; wage: number }[]]));
+  const prices = new Map(positions.map(pos => [pos, [] as Price[]]));
   for (const { player, departure } of market) {
     const list = prices.get(player.position);
     if (!list || departure?.clubId === team.id || getFreeAgentInterest(player, team) === 'Unlikely') continue;
@@ -108,10 +116,13 @@ export function wageReserve(plan: RivalPlan, market: FreeAgentEntry[]) {
     if (wage > 0) list.push({ id: player.id, wage });
   }
   for (const list of prices.values()) {
-    list.sort((a, b) => a.wage - b.wage || a.id.localeCompare(b.id));
-    // Three is the position depth limit. Keep a spare and the potential signing.
-    list.splice(5);
+    list.sort(byPrice);
+    list.splice(priceCount);
   }
+  return reserveFor(plan, prices);
+}
+
+function reserveFor(plan: RivalPlan, prices: Map<Position, Price[]>) {
   function estimate(places: number, incoming?: Pick<Player, 'position' | 'id'>) {
     if (places < 0) return Infinity;
     const spare: number[] = [];
@@ -173,55 +184,96 @@ export function assignRivalRoles(plan: RivalPlan): Player[] {
 
 type Proposal = { plan: RivalPlan; player: Player; appeal: number; score: number };
 
-function propose(plan: RivalPlan, market: FreeAgentEntry[], scout: ReturnType<typeof rivalAppearances>, seed: string) {
+type Quote = Price & { entry: FreeAgentEntry; production: number; opinion: number };
+
+// With several hundred active clubs, asking for the same contract after every
+// lost bid dominates the offseason. Quotes live for one auction only. The
+// interest penalty starts at three players, when this position closes anyway.
+function quoteMarket(plan: RivalPlan, market: FreeAgentEntry[], scout: ReturnType<typeof rivalAppearances>, seed: string) {
+  const team = { ...plan.club, roster: [...plan.core, ...plan.committed] };
+  const quotes = new Map(positions.map(pos => [pos, [] as Quote[]]));
+  for (const entry of market) {
+    const { player, departure } = entry;
+    const list = quotes.get(player.position);
+    if (!list || departure?.clubId === team.id || (plan.eligibleMarket && !plan.eligibleMarket.has(player.id))
+      || getFreeAgentInterest(player, team) === 'Unlikely') continue;
+    const wage = createFreeAgentContract(player, team, departure?.annualWage).annualWage;
+    if (wage > 0) list.push({ id: player.id, entry, wage, production: scout.production(departure?.clubId, player.id),
+      opinion: careerRng('fit:' + seed + ':' + team.id + ':' + player.id)() * 4 });
+  }
+  for (const list of quotes.values()) list.sort(byPrice);
+  return quotes;
+}
+
+function propose(plan: RivalPlan, quotes: Map<Position, Quote[]>, signed: Set<string>): Proposal | undefined {
   const { club, strategy } = plan;
-  if (plan.eligibleMarket) market = market.filter(entry => plan.eligibleMarket!.has(entry.player.id));
-  const team = { ...club, roster: [...plan.core, ...plan.committed] };
-  const reserve = wageReserve(plan, market);
+  // Refresh the cheapest alternatives before each simultaneous round.
+  // Losing a bid can change a club's reserve even when its roster did not change.
+  const prices = new Map<Position, Price[]>();
+  for (const [position, list] of quotes) {
+    let length = 0;
+    for (const quote of list) if (!signed.has(quote.id)) list[length++] = quote;
+    list.length = length;
+    prices.set(position, list.slice(0, priceCount));
+  }
+  const reserve = reserveFor(plan, prices);
   const remaining = plan.target - plan.core.length - 1;
-  let best: Proposal | undefined;
+  const averageRoom = plan.room / (remaining + 1);
+  let best: Quote | undefined;
+  let bestScore = -Infinity;
   let leastShortfall = Infinity;
   let leastRequired = Infinity;
-  for (const { player, departure } of market) {
-    if (departure?.clubId === club.id || !positions.includes(player.position)) continue;
-    const count = depth(plan, player.position);
-    if (count >= 3 || getFreeAgentInterest(player, team) === 'Unlikely') continue;
-    const contract = createFreeAgentContract(player, club, departure?.annualWage);
-    const wage = contract.annualWage;
-    if (!canAdd(plan, player.position, wage)) continue;
-    // Prefer bids which can still fund a complete squad. In a thin market
-    // choose the smallest shortfall, preserving the hard floor in canAdd.
-    const shortfall = Math.max(0, wage + reserve(remaining, player) - plan.room);
-    const required = shortfall === 0 ? 0 : Math.max(0, wage + reserve(requiredAfter(plan, player.position), player) - plan.room);
-    if (required > leastRequired || (required === leastRequired && shortfall > leastShortfall)) continue;
-    // Only public production, asking price, age and opportunity drive the shortlist.
-    // The asking price comes from the same contract service as the managed team.
-    const production = scout.production(departure?.clubId, player.id);
+  for (const [position, list] of quotes) {
+    const count = depth(plan, position);
+    if (count >= 3 || !list.length) continue;
+    const mandatory = requiredAfter(plan, position);
+    const limit = spendingLimit(plan, mandatory);
     const need = count === 0 ? 32 : count === 1 ? 14 : 0;
-    const fit = ageFit(strategy, player.age);
-    const averageRoom = plan.room / (plan.target - plan.core.length);
-    const cost = Math.min(12, wage / averageRoom * (strategy === 'rebuild' ? 6 : 3));
-    const opinion = careerRng('fit:' + seed + ':' + club.id + ':' + player.id)() * 4;
-    const score = need + fit + production * (strategy === 'contend' ? 1.4 : 1) - cost + opinion;
-    if (best && required === leastRequired && shortfall === leastShortfall && (best.score > score || (best.score === score && best.player.id < player.id))) continue;
-    const minutes = count === 0 ? 28 : count === 1 ? 18 : 8;
-    const appeal = minutes + club.reputation * .06 + Math.log2(wage / 50000) * 4;
-    leastRequired = required;
-    leastShortfall = shortfall;
-    best = { plan, player: { ...player, contract }, appeal, score };
+    let fullCost = 0, minimumCost = 0;
+    for (let i = 0; i < list.length; i++) {
+      const { entry: { player }, wage, production, opinion } = list[i];
+      if (wage > limit) break;
+      // Beyond the cheapest five, every quote leaves the same alternatives.
+      if (i <= priceCount) {
+        fullCost = reserve(remaining, player);
+        minimumCost = mandatory === remaining ? fullCost : reserve(mandatory, player);
+      }
+      const shortfall = Math.max(0, wage + fullCost - plan.room);
+      const required = shortfall === 0 ? 0 : Math.max(0, wage + minimumCost - plan.room);
+      if (required > leastRequired || (required === leastRequired && shortfall > leastShortfall)) {
+        if (i >= priceCount) break;
+        continue;
+      }
+      const fit = ageFit(strategy, player.age);
+      const cost = Math.min(12, wage / averageRoom * (strategy === 'rebuild' ? 6 : 3));
+      const score = need + fit + production * (strategy === 'contend' ? 1.4 : 1) - cost + opinion;
+      if (best && required === leastRequired && shortfall === leastShortfall &&
+        (bestScore > score || (bestScore === score && best.id < player.id))) continue;
+      leastRequired = required;
+      leastShortfall = shortfall;
+      bestScore = score;
+      best = list[i];
+    }
   }
-  return best;
+  if (!best) return;
+  const { player, departure } = best.entry;
+  const count = depth(plan, player.position);
+  const minutes = count === 0 ? 28 : count === 1 ? 18 : 8;
+  const appeal = minutes + club.reputation * .06 + Math.log2(best.wage / 50000) * 4;
+  const contract = createFreeAgentContract(player, club, departure?.annualWage);
+  return { plan, player: { ...player, contract }, appeal, score: bestScore };
 }
 
 /** Simultaneous offers: the best role/pay/reputation package wins. Losing clubs can try again. */
 export function recruitRivals(plans: RivalPlan[], market: FreeAgentEntry[], scout: ReturnType<typeof rivalAppearances>, seed: string) {
   const signed = new Set<string>();
-  let available = market;
-  while (available.length) {
+  const bids = plans.filter(plan => plan.core.length < plan.target)
+    .map(plan => ({ plan, quotes: quoteMarket(plan, market, scout, seed) }));
+  while (signed.size < market.length) {
     const offers = new Map<string, Proposal>();
-    for (const plan of plans) {
+    for (const { plan, quotes } of bids) {
       if (plan.core.length >= plan.target) continue;
-      const bid = propose(plan, available, scout, seed);
+      const bid = propose(plan, quotes, signed);
       if (!bid) continue;
       const other = offers.get(bid.player.id);
       if (!other || other.appeal < bid.appeal || (other.appeal === bid.appeal && plan.club.id < other.plan.club.id)) {
@@ -234,7 +286,6 @@ export function recruitRivals(plans: RivalPlan[], market: FreeAgentEntry[], scou
       plan.room -= player.contract!.annualWage;
       signed.add(player.id);
     }
-    available = available.filter(({ player }) => !signed.has(player.id));
   }
   return signed;
 }

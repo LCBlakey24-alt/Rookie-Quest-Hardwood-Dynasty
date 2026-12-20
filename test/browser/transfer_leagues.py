@@ -1,6 +1,7 @@
 """Sell a player and borrow from abroad through the UI in every league, including local currency and a reload."""
 import asyncio
 import os
+import re
 from pathlib import Path
 from playwright.async_api import expect, async_playwright
 
@@ -18,6 +19,45 @@ async def select_league(page):
     toggle = button(page, 'Change league')
     if await toggle.is_visible() and await toggle.get_attribute('aria-expanded') != 'true':
         await toggle.click()
+
+
+async def negotiate(page, market, budget, opening, player):
+    # Work entirely in the current display currency. The club agreed to the
+    # opening fee, so ask for one extra minute whenever the role permits it.
+    first = market.locator('.market-bid').first
+    buyer = await first.locator('h4').text_content()
+    price = await first.locator('.market-amount b').text_content()
+    await first.get_by_role('button', name=re.compile('^Ask ')).click()
+    counter = first.get_by_label('Counter fee')
+    minutes = first.get_by_label('Requested minutes')
+    old = int(await minutes.input_value())
+    minimum = await counter.get_attribute('min')
+    assert int(minimum) == int(re.sub(r'\D', '', price))
+    send = button(first, 'Send counteroffer')
+    await counter.fill(str(int(minimum) + 1))
+    await expect(send).to_be_disabled()
+    await counter.fill(minimum)
+    await expect(send).to_be_disabled()
+    if old == 28:
+        await button(first, 'Cancel').click()
+        return False
+    await minutes.select_option(str(old + 1))
+    await send.click()
+    await expect(first).to_contain_text('Opening offer')
+    await expect(budget).to_have_text(opening)
+    await expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0, timeout=30000)
+    await page.reload()
+    await button(page, 'Continue').click()
+    await button(page, 'Transfer market').click()
+    await button(market, 'Your players').click()
+    await button(market, 'Manage offers for ' + player).click()
+    await expect(first.locator('h4')).to_have_text(buyer)
+    await expect(first.locator('.market-amount b')).to_have_text(price)
+    await expect(first.locator('.market-amount small')).to_have_text(str(old + 1) + ' min/game')
+    await expect(first).to_contain_text('Opening offer')
+    await expect(first.get_by_role('button', name=re.compile('^Ask '))).to_have_count(0)
+    await expect(budget).to_have_text(opening)
+    return True
 
 
 async def test_league(browser, league, limit):
@@ -52,6 +92,8 @@ async def test_league(browser, league, limit):
             else:
                 raise AssertionError('No opening offer at ' + title)
             departing = await market.locator('.market-sell .ts-hero h3').text_content()
+            revised = await negotiate(page, market, budget, opening, departing)
+            print(key, 'reloaded revised role' if revised else 'cancelled at maximum role', flush=True)
             await button(market, 'Accept sale').first.click()
             await button(market, 'Confirm sale').click()
             await expect(market.locator('.market-log')).to_contain_text(departing)

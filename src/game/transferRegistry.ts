@@ -1,5 +1,5 @@
 import type { Player, Team } from '../types/basketball';
-import { fixturesForLeague } from '../data/competitions';
+import { fixturesForLeague, leagueKeys } from '../data/competitions';
 import type { CareerHistory } from '../types/careerSave';
 import type { TradeContext } from './clubTrades';
 import { afterTransfer, tradeWindowOpen } from './transferWindow';
@@ -33,6 +33,17 @@ export function transferDesk(context: TradeContext): TransferDesk {
 }
 
 export const member = (d: TransferDesk, id: string) => d.world.find(e => e.club.id === id);
+
+// Early saves have no league stamps. Never guess an old Iberian tier from a
+// club's current position in the pyramid.
+export function dealLeague(d: TransferDesk, move: TransferMove, side: 'from' | 'to') {
+  const recorded = side === 'from' ? move.fromLeague : move.toLeague;
+  if (recorded && leagueKeys.includes(recorded)) return recorded;
+  const current = member(d, move[side])?.league;
+  if (move.season !== d.season && (current === 'IBL' || current === 'IB2')) return;
+  return current;
+}
+
 export const core = (d: TransferDesk, entry: TransferClub) => entry.club.id === d.clubId
   ? entry.club.roster : rivalCoreRoster(d.context.history, entry.base);
 
@@ -176,6 +187,7 @@ export function registerMove(d: TransferDesk, book: TransferBook, seller: Transf
     ...(outside && { trainingCalendar: fixturesForLeague(seller.league, d.season, undefined, homeIds)
       .filter(f => f.homeTeamId === from.id || f.awayTeamId === from.id).length }),
     playerId: p.id, playerName: p.name, from: from.id, to: to.id, fromName: from.name, toName: to.name,
+    fromLeague: seller.league, toLeague: buyer.league,
     fee: t.fee, minutes: t.minutes, annualWage: contract.annualWage };
   const transferMarket = { ...book, moves: [...book.moves, move],
     bids: book.bids.filter(b => b.playerId !== p.id), races: book.races.filter(r => r.playerId !== p.id),

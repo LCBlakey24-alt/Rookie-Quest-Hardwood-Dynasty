@@ -1,4 +1,5 @@
 import type { Team } from '../types/basketball';
+import type { LeagueKey } from '../data/competitions';
 import type { CareerHistory } from '../types/careerSave';
 import type { TradeContext } from './clubTrades';
 import type { TransferKind } from './transferAgents';
@@ -8,6 +9,8 @@ export type Terms = { fee: number; minutes: number };
 export type Bid = Terms & { clubId: string; clubName: string };
 export type ClubBid = Bid & {
   id: number; playerId: string; kind: TransferKind; reason: string; expires: number; unsolicited?: boolean; revised?: boolean;
+  /** Opening terms behind a negotiated final offer. Older fixed increases have no snapshot. */
+  original?: Terms;
 };
 export type Approach = Terms & {
   id: number; playerId: string; clubId: string; kind: TransferKind; expires: number;
@@ -18,6 +21,8 @@ export type Approach = Terms & {
 export type TransferMove = Terms & {
   season: number; game: number; playerName: string; playerId: string; kind: TransferKind;
   from: string; to: string; fromName: string; toName: string; annualWage: number;
+  /** Frozen at registration. A later promotion must not rewrite a transfer's competition. */
+  fromLeague?: LeagueKey; toLeague?: LeagueKey;
   eligibleRound?: number; trainingCalendar?: number;
   loanReport?: LoanReport;
 };
@@ -105,6 +110,7 @@ export function transferBook({ team, history, clock, round }: Pick<TradeContext,
       && Number.isInteger(offer.medical.game) && Number.isInteger(offer.medical.day) && typeof offer.medical.cleared === 'boolean'))
     && ['accepted','declined','counter','outbid'].includes(offer.status)) fresh.offer = offer;
   fresh.bids = Array.isArray(prior.bids) ? prior.bids.filter(b => validOffer(b) && validClub(b) && running(b)
+    && (b.original === undefined || (b.revised === true && validTerms(b.original)))
     && team.roster.some(p => p.id === b.playerId && !p.loan && !p.nextSeasonContract)) : [];
   fresh.calls = prior.calls && typeof prior.calls === 'object'
     ? Object.fromEntries(Object.entries(prior.calls).filter(([, until]) => Number.isInteger(until) && until > clock.clubGamesPlayed

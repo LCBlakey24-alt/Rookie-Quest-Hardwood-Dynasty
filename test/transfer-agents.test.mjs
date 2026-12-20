@@ -10,13 +10,30 @@ const { allStockClubs } = await load('data/competitions');
 const { getTeamAnnualWages, lockRosterContracts } = await load('game/contracts');
 const { playerPersonality } = await load('game/dressingRoom');
 const { rivalWageBudget } = await load('game/rivalRollover');
-const { preferenceReason, transferAgent, transferAsk, transferDemand, transferInterest, transferPreference, transferResponse } = await load('game/transferAgents');
+const { preferenceReason, testingFreeAgency, transferAgent, transferAsk, transferDemand, transferInterest, transferPreference, transferResponse } = await load('game/transferAgents');
 
 const clubs = allStockClubs.map(lockRosterContracts);
 const bristol = clubs.find(t => t.id === 'bristol-breakers');
 const buyer = clubs.find(t => t.id === 'london-lionsgate');
 const jamie = bristol.roster.find(p => p.id === 'bristol-10');
 const ruben = bristol.roster.find(p => p.id === 'bristol-9');
+
+test('agents leave real expired contracts from different wage bands open to first-week bids', () => {
+  const market = ['PG','SG','SF','PF','C'].flatMap(position => Array.from({ length: 36 }, (_, i) => ({
+    player: { ...jamie, id: position + i, position }, rivalDepartureSeason: 5,
+    departure: { kind: 'Expired', clubId: bristol.id, club: bristol.name, annualWage: 30000 + 5000 * i },
+  })));
+  const clients = testingFreeAgency(market, 5, 21);
+  assert.deepEqual(testingFreeAgency([...market].reverse(), 5, 21), clients);
+  assert.notDeepEqual(testingFreeAgency(market, 5, 12), clients);
+  assert.equal(clients.size, 15);
+  for (let i = 0; i < market.length; i += 12) {
+    assert.equal(market.slice(i, i + 12).filter(row => clients.has(row.player.id)).length, 1);
+  }
+  assert.equal(testingFreeAgency(market, 6, 21).size, 0);
+  assert.equal(testingFreeAgency(market.slice(0, 9), 5, 21).size, 0);
+  assert.equal(testingFreeAgency(market.map(row => ({ ...row, departure: undefined })), 5, 21).size, 0);
+});
 
 test('players keep the same representative and priorities across club and role changes', () => {
   const agents = new Set();

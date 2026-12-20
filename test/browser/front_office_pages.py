@@ -25,8 +25,8 @@ def check_club(browser, club, league, width, height, tv):
     menu = page.get_by_role('navigation', name='Main navigation')
     expect(menu).to_be_visible()
     tabs = menu.locator('button:enabled').evaluate_all('(buttons) => buttons.map(b => b.getAttribute("aria-label"))')
-    expected = ['Main menu', 'Dashboard', 'Inbox', 'GM Office', 'Roster', 'Development', 'Training',
-                'Tactics', 'Free Agents', 'Trade Centre']
+    expected = ['Main menu', 'Dashboard', 'Inbox', 'GM Office', 'Roster', 'Dressing room', 'Development',
+                'Training', 'Tactics', 'Transfer market', 'Free Agents', 'Trade Centre']
     if club == 'Orlando Comets':
         expected.extend(['College Basketball', 'Draft Room'])
     expected.extend(['Contracts', 'Contract Offers', 'Board & Finance', 'Staff', 'Schedule',

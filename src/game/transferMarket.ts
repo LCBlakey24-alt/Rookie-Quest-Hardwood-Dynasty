@@ -4,7 +4,7 @@ import type { GMMessage } from './gmCommunications';
 import { rivalManager, tradeWindowOpen, type TradeContext } from './clubTrades';
 import { seededDrawKey } from './competitionRules';
 import { gamesLeft } from './transferWindow';
-import { bidders, openMarketBid, marketBidDue } from './transferBids';
+import { bidders, openMarketBids, marketBidDue } from './transferBids';
 import { transferRequested } from './dressingRoom';
 import { transferAgent, transferInterest, transferPitch, transferPreference, transferResponse, type TransferKind } from './transferAgents';
 import { healthBlocked, member, registerMove, registrationBlock, rivalTerms, saleBlock, transferBook,
@@ -13,7 +13,8 @@ export { saleBlock, targetBlock, transferDesk, transferBook, type TransferDesk, 
 
 export type TransferAction = { serial: number } & (
   | { type: 'invite'; playerId: string; kind: TransferKind }
-  | { type: 'accept' | 'reject' | 'negotiate'; id: number }
+  | { type: 'accept' | 'reject'; id: number }
+  | { type: 'negotiate'; id: number; terms?: Terms }
   | ({ type: 'offer'; clubId: string; playerId: string; kind: TransferKind } & Terms)
   | { type: 'sign' | 'medical' | 'withdraw' | 'concede'; id: number }
 );
@@ -53,16 +54,35 @@ export function bidBlock(d: TransferDesk, bid: ClubBid) {
   const reason = registrationBlock(d, seller, buyer, p, bid.kind, bid);
   if (reason) return reason;
   const interest = transferInterest(p, seller.club, buyer.club, bid.kind, requested(d, p));
-  if (!interest || bid.fee > counterFee(interest.fee) || bid.minutes !== interest.minutes
+  const opening = bid.original ?? bid;
+  if (!interest || opening.fee > counterFee(interest.fee) || opening.minutes !== interest.minutes
+    || (bid.original && (!isImprovement(opening, bid) || !buyerAgrees(d, bid, opening, bid)))
     || transferResponse(p, seller.club, buyer.club, bid.kind, bid.fee, bid.minutes, requested(d, p)).status !== 'accepted')
     return 'The club or agent needs new terms.';
 }
 
 export function counterFee(fee: number) {
-  return fee + Math.ceil(fee * .08 / 1000) * 1000;
+  return Math.min(1000000, fee + Math.ceil(fee * .08 / 1000) * 1000);
 }
 
-function replyToBid(d: TransferDesk, bid: ClubBid, action: 'accept' | 'reject' | 'negotiate', book: TransferBook) {
+export function isImprovement(opening: Terms, ask: Terms) {
+  return validTerms(ask) && ask.fee >= opening.fee && ask.minutes >= opening.minutes
+    && (ask.fee > opening.fee || ask.minutes > opening.minutes);
+}
+
+// A club has a fixed negotiating limit for this player this season. Asking
+// for a bigger role uses part of the same allowance as asking for more cash.
+// The suggested fee is eight units, rounded up to a whole fee increment.
+// A temporary role is less of a commitment than a permanent rotation change.
+function buyerAgrees(d: TransferDesk, bid: ClubBid, opening: Terms, ask: Terms) {
+  const draw = seededDrawKey(d.context.history.talentSeed ?? 0, 'raise:' + d.season + ':' + bid.playerId + ':' + bid.clubId);
+  const flexibility = Math.floor(draw / 4);
+  const limit = draw % 4 === 0 ? 3 + flexibility % 5 : 8 + flexibility % 9;
+  const premium = 8 * (ask.fee - opening.fee) / Math.max(1000, counterFee(opening.fee) - opening.fee);
+  return premium + (ask.minutes - opening.minutes) * (bid.kind === 'loan' ? 2 : 3) <= limit;
+}
+
+function replyToBid(d: TransferDesk, bid: ClubBid, action: 'accept' | 'reject' | 'negotiate', book: TransferBook, ask?: Terms) {
   book.bids = book.bids.filter(b => b.id !== bid.id);
   if (action === 'reject') return save(d.context, book);
   if (bidBlock(d, bid)) return null;
@@ -71,10 +91,11 @@ function replyToBid(d: TransferDesk, bid: ClubBid, action: 'accept' | 'reject' |
   const p = seller.club.roster.find(p => p.id === bid.playerId)!;
   if (action === 'accept') return registerMove(d, book, seller, buyer, p, bid.kind, bid);
   if (bid.revised) return null;
-  const fee = counterFee(bid.fee);
-  const draw = seededDrawKey(d.context.history.talentSeed ?? 0, 'raise:' + d.season + ':' + p.id + ':' + bid.clubId);
-  if (draw % 4 !== 0 && !registrationBlock(d, seller, buyer, p, bid.kind, { ...bid, fee })) {
-    book.bids.unshift({ ...bid, id: ++book.serial, fee, revised: true, reason: 'We can stretch to your price. This is our final offer.' });
+  const terms = ask === undefined ? { fee: counterFee(bid.fee), minutes: bid.minutes } : ask;
+  if (!isImprovement(bid, terms)) return null;
+  if (buyerAgrees(d, bid, bid, terms) && !registrationBlock(d, seller, buyer, p, bid.kind, terms)) {
+    book.bids.unshift({ ...bid, id: ++book.serial, fee: terms.fee, minutes: terms.minutes, revised: true,
+      original: { fee: bid.fee, minutes: bid.minutes }, reason: 'We can commit to these terms. This is our final offer.' });
   }
   return save(d.context, book);
 }
@@ -149,7 +170,7 @@ export function applyTransfer(context: TradeContext, action: TransferAction): Re
   if (action.type === 'offer') return submit(d, action, book);
   if (action.type === 'accept' || action.type === 'reject' || action.type === 'negotiate') {
     const bid = d.bids.find(b => b.id === action.id);
-    return bid ? replyToBid(d, bid, action.type, book) : null;
+    return bid ? replyToBid(d, bid, action.type, book, action.type === 'negotiate' ? action.terms : undefined) : null;
   }
   const offer = d.offer;
   if (!offer || action.id !== offer.id) return null;
@@ -183,8 +204,11 @@ export function advanceTransfers(context: TradeContext, closing = false): Career
   if (book.lastGame !== undefined && book.lastGame >= game) return history;
   book.lastGame = game;
   let next = history;
-  for (const race of book.races.filter(r => closing || r.expires <= game)) {
-    book.races = book.races.filter(r => r !== race);
+  // Settle each due bid once. Later registrations recheck the actual
+  // post-deal rosters, even if two legacy bids share a buyer.
+  const due = book.races.filter(r => closing || r.expires <= game);
+  book.races = book.races.filter(r => !closing && r.expires > game);
+  for (const race of due) {
     const result = completeRival(transferDesk({ ...context, history: next }), book, race, context.round! + 1);
     if (result) {
       next = result.history;
@@ -197,10 +221,7 @@ export function advanceTransfers(context: TradeContext, closing = false): Career
   const marketDay = marketBidDue(context);
   if (game % 4 === 1 || requests.length || marketDay) {
     const d = transferDesk({ ...context, history: { ...next, transferMarket: book } });
-    if (marketDay) {
-      const bid = openMarketBid(d);
-      if (bid) book.races = [...book.races, bid];
-    }
+    if (marketDay) book.races = [...book.races, ...openMarketBids(d)];
     if (game % 4 !== 1 && !requests.length) {
       return { ...next, transferMarket: { ...book, serial: book.serial + 1 } };
     }
@@ -230,7 +251,7 @@ export function transferEmails(ctx: TradeContext, money: (n: number) => string) 
     return { id: 'bid-' + book.clubId + '-' + book.season + '-' + bid.id, channel: 'Email' as const,
       sender: rivalManager(bid.clubId) + ' · ' + bid.clubName, date: stamp(bid.expires - 3),
       subject: (bid.revised ? 'Revised offer for ' : bid.kind === 'loan' ? 'Loan bid for ' : 'Transfer bid for ') + p.name,
-      body: bid.clubName + (bid.revised ? ' can raise our offer to ' : ' would like to offer ') + money(bid.fee) + ' and ' + bid.minutes + ' minutes per game. ' + bid.reason
+      body: bid.clubName + (bid.revised ? ' have agreed to ' : ' would like to offer ') + money(bid.fee) + ' and ' + bid.minutes + ' minutes per game. ' + bid.reason
         + ' ' + transferAgent(p).name + ' represents the player. ' + due(bid.expires),
       transferLink: p.id, quiet: !bid.unsolicited || bid.revised };
   });

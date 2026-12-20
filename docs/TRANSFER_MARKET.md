@@ -7,11 +7,12 @@ Available on the GM review branch. The registration rules are fictional game rul
 - **Transfer market → Recruit players** searches the contracted squads in all 17 competitions. Search by name, city, nation or club. Choose a league, position and deal type. **Within budget** checks the asking fee and current wages. An individual player can still be ineligible.
 - **Shortlist** shares eight places with Free Agents. Use your scout to request a report and advance preparation. Estimates and recorded performances are separate. Exact hidden ratings and private medical records stay off the public screens.
 - **Send offer** proposes a club fee and a playing-time commitment. One incoming negotiation can be open at a time. Eight named representatives negotiate according to the player’s priorities. You can follow their current reply in **GM phone → Email → Review negotiation**. A counter loads editable terms. An improved rival bid still needs to be sent.
-- **Active rival bids** includes approaches initiated by other clubs. Beat their terms, concede the player to the rival now or withdraw. Withdrawing leaves the rival’s original deadline in place. Even if you lead, you still have to complete the signing. A competitor can sign at expiry if the deal remains legal. If a different registration takes away their wage room or fills their position, the agent updates you on your original terms.
+- **Active rival bids** shows deals that other clubs started. Choose **Show all bids** to see every player in contention. Bookmark a player even during another negotiation. **Approach** opens the selected player’s terms. Beat the other club, concede the player to the rival now or withdraw. Withdrawing leaves the original deadline in place. Even if you lead, you still have to complete the signing. A competitor can sign at expiry if the deal remains legal. If a different registration takes away their wage room or fills their position, the agent updates you on your original terms.
 - **Request medical** after terms are agreed. Clearance expires when the preparation day or game changes. Confirm to register. A failed or stale review blocks signing. A new signing goes into your rotation with the promised minutes. Check the lineup in Tactics.
-- **Your players** shows unsolicited bids and lets you invite permanent or loan offers. Compare the player’s preference and the reason for it with the highest fee. Ask for one increase, decline or confirm. A club may walk away from a counter. A request to leave can attract offers. No bid takes a managed player without your confirmation.
+- **Your players** shows unsolicited bids and lets you invite permanent or loan offers. Compare the player’s preference and the reason for it with the highest fee. A request to leave can attract offers. No bid takes a managed player without your confirmation.
+- **Ask** opens a counteroffer with a suggested fee. You can raise the price, ask for extra minutes at the original fee, or ask for both. Bigger demands use more of the club’s negotiating room. Clubs are more flexible on playing time for loans. There is one counter per bid. The bidder can walk away, leaving the other bids intact. A revised offer keeps the original expiry and still requires your acceptance and confirmation.
 - **Inbox → Transfer decisions** groups live bids by player and shows how many games remain. Select a row to open the right negotiation. The Dashboard and GM phone also link to the market. Agents and clubs send terms privately. Only confirmed moves appear in the public news.
-- **Loans & deals** keeps active loans above the rest of the log. Filter for your club, loans or rival moves. The ledger retains this season and two previous seasons. The phone’s public news covers confirmed moves. Fees for your players, current offers and agent replies are also available from the relevant GM screens.
+- **Loans & deals** keeps active loans above other moves. Filter the three-season register by club involvement, loans, league or season. A league matches either party at the time of registration. Promotion and relegation leave existing records intact. Earlier saves without a recorded division leave old Iberian tiers blank when the original division is uncertain. The fee totals cover your club’s current season. The phone’s public news covers confirmed moves.
 - **[Domestic swaps](GM_DOMESTIC_TRADES.md)** use a separate one-for-one proposal and the same deadline. Use **Free Agents** for unsigned players and **Contracts** for [renewal talks](DRESSING_ROOM.md).
 
 ## What changes hands
@@ -27,6 +28,10 @@ Loans run until the season changes. Reserve the place and future pay of a player
 The data contains **290 clubs and 3,456 opening players**. The pro market excludes the managed club from search, plus separate draft and free-agent signings outside the core roster. Other leagues use deterministic roster projections until a transfer brings a club into the persistent rival planning process. Outside competitions do not all simulate full games. The linked Iberian divisions retain their existing promotion and relegation rules.
 
 Bids normally last three managed games or until registration closes, whichever comes first. The active competition’s deadline governs the GM window for purchases, loans and swaps. Britain uses round 16. Elsewhere it falls two thirds of the way through the scheduled rounds, including byes.
+
+Other clubs approach players in three groups during the window. Each league has one opportunity to provide a target across the three dates, subject to player availability and bidder eligibility. For example, in Britain the first group appears after four games, the second after eight and the last after twelve. A club can only participate once in each group. The shortlist is private and has no effect on the selection. Offers for your players and responses to your own approaches run separately.
+
+When many contracts expire, some representatives test free agency after opening rosters settle. For every ten newly expired rival contracts at one position, one player waits until the new season, up to three per position across different wage bands. They are existing players. Normal first-week competition, registration, draft and wage rules still apply. Check **Free Agents** before advancing through the first fixture.
 
 | League | Region | Clubs | Players | Rounds | Last open round |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -60,11 +65,15 @@ export TRANSFER_EXPORT="$(mktemp -d)/bristol-market.json"
 python test/browser/transfer_market.py
 python test/browser/transfer_controller.py
 python test/browser/transfer_leagues.py
+TRANSFER_TOUR="$(mktemp -d)" python test/browser/transfer_windows.py
+TRANSFER_OPENERS=1 QA_WORKERS=3 python test/browser/all_club_openers.py
 python test/browser/league_trades.py
 python test/browser/gm_trade_inbox.py
 ```
 
-Set `CHROMIUM_PATH` to use an installed Chromium. `TRANSFER_EXPORT` saves a playable Bristol career mid-negotiation. The controller check imports this file into disposable Compact and TV profiles and tests the focus graph with a simulated gamepad. Set `SCREENSHOT_DIR` and `LEAGUE_SCREENSHOT_DIR` to capture the screens in the two market scenarios.
+Set `CHROMIUM_PATH` to use an installed Chromium. `TRANSFER_EXPORT` saves a playable Bristol career mid-negotiation. The controller check imports this file into disposable Compact and TV profiles and tests the focus graph with a simulated gamepad. Set `SCREENSHOT_DIR` and `LEAGUE_SCREENSHOT_DIR` to capture the screens in the two market scenarios. The window test exports and reimports one career per league and tries to beat a rival within budget. Set `TRANSFER_TOUR` to an empty directory to keep these seventeen JSON saves for playtesting.
+
+The optional opening-sale check plays the first fixture with each of the 290 clubs. It reloads the score, opens an unsolicited approach via the inbox, cancels, confirms, checks the exact fund credit and reloads again to check the register and roster.
 
 The optional full-schedule run uses normal simulated matches and save decoding, including postseason progression and the college draft where applicable. The seed defaults to 4427. Use `GM_SEED` to change it.
 

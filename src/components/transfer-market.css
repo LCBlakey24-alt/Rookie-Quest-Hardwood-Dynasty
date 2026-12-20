@@ -61,6 +61,8 @@
 .market-tags small { display: flex; align-items: center; gap: .4rem; }
 .market-bid p.warning { color: #ffd496; }
 .market-confirm { background: var(--club-ink); padding: .9rem; }
+.market-confirm .ts-offer { grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); margin-bottom: .7rem; }
+.market-confirm .wage-field { min-width: 0; }
 .market-confirm .ts-actions { margin-top: .75rem; }
 .market-ledger { background: var(--club-ink); padding: 1.2rem; }
 .market-log article, .market-log > p { padding: 1.1rem 1.2rem; border-top: 1px solid var(--office-edge); }
@@ -149,6 +151,16 @@
 }
 .market-log-heading button:hover { background: #24354a; }
 .market-log-heading button[aria-pressed=true] { border-color: var(--club-accent); color: var(--club-accent); }
+.market-archive {
+  display: flex; align-items: center; gap: .75rem 1.1rem; flex-wrap: wrap; width: 100%;
+  padding-top: .8rem; border-top: 1px solid var(--office-edge);
+}
+.gm-career-view .market-archive label {
+  display: flex; align-items: center; gap: .6rem; min-width: 0; font-size: .9rem;
+  color: var(--office-muted);
+}
+.gm-career-view .market-archive select { min-width: 0; width: auto; min-height: 2.55rem; font-size: 1rem; }
+.market-archive small { margin-left: auto; }
 .market-active-loan {
   box-shadow: inset 3px 0 var(--club-accent);
   background: linear-gradient(90deg,color-mix(in srgb, var(--club-accent) 7%,transparent), transparent 60%);
@@ -165,6 +177,9 @@
   .market-log-heading { padding: .8rem; }
   .market-log-heading [role=group] { display: grid; width: 100%; grid-template-columns: 1fr 1fr; }
   .market-log-heading button { padding: .4rem; }
+  .gm-career-view .market-archive label { width: 100%; justify-content: space-between; }
+  .gm-career-view .market-archive select { width: 73%; }
+  .market-archive small { margin-left: 0; margin-right: auto; }
 }
 
 .market-decisions { container-type: inline-size; min-width: 0; }

@@ -29,7 +29,7 @@ def saved(page):
 def reload(page):
     saved(page)
     page.reload()
-    click(page, 'Continue')
+    button(page, 'Continue').click(timeout=45000)
     expect(page.get_by_role('heading', name='Bristol Breakers', exact=True)).to_be_visible()
 
 
@@ -231,11 +231,29 @@ def loans(page, path, destination):
     outside = offers.filter(has_not_text='BSBL')
     international = outside.count() > 0
     offer = outside.first if international else offers.first
+    borrower = offer.locator('h4').text_content()
+    original_fee = offer.locator('.market-amount b').text_content()
+    promised = int(offer.locator('.market-amount small').text_content().split()[0])
+    if promised < 28:
+        offer.get_by_role('button', name=re.compile('^Ask ')).click()
+        fee = offer.get_by_label('Counter fee')
+        fee.fill(fee.get_attribute('min'))
+        expect(button(offer, 'Send counteroffer')).to_be_disabled()
+        promised += 1
+        offer.get_by_label('Requested minutes').select_option(str(promised))
+        fits(page, 'counter')
+        capture(page, 'counter', offer)
+        click(offer, 'Send counteroffer')
+        expect(offer).to_contain_text('Opening offer')
+        expect(offer.locator('h4')).to_have_text(borrower)
+        expect(offer.locator('.market-amount b')).to_have_text(original_fee)
+        expect(offer.locator('.market-amount small')).to_have_text(str(promised) + ' min/game')
     click(offer, 'Accept loan')
     click(offer, 'Cancel')
     click(offer, 'Accept loan')
     click(offer, 'Confirm loan')
     expect(market.locator('.market-log')).to_contain_text('Returns at season end to Bristol Breakers')
+    expect(market.locator('.market-log article')).to_contain_text(str(promised) + ' min/game')
     click(page, 'Contracts')
     expect(page.get_by_label('Returning loans')).to_contain_text(name)
     click(page, 'Transfer market')
@@ -260,6 +278,10 @@ def loans(page, path, destination):
     sim(page)
     click(page, 'Transfer market')
     click(market, 'Loans & deals')
+    outgoing = market.locator('.market-log article').filter(has_text=name)
+    expect(outgoing).to_contain_text(borrower)
+    expect(outgoing).to_contain_text(original_fee)
+    expect(outgoing).to_contain_text(str(promised) + ' min/game')
     if international:
         expect(market).to_contain_text('Host training')
     fits(page, 'deals')
@@ -273,8 +295,19 @@ def loans(page, path, destination):
     click(market, 'Recruit players')
     race = market.get_by_label('Active rival bids')
     expect(race).to_contain_text('Approach')
+    expect(race.get_by_role('article')).to_have_count(2)
     capture(page, 'race', market)
-    race.get_by_role('button', name=re.compile('Approach ')).first.click()
+    click(race, 'Show all bids')
+    expect(race.get_by_role('article')).to_have_count(6)
+    capture(page, 'races', race)
+    fits(page, 'races')
+    candidate = race.get_by_role('article').last
+    name_in_play = candidate.locator('h4').text_content()
+    click(candidate, 'Shortlist rival target ' + name_in_play)
+    saved(page)
+    click(candidate, 'Approach ' + name_in_play)
+    expect(market.locator('.ts-profile h3')).to_have_text(name_in_play)
+    expect(button(market, 'Remove from shortlist ' + name_in_play)).to_be_visible()
     expect(button(market, 'Improve on rival')).to_be_visible()
     page.locator('button.gm-phone-quick').filter(has_text='Email').click()
     phone = page.get_by_role('dialog', name='GM phone')
@@ -292,7 +325,8 @@ def loans(page, path, destination):
     page.keyboard.press('Escape')
     click(page, 'Dashboard')
     page.get_by_text('Simulation shortcuts', exact=True).click()
-    click(page, 'Finish Regular Season')
+    # A full slate can keep the renderer busy until after the click returns.
+    button(page, 'Finish Regular Season').click(timeout=120000)
     expect(button(page, 'Open Playoffs')).to_be_visible(timeout=120000)
     click(page, 'Transfer market')
     expect(market).to_contain_text('Window closed')
@@ -305,6 +339,14 @@ def loans(page, path, destination):
     capture(page, 'close', market)
     click(market, 'Other clubs')
     expect(market).not_to_contain_text('min/game')
+    controls = market.locator('.market-archive')
+    controls.get_by_label('Deal league').select_option('JPL')
+    deals = market.locator('.market-log article')
+    assert deals.count() >= 1
+    assert all('JPL' in row for row in deals.all_inner_texts())
+    capture(page, 'japan', market)
+    click(controls, 'Clear filters')
+    expect(controls.get_by_label('Deal league')).to_have_value('')
     click(market, 'All deals')
     click(page, 'Playoffs')
     for stage in ['Quarter-Finals', 'Semi-Finals', 'Final']:
@@ -342,6 +384,27 @@ def loans(page, path, destination):
                 assert move['loanReport']['sessions'] == 19
                 assert move['loanReport']['games'] == 0
     print('Bristol finished the season. The standing rival bid settled and both loans returned once.', flush=True)
+    # Seven more games give the first set of season-two bids time to settle.
+    # Return to the imported slot and exercise the cross-season register.
+    reload(page)
+    for _ in range(7):
+        sim(page)
+    reload(page)
+    click(page, 'Transfer market')
+    click(market, 'Loans & deals')
+    seasons = controls.get_by_label('Deal season')
+    seasons.select_option('2')
+    current = deals.all_inner_texts()
+    assert current and all('SEASON 2' in row.upper() for row in current)
+    click(market, 'My club')
+    expect(market).to_contain_text('No deals match this filter.')
+    seasons.select_option('1')
+    expect(deals).to_have_count(2)
+    assert all('SEASON 1' in row.upper() for row in deals.all_inner_texts())
+    capture(page, 'history', market)
+    click(controls, 'Clear filters')
+    expect(deals).to_have_count(len(current) + len(book['moves']))
+    print('Both seasons survived a cold reload and the club and season filters agreed with the export.', flush=True)
 
 
 with sync_playwright() as runner, TemporaryDirectory() as temp:

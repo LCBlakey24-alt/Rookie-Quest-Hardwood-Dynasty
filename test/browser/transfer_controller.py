@@ -75,6 +75,21 @@ def audit(browser, layout, source):
     check('Completed deal', 9)
     click('Recruit players', market)
     check('Recruitment', 15)
+    for _ in range(3):
+        click('Dashboard')
+        click('Quick Sim My Next Game')
+        expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0, timeout=30000)
+    click('Transfer market')
+    click('Recruit players', market)
+    bids = market.get_by_label('Active rival bids')
+    click('Show all bids', bids)
+    expect(bids.get_by_role('article')).to_have_count(6)
+    check('All rival bids', 25)
+    confirm(bids.get_by_role('button', name=re.compile('^Approach ')).last)
+    expect(market.get_by_role('button', name='Improve on rival')).to_be_visible()
+    click('Loans & deals', market)
+    click('My club', market)
+    check('Filtered register', 10)
     assert not failures, failures
     assert not errors, errors
     page.close()
