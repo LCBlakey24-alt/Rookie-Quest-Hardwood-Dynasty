@@ -59,7 +59,7 @@ test('list and compare show sample size without exposing scouting fields; report
     recruitment: { history: shortlist, onShortlist() {}, onReport() {} },
   }));
   assert.match(html, /13\.0 pts/);
-  assert.match(html, /No verified box scores recorded/);
+  assert.match(html, /No public game stats yet/);
   assert.match(html, /Not scouted/);
   assert.ok(html.indexOf(injured.name) < html.indexOf(hidden.name));
   assert.doesNotMatch(html, /Secret Private Playstyle|Private Injury Name|Best Overall|Best Prospect|Approved only|OVR|POT/);

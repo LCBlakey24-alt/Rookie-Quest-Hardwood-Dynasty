@@ -40,6 +40,11 @@ def live(browser, width, height, layout):
     expect(page.locator('main.live-coaching-page')).to_be_visible()
     # Only the prompts that do something here are shown.
     assert page.evaluate(PROMPTS) == ['Select', 'Play / Pause', 'Actions', 'Scroll'], page.evaluate(PROMPTS)
+    assert page.evaluate('''() => {
+        const content = document.querySelector('.live-match-workspace').getBoundingClientRect();
+        const prompts = document.querySelector('.hd-prompt-bar').getBoundingClientRect();
+        return content.bottom <= prompts.top && prompts.bottom <= window.innerHeight;
+    }'''), 'Controller prompts must not overlap the live match scroll area.'
     # The button that opened this screen is gone; the first press lands on the main action.
     main = page.locator('[data-controller-primary]')
     hit(DOWN)

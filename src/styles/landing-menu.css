@@ -452,6 +452,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   border-radius: 0; background: linear-gradient(105deg, #202b30f5, #111a1fe8 65%); color: #faf4eb;
   font-weight: 670; letter-spacing: .005em;
 }
+.gm-preview-badge { margin-inline-start: .35em; color: #d2b286; font-weight: 600; white-space: nowrap; }
 .gm-title-menu .gm-menu-button > svg:first-child {
   box-sizing: content-box; justify-self: stretch; padding-inline: .6rem; width: auto; border-right: 1px solid currentColor;
 }

@@ -253,7 +253,7 @@ export function LandingScreen(props: LandingProps) {
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
               </button>
               <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
-                <UserRound aria-hidden="true" size={18} />Solo Player Career<ChevronRight aria-hidden="true" size={20} />
+                <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
               </button>
               {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
                 <LogOut aria-hidden="true" size={18} />Quit to Desktop
@@ -270,7 +270,7 @@ export function LandingScreen(props: LandingProps) {
               <p>{desktopBridge() ? 'Careers are saved as files on this PC.' : 'Careers are kept in this browser.'} Export a file to take a career to another device or keep a separate backup.</p>
               {listError && <p role="status">{listError}</p>}
               {!cards && <p role="status">Looking for named careers…</p>}
-              {cards?.length === 0 && !listError && <p>No named careers yet.</p>}
+              {cards?.length === 0 && !listError && <div className="gm-menu-slot"><p>{desktopBridge() ? "No named careers saved on this PC yet." : "No named careers saved in this browser yet."}</p><button className="gm-menu-button" disabled={busy} onClick={props.onNewCareer}>Start a GM career</button></div>}
               {cards?.map((card) => (
                 <section key={card.id} className="gm-menu-slot">
                   <h3>{card.name}{card.id === props.activeId && <small> · Current</small>}</h3>

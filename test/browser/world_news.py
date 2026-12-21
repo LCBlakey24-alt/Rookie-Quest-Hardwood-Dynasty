@@ -28,7 +28,7 @@ with sync_playwright() as runner:
     button(phone, 'Close phone').click()
     button(page, 'Quick Sim My Next Game').click()
     phone = news()
-    scoreboard = phone.get_by_role('article', name='Simulated world scoreboard')
+    scoreboard = phone.get_by_role('article', name='Selected results from other leagues')
     expect(scoreboard.get_by_role('listitem')).to_have_count(4)
     first = scoreboard.inner_text()
     assert all(league in first for league in ('NABL', 'GBL', 'JPL', 'OPS')) or first.count('Round ') == 4
@@ -37,13 +37,13 @@ with sync_playwright() as runner:
     page.reload()
     button(page, 'Continue').click()
     phone = news()
-    scoreboard = phone.get_by_role('article', name='Simulated world scoreboard')
+    scoreboard = phone.get_by_role('article', name='Selected results from other leagues')
     assert scoreboard.inner_text() == first
     button(phone, 'Close phone').click()
     button(page, 'Dashboard').click()
     button(page, 'Quick Sim My Next Game').click()
     phone = news()
-    assert phone.get_by_role('article', name='Simulated world scoreboard').inner_text() != first
+    assert phone.get_by_role('article', name='Selected results from other leagues').inner_text() != first
     button(phone, 'Close phone').click()
 
     button(page, 'League').click()

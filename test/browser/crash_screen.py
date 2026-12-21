@@ -82,7 +82,7 @@ def recovery(browser, width, height, layout):
     expect(page.locator('[data-opening-decision]')).to_be_visible()
     nav.get_by_role('button', name='Board & Finance', exact=True).click()
     expect(nav.get_by_role('button', name='Board & Finance', exact=True)).to_have_attribute('aria-current', 'page')
-    expect(page.get_by_role('button', name='Ask supporters', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name='Preview fan reaction', exact=True)).to_be_visible()
     expect(crash).to_have_count(0)
     assert not errors, errors
     context.close()

@@ -43,7 +43,6 @@ export function PlayoffsScreen({
   const userSeed = playoffSeeds.find((seed) => seed.standing.teamId === userTeamId);
   const userQualified = Boolean(userSeed);
   const topSeed = playoffSeeds[0];
-  const lowestSeed = playoffSeeds.at(-1);
   const quarterFinalsComplete = quarterFinals.length > 0 && quarterFinals.every((matchup) => findMatchupResult(matchup, playoffResults));
   const semiFinalsComplete = semiFinals.length > 0 && semiFinals.every((matchup) => findMatchupResult(matchup, playoffResults));
   const finalComplete = !!final && !!findMatchupResult(final, playoffResults);
@@ -55,8 +54,8 @@ export function PlayoffsScreen({
         <div className="screen-heading">
           <div>
             <p className="eyebrow">BSBL Playoffs</p>
-            <h3>Playoff race locked</h3>
-            <p className="muted">Finish the regular season before the postseason bracket is generated.</p>
+            <h3>Playoffs begin after the regular season</h3>
+            <p className="muted">The top eight qualify. Matchups are set after the final regular-season game.</p>
           </div>
           <span className="chip">{gamesPlayed}/{totalGames} games played</span>
         </div>
@@ -64,32 +63,14 @@ export function PlayoffsScreen({
         <section className="playoff-summary-grid">
           <SummaryCard label="Games Remaining" value={(totalGames - gamesPlayed).toString()} helper="Regular season fixtures left" />
           <SummaryCard label="Playoff Places" value="Top 8" helper="Qualify for postseason" />
-          <SummaryCard label="Current Cut" value={standings[7]?.shortName ?? '—'} helper="8th seed right now" />
-          <SummaryCard label="Your Status" value={userQualified ? 'In' : 'Out'} helper="Based on current table" />
+          <SummaryCard label="Final playoff place" value={standings[7]?.played ? standings[7].shortName : '—'} helper="Current 8th place" />
+          <SummaryCard label="Your projection" value={!standings.find(row => row.teamId === userTeamId)?.played ? 'Unranked' : userQualified ? `Seed ${userSeed?.seed}` : 'Outside top eight'} helper="Based on current standings" />
         </section>
 
-        <section className="result-grid">
-          <article className="panel playoff-panel">
-            <div className="panel-header">
-              <div>
-                <p className="eyebrow">Playoff Picture</p>
-                <h3>Current projection</h3>
-              </div>
-              <span className="chip">Locked after season</span>
-            </div>
-            <div className="assistant-notes">
-              <PlayoffNote title="Top seed" body={topSeed ? `${topSeed.standing.teamName} currently lead the playoff race.` : 'No playoff race yet.'} />
-              <PlayoffNote title="Cutline" body={standings[7] ? `${standings[7].teamName} currently hold the final playoff place.` : 'Top 8 will qualify once the table forms.'} />
-              <PlayoffNote title="Your path" body={userQualified ? `Your club is currently seed ${userSeed?.seed}.` : 'Your club is currently outside the playoff places.'} />
-            </div>
-          </article>
-
-          <article className="panel playoff-panel">
-            <p className="eyebrow">Current Top 8</p>
-            <h3>Projected qualifiers</h3>
-            <SeedList seeds={playoffSeeds} userTeamId={userTeamId} />
-          </article>
-        </section>
+        {gamesPlayed > 0 && <article className="panel playoff-panel">
+          <h3>Projected qualifiers</h3>
+          <SeedList seeds={playoffSeeds.filter(seed => seed.standing.played > 0)} userTeamId={userTeamId} />
+        </article>}
       </section>
     );
   }
@@ -107,8 +88,7 @@ export function PlayoffsScreen({
 
       <section className="playoff-summary-grid">
         <SummaryCard label="Top Seed" value={topSeed?.standing.shortName ?? '—'} helper={topSeed ? topSeed.standing.teamName : 'Awaiting bracket'} />
-        <SummaryCard label="Lowest Seed" value={lowestSeed?.standing.shortName ?? '—'} helper={lowestSeed ? lowestSeed.standing.teamName : 'Awaiting bracket'} />
-        <SummaryCard label="Your Status" value={userQualified ? `Seed ${userSeed?.seed}` : 'Eliminated'} helper="Based on final table" />
+        <SummaryCard label="Your Status" value={userQualified ? `Seed ${userSeed?.seed}` : 'Did not qualify'} helper="Based on final table" />
         <SummaryCard label="Champion" value={champion?.standing.shortName ?? 'TBD'} helper={champion ? champion.standing.teamName : 'Final pending'} />
       </section>
 
@@ -128,20 +108,6 @@ export function PlayoffsScreen({
           </div>
         </article>
 
-        <article className="panel playoff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Race Story</p>
-              <h3>Seeds and threats</h3>
-            </div>
-            <span className="chip">Scout view</span>
-          </div>
-
-          <div className="assistant-notes">
-            <PlayoffNote title="Favourite" body={topSeed ? `${topSeed.standing.teamName} enter as the top seed with a ${topSeed.standing.wins}-${topSeed.standing.losses} record.` : 'No favourite yet.'} />
-            <PlayoffNote title="Dark horse" body={lowestSeed ? `${lowestSeed.standing.teamName} are the lowest seed but still alive in the bracket.` : 'No dark horse yet.'} />
-          </div>
-        </article>
       </section>
 
       {onCoachLive && <button className="primary-action playoff-action" onClick={onCoachLive}>Coach Playoff Game Live</button>}

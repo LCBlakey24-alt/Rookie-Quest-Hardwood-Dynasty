@@ -20,14 +20,15 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
   const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
   const userStanding = standings.find((standing) => standing.teamId === userTeamId);
   const userRank = userStanding ? standings.indexOf(userStanding) + 1 : 0;
-  const playoffTeams = standings.slice(0, BSBL_RULES.playoffQualifiers);
-  const chasingTeams = standings.slice(BSBL_RULES.playoffQualifiers);
-  const leader = standings[0];
-  const playoffCutline = standings[7];
-  const firstOut = standings[8];
-  const bestPointDifference = [...standings].sort((a, b) => b.pointDifference - a.pointDifference)[0];
-  const bestOffence = [...standings].sort((a, b) => b.pointsFor - a.pointsFor)[0];
-  const bestDefence = [...standings].sort((a, b) => a.pointsAgainst - b.pointsAgainst)[0];
+  const played = standings.filter((row) => row.played > 0);
+  const playoffTeams = standings.slice(0, BSBL_RULES.playoffQualifiers).filter(row => row.played > 0);
+  const chasingTeams = standings.slice(BSBL_RULES.playoffQualifiers).filter(row => row.played > 0);
+  const leader = played[0];
+  const playoffCutline = standings[7]?.played ? standings[7] : undefined;
+  const firstOut = standings[8]?.played ? standings[8] : undefined;
+  const bestPointDifference = [...played].sort((a, b) => b.pointDifference - a.pointDifference)[0];
+  const bestOffence = [...played].sort((a, b) => b.pointsFor / b.played - a.pointsFor / a.played)[0];
+  const bestDefence = [...played].sort((a, b) => a.pointsAgainst / a.played - b.pointsAgainst / b.played)[0];
 
   return (
     <section className={focusMode === 'My Team' ? 'league-screen compact-league-screen' : 'league-screen'}>
@@ -51,9 +52,9 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
       </p>}
 
       <section className="league-summary-grid">
-        <SummaryCard label="Your Position" value={userStanding ? ordinal(userRank) : '—'} helper={userStanding ? getTableStatus(userRank, standings.length) : 'Current table rank'} />
+        <SummaryCard label="Your Position" value={userStanding?.played ? ordinal(userRank) : 'Unranked'} helper={userStanding?.played ? getTableStatus(userRank) : 'No games played'} />
         <SummaryCard label="League Leader" value={leader?.shortName ?? '—'} helper={leader ? `${leader.wins}-${leader.losses} · ${formatPercentage(leader.winPercentage)}` : 'Awaiting results'} />
-        <SummaryCard label="Playoff Cutline" value={playoffCutline?.shortName ?? '—'} helper={firstOut ? `${firstOut.shortName} chasing from 9th` : 'Top 8 qualify'} />
+        <SummaryCard label="Final playoff place" value={playoffCutline?.shortName ?? '—'} helper={firstOut ? `${firstOut.shortName} chasing from 9th` : 'Top 8 qualify'} />
         <SummaryCard label="Games Remaining" value={`${totalGames - gamesPlayed}`} helper="Before playoff seeding locks" />
       </section>
 
@@ -69,12 +70,12 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
         <StatsTable label="BSBL regular season standings" columns={['Pos', 'Team', 'P', 'W', 'L', 'Win%', 'PF', 'PA', '+/-']}>
           {standings.map((standing, index) => (
             <tr key={standing.teamId} aria-current={standing.teamId === userTeamId ? 'true' : undefined}>
-              <td>{index + 1}</td>
+              <td>{standing.played ? index + 1 : '—'}</td>
               <th scope="row">
                 <div className="standings-team-cell">
                   <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-table-logo" decorative />
                   <div><strong>{standing.teamName}</strong>
-                    <span>{standing.nation} · {getTableStatus(index + 1, standings.length)}</span></div>
+                    <span>{standing.nation}{standing.played ? ` · ${getTableStatus(index + 1)}` : ""}</span></div>
                 </div>
               </th>
               <td>{standing.played}</td><td>{standing.wins}</td><td>{standing.losses}</td>
@@ -85,20 +86,19 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
         </StatsTable>
       </article>
 
-      {focusMode === 'League' && <>
+      {focusMode === 'League' && played.length > 0 && <>
         <section className="league-summary-panels">
         <article className="panel league-mini-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Table Intelligence</p>
-              <h3>Race notes</h3>
+              <h3>Playoff race</h3>
             </div>
-            <span className="chip">Scout view</span>
+            <span className="chip">{gamesPlayed === totalGames ? "Final" : "Provisional"}</span>
           </div>
           <div className="assistant-notes">
             <LeagueNote title="Title race" body={leader ? `${leader.teamName} currently set the pace at ${leader.wins}-${leader.losses}.` : 'The title race will form after fixtures are played.'} />
             <LeagueNote title="Playoff bubble" body={playoffCutline && firstOut ? `${playoffCutline.teamName} hold 8th while ${firstOut.teamName} chase from 9th.` : 'The playoff bubble is not active yet.'} />
-            <LeagueNote title="Your situation" body={userStanding ? `${userStanding.teamName} are ${ordinal(userRank)} with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Choose a team to track your league status.'} />
+            <LeagueNote title="Your situation" body={userStanding?.played ? `${userStanding.teamName} are ${ordinal(userRank)} with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Your team has not played yet.'} />
           </div>
         </article>
 
@@ -111,8 +111,8 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
             <span className="chip">Team form</span>
           </div>
           <div className="assistant-notes">
-            <LeagueNote title="Best offence" body={bestOffence ? `${bestOffence.teamName} lead scoring with ${bestOffence.pointsFor} points.` : 'Awaiting games.'} />
-            <LeagueNote title="Best defence" body={bestDefence ? `${bestDefence.teamName} have allowed ${bestDefence.pointsAgainst} points.` : 'Awaiting games.'} />
+            <LeagueNote title="Best offence" body={bestOffence ? `${bestOffence.teamName} score ${(bestOffence.pointsFor / bestOffence.played).toFixed(1)} points per game.` : 'Awaiting games.'} />
+            <LeagueNote title="Best defence" body={bestDefence ? `${bestDefence.teamName} allow ${(bestDefence.pointsAgainst / bestDefence.played).toFixed(1)} points per game.` : 'Awaiting games.'} />
             <LeagueNote title="Best differential" body={bestPointDifference ? `${bestPointDifference.teamName} sit at ${bestPointDifference.pointDifference >= 0 ? '+' : ''}${bestPointDifference.pointDifference}.` : 'Awaiting games.'} />
           </div>
         </article>
@@ -127,7 +127,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
               <p className="eyebrow">Playoff Zone</p>
               <h3>Top 8</h3>
             </div>
-            <span className="chip">In</span>
+            <span className="chip">{gamesPlayed === totalGames ? "Qualified" : "Current places"}</span>
           </div>
           <MiniTeamList logoSources={logoSources} standings={playoffTeams} />
         </article>
@@ -138,7 +138,7 @@ export function LeagueScreen({ focusMode, gamesPlayed, standings, teams, totalGa
               <p className="eyebrow">Chasing Pack</p>
               <h3>Outside looking in</h3>
             </div>
-            <span className="chip">Out</span>
+            <span className="chip">{gamesPlayed === totalGames ? "Not qualified" : "Current places"}</span>
           </div>
           <MiniTeamList logoSources={logoSources} standings={chasingTeams} startRank={9} />
         </article>
@@ -194,11 +194,9 @@ function LeagueNote({ body, title }: { body: string; title: string }) {
   );
 }
 
-function getTableStatus(rank: number, totalTeams: number) {
-  if (rank <= 3) return 'Contender';
-  if (rank <= 8) return 'Playoff zone';
-  if (rank <= Math.ceil(totalTeams * 0.75)) return 'Chasing pack';
-  return 'Struggling';
+function getTableStatus(rank: number) {
+  const places = rank - BSBL_RULES.playoffQualifiers;
+  return places <= 0 ? 'Playoff places' : `${places} place${places === 1 ? '' : 's'} below playoffs`;
 }
 
 function formatPercentage(value: number) {

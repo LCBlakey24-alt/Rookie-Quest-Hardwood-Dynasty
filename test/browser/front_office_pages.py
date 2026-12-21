@@ -41,8 +41,8 @@ def check_club(browser, club, league, width, height, tv):
 
     menu.get_by_role('button', name='Roster', exact=True).click()
     roster = page.get_by_role('group', name='Filter roster')
-    roster.get_by_role('button', name='Starters').click()
-    expect(roster.get_by_role('button', name='Starters')).to_have_attribute('aria-pressed', 'true')
+    roster.get_by_role('button', name='Starter role').click()
+    expect(roster.get_by_role('button', name='Starter role')).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('[data-profile-player]')).to_have_count(5)
     if club == 'Bristol Breakers':
         menu.get_by_role('button', name='League', exact=True).click()

@@ -27,7 +27,7 @@ const roleOrder: Record<PlayerRole, number> = {
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
 export function RosterScreen({ team, results, profileData, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
-  const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
+  const [filter, setFilter] = useState<'All' | 'Starter role' | 'Tired' | 'Injured' | 'High Upside'>('All');
   const [sortBy, setSortBy] = useState<'Role' | 'OVR' | 'POT' | 'Age' | 'PPG'>('Role');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const rosterPane = useRef<HTMLElement>(null);
@@ -65,7 +65,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
     return roleOrder[a.role] - roleOrder[b.role] || b.overall - a.overall;
   });
   const filteredRoster = sortedRoster.filter((player) => {
-    if (filter === 'Starters') return player.role === 'Starter';
+    if (filter === 'Starter role') return player.role === 'Starter';
     if (filter === 'Tired') return (player.fatigue ?? 0) >= 65;
     if (filter === 'Injured') return Boolean(player.injury);
     if (filter === 'High Upside') return player.potential - player.overall >= 8;
@@ -87,24 +87,21 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
         <div>
           <p className="eyebrow">Roster Management</p>
           <h3>{team.name} squad</h3>
-          <p className="muted">Review your starters, bench rotation, depth pieces, prospects and squad morale.</p>
         </div>
-        <span className="chip">{team.roster.length} players · {starters} starters</span>
+        <span className="chip">{team.roster.length} players · {starters} with starter role</span>
       </div>
 
       <section className="roster-summary-grid">
         <SummaryCard label="Avg Overall" value={averageOverall.toString()} helper="Current squad level" />
         <SummaryCard label="Avg Potential" value={averagePotential.toString()} helper="Future squad ceiling" />
-        <SummaryCard label="Fitness Watch" value={(tiredPlayers.length + injuredPlayers.length).toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
-        <SummaryCard label="Near Growth" value={readyToGrow.length.toString()} helper="75%+ development" />
+        <SummaryCard label="Availability flags" value={new Set([...tiredPlayers, ...injuredPlayers].map(({ id }) => id)).size.toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
+        <SummaryCard label="Close to next rating gain" value={readyToGrow.length.toString()} helper="75%+ development" />
       </section>
 
       <article className="panel roster-panel">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Full Squad</p>
-            <h3>Current Rotation</h3>
-            <p className="muted">Open a player’s name for their GM profile.</p>
+            <h3>Squad list</h3>
           </div>
           <span className="chip">{team.playStyle}</span>
         </div>
@@ -112,7 +109,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
         <div className="gm-roster-tools">
           <div className="option-row" role="group" aria-label="Filter roster">
             <span className="gm-tool-label">Show</span>
-            {(['All', 'Starters', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
+            {(['All', 'Starter role', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
               <button type="button" aria-pressed={filter === option} className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
                 {option}
               </button>
@@ -132,12 +129,12 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
             <span>Player</span>
             <span>Pos</span>
             <span>Age</span>
-            <span>Role</span>
+            <span>Squad role</span>
             <span>OVR</span>
             <span>POT</span>
             <span>Development</span>
             <span>Form</span>
-            <span title="Points / rebounds / assists per game">PTS / REB / AST</span>
+            <span>PTS / REB / AST per game</span>
           </div>
 
           {filteredRoster.map((player) => (
@@ -157,38 +154,19 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
         <article className="panel roster-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Squad Notes</p>
-              <h3>Assistant view</h3>
-            </div>
-            <span className="chip">Staff report</span>
-          </div>
-
-          <div className="assistant-notes">
-            {createSquadNotes(team).map((note) => (
-              <div className="assistant-note" key={note.title}>
-                <strong>{note.title}</strong>
-                <span>{note.body}</span>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="panel roster-panel">
-          <div className="panel-header">
-            <div>
               <p className="eyebrow">Core Players</p>
-              <h3>Leadership and ceiling</h3>
+              <h3>Squad ratings at a glance</h3>
             </div>
             <span className="chip">Squad view</span>
           </div>
 
           <div className="assistant-notes">
             <div className="assistant-note">
-              <strong>Squad Leader</strong>
+              <strong>Highest overall</strong>
               <span>{squadLeader.name} leads the roster at {squadLeader.overall} OVR.</span>
             </div>
             <div className="assistant-note">
-              <strong>Top Prospect</strong>
+              <strong>Highest potential</strong>
               <span>{bestProspect.name} has the highest ceiling at {bestProspect.potential} POT.</span>
             </div>
           </div>
@@ -216,14 +194,8 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
         </div>
       </article>
 
-      <article className="panel roster-panel">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Club Identity</p>
-            <h3>{team.shortName} legacy</h3>
-          </div>
-          <span className="chip">Founded {team.foundedYear}</span>
-        </div>
+      <details className="panel roster-panel">
+        <summary>Club history · Founded {team.foundedYear}</summary>
 
         <div className="assistant-notes">
           {profile && (
@@ -263,7 +235,7 @@ export function RosterScreen({ team, results, profileData, onChangePlayerPositio
             <span>{team.historicPlayers.join(' · ')}</span>
           </div>
         </div>
-      </article>
+      </details>
 
     </section>
   );
@@ -348,38 +320,6 @@ function Meter({ value }: { value: number }) {
       <span>{value}</span>
     </div>
   );
-}
-
-function createSquadNotes(team: Team) {
-  const injuredPlayers = team.roster.filter((player) => player.injury);
-  const tiredPlayers = team.roster.filter((player) => (player.fatigue ?? 0) >= 65);
-  const nearGrowth = team.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential);
-  const unfulfilledProspects = team.roster
-    .filter((player) => player.potential - player.overall >= 10)
-    .sort((a, b) => b.potential - b.overall - (a.potential - a.overall));
-  const notes = [];
-
-  if (injuredPlayers.length > 0) {
-    notes.push({ title: 'Medical watch', body: `${injuredPlayers[0].name} is carrying ${injuredPlayers[0].injury?.type}. Protect minutes until they recover.` });
-  }
-
-  if (tiredPlayers.length > 0) {
-    notes.push({ title: 'Fatigue watch', body: `${tiredPlayers[0].name} is at ${tiredPlayers[0].fatigue ?? 0} fatigue. Consider rest or a lower workload.` });
-  }
-
-  if (nearGrowth.length > 0) {
-    notes.push({ title: 'Development push', body: `${nearGrowth[0].name} is close to an OVR improvement. Meaningful minutes could help.` });
-  }
-
-  if (unfulfilledProspects.length > 0) {
-    notes.push({ title: 'Upside player', body: `${unfulfilledProspects[0].name} has a +${unfulfilledProspects[0].potential - unfulfilledProspects[0].overall} potential gap. Build a pathway if possible.` });
-  }
-
-  if (notes.length === 0) {
-    notes.push({ title: 'Squad stable', body: 'No major fitness or development concerns. Maintain rotation balance and protect morale.' });
-  }
-
-  return notes;
 }
 
 function getPlayerStatusTag(player: Player) {

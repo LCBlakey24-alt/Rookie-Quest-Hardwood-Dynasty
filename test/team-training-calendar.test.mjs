@@ -36,14 +36,14 @@ test('today opens the three-period editor with intensity, individual clear and a
   assert.match(output, /Morning coach/);
   assert.match(output, /Ellis North · Shooting Coach/);
   assert.match(output, /<option value="Hard" selected="">Hard/);
-  assert.match(output, /Clear day to rest/);
+  assert.match(output, /Clear team and player sessions/);
 });
 
 test('a match opens only its fixture note, even if old data has an editable session', () => {
   const output = html({ initialDay: day + 1 });
   assert.match(output, /Match day: vs Leeds/);
   assert.match(output, /No training sessions can be scheduled/);
-  assert.doesNotMatch(output, /Morning session|Clear day to rest/);
+  assert.doesNotMatch(output, /Morning session|Clear team and player sessions/);
 });
 
 test('a locked training date is read-only; repeat, weekly and offseason controls reflect available actions', () => {
@@ -53,8 +53,8 @@ test('a locked training date is read-only; repeat, weekly and offseason controls
   });
   assert.match(output, /This date is locked/);
   assert.match(output, /Morning session <select aria-label="Morning session" disabled=""/);
-  assert.doesNotMatch(output, /Clear day to rest|Use weekly training/);
-  assert.match(output, /Weekly training is active/);
+  assert.doesNotMatch(output, /Clear team and player sessions|Use weekly training/);
+  assert.match(output, /Weekly training is selected/);
   assert.match(output, /Repeat in following months/);
   assert.match(output, /Stop repeating/);
   assert.match(output, /Advance offseason training week/);

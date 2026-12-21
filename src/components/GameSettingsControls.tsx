@@ -17,14 +17,14 @@ export type GameSettingsProps = {
 
 const percent = (scale: number) => `${Math.round(scale * 100)}%`;
 
-function Choices<T extends string>({ title, value, choices, change }: {
-  title: string; value: T; choices: readonly T[]; change: (value: T) => void;
+function Choices<T extends string>({ title, value, choices, change, label }: {
+  title: string; value: T; choices: readonly T[]; change: (value: T) => void; label?: (value: T) => string;
 }) {
   return <fieldset className="hd-options-row hd-options-choices">
     <legend>{title}</legend>
     <div className="hd-options-segments">
       {choices.map(choice => <button key={choice} type="button" aria-pressed={choice === value}
-        onClick={() => change(choice)}>{choice === value && <Check size={14} aria-hidden="true" />}{choice}</button>)}
+        onClick={() => change(choice)}>{choice === value && <Check size={14} aria-hidden="true" />}{label ? label(choice) : choice}</button>)}
     </div>
   </fieldset>;
 }
@@ -73,8 +73,8 @@ export function GameSettingsControls(props: GameSettingsProps) {
   return <div className="hd-options">
     <section className="hd-options-section">
       <h3>Display</h3>
-      <Choices title="Interface layout" value={props.display} choices={['Normal', 'Compact', 'Ultra', 'TV']} change={props.onDisplay} />
-      <p className="hd-options-help">Compact and Ultra fit more rows on screen. TV enlarges controls on wider screens.</p>
+      <Choices title="Interface layout" value={props.display} choices={['Normal', 'Compact', 'Ultra', 'TV']} change={props.onDisplay} label={name => name === "Ultra" ? "Extra compact" : name === "Normal" ? "Standard" : name} />
+      <p className="hd-options-help">Compact layouts show more rows. TV uses larger controls on wide screens.</p>
       <label className="hd-options-row">Text size
         <select value={presentation.textSize} onChange={e => onPresentation({ ...presentation,
           textSize: Number(e.target.value) as PresentationPreferences['textSize'] })}>

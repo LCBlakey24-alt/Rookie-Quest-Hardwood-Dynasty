@@ -108,7 +108,7 @@ test('sample scores are deterministic after reload, do not depend on stepping or
   assert.deepEqual(latest, worldNews(JSON.parse(JSON.stringify(input))));
   assert.notDeepEqual(latest.scoreboard, worldNews({ ...input, worldSeed: 43 }).scoreboard);
   const markup = renderToStaticMarkup(createElement(GMWorldNews, { news: latest }));
-  assert.match(markup, /Simulated world scoreboard/);
-  assert.match(markup, /not full tables or career results/);
+  assert.match(markup, /Selected results from other leagues/);
+  assert.match(markup, /do not change saved league tables or career records/);
   assert.doesNotMatch(markup, /signed with|hidden ratings/);
 });

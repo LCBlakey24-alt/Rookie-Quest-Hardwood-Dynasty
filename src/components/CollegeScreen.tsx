@@ -39,8 +39,11 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
     <CompetitionHeading league="college" eyebrow={`NABL amateur scouting · Season ${state.season}`}
       title="US College Basketball" status={view.phase} />
     <article className="panel nabl-rules">
-      <p>96 fictional colleges · 16 conferences · 768 regular-season games · Two 20-minute halves</p>
-      <p>Conference tournament winners earn automatic bids. The national field has 76 teams; 12 opening games cut it to 64.</p>
+      <details>
+        <summary>College competition rules</summary>
+        <p>96 colleges · 16 conferences · Two 20-minute halves</p>
+        <p>Conference tournament winners qualify automatically. The national tournament starts with 76 teams; the opening round reduces that to 64.</p>
+      </details>
       {currentProSeason>state.season&&<p className="muted">College Season {state.season} carried forward from your previous pro year. Finish it to open the current class.</p>}
       {previous&&<p className="muted">Season {previous.season} winner: {idMap.get(previous.championId)?.name??previous.championId}.</p>}
       {currentProSeason>state.season&&view.champion&&<button className="secondary-action" disabled={busy} onClick={startCurrent}>Archive and open college season {currentProSeason}</button>}
@@ -112,7 +115,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
         <ul>{previous.reports.map(report=><li key={report.playerId}>{report.name}: {report.low}–{report.high} · {report.author} · {report.reviewedGames} games</li>)}</ul>
       </details> : null}
       <p>Track performance and request reports on up to 12 prospects. This is a scouting list, not a draft or signing screen.</p>
-      <p className="muted">Age on the board is age by the end of the draft year. A US player must be at least 19 and one year removed from high school. Eligibility is not a declaration.</p>
+      <p className="muted">Age on the board is age by the end of the draft year. A US player must be at least 19 and one year removed from high school. Eligible players must still meet the draft entry rules.</p>
       <div className="option-row">
         <label>School <select aria-label="Prospect school" value={school} onChange={e=>setSchool(e.target.value)}>
           <option value="all">All colleges</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}

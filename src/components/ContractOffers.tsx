@@ -40,7 +40,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
     <h3>Contract Offers</h3>
     <p className="muted">{offseason ? `Negotiate now for Season ${clock.season + 1}. Replies arrive immediately in the offseason.`
       : 'Free agents reply after the next simulated day. A player can still sign elsewhere if you advance through a fixture.'}</p>
-    {blocked && <p role="status">Offers are unavailable until the club can advance its week or enters the offseason.</p>}
+    {blocked && <p role="status">Offers are paused. Finish the current game or advance to the next preparation day.</p>}
     {current && (active || current.closed === 'signed') && <article className="panel" aria-label="Negotiation status">
       <h4>{current.playerName}</h4>
       <p>{describeTerms(current.terms)} · {exact(current.terms.annualWage * current.terms.yearsRemaining)} total</p>

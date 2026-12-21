@@ -27,7 +27,7 @@ type InboxScreenProps = {
   selectedTeam: Team;
   standings: Standing[];
   userStanding: Standing | undefined;
-  onNavigate: (view: 'Dashboard' | 'Tactics' | 'Development' | 'Board & Finance') => void;
+  onNavigate: (view: 'Dashboard' | 'Tactics' | 'Development' | 'Board & Finance' | 'Contracts' | 'Results') => void;
 };
 
 export function InboxScreen({
@@ -61,7 +61,7 @@ export function InboxScreen({
   const [readIds, setReadIds] = useState<string[]>([]);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [snoozedIds, setSnoozedIds] = useState<string[]>([]);
-  const [filter, setFilter] = useState<'All' | 'Unread' | 'Pinned' | 'Snoozed'>('All');
+  const [filter, setFilter] = useState<'All' | 'Unread' | 'Pinned' | 'Hidden'>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'Any' | InboxMessageType>('Any');
 
@@ -95,7 +95,7 @@ export function InboxScreen({
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
   const snoozedSet = useMemo(() => new Set(snoozedIds), [snoozedIds]);
   const visibleMessages = messages
-    .filter((message) => (filter === 'Snoozed' ? snoozedSet.has(message.id) : !snoozedSet.has(message.id)))
+    .filter((message) => (filter === 'Hidden' ? snoozedSet.has(message.id) : !snoozedSet.has(message.id)))
     .filter((message) => (filter === 'Unread' ? !readSet.has(message.id) : filter === 'Pinned' ? pinnedSet.has(message.id) : true))
     .filter((message) => {
       const query = searchTerm.trim().toLowerCase();
@@ -103,17 +103,17 @@ export function InboxScreen({
       return `${message.title} ${message.body} ${message.tag} ${message.type}`.toLowerCase().includes(query);
     })
     .sort((a, b) => Number(pinnedSet.has(b.id)) - Number(pinnedSet.has(a.id)) || getPriorityWeight(b.priority) - getPriorityWeight(a.priority));
-  const highPriorityMessages = visibleMessages.filter((message) => message.priority === 'High');
   const inboxMessages = messages.filter((message) => !snoozedSet.has(message.id));
+  const highPriorityMessages = inboxMessages.filter((message) => message.priority === 'High');
   const counts = {
     All: inboxMessages.length,
     Unread: inboxMessages.filter((message) => !readSet.has(message.id)).length,
     Pinned: inboxMessages.filter((message) => pinnedSet.has(message.id)).length,
-    Snoozed: messages.filter((message) => snoozedSet.has(message.id)).length,
+    Hidden: messages.filter((message) => snoozedSet.has(message.id)).length,
   };
   const types = [...new Set(visibleMessages.map((message) => message.type))];
   const listed = typeFilter === 'Any' ? visibleMessages : visibleMessages.filter((message) => message.type === typeFilter);
-  const nextAction = getRecommendedAction(visibleMessages);
+  const nextAction = getRecommendedAction(inboxMessages);
   const toggle = (setter: typeof setReadIds, id: string) => setter((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
 
   return (
@@ -122,23 +122,23 @@ export function InboxScreen({
         <div>
           <p className="eyebrow">Manager Inbox</p>
           <h3>Club updates</h3>
-          <p className="muted">Key messages from your staff, medical team, board and match analysts.</p>
         </div>
-        <span className="chip">{highPriorityMessages.length ? `${highPriorityMessages.length} urgent` : 'Up to date'}</span>
+        <span className="chip">{highPriorityMessages.length ? `${highPriorityMessages.length} urgent` : 'No urgent decisions'}</span>
       </div>
 
-      <article className="panel gm-inbox-next" data-priority={nextAction.priority}>
+      {nextAction && <article className="panel gm-inbox-next" data-priority={nextAction.priority}>
         <div>
           <p className="eyebrow">Recommended action</p>
           <strong>{nextAction.title}</strong>
           <span className="muted">{nextAction.body}</span>
+          {getMessageAction(nextAction, onNavigate)}
         </div>
-      </article>
+      </article>}
 
       <article className="panel gm-inbox-panel">
         <div className="gm-inbox-toolbar">
           <div className="gm-inbox-filters" role="group" aria-label="Show messages">
-            {(['All', 'Unread', 'Pinned', 'Snoozed'] as const).map((option) => (
+            {(['All', 'Unread', 'Pinned', 'Hidden'] as const).map((option) => (
               <button type="button" className="option-button" aria-pressed={filter === option} key={option} onClick={() => setFilter(option)}>
                 {option} <span className="gm-inbox-count">{counts[option]}</span>
               </button>
@@ -156,11 +156,10 @@ export function InboxScreen({
         </div>}
 
         {listed.length === 0 ? (
-          <p className="gm-inbox-empty"><strong>No messages match current filters.</strong> Try another filter, unsnoozing, or clearing your search.</p>
+          <p className="gm-inbox-empty">No matching messages. Try a different filter or clear your search.</p>
         ) : <ul className="gm-inbox-list" aria-label={`${listed.length} message${listed.length === 1 ? '' : 's'}`}>
           {listed.map((message) => {
             const unread = !readSet.has(message.id);
-            const overdue = (message.dueRound ?? Number.MAX_SAFE_INTEGER) < currentRound && unread;
             return <li key={message.id} className="gm-inbox-item" data-unread={unread || undefined} data-priority={message.priority}>
               <span className="gm-inbox-dot" aria-hidden="true" />
               <div className="gm-inbox-main">
@@ -173,20 +172,13 @@ export function InboxScreen({
                 <div className="gm-inbox-meta">
                   <span className="gm-inbox-pill">{message.type}</span>
                   <span className="gm-inbox-pill">{message.tag}</span>
-                  {message.dueRound && <span className="gm-inbox-pill" data-kind={overdue ? 'high' : undefined}>{overdue ? `Overdue · R${message.dueRound}` : `Due R${message.dueRound}`}</span>}
                 </div>
               </div>
               <div className="gm-inbox-actions">
                 {getMessageAction(message, onNavigate)}
                 <button type="button" className="gm-inbox-link" onClick={() => toggle(setReadIds, message.id)}>{unread ? 'Mark read' : 'Mark unread'}</button>
                 <button type="button" className="gm-inbox-link" onClick={() => toggle(setPinnedIds, message.id)}>{pinnedSet.has(message.id) ? 'Unpin' : 'Pin'}</button>
-                <button type="button" className="gm-inbox-link" onClick={() => toggle(setSnoozedIds, message.id)}>{snoozedSet.has(message.id) ? 'Unsnooze' : 'Snooze'}</button>
-                {message.type === 'Fixture' && (
-                  <button type="button" className="gm-inbox-link" onClick={() => {
-                    setReadIds((current) => current.includes(message.id) ? current : [...current, message.id]);
-                    setSnoozedIds((current) => current.includes(message.id) ? current : [...current, message.id]);
-                  }}>Resolve</button>
-                )}
+                <button type="button" className="gm-inbox-link" onClick={() => toggle(setSnoozedIds, message.id)}>{snoozedSet.has(message.id) ? 'Restore' : 'Hide'}</button>
               </div>
             </li>;
           })}
@@ -196,7 +188,7 @@ export function InboxScreen({
           <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => [...new Set([...current, ...listed.map((message) => message.id)])])}>Mark all shown as read</button>
           <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => current.filter((id) => !listed.some((message) => message.id === id)))}>Mark all shown as unread</button>
           {counts.Pinned > 0 && <button type="button" className="gm-inbox-link" onClick={() => setPinnedIds([])}>Clear pins</button>}
-          {counts.Snoozed > 0 && <button type="button" className="gm-inbox-link" onClick={() => setSnoozedIds([])}>Unsnooze all ({counts.Snoozed})</button>}
+          {counts.Hidden > 0 && <button type="button" className="gm-inbox-link" onClick={() => setSnoozedIds([])}>Restore all ({counts.Hidden})</button>}
         </div>
       </article>
     </section>
@@ -228,11 +220,10 @@ function createInboxMessages({
     messages.push({
       id: `latest-result-${latestResult.homeTeamId}-${latestResult.awayTeamId}-${latestResult.homeScore}-${latestResult.awayScore}`,
       type: 'Result',
-      title: userPlayed ? (userWon ? 'Club win recorded' : 'Club loss recorded') : 'League result recorded',
+      title: userPlayed ? (userWon ? 'Club win' : 'Club loss') : 'League result',
       body: latestResult.summary,
       tag: userPlayed ? (userWon ? 'Win' : 'Loss') : 'League',
-      priority: userPlayed && !userWon ? 'High' : 'Normal',
-      dueRound: currentRound + 1,
+      priority: 'Normal',
     });
   }
 
@@ -249,7 +240,7 @@ function createInboxMessages({
       title: `${report.playerName} improves to ${report.overallAfter} OVR`,
       body: `OVR ${report.overallBefore} → ${report.overallAfter} · ${report.minutes} minutes played · +${report.progressGain} progress points.`,
       tag: 'Growth',
-      priority: 'High',
+      priority: 'Normal',
     });
   });
 
@@ -291,7 +282,7 @@ function createInboxMessages({
       id: `fatigue-warning-${mostTired.playerId}-${mostTired.nextFatigue}`,
       type: 'Medical',
       title: 'Fatigue levels rising across the rotation',
-      body: `${mostTired.playerName} is at ${mostTired.nextFatigue} fatigue. Consider lowering minutes or using Conditioning training.`,
+      body: `${mostTired.playerName} is at ${mostTired.nextFatigue} fatigue. Consider reducing their minutes or scheduling recovery.`,
       tag: 'Fatigue',
       priority: mostTired.nextFatigue >= 80 ? 'High' : 'Normal',
       dueRound: currentRound + 1,
@@ -343,11 +334,11 @@ function createInboxMessages({
     });
   }
 
-  messages.push({
-    id: `league-position-${leaguePosition}-${userStanding?.wins ?? 0}-${userStanding?.losses ?? 0}`,
+  if (userStanding?.played && leaguePosition > 0) messages.push({
+    id: `league-position-${leaguePosition}-${userStanding.wins}-${userStanding.losses}`,
     type: 'Squad',
-    title: leaguePosition > 0 ? `League position: ${getOrdinalPosition(leaguePosition)}` : 'League position pending',
-    body: userStanding ? `${selectedTeam.name} have a ${userStanding.wins}-${userStanding.losses} record with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Simulate your first game to generate a league position.',
+    title: `League position: ${getOrdinalPosition(leaguePosition)}`,
+    body: `${selectedTeam.name} have a ${userStanding.wins}-${userStanding.losses} record with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.`,
     tag: 'Table',
     priority: leaguePosition > 0 && leaguePosition > Math.ceil(standings.length / 2) ? 'Normal' : 'Low',
   });
@@ -360,22 +351,8 @@ function createInboxMessages({
 }
 
 function getRecommendedAction(messages: InboxMessage[]) {
-  const urgent = messages.find((message) => message.priority === 'High');
-  if (urgent) {
-    return { title: urgent.title, body: urgent.body, priority: urgent.priority };
-  }
-
-  const fixture = messages.find((message) => message.type === 'Fixture');
-  if (fixture) {
-    return { title: fixture.title, body: fixture.body, priority: fixture.priority };
-  }
-
-  const board = messages.find((message) => message.type === 'Board');
-  if (board) {
-    return { title: board.title, body: board.body, priority: board.priority };
-  }
-
-  return { title: 'No urgent action', body: 'Your inbox has no immediate high-priority decisions.', priority: 'Low' as const };
+  return messages.find((message) => message.priority === 'High')
+    ?? messages.find((message) => message.type === 'Fixture');
 }
 
 function getPriorityWeight(priority: InboxMessage['priority']) {
@@ -415,7 +392,15 @@ function getMessageAction(
   }
 
   if (message.type === 'Fixture') {
-    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Dashboard')}>Open Dashboard</button>;
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate(message.tag === 'Preview' ? 'Tactics' : 'Dashboard')}>{message.tag === 'Preview' ? 'Review tactics' : 'Go to dashboard'}</button>;
+  }
+
+  if (message.type === 'Result') {
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Results')}>View results</button>;
+  }
+
+  if (message.tag === 'Contract') {
+    return <button type="button" className="option-button gm-inbox-open" onClick={() => onNavigate('Contracts')}>View contracts</button>;
   }
 
   return null;

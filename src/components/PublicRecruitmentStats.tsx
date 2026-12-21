@@ -1,7 +1,7 @@
 import { publicPhaseLabels, type PublicRecruitmentLine } from '../game/publicRecruitment';
 
 export function PublicRecruitmentStats({ name, lines }: { name: string; lines: PublicRecruitmentLine[] }) {
-  if (!lines.length) return <p className="muted">No verified box scores recorded.</p>;
+  if (!lines.length) return <p className="muted">No public game stats yet.</p>;
   const games = lines.reduce((total, row) => total + row.games, 0);
   return <details>
     <summary>{name} · Public box scores ({games} recorded)</summary>

@@ -39,14 +39,16 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
   }, [latestResult?.fixtureId, latestResult?.homeTeamId, latestResult?.awayTeamId, latestResult?.homeScore, latestResult?.awayScore, latestResult?.playByPlay?.length]);
 
   const feedLines = latestResult?.playByPlay ?? [];
-  const replay = latestLiveResult?.liveReplay;
+  const currentReplay = hasReplay(latestResult) ? latestResult : null;
+  const priorReplay = hasReplay(latestLiveResult) && latestLiveResult !== currentReplay &&
+    (!latestLiveResult.fixtureId || latestLiveResult.fixtureId !== latestResult?.fixtureId) ? latestLiveResult : null;
   const recapComplete = feedIndex >= feedLines.length - 1;
 
   useEffect(() => {
-    if (replay || !autoFeed || feedLines.length <= 1 || feedIndex >= feedLines.length - 1) return;
+    if (currentReplay || !autoFeed || feedLines.length <= 1 || feedIndex >= feedLines.length - 1) return;
     const timer = window.setTimeout(() => setFeedIndex((current) => Math.min(feedLines.length - 1, current + 1)), 900);
     return () => window.clearTimeout(timer);
-  }, [autoFeed, feedIndex, feedLines.length, replay]);
+  }, [autoFeed, feedIndex, feedLines.length, currentReplay]);
   const filteredHistory = useMemo(() => {
     const base = [...results].reverse();
 
@@ -62,16 +64,11 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
           <div>
             <p className="eyebrow">Match Centre</p>
             <h3>No result yet</h3>
-            <p className="muted">Simulate a fixture from the dashboard to generate your first post-match report.</p>
+            <p className="muted">Play or simulate a game from the dashboard to see the score and stats.</p>
           </div>
           <span className="chip">Awaiting tip-off</span>
         </div>
 
-        <article className="panel empty-result-panel">
-          <p className="eyebrow">Next Step</p>
-          <h3>Go to Dashboard</h3>
-          <p className="muted">Play your next game or use Quick Sim to create a result here.</p>
-        </article>
       </section>
     );
   }
@@ -174,8 +171,8 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
       <ConditionReportPanel conditionReport={latestConditionReport} />
 
-      {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= 4
-        ? <CompletedLiveReplay key={latestLiveResult.fixtureId ?? `${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
+      {currentReplay
+        ? <CompletedLiveReplay key={currentReplay.fixtureId ?? `${currentReplay.homeTeamId}:${currentReplay.awayTeamId}`} game={currentReplay} teams={teams} />
         : <article className="panel result-detail-panel">
         <div className="panel-header">
           <div>
@@ -195,7 +192,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
             onClick={() => { setAutoFeed(false); setFeedIndex(feedIndex + 1); }}>Next</button>
         </div>}
         <div className="assistant-notes">
-          {(feedLines.length ? feedLines.slice(0, feedIndex + 1) : ['No live commentary available for this result yet.']).map((line, index) => (
+          {(feedLines.length ? feedLines.slice(0, feedIndex + 1) : ['No play-by-play was saved for this game.']).map((line, index) => (
             <div className="assistant-note" key={`pbp-${index}`}>
               <strong>{index + 1}.</strong>
               <span>{line}</span>
@@ -203,6 +200,11 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
           ))}
         </div>
       </article>}
+
+      {priorReplay && <details className="panel">
+        <summary>Last coached game · {findTeam(priorReplay.homeTeamId, teams).shortName} {priorReplay.homeScore}–{priorReplay.awayScore} {findTeam(priorReplay.awayTeamId, teams).shortName}</summary>
+        <CompletedLiveReplay key={priorReplay.fixtureId ?? `${priorReplay.homeTeamId}:${priorReplay.awayTeamId}`} game={priorReplay} teams={teams} archived />
+      </details>}
 
       <section className="result-grid result-report-section" id="report-box" tabIndex={-1} aria-label="Player box scores">
         <TeamBoxScorePanel boxScore={homeBoxScore} team={homeTeam} partial={!latestResult.homeBoxScore} />
@@ -376,16 +378,21 @@ function findTeam(teamId: string, teams: Team[]) {
 }
 
 
-function CompletedLiveReplay({ game, teams }: { game: SimulatedGameResult; teams: Team[] }) {
+function hasReplay(game: SimulatedGameResult | null | undefined): game is SimulatedGameResult {
+  const replay = game?.liveReplay;
+  return Boolean(replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= 4);
+}
+
+function CompletedLiveReplay({ game, teams, archived = false }: { game: SimulatedGameResult; teams: Team[]; archived?: boolean }) {
   const replay = game.liveReplay!;
   const [period, setPeriod] = useState(Math.max(0, replay.periods - 1));
   const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? id;
   const label = livePeriodLabel(period);
   const events = replay.lines.filter((line) => typeof line === 'string' && line.startsWith(label + ' '));
-  return <article className="panel result-detail-panel live-coaching" aria-label="Latest live replay">
+  return <article className="panel result-detail-panel live-coaching" aria-label={archived ? "Previous coached game replay" : "Latest live replay"}>
     <div className="panel-header">
       <div>
-        <p className="eyebrow">Latest Coach Live match</p>
+        <p className="eyebrow">{archived ? "Previous game" : "This game"}</p>
         <h3>Play-by-play replay</h3>
         <p>{teamName(game.homeTeamId)} {game.homeScore}–{game.awayScore} {teamName(game.awayTeamId)}</p>
       </div>

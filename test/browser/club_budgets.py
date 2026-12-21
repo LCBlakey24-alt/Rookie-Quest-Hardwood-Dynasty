@@ -26,7 +26,7 @@ with sync_playwright() as p:
     board.click()
     budget = page.get_by_role('article', name='Player payroll budget')
     expect(budget).to_contain_text('Annual player budget: 2,678,000 FU')
-    expect(budget).to_contain_text('770,000 FU room / yr')
+    expect(budget).to_contain_text('770,000 FU available per year')
 
     def check_offer_limit():
         page.get_by_role('button', name='Contract Offers', exact=True).click()

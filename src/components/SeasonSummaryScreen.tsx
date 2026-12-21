@@ -40,34 +40,16 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
       <section className="season-summary-screen">
         <div className="screen-heading">
           <div>
-            <p className="eyebrow">Season Summary</p>
-            <h3>Season not complete</h3>
-            <p className="muted">Finish the regular season and crown a playoff champion to unlock the full season summary.</p>
+            <p className="eyebrow">Season summary</p>
+            <h3>Season recap pending</h3>
+            <p className="muted">{league === 'IB2' ? 'The recap is available after the regular season.' : 'The recap is available once the playoffs finish.'}</p>
           </div>
-          <span className="chip">{regularSeasonComplete ? 'Playoffs pending' : `${gamesPlayed}/${totalGames} games`}</span>
         </div>
-
         <section className="season-summary-grid">
-          <SummaryCard label="Regular Season" value={regularSeasonComplete ? 'Complete' : 'In Progress'} helper={`${gamesPlayed}/${totalGames} games played`} />
-          <SummaryCard label="Playoff Games" value={playoffGames.toString()} helper={bracket?.playIn ? `${playInGames} separate Play-In games` : 'Postseason games played'} />
-          <SummaryCard label="Champion" value="TBD" helper="Final winner required" />
-          <SummaryCard label="Your Finish" value={userPosition ? ordinal(userPosition) : '—'} helper={userPosition && userStanding ? `${userStanding.wins}-${userStanding.losses}` : 'No games played'} />
+          <SummaryCard label="Regular season" value={`${gamesPlayed}/${totalGames}`} helper="League games played" />
+          {regularSeasonComplete && league !== 'IB2' && <SummaryCard label="Playoffs" value={playoffGames.toString()} helper={bracket?.playIn ? `Games played · ${playInGames} separate Play-In games` : 'Games played'} />}
+          <SummaryCard label="Your record" value={userStanding?.played ? `${userStanding.wins}–${userStanding.losses}` : '—'} helper={userStanding?.played ? `${userStanding.played} club games played` : 'No club games played'} />
         </section>
-
-        <article className="panel season-summary-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Next Steps</p>
-              <h3>Completion checklist</h3>
-            </div>
-            <span className="chip">Locked</span>
-          </div>
-          <div className="assistant-notes">
-            <SeasonNote title="Regular season" body={regularSeasonComplete ? 'Complete. Playoffs are ready or underway.' : `${totalGames - gamesPlayed} regular-season games remain.`} />
-            <SeasonNote title="Playoffs" body={playoffResults.length ? `${playoffGames} playoff games have been played.${playInGames ? ` ${playInGames} Play-In games recorded separately.` : ''}` : 'No playoff games played yet.'} />
-            <SeasonNote title="Full summary" body="Crown a champion to unlock the final season verdict and legacy recap." />
-          </div>
-        </article>
       </section>
     );
   }
@@ -78,7 +60,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
         <div>
           <p className="eyebrow">Season Summary</p>
           <h3>{champion.standing.teamName} win the {league}</h3>
-          <p className="muted">The season loop is complete: regular season, playoffs and champion.</p>
         </div>
         <span className="chip">{seasonVerdict}</span>
       </div>
@@ -108,7 +89,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
           <div className="assistant-notes">
             <SeasonNote title="MVP" body={awards.mvp} />
             <SeasonNote title="Best Defence" body={awards.bestDefence} />
-            <SeasonNote title="Most Improved" body={`${awards.mip.player} (${awards.mip.team}) · POT ${awards.mip.potential}`} />
             <SeasonNote title="Champion Coach" body={awards.championCoach} />
           </div>
         </article>
@@ -201,13 +181,11 @@ function getSeasonAwards(teams: Team[], standings: Standing[], championTeamId?: 
     : `${fallbackMvp.player.name} (${fallbackMvp.team}) · OVR ${fallbackMvp.player.overall}`;
   const defence = [...standings].filter((standing) => standing.played > 0)
     .sort((a, b) => a.pointsAgainst / a.played - b.pointsAgainst / b.played)[0];
-  const mip = [...rosterRows].sort((a, b) => b.player.potential - a.player.potential || (b.player.developmentProgress ?? 0) - (a.player.developmentProgress ?? 0))[0];
   const championCoachTeam = teams.find((team) => team.id === championTeamId);
 
   return {
     mvp,
     bestDefence: defence ? `${defence.teamName} · ${(defence.pointsAgainst / defence.played).toFixed(1)} points conceded per game` : 'No completed games.',
-    mip: { player: mip.player.name, team: mip.team, potential: mip.player.potential },
     championCoach: championCoachTeam ? `${championCoachTeam.name} staff win Coach of the Year momentum award.` : 'Champion pending.',
   };
 }
