@@ -124,7 +124,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
       </section>
 
       <section className="result-grid">
-        {!employment && !budget && <article className="panel result-detail-panel">
+        {!employment && <article className="panel result-detail-panel">
           <div className="panel-header">
             <div>
               <p className="eyebrow">Board Expectations</p>

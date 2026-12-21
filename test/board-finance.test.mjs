@@ -12,7 +12,7 @@ const { BoardFinanceScreen } = await server.ssrLoadModule('/src/components/Board
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { getPlayerContract, getTeamAnnualWages } = await server.ssrLoadModule('/src/game/contracts.ts');
 const [selectedTeam] = teams;
-const userStanding = { teamId: selectedTeam.id, wins: 4, losses: 2 };
+const userStanding = { teamId: selectedTeam.id, wins: 4, losses: 2, played: 6 };
 const render = (props = {}) => renderToStaticMarkup(createElement(BoardFinanceScreen, {
   boardConfidence: 49, tradeWindow: 'closed', selectedTeam, standings: [userStanding], userStanding, ...props,
 }));
@@ -23,8 +23,8 @@ test('prototype leagues show neutral model units and earned facts without replac
   assert.ok(html.includes(`${annualWages} FU`));
   assert.ok(html.includes('4–2'));
   assert.ok(html.includes('49%'));
-  assert.ok(html.includes('Contract screens still use the shared £ display.'));
-  assert.equal((html.match(/£/g) ?? []).length, 1);
+  assert.match(html, /in-game finance units \(FU\), not local currency/);
+  assert.equal((html.match(/£/g) ?? []).length, 0);
   assert.doesNotMatch(html, /Recommended focus|Recruitment stance|Prioritise|should focus/i);
 });
 
@@ -32,7 +32,8 @@ test('the starter-league finance presentation keeps the pound sign and labels ba
   const html = render();
   assert.match(html, /£[0-9]/);
   assert.match(html, /Estimated Balance/);
-  assert.match(html, /not spendable cash/);
+  assert.match(html, /forecasts are separate from actual matchday receipts/);
+  assert.doesNotMatch(html, /Estimated Transfer Pot/);
   assert.match(html, /Top 1 of 1/);
   assert.doesNotMatch(html, /[0-9] FU/);
 });

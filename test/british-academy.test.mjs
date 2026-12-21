@@ -61,7 +61,7 @@ test('screen exposes only fictional policies, public identity and named scout ra
     onScout() {}, onPromote() {},
   }));
   const plain = markup(fresh);
-  assert.match(plain, /Fictional game rules/);
+  assert.match(plain, /Academy and promotion rules/);
   assert.match(plain, /Promote to senior squad/);
   assert.match(plain, /Not scouted/);
   assert.doesNotMatch(plain, /OVR|POT|confirmed ratings/);
