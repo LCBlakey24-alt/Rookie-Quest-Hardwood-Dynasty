@@ -86,7 +86,7 @@ with sync_playwright() as r:
 
     button(phone, 'View contact: ' + player['name']).click()
     card = phone.get_by_role('article', name=player['name'])
-    expect(card).to_contain_text('Position')
+    expect(card).to_contain_text(player['position'] + ' · Bristol Breakers')
     expect(card).to_contain_text('Contract')
     button(card, 'View conversation').click()
     expect(phone.get_by_role('region', name='Conversation with ' + player['name'])).to_be_visible()
