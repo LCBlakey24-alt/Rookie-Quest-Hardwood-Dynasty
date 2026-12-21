@@ -2383,7 +2383,7 @@ type MatchDayPanelProps = {
 
 function HardwoodSignature() {
   return <div className="gm-game-signature">
-    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} alt="Hardwood Dynasty" />
+    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} alt="Hardwood Champions" />
   </div>;
 }
 

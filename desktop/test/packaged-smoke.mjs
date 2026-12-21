@@ -87,7 +87,7 @@ const shell = await app.evaluate(({ app: electronApp, BrowserWindow, Menu }) => 
     title: win.getTitle(), devTools: win.webContents.isDevToolsOpened() };
 });
 assert.equal(shell.name, 'Hardwood Dynasty');
-assert.equal(shell.title, 'Hardwood Dynasty');
+assert.equal(shell.title, 'Hardwood Champions');
 assert.equal(shell.fullscreen, true, 'a first start of the packaged game is fullscreen');
 assert.equal(shell.menu, false, 'no application menu bar');
 assert.equal(shell.devTools, false);

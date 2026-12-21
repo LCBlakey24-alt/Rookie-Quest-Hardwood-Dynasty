@@ -498,7 +498,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 .hd-title-subpage::before { opacity: .2; }
 .hd-title-subpage .gm-title-frame { padding-bottom: 2rem; }
 .hd-subpage-brand { padding-block: 1.3rem 1.1rem; }
-/* Tall enough that DYNASTY stays legible: the full logo is not used below about 48px. */
+/* Tall enough that CHAMPIONS stays legible: the full logo is not used below about 48px. */
 .hd-subpage-brand .hd-wordmark, .density-tv .hd-subpage-brand .hd-wordmark { width: auto; font-size: 3.3rem; }
 /* Narrow screens at large text sizes: shrink with the frame, keeping the logo's proportions. */
 .hd-subpage-brand .hd-wordmark-logo { width: min(100%, 4.62em); height: auto; }

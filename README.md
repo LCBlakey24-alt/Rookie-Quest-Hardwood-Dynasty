@@ -1,6 +1,6 @@
-# Hardwood Dynasty
+# Hardwood Champions
 
-<img src="public/branding/hardwood-dynasty/hardwood-dynasty-logo.webp" alt="Hardwood Dynasty" width="285">
+<img src="public/branding/hardwood-champions/hardwood-champions-logo-dark.webp" alt="Hardwood Champions" width="285">
 
 A fictional basketball management game prototype.
 
@@ -14,7 +14,7 @@ The specification distinguishes the default branch, development candidates and t
 
 ## Vision
 
-Hardwood Dynasty is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.
+Hardwood Champions is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.
 
 ## Early Direction
 

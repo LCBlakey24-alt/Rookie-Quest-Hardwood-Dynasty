@@ -63,7 +63,7 @@ def recovery(browser, width, height, layout):
     hit(A)
     expect(crash.get_by_role('status')).to_have_text('Problem report copied.')
     report = page.evaluate('navigator.clipboard.readText()')
-    assert report.startswith('Hardwood Dynasty problem report\n'), report
+    assert report.startswith('Hardwood Champions problem report\n'), report
     assert 'Build: Web build' in report and 'Problem: Error: Test fault: number display' in report, report
     assert f'Window: {width}x{height}, density-{layout.lower()}' in report, report
     assert 'Recovery Test Career' not in report and 'Bristol' not in report, report
