@@ -7,6 +7,8 @@ import { replyIsVisible, tradeStamp, tradeWindowOpen } from './transferWindow';
 import { reconcileRivalBids } from './transferRegistry';
 import { squadForRound, swappedThisSeason, transferBook, transferMoves } from './transferBook';
 import type { CareerHistory } from '../types/careerSave';
+import type { CareerPortraits } from './careerPortraits';
+import { clubManagerName } from './peopleNames';
 import type { Fixture, Player, Team } from '../types/basketball';
 import type { GMClock, GMMessage } from './gmCommunications';
 import { careerRng, generatedPersonName } from './careerPipeline';
@@ -19,7 +21,9 @@ import { playerSkills } from './playerSkills';
 import { clockLabel } from './managerRoutine';
 
 export { replyIsVisible, tradeDeadlineRound, tradeWindowOpen } from './transferWindow';
-export const rivalManager = (clubId: string) => generatedPersonName(careerRng('club-gm:' + clubId));
+/** A rival's general manager. Careers that began with the shared name lists give every club a different one. */
+export const rivalManager = (clubId: string, cohort?: CareerPortraits) =>
+  clubManagerName(cohort, clubId) ?? generatedPersonName(careerRng('club-gm:' + clubId));
 export type TradeTerms = { rivalId: string; outgoingId: string; incomingId: string };
 type RivalReply = { kind: 'accept' | 'reject'; reason: string }
   | { kind: 'counter'; reason: string; outgoingId: string; outgoingName: string };
@@ -176,7 +180,7 @@ export function submitClubTrade(context: TradeContext, terms: TradeTerms): Caree
   const number = (Number.isSafeInteger(prior?.number) ? prior!.number : 0) + 1;
   return { ...context.history, pastTradeOffers: archiveOffer(context.history, prior, number, context.clock),
     clubTradeOffer: { ...terms, number, sent: tradeStamp(context), reply,
-    rivalName: preview.rival.name, rivalGM: rivalManager(preview.rival.id),
+    rivalName: preview.rival.name, rivalGM: rivalManager(preview.rival.id, context.history.portraitCohort),
     outgoingName: preview.outgoing.name, incomingName: preview.incoming.name,
     ...(reply.kind !== 'reject' ? { claim: rivalSellingPoint(preview, context.clock.season) } : {}) } };
 }

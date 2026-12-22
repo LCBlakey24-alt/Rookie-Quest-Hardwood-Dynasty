@@ -999,7 +999,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const seed = generateSeed() || 1;
     // New careers draw from the widened third-donor face bank. Resumed careers
     // keep the cohort they were saved with, so established faces never change.
-    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1 };
+    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: openingBoardHistory(establishMarketBaseline({

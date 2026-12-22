@@ -40,7 +40,8 @@ test('ten named opening free agents own distinct originals across new careers an
     careerHistory: { ...createEmptyCareerHistory(), freeAgentMarket: pool, portraitCohort: cohort } }));
   const resumed = resumePortraitCohort(decodeLocalSeasonSave(encodeLocalSeasonSave(started)));
   assert.deepEqual(availableMarket(resumed.careerHistory, bristol), pool);
-  assert.deepEqual(resumed.careerHistory.portraitCohort, { ...cohort, worldBankFrom: 2 });
+  // Resuming marks the first season whose arrivals the career has not yet shown, for faces and for names.
+  assert.deepEqual(resumed.careerHistory.portraitCohort, { ...cohort, worldBankFrom: 2, namesFrom: 2 });
 });
 
 test('45 annual intakes keep returning college and overseas faces and never assign one original to different players', () => {

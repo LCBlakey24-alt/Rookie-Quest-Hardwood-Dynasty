@@ -50,6 +50,20 @@ const transfers = process.env.TRANSFER_SOAK === '1'
   ? await (await import('./transfer-window.mjs')).loadTransferChecks(load) : undefined;
 
 const seed = Number(process.env.GM_SEED?.trim() || 4427);
+// The cohort a new career starts with (see App.tsx). GM_FIRST_NAMES=1 runs a career begun before the shared name lists.
+const cohort = process.env.GM_FIRST_NAMES === '1' ? undefined : { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1 };
+const generated = /^(intake|rival|caretaker|col|nabl-overseas|brit-academy)-/;
+// Counts full names held by more than one person. Nobody a marked career generates may be among them;
+// stock players and other leagues' replacements can still repeat each other.
+function sharedNames(label, players) {
+  const holders = new Map();
+  for (const player of players) holders.set(player.name, (holders.get(player.name) ?? new Set()).add(player.id));
+  const shared = [...holders].filter(([, ids]) => ids.size > 1);
+  if (cohort) for (const [name, ids] of shared) {
+    assert.ok(![...ids].some(id => generated.test(id)), label + ': ' + name + ' is held by ' + [...ids].join(' and '));
+  }
+  return shared.length;
+}
 const selected = process.env.GM_CLUB_ID?.trim();
 const years = Number(process.argv[2] ?? 5);
 const keys = process.argv.length > 3 ? process.argv.slice(3)
@@ -59,7 +73,7 @@ function completeCollege(season, history) {
   const previous = history.nablDraftArchive?.flatMap(draft => [...new Set([
     ...draft.selections.map(pick => pick.playerId), ...(draft.entryDepartures ?? []),
   ])].map(playerId => ({ playerId, season: draft.season })));
-  const teams = collegeTeams(season, seed, previous);
+  const teams = collegeTeams(season, seed, previous, history.portraitCohort);
   const clubs = new Map(teams.map(team => [team.id, team]));
   const schedule = collegeScheduleFor(teams, season);
   const play = fixture => simulateCollegeFixture(clubs, fixture, seed, season);
@@ -100,7 +114,7 @@ function run(start) {
   const id = team.id;
   const managed = game => game.homeTeamId === id || game.awayTeamId === id;
   let history = establishMarketBaseline({ ...createEmptyCareerHistory(), clubBudgetVersion: 1,
-    competitionRulesId: competitions[start].id, talentSeed: seed }, team);
+    competitionRulesId: competitions[start].id, talentSeed: seed, ...(cohort && { portraitCohort: cohort }) }, team);
   let routine = { ...defaultRoutine, lineup: 'staff', training: 'staff' };
   let calls = 0, random = createSeededRng(seed);
   const rng = () => { calls++; return random(); };
@@ -221,11 +235,14 @@ function run(start) {
     assert.equal(Object.keys(rivalWorkload.clubs).length, active.length - 1);
     history = { ...history, rivalWorkload };
     const deals = market?.close(team, history);
+    const names = {};
     const collegeSeason = key === 'NABL' ? completeCollege(season, history) : undefined;
     if (collegeSeason) {
       const draft = startDraft({ season, seed, standings, regularResults: regular, playoffResults: games, collegeSeason,
-        previousDrafts: history.nablDraftArchive, lotteryWeights: nablLotteryWeights(history, season) });
+        previousDrafts: history.nablDraftArchive, lotteryWeights: nablLotteryWeights(history, season), portraits: history.portraitCohort });
       assert.ok(draft);
+      names.board = sharedNames('Season ' + season + ' draft board', [...draft.prospects.map(prospect => prospect.player),
+        ...clubs.flatMap(club => club.roster), ...availableMarket(history, team).map(entry => entry.player)]);
       history = { ...history, nablDraft: advanceDraft(draft, '', active), collegeBasketball: collegeSeason };
       assert.ok(draftComplete(history.nablDraft));
     }
@@ -254,6 +271,8 @@ function run(start) {
     const registered = opening.flatMap(c => c.roster.map(p => p.id));
     assert.equal(new Set(registered).size, registered.length, 'Duplicate opening registration after reload');
     assert.ok(availableMarket(history, team).every(({ player }) => !registered.includes(player.id)));
+    names.world = sharedNames('Season ' + next.season + ' opening', [...opening.flatMap(c => c.roster),
+      ...availableMarket(history, team).map(entry => entry.player), ...(history.nablRookieRights ?? []).map(right => right.player)]);
     const opponents = opening.filter(c => c.id !== id);
     const rosterSizes = opponents.map(c => c.roster.length);
     const payroll = {
@@ -324,7 +343,7 @@ function run(start) {
     }
     const standing = table.find(row => row.teamId === id);
     console.log(JSON.stringify({ seed, key, season, id, wins: standing.wins, losses: standing.losses,
-      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals, payroll, deals,
+      champion, regular: regular.length, playoffs: games.length, postseasonPasses, rivals, payroll, deals, sharedNames: names,
       college: collegeSeason?.games.length ?? 0, next: leagueForRules(history.competitionRulesId), packedChars: size }));
   }
 }

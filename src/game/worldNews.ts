@@ -10,7 +10,7 @@ import { quarterLength, regulationPeriods, seededDrawKey } from './competitionRu
 import { createSeededRng } from './rng';
 
 type WorldNewsHistory = Pick<CareerHistory, 'iberianLastMovement' | 'iberianPyramid' |
-  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket'>;
+  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket' | 'portraitCohort'>;
 
 type WorldScore = {
   id: string; league: LeagueKey; competition: string; region: string; round: number; season: number;
@@ -143,7 +143,7 @@ export function worldNews({ history, team, league, season, eligibleMarket = [], 
   const departures = (history.nablDraftArchive ?? []).flatMap(draft => [...new Set([
     ...draft.selections.map(({ playerId }) => playerId), ...(draft.entryDepartures ?? []),
   ])].map(playerId => ({ playerId, season: draft.season })));
-  const schools = new Map(collegeTeams(college.season, collegeSeed, departures).map(school => [school.id, school]));
+  const schools = new Map(collegeTeams(college.season, collegeSeed, departures, history.portraitCohort).map(school => [school.id, school]));
   let game: CollegeGame | undefined;
   for (let index = college.games.length - 1; index >= 0; index--) {
     const entry = college.games[index];

@@ -250,7 +250,7 @@ export function transferEmails(ctx: TradeContext, money: (n: number) => string) 
   const mail: GMMessage[] = book.bids.map(bid => {
     const p = ctx.team.roster.find(p => p.id === bid.playerId)!;
     return { id: 'bid-' + book.clubId + '-' + book.season + '-' + bid.id, channel: 'Email' as const,
-      sender: rivalManager(bid.clubId) + ' · ' + bid.clubName, date: stamp(bid.expires - 3),
+      sender: rivalManager(bid.clubId, ctx.history.portraitCohort) + ' · ' + bid.clubName, date: stamp(bid.expires - 3),
       subject: (bid.revised ? 'Revised offer for ' : bid.kind === 'loan' ? 'Loan bid for ' : 'Transfer bid for ') + p.name,
       body: bid.clubName + (bid.revised ? ' have agreed to ' : ' would like to offer ') + money(bid.fee) + ' and ' + bid.minutes + ' minutes per game. ' + bid.reason
         + ' ' + transferAgent(p).name + ' represents the player. ' + due(bid.expires),

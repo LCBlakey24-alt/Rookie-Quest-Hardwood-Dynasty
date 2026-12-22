@@ -4,6 +4,7 @@ import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
 import { entrantPortrait } from './portraitCohorts';
+import { coverName, usesNewNames } from './peopleNames';
 import { createRenewedContract, getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import { MAX_RECOMMENDED_ROSTER_SIZE } from './freeAgents';
 import { isNABLRules, NABL_RULES } from './competitionRules';
@@ -182,6 +183,12 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
   report.marketSignings = signed.size;
   signed.forEach(id => used.add(id));
 
+  // Cover signings take the next unused names of the season, counted across the whole league.
+  const namedCohort = usesNewNames(history.portraitCohort, season) ? history.portraitCohort : undefined;
+  let covers = 0;
+  let named: Set<string> | undefined;
+  const namesInUse = () => named ??= new Set([...managed.roster, ...plans.flatMap(plan => [...plan.core, ...plan.committed]),
+    ...deals.map(deal => deal.player), ...[...pool.values()].map(entry => entry.player)].map(player => player.name));
   for (const plan of plans) {
     const { club, core: next, target } = plan;
     const rng = careerRng(`rival-roster:${history.talentSeed ?? 0}:${club.id}:${season}`);
@@ -204,8 +211,12 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
       const overall = Math.round(48 + club.reputation * .1 + (annualWage - coverFloor) / 5000 + rng() * 6);
       const potential = Math.min(85, overall + (age <= 23 ? 6 + Math.floor(rng() * 9) : 2 + Math.floor(rng() * 5)));
       const yearsRemaining = age <= 24 ? 2 : 1;
+      // The first generator still draws, so later signings are the same whichever name is used.
+      const drawn = generatedPersonName(rng);
+      const name = namedCohort ? coverName(namedCohort, season, covers++, namesInUse()) : drawn;
+      if (namedCohort) namesInUse().add(name);
       next.push(seedShootingRatings({
-        id, name: generatedPersonName(rng), ...entrantPortrait(id, season, history.portraitCohort, id), age, position, overall, potential,
+        id, name, ...entrantPortrait(id, season, history.portraitCohort, id), age, position, overall, potential,
         role: primary ? 'Starter' : age <= 21 ? 'Prospect' : 'Rotation', archetype: types[positions.indexOf(position)],
         morale: 70, form: 70, fatigue: 0, contract: { annualWage, yearsRemaining, status: yearsRemaining === 1 ? 'Expiring' : 'Secure' },
       }));

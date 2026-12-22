@@ -6,7 +6,8 @@ import { canSubmitFreeAgentOffer } from './freeAgents';
 import { playerSkills, seedShootingRatings } from './playerSkills';
 import { recruitmentScouts } from './recruitment';
 import type { StaffDepartment } from './staffDepartment';
-import type { LeagueKey } from '../data/competitions';
+import { leagueForClub, type LeagueKey } from '../data/competitions';
+import { academyName } from './peopleNames';
 
 export const ACADEMY_SENIOR_MIN_AGE = 18;
 export const ACADEMY_FINAL_AGE = 19;
@@ -53,6 +54,7 @@ export function academyPathway(league: LeagueKey) {
 
 function clubIntake(team: Team, season: number, seed: number, portraits?: CareerPortraits, names?: AcademyNames): AcademyProspect[] {
   const rng = careerRng(`british-academy:${seed}:${team.id}:${season}`);
+  const league = leagueForClub(team.id);
   const used = new Set<string>();
   const shift = Math.floor(rng() * positions.length);
   const draw = (list: string[]) => list[Math.floor(rng() * list.length)];
@@ -68,6 +70,8 @@ function clubIntake(team: Team, season: number, seed: number, portraits?: Career
         .find((candidate) => !names.taken.has(candidate) && !used.has(candidate)) ?? base;
     }
     used.add(name);
+    // The draws above still happen, so ratings and positions are the same whichever name is used.
+    name = academyName(portraits, league, season, index) ?? name;
     const offset = (index + shift) % positions.length;
     const base = 50 + (age - 16) * 2 + Math.floor(rng() * 9);
     const id = `brit-academy-${team.id}-${season}-${index + 1}`;

@@ -4,6 +4,7 @@ import { entrantPortrait } from '../game/portraitCohorts';
 import type { CareerPortraits } from '../game/careerPortraits';
 import { clubCrestImage } from '../game/clubCrests';
 import { seededDrawKey } from '../game/competitionRules';
+import { collegeName, legacyCollegeFamily as families, legacyCollegeGiven as given, usesNewNames } from '../game/peopleNames';
 import { createSeasonFixtures } from './fixtures';
 import { seedShootingRatings } from '../game/playerSkills';
 import type { Fixture, Player, Team } from '../types/basketball';
@@ -28,8 +29,6 @@ const campuses = {
 } as const;
 export const collegeConferences = Object.keys(campuses) as Array<keyof typeof campuses>;
 export const collegeClassLabels = ['Freshman','Sophomore','Junior','Senior'] as const;
-const given = 'Aaron|Adrian|Amari|Andre|Ashton|Blake|Brandon|Bryce|Caleb|Cam|Carter|Cedric|Cole|Damon|Darius|Devin|Eli|Elijah|Evan|Felix|Griffin|Isaac|Jamal|Jalen|Jared|Jeremy|Jonah|Jordan|Julian|Kendrick|Kyle|Leon|Malik|Marcus|Micah|Miles|Nate|Nolan|Omar|Parker|Quincy|Rafael|Reed|Riley|Samir|Tariq|Theo|Trent|Tyler|Victor|Zane'.split('|');
-const families = 'Adams|Allen|Avery|Banks|Baxter|Bennett|Boone|Brooks|Calder|Carter|Cross|Davis|Dawson|Ellis|Emery|Finch|Ford|Foster|Gaines|Graves|Hall|Harris|Hayes|Hill|Holt|Irwin|James|King|Lane|Lewis|Mason|Mills|Moore|Nash|Owens|Parker|Perry|Reed|Reyes|Rhodes|Robins|Shaw|Scott|Stone|Taylor|Turner|Vance|West|White|Young|York'.split('|');
 const palette = ['#3076BC','#B95072','#CB7036','#723CB3','#247C76','#A66D20','#498C5D','#4C71C4'];
 const positions = ['PG','SG','SF','PF','C'] as const;
 const archetypes: Player['archetype'][] = ['Floor General','Sharpshooter','Two-Way Wing','Stretch Big','Rim Protector','Sixth Man','Slasher','Lockdown Defender','Glass Cleaner','Playmaking Big'];
@@ -51,9 +50,11 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
     const roster = Array.from({length:10},(_,j):CollegePlayer=>{
       const base=j%4;
       let entrySeason=1-base;
+      // How many players held this roster place before the current one.
+      let generation=0;
       const cohortId=(entry:number)=>`${id}-p${j+1}-e${entry}`;
       for(let year=1;year<season;year++) {
-        if(year-entrySeason>=3 || (declared.get(cohortId(entrySeason))??Infinity)<=year) entrySeason=year+1;
+        if(year-entrySeason>=3 || (declared.get(cohortId(entrySeason))??Infinity)<=year) { entrySeason=year+1; generation++; }
       }
       const year=(season-entrySeason+1) as CollegeClass;
       const playerId=cohortId(entrySeason);
@@ -61,7 +62,8 @@ export function collegeTeams(season: number, universeSeed: number, departures: r
       const overall=62 + (j<5?4:0) + Math.floor((reputation-57)/7) + (year-1)*2 + n('ability')%9;
       const possible=overall+4+n('growth')%12;
       return {...seedShootingRatings({
-        id:playerId, ...entrantPortrait(playerId, entrySeason, portraits), name:`${given[n('given')%given.length]} ${families[n('family')%families.length]}`,
+        id:playerId, ...entrantPortrait(playerId, entrySeason, portraits),
+        name:usesNewNames(portraits, entrySeason) ? collegeName(portraits, i, j, generation) : `${given[n('given')%given.length]} ${families[n('family')%families.length]}`,
         position:positions[j%5],age:17+year+n('birthday')%2,role:j<5?'Starter':'Rotation',archetype:archetypes[j],
         overall,potential:Math.min(96,possible),morale:68+n('morale')%17,form:63+n('form')%16,
       }),classYear:year,entrySeason};

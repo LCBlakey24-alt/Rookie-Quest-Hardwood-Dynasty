@@ -43,6 +43,10 @@ def complete_draft(page):
     button(page, 'Run lottery and open draft').click()
     expect(page.get_by_role('table', name='Draft class')).to_be_visible()
     available = page.get_by_label('Available draft player')
+    # Nobody in the class shares a name, with each other or with a player already at the club.
+    board = [option.split(' · ')[0].strip() for option in available.locator('option').all_inner_texts()[1:]]
+    assert len(board) > 150, len(board)
+    assert len(set(board)) == len(board), sorted({name for name in board if board.count(name) > 1})
     available.select_option(index=1)
     player_id = available.input_value()
     player_name = available.locator('option:checked').inner_text().split(' · ')[0]

@@ -2,7 +2,8 @@ import worldGeometry from '../data/worldStudioGeometry.json';
 import type { PlayerAppearance } from './clubVisuals';
 import { seededDrawKey } from './competitionRules';
 
-export type CareerPortraits = { version: 1; seed: number; firstSeason: number; worldBankFrom?: number; faces?: 3 };
+/** `namesFrom`: people arriving from this season on take their names from game/peopleNames, so none share one. */
+export type CareerPortraits = { version: 1; seed: number; firstSeason: number; worldBankFrom?: number; faces?: 3; namesFrom?: number };
 export type StudioAppearance = Extract<PlayerAppearance, { version: 2 }>;
 const studioSize = 24;
 export const headshotCount = 1_000_000;

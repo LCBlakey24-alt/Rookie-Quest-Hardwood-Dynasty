@@ -3,6 +3,7 @@ import type { CareerPortraits } from '../game/careerPortraits';
 import type { Player } from '../types/basketball';
 import { seededDrawKey } from '../game/competitionRules';
 import { careerRng, generatedPersonName } from '../game/careerPipeline';
+import { overseasName, usesNewNames } from '../game/peopleNames';
 
 const origins = ['Spain','France','Germany','Lithuania','Greece','Türkiye','Japan','Australia','Brazil','Argentina'] as const;
 const roles = ['Floor General','Sharpshooter','Two-Way Wing','Stretch Big','Rim Protector'] as const;
@@ -15,8 +16,11 @@ export function nablInternationalProspects(season: number, seed: number, portrai
     const id = 'nabl-overseas-' + (draftYear - age) + '-' + i;
     const rng = careerRng(seed + ':' + id);
     const overall = 65 + Math.floor(rng()*13) + (age - 19);
+    // A prospect entered the pool at 19. The first generator still draws, so ratings are unchanged either way.
+    const entry = season - (age - 19), drawn = generatedPersonName(rng);
+    const name = (usesNewNames(portraits, entry) ? overseasName(portraits, i, draftYear - age) : undefined) ?? drawn;
     const player: Player = {
-      id, ...entrantPortrait(id, season - (age - 19), portraits), name: generatedPersonName(rng), position: positions[i % 5], age, role:'Prospect', archetype:roles[i%5],
+      id, ...entrantPortrait(id, entry, portraits), name, position: positions[i % 5], age, role:'Prospect', archetype:roles[i%5],
       overall, potential: Math.min(96,overall + 6 + Math.floor(rng()*9)), form: 66, morale: 70,
     };
     const draw = seededDrawKey(seed + ':' + season, id + ':entry');

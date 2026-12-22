@@ -17,6 +17,7 @@ import { draftComplete } from './nablDraft';
 import { availableRookieRights, finishDraftYear, placeRivalRookies, rosterWithRookies } from './nablDraftRoster';
 import { MIN_ROSTER_SIZE } from './contracts';
 import { careerRng, generatedPersonName } from './careerPipeline';
+import { caretakerName, usesNewNames } from './peopleNames';
 import { entrantPortrait } from './portraitCohorts';
 import type { CareerPortraits } from './careerPortraits';
 import { seedShootingRatings } from './playerSkills';
@@ -222,7 +223,10 @@ function fillCaretakerRoster(team: Team, season: number, seed: number, portraits
     const position = [...positions].sort((a, b) => roster.filter(p => p.position === a).length - roster.filter(p => p.position === b).length)[0];
     const id = `caretaker-${team.id}-${season}-${roster.length}`;
     const overall = 56 + Math.floor(rng() * 8);
-    const player: Player = { id, name: generatedPersonName(rng), ...entrantPortrait(id, season, portraits, id), age: 21 + Math.floor(rng() * 9),
+    // The first generator still draws, so the stand-in's other attributes do not depend on which name is used.
+    const drawn = generatedPersonName(rng);
+    const name = usesNewNames(portraits, season) ? caretakerName(portraits, season, roster.length) : drawn;
+    const player: Player = { id, name, ...entrantPortrait(id, season, portraits, id), age: 21 + Math.floor(rng() * 9),
       position, overall, potential: overall + 4, role: 'Rotation', archetype: 'Two-Way Wing', form: 65, morale: 65, fatigue: 0,
       contract: { annualWage: 27000, yearsRemaining: 1, status: 'Expiring' } };
     roster.push(seedShootingRatings(player));
