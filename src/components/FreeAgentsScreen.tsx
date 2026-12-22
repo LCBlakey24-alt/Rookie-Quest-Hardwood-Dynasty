@@ -89,20 +89,22 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
           {availableFreeAgents.map(({ player, departure }) => {
             const shortlisted = shortlist.includes(player.id);
             return <div className="box-score-row" key={player.id}>
-              <div>
+              <div className="free-agent-info">
                 <PlayerPortraitName player={player} />
                 <span>Age {player.age} · {player.position} · Unsigned · Agent {transferAgent(player).name}</span>
                 {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
                 <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />
               </div>
-              <button type="button" className="option-button" disabled={!shortlisted && shortlist.length >= SHORTLIST_LIMIT} aria-pressed={shortlisted}
-                aria-label={`${shortlisted ? 'Remove from shortlist' : 'Shortlist'} ${player.name}`} onClick={() => recruitment.onShortlist(player.id)}>
-                {shortlisted ? 'Shortlisted' : 'Shortlist'}
-              </button>
-              <button type="button" className="option-button" disabled={matchInProgress}
-                aria-label={`${activeNegotiationId === player.id ? 'View offer for' : 'Negotiate with'} ${player.name}`} onClick={() => onOpenOffers(player.id)}>
-                {activeNegotiationId === player.id ? 'View offer' : 'Negotiate'}
-              </button>
+              <div className="action-row">
+                <button type="button" className="option-button" disabled={!shortlisted && shortlist.length >= SHORTLIST_LIMIT} aria-pressed={shortlisted}
+                  aria-label={`${shortlisted ? 'Remove from shortlist' : 'Shortlist'} ${player.name}`} onClick={() => recruitment.onShortlist(player.id)}>
+                  {shortlisted ? 'Shortlisted' : 'Shortlist'}
+                </button>
+                <button type="button" className="option-button" disabled={matchInProgress}
+                  aria-label={`${activeNegotiationId === player.id ? 'View offer for' : 'Negotiate with'} ${player.name}`} onClick={() => onOpenOffers(player.id)}>
+                  {activeNegotiationId === player.id ? 'View offer' : 'Negotiate'}
+                </button>
+              </div>
             </div>;
           })}
           {availableFreeAgents.length === 0 && <p>{market.length ? 'No players match these filters.' : 'No current free agents.'}</p>}

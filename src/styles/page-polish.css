@@ -3,8 +3,12 @@
 /* Academy prospects: each fact on its own line, not run together. */
 .box-score-row .academy-meta { display: block; margin-top: .15rem; }
 
+/* Free agents: the same row as the academy list above it. Each fact on its own line under the name,
+   and both actions in one group that fits their labels (the box-score grid gave each a 4rem column). */
+.box-score-row > .free-agent-info > span:not(.scouting-player-name) { display: block; margin-top: .15rem; }
+
 /* Contracts: details stack, the risk label fits, Renew and Release sit together. */
-.box-score-row.contract-row { grid-template-columns: minmax(0, 1fr) 5.75rem 5.75rem 8rem 7rem; align-items: center; }
+.box-score-row.contract-row { grid-template-columns: minmax(0, 1fr) 5.75rem 5.75rem 8rem 7.75rem; align-items: center; }
 .contract-row-info > span { display: block; margin-top: .12rem; }
 .contract-row .stat-block { min-width: 0; }
 .contract-row .stat-block strong { white-space: nowrap; font-size: clamp(.95rem, 1.1vw, 1.25rem); }

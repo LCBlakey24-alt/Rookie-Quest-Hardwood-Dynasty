@@ -64,7 +64,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
           <p className="muted">Take charge, follow staff advice, or let staff act automatically. Your saved rotation stays yours.</p>
         </div>
       </div>
-      <div className="option-row">
+      <div className="option-row staff-leads">
         <label>{wording.practiceLead} <select value={routine.training}
           onChange={(event) => {
             const training = event.target.value === 'staff' ? 'staff' : 'manager';

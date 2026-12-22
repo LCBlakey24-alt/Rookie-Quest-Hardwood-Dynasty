@@ -15,10 +15,13 @@ const factorRows: { key: keyof FourFactors; label: string; explain: string; lowe
   { key: 'ftRate', label: 'Foul pressure', explain: 'Free-throw attempts earned per field-goal attempt.' },
 ];
 
+const marginSlots = 34;
+
 function MarginStrip({ margins }: { margins: number[] }) {
-  const shown = margins.slice(-34);
+  const shown = margins.slice(-marginSlots);
   const peak = Math.max(12, ...shown.map(Math.abs));
-  const width = Math.max(1, shown.length) * 9;
+  // A fixed run of slots, so the zero line is there to read the first bars against.
+  const width = marginSlots * 9;
   return (
     <svg className="analytics-margin-strip" viewBox={`0 0 ${width} 72`} role="img"
       aria-label={`Game margins, oldest to newest: ${shown.join(', ')}`} preserveAspectRatio="xMinYMid meet">
@@ -27,7 +30,9 @@ function MarginStrip({ margins }: { margins: number[] }) {
         const height = Math.max(2, Math.abs(margin) / peak * 32);
         return <rect key={index} x={index * 9 + 1.5} width="6" rx="1.5"
           y={margin >= 0 ? 36 - height : 36} height={height}
-          className={margin >= 0 ? 'analytics-margin-win' : 'analytics-margin-loss'} />;
+          className={margin >= 0 ? 'analytics-margin-win' : 'analytics-margin-loss'}>
+          <title>{margin >= 0 ? 'Won' : 'Lost'} by {Math.abs(margin)}</title>
+        </rect>;
       })}
     </svg>
   );
