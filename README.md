@@ -12,6 +12,8 @@ For Codex or Claude Code: “Read the README, AGENTS.md and the game specificati
 
 The specification distinguishes the default branch, development candidates and the [public browser playtest](https://hardwood-dynasty-playtest.lcblakey24.chatgpt.site/). It does not describe every planned feature as shipped.
 
+[What the integrated candidate of 22 December 2026 contains, what was tested on it and what is still open](docs/PRODUCT_SPEC.md#22-december-2026-integrated-candidate-verification). Nothing in it is on the default branch or live.
+
 [Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
 
 [Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
