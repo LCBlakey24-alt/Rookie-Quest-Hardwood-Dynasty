@@ -59,7 +59,20 @@ with sync_playwright() as runner:
     page.wait_for_function("""!document.getAnimations().some(a => a.animationName?.startsWith('broadcast-'))""")
     assert score.inner_text() == numbers and feed.inner_text() == feed_text
     played = page.evaluate('window.matchCues.length')
-    page.get_by_label('Key plays only').check()
+    # The pad was used last, so its prompts are docked under a match that scrolls in its own area.
+    # A mouse click must still land on what was pressed, and hiding the prompts must not move it.
+    key_plays = page.get_by_label('Key plays only')
+    key_plays.scroll_into_view_if_needed()
+    pad_prompts = "document.body.classList.contains('controller-input')"
+    assert page.evaluate(pad_prompts) and page.evaluate("document.querySelector('.live-match-workspace').scrollTop") > 200
+    place = key_plays.bounding_box()['y']
+    key_plays.check()
+    assert not page.evaluate(pad_prompts)
+    assert abs(key_plays.bounding_box()['y'] - place) <= 2, (place, key_plays.bounding_box()['y'])
+    # Picking the pad up again docks the prompts without losing the place either.
+    page.evaluate('window.tapPad(4)')
+    assert page.evaluate(pad_prompts)
+    assert abs(key_plays.bounding_box()['y'] - place) <= 2, (place, key_plays.bounding_box()['y'])
     page.get_by_label('Period', exact=True).select_option('0')
     page.get_by_label('Key plays only').uncheck()
     page.get_by_label('Period', exact=True).select_option('-1')

@@ -288,6 +288,30 @@ function controllerLost() {
   document.body.dataset.controllerLost = 'paused';
 }
 
+/** A sticky bar stays where it is while the match scrolls, so it cannot mark a place in it. */
+function pinned(el: Element, area: Element) {
+  for (let node: Element | null = el; node && node !== area; node = node.parentElement) {
+    if (getComputedStyle(node).position === 'sticky') return true;
+  }
+  return false;
+}
+
+/** Show or hide the pad prompts. While they show, a live match scrolls inside its own area so the
+ *  prompts sit below it; without them the page scrolls. Either way the same part of the match stays in view. */
+function showPadPrompts(show: boolean, keep?: Element | null) {
+  const body = document.body;
+  if (body.classList.contains('controller-input') === show) return;
+  const area = document.querySelector<HTMLElement>('.live-match-workspace');
+  // Something that scrolls with the match: what was pressed or focused, or whatever is mid-screen.
+  const mark = area && [keep, document.elementFromPoint(innerWidth / 2, innerHeight / 2)]
+    .find(el => el && el !== area && area.contains(el) && !pinned(el, area));
+  const top = mark?.getBoundingClientRect().top;
+  body.classList.toggle('controller-input', show);
+  if (!mark || top === undefined) return;
+  const moved = mark.getBoundingClientRect().top - top;
+  if (moved) (show ? area : document.scrollingElement)?.scrollBy({ top: moved, behavior: 'instant' });
+}
+
 function padFace(id: string) {
   // Steam Input presents every pad (including Steam Deck) as a Valve virtual pad: A/B faces, L1/R1 shoulders.
   if (/28de|steam|valve/i.test(id)) return 'steam';
@@ -322,7 +346,7 @@ export function enableControllerFocus() {
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
   let directionSamples = 0;
-  const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
+  const hideHints = () => { stopEditing(); showPadPrompts(false); };
 
   function poll(now: number) {
     frame = 0;
@@ -352,9 +376,9 @@ export function enableControllerFocus() {
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
       || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {
-      document.body.classList.add('controller-input');
-      document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
+      showPadPrompts(true, active);
+      document.body.dataset.controllerFace = padFace(pad.id ?? '');
       // Focus moved by mouse, or the page re-rendered: the dropdown is no longer open.
       if (editing && editing.control !== active) stopEditing();
       let handled = Boolean(editing);
@@ -399,6 +423,35 @@ export function enableControllerFocus() {
     frame = requestAnimationFrame(poll);
   }
   const clearLost = () => { delete document.body.dataset.controllerLost; };
+  // A press that starts on a live match with pad prompts showing finishes on that layout. Hiding the
+  // prompts as the button goes down would move the match under the pointer and the click would be lost.
+  let leaving: (() => void) | null = null;
+  function pointer(event: PointerEvent) {
+    clearLost();
+    stopEditing();
+    if (leaving) return;
+    if (!document.body.classList.contains('controller-input') || !document.querySelector('.live-match-workspace')) {
+      showPadPrompts(false);
+      return;
+    }
+    const pressed = event.target instanceof Element ? event.target : null;
+    let timer = 0;
+    // A press that ends without a click (a drag, a scroll by touch) still hides the prompts.
+    const released = () => { window.clearTimeout(timer); timer = window.setTimeout(leave, 350); };
+    const leave = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('click', leave, true);
+      document.removeEventListener('pointerup', released);
+      document.removeEventListener('pointercancel', released);
+      leaving = null;
+      showPadPrompts(false, pressed);
+    };
+    leaving = leave;
+    // By now the browser has chosen what was clicked, so the layout can change before the click is handled.
+    document.addEventListener('click', leave, true);
+    document.addEventListener('pointerup', released);
+    document.addEventListener('pointercancel', released);
+  }
   const start = () => { clearLost(); if (!frame) frame = requestAnimationFrame(poll); };
   // TV remotes report arrow keys. Native fields and scrolling tables keep their own keys.
   function arrow(event: KeyboardEvent) {
@@ -433,8 +486,7 @@ export function enableControllerFocus() {
     }
   }
   document.addEventListener('keydown', arrow);
-  document.addEventListener('pointerdown', hideHints);
-  document.addEventListener('pointerdown', clearLost);
+  document.addEventListener('pointerdown', pointer);
   window.addEventListener('gamepadconnected', start);
   // A pad can already be connected when returning to the title screen after a reload.
   if (navigator.getGamepads) {
@@ -442,8 +494,8 @@ export function enableControllerFocus() {
   }
   return () => {
     document.removeEventListener('keydown', arrow);
-    document.removeEventListener('pointerdown', hideHints);
-    document.removeEventListener('pointerdown', clearLost);
+    document.removeEventListener('pointerdown', pointer);
+    leaving?.();
     window.removeEventListener('gamepadconnected', start);
     cancelAnimationFrame(frame);
   };
