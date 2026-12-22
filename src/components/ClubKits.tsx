@@ -35,6 +35,8 @@ export const kitMotifs: Record<KitPattern, string> = {
 };
 
 // Place the club's simplified mark as a sewn patch. A custom upload keeps its own colours.
+export const makerMark = 'M0 7 6 0h10l-4 4H8L5 7Zm9 1 4-4h6l-4 4 4 4h-6Z';
+
 export function shirtEmblem(team: KitTeam) {
   const saved = team.miniLogoUrl ?? team.logoUrl;
   const source = resolveClubCrest(team.id, team, saved, 'small') ?? clubCrestImage(team, 'small');
@@ -45,15 +47,18 @@ export function shirtEmblem(team: KitTeam) {
 export function ClubKits({
   team,
   player,
+  selection,
   league,
 }: {
   team: KitTeam;
   player?: { name: string; number: string };
+  selection?: { id: string; onChange: (id: string) => void };
   league?: LeagueKey;
 }) {
   const id = useId();
   const [view, setView] = useState<'front' | 'back'>('front');
-  const [playerId, setPlayerId] = useState('');
+  const [previewId, setPreviewId] = useState('');
+  const playerId = selection?.id ?? previewId;
   const member = player ?? team.roster?.find((p) => p.id === playerId) ?? team.roster?.[0];
   const [expanded, setExpanded] = useState<KitSide>('home');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -82,7 +87,7 @@ export function ClubKits({
             Preview surname
             <select
               value={member && 'id' in member ? member.id : ''}
-              onChange={(e) => setPlayerId(e.target.value)}
+              onChange={(e) => (selection?.onChange ?? setPreviewId)(e.target.value)}
             >
               {team.roster?.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -178,7 +183,7 @@ export function ClubKits({
                       data-layer="manufacturer"
                       transform="translate(78 96)"
                       fill={k.text}
-                      d="M0 7 6 0h10l-4 4H8L5 7Zm9 1 4-4h6l-4 4 4 4h-6Z"
+                      d={makerMark}
                     />
                   )}
                   {front && sponsor && (

@@ -1,0 +1,99 @@
+import { courtSpots, type CourtSpotId } from './courtSkills';
+import { tacticOptions, type DefensiveStyle } from './tactics';
+import { shotZones, type ShotZone } from './playerSkills';
+
+type Side = 'home' | 'away';
+const kinds = ['make', 'miss', 'block', 'rebound', 'turnover', 'steal', 'freeThrows', 'foul', 'substitution'] as const;
+
+export type CourtAction = {
+  kind: typeof kinds[number];
+  /** The actor's side, including the defender on blocks, steals and fouls. */
+  side: Side;
+  playerId: string;
+  /** Opponent on a block, steal or foul. Incoming teammate on a substitution. */
+  secondaryId?: string;
+  handlerId?: string;
+  defenderId?: string;
+  assistId?: string;
+  defence?: DefensiveStyle;
+  zone?: ShotZone;
+  spot?: CourtSpotId;
+  points?: number;
+  attempts?: number;
+  offensive?: boolean;
+};
+
+type Lineups = { home: string[]; away: string[] };
+type Play = { index: number; action: CourtAction };
+export type CourtFrame = Lineups & Play & { period: number; homeScore: number; awayScore: number };
+
+// One set of IDs per minute, with mid-minute changes recorded inline. Absolute
+// feed indexes point at the existing text, including across a legacy save resume.
+export type CourtMinute = Lineups & {
+  period: number; fromHome: number; fromAway: number; plays: Play[];
+};
+export type CourtTape = { version: 1; minutes: CourtMinute[] };
+
+export function recordMinute(previous: CourtTape | undefined, minute: CourtMinute): CourtTape {
+  const prior = previous?.version === 1 && Array.isArray(previous.minutes) ? previous.minutes : [];
+  return { version: 1, minutes: [...prior, minute] };
+}
+
+const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+const five = (ids: string[]) => Array.isArray(ids) && ids.length <= 5 &&
+  ids.every(id => typeof id === 'string' && id.length) && new Set(ids).size === ids.length;
+
+function validPlay(a: CourtAction, same: string[], other: string[]) {
+  if (!kinds.includes(a.kind) || typeof a.playerId !== 'string') return false;
+  if (a.kind === 'make') {
+    if (a.points !== 2 && a.points !== 3) return false;
+  } else if (a.kind === 'freeThrows') {
+    if (!a.attempts || ![1,2,3].includes(a.attempts) || a.points === undefined || !count(a.points) || a.points > a.attempts) return false;
+  } else if (a.points !== undefined) return false;
+  if (a.defence !== undefined && !tacticOptions.defensiveStyle.includes(a.defence)) return false;
+  if (a.zone !== undefined && !shotZones.includes(a.zone)) return false;
+  if (a.spot !== undefined && !courtSpots.some(s => s.id === a.spot && s.zone === a.zone)) return false;
+  if (a.kind === 'substitution') {
+    // A manual change is already applied at the start of the minute.
+    return same.includes(a.playerId)
+      ? a.secondaryId === undefined || (typeof a.secondaryId === 'string' && !!a.secondaryId && !same.includes(a.secondaryId))
+      : !!a.secondaryId && same.includes(a.secondaryId);
+  }
+  if (a.handlerId !== undefined && !(a.kind === 'block' ? other : same).includes(a.handlerId)) return false;
+  if (a.defenderId !== undefined && !other.includes(a.defenderId)) return false;
+  if (a.assistId !== undefined && !same.includes(a.assistId)) return false;
+  if (a.kind === 'rebound' && typeof a.offensive !== 'boolean') return false;
+  if (['block', 'steal', 'foul'].includes(a.kind) && !a.secondaryId) return false;
+  return same.includes(a.playerId) && (a.secondaryId === undefined || other.includes(a.secondaryId));
+}
+
+/** The optional tape is presentation only. Missing or unusable metadata falls
+ *  back to text coverage without ever rejecting an otherwise playable save. */
+export function courtFrames(tape: CourtTape | undefined, lines: readonly string[]): CourtFrame[] {
+  if (tape?.version !== 1 || !Array.isArray(tape.minutes) || !Array.isArray(lines)) return [];
+  const frames: CourtFrame[] = [];
+  for (const minute of tape.minutes) {
+    if (!minute || !count(minute.period) || !count(minute.fromHome) || !count(minute.fromAway) ||
+      !five(minute.home) || !five(minute.away) || !Array.isArray(minute.plays)) return [];
+    const { period, plays } = minute;
+    const onCourt = { home: minute.home, away: minute.away };
+    const scores = { home: minute.fromHome, away: minute.fromAway };
+    const previous = frames.at(-1);
+    if (previous && (period < previous.period || previous.homeScore !== scores.home || previous.awayScore !== scores.away)) return [];
+    for (const play of plays) {
+      if (!play || !count(play.index) || play.index <= (frames.at(-1)?.index ?? -1) || typeof lines[play.index] !== 'string') return [];
+      const { index, action } = play;
+      if (!action || (action.side !== 'home' && action.side !== 'away')) return [];
+      const { side, playerId, secondaryId } = action;
+      const own = onCourt[side];
+      if (!validPlay(action, own, onCourt[side === 'home' ? 'away' : 'home'])) return [];
+      if (action.kind === 'substitution' && own.includes(playerId)) {
+        // A foul-out changes the lineup from this frame forward, never retroactively.
+        onCourt[side] = own.flatMap(id => id !== playerId ? [id] : secondaryId ? [secondaryId] : []);
+      }
+      scores[side] += action.points ?? 0;
+      frames.push({ index, period, ...onCourt, homeScore: scores.home, awayScore: scores.away, action });
+    }
+  }
+  return frames;
+}

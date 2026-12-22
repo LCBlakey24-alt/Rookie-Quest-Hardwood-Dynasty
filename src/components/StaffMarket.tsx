@@ -1,3 +1,4 @@
+import { useCurrency } from './useCurrency';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { StaffPortrait } from './StaffPortrait';
 import { calculateStaffBudget, calculateUsedStaffBudget, type StaffRole } from '../game/staffManagement';
@@ -12,13 +13,13 @@ import '../styles/staff-market.css';
 const departments = ['Coaching', 'Scouting', 'Performance', 'Front office'] as const;
 const skillOptions = Object.entries(staffRatingLabels) as [StaffSkill, string][];
 const skillLabel = (key: StaffSkill, label: string) => key === 'scouting' ? 'Scouting ability' : label;
-const money = (value: number) => `£${value.toLocaleString('en-GB')}`;
 
 export function StaffMarket({ team, department, employedElsewhere, season, blocked, onHire,onOffer,onConfirm,onWithdraw }: {
   team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; season?:number; blocked?:boolean;
   onHire: (candidateId: string) => void;
   onOffer?:(id:string,terms:StaffTerms)=>void; onConfirm?:(offer:StaffNegotiation)=>void; onWithdraw?:(id:string)=>void;
 }) {
+  const { exact: money } = useCurrency();
   const [sort, setSort] = useState<StaffMarketSort>('wage');
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<StaffMarketFilters['department']>();

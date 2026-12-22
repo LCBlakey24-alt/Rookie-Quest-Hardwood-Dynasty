@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width': 1280, 'height': 800})
     for league, club, alternate, trim in [
         ('BSBL · Great Britain', 'Bristol Breakers', '#0B1020', '#FFE3B4'),
-        ('FPL · France', 'Paris Signal', '#613628', '#EDCD93'),
+        ('FPL · France', 'Paris Muses', '#613628', '#EDCD93'),
     ]:
         button(league).click()
         button('View club offer: ' + club).click()
@@ -86,6 +86,19 @@ with sync_playwright() as pw:
     button('League').click()
     expect(page.get_by_role('heading', name='NABL standings')).to_be_visible()
     expect(page.locator('.competition-heading .league-mark')).to_have_attribute('src', '/league-marks/nabl.svg')
+    guide = page.locator('details.club-guide')
+    guide.locator('summary').click()
+    picker = guide.get_by_role('combobox', name='Choose club')
+    expect(picker).to_have_value('nabl-orl')
+    expect(guide).to_contain_text('Lake Eola Observatory')
+    expect(guide.locator('figure')).to_have_count(3)
+    guide.get_by_role('button', name='Next club').click()
+    assert picker.input_value() != 'nabl-orl'
+    guide.get_by_role('button', name='Previous club').click()
+    expect(picker).to_have_value('nabl-orl')
+    picker.select_option('nabl-bos')
+    expect(guide.locator('h3')).to_contain_text('Boston Foundry')
+    expect(guide.locator('.club-guide-crest img')).to_have_attribute('src', '/world-crests/nabl-bos.webp')
     button('College Basketball').click()
     expect(page.locator('.competition-heading .league-mark')).to_have_attribute('src', '/league-marks/college.svg')
     college = page.get_by_role('combobox', name='College conference')
@@ -103,7 +116,7 @@ with sync_playwright() as pw:
     assert len(set(college_assets)) == len(college_assets) == 16
     button('Prospect board').click()
     school = page.get_by_role('combobox', name='Prospect school')
-    for name in ['Portland ME Foundry College', 'Providence Cyclones College']:
+    for name in ['Portland ME Wickies College', 'Providence Millwrights College']:
         school.select_option(label=name)
         heading = page.get_by_role('heading', name=name, exact=True)
         expect(heading).to_be_visible()

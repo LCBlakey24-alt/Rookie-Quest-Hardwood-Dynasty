@@ -1,3 +1,4 @@
+import { currencyFor } from './currency';
 import { playerRetiresThisOffseason } from './careerPipeline';
 import type { Player, PlayerContract, Team } from '../types/basketball';
 
@@ -15,6 +16,18 @@ export function getPlayerContract(player: Player, team: Team): PlayerContract {
   };
 }
 
+/** Existing and newly signed agreements are counted once, at their effective wage. */
+export function nextSeasonDeal(player: Player, team: Team): PlayerContract | undefined {
+  if (player.loan || playerRetiresThisOffseason(player)) return;
+  if (player.nextSeasonContract) return player.nextSeasonContract;
+  const current = getPlayerContract(player, team);
+  const yearsRemaining = current.yearsRemaining - 1;
+  if (yearsRemaining > 0) return {
+    ...current, yearsRemaining,
+    status: player.role === 'Prospect' ? 'Youth Deal' : yearsRemaining === 1 ? 'Expiring' : 'Secure',
+  };
+}
+
 /** A player's rating can improve without renegotiating the wage they already signed for. */
 export function lockRosterContracts(team: Team): Team {
   if (team.roster.every((player) => Boolean(player.contract))) return team;
@@ -27,12 +40,13 @@ export function getTeamAnnualWages(team: Team) {
 }
 
 export function getExpiringPlayers(team: Team) {
-  return team.roster.filter((player) => !player.nextSeasonContract && !playerRetiresThisOffseason(player) && getPlayerContract(player, team).yearsRemaining <= 1);
+  return team.roster.filter((player) => !player.loan && !player.nextSeasonContract && !playerRetiresThisOffseason(player) && getPlayerContract(player, team).yearsRemaining <= 1);
 }
 
 export function getContractRiskLabel(player: Player, team: Team) {
   const contract = getPlayerContract(player, team);
 
+  if (player.loan) return 'On loan';
   if (player.nextSeasonContract) return 'Agreed';
   if (contract.yearsRemaining <= 1 && player.overall >= 76) return 'High risk';
   if (contract.yearsRemaining <= 1) return 'Expiring';
@@ -62,7 +76,7 @@ export function createRenewedContract(player: Player, team: Team): PlayerContrac
 
 export function renewPlayerContract(team: Team, playerId: string): Team {
   const player = team.roster.find((row) => row.id === playerId);
-  if (!player || playerRetiresThisOffseason(player) || player.nextSeasonContract || getPlayerContract(player, team).yearsRemaining > 1) return team;
+  if (!player || player.loan || playerRetiresThisOffseason(player) || player.nextSeasonContract || getPlayerContract(player, team).yearsRemaining > 1) return team;
   const nextSeasonContract = createRenewedContract(player, team);
   return {
     ...team,
@@ -82,9 +96,14 @@ export function releasePlayer(team: Team, playerId: string): Team {
 }
 
 export function releaseContractEligibility(player: Player) {
+  if (player.loan) return { approved: false, reason: 'On loan from ' + player.loan.parentName };
   if (player.nextSeasonContract) return { approved: false, reason: 'Next-season deal agreed' };
   if (player.role === 'Starter' && player.overall >= 76) return { approved: false, reason: 'Board blocks releasing key starter' };
   return { approved: true, reason: 'Release approved' };
+}
+
+function releasePlaces(team: Team) {
+  return Math.max(0, team.roster.filter(player => !player.loan && player.contract?.yearsRemaining !== 0).length - MIN_ROSTER_SIZE);
 }
 
 export function canReleasePlayer(team: Team, playerId: string) {
@@ -92,7 +111,7 @@ export function canReleasePlayer(team: Team, playerId: string) {
   if (!player) return { approved: false, reason: 'Player not found' };
   const eligibility = releaseContractEligibility(player);
   if (!eligibility.approved) return eligibility;
-  if (team.roster.length <= MIN_ROSTER_SIZE) return { approved: false, reason: 'Minimum roster size reached' };
+  if (!releasePlaces(team)) return { approved: false, reason: 'Minimum roster size reached' };
   return eligibility;
 }
 
@@ -102,7 +121,7 @@ export function getReleaseSaving(player: Player, team: Team) {
 
 /** Highest simultaneous wage savings from roster releases, without replacement signings. */
 export function getPayrollReleaseOptions(team: Team, wageCeiling: number) {
-  const rosterPlaces = Math.max(0, team.roster.length - MIN_ROSTER_SIZE);
+  const rosterPlaces = releasePlaces(team);
   const releases = team.roster.filter(player => canReleasePlayer(team, player.id).approved)
     .map(player => ({ id: player.id, name: player.name, saving: getReleaseSaving(player, team) }))
     .filter(player => player.saving > 0)
@@ -112,13 +131,7 @@ export function getPayrollReleaseOptions(team: Team, wageCeiling: number) {
   return { releases, rosterPlaces, maxSavings, needed, shortfall: Math.max(0, needed - maxSavings) };
 }
 
-export function formatMoney(value: number) {
-  const sign = value < 0 ? '-' : '';
-  const absolute = Math.abs(value);
-
-  if (absolute >= 1000000) return `${sign}£${(absolute / 1000000).toFixed(1)}m`;
-  return `${sign}£${Math.round(absolute / 1000)}k`;
-}
+export const formatMoney = currencyFor('GBP').compact;
 
 function calculateDefaultAnnualWage(player: Player, team: Team) {
   const roleMultiplier = player.role === 'Starter'

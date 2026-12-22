@@ -3,7 +3,7 @@ import type { Standing, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { getTeamAnnualWages } from './contracts';
 import { getSigningWageLimit } from './freeAgents';
-import { BSBL_RULES, ECL_RULES, IBL_RULES, IB2_RULES, NABL_RULES, isBSBLRules, type CompetitionRulesId } from './competitionRules';
+import { BSBL_RULES, ECL_RULES, IBL_RULES, IB2_RULES, NABL_RULES, type CompetitionRulesId } from './competitionRules';
 import { nationalKeyForRules } from '../data/nationalFormats';
 import type { SimulatedGameResult } from './simulateGame';
 
@@ -47,16 +47,6 @@ export function openingClubBudget(team: Team, rules?: CompetitionRulesId) {
   const model = budgetModel(team, rules);
   const limit = getSigningWageLimit(team, Math.max(payroll, model.modelLimit));
   return { ...model, payroll, limit, room: Math.max(0, limit - payroll) };
-}
-
-/** Careers outside the BSBL on the club-budget model show money in finance units. */
-export function usesFinanceUnits(history: Pick<CareerHistory, 'clubBudgetVersion' | 'competitionRulesId'>) {
-  return history.clubBudgetVersion === 1 && !isBSBLRules(history.competitionRulesId);
-}
-
-export function budgetMoney(value: number, prototypeUnits: boolean) {
-  const units = new Intl.NumberFormat('en-GB').format(value);
-  return prototypeUnits ? `${units} FU` : `£${units}`;
 }
 
 /** In-game commercial backing, not real league economics. Called only on completed rollover. */

@@ -166,7 +166,9 @@ for key in sorted(heads):
     def hex_colour(rgb):
         return "#" + "".join(f"{int(v):02x}" for v in rgb)
     light, shade = neck_colours(image)
+    # Register the neckline below the jaw, clear of the feathered bottom of each cutout.
+    neck = np.flatnonzero(image[p["chin"][1] + 20, :, 3] > 168)
     result.append(dict(width=width,height=height,eyeX=round(middle[0]),eyeY=round(middle[1]),eyeDistance=round(distance),
                        noseY=ny,mouthY=p["mouth"][1],chinY=p["chin"][1],eyes=eyes_box,nose=nose_box,mouth=mouth_box,
-                       skin=hex_colour(light),shade=hex_colour(shade), **({"file":key} if world else {})))
+                       skin=hex_colour(light),shade=hex_colour(shade), **({"file":key} if world else {}),neck=[int(neck[0]),int(neck[-1])+1]))
 geometry_file.write_text("[\n"+",\n".join("  "+json.dumps(r,separators=(",",":")) for r in result)+"\n]\n")

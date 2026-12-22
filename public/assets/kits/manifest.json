@@ -7466,7 +7466,7 @@
       }
     },
     "ecl-ljd": {
-      "name": "Ljubljana Dragons",
+      "name": "Ljubljana Zmaji",
       "league": "ECL",
       "competition": "European Continental League",
       "country": "Slovenia",
@@ -8040,7 +8040,7 @@
       }
     },
     "fpl-01": {
-      "name": "Paris Signal",
+      "name": "Paris Muses",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8122,7 +8122,7 @@
       }
     },
     "fpl-02": {
-      "name": "Lyon Forge",
+      "name": "Lyon Fauves",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8204,7 +8204,7 @@
       }
     },
     "fpl-03": {
-      "name": "Monaco Breakwater",
+      "name": "Monaco Tritons",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "Monaco",
@@ -8286,7 +8286,7 @@
       }
     },
     "fpl-04": {
-      "name": "Strasbourg Meridian",
+      "name": "Strasbourg Boussoles",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8368,7 +8368,7 @@
       }
     },
     "fpl-05": {
-      "name": "Le Mans Crest",
+      "name": "Le Mans Chevaliers",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8450,7 +8450,7 @@
       }
     },
     "fpl-06": {
-      "name": "Dijon Orbit",
+      "name": "Dijon Astres",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8532,7 +8532,7 @@
       }
     },
     "fpl-07": {
-      "name": "Limoges Watch",
+      "name": "Limoges Grands-Ducs",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8614,7 +8614,7 @@
       }
     },
     "fpl-08": {
-      "name": "Nancy Bridge",
+      "name": "Nancy Victoires",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8696,7 +8696,7 @@
       }
     },
     "fpl-09": {
-      "name": "Cholet Mosaic",
+      "name": "Cholet Sangliers",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8778,7 +8778,7 @@
       }
     },
     "fpl-10": {
-      "name": "Bourg-en-Bresse Palisade",
+      "name": "Bourg-en-Bresse Chanteclers",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8860,7 +8860,7 @@
       }
     },
     "fpl-11": {
-      "name": "Gravelines Freight",
+      "name": "Gravelines Dockers",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -8942,7 +8942,7 @@
       }
     },
     "fpl-12": {
-      "name": "Nanterre Forgefront",
+      "name": "Nanterre Mécanos",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -9024,7 +9024,7 @@
       }
     },
     "fpl-13": {
-      "name": "Saint-Quentin Pharos",
+      "name": "Saint-Quentin Vigies",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -9106,7 +9106,7 @@
       }
     },
     "fpl-14": {
-      "name": "Chalon-sur-Saône Summit",
+      "name": "Chalon-sur-Saône Vendangeurs",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -9188,7 +9188,7 @@
       }
     },
     "fpl-15": {
-      "name": "Évreux Foundry",
+      "name": "Évreux Ours de Fer",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -9270,7 +9270,7 @@
       }
     },
     "fpl-16": {
-      "name": "Boulazac Aviators",
+      "name": "Boulazac Pionniers",
       "league": "FPL",
       "competition": "French Premier League",
       "country": "France",
@@ -9352,7 +9352,7 @@
       }
     },
     "gbl-01": {
-      "name": "Berlin Signal",
+      "name": "Berlin Torwächter",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9434,7 +9434,7 @@
       }
     },
     "gbl-02": {
-      "name": "Munich Forge",
+      "name": "Munich Hammerschmiede",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9516,7 +9516,7 @@
       }
     },
     "gbl-03": {
-      "name": "Ulm Breakwater",
+      "name": "Ulm Eisvögel",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9598,7 +9598,7 @@
       }
     },
     "gbl-04": {
-      "name": "Bonn Meridian",
+      "name": "Bonn Rheinsterne",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9680,7 +9680,7 @@
       }
     },
     "gbl-05": {
-      "name": "Oldenburg Crest",
+      "name": "Oldenburg Steinriesen",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9762,7 +9762,7 @@
       }
     },
     "gbl-06": {
-      "name": "Bamberg Orbit",
+      "name": "Bamberg Mondfahrer",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9844,7 +9844,7 @@
       }
     },
     "gbl-07": {
-      "name": "Würzburg Watch",
+      "name": "Würzburg Festungsgarde",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -9926,7 +9926,7 @@
       }
     },
     "gbl-08": {
-      "name": "Hamburg Bridge",
+      "name": "Hamburg Elblotsen",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10008,7 +10008,7 @@
       }
     },
     "gbl-09": {
-      "name": "Braunschweig Mosaic",
+      "name": "Braunschweig Löwenherzen",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10090,7 +10090,7 @@
       }
     },
     "gbl-10": {
-      "name": "Chemnitz Palisade",
+      "name": "Chemnitz Zahnräder",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10172,7 +10172,7 @@
       }
     },
     "gbl-11": {
-      "name": "Heidelberg Freight",
+      "name": "Heidelberg Neckarkräne",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10254,7 +10254,7 @@
       }
     },
     "gbl-12": {
-      "name": "Ludwigsburg Forgefront",
+      "name": "Ludwigsburg Hofschmiede",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10336,7 +10336,7 @@
       }
     },
     "gbl-13": {
-      "name": "Vechta Pharos",
+      "name": "Vechta Moorlichter",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10418,7 +10418,7 @@
       }
     },
     "gbl-14": {
-      "name": "Rostock Summit",
+      "name": "Rostock Hafenmöwen",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10500,7 +10500,7 @@
       }
     },
     "gbl-15": {
-      "name": "Frankfurt Foundry",
+      "name": "Frankfurt Stahlgießer",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10582,7 +10582,7 @@
       }
     },
     "gbl-16": {
-      "name": "Jena Aviators",
+      "name": "Jena Himmelspiloten",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10664,7 +10664,7 @@
       }
     },
     "gbl-17": {
-      "name": "Weißenfels Cyclones",
+      "name": "Weißenfels Mühlenflügel",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10746,7 +10746,7 @@
       }
     },
     "gbl-18": {
-      "name": "Trier Arc",
+      "name": "Trier Brückenbauer",
       "league": "GBL",
       "competition": "German Basketball League",
       "country": "Germany",
@@ -10828,7 +10828,7 @@
       }
     },
     "ipl-01": {
-      "name": "Bologna Signal",
+      "name": "Bologna Araldi",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -10910,7 +10910,7 @@
       }
     },
     "ipl-02": {
-      "name": "Milan Forge",
+      "name": "Milan Fonditori",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -10992,7 +10992,7 @@
       }
     },
     "ipl-03": {
-      "name": "Brescia Breakwater",
+      "name": "Brescia Rapide",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11074,7 +11074,7 @@
       }
     },
     "ipl-04": {
-      "name": "Venice Meridian",
+      "name": "Venice Leoni Alati",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11156,7 +11156,7 @@
       }
     },
     "ipl-05": {
-      "name": "Trento Crest",
+      "name": "Trento Castellani",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11238,7 +11238,7 @@
       }
     },
     "ipl-06": {
-      "name": "Trieste Orbit",
+      "name": "Trieste Razzi",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11320,7 +11320,7 @@
       }
     },
     "ipl-07": {
-      "name": "Reggio Emilia Watch",
+      "name": "Reggio Emilia Alfieri",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11402,7 +11402,7 @@
       }
     },
     "ipl-08": {
-      "name": "Tortona Bridge",
+      "name": "Tortona Pontieri",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11484,7 +11484,7 @@
       }
     },
     "ipl-09": {
-      "name": "Treviso Mosaic",
+      "name": "Treviso Tessere",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11566,7 +11566,7 @@
       }
     },
     "ipl-10": {
-      "name": "Cremona Palisade",
+      "name": "Cremona Campanari",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11648,7 +11648,7 @@
       }
     },
     "ipl-11": {
-      "name": "Varese Freight",
+      "name": "Varese Locomotive",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11730,7 +11730,7 @@
       }
     },
     "ipl-12": {
-      "name": "Sassari Forgefront",
+      "name": "Sassari Fornaci",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11812,7 +11812,7 @@
       }
     },
     "ipl-13": {
-      "name": "Naples Pharos",
+      "name": "Naples Guardiani del Faro",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11894,7 +11894,7 @@
       }
     },
     "ipl-14": {
-      "name": "Trapani Summit",
+      "name": "Trapani Salinari",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -11976,7 +11976,7 @@
       }
     },
     "ipl-15": {
-      "name": "Cantù Foundry",
+      "name": "Cantù Artigiani",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -12058,7 +12058,7 @@
       }
     },
     "ipl-16": {
-      "name": "Pesaro Aviators",
+      "name": "Pesaro Falchi del Mare",
       "league": "IPL",
       "competition": "Italian Premier League",
       "country": "Italy",
@@ -12140,7 +12140,7 @@
       }
     },
     "tsl-01": {
-      "name": "Istanbul Signal",
+      "name": "Istanbul Borazancıları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12222,7 +12222,7 @@
       }
     },
     "tsl-02": {
-      "name": "Istanbul Forge",
+      "name": "Istanbul Demircileri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12304,7 +12304,7 @@
       }
     },
     "tsl-03": {
-      "name": "Istanbul Breakwater",
+      "name": "Istanbul Dalgaları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12386,7 +12386,7 @@
       }
     },
     "tsl-04": {
-      "name": "Ankara Meridian",
+      "name": "Ankara Pusulası",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12468,7 +12468,7 @@
       }
     },
     "tsl-05": {
-      "name": "Bursa Crest",
+      "name": "Bursa Hisarları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12550,7 +12550,7 @@
       }
     },
     "tsl-06": {
-      "name": "Bursa Orbit",
+      "name": "Bursa Roketleri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12632,7 +12632,7 @@
       }
     },
     "tsl-07": {
-      "name": "Izmir Watch",
+      "name": "Izmir Saatçileri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12714,7 +12714,7 @@
       }
     },
     "tsl-08": {
-      "name": "Izmir Bridge",
+      "name": "Izmir Martıları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12796,7 +12796,7 @@
       }
     },
     "tsl-09": {
-      "name": "Manisa Mosaic",
+      "name": "Manisa Asmaları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12878,7 +12878,7 @@
       }
     },
     "tsl-10": {
-      "name": "Denizli Palisade",
+      "name": "Denizli Travertenleri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -12960,7 +12960,7 @@
       }
     },
     "tsl-11": {
-      "name": "Mersin Freight",
+      "name": "Mersin Liman İşçileri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -13042,7 +13042,7 @@
       }
     },
     "tsl-12": {
-      "name": "Trabzon Forgefront",
+      "name": "Trabzon Ateşi",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -13124,7 +13124,7 @@
       }
     },
     "tsl-13": {
-      "name": "Gaziantep Pharos",
+      "name": "Gaziantep Meşaleleri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -13206,7 +13206,7 @@
       }
     },
     "tsl-14": {
-      "name": "Balıkesir Summit",
+      "name": "Balıkesir Rüzgârları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -13288,7 +13288,7 @@
       }
     },
     "tsl-15": {
-      "name": "Antalya Foundry",
+      "name": "Antalya Dökümcüleri",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -13370,7 +13370,7 @@
       }
     },
     "tsl-16": {
-      "name": "Eskişehir Aviators",
+      "name": "Eskişehir Kanatları",
       "league": "TSL",
       "competition": "Türkiye Super League",
       "country": "Türkiye",
@@ -13452,7 +13452,7 @@
       }
     },
     "lpl-01": {
-      "name": "Vilnius Signal",
+      "name": "Vilnius Šaukliai",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -13534,7 +13534,7 @@
       }
     },
     "lpl-02": {
-      "name": "Kaunas Forge",
+      "name": "Kaunas Žaizdras",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -13616,7 +13616,7 @@
       }
     },
     "lpl-03": {
-      "name": "Klaipėda Breakwater",
+      "name": "Klaipėda Bangolaužiai",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -13698,7 +13698,7 @@
       }
     },
     "lpl-04": {
-      "name": "Šiauliai Meridian",
+      "name": "Šiauliai Saulės Strėlės",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -13780,7 +13780,7 @@
       }
     },
     "lpl-05": {
-      "name": "Panevėžys Crest",
+      "name": "Panevėžys Sargyba",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -13862,7 +13862,7 @@
       }
     },
     "lpl-06": {
-      "name": "Jonava Orbit",
+      "name": "Jonava Orbita",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -13944,7 +13944,7 @@
       }
     },
     "lpl-07": {
-      "name": "Utena Watch",
+      "name": "Utena Girininkai",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -14026,7 +14026,7 @@
       }
     },
     "lpl-08": {
-      "name": "Kėdainiai Bridge",
+      "name": "Kėdainiai Skliautai",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -14108,7 +14108,7 @@
       }
     },
     "lpl-09": {
-      "name": "Alytus Mosaic",
+      "name": "Alytus Radistai",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -14190,7 +14190,7 @@
       }
     },
     "lpl-10": {
-      "name": "Gargždai Palisade",
+      "name": "Gargždai Šaknys",
       "league": "LPL",
       "competition": "Lithuanian Premier League",
       "country": "Lithuania",
@@ -14272,7 +14272,7 @@
       }
     },
     "hbl-01": {
-      "name": "Athens Signal",
+      "name": "Athens Hoplites",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14354,7 +14354,7 @@
       }
     },
     "hbl-02": {
-      "name": "Piraeus Forge",
+      "name": "Piraeus Sidirourgoi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14436,7 +14436,7 @@
       }
     },
     "hbl-03": {
-      "name": "Thessaloniki Breakwater",
+      "name": "Thessaloniki Pyrgoi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14518,7 +14518,7 @@
       }
     },
     "hbl-04": {
-      "name": "Patras Meridian",
+      "name": "Patras Gefyres",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14600,7 +14600,7 @@
       }
     },
     "hbl-05": {
-      "name": "Peristeri Crest",
+      "name": "Peristeri Peristeria",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14682,7 +14682,7 @@
       }
     },
     "hbl-06": {
-      "name": "Marousi Orbit",
+      "name": "Marousi Diastima",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14764,7 +14764,7 @@
       }
     },
     "hbl-07": {
-      "name": "Rhodes Watch",
+      "name": "Rhodes Dadouchoi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14846,7 +14846,7 @@
       }
     },
     "hbl-08": {
-      "name": "Karditsa Bridge",
+      "name": "Karditsa Kamares",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -14928,7 +14928,7 @@
       }
     },
     "hbl-09": {
-      "name": "Lavrio Mosaic",
+      "name": "Lavrio Metallorychoi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -15010,7 +15010,7 @@
       }
     },
     "hbl-10": {
-      "name": "Mykonos Palisade",
+      "name": "Mykonos Anemomyloi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -15092,7 +15092,7 @@
       }
     },
     "hbl-11": {
-      "name": "Ioannina Freight",
+      "name": "Ioannina Kastrinoi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -15174,7 +15174,7 @@
       }
     },
     "hbl-12": {
-      "name": "Heraklion Forgefront",
+      "name": "Heraklion Chalkeis",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -15256,7 +15256,7 @@
       }
     },
     "hbl-13": {
-      "name": "Volos Pharos",
+      "name": "Volos Farofylakes",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -15338,7 +15338,7 @@
       }
     },
     "hbl-14": {
-      "name": "Larissa Summit",
+      "name": "Larissa Frouroi",
       "league": "HBL",
       "competition": "Hellenic Basketball League",
       "country": "Greece",
@@ -15420,7 +15420,7 @@
       }
     },
     "bpl-01": {
-      "name": "São Paulo Signal",
+      "name": "São Paulo Ginetes",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15502,7 +15502,7 @@
       }
     },
     "bpl-02": {
-      "name": "Rio de Janeiro Forge",
+      "name": "Rio de Janeiro Viadutos",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15584,7 +15584,7 @@
       }
     },
     "bpl-03": {
-      "name": "Bauru Breakwater",
+      "name": "Bauru Mirantes",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15666,7 +15666,7 @@
       }
     },
     "bpl-04": {
-      "name": "Franca Meridian",
+      "name": "Franca Carcarás",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15748,7 +15748,7 @@
       }
     },
     "bpl-05": {
-      "name": "Brasília Crest",
+      "name": "Brasília Candangos",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15830,7 +15830,7 @@
       }
     },
     "bpl-06": {
-      "name": "Belo Horizonte Orbit",
+      "name": "Belo Horizonte Foguetes",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15912,7 +15912,7 @@
       }
     },
     "bpl-07": {
-      "name": "Curitiba Watch",
+      "name": "Curitiba Corujas",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -15994,7 +15994,7 @@
       }
     },
     "bpl-08": {
-      "name": "Mogi das Cruzes Bridge",
+      "name": "Mogi das Cruzes Garças",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16076,7 +16076,7 @@
       }
     },
     "bpl-09": {
-      "name": "São José dos Campos Mosaic",
+      "name": "São José dos Campos Satélites",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16158,7 +16158,7 @@
       }
     },
     "bpl-10": {
-      "name": "Pato Branco Palisade",
+      "name": "Pato Branco Onças",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16240,7 +16240,7 @@
       }
     },
     "bpl-11": {
-      "name": "Caxias do Sul Freight",
+      "name": "Caxias do Sul Locomotivas",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16322,7 +16322,7 @@
       }
     },
     "bpl-12": {
-      "name": "Fortaleza Forgefront",
+      "name": "Fortaleza Ferreiros",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16404,7 +16404,7 @@
       }
     },
     "bpl-13": {
-      "name": "Recife Pharos",
+      "name": "Recife Faroleiros",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16486,7 +16486,7 @@
       }
     },
     "bpl-14": {
-      "name": "Salvador Summit",
+      "name": "Salvador Rainhas",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16568,7 +16568,7 @@
       }
     },
     "bpl-15": {
-      "name": "Vitória Foundry",
+      "name": "Vitória Fundidores",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16650,7 +16650,7 @@
       }
     },
     "bpl-16": {
-      "name": "Campinas Aviators",
+      "name": "Campinas Aviadores",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16732,7 +16732,7 @@
       }
     },
     "bpl-17": {
-      "name": "Porto Alegre Cyclones",
+      "name": "Porto Alegre Moinhos",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16814,7 +16814,7 @@
       }
     },
     "bpl-18": {
-      "name": "Sorocaba Arc",
+      "name": "Sorocaba Tropeiros",
       "league": "BPL",
       "competition": "Brazilian Premier League",
       "country": "Brazil",
@@ -16896,7 +16896,7 @@
       }
     },
     "apl-01": {
-      "name": "Buenos Aires Signal",
+      "name": "Buenos Aires Corceles",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -16978,7 +16978,7 @@
       }
     },
     "apl-02": {
-      "name": "Buenos Aires Forge",
+      "name": "Buenos Aires Milongueros",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17060,7 +17060,7 @@
       }
     },
     "apl-03": {
-      "name": "Córdoba Breakwater",
+      "name": "Córdoba Crisoles",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17142,7 +17142,7 @@
       }
     },
     "apl-04": {
-      "name": "Córdoba Meridian",
+      "name": "Córdoba Marejadas",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17224,7 +17224,7 @@
       }
     },
     "apl-05": {
-      "name": "Comodoro Rivadavia Crest",
+      "name": "Comodoro Rivadavia Rumbos",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17306,7 +17306,7 @@
       }
     },
     "apl-06": {
-      "name": "Corrientes Orbit",
+      "name": "Corrientes Ballenas",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17388,7 +17388,7 @@
       }
     },
     "apl-07": {
-      "name": "Corrientes Watch",
+      "name": "Corrientes Propulsores",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17470,7 +17470,7 @@
       }
     },
     "apl-08": {
-      "name": "Junín Bridge",
+      "name": "Junín Yacarés",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17552,7 +17552,7 @@
       }
     },
     "apl-09": {
-      "name": "Chivilcoy Mosaic",
+      "name": "Chivilcoy Espigas",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17634,7 +17634,7 @@
       }
     },
     "apl-10": {
-      "name": "Mar del Plata Palisade",
+      "name": "Mar del Plata Gallos",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17716,7 +17716,7 @@
       }
     },
     "apl-11": {
-      "name": "Santiago del Estero Freight",
+      "name": "Santiago del Estero Rieles",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17798,7 +17798,7 @@
       }
     },
     "apl-12": {
-      "name": "La Banda Forgefront",
+      "name": "La Banda Herreros",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17880,7 +17880,7 @@
       }
     },
     "apl-13": {
-      "name": "Oberá Pharos",
+      "name": "Oberá Destellos",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -17962,7 +17962,7 @@
       }
     },
     "apl-14": {
-      "name": "Olavarría Summit",
+      "name": "Olavarría Canteranos",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -18044,7 +18044,7 @@
       }
     },
     "apl-15": {
-      "name": "Lanús Foundry",
+      "name": "Lanús Metalúrgicos",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -18126,7 +18126,7 @@
       }
     },
     "apl-16": {
-      "name": "Formosa Aviators",
+      "name": "Formosa Milanos",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -18208,7 +18208,7 @@
       }
     },
     "apl-17": {
-      "name": "Río Cuarto Cyclones",
+      "name": "Río Cuarto Molineros",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -18290,7 +18290,7 @@
       }
     },
     "apl-18": {
-      "name": "San Luis Arc",
+      "name": "San Luis Portales",
       "league": "APL",
       "competition": "Argentine Premier League",
       "country": "Argentina",
@@ -18372,7 +18372,7 @@
       }
     },
     "ops-01": {
-      "name": "Sydney Signal",
+      "name": "Sydney Fanfare",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18454,7 +18454,7 @@
       }
     },
     "ops-02": {
-      "name": "Melbourne Forge",
+      "name": "Melbourne Smiths",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18536,7 +18536,7 @@
       }
     },
     "ops-03": {
-      "name": "Melbourne Breakwater",
+      "name": "Melbourne King Tides",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18618,7 +18618,7 @@
       }
     },
     "ops-04": {
-      "name": "Perth Meridian",
+      "name": "Perth Star Swans",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18700,7 +18700,7 @@
       }
     },
     "ops-05": {
-      "name": "Adelaide Crest",
+      "name": "Adelaide Sandstone Lions",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18782,7 +18782,7 @@
       }
     },
     "ops-06": {
-      "name": "Brisbane Orbit",
+      "name": "Brisbane Firetails",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18864,7 +18864,7 @@
       }
     },
     "ops-07": {
-      "name": "Cairns Watch",
+      "name": "Cairns Lookouts",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -18946,7 +18946,7 @@
       }
     },
     "ops-08": {
-      "name": "Wollongong Bridge",
+      "name": "Wollongong Coastwatch",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -19028,7 +19028,7 @@
       }
     },
     "ops-09": {
-      "name": "Hobart Mosaic",
+      "name": "Hobart Night Prowlers",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "Australia",
@@ -19110,7 +19110,7 @@
       }
     },
     "ops-10": {
-      "name": "Auckland Palisade",
+      "name": "Auckland Wayfinders",
       "league": "OPS",
       "competition": "Oceania Premier Series",
       "country": "New Zealand",
@@ -19192,7 +19192,7 @@
       }
     },
     "kpl-01": {
-      "name": "Seoul Signal",
+      "name": "Seoul Airwaves",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19274,7 +19274,7 @@
       }
     },
     "kpl-02": {
-      "name": "Seoul Forge",
+      "name": "Seoul Hammers",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19356,7 +19356,7 @@
       }
     },
     "kpl-03": {
-      "name": "Suwon Breakwater",
+      "name": "Suwon Battlements",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19438,7 +19438,7 @@
       }
     },
     "kpl-04": {
-      "name": "Busan Meridian",
+      "name": "Busan Starboard",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19520,7 +19520,7 @@
       }
     },
     "kpl-05": {
-      "name": "Changwon Crest",
+      "name": "Changwon Haetae",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19602,7 +19602,7 @@
       }
     },
     "kpl-06": {
-      "name": "Daegu Orbit",
+      "name": "Daegu Liftoff",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19684,7 +19684,7 @@
       }
     },
     "kpl-07": {
-      "name": "Wonju Watch",
+      "name": "Wonju Wardens",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19766,7 +19766,7 @@
       }
     },
     "kpl-08": {
-      "name": "Goyang Bridge",
+      "name": "Goyang Blossoms",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19848,7 +19848,7 @@
       }
     },
     "kpl-09": {
-      "name": "Ulsan Mosaic",
+      "name": "Ulsan Humpbacks",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -19930,7 +19930,7 @@
       }
     },
     "kpl-10": {
-      "name": "Anyang Palisade",
+      "name": "Anyang Red Gate",
       "league": "KPL",
       "competition": "Korean Premier League",
       "country": "South Korea",
@@ -20012,7 +20012,7 @@
       }
     },
     "cpl-01": {
-      "name": "Beijing Signal",
+      "name": "Beijing Stargazers",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20094,7 +20094,7 @@
       }
     },
     "cpl-02": {
-      "name": "Beijing Forge",
+      "name": "Beijing Jade Guardians",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20176,7 +20176,7 @@
       }
     },
     "cpl-03": {
-      "name": "Shanghai Breakwater",
+      "name": "Shanghai Surge",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20258,7 +20258,7 @@
       }
     },
     "cpl-04": {
-      "name": "Guangzhou Meridian",
+      "name": "Guangzhou Red Kapoks",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20340,7 +20340,7 @@
       }
     },
     "cpl-05": {
-      "name": "Dongguan Crest",
+      "name": "Dongguan Gatekeepers",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20422,7 +20422,7 @@
       }
     },
     "cpl-06": {
-      "name": "Shenzhen Orbit",
+      "name": "Shenzhen Hyperdrive",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20504,7 +20504,7 @@
       }
     },
     "cpl-07": {
-      "name": "Hangzhou Watch",
+      "name": "Hangzhou Poets",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20586,7 +20586,7 @@
       }
     },
     "cpl-08": {
-      "name": "Ningbo Bridge",
+      "name": "Ningbo Dockhands",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20668,7 +20668,7 @@
       }
     },
     "cpl-09": {
-      "name": "Nanjing Mosaic",
+      "name": "Nanjing Panlong",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20750,7 +20750,7 @@
       }
     },
     "cpl-10": {
-      "name": "Suzhou Palisade",
+      "name": "Suzhou Willows",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20832,7 +20832,7 @@
       }
     },
     "cpl-11": {
-      "name": "Jinan Freight",
+      "name": "Jinan Locomotives",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20914,7 +20914,7 @@
       }
     },
     "cpl-12": {
-      "name": "Qingdao Forgefront",
+      "name": "Qingdao Iron Tide",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -20996,7 +20996,7 @@
       }
     },
     "cpl-13": {
-      "name": "Shenyang Pharos",
+      "name": "Shenyang Frostlights",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21078,7 +21078,7 @@
       }
     },
     "cpl-14": {
-      "name": "Changchun Summit",
+      "name": "Changchun Starfall",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21160,7 +21160,7 @@
       }
     },
     "cpl-15": {
-      "name": "Tianjin Foundry",
+      "name": "Tianjin Ironworks",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21242,7 +21242,7 @@
       }
     },
     "cpl-16": {
-      "name": "Taiyuan Aviators",
+      "name": "Taiyuan Goshawks",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21324,7 +21324,7 @@
       }
     },
     "cpl-17": {
-      "name": "Chengdu Cyclones",
+      "name": "Chengdu Bamboo Bears",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21406,7 +21406,7 @@
       }
     },
     "cpl-18": {
-      "name": "Ürümqi Arc",
+      "name": "Ürümqi Sky Pass",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21488,7 +21488,7 @@
       }
     },
     "cpl-19": {
-      "name": "Quanzhou Ripple",
+      "name": "Quanzhou Windjammers",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21570,7 +21570,7 @@
       }
     },
     "cpl-20": {
-      "name": "Jinhua Garrison",
+      "name": "Jinhua Lancers",
       "league": "CPL",
       "competition": "Chinese Premier League",
       "country": "China",
@@ -21652,7 +21652,7 @@
       }
     },
     "jpl-01": {
-      "name": "Sapporo Signal",
+      "name": "Sapporo Snowhorns",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -21734,7 +21734,7 @@
       }
     },
     "jpl-02": {
-      "name": "Sendai Forge",
+      "name": "Sendai Bladesmiths",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -21816,7 +21816,7 @@
       }
     },
     "jpl-03": {
-      "name": "Akita Breakwater",
+      "name": "Akita Shore Hounds",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -21898,7 +21898,7 @@
       }
     },
     "jpl-04": {
-      "name": "Utsunomiya Meridian",
+      "name": "Utsunomiya North Stars",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -21980,7 +21980,7 @@
       }
     },
     "jpl-05": {
-      "name": "Maebashi Crest",
+      "name": "Maebashi Sakura",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22062,7 +22062,7 @@
       }
     },
     "jpl-06": {
-      "name": "Ota Orbit",
+      "name": "Ota Skybolts",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22144,7 +22144,7 @@
       }
     },
     "jpl-07": {
-      "name": "Koshigaya Watch",
+      "name": "Koshigaya Marsh Guards",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22226,7 +22226,7 @@
       }
     },
     "jpl-08": {
-      "name": "Funabashi Bridge",
+      "name": "Funabashi Harbourmasters",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22308,7 +22308,7 @@
       }
     },
     "jpl-09": {
-      "name": "Kashiwa Mosaic",
+      "name": "Kashiwa Oakhearts",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22390,7 +22390,7 @@
       }
     },
     "jpl-10": {
-      "name": "Tokyo Palisade",
+      "name": "Tokyo Nightshift",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22472,7 +22472,7 @@
       }
     },
     "jpl-11": {
-      "name": "Tachikawa Freight",
+      "name": "Tachikawa Skyrail",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22554,7 +22554,7 @@
       }
     },
     "jpl-12": {
-      "name": "Yokohama Forgefront",
+      "name": "Yokohama Torchbearers",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22636,7 +22636,7 @@
       }
     },
     "jpl-13": {
-      "name": "Kawasaki Pharos",
+      "name": "Kawasaki Lightkeepers",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22718,7 +22718,7 @@
       }
     },
     "jpl-14": {
-      "name": "Niigata Summit",
+      "name": "Niigata Harvest",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22800,7 +22800,7 @@
       }
     },
     "jpl-15": {
-      "name": "Toyama Foundry",
+      "name": "Toyama Alloy",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22882,7 +22882,7 @@
       }
     },
     "jpl-16": {
-      "name": "Kanazawa Aviators",
+      "name": "Kanazawa Gilded Eagles",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -22964,7 +22964,7 @@
       }
     },
     "jpl-17": {
-      "name": "Nagoya Cyclones",
+      "name": "Nagoya Typhoons",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23046,7 +23046,7 @@
       }
     },
     "jpl-18": {
-      "name": "Kariya Arc",
+      "name": "Kariya Overdrive",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23128,7 +23128,7 @@
       }
     },
     "jpl-19": {
-      "name": "Toyohashi Ripple",
+      "name": "Toyohashi Whitecaps",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23210,7 +23210,7 @@
       }
     },
     "jpl-20": {
-      "name": "Kyoto Garrison",
+      "name": "Kyoto Crimson Guard",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23292,7 +23292,7 @@
       }
     },
     "jpl-21": {
-      "name": "Osaka Helix",
+      "name": "Osaka Spirals",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23374,7 +23374,7 @@
       }
     },
     "jpl-22": {
-      "name": "Kobe Granite",
+      "name": "Kobe Stonewings",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23456,7 +23456,7 @@
       }
     },
     "jpl-23": {
-      "name": "Shiga Harbour",
+      "name": "Shiga Lake Skippers",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23538,7 +23538,7 @@
       }
     },
     "jpl-24": {
-      "name": "Hiroshima Kiln",
+      "name": "Hiroshima Potters",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23620,7 +23620,7 @@
       }
     },
     "jpl-25": {
-      "name": "Saga Gliders",
+      "name": "Saga Skylarks",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",
@@ -23702,7 +23702,7 @@
       }
     },
     "jpl-26": {
-      "name": "Naha Wayfarers",
+      "name": "Naha Shisa",
       "league": "JPL",
       "competition": "Japan Premier League",
       "country": "Japan",

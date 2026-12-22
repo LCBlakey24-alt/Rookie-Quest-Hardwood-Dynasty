@@ -10,8 +10,9 @@
 @media not (forced-colors: active) {
   :root:not([data-high-contrast="true"]) .match-venue {
     background: linear-gradient(90deg, #0b131ff2, #0c1724e3 35%, #0c17246b 70%, #0b131fe8),
-      var(--venue-art, url('/art/nabl-arena.webp')) center 44% / cover;
+      var(--venue-image, var(--game-arena, url('/art/nabl-arena.webp'))) 75% 34% / cover;
   }
+  .match-venue[data-arena="domestic"] { --game-arena: url('/art/bsbl-arena.webp'); }
 }
 .match-venue .league-mark { width: clamp(2rem, 4vw, 3.5rem); height: auto; }
 .match-venue-copy { min-width: 0; overflow-wrap: anywhere; }

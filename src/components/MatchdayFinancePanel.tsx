@@ -1,13 +1,15 @@
-import { budgetMoney } from '../game/clubBudgets';
+import { useCurrency } from './useCurrency';
 import { gateAmounts, gateReinvestment, gateReinvestmentLimit, gateTotals, gateWageAllowance, matchdayVenue, parkingFee, readGateLedger,
   standardTicketPrice, type GateReceipt, type TicketPrice } from '../game/matchdayFinance';
 import type { CareerHistory } from '../types/careerSave';
+import type { Team } from '../types/basketball';
 
-export function MatchdayFinancePanel({ history, season, clubId, city, options, currentPrice, locked, onPrice, units = false }: {
-  history: CareerHistory; season: number; clubId: string; options: GateReceipt[]; currentPrice: TicketPrice;
-  locked: boolean; onPrice: (fixtureId: string, price: TicketPrice) => void; units?: boolean; city?: string;
+export function MatchdayFinancePanel({ history, season, team, options, currentPrice, locked, onPrice }: {
+  history: CareerHistory; season: number; team: Team; options: GateReceipt[]; currentPrice: TicketPrice;
+  locked: boolean; onPrice: (fixtureId: string, price: TicketPrice) => void;
 }) {
-  const money = (amount: number) => budgetMoney(amount, units);
+  const { exact: money } = useCurrency();
+  const clubId = team.id;
   const ledger = (readGateLedger(history) ?? []).filter(row => row.clubId === clubId);
   const thisSeason = ledger.filter(row => row.season === season);
   const lastSeason = ledger.filter(row => row.season === season - 1);
@@ -24,7 +26,7 @@ export function MatchdayFinancePanel({ history, season, clubId, city, options, c
     {options[0] ? <>
       <h4>Next home game: {options[0].opponent}</h4>
       <p>{options[0].seats.toLocaleString('en-GB')} seats · Current price: <strong>{money(currentPrice)}</strong></p>
-      <p>{matchdayVenue(clubId, city)} · {gateAmounts(options[0]).parkingSpaces.toLocaleString('en-GB')} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
+      <p>{matchdayVenue(team)} · {gateAmounts(options[0]).parkingSpaces.toLocaleString('en-GB')} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
       <ul className="gm-price-options" aria-label="Ticket price options">
         {options.map(gate => <li className="gm-price-option" data-selected={gate.price === currentPrice || undefined} key={gate.price}>
           <strong>{money(gate.price)} per ticket</strong>

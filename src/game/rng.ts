@@ -1,10 +1,14 @@
 export type Rng = () => number;
 
-export function createSeededRng(seed: number): Rng {
-  let state = seed >>> 0;
+const increment = 0x6D2B79F5;
+
+export function createSeededRng(seed: number, draws = 0): Rng {
+  // Only the additive state carries between draws. Math.imul preserves its
+  // low 32 bits exactly, including when resuming millions of draws into a career.
+  let state = ((seed >>> 0) + Math.imul(increment, draws)) >>> 0;
 
   return () => {
-    state = (state + 0x6D2B79F5) >>> 0;
+    state = (state + increment) >>> 0;
     let output = Math.imul(state ^ (state >>> 15), 1 | state);
     output ^= output + Math.imul(output ^ (output >>> 7), 61 | output);
     return ((output ^ (output >>> 14)) >>> 0) / 4294967296;

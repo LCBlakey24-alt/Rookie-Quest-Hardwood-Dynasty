@@ -16,15 +16,24 @@ const shirtPanels: Partial<Record<StaffOutfit, string>> = {
   blazer: 'M97 11Q119 4 142 12L144 45Q140 80 120 145Q103 107 98 55Z',
   vest: 'M0 0H47Q46 80 52 147Q52 222 45 279H0Z M193 0H240V280H198Q190 209 190 150Z M101 23Q119 15 140 23L143 52L136 62L146 269Q167 273 192 259L191 300H43L44 263Q63 271 93 273L103 60L99 49Z',
 };
-const neckOpenings: Record<StaffOutfit, string> = {
-  polo: 'M97 0H142V17Q140 32 120 46Q104 40 97 19Z',
-  pullover: 'M96 0H143V18Q121 36 97 19Z',
-  vest: 'M101 0H139V27Q134 39 119 49Q106 40 101 27Z',
-  blazer: 'M99 0H142V20Q135 39 121 54Q107 41 99 21Z',
+// The fitted cut is centred on x=60 in the 120 × 144 portrait. Front rims
+// are traced in the original 240 × 300 garment coordinates.
+export const staffPortraitFit = 'translate(-57.6 82) scale(.98)';
+const frontRims: Record<StaffOutfit, string> = {
+  polo: 'M65 0Q90 0 94 16C94 31 108 42 116 43L121 48L128 43C136 40 145 27 146 16Q150 0 175 0',
+  pullover: 'M65 0Q89 1 93 16C95 23 106 26 116 26L120 30L126 26Q142 25 147 16Q151 1 175 0',
+  vest: 'M65 0Q93 0 99 24Q100 35 110 39Q117 42 120 53Q125 43 131 40Q140 33 141 24Q147 0 175 0',
+  blazer: 'M65 0Q90 0 96 16Q98 28 107 34Q113 37 113 44Q116 48 120 64Q125 54 129 47L128 43Q129 38 135 34Q143 25 144 16Q150 0 175 0',
 };
 
-export function StaffGarment({ outfit, team, worn = false }: {
-  outfit: StaffOutfit; team?: KitTeam; worn?: boolean;
+// Everything above the front lip can show the wearer's head and neck. The
+// original back collar stays on the garment underneath that portrait layer.
+export function StaffNeckline({ outfit }: { outfit: StaffOutfit }) {
+  return <path transform={staffPortraitFit} d={frontRims[outfit]+' H260V-160H-20V0Z'}/>;
+}
+
+export function StaffGarment({ outfit, team }: {
+  outfit: StaffOutfit; team?: KitTeam;
 }) {
   const id = useId();
   const {shell, trim} = staffFabric(outfit, team);
@@ -40,17 +49,14 @@ export function StaffGarment({ outfit, team, worn = false }: {
         </feComponentTransfer>
       </filter>
       {shirt && <clipPath id={id+'-shirt'}><path d={shirt}/></clipPath>}
-      {worn && <clipPath id={id+'-neck'}><path clipRule="evenodd" d={'M0 0H240V300H0Z '+neckOpenings[outfit]}/></clipPath>}
     </defs>
-    <g clipPath={worn ? 'url(#'+id+'-neck)' : undefined}>
-      <image href={artwork} width="240" height="300" filter={'url(#'+id+'-dye)'}/>
-      {shirt && <image href={artwork} width="240" height="300" clipPath={'url(#'+id+'-shirt)'}/>}
-      {team && outfit === 'pullover' && <path d="M87 37Q51 61 40 94M152 37Q185 60 200 94"
-        fill="none" stroke={trim} strokeWidth="1.2" opacity=".82"/>}
-      {team && <g transform={outfit==='blazer' ? 'translate(146 82) scale(.5)' : 'translate(147 78) scale(.65)'}>
-        {shirtEmblem(team)}
-      </g>}
-    </g>
+    <image href={artwork} width="240" height="300" filter={'url(#'+id+'-dye)'}/>
+    {shirt && <image href={artwork} width="240" height="300" clipPath={'url(#'+id+'-shirt)'}/>}
+    {team && outfit === 'pullover' && <path d="M87 37Q51 61 40 94M152 37Q185 60 200 94"
+      fill="none" stroke={trim} strokeWidth="1.2" opacity=".82"/>}
+    {team && <g transform={outfit==='blazer' ? 'translate(146 82) scale(.5)' : 'translate(147 78) scale(.65)'}>
+      {shirtEmblem(team)}
+    </g>}
   </g>;
 }
 

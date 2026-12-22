@@ -53,7 +53,7 @@
   align-content: center;
   align-items: center;
   gap: .15rem .75rem;
-  padding: clamp(12px, 2.7vw, 40px) clamp(10px, 2.15vw, 32px);
+  padding: clamp(12px, 2.7cqi, 40px) clamp(10px, 2.15cqi, 32px);
   overflow: hidden;
   min-width: 0;
   border-block-start: .28rem solid var(--club-accent);
@@ -74,10 +74,10 @@
   text-align: right;
 }
 .broadcast-team[data-side="away"]::before { transform: scaleX(-1); }
-.broadcast-club { display: flex; align-items: center; gap: clamp(6px, 1.1vw, 16px); min-width: 0; }
+.broadcast-club { display: flex; align-items: center; gap: clamp(6px, 1.1cqi, 16px); min-width: 0; }
 .broadcast-team[data-side="away"] .broadcast-club { flex-direction: row-reverse; grid-column: 2; grid-row: 1; }
 .broadcast-name, .broadcast-abbr {
-  font: var(--club-heading-weight) clamp(1.3rem, 2.65vw, 2.65rem)/1.02 var(--club-heading-font);
+  font: var(--club-heading-weight) clamp(1.3rem, 2.65cqi, 2.65rem)/1.02 var(--club-heading-font);
   letter-spacing: var(--club-heading-tracking);
   text-transform: var(--club-heading-case);
   overflow-wrap: anywhere;
@@ -95,7 +95,7 @@
 }
 .broadcast-identity small { color: var(--club-accent); }
 .broadcast-team > strong {
-  font: 800 clamp(3.25rem, 7.2vw, 6.6rem)/.92 "Barlow Condensed", system-ui, sans-serif;
+  font: 800 clamp(3.25rem, 7.2cqi, 6.6rem)/.92 "Barlow Condensed", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.015em;
 }
@@ -152,7 +152,7 @@
 }
 .live-clock-controls .option-row { gap: .5rem; margin: 0; }
 .live-clock-controls label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; color: #becbd7; font-size: .9rem; }
-.live-clock-controls .option-row button,
+.live-clock-controls button,
 .coaching-hint a {
   display: inline-flex;
   align-items: center;
@@ -324,7 +324,7 @@
 }
 @media (min-width: 701px) and (min-height: 650px) {
   :root:not([data-text-size="150"], [data-text-size="200"]) .live-coaching-page .broadcast-desk { position: sticky; top: 0; z-index: 10; }
-  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: 15rem; }
+  :root:not([data-text-size="150"], [data-text-size="200"]) .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: var(--broadcast-clearance,15rem); }
 }
 @media (max-width: 700px) {
   .live-coaching-page.content-area { grid-template-columns: minmax(0, 1fr); padding: 6px; gap: .4rem; }
@@ -346,7 +346,7 @@
 }
 @media (max-width: 700px) and (min-height: 580px) {
   .live-coaching-page .broadcast-desk .broadcast-board { position: sticky; top: 0; z-index: 10; }
-  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: 11rem; }
+  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: var(--broadcast-clearance,11rem); }
 }
 @media (max-width: 480px) {
   .coaching-hint { margin-inline-start: 0; }

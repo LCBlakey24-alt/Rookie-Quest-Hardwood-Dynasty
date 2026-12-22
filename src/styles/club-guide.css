@@ -1,0 +1,98 @@
+.club-guide { container: club-guide / inline-size; }
+.club-guide > summary span {
+  float: right;
+  color: var(--office-muted);
+  font-size: .84rem;
+  font-variant-numeric: tabular-nums;
+}
+.club-guide-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  padding: .55rem .25rem .75rem;
+  color: #d7e0e9;
+  font-size: .88rem;
+}
+.club-guide-picker {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  width: min(100%, 24rem);
+  gap: .3rem;
+}
+.club-guide-picker :is(select, button) {
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: .3rem;
+  font: inherit;
+  font-weight: 650;
+  color: #f1f5fb;
+  background: var(--club-ink);
+  border: 1px solid #566677;
+  cursor: pointer;
+}
+.club-guide-picker select { text-overflow: ellipsis; }
+.club-guide-picker button { display: grid; place-items: center; color: var(--club-accent); }
+.club-guide-picker :is(select, button):hover { border-color: var(--club-accent); }
+.club-guide-profile {
+  display: grid;
+  grid-template-columns: clamp(6rem, 14cqi, 10rem) minmax(0, 1fr) clamp(13rem, 24cqi, 18rem);
+  grid-template-areas: 'crest name kits' 'crest stands kits';
+  gap: .5rem clamp(.85rem, 2.3cqi, 2rem);
+  align-items: center;
+  padding: clamp(.85rem, 1.8cqi, 1.35rem);
+  border-block-end: 2px solid var(--club-trim-rule);
+  color: white;
+  overflow-wrap: anywhere;
+}
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .club-guide-profile {
+    background:
+      linear-gradient(113deg, color-mix(in srgb, var(--club-primary) 60%, transparent) 0 9%,
+        transparent 9.15% 10%, var(--club-hero-primary) 10.15% 11%, transparent 11.15%),
+      linear-gradient(95deg, var(--club-hero-secondary), rgb(6 13 22 / .9) 26%, rgb(6 13 22 / .8) 64%, var(--club-hero-primary)),
+      var(--club-arena, none) center 49% / cover;
+  }
+}
+.club-guide-crest { grid-area: crest; display: grid; justify-items: center; gap: .7rem; }
+.club-guide-crest > :first-child {
+  max-width: 100%;
+  max-height: clamp(6rem, 14cqi, 10rem);
+  object-fit: contain;
+}
+.club-guide-colours {
+  width: 78%;
+  height: .48rem;
+  border: 1px solid #ffffff57;
+  transform: skew(-22deg);
+  background: linear-gradient(90deg, var(--club-primary) 50%, var(--club-secondary) 50% 80%, var(--club-trim) 80%);
+}
+.club-guide-profile .club-identity-title {
+  grid-area: name;
+  margin: 0;
+  align-self: end;
+  font-size: clamp(1.8rem, 3.8cqi, 3.05rem);
+}
+.club-guide-stands { grid-area: stands; align-self: start; }
+.club-guide-stands strong { display: flex; align-items: center; gap: .32rem; font-size: .96rem; }
+.club-guide-stands svg { flex-shrink: 0; color: var(--club-accent); }
+.club-guide-stands p { max-width: 60ch; margin: .24rem 0 0; font-size: .91rem; line-height: 1.45; color: #e0e8f2; }
+.club-guide-kits { grid-area: kits; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.club-guide-kits figure { display: grid; gap: .35rem; margin: 0; justify-items: center; }
+.club-guide-kits .uniform-thumb { width: auto; height: clamp(6.4rem, 12cqi, 8.5rem); }
+.club-guide-kits figcaption { color: #e4edf5; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+@container club-guide (max-width: 42rem) {
+  .club-guide-profile {
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+    grid-template-areas: 'crest name' 'stands stands' 'kits kits';
+    row-gap: .85rem;
+  }
+  .club-guide-profile .club-identity-title { align-self: center; }
+  .club-guide-crest > :first-child { max-height: 5.4rem; }
+  .club-guide-picker { width: 100%; }
+  .club-guide-kits { width: min(100%, 18rem); justify-self: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .club-guide-profile { animation: identity-arrive 170ms ease-out both; }
+}

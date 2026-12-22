@@ -48,12 +48,12 @@ def start(page, league, club):
     wait_save(page)
 
 
-def promote(page, club):
+def promote(page, club, youth_deal):
     button(page, 'Free Agents').click()
     academy = page.get_by_label('Club Academy', exact=True)
     expect(academy).to_contain_text('Youth development pathway')
     expect(academy).to_contain_text('4 registered')
-    expect(academy).to_contain_text('22,000 FU/year')
+    expect(academy).to_contain_text(youth_deal + '/year')
     prospect = academy.get_by_role('article').filter(has_text='Age 18 · Joined academy').first
     name = prospect.get_attribute('aria-label')
     button(prospect, 'Scout academy prospect ' + name).click()
@@ -79,7 +79,9 @@ with sync_playwright() as runner:
     page.set_default_timeout(20000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    promoted = [promote(page, club) for league, club in [('FPL · France', 'Paris Signal'), ('NABL · US & Canada', 'Orlando Comets')]
+    # The youth deal is one amount everywhere, shown in each league's own currency.
+    promoted = [promote(page, club, youth_deal) for league, club, youth_deal in [
+        ('FPL · France', 'Paris Muses', '€25,300'), ('NABL · US & Canada', 'Orlando Comets', '$27,500')]
                 if not start(page, league, club)]
     assert not errors, errors
     browser.close()

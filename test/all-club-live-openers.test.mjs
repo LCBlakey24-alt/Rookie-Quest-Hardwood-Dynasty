@@ -8,6 +8,8 @@ const load=name=>vite.ssrLoadModule('/src/'+name+'.ts');
 const {competitions,leagueKeys,fixturesForLeague,allStockClubs}=await load('data/competitions');
 const {startMatch,simulateGame}=await load('game/simulateGame');
 const {createSeededRng}=await load('game/rng');
+const {courtFrames}=await load('game/courtTape');
+const {archiveRecordings,readRecording}=await load('game/replayArchive');
 const {startLiveCoaching,tickLiveCoaching,finishLiveCoaching,liveTime,
   selectLiveFive,setLiveFive,validLiveCoaching}=await load('game/liveCoaching');
 const {lockRosterContracts}=await load('game/contracts');
@@ -18,6 +20,7 @@ for(const key of leagueKeys) test(key+' every club: quick and live opener parity
   const clubs=new Map(teams.map(team=>[team.id,lockRosterContracts(team)]));
   const schedule=fixturesForLeague(key,1);
   const failures=[];
+  let plays=0, overtime=0;
   for(const [i,club] of teams.entries()) {
     seen.add(club.id);
     try {
@@ -47,11 +50,23 @@ for(const key of leagueKeys) test(key+' every club: quick and live opener parity
       }
       assert.ok(finished,'simulated clock finished');
       const result=finishLiveCoaching(match,live);
+      const [entry]=archiveRecordings(1,[{...result,fixtureId:f.id}],[]);
+      assert.ok(entry,'finished live game is retained at rollover');
+      const replay=readRecording(JSON.parse(JSON.stringify(entry.game)))?.liveReplay;
+      assert.deepEqual(replay,JSON.parse(JSON.stringify(result.liveReplay)),'archived events match the original live feed');
+      const frames=courtFrames(replay.court,replay.lines);
+      const last=frames.at(-1);
+      assert.ok(last,'restored replay has court coverage');
+      assert.equal(last.homeScore,result.homeScore,'recorded home score');
+      assert.equal(last.awayScore,result.awayScore,'recorded away score');
+      assert.equal(last.period,replay.periods-1,'coverage reaches the final period');
+      plays+=frames.length;
+      if(result.overtimePeriods?.length) overtime++;
       for(const stat of ['homeScore','awayScore','winnerTeamId','homeBoxScore','awayBoxScore',
         'quarterScores','teamFouls','overtimePeriods']) assert.deepEqual(result?.[stat],quick[stat],stat);
     }catch(error){failures.push(club.id+': '+error.message.slice(0,500));}
   }
-  t.diagnostic(JSON.stringify({league:key,passed:teams.length-failures.length,clubs:teams.length}));
+  t.diagnostic(JSON.stringify({league:key,passed:teams.length-failures.length,clubs:teams.length,plays,overtime}));
   assert.deepEqual(failures,[]);
 });
 test('every selectable club has a live opener test',()=>assert.deepEqual([...seen].sort(),allStockClubs.map(t=>t.id).sort()));

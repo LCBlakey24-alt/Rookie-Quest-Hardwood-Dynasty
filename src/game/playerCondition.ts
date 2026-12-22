@@ -1,4 +1,5 @@
 import type { Player, PlayerConditionChange, PlayerInjury, RotationPlan, Team } from '../types/basketball';
+import type { PlayerBoxScore } from './simulateGame';
 import { shortRestExposure } from './matchWorkload';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import { advanceKneeCase, newKneeCase, RECOVERY_MINUTES } from './medicalRoom';
@@ -12,6 +13,7 @@ export function applyPostGameCondition(
   trainingFocus: TrainingFocus,
   playedMinutes?: ReadonlyMap<string, number>,
   workload?: Workload,
+  box?: readonly PlayerBoxScore[],
 ): { team: Team; changes: PlayerConditionChange[] } {
   const normalisedRotation = normaliseRotation(team, rotation);
   const changes: PlayerConditionChange[] = [];
@@ -26,12 +28,12 @@ export function applyPostGameCondition(
     const rehabBonus = workload && (workload.clearDays ?? 0) >= 3 && workload.recoverySlots >= 2 ? 1 : 0;
     const updatedExistingInjury = skippedRecovery ? player.injury! : progressInjury(player.injury ?? null, recoveryMinutes, rehabBonus);
     const fatigueChange = gameFatigueChange(minutes, trainingFocus, updatedExistingInjury, workload?.regulationMinutes);
-    const formChange = getFormChange(minutes, previousFatigue, trainingFocus, updatedExistingInjury);
     const moraleChange = getMoraleChange(player, minutes, updatedExistingInjury);
     const nextFatigue = clamp(previousFatigue + fatigueChange, 0, 99);
     const createdInjury = medicalCase || updatedExistingInjury || minutes === 0 ? null : maybeCreateInjury(player, minutes, nextFatigue, trainingFocus, workload);
     const nextInjury = createdInjury ?? updatedExistingInjury;
-    const nextForm = clamp(player.form + formChange + (createdInjury ? -2 : 0), 40, 99);
+    const nextForm = postGameForm(player, minutes, box?.find(row => row.playerId === player.id),
+      Boolean(updatedExistingInjury), Boolean(createdInjury));
     const nextMorale = clamp(player.morale + moraleChange + (createdInjury ? -1 : 0), 40, 99);
 
     changes.push({
@@ -93,16 +95,22 @@ export function gameFatigueChange(minutes: number, trainingFocus: TrainingFocus,
   return injury ? -1 : -3;
 }
 
-function getFormChange(minutes: number, currentFatigue: number, trainingFocus: TrainingFocus, injury: PlayerInjury | null) {
-  let change = 0;
-
-  if (minutes >= 18 && minutes <= 34) change += 1;
-  if (minutes >= 38 || currentFatigue >= 75) change -= 2;
-  if (trainingFocus === 'Offense' || trainingFocus === 'Defense') change += 1;
-  if (trainingFocus === 'Conditioning' && currentFatigue >= 50) change += 1;
-  if (injury) change -= 1;
-
-  return change;
+// Form is short-term readiness. Preparation already affected today's match.
+// Retain part of it, then respond to the same box score for either club.
+// This leaves long-term improvement to player development.
+export function postGameForm(player: Pick<Player, 'form' | 'fatigue'>, minutes: number,
+  line?: PlayerBoxScore, recovering = false, injured = false) {
+  const recent = Math.trunc((player.form - 70) * .6);
+  const tired = minutes >= 38 || (player.fatigue ?? 0) >= 75;
+  const rhythm = tired ? -2 : minutes >= 18 && minutes <= 34 ? 1 : 0;
+  let performance = 0;
+  // Avoid magnifying brief stints. Used possessions include turnovers.
+  if (minutes >= 8 && line?.shooting && line.shooting.used > 0) {
+    const impact = line.points - 1.05 * line.shooting.used
+      + .6 * line.assists + .3 * line.rebounds - .12 * minutes;
+    if (Number.isFinite(impact)) performance = clamp(Math.round(impact / 2), -4, 4);
+  }
+  return clamp(70 + recent + rhythm + performance - (injured ? 2 : recovering ? 1 : 0), 40, 99);
 }
 
 function getMoraleChange(player: Player, minutes: number, injury: PlayerInjury | null) {
@@ -179,10 +187,12 @@ function createConditionNote(
   if (injury) return `${injury.type} still needs managing for ${injury.gamesRemaining} game${injury.gamesRemaining === 1 ? '' : 's'}.`;
   if (fatigueChange >= 6) return `Heavy ${minutes}-minute workload increased fatigue.`;
   if (moraleChange < 0) return `Limited role affected morale.`;
-  if (formChange > 0) return `Useful minutes helped rhythm and form.`;
+  if (formChange > 0 && minutes >= 8) return 'Form picked up after the game.';
+  if (formChange < 0 && minutes >= 8) return 'Form eased after the game. Practice boosts fade between fixtures.';
   if (fatigueChange < 0) return `Low minutes allowed recovery.`;
 
-  return `Condition stayed steady.`;
+  if (formChange !== 0) return 'Recent form settled toward normal.';
+  return 'Condition stayed steady.';
 }
 
 function deterministicRiskRoll(...values: Array<string | number>) {

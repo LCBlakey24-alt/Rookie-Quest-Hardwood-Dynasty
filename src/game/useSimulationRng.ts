@@ -1,15 +1,12 @@
 import { useMemo, useRef } from 'react';
 import { createSeededRng } from './rng';
 
-export function useSimulationRng(seed: number, initialCalls: number) {
-  const rngCallsRef = useRef<number>(initialCalls);
-  const rngReplayAppliedRef = useRef(false);
-  const simulationRngBase = useRef(createSeededRng(seed));
+const drawCount = (value: number) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 
-  if (!rngReplayAppliedRef.current && rngCallsRef.current > 0) {
-    for (let draw = 0; draw < rngCallsRef.current; draw += 1) simulationRngBase.current();
-    rngReplayAppliedRef.current = true;
-  }
+export function useSimulationRng(seed: number, initialCalls: number) {
+  const calls = drawCount(initialCalls);
+  const rngCallsRef = useRef(calls);
+  const simulationRngBase = useRef(createSeededRng(seed, calls));
 
   const rng = useMemo(() => () => {
     rngCallsRef.current += 1;
@@ -17,10 +14,8 @@ export function useSimulationRng(seed: number, initialCalls: number) {
   }, []);
 
   function reset(nextSeed: number, nextCalls = 0) {
-    rngCallsRef.current = Math.max(0, nextCalls);
-    rngReplayAppliedRef.current = true;
-    simulationRngBase.current = createSeededRng(nextSeed);
-    for (let draw = 0; draw < rngCallsRef.current; draw += 1) simulationRngBase.current();
+    rngCallsRef.current = drawCount(nextCalls);
+    simulationRngBase.current = createSeededRng(nextSeed, rngCallsRef.current);
   }
 
   return {

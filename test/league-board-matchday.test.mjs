@@ -19,8 +19,12 @@ const { startNextSeason } = await load('game/seasonTransition');
 const { defaultRoutine } = await load('game/managerRoutine');
 const { MatchdayFinancePanel } = await vite.ssrLoadModule('/src/components/MatchdayFinancePanel.tsx');
 const { BoardEmploymentPanel, EmploymentJobCentre } = await vite.ssrLoadModule('/src/components/BoardEmploymentPanel.tsx');
+const { CurrencyContext } = await vite.ssrLoadModule('/src/components/useCurrency.ts');
+const { currencyFor } = await load('game/currency');
+const { clubArena } = await load('data/clubCulture');
 
-const unitsFor = league => league === 'BSBL' ? 'GBP' : 'FU';
+/** Renders a panel the way the app does: inside the career's display currency, the league's own by default. */
+const renderIn = (league, element) => renderToStaticMarkup(createElement(CurrencyContext.Provider, { value: currencyFor('league', league).code }, element));
 const clubGames = (league, clubId) => fixturesForLeague(league, 1).filter(f => f.homeTeamId === clubId || f.awayTeamId === clubId);
 const firstHomeGate = (league, club) => {
   const fixture = clubGames(league, club.id).find(f => f.homeTeamId === club.id && !f.neutralVenue);
@@ -60,33 +64,45 @@ test('matchday surplus funds next season’s wage allowance in every league on t
   }
 });
 
-test('every club in every league gets a board brief in its league’s units that survives a save round trip', () => {
+test('every club in every league gets a board brief that survives a save round trip and reads in its league’s currency', () => {
   for (const league of leagueKeys) for (const club of competitions[league].teams) {
     const total = clubGames(league, club.id).length;
-    const board = startBoardEmployment(club, 1, total, undefined, undefined, unitsFor(league));
+    const board = startBoardEmployment(club, 1, total);
     assert.equal(board.totalGames, total);
     assert.ok(board.targetWins >= 1 && board.targetWins <= total, `${league} ${club.id} target`);
-    assert.match(board.ledger[0].message, league === 'BSBL' ? /£/ : / FU/, `${league} ${club.id} units`);
-    if (league !== 'BSBL') assert.doesNotMatch(board.ledger[0].message, /£/);
+    // Stored on one scale, written in pounds; the display currency is applied when the letter is shown.
+    assert.match(board.ledger[0].message, /£\d/, `${league} ${club.id} stored brief`);
+    const { symbol, boardLetter } = currencyFor('league', league);
+    const shown = boardLetter(board.ledger[0].message);
+    assert.ok(shown.includes(symbol), `${league} ${club.id} shown in ${symbol}`);
+    if (symbol !== '£') assert.doesNotMatch(shown, /£/, `${league} ${club.id} no pounds`);
     assert.deepEqual(normaliseBoardEmployment(JSON.parse(JSON.stringify(board))), board, `${league} ${club.id} restore`);
   }
 });
 
-test('a board outside the BSBL writes wage notices in FU, warns, dismisses at season close and offers a job in the same league', () => {
+test('a board letter written in finance units by the December 2026 candidate still reads as money', () => {
+  const euro = currencyFor('league', 'FPL');
+  assert.equal(euro.boardLetter('Player payroll is 12,000 FU above the board ceiling. Get it to 1,000,000 FU or below.'),
+    `Player payroll is ${euro.exact(12_000)} above the board ceiling. Get it to ${euro.exact(1_000_000)} or below.`);
+  assert.equal(currencyFor('league', 'BSBL').boardLetter('annual player wage ceiling £1,590,000.'), 'annual player wage ceiling £1,590,000.');
+  assert.equal(euro.boardLetter('12 wins from 30 games; no amounts here.'), '12 wins from 30 games; no amounts here.');
+});
+
+test('a board outside the BSBL warns about wages, dismisses at season close and offers a job in the same league', () => {
   const team = { ...competitions.NABL.teams[0], reputation: 86 };
   const rival = competitions.NABL.teams[1];
   const total = clubGames('NABL', team.id).length;
   const games = (count, wins) => Array.from({ length: count }, (_, i) => ({ fixtureId: `n-${i}`, homeTeamId: team.id, awayTeamId: rival.id,
     winnerTeamId: i < wins ? team.id : rival.id }));
-  const overspent = { ...startBoardEmployment(team, 1, total, undefined, undefined, 'FU'), wageBudget: getTeamAnnualWages(team) - 200_000 };
-  const notice = reviewBoardEmployment(overspent, team, games(10, 6), false, { units: 'FU' }).ledger.find(row => row.kind === 'Wage warning');
-  assert.match(notice.message, /FU above the board ceiling/);
-  assert.doesNotMatch(notice.message, /£/);
+  const overspent = { ...startBoardEmployment(team, 1, total), wageBudget: getTeamAnnualWages(team) - 200_000 };
+  const notice = reviewBoardEmployment(overspent, team, games(10, 6), false).ledger.find(row => row.kind === 'Wage warning');
+  assert.match(notice.message, /£200,000 above the board ceiling/);
+  assert.match(currencyFor('league', 'NABL').boardLetter(notice.message), /\$250,000 above the board ceiling/);
 
-  const brief = startBoardEmployment(team, 1, total, undefined, undefined, 'FU');
-  const warned = reviewBoardEmployment(brief, team, games(40, 4), false, { units: 'FU' });
+  const brief = startBoardEmployment(team, 1, total);
+  const warned = reviewBoardEmployment(brief, team, games(40, 4), false);
   assert.ok(warned.ledger.some(row => row.kind === 'Warning'));
-  const closed = reviewBoardEmployment(warned, team, games(total, 10), true, { units: 'FU' });
+  const closed = reviewBoardEmployment(warned, team, games(total, 10), true);
   assert.equal(closed.review, 'Dismissed');
   assert.equal(closed.outOfWork, true);
   const vacancies = boardJobCandidates(closed, competitions.NABL.teams);
@@ -94,9 +110,9 @@ test('a board outside the BSBL writes wage notices in FU, warns, dismisses at se
   const rescue = vacancies.find(v => v.rescue);
   const club = competitions.NABL.teams.find(t => t.id === rescue.clubId);
   const hired = acceptBoardJob(applyBoardJob(closed, competitions.NABL.teams, rescue.clubId), competitions.NABL.teams, rescue.clubId, 2,
-    clubGames('NABL', club.id).length, undefined, 'FU');
+    clubGames('NABL', club.id).length);
   assert.equal(hired.clubId, club.id);
-  assert.match(hired.ledger[0].message, / FU/);
+  assert.match(hired.ledger[0].message, /£\d/);
   assert.equal(hired.appointments.at(-1).formerClubId, team.id);
 });
 
@@ -120,7 +136,7 @@ test('a GM dismissed outside the BSBL can leave a short roster behind; an employ
   }
   const total = clubGames(league, managed.id).length;
   const history = { ...createEmptyCareerHistory(), competitionRulesId: rules,
-    boardEmployment: startBoardEmployment(managed, 1, total, undefined, undefined, 'FU') };
+    boardEmployment: startBoardEmployment(managed, 1, total) };
   const input = { season: 1, team: managed, history, regularResults, playoffResults, standings, remainingRegularGames: 0,
     matchInProgress: false, routine: defaultRoutine, talentSeed: 813, clubs };
   assert.equal(startNextSeason(input), null);
@@ -131,33 +147,35 @@ test('a GM dismissed outside the BSBL can leave a short roster behind; an employ
   assert.equal(next.team.roster[0].id, managed.roster[0].id);
 });
 
-test('matchday, board and job-centre panels outside the BSBL show finance units, the league and the club’s city', () => {
+test('matchday, board and job-centre panels outside the BSBL show the league’s currency, the league and the club’s arena', () => {
   const club = competitions.FPL.teams[0];
   const { fixture, opponent } = firstHomeGate('FPL', club);
   const options = [12, 18, 26].map(price => runGate(fixture, 1, club, opponent, price, 1, 0, 'FPL'));
   const history = { ...createEmptyCareerHistory(), competitionRulesId: competitions.FPL.id, clubBudgetVersion: 1 };
-  const matchday = renderToStaticMarkup(createElement(MatchdayFinancePanel, { history, season: 1, clubId: club.id, city: club.city,
-    options, currentPrice: 18, locked: false, onPrice: () => {}, units: true }));
-  assert.match(matchday, /18 FU per ticket/);
-  assert.match(matchday, /up to 35,000 FU/);
-  assert.match(matchday, /Unpriced games use 18 FU/);
-  assert.match(matchday, new RegExp(club.city));
+  const matchday = renderIn('FPL', createElement(MatchdayFinancePanel, { history, season: 1, team: club,
+    options, currentPrice: 18, locked: false, onPrice: () => {} }));
+  assert.match(matchday, /€20\.70 per ticket/);
+  assert.match(matchday, /up to €40,250/);
+  assert.match(matchday, /Unpriced games use €20\.70/);
+  assert.ok(matchday.includes(clubArena(club)), 'names the club’s arena, or its city');
+  assert.doesNotMatch(matchday, /£| FU/);
   const nabl = competitions.NABL.teams[0];
   const nablGate = firstHomeGate('NABL', nabl);
-  const big = renderToStaticMarkup(createElement(MatchdayFinancePanel, { history: { ...history, competitionRulesId: competitions.NABL.id },
-    season: 1, clubId: nabl.id, city: nabl.city, options: [runGate(nablGate.fixture, 1, nabl, nablGate.opponent, 18, 1, 0, 'NABL')],
-    currentPrice: 18, locked: false, onPrice: () => {}, units: true }));
+  const big = renderIn('NABL', createElement(MatchdayFinancePanel, { history: { ...history, competitionRulesId: competitions.NABL.id },
+    season: 1, team: nabl, options: [runGate(nablGate.fixture, 1, nabl, nablGate.opponent, 18, 1, 0, 'NABL')],
+    currentPrice: 18, locked: false, onPrice: () => {} }));
   assert.match(big, /\d{1,2},\d{3} parking spaces/);
-  assert.doesNotMatch(matchday, /£/);
+  assert.match(big, /\$22\.50 per ticket/);
 
-  const board = startBoardEmployment(club, 1, clubGames('FPL', club.id).length, undefined, undefined, 'FU');
-  const panel = renderToStaticMarkup(createElement(BoardEmploymentPanel, { board, clubName: club.name, units: true }));
-  assert.match(panel, / FU \/ /);
-  assert.doesNotMatch(panel, /£/);
+  const board = startBoardEmployment(club, 1, clubGames('FPL', club.id).length);
+  const panel = renderIn('FPL', createElement(BoardEmploymentPanel, { board, clubName: club.name }));
+  assert.match(panel, /Player wages: €[\d,]+ \/ €[\d,]+ per year/);
+  assert.match(panel, /annual player wage ceiling €[\d,]+/);
+  assert.doesNotMatch(panel, /£| FU/);
 
-  const centre = renderToStaticMarkup(createElement(EmploymentJobCentre, { board: { ...board, review: 'Dismissed', outOfWork: true },
-    vacancies: [], formerClub: club.name, nextSeason: 2, league: competitions.FPL.title, units: true,
+  const centre = renderIn('FPL', createElement(EmploymentJobCentre, { board: { ...board, review: 'Dismissed', outOfWork: true },
+    vacancies: [], formerClub: club.name, nextSeason: 2, league: competitions.FPL.title,
     onApply: () => {}, onAccept: () => {}, onMenu: () => {}, onExport: () => {} }));
   assert.match(centre, new RegExp(`Season 2 · ${competitions.FPL.title}`));
-  assert.doesNotMatch(centre, /British league|£/);
+  assert.doesNotMatch(centre, /British league|£| FU/);
 });

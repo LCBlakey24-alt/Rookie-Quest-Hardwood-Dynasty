@@ -1,24 +1,18 @@
+import { returningTeam } from './loanReturns';
 import { ageCareerPlayer, playerRetiresThisOffseason } from './careerPipeline';
 import type { Player, Team } from '../types/basketball';
-import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
+import { nextSeasonDeal, getTeamAnnualWages, MIN_ROSTER_SIZE } from './contracts';
 import { signFreeAgent, type SigningRules } from './freeAgents';
 
-export function projectOffseasonRoster(team: Team) {
+export function projectOffseasonRoster(current: Team) {
+  const team = returningTeam(current);
   const departing: Player[] = [];
   const retiring: Player[] = [];
   const roster = team.roster.flatMap((player) => {
     if (playerRetiresThisOffseason(player)) { retiring.push(player); return []; }
-    const { nextSeasonContract, ...carry } = ageCareerPlayer(player);
-    const current = getPlayerContract(player, team);
-    const yearsRemaining = nextSeasonContract?.yearsRemaining ?? current.yearsRemaining - 1;
-    if (yearsRemaining <= 0) {
-      departing.push(player);
-      return [];
-    }
-    const contract = nextSeasonContract ?? {
-      ...current, yearsRemaining,
-      status: (player.role === 'Prospect' ? 'Youth Deal' : yearsRemaining === 1 ? 'Expiring' : 'Secure') as typeof current.status,
-    };
+    const contract = nextSeasonDeal(player, team);
+    if (!contract) { departing.push(player); return []; }
+    const { nextSeasonContract: _agreed, ...carry } = ageCareerPlayer(player);
     return [{ ...carry, contract, fatigue: 0 }];
   });
   const nextTeam = { ...team, roster };
@@ -26,7 +20,7 @@ export function projectOffseasonRoster(team: Team) {
 }
 
 export function signOffseasonFreeAgent(team: Team, player: Player, rules?: SigningRules) {
-  if (team.roster.some((existing) => existing.id === player.id)) return team;
+  if (player.loan || team.roster.some(existing => existing.id === player.id) || team.loanedOut?.some(p => p.id === player.id)) return team;
   // Judge approval using next season's roster and wages, not players whose deals are ending.
   const signed = signFreeAgent(projectOffseasonRoster(team).team, player, true, rules).roster.find((candidate) => candidate.id === player.id);
   if (!signed?.contract) return team;

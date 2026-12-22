@@ -1,3 +1,5 @@
+import { currentClubIdentity } from './legacyClubIdentity';
+import { normaliseRecordingArchive, restoreSeasonResults } from './replayArchive';
 import { validArena } from './arenaOperations';
 import { packBrowserSave, unpackBrowserSave } from './savePacking';
 import { gameStorage } from './gameStorage';
@@ -307,21 +309,29 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (sourceVersion > SAVE_VERSION) return null;
   if (sourceVersion >= SAVE_VERSION && !isCareerHistory(save.careerHistory)) return null;
   const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
+  const currentSeason = normaliseSeasonNumber(save.currentSeason);
+  if (history.replayArchive !== undefined) {
+    history.replayArchive = normaliseRecordingArchive(history.replayArchive, currentSeason);
+  }
+  if (history.formerManagedClubs) {
+    history.formerManagedClubs = Object.fromEntries(Object.entries(history.formerManagedClubs)
+      .map(([id, club]) => [id, currentClubIdentity(club)]));
+  }
   if (history.arenas) {
     history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena)));
   }
 
   return {
     version: SAVE_VERSION,
-    currentSeason: normaliseSeasonNumber(save.currentSeason),
+    currentSeason,
     careerPhase: isCareerPhase(save.careerPhase) ? save.careerPhase : DEFAULT_CAREER_PHASE,
     careerHistory: history,
     rngSeed: typeof save.rngSeed === 'number' ? save.rngSeed : 0,
     rngCalls: typeof save.rngCalls === 'number' ? save.rngCalls : 0,
-    playoffResults: Array.isArray(save.playoffResults) ? save.playoffResults as SimulatedGameResult[] : [],
-    results: save.results as SimulatedGameResult[],
+    playoffResults: Array.isArray(save.playoffResults) ? restoreSeasonResults(save.playoffResults, currentSeason) : [],
+    results: restoreSeasonResults(save.results, currentSeason),
     selectedTeamId: save.selectedTeamId ?? DEFAULT_TEAM_ID,
-    selectedTeamState: isTeam(save.selectedTeamState) ? save.selectedTeamState : null,
+    selectedTeamState: isTeam(save.selectedTeamState) ? currentClubIdentity(save.selectedTeamState) : null,
     rotationPlan: Array.isArray(save.rotationPlan) ? save.rotationPlan as RotationPlan : null,
     latestConditionReport: Array.isArray(save.latestConditionReport) ? save.latestConditionReport as PlayerConditionChange[] : [],
     latestDevelopmentReport: Array.isArray(save.latestDevelopmentReport) ? save.latestDevelopmentReport as PlayerDevelopmentChange[] : [],

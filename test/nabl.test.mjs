@@ -8,7 +8,7 @@ after(() => vite.close());
 const mod = (name) => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { nablTeams, nablConferences, getNablClub, createNablSchedule } = await vite.ssrLoadModule('/src/data/nabl.ts');
 const { nablTables, nablPostseason } = await mod('nablPostseason');
-const { NABL_RULES } = await mod('competitionRules');
+const { NABL_RULES, MAX_POSTSEASON_PASSES } = await mod('competitionRules');
 const { startMatch, finishMatch, compactFixtureResult } = await mod('simulateGame');
 const { defaultTactics } = await mod('tactics');
 const { createSeededRng } = await mod('rng');
@@ -183,4 +183,23 @@ test('Play-In appearances stay separate after reloading and archiving both an el
     assert.equal(profileSeasonLine(player.id, team.id, 1, 2, 'playIn', [], saved).points, 24);
     assert.equal(profileSeasonLine(player.id, team.id, 1, 2, 'playoffs', [], saved)?.points, advances ? 14 : undefined);
   }
+});
+
+test('the final champion check fits when every NABL series goes to game seven', () => {
+  const regular = createNablSchedule().map(g => score(g));
+  const tables = nablTables(calculateStandings(nablTeams, regular), regular);
+  const games = [];
+  for (let pass = 0; pass < MAX_POSTSEASON_PASSES; pass++) {
+    const stage = nablPostseason(tables, games, regular);
+    if (!stage.next.length) {
+      assert.ok(stage.champion);
+      assert.equal(pass, 30);
+      assert.equal(games.length, 6 + 15 * 7);
+      assert.equal(new Set(games.map(g => g.fixtureId)).size, games.length);
+      return;
+    }
+    // Home wins each game in a 2-2-1-1-1 series.
+    games.push(...stage.next.map(g => score(g)));
+  }
+  assert.fail('the last batch played but its champion was not observed');
 });

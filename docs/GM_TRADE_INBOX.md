@@ -1,8 +1,8 @@
 # Trade conversation in the GM inbox
 
-Status: first version implemented locally (December 2026). It has not been verified in a release candidate or live.
+The December 2026 review branch includes all pro leagues. Public release parity remains unverified.
 
-A player swap now reads as one dated conversation, in every league. The GM phone's trade email and the Trade Centre's correspondence panel both show it. Each entry states who said it and what kind of statement it is:
+A domestic player swap reads as one dated conversation. The GM phone's trade email and the Trade Centre's correspondence panel both show it. Each entry identifies its author and the kind of statement they made.
 
 | Entry | Author | Standing |
 | --- | --- | --- |
@@ -15,7 +15,9 @@ A player swap now reads as one dated conversation, in every league. The GM phone
 
 In the phone, the conversation is laid out as an email chain, with a *To:* line, greeting and sign-off on each message, and your confirmation email before the registration notice. Each reply button shows the email it sends. See [GM_PHONE_AND_BROWSER_SAVES.md](GM_PHONE_AND_BROWSER_SAVES.md#phone-button-notifications-and-reply-tone-december-2026).
 
-Dates use the club calendar (`Season S · Week W · Day`). Saves from before this change, without recorded dates for scout reviews, leave that entry undated.
+British dates use the club calendar (`Season S · Week W · Day`). Other competitions with several games in one week show the preparation slot or match day for a numbered game. Older entries keep their original dates. A scout review saved without a date stays undated.
+
+For cash offers, agents, rival bids and loans, see the [international transfer market](TRANSFER_MARKET.md). The Inbox groups these separate decisions by player.
 
 ## Next actions
 
@@ -32,14 +34,7 @@ A replaced offer moves to a read-only *Earlier offers* list with its final statu
 
 ## Scope
 
-Every league. All 290 stock clubs get the same Trade Centre and conversation, for one-for-one swaps with clubs in their own league (`tradeDeadlineRound` in `src/game/clubTrades.ts`):
-
-- The BSBL window stays open through Round 16. Every other league closes its window two-thirds of the way through its own regular season, for example Round 60 of 90 in the NABL and Round 20 of 30 in the FPL. The League page's Competition rules box shows the deadline.
-- In leagues that count prep slots between games, dates read as "Season 1 · Prep slot 2 before game 4" instead of a weekday.
-- Wages show in the same units as that league's contract offers.
-- No cash, draft picks or cross-league deals, in any league.
-
-Free Agents and Contract Offers are unchanged.
+All 290 starting clubs have a domestic trade window. The eligible opponent must share your current division, including after promotion or relegation. A conflicting registration closes the conversation. The [transfer market](TRANSFER_MARKET.md) handles purchase offers and loans separately, with a same-day medical required for incoming players.
 
 ## Verification
 
@@ -47,13 +42,11 @@ Free Agents and Contract Offers are unchanged.
   - successful, refused, failed, stale, withdrawn and replaced offers
   - a repeated confirm
   - a JSON round trip
-  - all 290 stock clubs, each reaching an agreed swap with a club in its own league
-  - each league's deadline and calendar dates
+  - all 12 BSBL clubs and the 278 other stock clubs
 - `test/browser/gm_trade_inbox.py` runs against a built preview, with Bristol in the phone thread:
   - scout, medical, then a double-clicked confirm, giving exactly one completed trade
   - after a reload, the outcome is shown once in the Trade Centre
   - a counter leads to *Revisit terms* (prefilled), then *Withdraw offer*
-- `test/browser/league_trades.py` makes a trade with Orlando (NABL) and Paris (FPL): offer, reply after a prep slot, confirmation and roster change, and Orlando's trade after a reload.
 - Untested: phone-sized viewports and touch input.
 
 ## Screenshots

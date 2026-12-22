@@ -1,0 +1,154 @@
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Film, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ShotReel } from '../game/shotFilm';
+import { isScoring } from '../game/courtMotion';
+import { isCourtHighlight } from '../game/courtHighlights';
+import { coveragePreference, courtCoverage, movementTime, type Coverage } from '../game/courtPlayback';
+import { readLocalPreference } from '../game/localSave';
+import { usePlayClock } from './usePlayClock';
+import { livePeriodLabel } from '../game/liveCoaching';
+import { savedCourtGame } from './savedCourtGame';
+import type { SimulatedGameResult } from '../game/simulateGame';
+import type { Team } from '../types/basketball';
+import { TacticalCourt, type CourtGame } from './TacticalCourt';
+
+type Props = { game: CourtGame; instant?: boolean; coverage?: Coverage; onOpen?: () => void; reduced?: boolean };
+
+export function ReplayButton({ game, instant, coverage, onOpen, reduced }: Props) {
+  const [open,setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return <>
+    <button type="button" ref={button} className="court-replay-open" disabled={!game.frames.length}
+      aria-haspopup="dialog" onClick={() => { onOpen?.(); setOpen(true); }}>
+      <Film size={18} aria-hidden="true" />{instant ? 'Instant replay' : 'Watch replay'}
+    </button>
+    {open && <Replay game={game} instant={instant} coverage={coverage} reduced={reduced} close={() => {
+      setOpen(false);
+      button.current?.focus({preventScroll:true});
+    }} />}
+  </>;
+}
+
+export function Replay({ game, instant, reduced, coverage, close, reel }: Props & { close: () => void; reel?: ShotReel }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [quiet,setQuiet] = useState(() => Boolean(reduced || document.body.classList.contains('reduced-motion') ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+  const { frames, rules } = game;
+  const highlights = useMemo(() => {
+    const selected = new Set<number>();
+    let lastBasket = -1;
+    frames.forEach((frame,i) => {
+      if (isCourtHighlight(frame,rules)) selected.add(i);
+      if (isScoring(frame)) lastBasket = i;
+    });
+    // Include the closing score in a completed highlights reel, even in
+    // a blowout. Never use the end of a live excerpt to pick a highlight.
+    if (!instant && lastBasket >= 0) selected.add(lastBasket);
+    return selected;
+  }, [frames, rules, instant]);
+  const [filter,setFilter] = useState<string>(() => reel ? 'film' : highlights.size
+    ? coverage ?? courtCoverage(readLocalPreference(coveragePreference)) : 'all');
+  function indexes(mode: string) {
+    if (mode === 'film' && reel) return reel.shots.map(shot => shot.position);
+    return frames.flatMap((frame,i) => {
+      if (mode === 'all') return [i];
+      if (mode === 'highlights') return highlights.has(i) ? [i] : [];
+      if (mode === 'scores') return isScoring(frame) ? [i] : [];
+      return frame.period === Number(mode) ? [i] : [];
+    });
+  }
+  const choices = indexes(filter);
+  const [position,setPosition] = useState(() => reel?.start ?? choices[instant ? Math.max(0,choices.length-(quiet ? 1 : 3)) : 0]);
+  const [state,setState] = useState<'playing' | 'paused' | 'stopped' | 'ended'>(quiet ? 'stopped' : 'playing');
+  const [iteration,setIteration] = useState(0);
+  const [moving,setMoving] = useState(!quiet);
+  const pending = !quiet && moving;
+  const playing = state === 'playing';
+  const [rate,setRate] = useState(1);
+  const duration = movementTime(frames[position], 'highlights', 'Medium') / rate;
+  const current = choices.indexOf(position);
+  const next = choices[current+1];
+  const prior = choices[current-1];
+  const periods = Array.from(new Set(frames.map(frame => frame.period)));
+  useEffect(() => {
+    const modal = dialog.current;
+    if (modal && !modal.open) modal.showModal();
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function change() {
+      setQuiet(!!reduced || document.body.classList.contains('reduced-motion') || media.matches);
+    }
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, [reduced]);
+  usePlayClock([iteration,position,pending].join('/'), playing, pending ? duration : (quiet ? 1900 : 700)/rate, () => {
+    if (pending) setMoving(false);
+    else if (next === undefined) setState('ended');
+    else { setPosition(next); setMoving(!quiet); }
+  });
+  function seek(index: number) {
+    setState('stopped');
+    setMoving(false);
+    setPosition(index);
+    setIteration(i => i + 1);
+  }
+  function toggle() {
+    if (state === 'ended') setPosition(choices[0]);
+    if (state === 'stopped' || state === 'ended') {
+      setMoving(!quiet);
+      setIteration(i => i + 1);
+    }
+    setState(playing ? 'paused' : 'playing');
+  }
+  const end = state === 'ended';
+  const shot = filter === 'film' && reel?.shots[current];
+  const shooter = shot ? game.box?.find(row => row.teamId === game[shot.side].id && row.playerId === shot.playerId) : undefined;
+  const clock = game.lines[frames[position].index]?.split(' · ')[1];
+  return createPortal(<dialog ref={dialog} className="court-replay" onClose={event => { event.stopPropagation(); close(); }} aria-label="Match replay">
+    <header>
+      <b><Film size={19} aria-hidden="true"/> {shot ? 'Shot film' : instant ? 'Instant replay' : 'Match replay'}</b>
+      {shot ? <strong className="shot-film-stamp">{shooter?.playerName ?? game[shot.side].shortName} · {livePeriodLabel(frames[position].period,rules)} · {clock ?? 'Clock unavailable'}</strong>
+        : <span>{game.home.name} · {game.away.name}</span>}
+      <button onClick={() => dialog.current?.close()}><X size={16} aria-hidden="true"/>{instant ? 'Back to match' : 'Close replay'}</button>
+    </header>
+    <div className="court-panel">
+      <TacticalCourt {...game} replay iteration={iteration} position={position} previous={prior ?? -1} pending={pending} duration={duration} quiet={quiet} paused={!playing} />
+      <div className="court-transport">
+        <label>
+          <span>Play {current+1} of {choices.length}</span>
+          <input type="range" min={0} max={choices.length-1} value={current} aria-label="Replay timeline"
+            onChange={event => seek(choices[Number(event.target.value)])} />
+        </label>
+        <div>
+          <button aria-label="Previous play" disabled={prior === undefined} onClick={() => seek(prior)}><ChevronLeft aria-hidden="true"/></button>
+          <button className="run-replay" onClick={toggle}>
+            {playing ? <Pause size={16} aria-hidden="true"/> : end ? <RotateCcw size={16} aria-hidden="true"/> : <Play size={16} aria-hidden="true"/>}
+            {playing ? 'Pause replay' : end ? 'Replay again' : 'Play replay'}
+          </button>
+          <button aria-label="Next play" disabled={next === undefined} onClick={() => seek(next)}><ChevronRight aria-hidden="true"/></button>
+          <select aria-label="Replay plays" value={filter} onChange={event => {
+            const choice = event.target.value;
+            setFilter(choice);
+            const available = indexes(choice);
+            // Expand a shot to the full replay in place to inspect the build-up.
+            seek(reel && available.includes(position) ? position : available[0]);
+          }}>
+            {reel && <option value="film">Selected shots</option>}
+            {highlights.size > 0 && <option value="highlights">Highlights</option>}
+            <option value="all">All plays</option>
+            {frames.some(isScoring) && <option value="scores">Scoring plays</option>}
+            {periods.map(period => <option key={period} value={period}>{livePeriodLabel(period,rules)}</option>)}
+          </select>
+          <select aria-label="Replay speed" value={rate} onChange={event => setRate(Number(event.target.value))}>
+            {[.5,1,2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+          </select>
+        </div>
+      </div>
+    </div>
+  </dialog>, document.body);
+}
+
+export function SavedCourtReplay({ game, teams }: { game: SimulatedGameResult; teams: Team[] }) {
+  const recording = useMemo(() => savedCourtGame(game, teams), [game, teams]);
+  return recording ? <ReplayButton game={recording} /> : null;
+}

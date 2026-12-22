@@ -1,3 +1,4 @@
+import type { CourtAction } from './courtTape';
 import { callDefensiveFoul, collegeBonus, personalFoulLimit, playerFoulCount, type PersonalFoulWindow } from './liveTeamFouls';
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
 import { physicalCourtEffects, physicalProfile } from './physicalProfile';
@@ -16,7 +17,7 @@ import { courtRatingLoss, type CourtStrain } from './matchWorkload';
 
 type Side = { strain?: CourtStrain; team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge; form?: number };
 type Rng = () => number;
-type PlayObserver = (text: string, scoring?: { teamId: string; points: number }) => void;
+type PlayObserver = (text: string, scoring: { teamId: string; points: number } | undefined, action: CourtAction) => void;
 type FoulWindow = { home: number; away: number };
 type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean };
 type MatchWindow = { possessionsPerSide?: number; neutralVenue?: true; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean; gameScore?: { home: number; away: number } };
@@ -25,7 +26,7 @@ type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean, rimFinishes: boolean, benchOrder?: string[]) {
+function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean, rimFinishes: boolean, benchOrder?: string[]) {
   const plans = new Map(side.rotation.map((r) => [r.playerId, r]));
   const pool = side.team.roster.flatMap((p) => {
     const plan = plans.get(p.id);
@@ -51,7 +52,7 @@ function buildSide(side: Side, version: PossessionEngineVersion, trackSpots: boo
     const player = byId.get(id);
     return player && player.line.minutes === 0 ? [player] : [];
   });
-  return { players, rows: [...players], bench, tactics: side.tactics, prep: side.preparation, form: side.form ?? 0 };
+  return { end, players, rows: [...players], bench, tactics: side.tactics, prep: side.preparation, form: side.form ?? 0 };
 }
 
 function starPlayer(court: Court) {
@@ -71,7 +72,8 @@ function excludePlayer(court: Court, player: Active, observe?: PlayObserver) {
   } else {
     court.players.splice(slot, 1);
   }
-  observe?.(`${player.line.playerName} fouls out. ${replacement ? `${replacement.line.playerName} replaces them.` : 'No eligible substitute.'}`);
+  observe?.(`${player.line.playerName} fouls out. ${replacement ? `${replacement.line.playerName} replaces them.` : 'No eligible substitute.'}`, undefined,
+    { kind: 'substitution', side: court.end, playerId: player.line.playerId, ...(replacement && { secondaryId: replacement.line.playerId }) });
   return replacement;
 }
 
@@ -158,11 +160,14 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   if (lossRoll < lossRate) {
     handler.line.shooting.turnovers++;
     if (evidence) evidence.loss = { playerId: handler.line.playerId, kind: 'turnover' };
+    const stolen = !dribble?.forcedWeak && defenderTraits && lossRoll < lossRate * clamp(.28 + (defenderTraits.stealing - 65) * .005, .12, .5);
     observe?.(dribble?.forcedWeak
       ? `${handler.line.playerName} turns it over after the press sends them ${dribble.hand}.`
-      : defenderTraits && lossRoll < lossRate * clamp(.28 + (defenderTraits.stealing - 65) * .005, .12, .5)
+      : stolen
         ? `${perimeter.line.playerName} steals it from ${handler.line.playerName}.`
-        : `${handler.line.playerName} (${handler.line.teamName}) turns it over.`);
+        : `${handler.line.playerName} (${handler.line.teamName}) turns it over.`, undefined,
+    stolen ? { kind: 'steal', side: def.end, playerId: perimeter.line.playerId, secondaryId: handler.line.playerId }
+      : { kind: 'turnover', side: off.end, playerId: handler.line.playerId });
     return false;
   }
 
@@ -201,7 +206,8 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
         personal.counts[foul.end][id] = count;
         defender.line.personalFouls = (defender.line.personalFouls ?? 0) + 1;
       }
-      observe?.(`${defender.line.teamName} defensive foul · team foul ${call.teamFouls}. ${label}${count === undefined ? '' : ` ${defender.line.playerName}: personal foul ${count}.`}`);
+      observe?.(`${defender.line.teamName} defensive foul · team foul ${call.teamFouls}. ${label}${count === undefined ? '' : ` ${defender.line.playerName}: personal foul ${count}.`}`, undefined,
+        { kind: 'foul', side: def.end, playerId: id, secondaryId: taker.line.playerId, ...(inAct && { zone }) });
       if (count === (personal?.limit ?? personalFoulLimit)) {
         const replacement = excludePlayer(def, defender, observe);
         if (replacement) defender = replacement;
@@ -220,7 +226,9 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
         else if (oneAndOne && i === 0) break;
       }
       if (evidence) evidence.points = taker.line.points - before;
-      observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${taker.line.points - before}/${taken} free throws.`, { teamId: taker.line.teamId, points: taker.line.points - before });
+      const points = taker.line.points - before;
+      observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${points}/${taken} free throws.`, { teamId: taker.line.teamId, points },
+        { kind: 'freeThrows', side: off.end, playerId: taker.line.playerId, attempts: taken, points });
       return false;
     }
   }
@@ -266,18 +274,25 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
       && shotRoll > 1 - clamp(.06 + (shotDefence.blocking - 60) * .0014 + (defender.physical?.rimContest ?? 0) * .001, .025, .14);
     observe?.(blocked ? `${defender.line.playerName} blocks ${shooter.line.playerName}${finishName ? "’s " + finishName : " near the basket"}.`
       : finishName ? `${shooter.line.playerName} misses a ${finishName}.` : spot ? `${shooter.line.playerName} misses from ${spot.label.toLowerCase()}.`
-      : `${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`);
+      : `${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`, undefined,
+      blocked ? { kind: 'block', side: def.end, playerId: defender.line.playerId, secondaryId: shooter.line.playerId,
+        zone, spot: spot.id, handlerId: handler.line.playerId }
+        : { kind: 'miss', side: off.end, playerId: shooter.line.playerId, zone, ...(spot && { spot: spot.id }),
+          defenderId: defender.line.playerId, handlerId: handler.line.playerId });
     return true;
   }
   shots[0]++;
   const points = zone === 'corner' || zone === 'above' ? 3 : 2;
   shooter.line.points += points;
   if (evidence) evidence.points = points;
-  observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}${finishName ? ` with a ${finishName}` : ""}${spot ? ` from ${spot.label.toLowerCase()}` : ''}.`, { teamId: shooter.line.teamId, points });
-  if (shooter !== handler && rng() < clamp(.67 + (effectivePass - 72) * .008, .3, .9)) {
+  const assisted = shooter !== handler && rng() < clamp(.67 + (effectivePass - 72) * .008, .3, .9);
+  if (assisted) {
     handler.line.assists++;
     if (evidence) evidence.assister = handler.line.playerId;
   }
+  observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}${finishName ? ` with a ${finishName}` : ""}${spot ? ` from ${spot.label.toLowerCase()}` : ''}.`, { teamId: shooter.line.teamId, points },
+    { kind: 'make', side: off.end, playerId: shooter.line.playerId, points, zone, ...(spot && { spot: spot.id }),
+      defenderId: defender.line.playerId, handlerId: handler.line.playerId, ...(assisted && { assistId: handler.line.playerId }) });
   return false;
 }
 
@@ -292,18 +307,20 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
     if (i < 2 && rng() < chance) {
       if (evidence) delete evidence.loss;
       offensive.line.shooting.oreb++; offensive.line.rebounds++;
-      observe?.(`${offensive.line.playerName} grabs the offensive rebound.`);
+      observe?.(`${offensive.line.playerName} grabs the offensive rebound.`, undefined,
+        { kind: 'rebound', side: off.end, playerId: offensive.line.playerId, offensive: true });
     } else {
       defensive.line.rebounds++;
-      observe?.(`${defensive.line.playerName} takes the defensive rebound.`);
+      observe?.(`${defensive.line.playerName} takes the defensive rebound.`, undefined,
+        { kind: 'rebound', side: def.end, playerId: defensive.line.playerId, offensive: false });
       return;
     }
   }
 }
 
 export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true, physicalMatchups = false, rimFinishes = false, resolveOvertimeTie = true): MatchPeriod {
-  const h = buildSide(home, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.home);
-  const a = buildSide(away, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.away);
+  const h = buildSide('home', home, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.home);
+  const a = buildSide('away', away, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.away);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
@@ -324,7 +341,10 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
       ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
     } : undefined;
     const margin = version >= 6 ? carried + totals(h) - totals(a) : 0;
-    possession(offence, defence, advantage, rng, version, collectShotQuality, window?.observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty } : undefined, side === 'home' ? margin : -margin);
+    const sink = window?.observe;
+    const observe: PlayObserver | undefined = sink && ((text, score, action) =>
+      sink(text, score, { ...action, defence: defence.tactics.defensiveStyle }));
+    possession(offence, defence, advantage, rng, version, collectShotQuality, observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty } : undefined, side === 'home' ? margin : -margin);
     if (trip) collector?.record(side, trip);
     if (playbook && trip?.play) recordPlayTrip(playbook[side], plan.call,
       trip.points, trip.loss?.kind === 'turnover', trip.play, plan.pairAvailable);

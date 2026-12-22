@@ -17,7 +17,9 @@ type Props = {
 export function NablDraftScreen({programs,season,lotteryWeights,proFinished,collegeFinished,state,managedId,clubNames,reports,archive,rights,canClaim,onClaim,
   busy,notice,onStart,onPick,onAuto,openCollege}:Props) {
   const [choice,setChoice]=useState('');
-  const schools = useMemo(() => new Map(programs.map(school => [school.name, school])), [programs]);
+  // Draft saves retain the school name used that year. Portraits follow the stable player ID.
+  const schoolByPlayer = useMemo(() => new Map(programs.flatMap(school =>
+    school.roster.map(player => [player.id, school] as const))), [programs]);
   const picked=new Set(state?.selections.map(p=>p.playerId)??[]);
   const chosen = state?.prospects.find(p => p.player.id === choice && !picked.has(choice));
   const next=state?.order[state.selections.length];
@@ -51,10 +53,10 @@ export function NablDraftScreen({programs,season,lotteryWeights,proFinished,coll
           <label>Available draft player <select aria-label="Available draft player" value={choice} onChange={e=>setChoice(e.target.value)}>
             <option value="">Choose a player</option>
             {state.prospects.filter(p=>!picked.has(p.player.id)).map(p=><option key={p.player.id} value={p.player.id}>
-              {p.player.name} · {p.player.position} · {p.school}
+              {p.player.name} · {p.player.position} · {schoolByPlayer.get(p.player.id)?.name ?? p.school}
             </option>)}
           </select></label>{' '}
-          {chosen && <p className="draft-selected-player"><PlayerPortraitName player={chosen.player} team={schools.get(chosen.school)} position /></p>}
+          {chosen && <p className="draft-selected-player"><PlayerPortraitName player={chosen.player} team={schoolByPlayer.get(chosen.player.id)} position /></p>}
           <button className="primary-action" disabled={busy||!choice||picked.has(choice)} onClick={()=>{onPick(choice);setChoice('');}}>Draft selected player</button>{' '}
           <button className="secondary-action" disabled={busy} onClick={onAuto}>Auto-pick remaining selections</button>
         </>}
@@ -65,7 +67,8 @@ export function NablDraftScreen({programs,season,lotteryWeights,proFinished,coll
         <StatsTable label="Draft class" columns={['Prospect', 'Source', 'Entry', 'GP', 'PTS / REB / AST', 'Scout report']}>
           {state.prospects.filter(p=>!picked.has(p.player.id)||p.player.id===choice).slice(0,30).map(p=>{
             const report=reports.find(r=>r.playerId===p.player.id);
-            return <tr key={p.player.id}><th scope="row"><PlayerPortraitName player={p.player} team={schools.get(p.school)} position /></th><td>{p.school}</td>
+            const school = schoolByPlayer.get(p.player.id);
+            return <tr key={p.player.id}><th scope="row"><PlayerPortraitName player={p.player} team={school} position /></th><td>{school?.name ?? p.school}</td>
               <td>{p.classYear ? collegeClassLabels[p.classYear-1] : 'International'}{p.declaredEarly?' · Early entry':p.entryPath?' · Automatic':''}</td><td>{p.appearances}</td>
               <td>{p.appearances?[p.points,p.rebounds,p.assists].map(n=>(n/p.appearances).toFixed(1)).join(' / '):'—'}</td>
               <td>{report?`${report.low}–${report.high} · ${report.author}`:'Not scouted'}</td></tr>;
@@ -77,7 +80,7 @@ export function NablDraftScreen({programs,season,lotteryWeights,proFinished,coll
         <ol>{state.order.map(p=>{
           const selection=state.selections.find(s=>s.number===p.number);
           const prospect=selection&&state.prospects.find(x=>x.player.id===selection.playerId);
-          return <li key={p.number}>{name(p.teamId)}{p.teamId===managedId?' · Your pick':''}{prospect?`: ${prospect.player.name}, ${prospect.school}`:''}</li>;
+          return <li key={p.number}>{name(p.teamId)}{p.teamId===managedId?' · Your pick':''}{prospect?`: ${prospect.player.name}, ${schoolByPlayer.get(prospect.player.id)?.name ?? prospect.school}`:''}</li>;
         })}</ol>
       </article>
     </>}

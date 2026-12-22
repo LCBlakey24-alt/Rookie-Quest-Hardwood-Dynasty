@@ -27,6 +27,12 @@ function focusCareerArea(area: 'menu' | 'screen') {
   first?.focus();
 }
 
+// Club TV can open a replay without discarding its own focus or scroll.
+function currentDialog() {
+  return document.activeElement?.closest<HTMLDialogElement>('dialog:modal') ??
+    document.querySelector<HTMLDialogElement>('dialog:modal');
+}
+
 function moveFocus(direction: Direction) {
   const active = document.activeElement;
   if (direction === 'down' && active instanceof HTMLLegendElement && active.tabIndex === -1) {
@@ -45,7 +51,7 @@ function moveFocus(direction: Direction) {
       if (Math.abs(active.scrollLeft - before) > .5) return;
     }
   }
-  const scope = document.querySelector('dialog:modal') ?? document;
+  const scope = currentDialog() ?? document;
   const controls = Array.from(scope.querySelectorAll<HTMLElement>(focusable)).filter(usable);
   if (!(active instanceof HTMLElement) || (!controls.includes(active) && active.tabIndex !== -1) || active === document.body || !scope.contains(active)) {
     // Nothing is focused yet. On a match screen start at its main action (Tip Off), not the page's first link.
@@ -152,14 +158,14 @@ function setSelection(select: HTMLSelectElement, value: string) {
   select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-// Dropdowns and number fields work as on a console: A opens the control, the D-pad
+// Dropdowns, sliders and number fields work as on a console: A opens the control, the D-pad
 // changes it, A keeps the choice and B puts the old one back. Closed, the control is
 // passed over like any other, so a row of them never traps sideways movement.
 type Adjustable = HTMLSelectElement | HTMLInputElement;
 let editing: { control: Adjustable; original: string } | null = null;
 
 function adjustable(el: Element | null): el is Adjustable {
-  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'number' && !el.readOnly);
+  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && (el.type === 'number' || el.type === 'range') && !el.readOnly);
 }
 
 /** React tracks an input's value, so write through the native setter and report it as typed. */
@@ -177,7 +183,8 @@ function changeNumber(input: HTMLInputElement, direction: Direction) {
   const max = input.max === '' ? Infinity : Number(input.max);
   const steps = (max - min) / step;
   const wide = Number.isFinite(steps) && steps > 200;
-  const large = wide ? 10 ** Math.floor(Math.log10((max - min) / 50)) : steps > 20 ? step * 5 : step;
+  // Scale in whole input steps so a converted wage always stays on its grid.
+  const large = wide ? step * 10 ** Math.floor(Math.log10(steps / 50)) : steps > 20 ? step * 5 : step;
   const small = wide ? Math.max(step, large / 10) : step;
   const size = direction === 'up' || direction === 'down' ? large : small;
   const sign = direction === 'up' || direction === 'right' ? 1 : -1;
@@ -243,7 +250,7 @@ function cyclePage(step: number) {
 
 /** Menu/Start: open settings, or close whichever dialog is open. */
 function toggleMenu() {
-  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  const dialog = currentDialog();
   if (dialog) { dialog.close(); return; }
   const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
@@ -267,7 +274,7 @@ function focusPrimary() {
 function scrollContent(pad: Gamepad) {
   const y = pad.axes?.[3] ?? 0;
   if (Math.abs(y) < .25) return false;
-  const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.scrollingElement;
+  const target = currentDialog() ?? document.scrollingElement;
   target?.scrollBy({ top: Math.sign(y) * (Math.abs(y) - .2) * 30, behavior: 'instant' });
   return true;
 }
@@ -289,12 +296,14 @@ function padFace(id: string) {
 }
 
 function back(fromPad: boolean) {
-  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  const dialog = currentDialog();
   if (dialog) {
     if (fromPad) dialog.close();
     return fromPad;
   }
-  const target = document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
+  // Several bids can have draft replies open. Cancel the one being edited first.
+  const target = document.activeElement?.closest('[data-controller-step]')?.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
+    document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
     (fromPad ? document.querySelector<HTMLButtonElement>('button[data-controller-dashboard]') : null);
   if (!target || target.disabled || target.closest('[hidden],[inert]') || !target.getClientRects().length) return false;
   target.click();
@@ -312,6 +321,7 @@ export function enableControllerFocus() {
   let eraseHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
+  let directionSamples = 0;
   const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
 
   function poll(now: number) {
@@ -335,7 +345,10 @@ export function enableControllerFocus() {
     const erase = Boolean(pad.buttons[2]?.pressed) && controllerKeyboardOpen();
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
-    const move = direction && (firstMove || now >= nextRepeat);
+    // A long render between the press and the next sample is not evidence
+    // that a tap was intended to repeat. Require one more held sample.
+    directionSamples = !direction ? 0 : firstMove ? 1 : directionSamples + 1;
+    const move = direction && (firstMove || (directionSamples >= 3 && now >= nextRepeat));
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
       || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {

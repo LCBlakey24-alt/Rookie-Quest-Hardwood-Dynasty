@@ -1,10 +1,10 @@
 .fixture-briefing { min-width: 0; color: #f3f5f6; background: #101923; border: 1px solid #394959; }
-.briefing-context, .briefing-series {
+.briefing-context, :is(.briefing-series,.club-rival) {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem;
   padding: .65rem 1rem; margin: 0; color: #c5d2de; font-size: .9rem;
 }
 .briefing-context { border-bottom: 1px solid #425364; background: #1a2734; }
-.briefing-context strong, .briefing-series strong { color: #f1f3f5; }
+.briefing-context strong, :is(.briefing-series,.club-rival) strong { color: #f1f3f5; }
 .briefing-context > span { margin-inline-start: auto; }
 .briefing-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .briefing-table :is(td, th) { width: 38%; padding: .48rem .85rem; overflow-wrap: anywhere; }
@@ -12,8 +12,9 @@
 .briefing-table :is(td, th):first-child { text-align: start; }
 .briefing-table :is(td, th):last-child { text-align: end; }
 .briefing-table thead {
-  background: linear-gradient(90deg, #0c1521f0, #0c1521ab, #0c1521e8), var(--venue-art, url('/art/nabl-arena.webp')) center 51% / cover;
+  background: linear-gradient(90deg, #0c1521f0, #0c1521ab, #0c1521e8), var(--venue-image, var(--game-arena, url('/art/nabl-arena.webp'))) 75% 36% / cover;
 }
+.app-shell[data-arena="domestic"] .fixture-briefing { --game-arena: url('/art/bsbl-arena.webp'); }
 .briefing-club { position: relative; display: flex; gap: .65rem; align-items: center; min-height: 5.7rem; }
 .briefing-club::after {
   position: absolute; content: ""; inset-inline-start: 0; bottom: -.48rem;
@@ -39,7 +40,7 @@
 .briefing-table td:last-child .briefing-form { justify-content: flex-end; }
 .briefing-form li { background: #3e3035; color: #f7c6ca; padding: .2rem .38rem; font: 750 .85rem/1.2 system-ui, sans-serif; }
 .briefing-form li[data-win=true] { color: #a4efd2; background: #163d35; }
-.briefing-series { border-top: 1px solid #435363; }
+:is(.briefing-series,.club-rival) { border-top: 1px solid #435363; }
 .briefing-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
 .briefing-actions .secondary-action { width: auto; min-height: 44px; margin: 0; }
 .briefing-disclosure { margin-top: .65rem; }

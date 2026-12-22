@@ -94,9 +94,13 @@ test('every club in every league runs an academy with local fictional names; the
   for (const { player } of french.prospects) assert.ok(frenchGiven.has(player.name.split(' ')[0]), player.name);
   assert.equal(academyPathway('BSBL'), 'British development pathway');
   assert.equal(academyPathway('NABL'), 'Youth development pathway');
-  const html = renderToStaticMarkup(createElement(BritishAcademy, { academy: french, team: competitions.FPL.teams[0], season: 1, wageLimit: 0,
-    onScout() {}, onPromote() {}, pathway: academyPathway('FPL'), units: true }));
+  const { CurrencyContext } = await vite.ssrLoadModule('/src/components/useCurrency.ts');
+  const { currencyFor } = await vite.ssrLoadModule('/src/game/currency.ts');
+  const html = renderToStaticMarkup(createElement(CurrencyContext.Provider, { value: currencyFor('league', 'FPL').code },
+    createElement(BritishAcademy, { academy: french, team: competitions.FPL.teams[0], season: 1, wageLimit: 0,
+      onScout() {}, onPromote() {}, pathway: academyPathway('FPL') })));
   assert.match(html, /Youth development pathway/);
-  assert.match(html, /22,000 FU\/year/);
+  assert.match(html, /€25,300\/year/);
+  assert.doesNotMatch(html, /£| FU/);
   assert.doesNotMatch(html, /there is no draft/);
 });

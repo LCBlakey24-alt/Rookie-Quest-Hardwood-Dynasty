@@ -1,3 +1,4 @@
+import { currencyFor } from './currency';
 import type { SimulatedGameResult } from './simulateGame';
 import type { Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
@@ -30,10 +31,10 @@ export function currentFanConsultation(history: CareerHistory, season: number) {
   return plan?.season === season && validProposal(plan) ? plan : undefined;
 }
 
-export function consultationPosts(plan: FanProposal): FanPost[] {
-  const price = plan.ticket === 12 ? 'At £12 I can bring the kids without making it a once-a-season trip.'
-    : plan.ticket === 18 ? '£18 is fine for me, but two adults and two kids adds up. Any chance of a family ticket?'
-      : '£26 each? I’d go less often at that price, even if there’s a promotion.';
+export function consultationPosts(plan: FanProposal, money = currencyFor('GBP').exact): FanPost[] {
+  const price = plan.ticket === 12 ? `At ${money(plan.ticket)} I can bring the kids without making it a once-a-season trip.`
+    : plan.ticket === 18 ? `${money(plan.ticket)} is fine for me, but two adults and two kids adds up. Any chance of a family ticket?`
+      : `${money(plan.ticket)} each? I’d go less often at that price, even if there’s a promotion.`;
   const access = plan.parking === 'shuttle' ? 'A shuttle is useful if it runs after the final buzzer. Can we see the last departure time?'
     : plan.parking === 'reservations' ? 'I’d reserve a space, but please keep some bays available for people who need step-free access.'
       : 'Keeping the usual car park is fine, but I’d like a better exit plan when everyone leaves together.';

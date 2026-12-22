@@ -40,6 +40,7 @@ export function useStudioPortrait(appearance: PlayerAppearance | undefined, comp
     key,
     kind: reserve === undefined ? 'generated' : 'reserve',
     url: reserve === undefined ? url : studioPlatePath(reserve, compact),
+    plate,
     skin: studioSkin(plate),
     // Rendered heads are decoded before they are handed out, so they can be shown in full at once.
     decoded: reserve === undefined && Boolean(url),

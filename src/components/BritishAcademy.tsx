@@ -1,8 +1,8 @@
+import { useCurrency } from './useCurrency';
 import { PlayerPortraitName } from './PlayerPortrait';
 import { useState } from 'react';
 import { ACADEMY_DEAL_WAGE, ACADEMY_DEAL_YEARS, ACADEMY_FINAL_AGE, ACADEMY_SENIOR_MIN_AGE,
   academyPromotionStatus, academyScouts, type BritishAcademyState } from '../game/britishAcademy';
-import { formatMoney } from '../game/contracts';
 import { skillLabels } from '../game/playerSkills';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
@@ -18,11 +18,10 @@ type Props = {
   onPromote: (id: string) => void;
   /** Eyebrow naming the pathway, from `academyPathway`. */
   pathway?: string;
-  /** Show wages in finance units, as the league's contract offers do. */
-  units?: boolean;
 };
 
-export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote, pathway = 'British development pathway', units = false }: Props) {
+export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote, pathway = 'British development pathway' }: Props) {
+  const { compact: formatMoney } = useCurrency();
   const [scoutId, setScoutId] = useState('');
   const scouts = academyScouts(department);
   const scout = scouts.find((row) => row.id === scoutId) ?? scouts[0];
@@ -33,7 +32,7 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
       <span className="chip">{academy.prospects.length} registered · Season {season}</span>
     </div>
     <p className="muted">The {team.name} intake is attached to your club. Eligible players can join the senior squad directly, without going through a draft.</p>
-    <p className="muted">Academy rules: ages 16–{ACADEMY_FINAL_AGE}, senior promotion from {ACADEMY_SENIOR_MIN_AGE}, and a {ACADEMY_DEAL_YEARS}-season youth deal at {units ? `${new Intl.NumberFormat('en-GB').format(ACADEMY_DEAL_WAGE)} FU` : formatMoney(ACADEMY_DEAL_WAGE)}/year. Promotions use an available senior squad place and wage budget.</p>
+    <p className="muted">Academy rules: ages 16–{ACADEMY_FINAL_AGE}, senior promotion from {ACADEMY_SENIOR_MIN_AGE}, and a {ACADEMY_DEAL_YEARS}-season youth deal at {formatMoney(ACADEMY_DEAL_WAGE)}/year. Promotions use an available senior squad place and wage budget.</p>
     <label>Academy scout <select value={scout?.id ?? ''} disabled={!scout || blocked} onChange={(event) => setScoutId(event.target.value)}>
       {!scout && <option value="">No scout available</option>}
       {scouts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}

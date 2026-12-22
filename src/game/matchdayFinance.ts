@@ -1,4 +1,4 @@
-import { getTeamProfile } from '../data/teamProfiles';
+import { clubArena } from '../data/clubCulture';
 import { arenaCapacity } from './arenaOperations';
 import { ticketOptions } from './fanFeed';
 import type { LeagueKey } from '../data/competitions';
@@ -99,8 +99,7 @@ export function gateTotals(ledger: readonly GateReceipt[]) {
   }, { income: 0, parking: 0, costs: 0, net: 0 });
 }
 
-/** Named BSBL arenas; elsewhere the club's city, as on the arena and match headers. */
-export const matchdayVenue = (clubId: string, city?: string) => getTeamProfile(clubId)?.arena ?? city ?? 'Club arena';
+export const matchdayVenue = (club: Team | string) => clubArena(club);
 
 export function gateReinvestment(net: number) {
   return Math.min(gateReinvestmentLimit, Math.floor(Math.max(0, net) * .15));

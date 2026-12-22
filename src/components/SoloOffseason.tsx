@@ -2,15 +2,18 @@ import { useMemo, useState } from 'react';
 import { competitions } from '../data/competitions';
 import { skillLabels } from '../game/playerSkills';
 import { clubThemeProperties } from '../game/clubTheme';
-import { seasonClubFixtures, soloOffers, soloSeasonNumber, type SoloCareer, type SoloSeason } from '../game/soloCareer';
+import { seasonClubFixtures, soloOffers, soloSeasonNumber, soloTrainingWindow, type SoloCareer, type SoloSeason } from '../game/soloCareer';
 import { ClubWordmark } from './ClubWordmark';
 import { TeamLogo } from './TeamLogo';
 
 export function SoloOffseason({ career, sign }: { career: SoloCareer; sign: (clubId: string) => void }) {
   const offers = useMemo(() => soloOffers(career), [career]);
-  return <section className="solo-offseason" aria-labelledby="solo-contract-title">
+  const { remaining } = soloTrainingWindow(career);
+  return <section id="solo-offers" tabIndex={-1} className="solo-offseason" aria-labelledby="solo-contract-title">
     <header><p>Season {soloSeasonNumber(career) + 1}</p><h2 id="solo-contract-title">Contract offers</h2>
-      <span>Compare your projected opening-night role and minutes. Sign one offer to start the next regular season.</span></header>
+      <span>Compare your projected opening-night role and minutes. Sign one offer to start the next regular season.</span>
+      {remaining > 0 && <div><a href="#solo-development">Return to camp</a> · Signing ends camp with {remaining} unused {remaining === 1 ? 'session' : 'sessions'}.</div>}
+    </header>
     <div className="solo-offer-grid">{offers.map(({ team, league, kind, starter, minutes }) =>
       <article key={team.id} className="solo-offer" style={clubThemeProperties(team)}>
         <div className="solo-offer-label"><strong>{kind}</strong><span>{league}</span></div>

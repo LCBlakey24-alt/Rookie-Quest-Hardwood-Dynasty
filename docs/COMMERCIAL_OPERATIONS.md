@@ -3,10 +3,11 @@
 ## Playable: regular-season matchday finance in every league
 
 Every league uses the same gate rules (implemented locally, December 2026).
-BSBL clubs see pounds. Every other league shows the same amounts in finance
-units (FU), as elsewhere on Board & Finance. Seat supply follows the league's
-arena scale, the club's venue grade and its seating level. A gate
-outside the BSBL is named after the club's city, as on the arena header.
+Amounts are stored on one scale and shown in the career's display currency,
+the league's own by default, as elsewhere on Board & Finance. Seat supply
+follows the league's arena scale, the club's venue grade and its seating
+level. The panel names the club's arena, or its city where the club has no
+named arena.
 
 - Board & Finance prices the next home match at £12, £18 or £26. The
   selection only applies to that fixture; unset games use £18.

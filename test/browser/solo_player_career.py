@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     button('Accept job').click()
     button('Main menu').click()
     solo()
+    expect(page.locator(".solo-faces img")).to_have_count(6)
     count = page.locator('.solo-faces img').evaluate_all('async imgs => {await Promise.all(imgs.map(i=>i.decode())); return new Set(imgs.map(i=>i.src)).size}')
     assert count == 6
     page.get_by_label('Player name').fill('Jules Rowan')
@@ -92,6 +93,10 @@ with sync_playwright() as pw:
     camp_button = button('Complete camp session')
     camp_button.click()
     expect(camp).to_contain_text('2 of 3 camp sessions left')
+    offers = page.get_by_role('region', name='Contract offers')
+    expect(offers).to_contain_text('Signing ends camp with 2 unused sessions')
+    offers.get_by_role('link', name='Return to camp').click()
+    expect(camp).to_be_focused()
     if output := os.getenv('SOLO_CAMP_SCREENSHOT'):
         page.evaluate('document.fonts.ready')
         camp.screenshot(path=output)
@@ -106,7 +111,7 @@ with sync_playwright() as pw:
     camp_level = page.locator('.solo-level-meter').inner_text()
     ft_rating = page.get_by_role('button', name=re.compile('^Select Free throws')).get_attribute('aria-label')
     balance = page.locator('.solo-attribute-points strong').inner_text()
-    offers = page.get_by_role('region', name='Contract offers')
+    expect(offers.get_by_role('link', name='Return to camp')).to_have_count(0)
     expect(offers.locator('article')).to_have_count(3)
     if output := os.getenv('SOLO_OFFSEASON_SCREENSHOT'):
         page.evaluate('document.fonts.ready')
@@ -147,7 +152,7 @@ with sync_playwright() as pw:
     button('Main menu').click()
     button('New GM Career').click()
     button('FPL · France').click()
-    button('View club offer: Paris Signal').click()
+    button('View club offer: Paris Muses').click()
     page.get_by_text(re.compile(r'^Full squad')).click()
     squad = page.locator('.offer-roster')
     expect(squad.locator('[data-portrait-kind="media-day"]')).to_have_count(1)

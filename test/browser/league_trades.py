@@ -77,7 +77,7 @@ with sync_playwright() as runner:
     assert 'Adrian Rhodes' in text and 'Amari Avery' not in text, 'Orlando trade was lost on reload'
 
     # France: the same Trade Centre and rules in a national league.
-    start(page, 'FPL · France', 'Paris Signal')
+    start(page, 'FPL · France', 'Paris Muses')
     trade(page, 'FPL', 'fpl-02', 'fpl-01-p1', 'fpl-02-p1', 20)
     text = roster_names(page)
     assert 'Pascal Perret' in text and 'Adrien Aubert' not in text, 'Paris roster did not change'

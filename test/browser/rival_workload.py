@@ -52,6 +52,9 @@ with sync_playwright() as runner:
     assert ledger['season'] == 1 and len(ledger['clubs']) == 29
     assert snapshot['selectedTeamId'] not in ledger['clubs']
     assert any(fatigue > 0 for club in ledger['clubs'].values() for fatigue in club['fatigue'].values())
+    for club in ledger['clubs'].values():
+        assert club['form'] and set(club['form']).issubset(club['fatigue'])
+        assert all(isinstance(value, int) and 40 <= value <= 99 for value in club['form'].values())
     expect(page.locator('[aria-label="Opponent schedule"]')).to_contain_text('Back-to-back')
 
     button(page, 'Main menu').click()
@@ -89,5 +92,5 @@ with sync_playwright() as runner:
     assert manual['results'][-1] == quick['results'][-1]
     assert manual['careerHistory']['rivalWorkload'] == quick['careerHistory']['rivalWorkload']
     assert not errors, errors
-    print('Orlando: all 29 rivals carry workload; opponent back-to-back is shown; paused game survives reload and matches quick sim.')
+    print('Orlando: all 29 rivals carry workload and form; opponent back-to-back is shown; paused game survives reload and matches quick sim.')
     browser.close()

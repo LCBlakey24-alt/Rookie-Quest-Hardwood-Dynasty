@@ -1,9 +1,9 @@
 import type { TacticalSettings } from './tactics';
 
 export const playbackSpeeds = {
-  Slow: { event: 350, gap: 950, grouped: 2550 },
-  Medium: { event: 180, gap: 510, grouped: 1390 },
-  Fast: { event: 65, gap: 215, grouped: 530 },
+  Slow:   { event: 2420, highlight: 3150, hold: 940, gap: 520, skip: 420, grouped: 2550 },
+  Medium: { event: 1670, highlight: 2260, hold: 680, gap: 380, skip: 300, grouped: 1390 },
+  Fast:   { event: 490,  highlight: 930,  hold: 240, gap: 140, skip: 100, grouped: 530 },
 } as const;
 export type PlaybackSpeed = keyof typeof playbackSpeeds;
 export const playbackPreference = 'hardwood-live-playback-speed';

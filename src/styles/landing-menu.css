@@ -667,3 +667,4 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .density-tv .hd-launch-layout:has(.gm-menu-career) { padding-block: .4rem; }
   .density-tv .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 17vh; width: auto; }
 }
+.hd-resume-detail { display: block; margin-top: .18rem; font-variant-numeric: tabular-nums; }

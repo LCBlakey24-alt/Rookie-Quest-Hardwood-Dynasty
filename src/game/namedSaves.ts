@@ -15,6 +15,7 @@ export type CareerCard = {
   phase: string;
   savedAt: string;
   backupAt?: string;
+  damaged?: true;
 };
 type CareerRow = CareerCard & { latest: string; backup?: string; revision: number };
 export type CareerSelection = { id: string; revision: number };
@@ -215,13 +216,16 @@ export async function checkpointCareer(selection: CareerSelection, save: LocalSe
   });
 }
 
-export async function readNamedBackup(id: string) {
+export async function readNamedBackup(id: string, damaged = false) {
   const desk = desktopCareers();
   if (desk) {
-    const row = await desktopCareerCall(desk.get(id));
-    const save = row?.backup && decodeLocalSeasonSave(row.backup);
-    if (!row || !save) throw new Error('No readable previous checkpoint for that career.');
-    return { name: row.name, save };
+    const row = await desktopCareerCall(damaged ? desk.previous(id) : desk.get(id));
+    if (row && row.id === id) {
+      const save = (damaged && decodeLocalSeasonSave(row.latest))
+        || (row.backup && decodeLocalSeasonSave(row.backup));
+      if (save) return { name: row.name, save };
+    }
+    throw new Error('No readable previous checkpoint for that career. The original files are unchanged.');
   }
   return transaction('readonly', async (slots) => {
     const row: CareerRow | undefined = await request(slots.get(id));

@@ -44,6 +44,7 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
   font-variant-numeric: tabular-nums;
 }
 .hd-options-section {
+  min-width: 0;
   padding: 1rem 0 .9rem;
   border-top: 1px solid #3b4858;
 }
@@ -75,6 +76,7 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
 }
 .hd-options select,
 .hd-options button {
+  min-width: 0;
   font: inherit;
   max-width: 100%;
   color: #edf4f6;

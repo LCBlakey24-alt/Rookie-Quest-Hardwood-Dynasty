@@ -1,12 +1,13 @@
+import { useCurrency } from './useCurrency';
+import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
 import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
-import { getTeamProfile } from '../data/teamProfiles';
+import { clubArena } from '../data/clubCulture';
 import type { Team, Fixture } from '../types/basketball';
 import { arenaCapacity, bookArenaNight, concessionRate, events, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
   type Arena, type ArenaEvent, type Facility } from '../game/arenaOperations';
-import { budgetMoney } from '../game/clubBudgets';
 import '../styles/arena-operations.css';
 
 const art = (name: string) => import.meta.env.BASE_URL + 'art/arena-interior/' + name + '.webp';
@@ -18,8 +19,8 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
 }) {
   const [key, setKey] = useState<Facility>('concessions');
   const [tier, setTier] = useState(Math.min(10, arena.levels.concessions + 1));
-  const [tab, setTab] = useState<'facilities' | 'events' | 'development'>('facilities');
-  const money = (n: number) => budgetMoney(n, league !== 'BSBL');
+  const [tab, setTab] = useState<'facilities' | 'events' | 'development' | 'tour'>('facilities');
+  const { exact: money } = useCurrency(league);
   const venue = venueClasses[arena.site.grade];
   const required = venueClasses.find(v => v.cap >= tier)!;
   const installed = arena.levels[key];
@@ -30,10 +31,14 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
     : key === 'concessions' ? money(concessionRate(tier)) + ' in concession income per attending fan.'
     : money(nightlyValue(key, tier)) + ' in ' + incomeLabels[key] + ' per home game.';
   return <section className="venue-office" aria-labelledby="venue-heading">
-    <header><div><p>{getTeamProfile(team.id)?.arena ?? team.city} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Equipment up to level {venue.cap}</span></div>
+    <header style={venueArt(arena.site.grade)} data-venue-grade={arena.site.grade}><div><p>{clubArena(team)} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Equipment up to level {venue.cap}</span></div>
       <dl><div><dt>Arena fund</dt><dd>{money(arena.balance)}</dd></div><div><dt>Capacity</dt><dd>{arenaCapacity(team,league,arena.levels.seating,arena.site.extraSeats).toLocaleString()}</dd></div></dl></header>
-    <div className="venue-tabs">{(['facilities','events','development'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'development' ? 'Arena development' : t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
-    {tab === 'facilities' ? <div className="venue-shop">
+    <div className="venue-tabs">{(['facilities','events','development','tour'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'tour' ? 'Club tour' : t === 'development' ? 'Arena development' : t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
+    {tab === 'tour' ? <section className="venue-tour" aria-label="Club tour">
+      <figure><img src={venueImage(arena.site.grade)} alt=""/><figcaption>{venue.name} · {team.name}</figcaption></figure>
+      {([['office', 'Front office'], ['training', 'Training centre'], ['locker', 'Locker room']] as const).map(([room, title]) =>
+        <figure key={room}><img src={roomImage(arena.site.grade, room)} alt=""/><figcaption>{title}</figcaption></figure>)}
+    </section> : tab === 'facilities' ? <div className="venue-shop">
       <nav aria-label="Arena sections">{facilityKeys.map(k => <button key={k} aria-pressed={k === key} onClick={() => {
         setKey(k); setTier(Math.min(10, arena.levels[k]+1));
       }}>{facilities[k].name}<small>LV {arena.levels[k]}</small></button>)}</nav>

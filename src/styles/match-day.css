@@ -91,59 +91,151 @@
   }
 }
 
-/* Match preview uses the two club identities across one court-width row. */
+.fixture-uniforms [role="status"] button { margin-inline-start: .65rem; }
+
+/* Both club identities flank the actual fixture's venue, including away days. */
+.fixture-preview { container-type: inline-size; }
+.match-day-header .pairing-details, .pairing-details > * {
+  display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;
+}
+.match-day-header .pairing-details {
+  margin: .25rem 0 .64rem;
+  gap: .25rem 1rem;
+  color: #c9d4e0;
+  font-size: .9rem;
+}
+.pairing-details > :first-child { margin-inline-end: auto; }
+.pairing-details svg { width: 1em; height: 1em; flex: none; color: var(--club-accent); }
 .match-day-panel h2.gm-fixture-pairing {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
   align-items: stretch;
-  gap: .7rem;
-  margin: .75rem 0;
-  padding: .62rem 0;
-  border-block: 1px solid #394756;
+  margin: 0 0 .7rem;
+  padding: 0;
+  border-block: 1px solid #425164;
+  background: #0d1723;
+  overflow-wrap: anywhere;
+  font: 700 .88rem/1.15 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
 }
-.gm-fixture-club { display: flex; align-items: center; gap: .55rem; min-width: 0; }
-.gm-fixture-identity { display: grid; gap: .16rem; min-width: 0; }
-.gm-fixture-identity small {
-  color: #bcc8d5;
-  font: 700 .75rem/1.15 Inter, system-ui, sans-serif;
-  letter-spacing: .055em;
-  text-transform: uppercase;
+.gm-fixture-club {
+  display: flex; align-items: center;
+  gap: clamp(.55rem,1.3cqi,1.3rem);
+  padding: .9rem 1.3cqi;
+  border-inline-start: .24rem solid var(--club-accent);
+  min-width: 0;
+  --direction: 100deg;
 }
-.gm-fixture-identity > span {
-  color: #eff3f8;
+.gm-fixture-club:last-child {
+  flex-direction: row-reverse;
+  text-align: end;
+  border-inline-start: 0;
+  border-inline-end: .24rem solid var(--club-accent);
+  --direction: 260deg;
+}
+.gm-fixture-club > :first-child {
+  width: clamp(3.6rem,7.2cqi,6.5rem) !important;
+  height: clamp(3.6rem,7.2cqi,6.5rem) !important;
+  flex: none;
+}
+.gm-fixture-identity { display: grid; gap: .32rem; min-width: 0; align-content: center; }
+.gm-fixture-identity > .club-wordmark {
+  color: #fff;
   font-family: var(--club-heading-font);
-  font-size: clamp(1.6rem, 2.4vw, 2.5rem);
+  font-size: clamp(1.45rem,2.65cqi,2.65rem);
   font-weight: var(--club-heading-weight);
-  line-height: 1.05;
+  line-height: 1.06;
   letter-spacing: var(--club-heading-tracking);
   text-transform: var(--club-heading-case);
-  overflow-wrap: anywhere;
 }
-.gm-fixture-versus {
-  display: grid;
-  place-items: center;
-  align-self: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid #526478;
-  border-radius: 50%;
-  color: #cdd6df;
-  font: 700 .72rem/1 Inter, system-ui, sans-serif;
+.gm-fixture-identity .pairing-record, .gm-fixture-identity .pairing-form {
+  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+}
+.gm-fixture-club:last-child :is(.pairing-form,.pairing-record) { justify-content: flex-end; }
+.pairing-record small {
+  font: 800 .77rem/1 system-ui, sans-serif;
+  letter-spacing: .12em;
   text-transform: uppercase;
+  color: #dbe4ec;
 }
-.gm-fixture-club:last-child { flex-direction: row-reverse; text-align: end; }
-@media (max-width: 700px) {
-  .match-day-panel h2.gm-fixture-pairing { gap: .3rem; margin: .45rem 0; }
-  .gm-fixture-club, .gm-fixture-club:last-child { flex-direction: column; align-items: flex-start; gap: .15rem; text-align: start; }
-  .gm-fixture-club:last-child { align-items: flex-end; text-align: end; }
-  .gm-fixture-club > :first-child { width: 32px !important; height: 32px !important; }
-  .gm-fixture-identity > span { font-size: 1.35rem; }
-  :root:is([data-text-size="150"], [data-text-size="200"]) .match-day-panel h2.gm-fixture-pairing {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: .5rem;
+.pairing-record b { font-variant-numeric: tabular-nums; color: #fff; }
+.gm-fixture-identity .pairing-form, .pairing-style {
+  color: #d3dee8;
+  font: 600 .8rem/1.35 system-ui, sans-serif;
+  gap: .22rem;
+}
+.pairing-form > span:first-child { margin-inline-end: .15rem; }
+.pairing-form b, .form-scores button > b {
+  display: grid; place-items: center;
+  font: 850 .72rem/1 system-ui, sans-serif;
+  width: 1.35rem; height: 1.25rem;
+  background: #612a35;
+  color: #ffd8db;
+}
+.pairing-form b[data-win=true], .form-scores [data-win=true] button > b { background: #104637; color: #a0ffda; }
+.gm-fixture-versus {
+  display: grid; place-items: center;
+  align-self: center;
+  width: 3.4rem; height: 3.4rem;
+  color: #f2f6fa;
+  background: #091422db;
+  border-block: 2px solid #91a2b8;
+  font: italic 800 1.6rem/1 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+  transform: skewX(-9deg);
+}
+.fixture-shirt { margin-left: auto; flex: none; }
+.gm-fixture-club:last-child .fixture-shirt { margin: 0 auto 0 0; }
+.fixture-shirt .uniform-thumb { display: block; height: clamp(5.4rem,8.5cqi,7rem); width: auto; }
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .match-day-panel h2.gm-fixture-pairing {
+    background: linear-gradient(90deg,#09111ce0 25%,#08101e87 50%,#09111ce0 75%),
+      var(--venue-image,var(--club-arena)) center 55% / cover;
   }
-  :root:is([data-text-size="150"], [data-text-size="200"]) .gm-fixture-club {
-    flex-direction: row; align-items: center; gap: .3rem; text-align: start;
+  :root:not([data-high-contrast="true"]) .gm-fixture-club {
+    background:
+      linear-gradient(var(--direction), color-mix(in srgb,var(--club-primary) 52%,#0c1521) 0 13%, transparent 13.15% 14%,
+        var(--club-hero-primary) 14.15% 15%, transparent 15.15%),
+      linear-gradient(var(--direction),var(--club-hero-primary),color-mix(in srgb,var(--club-hero-secondary) 72%,transparent) 67%,transparent);
   }
-  :root:is([data-text-size="150"], [data-text-size="200"]) .gm-fixture-versus { display: none; }
+}
+@container (max-width: 51rem) {
+  .fixture-shirt { display: none; }
+  .gm-fixture-identity > .club-wordmark { font-size: 1.45rem; }
+  .gm-fixture-versus { width: 2.25rem; height: 2.25rem; font-size: 1.1rem; }
+}
+@container (max-width: 39rem) {
+  .gm-fixture-club, .gm-fixture-club:last-child { flex-direction: column; align-items: flex-start; gap: .4rem; padding: .7rem .55rem; }
+  .gm-fixture-club:last-child { align-items: flex-end; }
+  .gm-fixture-club > :first-child { width: 3rem !important; height: 3rem !important; }
+  .gm-fixture-identity > .club-wordmark { font-size: 1.28rem; }
+  .pairing-form > span:first-child { flex-basis: 100%; }
+  .gm-fixture-identity .pairing-form b { width: 1.08rem; }
+}
+@container (max-width: 18rem) {
+  .match-day-panel h2.gm-fixture-pairing { grid-template-columns: minmax(0,1fr); }
+  .gm-fixture-club, .gm-fixture-club:last-child { flex-direction: row; align-items: center; text-align: start; flex-wrap: wrap; }
+  .gm-fixture-club:last-child :is(.pairing-form,.pairing-record) { justify-content: start; }
+  .gm-fixture-identity { flex: 1 1 6rem; }
+  .gm-fixture-versus { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .gm-fixture-club { animation: pairing-arrive 250ms ease-out both; }
+  @keyframes pairing-arrive { from { opacity: .6; transform: translateY(4px); } }
+}
+.match-day-panel .match-day-actions { align-items: center; margin-top: .65rem; }
+.match-day-panel .match-day-actions > button { display: inline-flex; gap: .45rem; justify-content: center; align-items: center; }
+.match-day-panel .match-day-actions > button svg { width: 1.08em; height: 1.08em; flex: none; }
+.match-day-actions .tactics-summary-row { margin: 0 0 0 auto; }
+.match-day-panel .match-day-footer { padding-top: .4rem; gap: .35rem 1.2rem; }
+.match-day-footer :is(.match-day-shortcuts,.briefing-disclosure) { margin: 0; padding: 0; }
+.match-day-footer details > summary { padding: .65rem 0; }
+.match-day-footer details[open] { flex-basis: 100%; min-width: 0; }
+.match-day-footer .sponsor-lockup { margin-inline-start: auto; }
+.match-day-panel .match-day-footer .gm-game-signature { margin: 0; }
+@media (max-width: 980px) {
+  .match-day-actions .tactics-summary-row { width: 100%; }
+  .match-day-panel .match-day-actions { align-items: stretch; }
+  .match-day-footer .sponsor-lockup { margin-inline-start: 0; }
 }

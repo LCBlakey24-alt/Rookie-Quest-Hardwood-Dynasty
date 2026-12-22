@@ -62,16 +62,6 @@ export function venueAt(arena: Arena, team: Team, league: LeagueKey, day: number
   return arena as Arena & { site: VenueSite };
 }
 
-/** The venue a club plays in: its developed site when the career tracks one, otherwise the grade it opens with. */
-export function venueGrade(team: Team, league: LeagueKey, arena?: Arena, day = 0) {
-  return arena ? venueAt(arena, team, league, day).site.grade : startingGrade(team, league);
-}
-
-/** Neutral courts and college games are staged in a large hall, whatever the home club usually plays in. */
-export function matchVenueGrade(homeGrade: number, { neutral = false, college = false } = {}) {
-  return college ? 3 : neutral ? Math.max(homeGrade, 3) : homeGrade;
-}
-
 type Action = 'discuss' | 'submit' | 'sign' | 'withdraw';
 export function changeVenueProject(arena: Arena, action: Action, day: number, confidence: number, delivery: Delivery = 'phased', accessPlan = true): Arena {
   const site = arena.site;

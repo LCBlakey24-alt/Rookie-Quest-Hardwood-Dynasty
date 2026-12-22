@@ -6,12 +6,15 @@ const vite = await createServer({ configFile: false, appType: 'custom', optimize
 after(() => vite.close());
 const mod = (file) => vite.ssrLoadModule('/src/game/' + file + '.ts');
 const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
-const { competitions, leagueKeys } = await vite.ssrLoadModule('/src/data/competitions.ts');
+const { competitions, leagueKeys, fixturesForLeague } = await vite.ssrLoadModule('/src/data/competitions.ts');
 const { createEmptyCareerHistory } = await vite.ssrLoadModule('/src/types/careerSave.ts');
-const { submitClubTrade, confirmClubTrade, requestTradeScout, requestTradeMedical, withdrawClubTrade, tradeWindowOpen, tradeEmail, tradeDeadlineRound, tradeClockLabel } = await mod('clubTrades');
+const { submitClubTrade, confirmClubTrade, requestTradeScout, requestTradeMedical, withdrawClubTrade, tradeWindowOpen, tradeEmail } = await mod('clubTrades');
 const { tradeConversation } = await mod('tradeConversation');
-const { lockRosterContracts } = await mod('contracts');
+const { transferDeadline } = await mod('transferWindow');
 const { establishMarketBaseline } = await mod('freeAgentMarket');
+const { applyRivalRosters } = await mod('rivalMarket');
+const { gmMessages } = await mod('gmCommunications');
+const { lockRosterContracts } = await mod('contracts');
 
 const team = lockRosterContracts(teams[0]);
 const rival = teams.find(({ name }) => name === 'Glasgow Giants');
@@ -185,48 +188,51 @@ test('a replaced offer is archived read-only with what replaced it', () => {
   assert.equal(tradeConversation({ ...open, history: { ...replaced, pastTradeOffers: 'corrupt' }, clock: tuesday }).earlier.length, 0);
 });
 
-test('every club in every league gets the same supported trade route with clubs in its own league', () => {
-  const bsbl = competitions.BSBL.teams;
-  assert.equal(bsbl.length, 12);
-  for (const club of bsbl) {
-    const context = acceptedOffer(base(lockRosterContracts(club)));
-    assert.ok(context, `${club.name} has no accepted trade route`);
-    const thread = tradeConversation(context);
-    assert.equal(thread.status, 'agreed-unconfirmed', club.name);
-    assert.equal(action(thread, 'confirm').enabled, true, club.name);
-  }
-  const others = leagueKeys.filter((key) => key !== 'BSBL');
-  const count = others.reduce((sum, key) => sum + competitions[key].teams.length, 0);
-  assert.equal(count, 278);
-  for (const key of others) {
-    const throughRound = tradeDeadlineRound(key, 30);
-    for (const stock of competitions[key].teams) {
-      const club = lockRosterContracts(stock);
-      // As a new career starts: the opening payroll is the club's approved wage line.
-      const history = establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: competitions[key].id, clubBudgetVersion: 1 }, club);
-      const clubs = competitions[key].teams.map((c) => c.id === club.id ? club : c);
-      const context = acceptedOffer({ team: club, clubs, history, clock: { ...clock, prep: true }, round: 1, throughRound, reviewers });
-      assert.ok(context, `${club.name} (${key}) has no accepted trade route`);
-      assert.ok(clubs.some(({ id }) => id === context.history.clubTradeOffer.rivalId), `${club.name} traded outside the ${key}`);
+test('every professional club can negotiate, reload and register a domestic swap at its league deadline', () => {
+  let checked = 0;
+  for (const key of leagueKeys) {
+    const { teams: clubs, id } = competitions[key];
+    const deadline = transferDeadline(id);
+    const fixtures = fixturesForLeague(key, 1);
+    assert.ok(deadline > 0 && fixtures.some(g => g.round === deadline) && fixtures.some(g => g.round > deadline), key);
+    for (const club of clubs) {
+      const team = lockRosterContracts(club);
+      const history = establishMarketBaseline({ ...createEmptyCareerHistory(), competitionRulesId: id, clubBudgetVersion: 1 }, team);
+      const open = { team, clubs, history, clock, round: 1, reviewers };
+      assert.equal(tradeWindowOpen(open), true, club.name);
+      const agreed = acceptedOffer(open);
+      assert.ok(agreed, `${club.name} has no accepted trade route`);
+      const context = { ...agreed, history: roundTrip(agreed.history), round: deadline };
       const thread = tradeConversation(context);
       assert.equal(thread.status, 'agreed-unconfirmed', club.name);
       assert.equal(action(thread, 'confirm').enabled, true, club.name);
-      const outsider = competitions[others.find((k) => k !== key)].teams[0];
-      assert.equal(submitClubTrade({ ...context, history }, { rivalId: outsider.id, outgoingId: club.roster[0].id, incomingId: outsider.roster[0].id }), null);
+      const mail = gmMessages(context.history, team, tuesday).find(item => item.tradeLink);
+      assert.match(mail.subject, /accepted in principle/, club.name);
+      assert.match(mail.date, key === 'BSBL' ? /Week 1/ : /game 1/i, club.name);
+      const number = thread.offerNumber;
+      assert.equal(confirmClubTrade({ ...context, round: deadline + 1 }, number), null, club.name);
+      assert.equal(confirmClubTrade({ ...context, busy: true }, number), null, club.name);
+      const done = roundTrip(confirmClubTrade(context, number));
+      assert.ok(done, club.name);
+      assert.equal(confirmClubTrade({ ...context, ...done }, number), null, club.name);
+      const { rivalId, incomingId, outgoingId } = done.history.clubTradeOffer;
+      const active = applyRivalRosters(clubs.map(c => c.id === team.id ? done.team : c), done.history, 1, team.id);
+      const locations = id => active.flatMap(c => c.roster.filter(p => p.id === id).map(() => c.id));
+      assert.deepEqual(locations(incomingId), [team.id], club.name);
+      assert.deepEqual(locations(outgoingId), [rivalId], club.name);
+      checked++;
     }
   }
+  assert.equal(checked, leagueKeys.reduce((n, key) => n + competitions[key].teams.length, 0));
 });
 
-test('each league closes its own trade window, and dates read in its own calendar', () => {
-  assert.equal(tradeDeadlineRound('BSBL', 22), 16);
-  assert.equal(tradeDeadlineRound('NABL', 82), 55);
-  assert.equal(tradeDeadlineRound('IBL', 34), 23);
-  assert.equal(tradeWindowOpen({ round: 55, busy: false, throughRound: 55 }), true);
-  assert.equal(tradeWindowOpen({ round: 56, busy: false, throughRound: 55 }), false);
-  assert.equal(tradeWindowOpen({ round: 17, busy: false }), false, 'callers without a deadline keep the BSBL one');
-  assert.equal(tradeClockLabel({ season: 2, clubGamesPlayed: 3, day: 1 }), 'Season 2 · Week 4 · Tuesday');
-  assert.equal(tradeClockLabel({ season: 2, clubGamesPlayed: 3, day: 1, prep: true }), 'Season 2 · Prep slot 2 before game 4');
-  assert.equal(tradeClockLabel({ season: 2, clubGamesPlayed: 3, day: 6, prep: true }), 'Season 2 · Game 4 match day');
+test('unknown and college rules have no professional transfer window, legacy British careers keep round 16', () => {
+  for (const rules of ['usa-college-v1', 'future-league', '']) {
+    assert.equal(transferDeadline(rules), 0);
+    assert.equal(tradeWindowOpen({ ...open, history: { ...open.history, competitionRulesId: rules } }), false);
+  }
+  assert.equal(transferDeadline(), 16);
+  assert.equal(transferDeadline(competitions.BSBL.id), 16);
 });
 
 test('a decline is the rival’s outcome, never recorded as the GM walking away', () => {

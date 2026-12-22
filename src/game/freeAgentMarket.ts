@@ -1,3 +1,4 @@
+import { pruneRoom } from './dressingRoom';
 import { activeClubBudget } from './clubBudgets';
 import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
@@ -22,13 +23,14 @@ export function availableMarket(history: CareerHistory, team: Team, activeClubs:
     ...reservedRookieIds,
     ...(Array.isArray(history.retiredPlayers) ? history.retiredPlayers.flatMap((row) => row?.playerId ?? []) : []),
     ...team.roster.map((player) => player.id),
+    ...(Array.isArray(team.loanedOut) ? team.loanedOut.flatMap(p => p?.id ?? []) : []),
     ...activeClubs.filter((club) => club.id !== team.id).flatMap((club) => club.roster.map((player) => player.id)),
     ...Object.values(history.rivalRosters ?? {}).flatMap((roster) => Array.isArray(roster) ? roster.flatMap((player) => player?.id ?? []) : []),
     ...(Array.isArray(history.rivalSignings) ? history.rivalSignings.flatMap((deal) => deal?.player?.id ?? []) : []),
   ]);
   return saved.filter((entry) => {
     const player = entry?.player;
-    if (typeof player?.id !== 'string' || !player.id || typeof player.name !== 'string' ||
+    if (player?.loan || typeof player?.id !== 'string' || !player.id || typeof player.name !== 'string' ||
       !Number.isFinite(player.overall) || !Number.isFinite(player.potential) || !Number.isFinite(player.age) ||
       !Number.isFinite(player.form) || !Number.isFinite(player.morale) || seen.has(player.id)) return false;
     // New unsigned prospects cannot bypass the NABL draft. Existing pros who
@@ -79,7 +81,7 @@ export function releaseToMarket(team: Team, history: CareerHistory, playerId: st
   if (next === team) return null;
   return {
     team: next,
-    history: { ...history,
+    history: { ...pruneRoom(history, next),
       freeAgentMarket: recordDepartures(availableMarket(history, team), [player], team, 'Released'),
       replacementWageLimit: baseReplacementWageLimit(history, team),
     },

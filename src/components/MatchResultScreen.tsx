@@ -1,34 +1,43 @@
+import { GameReportButton } from './GameReportButton';
+import { ReplayButton } from './CourtReplay';
+import { savedCourtGame } from './savedCourtGame';
+import type { CourtGame } from './TacticalCourt';
+import { regulationPeriods } from '../game/competitionRules';
+import type { PressLine } from '../game/broadcast';
+import type { ClubBook } from '../game/clubStory';
+import type { CareerHistory } from '../types/careerSave';
+import { PostgameInterview } from './PostgameInterview';
 import { ChartColumn, MessagesSquare, Table2 } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
 import { StaffMatchReviews } from './StaffMatchReviews';
 import type { StaffDepartment } from '../game/staffDepartment';
 import { PlaybookReportPanel } from './PlaybookReportPanel';
-import { ResultScorecard } from './ResultScorecard';
-import { StatsTable } from './StatsTable';
+import { ResultScorecard, ResultShotMaps } from './ResultScorecard';
+import { TeamBoxScorePanel, PlayerStatTable } from './TeamBoxScorePanel';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
 import { useEffect, useMemo, useState } from 'react';
-import type { PlayerBoxScore, SimulatedGameResult } from '../game/simulateGame';
+import type { SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, Team } from '../types/basketball';
 
 type MatchResultScreenProps = {
+  clubBook: ClubBook; history: CareerHistory; season: number;
   focusMode: 'My Team' | 'League';
   latestConditionReport: PlayerConditionChange[];
   latestResult: SimulatedGameResult | null;
   latestLiveResult?: SimulatedGameResult | null;
   results: SimulatedGameResult[];
   selectedTeamId: string;
-  /** The user's club venue grade, so its home match reports show the arena as developed. */
-  userVenueGrade?: number;
   teams: Team[];
   openTactics: () => void;
   openStaff: () => void;
   reportDepartment?: StaffDepartment;
+  onPressReply: (game: SimulatedGameResult, line: PressLine) => void;
   requestReview: (game: SimulatedGameResult, staffIds: string[]) => void;
 };
 
-export function MatchResultScreen({ focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, userVenueGrade, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
+export function MatchResultScreen({ clubBook, history, season, onPressReply, focusMode, latestConditionReport, latestResult, latestLiveResult, results, selectedTeamId, teams, openTactics, openStaff, reportDepartment, requestReview }: MatchResultScreenProps) {
   const [historyFilter, setHistoryFilter] = useState<'All' | 'My Team'>(focusMode === 'League' ? 'All' : 'My Team');
   const [feedIndex, setFeedIndex] = useState(0);
   const [autoFeed, setAutoFeed] = useState(false);
@@ -42,6 +51,8 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
   const feedLines = latestResult?.playByPlay ?? [];
   const replay = latestLiveResult?.liveReplay;
+  const recording = useMemo(() => latestLiveResult ? savedCourtGame(latestLiveResult, teams) : undefined, [latestLiveResult, teams]);
+  const currentFilm = latestLiveResult === latestResult ? recording : undefined;
   const recapComplete = feedIndex >= feedLines.length - 1;
 
   useEffect(() => {
@@ -89,12 +100,16 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
   return (
     <section className="match-result-screen">
-      <ResultScorecard game={latestResult} home={homeTeam} away={awayTeam} homeVenueGrade={homeTeam.id === selectedTeamId ? userVenueGrade : undefined} />
+      <ResultScorecard game={latestResult} home={homeTeam} away={awayTeam} recording={currentFilm} />
       <nav className="result-report-links" aria-label="Match report sections">
+        {currentFilm && <ReplayButton game={currentFilm} />}
         <a href="#report-scoring"><ChartColumn aria-hidden="true" />Scoring breakdown</a>
         <a href="#report-staff"><MessagesSquare aria-hidden="true" />Staff reviews</a>
         <a href="#report-box"><Table2 aria-hidden="true" />Player box scores</a>
       </nav>
+      <PostgameInterview book={clubBook} history={history} season={season} game={latestResult}
+        team={homeTeam.id === selectedTeamId ? homeTeam : awayTeam} opponent={homeTeam.id === selectedTeamId ? awayTeam : homeTeam}
+        onAnswer={line => onPressReply(latestResult, line)} />
       <div className="result-report-section" id="report-scoring" tabIndex={-1}>
         <MatchAnalysisPanel game={latestResult} selectedTeamId={selectedTeamId} homeTeam={homeTeam} awayTeam={awayTeam} />
       </div>
@@ -176,8 +191,8 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
 
       <ConditionReportPanel conditionReport={latestConditionReport} />
 
-      {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= 4
-        ? <CompletedLiveReplay key={latestLiveResult.fixtureId ?? `${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
+      {latestLiveResult && replay && Array.isArray(replay.lines) && Number.isInteger(replay.periods) && replay.periods >= regulationPeriods(latestLiveResult.competitionRulesId)
+        ? <CompletedLiveReplay recording={latestLiveResult !== latestResult ? recording : undefined} key={latestLiveResult.fixtureId ?? `${latestLiveResult.homeTeamId}:${latestLiveResult.awayTeamId}`} game={latestLiveResult} teams={teams} />
         : <article className="panel result-detail-panel">
         <div className="panel-header">
           <div>
@@ -244,6 +259,7 @@ export function MatchResultScreen({ focusMode, latestConditionReport, latestResu
                   <strong>{home.shortName} {result.homeScore} - {result.awayScore} {away.shortName}</strong>
                   <span>{winnerTeam.name} won · {getResultType(historyMargin)} · {result.matchupLabel}</span>
                 </div>
+                <GameReportButton game={result} teams={teams} />
               </div>
             );
           })}
@@ -297,41 +313,6 @@ function ConditionReportPanel({ conditionReport }: ConditionReportPanelProps) {
   );
 }
 
-type TeamBoxScorePanelProps = {
-  boxScore: PlayerBoxScore[];
-  team: Team;
-  partial: boolean;
-};
-
-function TeamBoxScorePanel({ boxScore, team, partial }: TeamBoxScorePanelProps) {
-  const sortedBoxScore = [...boxScore].sort((a, b) => b.points - a.points);
-  const totalPoints = sortedBoxScore.reduce((total, player) => total + player.points, 0);
-  const totalRebounds = sortedBoxScore.reduce((total, player) => total + player.rebounds, 0);
-  const totalAssists = sortedBoxScore.reduce((total, player) => total + player.assists, 0);
-
-  return (
-    <article className="panel result-detail-panel result-player-box">
-      <header><h3>{team.name}</h3>
-        <span>{partial ? 'Recorded performers' : `${totalPoints} PTS · ${totalRebounds} REB · ${totalAssists} AST`}</span>
-      </header>
-      {sortedBoxScore.length > 0 ? <PlayerStatTable label={`${team.name} player box score`} rows={sortedBoxScore} /> : <p className="muted">This saved match has no recorded player totals.</p>}
-    </article>
-  );
-}
-
-function PlayerStatTable({ rows, label, showClub = false }: { rows: PlayerBoxScore[]; label: string; showClub?: boolean }) {
-  return <StatsTable label={label} columns={['Player', 'MIN', 'PTS', 'REB', 'AST', 'PF']}>
-    {rows.map(player => <tr key={player.playerId}>
-      <th scope="row">{player.playerName}
-        {showClub && <small>{player.teamName}</small>}
-        {typeof player.isStarter === 'boolean' && <small>{player.isStarter ? 'Starter' : 'Bench'}</small>}
-      </th>
-      <td>{player.minutes ?? '—'}</td><td><strong>{player.points}</strong></td>
-      <td>{player.rebounds}</td><td>{player.assists}</td><td>{player.personalFouls ?? '—'}</td>
-    </tr>)}
-  </StatsTable>;
-}
-
 type StatBlockProps = {
   label: string;
   value: number;
@@ -378,11 +359,11 @@ function findTeam(teamId: string, teams: Team[]) {
 }
 
 
-function CompletedLiveReplay({ game, teams }: { game: SimulatedGameResult; teams: Team[] }) {
+function CompletedLiveReplay({ game, teams, recording }: { recording?: CourtGame; game: SimulatedGameResult; teams: Team[] }) {
   const replay = game.liveReplay!;
   const [period, setPeriod] = useState(Math.max(0, replay.periods - 1));
   const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? id;
-  const label = livePeriodLabel(period);
+  const label = livePeriodLabel(period,game.competitionRulesId);
   const events = replay.lines.filter((line) => typeof line === 'string' && line.startsWith(label + ' '));
   return <article className="panel result-detail-panel live-coaching" aria-label="Latest live replay">
     <div className="panel-header">
@@ -391,10 +372,12 @@ function CompletedLiveReplay({ game, teams }: { game: SimulatedGameResult; teams
         <h3>Play-by-play replay</h3>
         <p>{teamName(game.homeTeamId)} {game.homeScore}–{game.awayScore} {teamName(game.awayTeamId)}</p>
       </div>
-      <label>Quarter <select aria-label="Replay quarter" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
-        {Array.from({ length: replay.periods }, (_, i) => <option key={i} value={i}>{livePeriodLabel(i)}</option>)}
+      {recording && <ReplayButton game={recording} />}
+      <label>Period <select aria-label="Replay quarter" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+        {Array.from({ length: replay.periods }, (_, i) => <option key={i} value={i}>{livePeriodLabel(i,game.competitionRulesId)}</option>)}
       </select></label>
     </div>
+    {recording && <ResultShotMaps game={game} home={recording.home} away={recording.away} recording={recording} />}
     {events.length ? <ol className="live-feed" aria-label={`${label} play-by-play`} tabIndex={0}>
       {events.map((event, i) => <li key={i}>{event}</li>)}
     </ol> : <p>No saved plays for this period.</p>}

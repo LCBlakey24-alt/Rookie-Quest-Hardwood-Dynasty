@@ -26,7 +26,7 @@ def reload(page):
     expect(page.locator('.gm-career-view')).to_be_visible()
 
 
-def career(page, league, club, city, directors):
+def career(page, league, club, arena, money, directors):
     page.goto(URL)
     page.evaluate('indexedDB.deleteDatabase("hardwood-dynasty-careers")')
     page.goto(URL)
@@ -46,23 +46,27 @@ def career(page, league, club, city, directors):
     finance = button(page, 'Board & Finance')
     finance.click()
     board = page.get_by_role('article', name='Board of directors')
-    expect(board).to_contain_text(re.compile(r'Player wages: [\d,]+ FU / [\d,]+ FU per year'))
-    expect(board.get_by_role('list', name='Board correspondence')).to_contain_text(re.compile(r'annual player wage ceiling [\d,]+ FU'))
+    amount = re.escape(money) + r'[\d,]+'
+    expect(board).to_contain_text(re.compile(f'Player wages: {amount} / {amount} per year'))
+    expect(board.get_by_role('list', name='Board correspondence')).to_contain_text(re.compile(f'annual player wage ceiling {amount}'))
     expect(board).not_to_contain_text('£')
+    expect(board).not_to_contain_text(' FU')
     expect(page.get_by_role('region', name='Board directors', exact=True)).to_have_count(1 if directors else 0)
     expect(page.get_by_role('region', name='Governor briefing', exact=True)).to_have_count(0 if directors else 1)
 
     matchday = page.get_by_role('article', name='Matchday finances')
     expect(matchday).to_contain_text('0 home games recorded')
-    expect(matchday).to_contain_text(city)
-    expect(matchday).to_contain_text('Unpriced games use 18 FU')
+    expect(matchday).to_contain_text(arena)
+    standard, premium = PRICES[money]
+    expect(matchday).to_contain_text('Unpriced games use ' + standard)
     expect(matchday).not_to_contain_text('£')
+    expect(matchday).not_to_contain_text(' FU')
     opponent = matchday.get_by_role('heading', name=re.compile('^Next home game')).inner_text().split(': ', 1)[1]
-    button(matchday, 'Set 26 FU tickets').click()
-    expect(matchday).to_contain_text('Current price: 26 FU')
+    button(matchday, f'Set {premium} tickets').click()
+    expect(matchday).to_contain_text('Current price: ' + premium)
     reload(page)
     finance.click()
-    expect(matchday).to_contain_text('Current price: 26 FU')
+    expect(matchday).to_contain_text('Current price: ' + premium)
 
     dashboard = button(page, 'Dashboard')
     for _ in range(8):
@@ -82,7 +86,7 @@ def career(page, league, club, city, directors):
     expect(matchday).to_contain_text('1 home game recorded')
     receipt = matchday.get_by_role('list', name='Matchday receipts').get_by_role('listitem')
     expect(receipt).to_contain_text(opponent)
-    expect(receipt).to_contain_text('26 FU each')
+    expect(receipt).to_contain_text(premium + ' each')
     seen = receipt.inner_text()
     expect(board).to_contain_text(re.compile(r'Regular-season wins: \d+ / \d+, after [1-9]\d* of \d+ games'))
     reload(page)
@@ -91,6 +95,10 @@ def career(page, league, club, city, directors):
     assert receipt.inner_text() == seen
     expect(board).to_contain_text(re.compile(r'after [1-9]\d* of \d+ games'))
     return seen
+
+
+# The standard and premium ticket are the same two prices in every league, shown in the league's own currency.
+PRICES = {'$': ('$22.50', '$32.50'), '€': ('€20.70', '€29.90')}
 
 
 def director_meeting(page):
@@ -124,8 +132,8 @@ with sync_playwright() as runner:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     # NABL keeps its Governor briefing as the board meeting; other leagues meet their directors.
-    print('Orlando', career(page, 'NABL · US & Canada', 'Orlando Comets', 'Orlando', directors=False))
-    print('Paris', career(page, 'FPL · France', 'Paris Signal', 'Paris', directors=True))
+    print('Orlando', career(page, 'NABL · US & Canada', 'Orlando Comets', 'Lake Eola Observatory', '$', directors=False))
+    print('Paris', career(page, 'FPL · France', 'Paris Muses', 'Palais des Deux Rives', '€', directors=True))
     director_meeting(page)
     assert not errors, errors
     browser.close()

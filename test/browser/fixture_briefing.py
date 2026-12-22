@@ -45,6 +45,7 @@ with sync_playwright() as pw:
         expect(context).not_to_have_text(rounds[-1])
     else:
         raise AssertionError('No return fixture found')
+    expect(report.locator('.club-rival')).to_contain_text('under your management')
     dashboard_report = report.inner_text()
     button('Full schedule').click()
     expect(report).to_have_text(dashboard_report, use_inner_text=True)

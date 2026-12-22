@@ -13,6 +13,9 @@ const {tradeWindowOpen} = await mod('game/clubTrades');
 const {calculateStandings} = await mod('game/calculateStandings');
 const {nextPlayoffStage} = await mod('game/seasonProgress');
 const {startNextSeason} = await mod('game/seasonTransition');
+const {managedClubForSeason} = await mod('game/careerRollover');
+const {simulateGame} = await mod('game/simulateGame');
+const {createSeededRng} = await mod('game/rng');
 const {makeLocalSeasonSave} = await mod('game/localSave');
 const {defaultRoutine} = await mod('game/managerRoutine');
 const {defaultTactics} = await mod('game/tactics');
@@ -75,6 +78,12 @@ function completeCareer(){
    homeScore:winnerTeamId===f.homeTeamId?86:75,awayScore:winnerTeamId===f.awayTeamId?86:75,
    winnerTeamId,topPerformers:[],matchupLabel:'Test data'});
  const regularResults=fixturesForLeague('BSBL',1).map(f=>score(f,f.homeTeamId===managed.id?f.awayTeamId:f.homeTeamId));
+ // Include one complete box score so the former club's player archive is exercised after a job change.
+ const home=regularResults.find(game=>game.homeTeamId===managed.id);
+ const played=simulateGame(managed,teams.find(club=>club.id===home.awayTeamId),
+   {rng:createSeededRng(0),competitionRulesId:competitions.BSBL.id});
+ assert.equal(played.winnerTeamId,home.awayTeamId);
+ Object.assign(home,played);
  const standings=calculateStandings(teams,regularResults,{drawSeed:'813:1'});
  const playoffResults=[];
  for(let i=0;i<20;i++){
@@ -112,6 +121,19 @@ test('same-career jobs offer a credible rebuild, preserve history, and cannot be
  assert.equal(switched.managerRecord.seasonsCompleted,1);
  assert.equal(switched.rivalRosters[input.team.id][0].id,input.team.roster[0].id);
  assert.equal(switched.boardEmployment.appointments.at(-1).formerClubId,input.team.id);
+ assert.equal(switched.resultArchive[0].managedClubId,input.team.id);
+ assert.equal(managedClubForSeason(switched,1,hired.clubId),input.team.id);
+ const legacy=structuredClone(switched);
+ delete legacy.resultArchive[0].managedClubId;
+ assert.equal(managedClubForSeason({...legacy,boardEmployment:undefined},1,hired.clubId),input.team.id,'recover the managed club from its box scores');
+ delete legacy.resultArchive[0].managedClubPlayers;
+ assert.equal(managedClubForSeason(legacy,1,hired.clubId),input.team.id,'older appointment history survives the switch');
+ assert.equal(managedClubForSeason(legacy,2,hired.clubId),hired.clubId);
+ delete legacy.boardEmployment;
+ assert.equal(managedClubForSeason(legacy,1,hired.clubId),undefined,'do not assign an unknown season after a switch');
+ assert.equal(managedClubForSeason({...legacy,formerManagedClubs:undefined},1,hired.clubId),hired.clubId,'single-club legacy career');
+ legacy.boardReviews=[{season:1,clubId:input.team.id}];
+ assert.equal(managedClubForSeason(legacy,1,hired.clubId),input.team.id,'board review identifies a season without player rows');
 });
 
 if(process.env.HARDWOOD_BOARD_FIXTURE){
