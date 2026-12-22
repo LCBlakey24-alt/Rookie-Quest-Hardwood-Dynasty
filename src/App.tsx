@@ -46,7 +46,7 @@ import { availableRookieRights, claimRookie, NABL_ROSTER_LIMIT, rosterWithRookie
 import { CollegeScreen } from './components/CollegeScreen';
 import { collegeTeams } from './data/collegeTeams';
 import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
-import { MAX_POSTSEASON_PASSES, hasPlayIn, isIB2Rules, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures } from './game/competitionRules';
+import { MAX_POSTSEASON_PASSES, hasPlayIn, isIB2Rules, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures, calendarModeFor } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
@@ -155,7 +155,8 @@ import { startNextSeason } from './game/seasonTransition';
 import { OffseasonDevelopment } from './components/OffseasonDevelopment';
 import { applyRivalRosters, clearUnansweredBids, getRivalBid } from './game/rivalMarket';
 import { getChampion } from './game/playoffs';
-import { beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planIndividualTraining, planPractice, PRACTICE_SLOTS, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
+import { beginNextWeek, defaultRoutine, describePractice, FOCUS_LABELS, getPreparationEdge, isFocus, MATCH_DAY, planIndividualTraining, planPractice, PRACTICE_SLOTS, practiceSlotLabel, resolveLineup, resolveTraining, setDecisionOwners, WEEK_DAYS, type ManagerRoutine } from './game/managerRoutine';
+import { routineWording } from './game/routineWording';
 import { coversFixture, nextPlayoffStage, remainingFixtures } from './game/seasonProgress';
 import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from './game/rotation';
 import { generateSeed } from './game/rng';
@@ -397,6 +398,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const selectedTeam = selectedTeamState.id === selectedTeamId ? selectedTeamState : getTeam(selectedTeamId);
   const rules = careerHistory.competitionRulesId;
   const leagueName = leagueForRules(rules);
+  const calendarMode = calendarModeFor(rules);
+  const wording = routineWording(calendarMode);
   const currency = currencyFor(presentation.currency, leagueName);
   const isNabl = leagueName === 'NABL';
   const nationalKey = nationalKeyForRules(rules);
@@ -610,7 +613,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       const ledger = careerHistory.rivalWorkload;
       const isKnown = ledger?.season === currentSeason && ledger.injuries && Object.hasOwn(ledger.injuries, playerId);
       const nextDay = nextFixture && fixtureDays.get(nextFixture.id);
-      const day = nextDay !== undefined && leagueName === 'BSBL' ? nextDay - MATCH_DAY + routine.day : nextDay;
+      const day = nextDay !== undefined && calendarMode === 'weekly' ? nextDay - MATCH_DAY + routine.day : nextDay;
       // A returning loanee's local season can open before the parent's. Never
       // interpret a date before the parent's injury record as a clearance.
       const record = isKnown && ledger.injuries?.[playerId];
@@ -742,7 +745,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const boardFixtureDate = nextFixture ? fixtureDays.get(nextFixture.id) : undefined;
   // Meeting slots before the next game, dated by this league's calendar. Only Britain plays to a weekly rhythm.
   const boardMeetingSlots = nextFixture ? directorSlots({ season: currentSeason, fixtureId: nextFixture.id },
-    boardFixtureDate, nextTrainingDates, leagueName === 'BSBL') : [];
+    boardFixtureDate, nextTrainingDates, calendarMode === 'weekly') : [];
   const boardMeetingDue = Boolean(nextFixture && nextBoardMeeting?.fixtureId === nextFixture.id && nextBoardMeeting.day === routine.day);
   const storedGovernor = isNabl && careerHistory.nablGovernors && Object.hasOwn(careerHistory.nablGovernors,selectedTeam.id)
     ? careerHistory.nablGovernors[selectedTeam.id] : undefined;
@@ -764,7 +767,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const meetingEvidence = employment ? directorMeetingEvidence(selectedTeam,employment,academyMinutes) : undefined;
   const shortTurnaround = clearDays !== undefined && clearDays < 3;
   const calendar = buildClubCalendar({
-    season: currentSeason, league: leagueName, mode: leagueName === 'BSBL' ? 'weekly' : 'fixture', phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
+    season: currentSeason, league: leagueName, mode: calendarMode, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
     fixture: pendingMatch
       ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
@@ -1917,7 +1920,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   });
   const tomorrow = calendar.days[1];
   const continueAction: ContinueAction | null = continueKind === 'advance' ? {
-    label: leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot', disabled: isSimulating, onPress: () => handleAdvanceDay(),
+    label: calendarMode === 'weekly' ? 'Advance One Day' : 'Advance Prep Slot', disabled: isSimulating, onPress: () => handleAdvanceDay(),
     detail: tomorrow ? `Next: ${tomorrow.date !== undefined ? fixtureDate(tomorrow.date) : tomorrow.weekday} · ${tomorrow.label}` : undefined,
   } : continueKind === 'meeting' ? (briefingDue
     ? { label: 'Go to governor briefing', detail: `Briefing due now · ${governorFor(selectedTeam.id).name}`, onPress: goToMeeting }
@@ -2002,7 +2005,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
           <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
-            staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={leagueName === 'BSBL' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
+            staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={calendarMode === 'weekly' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
             onOpenRecruitment={(name) => {
               setRecruitmentLead(previous => ({ name, visit: (previous?.visit ?? 0) + 1 }));
@@ -2041,7 +2044,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               <span className="gm-decision-context">{firstFixture.neutralVenue ? 'Neutral court' : nextHomeTeam.id === selectedTeam.id ? 'Home' : 'Away'} · {nextHomeTeam.id === selectedTeam.id ? nextAwayTeam.name : nextHomeTeam.name}</span>
               <ChevronDown className="gm-decision-disclosure" aria-hidden="true" size={18} />
             </summary>
-            <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam}
+            <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam} mode={calendarMode}
               opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
               plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
               choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
@@ -2087,7 +2090,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           />
         )}
         {activeView === 'Dashboard' && (() => {
-          const sessionLabel = routine.day === MATCH_DAY ? 'Match day' : routine.day === 1 || routine.day === 3 ? 'Practice day' : clearDays === 0 ? 'No passive rest' : 'Recovery day';
+          const sessionLabel = routine.day === MATCH_DAY ? 'Match day' : PRACTICE_SLOTS.some(({ day }) => day === routine.day) ? wording.practiceSession : clearDays === 0 ? 'No passive rest' : wording.recoverySession;
           const daysToGame = nextFixture ? MATCH_DAY - routine.day : null;
           const stepUnit = calendar.mode === 'fixture' ? 'prep slot' : 'day';
           const handsOn = routine.training === 'manager' && routine.lineup === 'manager';
@@ -2097,7 +2100,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               <div>
                 <p className="eyebrow">Today · {calendar.position}</p>
                 <h3>{preparationDue ? sessionLabel : 'No fixture scheduled'}</h3>
-                {preparationDue && <p className="muted">Weekly default: {FOCUS_LABELS[trainingFocus]}{daysToGame !== null && daysToGame > 0 ? ` · ${daysToGame} ${stepUnit}${daysToGame === 1 ? '' : 's'} to tip-off` : ''}
+                {preparationDue && <p className="muted">{wording.defaultFocus(FOCUS_LABELS[trainingFocus])}{daysToGame !== null && daysToGame > 0 ? ` · ${daysToGame} ${stepUnit}${daysToGame === 1 ? '' : 's'} to tip-off` : ''}
                   </p>}
               </div>
             </div>
@@ -2111,8 +2114,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               <button className="secondary-action" onClick={() => setActiveView('Staff')}>View projected fatigue and minutes</button>
             </div>}
             <div className="gm-today-grid">
-              <section className="gm-today-block" aria-label="Who runs the week">
-                <h4>Who runs the week</h4>
+              <section className="gm-today-block" aria-label={wording.owners}>
+                <h4>{wording.owners}</h4>
                 <div className="gm-segmented" role="group" aria-label="Management style">
                   <button type="button" className="option-button" aria-pressed={handsOn} onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'manager', lineup: 'manager' }))}>Hands-on</button>
                   <button type="button" className="option-button" aria-pressed={delegated} onClick={() => setRoutine((current) => setDecisionOwners(current, { training: 'staff', lineup: 'staff' }))}>Delegate to staff</button>
@@ -2127,14 +2130,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                 </div>
                 {routine.overrides?.lineup && <p className="muted">Your rotation will be used for the next game only.</p>}
               </section>
-              <section className="gm-today-block" aria-label="This week's practice">
-                <h4>This week’s practice</h4>
+              <section className="gm-today-block" aria-label={wording.practice}>
+                <h4>{wording.practice}</h4>
                 {preparationDue && detailedThisFixture && <p className="muted">Team training uses the dated calendar.</p>}
                 {preparationDue && !detailedThisFixture && (
                   <fieldset>
                     <legend>Practice plan</legend>
                     {recoveryFixture && <p>Workload planner: unfinished slots are set to Recovery for this fixture.</p>}
-                    {PRACTICE_SLOTS.map(({ slot, day, label }) => {
+                    {PRACTICE_SLOTS.map(({ slot, day }) => {
+                      const label = practiceSlotLabel(slot, calendarMode);
                       const done = routine.completed.find((entry) => entry.slot === slot);
                       if (routine.day > day) {
                         return <p key={slot}><strong>{label} complete:</strong> {done ? describePractice(done) : 'No session details were recorded in this older save.'}</p>;
@@ -2149,7 +2153,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                             const value = event.target.value;
                             setRoutine((current) => planPractice(current, slot, isFocus(value) ? value : null));
                           }}>
-                          <option value="">Use weekly default</option>
+                          <option value="">{wording.useDefault}</option>
                           {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) => <option value={focus} key={focus}>{FOCUS_LABELS[focus]}</option>)}
                         </select></label>
                       );
@@ -2401,7 +2405,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onBook={handleBookGovernor} onResolve={handleGovernorBriefing} />}
           {!isNabl && employment && !employment.outOfWork && meetingEvidence &&
             <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
-              day={routine.day} fixtureId={nextFixture?.id} slots={boardMeetingSlots} weekly={leagueName === 'BSBL'} detailed={detailedThisFixture}
+              day={routine.day} fixtureId={nextFixture?.id} slots={boardMeetingSlots} weekly={calendarMode === 'weekly'} detailed={detailedThisFixture}
               trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
               busy={isSimulating||Boolean(pendingMatch)} book={handleBookBoardMeeting} resolve={handleAdvanceDay} />}
           <SponsorLockup owner={selectedTeam.id} label="Club partner" />
@@ -2419,7 +2423,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                 focus: preparedForOdds.routine.completed.at(-1)?.focus ?? 'Balanced' } : undefined}
               recoveryPlans={Object.fromEntries((Array.isArray(workloadPlans?.recovery) ? workloadPlans.recovery : []).map(id => [id, 'recovery' as const]))}
               onPlan={(id, plan) => changeWorkload(id, plan)} onRecovery={(id, mode) => changeWorkload(id, undefined, mode)} />
-            <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation}
+            <StaffControlPanel team={selectedTeam} routine={routine} rotation={rotation} mode={calendarMode}
               trainingFocus={trainingFocus} preparationDue={preparationDue} clearDays={clearDays} recoveryFixture={recoveryFixture}
               datedPreparedTeam={detailedThisFixture ? preparedForOdds?.team : undefined}
               hasWorkloadPlan={Boolean(nextFixture && workloadPlans?.limits?.[nextFixture.id])} onChange={setRoutine}
@@ -2534,9 +2538,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onCoachLive={userInNextPlayoffGame ? () => handlePlayToHalftime(true, true) : undefined}
           />}
         {activeView === 'Training' && <>
-          {!(detailedTraining?.enabled && (detailedThisFixture || champion)) && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
+          {!(detailedTraining?.enabled && (detailedThisFixture || champion)) && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue} mode={calendarMode}
             onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />}
-          {trainingMonthData && <TeamTrainingCalendar calendar={trainingMonthData}
+          {trainingMonthData && <TeamTrainingCalendar calendar={trainingMonthData} mode={calendarMode}
             initialDay={trainingSelectedDate} busy={isSimulating} enabled={Boolean(detailedTraining?.enabled)} repeatingPreset={detailedTraining?.recurring}
             coachName={dutyLead(routine.department, 'training').member.name}
             coaches={session => teamTrainingCoachChoices(routine.department, session)}

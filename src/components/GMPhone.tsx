@@ -9,6 +9,7 @@ import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { visibleMediaCase, type MediaReply } from '../game/gmMedia';
 import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
+import { calendarModeFor } from '../game/competitionRules';
 import { worldNews } from '../game/worldNews';
 import { StaffPortrait, type StaffIdentity } from './StaffPortrait';
 import { PlayerPortrait } from './PlayerPortrait';
@@ -36,6 +37,11 @@ export function shortStamp(date: string) {
   const parts = date.split(' · ');
   const week = parts.find((part) => /^Week \d+/.test(part))?.replace('Week ', 'Wk ');
   const day = parts.find((part) => /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/.test(part))?.slice(0, 3);
+  // Outside Britain the calendar counts prep slots to a numbered game: "Game 3 · Prep 2", "Game 3 · Match".
+  const prep = parts.at(-1)?.match(/^Prep slot (\d+) before game (\d+)$/);
+  if (prep) return `Game ${prep[2]} · Prep ${prep[1]}`;
+  const match = parts.at(-1)?.match(/^Game (\d+) match day$/);
+  if (match) return `Game ${match[1]} · Match`;
   return [week, day].filter(Boolean).join(' · ') || parts.at(-1) || date;
 }
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
@@ -272,7 +278,7 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
               onOpenRecruitment={onOpenRecruitment && ((name) => { dialog.current?.close(); onOpenRecruitment(name); })}
               onOpenCollege={onOpenCollege && (() => { dialog.current?.close(); onOpenCollege(); })} /> : newsPane === 'Fan feed'
               ? <GMFanFeed history={history} games={games} teamId={team.id} season={clock.season} />
-              : <GMNews item={media} available={Boolean(media && team.roster.some(({ id }) => id === media.playerId))}
+              : <GMNews item={media} available={Boolean(media && team.roster.some(({ id }) => id === media.playerId))} mode={calendarModeFor(history.competitionRulesId)}
                 onVerify={onVerifyMedia} onReply={onMediaReply} />}
           </> : view === 'Contacts' ? currentContact ? <ContactCard person={currentContact} team={team} heading={heading}
               hasThread={chats.has(currentContact.id)} back={() => { setContactId(null); title.current?.focus(); }}

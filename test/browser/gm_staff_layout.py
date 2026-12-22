@@ -58,7 +58,8 @@ def check_club(browser, club, width, height):
             '(items) => items.every(item => item.scrollWidth <= item.clientWidth + 1)')
     controls = page.locator('article').filter(has=page.get_by_role('heading', name='Staff responsibilities'))
     check_panel(controls)
-    lead = page.get_by_label('Weekly practice lead')
+    # Britain trains by the week; every other league prepares game by game.
+    lead = page.get_by_label('Weekly practice lead' if club == 'Bristol Breakers' else 'Practice lead')
     lead.select_option('staff')
     expect(lead).to_have_value('staff')
     check_panel(controls)

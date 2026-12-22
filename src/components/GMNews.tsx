@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { Newspaper, ShieldCheck } from 'lucide-react';
-import type { MediaCase, MediaReply } from '../game/gmMedia';
+import { mediaDate, type MediaCase, type MediaReply } from '../game/gmMedia';
+import type { CalendarMode } from '../game/managerRoutine';
 import type { WorldNews } from '../game/worldNews';
 
-export function GMNews({ item, available, onVerify, onReply }: {
-  item?: MediaCase; available: boolean; onVerify: () => void; onReply: (reply: MediaReply) => void;
+export function GMNews({ item, available, mode, onVerify, onReply }: {
+  item?: MediaCase; available: boolean; mode?: CalendarMode; onVerify: () => void; onReply: (reply: MediaReply) => void;
 }) {
   const [tab, setTab] = useState<'Social post' | 'News article'>('Social post');
   const update = useRef<HTMLParagraphElement>(null);
@@ -13,7 +14,7 @@ export function GMNews({ item, available, onVerify, onReply }: {
 
   return <>
     <h3>Club news</h3>
-    <p className="gm-phone-muted">Season {item.season} · Week 1 · Wednesday</p>
+    <p className="gm-phone-muted">{mediaDate(item, mode)}</p>
     <div className="gm-text-filters" role="group" aria-label="Media source">
       {(['Social post', 'News article'] as const).map((source) =>
         <button key={source} type="button" aria-pressed={tab === source} onClick={() => setTab(source)}>{source}</button>)}

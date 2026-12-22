@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { boardRelationshipEffect, directorFor, directorOffice, meetingAgendas, type DirectorOffice, type DirectorRole, type DirectorSlot,
   type MeetingAction, type MeetingAgenda, type directorMeetingEvidence } from '../game/boardDirectors';
 import { fixtureDate } from '../game/fixtureCalendar';
-import { PRACTICE_SLOTS } from '../game/managerRoutine';
+import { prepDayLabel } from '../game/managerRoutine';
 
 /** `slots` are the dated meeting slots before the next game. `weekly` is Britain's one-game week, where a slot is a weekday. */
 type Props = { clubId: string; office?: DirectorOffice; season: number; day: number; fixtureId?: string; slots: DirectorSlot[]; weekly: boolean;
@@ -17,7 +17,7 @@ export function BoardDirectorsPanel({clubId, office: value, season, day, fixture
   const meeting = office.pending?.season===season ? office.pending : undefined;
   const due = meeting?.fixtureId===fixtureId && meeting?.day===day;
   const last = office.recent.at(-1);
-  const slotName = (slot: number) => weekly ? PRACTICE_SLOTS.find(entry => entry.day === slot)?.label ?? '' : `Prep slot ${slot + 1}`;
+  const slotName = (slot: number) => prepDayLabel(slot, weekly ? 'weekly' : 'fixture');
   const agendaHelp = {
     Payroll: evidence.Payroll ? 'Wages are within the ceiling.' : 'Wages are above the ceiling.',
     Academy: evidence.Academy ? 'An academy graduate played senior league minutes.' : 'No academy graduate has played senior league minutes.',

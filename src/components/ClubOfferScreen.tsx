@@ -3,7 +3,8 @@ import { startingGrade } from '../game/arenaDevelopment';
 import { venueArt } from './venueArt';
 import { ClubWordmark } from './ClubWordmark';
 import { openingClubBudget } from '../game/clubBudgets';
-import { BSBL_RULES, type CompetitionRulesId } from '../game/competitionRules';
+import { BSBL_RULES, calendarModeFor, type CompetitionRulesId } from '../game/competitionRules';
+import { routineWording } from '../game/routineWording';
 import type { BoardEmployment } from '../game/boardEmployment';
 import { ClubKits } from './ClubKits';
 import { clubThemeProperties } from '../game/clubTheme';
@@ -117,7 +118,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
         </div>
         <section className="offer-panel offer-routine" aria-label="Management responsibilities">
           <fieldset className="gm-job-controls">
-            <legend>Who makes the weekly calls?</legend>
+            <legend>{routineWording(calendarModeFor(rules)).calls}</legend>
             {managementPresets.map(choice => <label key={choice.id}>
               <input type="radio" name="management-preset" value={choice.id} checked={preset === choice.id} onChange={() => setPreset(choice.id)} />
               <span><strong>{choice.label}</strong><small>{choice.detail}</small></span>

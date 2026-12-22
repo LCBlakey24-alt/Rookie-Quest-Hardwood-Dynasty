@@ -8,6 +8,8 @@ import { campPersonality, type CampResult } from './developmentCamps';
 import { mediaTip, visibleMediaCase } from './gmMedia';
 import { staffDealsEnding, type StaffDepartment } from './staffDepartment';
 import { formatMoney } from './contracts';
+import { calendarModeFor } from './competitionRules';
+import { clockLabel, type CalendarMode } from './managerRoutine';
 
 export type Channel = 'Email' | 'Texts';
 export type Reply = 'support' | 'accountability';
@@ -38,15 +40,15 @@ export type GMMessage = {
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
-function campEmail(report: CampResult, money: typeof formatMoney): GMMessage {
+function campEmail(report: CampResult, money: typeof formatMoney, mode: CalendarMode): GMMessage {
   const detail = report.status === 'no-show' ? 'The player did not attend. No attributes changed.'
     : report.changes.map(({ label, before, after }) => before === after ? `${label}: no change (${before}).` : `${label}: ${before} → ${after}.`).join(' ');
   return { id: `camp-email-${report.season}`, channel: 'Email', sender: 'Club Development Office',
-    date: `Season ${report.season + 1} · Week 1 · Monday`, subject: `${report.playerName}: offseason camp report`,
+    date: clockLabel({ season: report.season + 1, day: 0, clubGamesPlayed: 0 }, mode), subject: `${report.playerName}: offseason camp report`,
     body: `${report.provider}. ${report.fee ? `Fee charged: ${money(report.fee)}.` : 'No extra fee.'} ${detail}` };
 }
 
-function campText(report: CampResult, team: Team): GMMessage {
+function campText(report: CampResult, team: Team, mode: CalendarMode): GMMessage {
   const player = team.roster.find(({ id }) => id === report.playerId);
   const protective = campPersonality(player ?? { id: report.playerId }) === 'Protects their time off';
   const missed = report.status === 'no-show';
@@ -57,7 +59,7 @@ function campText(report: CampResult, team: Team): GMMessage {
     : protective ? 'Camp done ✅ honestly could’ve used a bit more time off though. Can we talk before you plan my next break?'
       : 'Camp’s done 💪 What do you need from me first week back?';
   return { id: `camp-text-${report.season}`, channel: 'Texts', sender: player?.name ?? report.playerName,
-    date: `Season ${report.season + 1} · Week 1 · Tuesday`, subject: missed ? 'About missing camp' : 'Back from camp',
+    date: clockLabel({ season: report.season + 1, day: 1, clubGamesPlayed: 0 }, mode), subject: missed ? 'About missing camp' : 'Back from camp',
     body, playerId: report.playerId, archived: !player, options: {
       support: missed ? 'No worries, thanks for letting me know 👍 Let’s talk before we book the next one.' : 'Good stuff. Let’s chat about what you need before we set the next plan.',
       accountability: missed ? 'I get it, but I need a heads up if you can’t make something. OK?' : 'Rest matters, I hear you. But I need you sticking to the plan we agree.',
@@ -65,8 +67,10 @@ function campText(report: CampResult, team: Team): GMMessage {
 }
 
 export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}, money = formatMoney) {
+  // Dated as this career's calendar dates things: by weekday in Britain, by prep slot elsewhere.
+  const mode = calendarModeFor(history.competitionRulesId);
   const item = visibleMediaCase(history, clock);
-  const out: GMMessage[] = item ? [mediaTip(item)] : [];
+  const out: GMMessage[] = item ? [mediaTip(item, mode)] : [];
   const correspondence = tradeEmail(history, clock);
   if (correspondence) out.unshift(correspondence);
   const contract = contractEmail(history, team, clock, money);
@@ -80,9 +84,9 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
   const records = Array.isArray(history.campResults) ? history.campResults : [];
   for (const report of [...records].reverse()) {
     if (!report || report.season >= clock.season) continue;
-    out.push(campEmail(report, money));
+    out.push(campEmail(report, money, mode));
     if (report.season + 1 < clock.season || clock.day >= 1 || clock.clubGamesPlayed > 0) {
-      out.push(campText(report, team));
+      out.push(campText(report, team, mode));
     }
   }
   // A post-game message is newer than that season's opening camp messages.

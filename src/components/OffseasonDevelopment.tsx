@@ -3,6 +3,8 @@ import { budgetForCamp, campBaseline, campCandidates, campPersonality, campProvi
   providerFocus, type CampPlan, type CampProviderId, type CampSkill } from '../game/developmentCamps';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { CareerHistory } from '../types/careerSave';
+import { calendarModeFor } from '../game/competitionRules';
+import { routineWording } from '../game/routineWording';
 import type { Team } from '../types/basketball';
 
 export function OffseasonDevelopment({ team, season, history, department, choose }: {
@@ -41,7 +43,7 @@ export function OffseasonDevelopment({ team, season, history, department, choose
       </p>
       <p>
         {selected.fee ? `${formatMoney(selected.fee)} charged when the season advances, even for a no-show.` : 'No additional fee for club staff.'}
-        {' '}Attendance adds {selected.fatigue} fatigue entering Week 1.
+        {' '}{routineWording(calendarModeFor(history.competitionRulesId)).campCost(selected.fatigue)}
       </p>
       <p><label htmlFor="gm-camp-player">Player</label>{' '}
         <select id="gm-camp-player" value={player?.id ?? ''} onChange={(event) =>

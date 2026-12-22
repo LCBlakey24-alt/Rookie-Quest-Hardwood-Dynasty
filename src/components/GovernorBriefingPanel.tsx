@@ -37,7 +37,7 @@ export function GovernorBriefingPanel({clubId, office, season, choices, activeFi
         </div>
         <p>{evidence[priority].note} {evidence[priority].ready?'Evidence ready.':'Not enough evidence yet.'}</p>
         <p>{detailed?'Dated training sessions are already staff-led and run as booked.'
-          :governorClashesWithPractice(day)?`${trainingLead} decides this practice’s focus if you attend.`:'This slot does not overlap a weekly practice.'}</p>
+          :governorClashesWithPractice(day)?`${trainingLead} decides this practice’s focus if you attend.`:'This slot does not overlap a practice.'}</p>
         <div className="action-row">
           <button type="button" className="primary-action" disabled={busy} data-controller-primary onClick={()=>onResolve('Attend',brief)}>Attend governor briefing</button>
           <button type="button" className="secondary-action" disabled={busy} onClick={()=>onResolve('Delegate',brief)}>Send secretary to briefing</button>

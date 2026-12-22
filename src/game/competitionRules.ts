@@ -25,6 +25,8 @@ export type CompetitionRulesId = typeof COLLEGE_RULES.id | typeof BSBL_RULES.id 
 export const isEuropeRules = (id: unknown): id is EuropeRulesId => id === IBL_RULES.id || id === ECL_RULES.id;
 export const isIB2Rules = (id: unknown): id is typeof IB2_RULES.id => id === IB2_RULES.id;
 export const usesIdentifiedFixtures = (id: unknown) => isNABLRules(id) || isEuropeRules(id) || isIB2Rules(id) || nationalKeyForRules(id) !== undefined;
+/** Only Britain plays to a weekly rhythm. Every other league's calendar counts prep slots to each game. */
+export const calendarModeFor = (id: unknown): 'weekly' | 'fixture' => usesIdentifiedFixtures(id) ? 'fixture' : 'weekly';
 export const hasPlayIn = (id: unknown) => {
   const key = nationalKeyForRules(id);
   return isNABLRules(id) || id === ECL_RULES.id || (key !== undefined && nationalHasPlayIn(key));

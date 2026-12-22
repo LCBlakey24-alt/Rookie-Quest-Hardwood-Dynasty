@@ -5,9 +5,10 @@ import type { TrainingFocus } from './TrainingScreen';
 import type { RotationPlan, Team } from '../types/basketball';
 import {
   advancePreparationDay, describePractice, FOCUS_LABELS, isFocus, overrideLineup, overridePractice, planPractice,
-  prepareForMatch, PRACTICE_SLOTS, recommendLineup, recommendTraining, resolveLineup,
-  setDecisionOwners, type ManagerRoutine,
+  prepareForMatch, PRACTICE_SLOTS, practiceSlotLabel, recommendLineup, recommendTraining, resolveLineup,
+  setDecisionOwners, type CalendarMode, type ManagerRoutine,
 } from '../game/managerRoutine';
+import { routineWording } from '../game/routineWording';
 import { resolveGameRotation } from '../game/rotation';
 
 type Props = {
@@ -20,11 +21,14 @@ type Props = {
   recoveryFixture?: boolean;
   datedPreparedTeam?: Team;
   hasWorkloadPlan?: boolean;
+  /** The club's calendar: weekdays in Britain, prep slots elsewhere. */
+  mode?: CalendarMode;
   onChange: (update: (current: ManagerRoutine) => ManagerRoutine) => void;
   openTactics: () => void;
 };
 
-export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, recoveryFixture, datedPreparedTeam, hasWorkloadPlan, onChange, openTactics }: Props) {
+export function StaffControlPanel({ team, routine, rotation, trainingFocus, preparationDue, clearDays, recoveryFixture, datedPreparedTeam, hasWorkloadPlan, mode, onChange, openTactics }: Props) {
+  const wording = routineWording(mode);
   const trainingLead = dutyLead(routine.department, 'training').member;
   const lineupLead = dutyLead(routine.department, 'lineup').member;
   const reportLead = resolveReportLead(routine.department, routine.reportLeadId);
@@ -61,7 +65,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
         </div>
       </div>
       <div className="option-row">
-        <label>Weekly practice lead <select value={routine.training}
+        <label>{wording.practiceLead} <select value={routine.training}
           onChange={(event) => {
             const training = event.target.value === 'staff' ? 'staff' : 'manager';
             onChange((current) => setDecisionOwners(current, { training }));
@@ -69,7 +73,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
           <option value="manager">Manager · advice only</option>
           <option value="staff">{trainingLead.name} · automatic</option>
         </select></label>
-        <label>Weekly lineup lead <select value={routine.lineup}
+        <label>{wording.lineupLead} <select value={routine.lineup}
           onChange={(event) => {
             const lineup = event.target.value === 'staff' ? 'staff' : 'manager';
             onChange((current) => setDecisionOwners(current, { lineup }));
@@ -108,12 +112,13 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
           : 'No recurring review. You can still ask any employed staff member for a one-off opinion in Results.'}</p>
         {reportLead?.temperament && <p className="muted"><strong>{reportLead.temperament}:</strong> {reviewStyles[reportLead.temperament].strength} {reviewStyles[reportLead.temperament].tradeoff}</p>}
       </div>
-      {!preparationDue ? <p className="muted">No upcoming club fixture. Weekly responsibilities will carry forward.</p> : <>
+      {!preparationDue ? <p className="muted">{wording.carryForward}</p> : <>
         {recoveryFixture && !datedPreparedTeam && <p>Recovery fixture: unfinished practice slots are set to Recovery. Regular staff choices still apply to later fixtures.</p>}
         {datedPreparedTeam ? <p>Preparation and tip-off fatigue follow the dated team training calendar.</p> : <section aria-label="Practice decisions" className="staff-panel">
           <h4>Practice decisions</h4>
           <div className="staff-practice-grid">
-            {PRACTICE_SLOTS.map(({ slot, day, label }) => {
+            {PRACTICE_SLOTS.map(({ slot, day }) => {
+              const label = practiceSlotLabel(slot, mode);
               const done = routine.completed.find((entry) => entry.slot === slot);
               if (routine.day > day) return <div className="staff-card" key={slot}>
                 <strong>{label} complete</strong>
@@ -131,7 +136,7 @@ export function StaffControlPanel({ team, routine, rotation, trainingFocus, prep
                     const focus = isFocus(value) ? value : null;
                     onChange((current) => delegated ? overridePractice(current, slot, focus) : planPractice(current, slot, focus));
                   }}>
-                    <option value="">{delegated ? `Let ${trainer} decide` : `Weekly default (${FOCUS_LABELS[trainingFocus]})`}</option>
+                    <option value="">{delegated ? `Let ${trainer} decide` : wording.defaultChoice(FOCUS_LABELS[trainingFocus])}</option>
                     {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) =>
                       <option value={focus} key={focus}>{FOCUS_LABELS[focus]}</option>)}
                   </select>

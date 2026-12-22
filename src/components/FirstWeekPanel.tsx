@@ -1,11 +1,13 @@
 import { playerSkills } from '../game/playerSkills';
 import { openingDecisionRead, type FirstWeekChoice } from '../game/firstWeek';
+import type { CalendarMode } from '../game/managerRoutine';
+import { routineWording } from '../game/routineWording';
 import type { RotationPlan, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
 
-export function FirstWeekPanel({ fixtureId, team, opponent, choice, move, plan, disabled, choose, openStaff, play, quick }: {
+export function FirstWeekPanel({ fixtureId, team, opponent, choice, move, plan, disabled, mode, choose, openStaff, play, quick }: {
   fixtureId: string; team: Team; opponent: Team; choice?: FirstWeekChoice; move: FirstWeekChoice['move'] | null; plan: RotationPlan;
-  disabled: boolean; choose: (choice: FirstWeekChoice) => void; openStaff: () => void; play: () => void; quick: () => void;
+  disabled: boolean; mode?: CalendarMode; choose: (choice: FirstWeekChoice) => void; openStaff: () => void; play: () => void; quick: () => void;
 }) {
   const proposed = move && team.roster.find(({ id }) => id === move.playerId);
   const donor = move && team.roster.find(({ id }) => id === move.fromId);
@@ -36,7 +38,7 @@ export function FirstWeekPanel({ fixtureId, team, opponent, choice, move, plan, 
       : current.choice === 'prospect' && chosen ? `${chosen.name}: ${planned ?? 0} planned minutes. Live substitutions can change that.`
         : 'Your own saved rotation is used for the opener.'}</p>}
     <div className="option-row">
-      <button className="secondary-action" onClick={openStaff}>Plan This Week’s Practice</button>
+      <button className="secondary-action" onClick={openStaff}>{routineWording(mode).planPractice}</button>
       {current && <>
         <button className="primary-action" disabled={disabled} onClick={play}>Coach the Opener</button>
         <button className="secondary-action" disabled={disabled} onClick={quick}>Quick Sim the Opener</button>

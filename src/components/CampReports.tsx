@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { budgetForCamp, type CampResult } from '../game/developmentCamps';
 import { departmentMembers, type StaffDepartment } from '../game/staffDepartment';
 import type { CareerHistory } from '../types/careerSave';
+import { calendarModeFor } from '../game/competitionRules';
+import { routineWording } from '../game/routineWording';
 
 export function CampReports({ history, season, department }: { history: CareerHistory; season: number; department?: StaffDepartment }) {
   const { compact: formatMoney } = useCurrency();
@@ -13,12 +15,13 @@ export function CampReports({ history, season, department }: { history: CareerHi
   const scouts = departmentMembers(department).filter((member) => member.role.toLowerCase().includes('scout'));
   const scout = scouts.find(({ id }) => id === scoutId) ?? scouts[0];
   if (!latest) return null;
+  const wording = routineWording(calendarModeFor(history.competitionRulesId));
   return <article className="panel" aria-label="Offseason camp reports">
     <h4>Offseason camp reports</h4>
     <p>Development fund: {formatMoney(budgetForCamp(history, season))} available for this offseason.</p>
-    <CampReport report={latest} />
+    <CampReport report={latest} fatigue={wording.campFatigue} />
     {reports.length > 1 && <details><summary>Earlier camp reports</summary>
-      {reports.slice(1).map((report) => <CampReport key={report.season} report={report} />)}
+      {reports.slice(1).map((report) => <CampReport key={report.season} report={report} fatigue={wording.campFatigue} />)}
     </details>}
     {scout && <>
       <label htmlFor="camp-review-scout">Scout</label>{' '}
@@ -33,14 +36,14 @@ export function CampReports({ history, season, department }: { history: CareerHi
   </article>;
 }
 
-function CampReport({ report }: { report: CampResult }) {
+function CampReport({ report, fatigue }: { report: CampResult; fatigue: (value: number) => string }) {
   const { compact: formatMoney } = useCurrency();
   return <section aria-label={`Season ${report.season} camp`}>
     <p><strong>After Season {report.season} · {report.playerName}</strong> · {report.provider} · {report.fee ? formatMoney(report.fee) : 'No fee'}</p>
     {report.status === 'no-show' ? <p>Did not attend. No skill gain. {report.fee > 0 && 'Fee not refunded.'}</p> :
       <ul>{report.changes.map(({ skill, label, before, after }) =>
         <li key={skill}>{label}: {before === after ? `${before} · no gain` : `${before} → ${after}`}</li>)}</ul>}
-    <p>Week 1 camp fatigue: {report.fatigue}. {report.moraleChange < 0 ? `Morale ${report.moraleChange}.` : 'No morale change.'}</p>
+    <p>{fatigue(report.fatigue)} {report.moraleChange < 0 ? `Morale ${report.moraleChange}.` : 'No morale change.'}</p>
   </section>;
 }
 

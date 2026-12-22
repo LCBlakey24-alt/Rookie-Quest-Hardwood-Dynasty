@@ -16,7 +16,7 @@ import { getSuggestedWageBudget, MAX_RECOMMENDED_ROSTER_SIZE } from './freeAgent
 import { applyRivalRosters } from './rivalMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { playerSkills } from './playerSkills';
-import { MATCH_DAY, WEEK_DAYS } from './managerRoutine';
+import { clockLabel } from './managerRoutine';
 
 export { replyIsVisible, tradeDeadlineRound, tradeWindowOpen } from './transferWindow';
 export const rivalManager = (clubId: string) => generatedPersonName(careerRng('club-gm:' + clubId));
@@ -299,13 +299,7 @@ export function withdrawClubTrade(history: CareerHistory, clock: GMClock, offerN
 
 /** A week can include multiple games outside Britain. Keep the original clock on archived mail. */
 export function tradeClockLabel(clock: GMClock) {
-  if (clock.prep) {
-    const game = clock.clubGamesPlayed + 1;
-    return clock.day === MATCH_DAY ? `Season ${clock.season} · Game ${game} match day`
-      : `Season ${clock.season} · Prep slot ${clock.day + 1} before game ${game}`;
-  }
-  const day = WEEK_DAYS[clock.day] ?? `Day ${clock.day + 1}`;
-  return `Season ${clock.season} · Week ${clock.clubGamesPlayed + 1} · ${day}`;
+  return clockLabel(clock, clock.prep ? 'fixture' : 'weekly');
 }
 
 export function tradeEmail(history: CareerHistory, clock: GMClock): GMMessage | undefined {

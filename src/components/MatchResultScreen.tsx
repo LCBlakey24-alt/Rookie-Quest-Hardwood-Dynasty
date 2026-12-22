@@ -2,7 +2,7 @@ import { GameReportButton } from './GameReportButton';
 import { ReplayButton } from './CourtReplay';
 import { savedCourtGame } from './savedCourtGame';
 import type { CourtGame } from './TacticalCourt';
-import { regulationPeriods } from '../game/competitionRules';
+import { calendarModeFor, regulationPeriods } from '../game/competitionRules';
 import type { PressLine } from '../game/broadcast';
 import type { ClubBook } from '../game/clubStory';
 import type { CareerHistory } from '../types/careerSave';
@@ -16,7 +16,7 @@ import { PlaybookReportPanel } from './PlaybookReportPanel';
 import { ResultScorecard, ResultShotMaps } from './ResultScorecard';
 import { TeamBoxScorePanel, PlayerStatTable } from './TeamBoxScorePanel';
 import { shotZones, zoneLabels } from '../game/playerSkills';
-import { describePractice, PRACTICE_SLOTS } from '../game/managerRoutine';
+import { describePractice, PRACTICE_SLOTS, practiceSlotLabel } from '../game/managerRoutine';
 import { useEffect, useMemo, useState } from 'react';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, Team } from '../types/basketball';
@@ -177,9 +177,10 @@ export function MatchResultScreen({ clubBook, history, season, onPressReply, foc
               body={`${homeTeam.shortName} · ${latestResult.secondHalfPace.home} / ${awayTeam.shortName} · ${latestResult.secondHalfPace.away}`} />}
             {teamFouls && <ResultNote title={`Team fouls (${homeTeam.shortName}–${awayTeam.shortName})`}
               body={teamFouls.home.map((count, index) => `Q${index + 1}${index === 3 && latestResult.overtime ? ' + OT' : ''} · ${count}–${teamFouls.away[index]}`).join(' / ')} />}
-            {Array.isArray(latestResult.managerPreparation) && PRACTICE_SLOTS.map(({ slot, label }) => {
+            {Array.isArray(latestResult.managerPreparation) && PRACTICE_SLOTS.map(({ slot }) => {
               const session = latestResult.managerPreparation?.find((entry) => entry?.slot === slot);
-              return session && <ResultNote title={`${label} practice`} key={slot} body={describePractice(session)} />;
+              // Named as this career's calendar names it: a weekday in Britain, a prep slot elsewhere.
+              return session && <ResultNote title={`${practiceSlotLabel(slot, calendarModeFor(history.competitionRulesId))} practice`} key={slot} body={describePractice(session)} />;
             })}
           </div>
         </article>

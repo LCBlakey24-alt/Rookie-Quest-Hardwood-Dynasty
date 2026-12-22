@@ -2,7 +2,7 @@ import type { LeagueKey } from '../data/competitions';
 import { scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
-import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, resolveTraining, WEEK_DAYS, type ManagerRoutine } from './managerRoutine';
+import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, prepDayLabel, resolveTraining, WEEK_DAYS, type CalendarMode, type ManagerRoutine } from './managerRoutine';
 
 type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'> & { id?: string };
 type CalendarInput = {
@@ -22,7 +22,7 @@ type CalendarInput = {
   staffDeadlineCount?:number;
   recoveryFixture?: boolean;
   recoveryFollowing?: boolean;
-  mode?: 'weekly' | 'fixture';
+  mode?: CalendarMode;
 };
 
 export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly' }: CalendarInput) {
@@ -32,9 +32,8 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
   const rest = restBetweenFixtures(dayFor(previousFixture), matchDate);
   const beforeNext = restBetweenFixtures(matchDate, dayFor(followingFixture));
   const currentDay = inProgress ? MATCH_DAY : routine.day;
-  const slotLabel = (day: number) => day === MATCH_DAY ? 'Match day' : `Prep slot ${day + 1}`;
   const position = fixture && mode === 'fixture'
-    ? `${phase === 'Playoffs' ? 'Playoffs · ' : ''}Round ${fixture.round} · ${slotLabel(currentDay)}`
+    ? `${phase === 'Playoffs' ? 'Playoffs · ' : ''}Round ${fixture.round} · ${prepDayLabel(currentDay, mode)}`
     : fixture
     ? `${phase === 'Regular Season' ? `Week ${fixture.round}` : 'Playoffs'} · ${WEEK_DAYS[currentDay]}`
     : phase;
@@ -58,7 +57,7 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
       ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : hasMeeting ? meeting.date : undefined;
     return {
       date,
-      weekday: mode === 'fixture' ? slotLabel(day) : WEEK_DAYS[day],
+      weekday: prepDayLabel(day, mode),
       shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
       meeting: hasMeeting ? meeting.name : undefined,
