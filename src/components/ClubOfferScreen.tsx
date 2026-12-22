@@ -61,10 +61,11 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
           </div>
         </div>
         <div className="offer-objective">
-          <h2>Board objective</h2>
+          <h2>{boardBrief?.academyGoal ? "Board objectives" : "Board objective"}</h2>
           {boardBrief ? <>
             <strong>{boardBrief.targetWins} wins</strong>
-            <p>From {boardBrief.totalGames} regular-season games.{boardBrief.academyGoal && ' Promote one academy player.'}</p>
+            <p>From {boardBrief.totalGames} regular-season games.</p>
+            {boardBrief.academyGoal && <p><b>Academy:</b> Promote one player.</p>}
           </> : <>
             <strong>Top {offer.ownerObjective.targetRank} finish</strong>
             <p>{offer.ownerObjective.title} · {offer.ownerObjective.summary}</p>
@@ -99,7 +100,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
               {featuredPlayers.map(player => <li key={player.id}>
                 <PlayerPortrait player={player} team={team} decorative compact />
                 <div><strong>{player.name}</strong><span>{player.position} · {player.age} years old{prospect?.id === player.id && ' · Development watch'}</span></div>
-                <div className="offer-rating"><b>{player.overall} <small>OVR</small></b>{prospect?.id === player.id && <span>{player.potential} POT</span>}</div>
+                <div className="offer-rating"><b>{player.overall} <small>OVR</small></b>{prospect?.id === player.id && <span>Projected potential: {player.potential}</span>}</div>
               </li>)}
             </ul>
             <details className="offer-disclosure" onToggle={event => setSquadOpen(event.currentTarget.open)}>

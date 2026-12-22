@@ -38,8 +38,8 @@ export function TradeCentre({ context, onMarket, onOffer, onConfirm, onWithdraw,
     <div className="panel-header"><h3>Trade Centre</h3>
       {onMarket && <button type="button" className="secondary-action" onClick={onMarket}>Purchases and loans</button>}
     </div>
-    <p className="muted">{leagueForRules(history.competitionRulesId)} · One contracted player each · Through Round {transferDeadline(history.competitionRulesId)}. Both players keep their contracts.</p>
-    {!windowOpen && <p role="status">The trade window is closed or a match is underway.</p>}
+    <p className="muted">{leagueForRules(history.competitionRulesId)} · One contracted player per club · Through Round {transferDeadline(history.competitionRulesId)}. Both players keep their contracts.</p>
+    {!windowOpen && <p role="status">{context.busy ? 'Finish the match before trading.' : 'The trade window is closed.'}</p>}
     {refused && <article className="panel" aria-label="Refused medical inspection">
       <h4>Medical inspection refused</h4>
       <p>{refused.medical?.by}: {refused.medical?.report}</p>

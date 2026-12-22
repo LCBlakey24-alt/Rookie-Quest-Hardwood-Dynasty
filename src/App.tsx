@@ -1831,7 +1831,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
-      <ControllerPromptBar primary="Play / Pause" />
+      <div className="live-match-workspace">
       <ClubCalendar calendar={calendar} compact />
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
       {saveStatus}
@@ -1841,6 +1841,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
         exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'} />
+      </div>
+      <ControllerPromptBar primary="Play / Pause" />
     </main>;
   }
 
@@ -2063,6 +2065,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             isSimulating={isSimulating}
             nextAwayTeam={nextAwayTeam}
             nextFixture={nextFixture}
+            nextGameLabel={boardFixtureDate !== undefined && calendar.days[0]?.date === boardFixtureDate ? "Game day" : boardFixtureDate !== undefined ? `Next game · ${fixtureDate(boardFixtureDate, true)}` : "Next game"}
             nextHomeTeam={nextHomeTeam}
             pairing={nextFixture && nextHomeTeam && nextAwayTeam && <FixturePairing fixture={nextFixture}
               {...fixtureInfo} day={boardFixtureDate} home={nextHomeTeam} away={nextAwayTeam} league={leagueName}
@@ -2425,7 +2428,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         </>)}
         {activeView === 'Tactics' && (
           <>
-          <PlayerRolesPanel team={selectedTeam} clubs={effectiveTeams} tactics={tactics} onChange={setTactics} />
           <TacticsScreen
             team={selectedTeam}
             tactics={tactics}
@@ -2434,6 +2436,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onRotationChange={setRotationPlan}
             onTacticsChange={setTactics}
           />
+          <PlayerRolesPanel team={selectedTeam} tactics={tactics} onChange={setTactics} />
           </>
         )}
         {activeView === 'Schedule' && (
@@ -2483,7 +2486,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (playoffResults.includes(game)) setPlayoffResults(replace);
               else setResults(replace);
             }}
-            latestLiveResult={[...results, ...playoffResults].reverse().find((game) => game.liveReplay) ?? null}
+            latestLiveResult={[...results, ...playoffResults].reverse().find((game) => game.liveReplay && (game.homeTeamId === selectedTeam.id || game.awayTeamId === selectedTeam.id)) ?? null}
             latestConditionReport={latestConditionReport}
             latestResult={latestResult}
             results={results}
@@ -2531,6 +2534,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onCoachLive={userInNextPlayoffGame ? () => handlePlayToHalftime(true, true) : undefined}
           />}
         {activeView === 'Training' && <>
+          {!(detailedTraining?.enabled && (detailedThisFixture || champion)) && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
+            onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />}
           {trainingMonthData && <TeamTrainingCalendar calendar={trainingMonthData}
             initialDay={trainingSelectedDate} busy={isSimulating} enabled={Boolean(detailedTraining?.enabled)} repeatingPreset={detailedTraining?.recurring}
             coachName={dutyLead(routine.department, 'training').member.name}
@@ -2559,8 +2564,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               });
               if (next) { setSelectedTeamState(next.team); setCareerHistory(next.history); }
             }} />
-          {!(detailedTraining?.enabled && (detailedThisFixture || champion)) && <TrainingScreen team={selectedTeam} trainingFocus={trainingFocus} routine={routine} preparationDue={preparationDue}
-            onTrainingFocusChange={setTrainingFocus} onIndividualPlan={(plan) => setRoutine((current) => planIndividualTraining(current, plan))} />}
+
         </>}
         {activeView === 'Analytics' && (
           <AnalyticsScreen results={[...results, ...playoffResults]} teams={effectiveTeams} userTeamId={selectedTeam.id} />
@@ -2634,6 +2638,7 @@ type MatchDayPanelProps = {
   isSimulating: boolean;
   nextAwayTeam: Team | null;
   nextFixture: Fixture | undefined;
+  nextGameLabel: string;
   nextHomeTeam: Team | null;
   opponentName?: string;
   opponentTurnaround?: string;
@@ -2653,7 +2658,7 @@ type MatchDayPanelProps = {
 
 function HardwoodSignature() {
   return <div className="gm-game-signature">
-    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} alt="Hardwood Dynasty" />
+    <img src={`${import.meta.env.BASE_URL}art/hardwood-dynasty-mini.webp`} alt="Hardwood Champions" />
   </div>;
 }
 
@@ -2661,12 +2666,12 @@ function MatchDayPanel({
   currentRound, remainingRegularGames, championName, openPlayoffs, openSummary, finishSeason,
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
-  nextMatchupOdds, opponentName, opponentTurnaround, briefing, pairing, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent,
+  nextMatchupOdds, opponentName, opponentTurnaround, briefing, pairing, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent, nextGameLabel,
   leagueName, hasRivalBids, openFreeAgents,
 }: MatchDayPanelProps) {
   return (
     <article id="match-day" className="panel match-day-panel" aria-labelledby="match-day-label" tabIndex={-1}>
-      <p id="match-day-label" className="eyebrow">Match day</p>
+      <p id="match-day-label" className="eyebrow">{nextFixture ? nextGameLabel : "Games"}</p>
       {simNotice && <p className="match-day-notice" role="status">{simNotice}</p>}
       {nextFixture && nextHomeTeam && nextAwayTeam ? (
         <>
@@ -2775,7 +2780,7 @@ function DashboardView({
     <section className="dashboard-grid gm-dashboard">
       <article className="panel stat-panel">
         <p className="eyebrow">League position</p>
-        <strong>{position && userStanding?.played ? getOrdinalPosition(position) : '—'}</strong>
+        <strong>{position && userStanding?.played ? getOrdinalPosition(position) : 'Unranked'}</strong>
         <span className="muted">{userStanding?.played ? `${record} after ${userStanding.played} game${userStanding.played === 1 ? '' : 's'}` : results.length ? `${record} · Live standings` : 'Awaiting first game'}</span>
       </article>
 

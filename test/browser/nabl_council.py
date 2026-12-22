@@ -16,6 +16,9 @@ with sync_playwright() as pw:
     page.get_by_label('Career name').fill('Council QA')
     button('Import and continue').click()
     button('Draft Room').click()
+    rules = page.get_by_text('Lottery rules', exact=True)
+    if rules.locator('..').get_attribute('open') is None:
+        rules.click()
     expect(page.get_by_role('status', name='Active lottery weights')).to_contain_text('Standard lottery')
     button('Summary').click()
     council = page.get_by_role('article', name='Board of Governors meeting')
@@ -38,16 +41,25 @@ with sync_playwright() as pw:
     expect(page.get_by_role('article', name='Confirmed league decision')).to_contain_text('Season 4 will use equal lottery weights')
     button('Close phone').click()
     button('Draft Room').click()
+    rules = page.get_by_text('Lottery rules', exact=True)
+    if rules.locator('..').get_attribute('open') is None:
+        rules.click()
     expect(page.get_by_role('status', name='Active lottery weights')).to_contain_text('Standard lottery')
 
     button('Summary').click()
     button('Start Season 4').click()
     button('Draft Room').click()
+    rules = page.get_by_text('Lottery rules', exact=True)
+    if rules.locator('..').get_attribute('open') is None:
+        rules.click()
     expect(page.get_by_role('status', name='Active lottery weights')).to_contain_text('Equal-weight trial')
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)
     page.reload()
     button('Continue').click()
     button('Draft Room').click()
+    rules = page.get_by_text('Lottery rules', exact=True)
+    if rules.locator('..').get_attribute('open') is None:
+        rules.click()
     expect(page.get_by_role('status', name='Active lottery weights')).to_contain_text('Equal-weight trial')
     assert not errors, errors
     print(vote)

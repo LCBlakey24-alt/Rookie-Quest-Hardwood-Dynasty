@@ -21,7 +21,7 @@
   }
 
   .gm-title-menu, .gm-menu-pane, .gm-setup-page > section,
-  .live-coaching-page > .live-coaching {
+  .live-match-workspace > .live-coaching {
     animation: hdm-view-fade var(--hd-view-duration) var(--hd-ease-out);
   }
   body:not(.reduced-motion) .gm-career-view {

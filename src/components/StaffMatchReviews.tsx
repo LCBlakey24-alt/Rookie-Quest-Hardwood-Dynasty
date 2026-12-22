@@ -18,11 +18,10 @@ export function StaffMatchReviews({ game, teamId, department, request, openTacti
   return (
     <article className="panel match-analysis-panel" aria-labelledby="staff-reviews-title">
       <div>
-        <p className="eyebrow">Post-match opinions</p>
         <h3 id="staff-reviews-title">Staff reviews</h3>
-        <p className="muted">Staff can disagree or miss things. The box score stays the same.</p>
+        <p className="muted">Staff opinions are separate from the box score.</p>
       </div>
-      {authors.length === 0 && <p>No staff review for this match. You can read the numbers yourself or ask someone below.</p>}
+      {authors.length === 0 && <p>No staff review yet.</p>}
       {authors.map(({ staff, source }) => {
         const notes = presentStaffReview(buildStaffMatchNotes(game, report, staff), staff.temperament, !!report.details);
         const next = notes.adjustment;

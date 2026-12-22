@@ -31,8 +31,10 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
       <div className="section-heading"><p className="eyebrow">{pathway}</p><h3>Club Academy</h3></div>
       <span className="chip">{academy.prospects.length} registered · Season {season}</span>
     </div>
-    <p className="muted">The {team.name} intake is attached to your club. Eligible players can join the senior squad directly, without going through a draft.</p>
-    <p className="muted">Academy rules: ages 16–{ACADEMY_FINAL_AGE}, senior promotion from {ACADEMY_SENIOR_MIN_AGE}, and a {ACADEMY_DEAL_YEARS}-season youth deal at {formatMoney(ACADEMY_DEAL_WAGE)}/year. Promotions use an available senior squad place and wage budget.</p>
+    <p className="muted">Promote eligible prospects directly to your senior squad.</p>
+    <details><summary>Academy and promotion rules</summary>
+      <p className="muted">Academy ages: 16–{ACADEMY_FINAL_AGE}. Senior promotion starts at {ACADEMY_SENIOR_MIN_AGE} and requires a squad place and wage budget. Youth deals last {ACADEMY_DEAL_YEARS} seasons at {formatMoney(ACADEMY_DEAL_WAGE)}/year.</p>
+    </details>
     <label>Academy scout <select value={scout?.id ?? ''} disabled={!scout || blocked} onChange={(event) => setScoutId(event.target.value)}>
       {!scout && <option value="">No scout available</option>}
       {scouts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}

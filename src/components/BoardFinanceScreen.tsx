@@ -35,7 +35,7 @@ type FinanceSnapshot = {
 };
 
 export function BoardFinanceScreen({ boardConfidence, employment, onReviewContracts, onReviewTrades, onTransfers, tradeWindow, careerState, selectedTeam, standings, userStanding, matchday, children }: BoardFinanceScreenProps) {
-  const leaguePosition = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
+  const leaguePosition = userStanding?.played ? standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1 : 0;
   const model = createFinanceSnapshot(selectedTeam, leaguePosition, standings.length);
   const season = careerState?.currentSeason ?? 1;
   const fees = transferFinances({ season, moves: careerState ? transferMoves(careerState.careerHistory, season) : [] }, selectedTeam);
@@ -59,27 +59,29 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <div>
           <p className="eyebrow">Board & Finance</p>
           <h3>{selectedTeam.name} club office</h3>
-          <p className="muted">Board confidence, contract wages and modelled season finances.</p>
-          <p className="muted">Amounts in {code}. Change currency in Settings. Season forecasts are separate from recorded matchday receipts.</p>
+          <p className="muted">Amounts in {code}. Change currency in Settings. Season forecasts are separate from actual matchday receipts.</p>
         </div>
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
 
-      {children}
-      <CareerStatusPanel careerState={careerState} />
+      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
       {budget && signingLimit !== undefined && <article className="panel" aria-label="Player payroll budget">
         <div className="panel-header"><div><p className="eyebrow">Recruitment</p><h3>Player payroll budget</h3></div>
-          <span className="chip">{exact(Math.max(0, signingLimit - finance.currentWages))} room / yr</span></div>
+          <span className="chip">{exact(Math.max(0, signingLimit - finance.currentWages))} available per year</span></div>
         <ul>
           <li>Annual player budget: {exact(signingLimit)}</li>
           <li>Already committed: {exact(finance.currentWages)} / yr</li>
-          <li>League and club base: {exact(budget.base)} / yr</li>
-          <li>League backing: {exact(budget.leagueBacking)} ({budget.growth}%)</li>
-          <li>Last season’s club performance award: {exact(budget.performanceBonus)}</li>
-          {budget.matchdayAllowance > 0 && <li>Matchday surplus reinvested: {exact(budget.matchdayAllowance)} / yr</li>}
           {employment && <li>Separate board wage target: {exact(employment.wageBudget)} / yr</li>}
         </ul>
-        <p className="muted">Finish in the top quarter to earn a one-season award. League backing grows if at least 30% of regular-season games finish within eight points.</p>
+        <details><summary>How the budget is set</summary>
+          <ul>
+            <li>League and club base: {exact(budget.base)} / yr</li>
+            <li>League backing: {exact(budget.leagueBacking)} ({budget.growth}%)</li>
+            <li>Last season’s club performance award: {exact(budget.performanceBonus)}</li>
+            {budget.matchdayAllowance > 0 && <li>Matchday surplus reinvested: {exact(budget.matchdayAllowance)} / yr</li>}
+          </ul>
+          <p className="muted">Finish in the top quarter to earn a one-season award. League backing grows if at least 30% of regular-season games finish within eight points.</p>
+        </details>
       </article>}
       <article className="panel" aria-label="Transfer finances">
         <div className="panel-header">
@@ -91,8 +93,6 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           Unspent fees expire when the new season begins.</p>
         {onTransfers && <button type="button" className="secondary-action" onClick={onTransfers}>Open transfer market</button>}
       </article>
-      {matchday}
-      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
       {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
         <h3>Board wage action</h3>
         <p>{employment.wageReview.status === 'Cleared' ? 'Payroll recovery cleared.'
@@ -209,6 +209,9 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         </article>
       </section>
 
+      {matchday}
+      {children}
+      <details><summary>Career record</summary><CareerStatusPanel careerState={careerState} /></details>
     </section>
   );
 }

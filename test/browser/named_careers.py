@@ -95,7 +95,7 @@ with sync_playwright() as playwright:
     exported = Path(download.value.path()).read_bytes()
     upload = page.get_by_label('Import a save file')
     upload.set_input_files({'name': 'invalid.json', 'mimeType': 'application/json', 'buffer': b'invalid'})
-    expect(page.get_by_text('This file could not be read as a Hardwood Dynasty save.', exact=False)).to_be_visible()
+    expect(page.get_by_text('This file could not be read as a Hardwood Champions save.', exact=False)).to_be_visible()
     upload.set_input_files({'name': 'orlando.json', 'mimeType': 'application/json', 'buffer': exported})
     page.get_by_label('Career name').fill('Orlando Imported')
     page.get_by_role('button', name='Import and continue').click()

@@ -147,7 +147,8 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
             number, face, position, league, clubId, games: [] });
         }}>
           {slots.length > 0 && <h2>Create a rookie</h2>}
-          <label>Player name<input required maxLength={40} value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></label>
+          <p className="muted">Player career preview: train, choose your role and play a season from the locker room.</p>
+          <label>Player name (required)<input aria-label="Player name" required maxLength={40} value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></label>
           <div className="solo-fields"><label>Position<select aria-label="Position" value={position} onChange={e => setPosition(e.target.value as Position)}>
             {soloPositions.map(p => <option key={p}>{p}</option>)}</select></label>
           <label>Jersey number<input required inputMode="numeric" pattern="[0-9]{1,2}" maxLength={2} value={number} onChange={e => setNumber(e.target.value)} /></label></div>
@@ -156,6 +157,8 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
             const key = e.target.value as LeagueKey; setLeague(key); setClubId(competitions[key].teams[0].id);
           }}>{leagueKeys.map(key => <option key={key} value={key}>{key} · {competitions[key].region}</option>)}</select></label>
           <label>Club<select aria-label="Club" value={clubId} onChange={e => setClubId(e.target.value)}>{competition.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label></div>
+          {!name.trim() && <p className="muted">Enter a player name to start your career.</p>}
+          {name.trim() && !/^\d{1,2}$/.test(number) && <p className="muted">Enter a one- or two-digit jersey number.</p>}
           <button className="solo-primary" disabled={!name.trim() || !/^\d{1,2}$/.test(number)}>Sign rookie contract <ArrowRight size={17}/></button>
         </form> : <section className="solo-panel solo-match">
           <h2>Season {season} · Age {player!.age}</h2><dl className="solo-stats">

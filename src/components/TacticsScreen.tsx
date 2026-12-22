@@ -37,7 +37,7 @@ const tacticalGroups = [
   {
     key: 'defensiveStyle',
     label: 'Defensive Style',
-    helper: 'Sets the base defensive structure before future match engine modifiers.',
+    helper: 'Choose how your team defends: match up player to player, defend areas of the floor, or press.',
   },
   {
     key: 'reboundingFocus',
@@ -55,8 +55,6 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
   const rotation = normaliseRotation(team, rotationPlan);
   const starters = getSortedRotationPlayers(team, rotation).filter((player) => getRotationEntry(rotation, player.id)?.isStarter);
   const rotationPlayers = getSortedRotationPlayers(team, rotation).filter((player) => !getRotationEntry(rotation, player.id)?.isStarter);
-  const leadGuard = starters.find((player) => player.position === 'PG') ?? starters[0];
-  const interiorAnchor = starters.find((player) => player.position === 'C') ?? starters.at(-1);
   const warnings = getRotationWarnings(team, rotation);
   const maxMinutes = regulationRotationMinutes(team);
   const targetTeamMinutes = maxMinutes * STARTER_COUNT;
@@ -78,68 +76,9 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         <div>
           <p className="eyebrow">Tactical Setup</p>
           <h3>{team.name} game plan</h3>
-          <p className="muted">Review your rotation, assign minutes and choose the tactical identity that feeds into match simulation.</p>
         </div>
         <span className="chip">{team.playStyle}</span>
       </div>
-
-      <article className="panel tactics-panel" aria-label="Set-play plan">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Offensive Playbook</p>
-            <h3>Featured set play</h3>
-          </div>
-        </div>
-        <label>Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
-          const setPlay = playbookCall(event.target.value);
-          const next = { ...tactics };
-          if (setPlay) next.setPlay = setPlay;
-          else delete next.setPlay;
-          onTacticsChange(next);
-        }}>
-          <option value="">No set play</option>
-          {setPlays.map((name) => <option key={name}>{name}</option>)}
-        </select></label>
-        <p className="muted">{play ? `${playNotes[play].description} Best fit: ${playNotes[play].fit}.`
-          : 'No set play leaves your normal offensive instructions in control.'}</p>
-        {playCoach && <p className="muted"><strong>{playCoach.name}</strong> · {playCoach.style} · favours {playCoach.preferredPlay}.</p>}
-        {play && <p className="muted">{pair ? `Planned rotation fit: ${pair.handler.name} → ${pair.receiver.name}. They must share the floor to link up in Coach Live.`
-          : 'No healthy handler-and-receiver fit in the planned rotation. The set still influences shot choices, but there is no matching combination shown.'}
-          {playCoach?.preferredPlay === play && pair ? ' Coach and player styles match for the intended shot.' : ''}</p>}
-      </article>
-
-      <section className="tactics-grid">
-        <article className="panel tactics-panel court-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Starting Five</p>
-              <h3>On-court unit</h3>
-            </div>
-            <span className="chip">{starters.length}/{STARTER_COUNT} starters</span>
-          </div>
-
-          <div className="court-layout">
-            {starters.map((player) => (
-              <PlayerTile player={player} rotation={rotation} key={player.id} />
-            ))}
-          </div>
-        </article>
-
-        <article className="panel tactics-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Bench Rotation</p>
-              <h3>Second unit</h3>
-            </div>
-            <span className="chip">{rotationPlayers.filter((player) => (getRotationEntry(rotation, player.id)?.minutes ?? 0) > 0).length} active bench</span>
-          </div>
-          <div className="rotation-list">
-            {rotationPlayers.map((player) => (
-              <RotationRow player={player} rotation={rotation} key={player.id} />
-            ))}
-          </div>
-        </article>
-      </section>
 
       <article className="panel tactics-panel">
         <div className="panel-header">
@@ -204,6 +143,64 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         </div>
       </article>
 
+      <article className="panel tactics-panel" aria-label="Set-play plan">
+        <div className="panel-header">
+          <div>
+            <p className="eyebrow">Offensive Playbook</p>
+            <h3>Featured set play</h3>
+          </div>
+        </div>
+        <label>Set play <select aria-label="Set play" value={play ?? ''} onChange={(event) => {
+          const setPlay = playbookCall(event.target.value);
+          const next = { ...tactics };
+          if (setPlay) next.setPlay = setPlay;
+          else delete next.setPlay;
+          onTacticsChange(next);
+        }}>
+          <option value="">No set play</option>
+          {setPlays.map((name) => <option key={name}>{name}</option>)}
+        </select></label>
+        <p className="muted">{play ? `${playNotes[play].description} Best fit: ${playNotes[play].fit}.`
+          : 'No set play leaves your normal offensive instructions in control.'}</p>
+        {playCoach && <p className="muted"><strong>{playCoach.name}</strong> · {playCoach.style} · favours {playCoach.preferredPlay}.</p>}
+        {play && <p className="muted">{pair ? `Planned rotation fit: ${pair.handler.name} → ${pair.receiver.name}. They must share the floor to link up in Coach Live.`
+          : 'No healthy handler-and-receiver fit in the planned rotation. The set still influences shot choices, but there is no matching combination shown.'}
+          {playCoach?.preferredPlay === play && pair ? ' Coach and player styles match for the intended shot.' : ''}</p>}
+      </article>
+
+      <section className="tactics-grid">
+        <article className="panel tactics-panel court-panel">
+          <div className="panel-header">
+            <div>
+              <p className="eyebrow">Starting Five</p>
+              <h3>On-court unit</h3>
+            </div>
+            <span className="chip">{starters.length}/{STARTER_COUNT} starters</span>
+          </div>
+
+          <div className="court-layout">
+            {starters.map((player) => (
+              <PlayerTile player={player} rotation={rotation} key={player.id} />
+            ))}
+          </div>
+        </article>
+
+        <article className="panel tactics-panel">
+          <div className="panel-header">
+            <div>
+              <p className="eyebrow">Bench Rotation</p>
+              <h3>Second unit</h3>
+            </div>
+            <span className="chip">{rotationPlayers.filter((player) => (getRotationEntry(rotation, player.id)?.minutes ?? 0) > 0).length} active bench</span>
+          </div>
+          <div className="rotation-list">
+            {rotationPlayers.map((player) => (
+              <RotationRow player={player} rotation={rotation} key={player.id} />
+            ))}
+          </div>
+        </article>
+      </section>
+
       <section className="tactics-grid tactics-grid-wide">
         <article className="panel tactics-panel">
           <div className="panel-header">
@@ -253,21 +250,6 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
           </div>
         </article>
 
-        <article className="panel tactics-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Tactical Notes</p>
-              <h3>Assistant view</h3>
-            </div>
-            <span className="chip">Scouting</span>
-          </div>
-          <div className="assistant-notes">
-            <Note title="Primary handler" body={`${leadGuard?.name ?? 'Your lead guard'} should control tempo and organise early offence.`} />
-            <Note title="Interior anchor" body={`${interiorAnchor?.name ?? 'Your centre'} gives the side its defensive base around the rim.`} />
-            <Note title="Current plan" body={`${tactics.pace} pace, ${tactics.offensiveFocus.toLowerCase()} offence, ${tactics.defensiveStyle.toLowerCase()} defence.`} />
-            <Note title="Minutes plan" body={`Current expected workload is ${totalMinutes} team minutes. Target is ${targetTeamMinutes}.`} />
-          </div>
-        </article>
       </section>
     </section>
   );

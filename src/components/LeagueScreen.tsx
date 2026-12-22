@@ -40,15 +40,17 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
   const userStanding = userGroup.rows.find((standing) => standing.teamId === userTeamId);
   const userRank = userStanding ? userGroup.rows.indexOf(userStanding) + 1 : 0;
   const qualifying = userGroup.rows.filter((row) => qualifies(zones.get(row.teamId) ?? 'Outside')).length;
-  const started = standings.some((row) => row.played > 0);
-  const leader = started ? [...standings].sort((a, b) => b.winPercentage - a.winPercentage || b.pointDifference - a.pointDifference)[0] : undefined;
-  const lastIn = started ? userGroup.rows[qualifying - 1] : undefined;
-  const firstOut = started ? userGroup.rows[qualifying] : undefined;
-  const playoffTeams = userGroup.rows.slice(0, qualifying);
-  const chasingTeams = userGroup.rows.slice(qualifying);
-  const bestPointDifference = [...standings].sort((a, b) => b.pointDifference - a.pointDifference)[0];
-  const bestOffence = [...standings].sort((a, b) => b.pointsFor - a.pointsFor)[0];
-  const bestDefence = [...standings].sort((a, b) => a.pointsAgainst - b.pointsAgainst)[0];
+  // Nobody is ranked, leads or chases before playing a game.
+  const played = standings.filter((row) => row.played > 0);
+  const ranked = userGroup.rows.map((standing, index) => ({ standing, rank: index + 1 })).filter(({ standing }) => standing.played > 0);
+  const leader = [...played].sort((a, b) => b.winPercentage - a.winPercentage || b.pointDifference - a.pointDifference)[0];
+  const lastIn = userGroup.rows[qualifying - 1]?.played ? userGroup.rows[qualifying - 1] : undefined;
+  const firstOut = userGroup.rows[qualifying]?.played ? userGroup.rows[qualifying] : undefined;
+  const playoffTeams = ranked.filter(({ rank }) => rank <= qualifying);
+  const chasingTeams = ranked.filter(({ rank }) => rank > qualifying);
+  const bestPointDifference = [...played].sort((a, b) => b.pointDifference - a.pointDifference)[0];
+  const bestOffence = [...played].sort((a, b) => b.pointsFor / b.played - a.pointsFor / a.played)[0];
+  const bestDefence = [...played].sort((a, b) => a.pointsAgainst / a.played - b.pointsAgainst / b.played)[0];
   const final = gamesPlayed >= totalGames;
   const where = userGroup.name ? ` in the ${userGroup.name}` : '';
 
@@ -79,10 +81,10 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
       </article>}
 
       <section className="league-summary-grid">
-        <SummaryCard label="Your Position" value={userStanding?.played ? ordinal(userRank) : '—'}
-          helper={userStanding?.played ? `${zoneHelper[zones.get(userTeamId) ?? 'Outside']}${where}` : 'Ranked after your first game'} />
+        <SummaryCard label="Your Position" value={userStanding?.played ? ordinal(userRank) : 'Unranked'}
+          helper={userStanding?.played ? `${zoneHelper[zones.get(userTeamId) ?? 'Outside']}${where}` : 'No games played'} />
         <SummaryCard label="League Leader" value={leader?.shortName ?? '—'} helper={leader ? `${leader.wins}-${leader.losses} · ${formatPercentage(leader.winPercentage)}` : 'Awaiting results'} />
-        <SummaryCard label="Playoff Cutline" value={lastIn?.shortName ?? '—'}
+        <SummaryCard label="Final playoff place" value={lastIn?.shortName ?? '—'}
           helper={lastIn && firstOut ? `${firstOut.shortName} chasing from ${ordinal(qualifying + 1)}` : `Top ${qualifying} qualify${tables.length > 1 ? ' in each table' : ''}`} />
         <SummaryCard label="Games Remaining" value={Math.max(0, totalGames - gamesPlayed).toLocaleString('en-GB')} helper="Before playoff seeding locks" />
       </section>
@@ -119,20 +121,19 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
 
       {children}
 
-      {focusMode === 'League' && <>
+      {focusMode === 'League' && played.length > 0 && <>
         <section className="league-summary-panels">
         <article className="panel league-mini-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Table Intelligence</p>
-              <h3>Race notes</h3>
+              <h3>Playoff race</h3>
             </div>
-            <span className="chip">Scout view</span>
+            <span className="chip">{gamesPlayed === totalGames ? "Final" : "Provisional"}</span>
           </div>
           <div className="assistant-notes">
             <LeagueNote title="Title race" body={leader ? `${leader.teamName} currently set the pace at ${leader.wins}-${leader.losses}.` : 'The title race will form after fixtures are played.'} />
             <LeagueNote title="Playoff bubble" body={lastIn && firstOut ? `${lastIn.teamName} hold ${ordinal(qualifying)}${where} while ${firstOut.teamName} chase from ${ordinal(qualifying + 1)}.` : 'The playoff bubble is not active yet.'} />
-            <LeagueNote title="Your situation" body={userStanding?.played ? `${userStanding.teamName} are ${ordinal(userRank)}${where} with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Your position appears after your first game.'} />
+            <LeagueNote title="Your situation" body={userStanding?.played ? `${userStanding.teamName} are ${ordinal(userRank)}${where} with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.` : 'Your team has not played yet.'} />
           </div>
         </article>
 
@@ -145,9 +146,9 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
             <span className="chip">Team form</span>
           </div>
           <div className="assistant-notes">
-            <LeagueNote title="Best offence" body={started && bestOffence ? `${bestOffence.teamName} lead scoring with ${bestOffence.pointsFor} points.` : 'Awaiting games.'} />
-            <LeagueNote title="Best defence" body={started && bestDefence ? `${bestDefence.teamName} have allowed ${bestDefence.pointsAgainst} points.` : 'Awaiting games.'} />
-            <LeagueNote title="Best differential" body={started && bestPointDifference ? `${bestPointDifference.teamName} sit at ${bestPointDifference.pointDifference >= 0 ? '+' : ''}${bestPointDifference.pointDifference}.` : 'Awaiting games.'} />
+            <LeagueNote title="Best offence" body={bestOffence ? `${bestOffence.teamName} score ${(bestOffence.pointsFor / bestOffence.played).toFixed(1)} points per game.` : 'Awaiting games.'} />
+            <LeagueNote title="Best defence" body={bestDefence ? `${bestDefence.teamName} allow ${(bestDefence.pointsAgainst / bestDefence.played).toFixed(1)} points per game.` : 'Awaiting games.'} />
+            <LeagueNote title="Best differential" body={bestPointDifference ? `${bestPointDifference.teamName} sit at ${bestPointDifference.pointDifference >= 0 ? '+' : ''}${bestPointDifference.pointDifference}.` : 'Awaiting games.'} />
           </div>
         </article>
       </section>
@@ -159,9 +160,9 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
               <p className="eyebrow">Playoff Zone{userGroup.name ? ` · ${userGroup.name}` : ''}</p>
               <h3>Top {qualifying}</h3>
             </div>
-            <span className="chip">In</span>
+            <span className="chip">{gamesPlayed === totalGames ? "Qualified" : "Current places"}</span>
           </div>
-          <MiniTeamList logoSources={logoSources} standings={playoffTeams} />
+          <MiniTeamList logoSources={logoSources} rows={playoffTeams} />
         </article>
 
         <article className="panel league-mini-panel">
@@ -170,9 +171,9 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
               <p className="eyebrow">Chasing Pack</p>
               <h3>Outside looking in</h3>
             </div>
-            <span className="chip">Out</span>
+            <span className="chip">{gamesPlayed === totalGames ? "Not qualified" : "Current places"}</span>
           </div>
-          <MiniTeamList logoSources={logoSources} standings={chasingTeams} startRank={qualifying + 1} />
+          <MiniTeamList logoSources={logoSources} rows={chasingTeams} />
         </article>
         </section>
       </>}
@@ -241,16 +242,16 @@ function SummaryCard({ label, value, helper }: SummaryCardProps) {
 
 type MiniTeamListProps = {
   logoSources: Map<string, string | undefined>;
-  standings: Standing[];
-  startRank?: number;
+  /** Clubs that have played, each with its place in the table it belongs to. */
+  rows: { standing: Standing; rank: number }[];
 };
 
-function MiniTeamList({ logoSources, standings, startRank = 1 }: MiniTeamListProps) {
+function MiniTeamList({ logoSources, rows }: MiniTeamListProps) {
   return (
     <div className="league-mini-list">
-      {standings.map((standing, index) => (
+      {rows.map(({ standing, rank }) => (
         <div className="league-mini-row" key={standing.teamId}>
-          <span>{startRank + index}</span>
+          <span>{rank}</span>
           <TeamLogo teamId={standing.teamId} teamName={standing.teamName} logoSrc={logoSources.get(standing.teamId)} size={24} className="team-mini-logo" />
           <strong>{standing.shortName}</strong>
           <em>{standing.wins}-{standing.losses}</em>

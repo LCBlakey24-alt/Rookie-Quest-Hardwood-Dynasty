@@ -23,8 +23,9 @@ type PlayoffsScreenProps = {
 };
 
 const qualifies = (zone: TableZone) => zone === 'Playoffs' || zone === 'Play-In' || zone === 'Promotion' || zone === 'Promotion playoffs';
-const zoneStatus: Record<TableZone, string> = {
-  Playoffs: 'In', 'Play-In': 'Play-In', Outside: 'Out', Relegation: 'Out', Promotion: 'Up', 'Promotion playoffs': 'In',
+const zoneLabel: Record<TableZone, string> = {
+  Playoffs: 'Playoff place', 'Play-In': 'Play-in place', Outside: 'Outside the playoff places', Relegation: 'Relegation place',
+  Promotion: 'Automatic promotion place', 'Promotion playoffs': 'Promotion playoff place',
 };
 
 /** One Playoffs page for every league: the race before the bracket exists, then the bracket stage by stage. */
@@ -35,7 +36,6 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
   }
   const { champion, seeds, stages, next, eliminated } = view;
   const topSeed = seeds[0];
-  const lowestSeed = [...seeds].sort((a, b) => b.seed - a.seed || a.standing.winPercentage - b.standing.winPercentage)[0];
   const userSeed = seeds.find((seed) => seed.standing.teamId === userTeamId);
   const ties = stages.flatMap((stage) => stage.ties);
   const decided = ties.filter((tie) => tie.winnerId).length;
@@ -56,8 +56,7 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
 
       <section className="playoff-summary-grid">
         <SummaryCard label="Top Seed" value={topSeed?.standing.shortName ?? '—'} helper={topSeed ? topSeed.standing.teamName : 'Awaiting bracket'} />
-        <SummaryCard label="Lowest Seed" value={lowestSeed?.standing.shortName ?? '—'} helper={lowestSeed ? lowestSeed.standing.teamName : 'Awaiting bracket'} />
-        <SummaryCard label="Your Status" value={userSeed ? `Seed ${userSeed.seed}` : 'Missed'} helper={userState} />
+        <SummaryCard label="Your Status" value={userSeed ? `Seed ${userSeed.seed}` : 'Did not qualify'} helper={userState} />
         <SummaryCard label="Champion" value={champion?.standing.shortName ?? 'TBD'} helper={champion ? champion.standing.teamName : 'Final pending'} />
       </section>
 
@@ -76,19 +75,6 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
           </div>
         </article>
 
-        <article className="panel playoff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Race Story</p>
-              <h3>Seeds and threats</h3>
-            </div>
-            <span className="chip">Scout view</span>
-          </div>
-          <div className="assistant-notes">
-            <PlayoffNote title="Favourite" body={topSeed ? `${topSeed.standing.teamName} ${champion ? 'entered' : 'enter'} as the top seed with a ${topSeed.standing.wins}-${topSeed.standing.losses} record.` : 'No favourite yet.'} />
-            <PlayoffNote title="Dark horse" body={lowestSeed ? describeDarkHorse(lowestSeed.standing, eliminated, champion) : 'No dark horse yet.'} />
-          </div>
-        </article>
       </section>
 
       {next && <div className="playoff-actions">
@@ -113,27 +99,33 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
   );
 }
 
-/** Before the bracket exists: who is in the playoff places right now. */
+/** Before the bracket exists: who is in the playoff places right now. Nobody is ranked before a game is played. */
 function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userTeamId }: {
   league: LeagueKey; gamesPlayed: number; totalGames: number; standings: Standing[]; groups: TableGroup[]; userTeamId: string;
 }) {
   const group = groups.find((g) => g.rows.some((row) => row.teamId === userTeamId)) ?? groups[0];
   const zones = group.rows.map((_, index) => tableZone(league, group.rows, index, standings));
+  const places = (zone: TableZone) => zones.filter((row) => row === zone).length;
   const qualifying = zones.filter(qualifies).length;
-  const started = standings.some((row) => row.played > 0);
+  const each = groups.length > 1 ? ' in each table' : '';
+  const rule = places('Promotion') || places('Promotion playoffs')
+    ? `The top ${places('Promotion') === 1 ? 'club goes' : `${places('Promotion')} clubs go`} up automatically and the next ${places('Promotion playoffs')} enter the promotion playoffs.`
+    : places('Play-In') ? `The top ${places('Playoffs')}${each} qualify directly and the next ${places('Play-In')} enter the play-in.`
+      : `The top ${qualifying}${each} qualify.`;
   const userIndex = group.rows.findIndex((row) => row.teamId === userTeamId);
   const userZone = userIndex >= 0 ? zones[userIndex] : 'Outside';
-  const cut = started ? group.rows[qualifying - 1] : undefined;
+  const ranked = Boolean(group.rows[userIndex]?.played);
+  const cut = group.rows[qualifying - 1]?.played ? group.rows[qualifying - 1] : undefined;
   const where = group.name ? ` in the ${group.name}` : '';
-  const projected = group.rows.slice(0, qualifying).map((standing, index) => ({ seed: index + 1, standing }));
+  const projected = group.rows.slice(0, qualifying).map((standing, index) => ({ seed: index + 1, standing })).filter((seed) => seed.standing.played > 0);
 
   return (
     <section className="playoffs-screen">
       <div className="screen-heading">
         <div>
           <p className="eyebrow">{league} Playoffs</p>
-          <h3>Playoff race locked</h3>
-          <p className="muted">Finish the regular season before the postseason bracket is generated.</p>
+          <h3>Playoffs begin after the regular season</h3>
+          <p className="muted">{rule} Matchups are set after the final regular-season game.</p>
         </div>
         <span className="chip">{gamesPlayed.toLocaleString('en-GB')}/{totalGames.toLocaleString('en-GB')} games played</span>
       </div>
@@ -141,34 +133,18 @@ function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userT
       <section className="playoff-summary-grid">
         <SummaryCard label="Games Remaining" value={Math.max(0, totalGames - gamesPlayed).toLocaleString('en-GB')} helper="Regular season fixtures left" />
         <SummaryCard label="Playoff Places" value={`Top ${qualifying}`} helper={groups.length > 1 ? 'In each table' : 'Qualify for postseason'} />
-        <SummaryCard label="Current Cut" value={cut?.shortName ?? '—'} helper={cut ? `${ordinal(qualifying)} place right now${where}` : 'Set after the first games'} />
-        <SummaryCard label="Your Status" value={started ? zoneStatus[userZone] : '—'} helper={started ? 'Based on current table' : 'Set after the first games'} />
+        <SummaryCard label="Final playoff place" value={cut?.shortName ?? '—'} helper={cut ? `Current ${ordinal(qualifying)} place${where}` : 'Set after the first games'} />
+        <SummaryCard label="Your projection" value={!ranked ? 'Unranked' : qualifies(userZone) ? ordinal(userIndex + 1) : `Outside top ${qualifying}`}
+          helper={ranked ? `${zoneLabel[userZone]}${where} · Based on current standings` : 'Set after your first game'} />
       </section>
 
-      <section className="result-grid">
-        <article className="panel playoff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Playoff Picture</p>
-              <h3>Current projection</h3>
-            </div>
-            <span className="chip">Locked after season</span>
-          </div>
-          <div className="assistant-notes">
-            <PlayoffNote title="Top seed" body={started && group.rows[0] ? `${group.rows[0].teamName} currently lead the playoff race${where}.` : 'No playoff race yet.'} />
-            <PlayoffNote title="Cutline" body={cut ? `${cut.teamName} currently hold the final playoff place${where}.` : `The top ${qualifying} will qualify once the table forms.`} />
-            <PlayoffNote title="Your path" body={!started ? 'Your path appears after the first games.' : qualifies(userZone) ? `Your club is currently ${ordinal(userIndex + 1)}${where}.` : 'Your club is currently outside the playoff places.'} />
-          </div>
-        </article>
-
-        <article className="panel playoff-panel">
-          <p className="eyebrow">Current Top {qualifying}{group.name ? ` · ${group.name}` : ''}</p>
-          <h3>Projected qualifiers</h3>
-          <div className="seed-list">
-            {projected.map((seed) => <SeedTeam seed={seed} userTeamId={userTeamId} key={seed.standing.teamId} />)}
-          </div>
-        </article>
-      </section>
+      {projected.length > 0 && <article className="panel playoff-panel">
+        {group.name && <p className="eyebrow">{group.name}</p>}
+        <h3>Projected qualifiers</h3>
+        <div className="seed-list">
+          {projected.map((seed) => <SeedTeam seed={seed} userTeamId={userTeamId} key={seed.standing.teamId} />)}
+        </div>
+      </article>}
     </section>
   );
 }
@@ -244,13 +220,6 @@ function SeedTeam({ resultScore, seed, userTeamId, winnerId }: { resultScore?: n
       {typeof resultScore === 'number' && <em>{resultScore}</em>}
     </div>
   );
-}
-
-/** The lowest seed's story so far: still alive, knocked out, or champions. */
-function describeDarkHorse(team: Standing, eliminated: Set<string>, champion: PlayoffSeed | null) {
-  if (champion?.standing.teamId === team.teamId) return `${team.teamName} went from the lowest seed to champions.`;
-  return eliminated.has(team.teamId) ? `${team.teamName} entered as the lowest seed and have been knocked out.`
-    : `${team.teamName} are the lowest seed but still alive in the bracket.`;
 }
 
 function ordinal(position: number) {

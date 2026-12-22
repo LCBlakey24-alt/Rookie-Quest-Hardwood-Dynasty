@@ -226,7 +226,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             <span>{points && <b className="feed-points" aria-hidden="true">+{points[1] ?? points[2]}</b>}{stamp ? stamp[2] : line}</span>
           </li>;
         })}</ol>
-          : <p className="muted">No recorded events to show for this period yet.</p>}
+          : <p className="muted">{time.total === 0 && !animating ? "Waiting for tip-off." : highlights ? "No key plays in this period yet." : "No plays in this period yet."}</p>}
       </section>
       <LivePeriodScores live={live} totals={time} displayed={displayed} home={match.home.team} away={match.away.team} />
     </div>
@@ -250,7 +250,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             </select>
           </label>;
         })}
-        {strain && <p className="muted" aria-label="Court fatigue">Court fatigue shows the temporary rating loss. Bench minutes and breaks reduce it.</p>}
+        {strain && <p className="muted" aria-label="Court fatigue">Fatigue temporarily lowers ratings. Rest on the bench or during breaks.</p>}
         {limits && onWorkload && <details>
           <summary>Adjust minutes limits</summary>
           <p className="muted">Changes apply only to this game and return the lineup to automatic. Clear a limit to remove it. Medical limits remain in effect.</p>
@@ -276,7 +276,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
       <fieldset className="panel" disabled={watching || time.finished}>
-        <legend id="live-tactics" tabIndex={-1}>Tactics for the next minute or quarter</legend>
+        <legend id="live-tactics" tabIndex={-1}>Tactics for the next minute</legend>
         {live.adjustment && <p className="muted" role="status" aria-label="Plan familiarity">
           {adjustment.attack || adjustment.defence
             ? `Adjusting: ${[adjustment.attack ? `offence ${adjustment.attack} min` : '', adjustment.defence ? `defence ${adjustment.defence} min` : ''].filter(Boolean).join(' · ')}. Execution takes a temporary hit.`

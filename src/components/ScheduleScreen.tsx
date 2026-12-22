@@ -57,7 +57,7 @@ export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focus
       <CompetitionHeading league={leagueName} title={focusMode === 'My Team' ? 'My team schedule' : `${leagueName} regular season`}
         status={`${playedCount}/${fixtures.length} games played`} />
 
-      <div className="option-row" aria-label="Schedule format">
+      <div className="option-row" role="group" aria-label="Schedule format">
         <button type="button" className="secondary-action" aria-pressed={mode === 'list'} onClick={() => setMode('list')}>Fixture list</button>
         <button type="button" className="secondary-action" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Month view</button>
       </div>
@@ -84,8 +84,7 @@ export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focus
       <article className="panel schedule-panel">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Fixtures</p>
-            <h3>Round-by-round schedule</h3>
+            <h3>Fixtures by round</h3>
           </div>
           <span className="chip">{totalRounds} rounds</span>
         </div>
@@ -157,7 +156,7 @@ function FixtureScore({ result, teams }: FixtureScoreProps) {
   if (!result) {
     return (
       <div className="fixture-score pending">
-        <span>Pending</span>
+        <span>Scheduled</span>
       </div>
     );
   }

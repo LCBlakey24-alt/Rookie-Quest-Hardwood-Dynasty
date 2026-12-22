@@ -43,7 +43,7 @@ def exercise(browser, width, height, pad_id, glyph, motion):
     hit(0, 450)
     expect(page.get_by_role('heading', name='Settings')).to_be_focused()
     hit(13)
-    expect(button('Normal')).to_be_focused()
+    expect(page.get_by_role('group', name='Interface layout').get_by_role('button', name='Standard', exact=True)).to_be_focused()
     for _ in range(3):
         hit(15)
     expect(button('TV')).to_be_focused()
@@ -195,16 +195,18 @@ def check_narrow_directory(browser):
     target = button('View club offer: Orlando Comets')
     navigate_to(target, lambda: page.keyboard.press('Tab'), 50)
     card = page.get_by_role('article').filter(has=target)
-    amount = card.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd').inner_text()
-    assert re.fullmatch(r'\$[\d,]+', amount), amount
+    amount = card.locator('dt').filter(has_text='Room for new wages').locator('..').locator('dd').inner_text()
+    assert re.fullmatch(r'\$[\d,]+ / yr', amount), amount
     page.keyboard.press('Enter')
     offer = page.get_by_role('region', name='Club offer')
     expect(offer.get_by_role('heading', name='Orlando Comets', exact=True)).to_be_focused()
     budget = offer.get_by_role('region', name='Opening budget')
     budget.get_by_text('Budget breakdown', exact=True).press('Enter')
-    quoted = budget.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd')
+    quoted = budget.locator('dt').filter(has_text='Room for new wages').locator('..').locator('dd')
     expect(quoted).to_be_visible()
     expect(quoted).to_have_text(amount)
+    annual = budget.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd').inner_text()
+    assert re.fullmatch(r'[\d,]+ FU', annual), annual
     fits()
     page.keyboard.press('Escape')
     expect(target).to_be_focused()
@@ -216,7 +218,7 @@ def check_narrow_directory(browser):
     expect(page.locator('.gm-club-header')).to_contain_text('Orlando Comets')
     button('Career menu').press('Enter')
     button('Board & Finance').press('Enter')
-    expect(page.get_by_role('article', name='Player payroll budget')).to_contain_text(f'Annual player budget: {amount}')
+    expect(page.get_by_role('article', name='Player payroll budget')).to_contain_text(f'Annual player budget: {annual}')
     assert not errors, errors
     page.close()
     print('Keyboard: 390px and 320px at 150% type, league choice, Orlando offer, return focus and accepted budget passed.', flush=True)

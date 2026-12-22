@@ -54,7 +54,7 @@ export function RecruitmentCompare({ market, recruitment, publicStats, targetInf
             {scouts.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select></label>
         </div>
-        <p className="muted">Attribute ranges, background and fitness notes are the scout’s estimates. A fitness note is not medical clearance.</p>
+        <p className="muted">Scout estimates are not verified ratings or medical clearance.</p>
         <div className="recruitment-tables">
           {rows.map((entry) => {
             const { player } = entry;
@@ -72,7 +72,7 @@ export function RecruitmentCompare({ market, recruitment, publicStats, targetInf
                   return <div key={skill}><dt>{skillLabels[skill]}</dt><dd>{band ? `${band.low}–${band.high}` : 'Not scouted'}</dd></div>;
                 })}
               </dl>
-              {pending && <p role="status">{saved?.author} is scouting. Report due on the next prep step or after your next game.</p>}
+              {pending && <p role="status">{saved?.author} is scouting. Report due when you next advance or play.</p>}
               {report && <>
                 <p className="muted">{report.author} · Season {report.season} · after {report.gamesPlayed} club games</p>
                 {report.background && <p>Scout’s role estimate: {report.background.role} · {report.background.confidence} confidence</p>}

@@ -178,7 +178,7 @@ function createWindow() {
     minHeight: 720,
     fullscreen,
     show: false,
-    title: 'Hardwood Dynasty',
+    title: 'Hardwood Champions',
     backgroundColor: '#0b1118',
     autoHideMenuBar: true,
     icon: path.join(webRoot, 'art', process.platform === 'win32' ? 'hardwood-dynasty.ico' : 'hardwood-dynasty-icon.png'),
@@ -224,7 +224,7 @@ function createWindow() {
     lastWindowFailure = Date.now();
     if (again) {
       // Twice in half a minute: restarting again would loop, so say so and close.
-      dialog.showErrorBox('Hardwood Dynasty stopped unexpectedly',
+      dialog.showErrorBox('Hardwood Champions stopped unexpectedly',
         'The game stopped twice in a row, so it will close. Your careers are saved up to their last checkpoints.'
         + (saved.ok ? `\n\nA problem report is in:\n${saved.file}` : ''));
       app.quit();

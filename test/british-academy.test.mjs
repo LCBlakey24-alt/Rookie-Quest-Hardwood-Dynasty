@@ -61,7 +61,7 @@ test('screen exposes only fictional policies, public identity and named scout ra
     onScout() {}, onPromote() {},
   }));
   const plain = markup(fresh);
-  assert.match(plain, /Academy rules: ages 16/);
+  assert.match(plain, /Academy and promotion rules/);
   assert.doesNotMatch(plain, /Fictional game rules/);
   assert.match(plain, /Promote to senior squad/);
   assert.match(plain, /Joined academy Season 1 · Not scouted/);

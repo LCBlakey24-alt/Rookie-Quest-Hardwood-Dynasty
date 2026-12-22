@@ -76,7 +76,6 @@ export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege }: {
   const { scoreboard, movements, marketLeads, collegeLeads, council, transfers } = news;
   return <section aria-label="World news">
     <h3>World news</h3>
-    <p className="gm-phone-muted">Recorded events and scouting leads are separate from sampled scores in other leagues.</p>
     {!transfers?.length && !scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length && !council &&
       <p>No international reports or recorded scouting leads yet.</p>}
     {council && <article className="gm-media-card" aria-label="Confirmed league decision">
@@ -90,9 +89,9 @@ export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege }: {
         <strong>{row.player}</strong> · {row.from} → {row.to}
       </li>)}</ul>
     </article>}
-    {scoreboard.length > 0 && <article className="gm-media-card" aria-label="Simulated world scoreboard">
-      <h4>Simulated world scoreboard</h4>
-      <p>Selected outside-league fixtures follow your season progress. These are simulated snapshots, not full tables or career results.</p>
+    {scoreboard.length > 0 && <article className="gm-media-card" aria-label="Selected results from other leagues">
+      <h4>Selected results from other leagues</h4>
+      <p>Only selected simulated games are shown. These scores do not change saved league tables or career records.</p>
       <ul>{scoreboard.map(row => <li key={row.league + row.id}>
         <small>{row.competition} · {row.region} · Season {row.season}, Round {row.round}</small><br />
         {row.home} <strong>{row.homeScore}–{row.awayScore}</strong> {row.away}

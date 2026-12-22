@@ -43,7 +43,7 @@ export function AnalyticsScreen({ results, teams, userTeamId }: {
     return <article className="panel" aria-label="Season analytics">
       <p className="eyebrow">Analytics</p>
       <h3>Season analytics</h3>
-      <p>Play a league game and the analytics desk starts charting your season: scoring profile, the four factors, player value and shot locations.</p>
+      <p>Play your first league game to see shooting, turnovers, rebounding and free throws.</p>
     </article>;
   }
   const leagueAverage = (value: (profile: TeamSeasonProfile) => number) =>
@@ -80,8 +80,7 @@ export function AnalyticsScreen({ results, teams, userTeamId }: {
       <article className="panel" aria-labelledby="analytics-factors-heading">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">What drives the results</p>
-            <h3 id="analytics-factors-heading">Four factors</h3>
+            <h3 id="analytics-factors-heading">Shooting, turnovers, rebounds and free throws</h3>
           </div>
         </div>
         <div className="player-shot-table-wrap" role="region" aria-label="Four factors" tabIndex={0}>
@@ -104,8 +103,7 @@ export function AnalyticsScreen({ results, teams, userTeamId }: {
       <article className="panel" aria-labelledby="analytics-impact-heading">
         <div className="panel-header">
           <div>
-            <p className="eyebrow">Who actually swings games</p>
-            <h3 id="analytics-impact-heading">Player value board</h3>
+            <h3 id="analytics-impact-heading">Points created and conceded</h3>
           </div>
         </div>
         {impact.length ? <>

@@ -73,7 +73,7 @@ export function FanConsultationPanel({ history, season, onSave }: {
   const submitted = current && current.ticket === plan.ticket && current.parking === plan.parking && current.event === plan.event;
   return <article className="panel tactics-panel" aria-label="Matchday fan consultation">
     <h3>Matchday fan consultation</h3>
-    <p className="muted">Try a ticket price, parking plan and fan night. This is a proposal only: no prices, bookings or club finances change.</p>
+    <p className="muted">Preview fan reactions to a ticket price, parking plan and fan night. This won’t change prices or make a booking.</p>
     <div className="option-row">
       <label>Standard ticket price <select value={plan.ticket} onChange={(e) => setPlan({ ...plan, ticket: Number(e.target.value) as FanProposal['ticket'] })}>
         {ticketOptions.map((price) => <option key={price} value={price}>{exact(price)}</option>)}
@@ -85,7 +85,7 @@ export function FanConsultationPanel({ history, season, onSave }: {
         {Object.entries(eventOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
     </div>
-    <button className="secondary-action" type="button" onClick={() => onSave(plan)}>Ask supporters</button>
+    <button className="secondary-action" type="button" onClick={() => onSave(plan)}>Preview fan reaction</button>
     {submitted && <p role="status">Feedback is ready in GM phone → News → Fan feed → Matchday.</p>}
   </article>;
 }

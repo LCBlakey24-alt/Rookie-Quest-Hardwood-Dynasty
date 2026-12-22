@@ -9,42 +9,44 @@ const comparisonGroups = [
   { title: 'Defence and rebounding', keys: ['perimeter', 'protect', 'offensiveBoard', 'defensiveBoard'] },
 ] satisfies { title: string; keys: Skill[] }[];
 
-export function PlayerRolesPanel({ team, clubs, tactics, onChange }: {
-  team: Team; clubs: Team[]; tactics: TacticalSettings; onChange: (value: TacticalSettings) => void;
+export function PlayerRolesPanel({ team, tactics, onChange }: {
+  team: Team; tactics: TacticalSettings; onChange: (value: TacticalSettings) => void;
 }) {
-  const players = clubs.flatMap((club) => club.roster.map((player) => ({ player, club })));
-  const [left, setLeft] = useState('bristol-2');
-  const [right, setRight] = useState('newcastle-1');
-  const first = players.find(({ player }) => player.id === left) ?? players[0];
-  const second = players.find(({ player }) => player.id === right) ?? players.at(-1);
+  const players = team.roster;
+  const [left, setLeft] = useState('');
+  const [right, setRight] = useState('');
+  const first = players.find((player) => player.id === left) ?? players[0];
+  const second = players.find((player) => player.id === right && player.id !== first?.id) ?? players.find((player) => player.id !== first?.id);
   if (!first || !second) return null;
-  const one = playerSkills(first.player);
-  const two = playerSkills(second.player);
+  const one = playerSkills(first);
+  const two = playerSkills(second);
   return (
     <article className="panel player-rating-panel" aria-label="Player ratings and roles">
-      <h3>Player ratings and roles</h3>
-      <p>Compare two players across the league. These are ability ratings out of 99, not match percentages.</p>
-      <div className="option-row">
-        <label>First player <select value={first.player.id} onChange={(e) => setLeft(e.target.value)}>
-          {clubs.map((club) => <optgroup label={club.name} key={club.id}>{club.roster.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.overall} OVR</option>)}</optgroup>)}
-        </select></label>
-        <label>Second player <select value={second.player.id} onChange={(e) => setRight(e.target.value)}>
-          {clubs.map((club) => <optgroup label={club.name} key={club.id}>{club.roster.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.overall} OVR</option>)}</optgroup>)}
-        </select></label>
-      </div>
-      <table className="player-rating-table" aria-label="Attribute comparison">
-        <thead><tr>
-          <th scope="col">Rating · out of 99</th>
-          <th scope="col"><strong>{first.player.name}</strong><small>{first.club.shortName} · {first.player.position} · {first.player.overall} OVR</small></th>
-          <th scope="col"><strong>{second.player.name}</strong><small>{second.club.shortName} · {second.player.position} · {second.player.overall} OVR</small></th>
-        </tr></thead>
-        {comparisonGroups.map((group) => <tbody key={group.title}>
-          <tr className="player-rating-group"><th scope="rowgroup" colSpan={3}>{group.title}</th></tr>
-          {group.keys.map((key) => (
-            <tr key={key}><th scope="row">{skillLabels[key]}</th><td className={one[key] > two[key] ? 'rating-leader' : ''}>{one[key]}</td><td className={two[key] > one[key] ? 'rating-leader' : ''}>{two[key]}</td></tr>
-          ))}
-        </tbody>)}
-      </table>
+      <h3>Offensive roles and player comparison</h3>
+      <details>
+        <summary>Compare squad players</summary>
+        <div className="option-row">
+          <label>First player <select value={first.id} onChange={(e) => setLeft(e.target.value)}>
+            {players.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.overall} OVR</option>)}
+          </select></label>
+          <label>Second player <select value={second.id} onChange={(e) => setRight(e.target.value)}>
+            {players.filter((p) => p.id !== first.id).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.overall} OVR</option>)}
+          </select></label>
+        </div>
+        <table className="player-rating-table" aria-label="Attribute comparison">
+          <thead><tr>
+            <th scope="col">Rating · out of 99</th>
+            <th scope="col"><strong>{first.name}</strong><small>{first.position} · {first.overall} OVR</small></th>
+            <th scope="col"><strong>{second.name}</strong><small>{second.position} · {second.overall} OVR</small></th>
+          </tr></thead>
+          {comparisonGroups.map((group) => <tbody key={group.title}>
+            <tr className="player-rating-group"><th scope="rowgroup" colSpan={3}>{group.title}</th></tr>
+            {group.keys.map((key) => (
+              <tr key={key}><th scope="row">{skillLabels[key]}</th><td className={one[key] > two[key] ? 'rating-leader' : ''}>{one[key]}</td><td className={two[key] > one[key] ? 'rating-leader' : ''}>{two[key]}</td></tr>
+            ))}
+          </tbody>)}
+        </table>
+      </details>
       <details>
         <summary>Set offensive roles for {team.name}</summary>
         <p>Corner Spacer looks for corner threes. Lead Creator handles more possessions. Roll Big looks to finish at the rim. Auto uses each player’s profile.</p>

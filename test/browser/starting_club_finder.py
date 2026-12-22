@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     expect(page.locator('.competition-choice[aria-pressed=true]')).to_have_count(0)
     for club, unit in [('Bristol Breakers', '£'), ('Málaga Mareas', '€'), ('Orlando Comets', '$')]:
         card = cards.filter(has=button(f'Shortlist {club}'))
-        expect(card.locator('dl')).to_contain_text('Room for signings')
+        expect(card.locator('dl')).to_contain_text('Room for new wages')
         expect(card.locator('dd').nth(1)).to_contain_text(unit)
     page.evaluate('document.fonts.ready')
     if screenshot := os.getenv('SHORTLIST_SCREENSHOT'):

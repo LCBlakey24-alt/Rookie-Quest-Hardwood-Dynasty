@@ -217,7 +217,7 @@ def director_meetings(page, club_id, played):
     reload(page)
     finance.click()
     expect(panel.get_by_role('status')).to_contain_text('Missed.')
-    expect(panel.get_by_role('article', name='Development director')).to_contain_text('Meeting used this season')
+    expect(panel.get_by_role('article', name='Development director')).to_contain_text('Already met this season')
     assert page.evaluate(READ)['careerHistory']['boardDirectors'][club_id] == office
 
 

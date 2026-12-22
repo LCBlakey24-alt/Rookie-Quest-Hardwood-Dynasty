@@ -68,6 +68,7 @@ test('one dated conversation carries an offer from the first message to a single
     ['offer:fact', 'reply:decision', 'claim:claim', 'scout:opinion', 'medical-0:assessment']);
   assert.equal(thread.entries.find(({ id }) => id === 'scout').author, 'Jalen Reece');
   assert.equal(thread.entries.find(({ id }) => id === 'medical-0').author, 'Elsie Medical');
+  assert.match(thread.entries.find(({ id }) => id === 'medical-0').text, /^Cleared for a normal workload today/);
   assert.match(thread.entries.find(({ id }) => id === 'claim').text, /Not independently verified/);
   assert.deepEqual(kinds(thread), ['review', 'confirm', 'withdraw']);
   assert.equal(action(thread, 'confirm').enabled, true);

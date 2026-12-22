@@ -22,12 +22,12 @@ export function VenueProjectPanel({ arena, site, team, league, today, confidence
     <p>{date(today)} · {arenaBoard(team,league)}</p>
     {site.opened && <p>{current.name} opened on {date(site.opened)}.</p>}
     {next ? <><img className="venue-project-photo" src={venueImage(site.grade + 1)} alt={next.name + ' concept'}/><h3>{current.name} → {next.name}</h3>
-      <p>Equipment limit {current.cap} → {next.cap} · {next.seats.toLocaleString()} additional permanent seats</p>
+      <p>Upgrade cap: level {current.cap} → {next.cap} · {next.seats.toLocaleString()} additional permanent seats</p>
       {!project && <button disabled={locked} onClick={() => act('discuss')}>Meet the venue director</button>}
       {project?.stage === 'discussion' && <><h4>Planning meeting</h4>
         <p>The venue director and building contractor can keep the current court open. A phased build costs less and takes eight extra weeks.</p>
         <label>Construction proposal <select value={delivery} onChange={e=>choose(e.target.value as Delivery)}>
-          <option value="phased">Phased construction</option><option value="standard">Single contract</option></select></label>
+          <option value="phased">Phased build</option><option value="standard">Single-phase build</option></select></label>
         {delivery === 'standard' && <label><input type="checkbox" checked={accessPlan} onChange={e=>setAccessPlan(e.target.checked)}/>Include a separate matchday entrance in the site plan</label>}
         <p>{planningBoard(team)} requires safe public access during works. {delivery === 'phased' ? 'Phasing keeps one entrance open throughout.' : 'The contractor can include a separate entrance in the quoted price.'}</p>
         <p>Quoted price {money(terms.cost)} · Build time {terms.days} days · Board confidence required {terms.confidence}% (current {confidence}%)</p>

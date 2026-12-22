@@ -45,7 +45,7 @@ function medicalEntry(review: TradeMedicalReview, index: number, outOfDate: bool
   const stale = outOfDate && review.kind !== 'refused' ? ' This review no longer applies: the squad has played since it was given.' : '';
   return {
     id: `medical-${index}`, when: label(review.clock), author: review.by, role: 'Medical', standing: 'assessment',
-    text: `${verdict}. ${review.report}${stale}`,
+    text: `${review.kind === 'cleared' ? '' : verdict + '. '}${review.report}${stale}`,
     email: { to: gm, greeting: 'Hi,', body: `Medical result: ${verdict.toLowerCase()}. ${review.report}${stale}`, signoff: ['Thanks,', review.by, 'Medical department'] },
     ...(outOfDate ? { outOfDate: true as const } : {}),
   };

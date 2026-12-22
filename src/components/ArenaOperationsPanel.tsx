@@ -31,7 +31,7 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
     : key === 'concessions' ? money(concessionRate(tier)) + ' in concession income per attending fan.'
     : money(nightlyValue(key, tier)) + ' in ' + incomeLabels[key] + ' per home game.';
   return <section className="venue-office" aria-labelledby="venue-heading">
-    <header style={venueArt(arena.site.grade)} data-venue-grade={arena.site.grade}><div><p>{clubArena(team)} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Equipment up to level {venue.cap}</span></div>
+    <header style={venueArt(arena.site.grade)} data-venue-grade={arena.site.grade}><div><p>{clubArena(team)} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Upgrade cap: level {venue.cap}</span></div>
       <dl><div><dt>Arena fund</dt><dd>{money(arena.balance)}</dd></div><div><dt>Capacity</dt><dd>{arenaCapacity(team,league,arena.levels.seating,arena.site.extraSeats).toLocaleString()}</dd></div></dl></header>
     <div className="venue-tabs">{(['facilities','events','development','tour'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'tour' ? 'Club tour' : t === 'development' ? 'Arena development' : t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
     {tab === 'tour' ? <section className="venue-tour" aria-label="Club tour">
@@ -47,13 +47,17 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
           {facilities[key].tiers.map((name,i) => <option value={i+1} key={name}>{i+1} · {name}{i+1 === installed ? ' · Installed' : i+1 > venue.cap ? ' · Locked' : ''}</option>)}</select></label>
           <h3>{facilities[key].tiers[tier-1]}</h3><p>{benefit}</p>
           <button className="venue-buy" disabled={locked || tier > venue.cap || tier <= installed || cost > arena.balance} onClick={() => update(a => installFacility(a,key,tier))}>
-            {tier > venue.cap ? 'Requires ' + required.name.toLowerCase() : tier === installed ? 'Installed' : tier < installed ? 'Already surpassed' : 'Install for ' + money(cost)}</button>
-          {tier <= venue.cap && tier > installed && cost > arena.balance && <small>{money(cost - arena.balance)} more needed</small>}</div>
+            {tier > venue.cap ? 'Requires ' + required.name.toLowerCase() : tier === installed ? 'Installed' : tier < installed ? 'Higher level installed'
+              : cost > arena.balance ? money(cost - arena.balance) + ' short' : locked ? 'Upgrades currently paused' : 'Install for ' + money(cost)}</button></div>
       </article><p className="venue-note">Installations stay with the club across seasons. Prices include every level above your current installation. Home-game income replenishes the arena fund.</p>
     </div> : tab === 'development' ? <VenueProjectPanel arena={arena} site={arena.site} team={team} league={league} today={today} confidence={confidence} locked={locked} money={money} update={update}/> : <section className="venue-promotions"><p>{fixture ? 'Next regular-season home game · ' + opponent + ' · Round ' + fixture.round : 'No regular-season home games left to book.'}</p>
       <div>{(Object.keys(events) as ArenaEvent[]).map(id => <article key={id}><img src={art('event-'+id)} alt=""/>
         <h3>{events[id].name}</h3><p>{events[id].description}</p><button disabled={locked || !fixture || Boolean(booking) || events[id].cost > arena.balance || arena.site.grade < events[id].minGrade}
-          onClick={() => update(a => bookArenaNight(a,fixture,season,team,id))}>{booking?.event === id ? 'Booked for this game' : arena.site.grade < events[id].minGrade ? 'Requires ' + venueClasses[events[id].minGrade].name.toLowerCase() : 'Book for ' + money(events[id].cost)}</button></article>)}</div>
+          onClick={() => update(a => bookArenaNight(a,fixture,season,team,id))}>{booking?.event === id ? 'Booked for this game'
+            : booking ? 'Another event is booked' : !fixture ? 'No home game available'
+              : arena.site.grade < events[id].minGrade ? 'Requires ' + venueClasses[events[id].minGrade].name.toLowerCase()
+                : events[id].cost > arena.balance ? money(events[id].cost - arena.balance) + ' short'
+                  : locked ? 'Bookings currently paused' : 'Book for ' + money(events[id].cost)}</button></article>)}</div>
       <p>One event per home game. The fee comes out now. Sales are revealed at the final buzzer and can fall short of the fee.</p></section>}
     {tab === 'events' && Boolean(arena.eventHistory?.length) && <details className="venue-history"><summary>Event results ({arena.eventHistory!.length})</summary>
       <ol>{arena.eventHistory!.slice().reverse().map(r => <li key={r.season + '/' + r.fixtureId}>

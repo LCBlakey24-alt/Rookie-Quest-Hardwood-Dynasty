@@ -30,12 +30,12 @@ export function TrainingScreen({ team, trainingFocus, routine, preparationDue, o
       <header className="screen-heading">
         <div>
           <h3>Weekly training</h3>
-          <p className="muted">{tired} at 65+ fatigue · {injured} injured</p>
+          <p className="muted">{tired} at high fatigue (65+) · {injured} injured</p>
         </div>
       </header>
       <article className="panel tactics-panel" aria-label="Individual training">
         <h4>Individual training · Thursday</h4>
-        <p className="muted">One weak-hand dribbling session. An eligible player gains 1 point and takes on {INDIVIDUAL_FATIGUE} extra fatigue at practice. Injured players and those at {INDIVIDUAL_FATIGUE_LIMIT}+ fatigue skip it.</p>
+        <p className="muted">One weak-hand dribbling session. +1 weak-hand handling, +{INDIVIDUAL_FATIGUE} fatigue. Players who are injured or at {INDIVIDUAL_FATIGUE_LIMIT}+ fatigue skip it.</p>
         {canPlan && <label>
           Thursday assignment{' '}
           <select value={value} onChange={(event) => {
@@ -59,7 +59,7 @@ export function TrainingScreen({ team, trainingFocus, routine, preparationDue, o
       </article>
       <article className="panel tactics-panel">
         <h4>Default practice focus</h4>
-        <p className="muted">Tuesday and Thursday unless overridden in the dashboard’s Today card or delegated to staff. Effects are per session, before rating limits.</p>
+        <p className="muted">Applies to Tuesday and Thursday unless changed on the dashboard or assigned to staff. Effects are per session.</p>
         <div className="tactical-control-list">
           {(Object.keys(FOCUS_LABELS) as TrainingFocus[]).map((focus) => {
             const { form, morale, fatigue } = PRACTICE_EFFECTS[focus];

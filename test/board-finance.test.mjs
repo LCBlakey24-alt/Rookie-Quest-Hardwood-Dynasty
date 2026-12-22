@@ -12,7 +12,7 @@ const { BoardFinanceScreen } = await server.ssrLoadModule('/src/components/Board
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { getPlayerContract, getTeamAnnualWages } = await server.ssrLoadModule('/src/game/contracts.ts');
 const [selectedTeam] = teams;
-const userStanding = { teamId: selectedTeam.id, wins: 4, losses: 2 };
+const userStanding = { teamId: selectedTeam.id, wins: 4, losses: 2, played: 6 };
 const { CurrencyContext } = await server.ssrLoadModule('/src/components/useCurrency.ts');
 const { currencyCodes, currencyFor, currencyChoice } = await server.ssrLoadModule('/src/game/currency.ts');
 const { leagueKeys, competitions } = await server.ssrLoadModule('/src/data/competitions.ts');
@@ -60,7 +60,8 @@ test('the starter-league finance presentation keeps the pound sign and labels ba
   const html = render();
   assert.match(html, /£[0-9]/);
   assert.match(html, /Estimated Balance/);
-  assert.match(html, /not spendable cash/);
+  assert.match(html, /forecasts are separate from actual matchday receipts/);
+  assert.doesNotMatch(html, /Estimated Transfer Pot/);
   assert.match(html, /Top 1 of 1/);
   assert.doesNotMatch(html, /[0-9] FU/);
 });

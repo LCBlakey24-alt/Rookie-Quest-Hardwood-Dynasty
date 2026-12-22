@@ -80,7 +80,7 @@ export function FullMonthCalendar({ fixtures, teams, nextFixture, selectedTeamId
       <h4>{selected === undefined ? 'Selected date' : fixtureDate(selected, true)}</h4>
       {selected !== undefined && onPlanTraining && <button type="button" className="secondary-action"
         onClick={() => onPlanTraining(selected)}>Open training for this date</button>}
-      {selectedGames.length === 0 ? <p className="muted">{monthDates.length ? 'No regular-season games on this date.' : 'No regular-season fixtures this month. Playoff and next season dates aren’t set here.'}</p>
+      {selectedGames.length === 0 ? <p className="muted">{monthDates.length ? 'No regular-season games on this date.' : 'No regular-season fixtures this month.'}</p>
         : <ul>{selectedGames.map(game => {
           const result = resultFor(game);
           return <li key={game.id}><span>{clubNames.get(game.homeTeamId)} vs {clubNames.get(game.awayTeamId)} · {result ? result.homeScore + '–' + result.awayScore + ' Final' : 'Scheduled'}</span>

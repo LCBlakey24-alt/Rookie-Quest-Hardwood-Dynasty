@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const official = [
+  ...['logo-dark.svg', 'logo-light.svg', 'tagline-dark.svg', 'tagline-light.svg', 'logo-dark.webp']
+    .map(file => 'public/branding/hardwood-champions/hardwood-champions-' + file),
   'public/branding/hardwood-dynasty/hardwood-dynasty-logo.svg',
   'public/branding/hardwood-dynasty/hardwood-dynasty-logo-light.svg',
   'public/branding/hardwood-dynasty/hardwood-dynasty-icon.svg',
@@ -49,7 +51,20 @@ test('the game, its page and the desktop shell use no retired logo file', () => 
 test('the publisher credit and the recovery screen show the official files, not typed or redrawn stand-ins', () => {
   const landing = readFileSync(join(root, 'src/components/LandingScreen.tsx'), 'utf8');
   assert.match(landing, /branding\/hardwood-dynasty\/rookie-quest-games-symbol\.svg/);
-  assert.match(landing, /branding\/hardwood-dynasty\/hardwood-dynasty-logo\.svg/);
+  assert.match(landing, /hardwood-champions-tagline-dark\.svg/);
+  assert.match(landing, /<GameWordmark tagline \/>/);
+  assert.match(landing, /hardwood-champions-logo-dark\.svg/);
   const crash = readFileSync(join(root, 'src/components/CrashScreen.tsx'), 'utf8');
-  assert.match(crash, /branding\/hardwood-dynasty\/hardwood-dynasty-logo\.svg/);
+  assert.match(crash, /branding\/hardwood-champions\/hardwood-champions-logo-dark\.svg/);
+});
+
+test('the display rebrand leaves installed identity and launch location stable', () => {
+  const desktop = JSON.parse(readFileSync(join(root,'desktop/package.json'),'utf8'));
+  assert.equal(desktop.productName, 'Hardwood Dynasty');
+  assert.equal(desktop.build.productName, 'Hardwood Dynasty');
+  assert.equal(desktop.build.appId, 'games.rookiequest.hardwooddynasty');
+  const manifest = JSON.parse(readFileSync(join(root,'public/site.webmanifest'),'utf8'));
+  assert.equal(manifest.name,'Hardwood Champions');
+  assert.equal(manifest.start_url,'./');
+  assert.equal(manifest.id, undefined);
 });
