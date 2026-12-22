@@ -206,7 +206,7 @@ def check_narrow_directory(browser):
     expect(quoted).to_be_visible()
     expect(quoted).to_have_text(amount)
     annual = budget.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd').inner_text()
-    assert re.fullmatch(r'[\d,]+ FU', annual), annual
+    assert re.fullmatch(r'\$[\d,]+', annual), annual
     fits()
     page.keyboard.press('Escape')
     expect(target).to_be_focused()

@@ -32,7 +32,7 @@ def start(page, league, club):
 def trade(page, league, rival, outgoing, incoming, deadline):
     button(page, 'Trade Centre').click()
     centre = page.locator('section.trade-centre')
-    expect(centre).to_contain_text(f'{league} · One contracted player each · Through Round {deadline}.')
+    expect(centre).to_contain_text(f'{league} · One contracted player per club · Through Round {deadline}.')
     form = page.get_by_role('group', name='Propose a player swap')
     form.locator('select').nth(0).select_option(rival)
     form.locator('select').nth(1).select_option(outgoing)

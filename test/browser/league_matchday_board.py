@@ -113,6 +113,9 @@ def career(page, league, club, arena, money, directors):
     wait_save(page)
     finance.click()
     expect(matchday).to_contain_text('1 home game recorded')
+    # The receipts are folded away until the GM asks for them.
+    receipts = matchday.get_by_text('Recent matchday receipts', exact=True)
+    receipts.click()
     receipt = matchday.get_by_role('list', name='Matchday receipts').get_by_role('listitem')
     expect(receipt).to_contain_text(opponent)
     expect(receipt).to_contain_text(premium + ' each')
@@ -121,6 +124,7 @@ def career(page, league, club, arena, money, directors):
     reload(page)
     finance.click()
     expect(matchday).to_contain_text('1 home game recorded')
+    receipts.click()
     assert receipt.inner_text() == seen
     expect(board).to_contain_text(re.compile(r'after [1-9]\d* of \d+ games'))
     return seen, played

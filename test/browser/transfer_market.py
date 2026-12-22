@@ -212,6 +212,8 @@ def loans(page, path, destination):
     page.get_by_label('Import a save file').set_input_files(path)
     page.get_by_label('Career name').fill('Bristol loans')
     click(page, 'Import and continue')
+    # The import is saved once the career opens. Reloading before that would only test an abandoned import.
+    expect(page.get_by_role('heading', name='Bristol Breakers', exact=True)).to_be_visible(timeout=45000)
     reload(page)
     click(page, 'Transfer market')
     market = page.locator('.market-page')

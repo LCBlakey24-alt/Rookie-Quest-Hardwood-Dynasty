@@ -107,7 +107,8 @@ with sync_playwright() as pw:
     close_panel(phone, 'Close phone', email, motion=False)
 
     preferences.click()
-    button(settings, 'Standard').click()
+    # Interface layout has a Standard choice too, so name the group.
+    settings.get_by_role('group', name='Motion').get_by_role('button', name='Standard', exact=True).click()
     page.emulate_media(reduced_motion='reduce')
     close_panel(settings, 'Done', preferences, motion=False)
     page.set_viewport_size({'width': 390, 'height': 844})

@@ -134,7 +134,14 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
     # RT opens the next page; filters and message actions are reachable.
     hit(RT)
     expect(button('Inbox')).to_have_attribute('aria-current', 'page')
-    expect(page.get_by_role('button', name=re.compile(r'^All \d+$'))).to_be_focused()
+    # The page opens on its recommended action when the inbox has one; the filters are the next row down.
+    filters = page.get_by_role('button', name=re.compile(r'^All \d+$'))
+    recommended = page.locator('.gm-inbox-next .gm-inbox-open')
+    if recommended.count():
+        expect(recommended).to_be_focused()
+        reach(filters, DOWN, 4)
+    else:
+        expect(filters).to_be_focused()
     # Continue is on every page, so Y still has somewhere to go.
     expect(page.locator('.hd-prompt-bar [data-prompt="primary"]')).to_be_visible()
     unread = page.get_by_role('button', name=re.compile(r'^Unread \d+$'))

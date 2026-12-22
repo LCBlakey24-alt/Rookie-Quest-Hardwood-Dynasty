@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     page.get_by_role("button", name=f"Accept {club} job").click()
     page.get_by_role("button", name="Board & Finance", exact=True).click()
     finance = page.get_by_role("article", name="Player payroll budget")
-    for row in (f"Annual player budget: {limit}", f"Already committed: {payroll}", f"{room} room", "club performance award: £0"):
+    for row in (f"Annual player budget: {limit}", f"Already committed: {payroll}", f"{room} available per year", "club performance award: £0"):
         expect(finance).to_contain_text(row)
     assert not errors, errors
     print("Offers after reload (budget, payroll, room):", quotes)

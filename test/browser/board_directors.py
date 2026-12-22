@@ -84,7 +84,7 @@ with sync_playwright() as pw:
     assert save['managerRoutine']['completed'][0]['owner']=='staff'
     assert save['managerRoutine']['completed'][0]['focus']!='Offense'
     assert save['managerRoutine']['planned']['tuesday']=='Offense'
-    expect(panel.get_by_text('Confidence from relationships: +3',exact=True)).to_be_visible()
+    expect(panel.get_by_text('Confidence from director trust: +3',exact=True)).to_be_visible()
     button(page,'Book development director · Thursday').click()
     button(page,'Dashboard').click()
     button(page,'Advance One Day').click()

@@ -118,7 +118,9 @@ with sync_playwright() as pw:
     button('Quick Sim My Next Game').click()
     button('Results').click()
     expect(page.locator('.result-scorecard .shot-film-watch')).to_have_count(0)
-    previous = page.get_by_role('article', name='Latest live replay')
+    # The earlier coached game is folded away under its score line until the GM opens it.
+    page.locator('details.panel > summary', has_text='Last coached game').click()
+    previous = page.get_by_role('article', name='Previous coached game replay')
     previous.locator('details:has(.gm-game-shot-chart) > summary').last.click()
     previous.locator('details[open]').get_by_label('Shooter').select_option(shooter['playerId'])
     watch.click()
@@ -137,7 +139,8 @@ with sync_playwright() as pw:
     cards.last.locator('summary').click()
     cards.last.get_by_label('Shooter').select_option(shooter['playerId'])
     expect(cards.last.locator('.gm-shot-cluster').first).to_be_visible()
-    expect(previous.locator('ol')).to_be_visible()
+    # In the imported career the coached game is the latest result again.
+    expect(page.get_by_role('article', name='Latest live replay').locator('ol')).to_be_visible()
     expect(button('Watch replay')).to_have_count(0)
     expect(page.locator('.shot-film-watch')).to_have_count(0)
     assert not errors, errors
