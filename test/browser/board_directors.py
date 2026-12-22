@@ -102,7 +102,12 @@ with sync_playwright() as pw:
         button(page,'Dashboard').click()
         button(page,mode).click()
         if mode=='Advance One Day':
-            button(page,'Advance One Day').click()
+            # On the meeting's day Continue opens the meeting. Only its own Skip button moves past it.
+            expect(button(page,'Advance One Day')).to_have_count(0)
+            button(page,'Go to board meeting').click()
+            expect(panel.get_by_label('Scheduled board meeting')).to_be_in_viewport()
+            expect(page.locator('.gm-continue')).to_have_count(0)
+            button(page,'Skip meeting').click()
         panel=open_board(page)
         expect(panel.get_by_role('status')).to_contain_text('Missed.')
         page.reload()

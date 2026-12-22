@@ -52,7 +52,7 @@ These controls work in every build, browser included. They follow the convention
 | A / ✕ | Select. On a dropdown or number field, A opens it, the D-pad changes the value, A keeps it and B restores the old value. |
 | B / ○ | Back, close a dialog, or return to the Dashboard |
 | X / □ | Delete a character while the on-screen keyboard is open |
-| Y / △ | Jump to the Continue button (Advance One Day, Go to match day, Go to playoffs) from any front-office page. Where the Continue button is hidden, Y jumps to the page's own next action instead: the next playoff game on the Playoffs page, or Keep Plan at half-time. A then confirms it. In a live match Y plays and pauses straight away. |
+| Y / △ | Jump to the Continue button (Advance One Day, Go to match day, Go to playoffs) from any front-office page. Where the Continue button is hidden, Y jumps to the page's own next action instead: the next playoff game on the Playoffs page, the first choice of a board meeting or Governor briefing that is due on Board & Finance, or Keep Plan at half-time. A then confirms it. In a live match Y plays and pauses straight away. |
 | LB / L1 | Focus the front-office menu |
 | RB / R1 | Jump to the current page's actions |
 | LT / RT (L2 / R2) | Previous or next front-office page |

@@ -104,7 +104,7 @@ import { StaffScreen } from './components/StaffScreen';
 import { SponsorLockup } from './components/SponsorLockup';
 import { BoardFinanceScreen } from './components/BoardFinanceScreen';
 import { BoardDirectorsPanel } from './components/BoardDirectorsPanel';
-import { boardRelationshipEffect, bookDirectorMeeting, directorFor, directorMeetingEvidence, directorOffice,
+import { boardRelationshipEffect, bookDirectorMeeting, directorFor, directorMeetingEvidence, directorOffice, directorSlots,
   meetingTrainingRoutine, resolveDirectorMeeting, type DirectorRole, type MeetingAction, type MeetingAgenda } from './game/boardDirectors';
 import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
@@ -326,6 +326,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const careerView = useRef<HTMLDivElement>(null);
   const lastViewControl = useRef<HTMLElement | null>(null);
   const matchDayJump = useRef(false);
+  const meetingJump = useRef(false);
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
@@ -377,6 +378,16 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     if (!matchDayJump.current || activeView !== 'Dashboard') return;
     matchDayJump.current = false;
     scrollToMatchDay();
+  }, [activeView]);
+
+  // Continue on a meeting's day opens Board & Finance at that meeting.
+  useLayoutEffect(() => {
+    if (!meetingJump.current || activeView !== 'Board & Finance') return;
+    meetingJump.current = false;
+    const meeting = document.querySelector<HTMLElement>('[data-meeting-due]');
+    if (!meeting) return;
+    meeting.scrollIntoView({ block: 'center', behavior: 'instant' });
+    meeting.focus({ preventScroll: true });
   }, [activeView]);
 
   useEffect(() => {
@@ -729,10 +740,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const boardAppointment = directorOffice(activeDirectorOffice).pending;
   const nextBoardMeeting = boardAppointment?.season === currentSeason && !pendingMatch ? boardAppointment : undefined;
   const boardFixtureDate = nextFixture ? fixtureDays.get(nextFixture.id) : undefined;
+  // Meeting slots before the next game, dated by this league's calendar. Only Britain plays to a weekly rhythm.
+  const boardMeetingSlots = nextFixture ? directorSlots({ season: currentSeason, fixtureId: nextFixture.id },
+    boardFixtureDate, nextTrainingDates, leagueName === 'BSBL') : [];
+  const boardMeetingDue = Boolean(nextFixture && nextBoardMeeting?.fixtureId === nextFixture.id && nextBoardMeeting.day === routine.day);
   const storedGovernor = isNabl && careerHistory.nablGovernors && Object.hasOwn(careerHistory.nablGovernors,selectedTeam.id)
     ? careerHistory.nablGovernors[selectedTeam.id] : undefined;
   const activeGovernor = isNabl ? governorOffice(careerHistory,selectedTeam.id) : undefined;
   const upcomingBriefing = activeGovernor?.booking?.season===currentSeason && !pendingMatch ? activeGovernor.booking : undefined;
+  const briefingDue = Boolean(nextFixture && upcomingBriefing?.fixtureId === nextFixture.id && upcomingBriefing.day === routine.day);
   const briefingSlots = isNabl && activeView==='Board & Finance' && careerPhase==='Regular Season'
     ? futureClubFixtures.slice(0,2).flatMap(fixture=>governorSlots(currentSeason,fixture.id,trainingFixtureWindows.get(fixture.id)??[],
       fixture.id===nextFixture?.id?routine.day:0)) : [];
@@ -1171,9 +1187,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handleBookBoardMeeting(role: DirectorRole, day: number) {
-    if (!employment || employment.outOfWork || !nextFixture || boardFixtureDate===undefined || pendingMatch || simulationLock.current) return;
-    const next = bookDirectorMeeting(activeDirectorOffice,role,{ season:currentSeason, fixtureId:nextFixture.id,
-      day, date:boardFixtureDate-MATCH_DAY+day },routine.day);
+    const slot = boardMeetingSlots.find(item => item.day === day);
+    if (!employment || employment.outOfWork || !slot || pendingMatch || simulationLock.current) return;
+    const next = bookDirectorMeeting(activeDirectorOffice,role,slot,routine.day);
     if (next) updateDirectorOffice(next);
   }
 
@@ -1185,7 +1201,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   function handleGovernorBriefing(action: GovernorAction, brief?: { stance:GovernorStance; priority:GovernorPriority }) {
     if (!activeGovernor || !upcomingBriefing || !nextFixture || simulationLock.current || pendingMatch) return;
-    if (action==='Advance') return;
+    if (action==='Advance') { if (briefingDue) handleAdvanceDay(); return; }
     const fixtureId = action==='Cancel' ? upcomingBriefing.fixtureId : nextFixture.id;
     const day = fixtureId===nextFixture.id ? routine.day : -1;
     const office = resolveGovernorMeeting(activeGovernor,selectedTeam.id,{ season:currentSeason,fixtureId,day },action,brief,briefingEvidence);
@@ -1886,16 +1902,25 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setActiveView('Dashboard');
   }
 
+  /** Open Board & Finance at the meeting that is due. */
+  function goToMeeting() {
+    meetingJump.current = true;
+    setActiveView('Board & Finance');
+  }
+
   const continueKind = nextContinueStep({
     outOfWork: Boolean(employment?.outOfWork), matchPending: Boolean(pendingMatch),
     hasFixture: Boolean(nextFixture), hasPlayoffFixture: Boolean(nextPlayoffFixture), matchDay: routine.day >= MATCH_DAY,
-    regularGamesLeft: outstanding.length, championDecided: Boolean(champion), view: activeView,
+    meetingDue: boardMeetingDue || briefingDue, regularGamesLeft: outstanding.length, championDecided: Boolean(champion), view: activeView,
   });
   const tomorrow = calendar.days[1];
   const continueAction: ContinueAction | null = continueKind === 'advance' ? {
     label: leagueName === 'BSBL' ? 'Advance One Day' : 'Advance Prep Slot', disabled: isSimulating, onPress: () => handleAdvanceDay(),
     detail: tomorrow ? `Next: ${tomorrow.date !== undefined ? fixtureDate(tomorrow.date) : tomorrow.weekday} · ${tomorrow.label}` : undefined,
-  } : continueKind === 'match-day' ? { label: 'Go to match day', detail: `Match day · ${calendar.days[0]?.label ?? 'Next fixture'}`, onPress: goToMatchDay }
+  } : continueKind === 'meeting' ? (briefingDue
+    ? { label: 'Go to governor briefing', detail: `Briefing due now · ${governorFor(selectedTeam.id).name}`, onPress: goToMeeting }
+    : { label: 'Go to board meeting', detail: `Meeting due now · ${nextBoardMeeting ? directorFor(selectedTeam.id, nextBoardMeeting.role).name : 'Board'}`, onPress: goToMeeting })
+    : continueKind === 'match-day' ? { label: 'Go to match day', detail: `Match day · ${calendar.days[0]?.label ?? 'Next fixture'}`, onPress: goToMatchDay }
     : continueKind === 'playoff-game' ? { label: 'Go to playoff game', detail: 'Playoff game day', onPress: () => setActiveView('Playoffs') }
     : continueKind === 'finish-league' ? { label: 'Finish league games', detail: 'Your games are done. Play out the other fixtures.', disabled: isSimulating, onPress: handleSimulateRestOfSeason }
     : continueKind === 'playoffs' ? { label: 'Go to playoffs', detail: 'Regular season complete', onPress: () => setActiveView('Playoffs') }
@@ -2073,9 +2098,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
                   </p>}
               </div>
             </div>
-            {preparationDue && upcomingBriefing && upcomingBriefing.fixtureId===nextFixture?.id && upcomingBriefing.day===routine.day &&
-              <button className="primary-action gm-today-event" onClick={()=>setActiveView('Board & Finance')}>Open governor briefing</button>}
-            {preparationDue && nextBoardMeeting?.day === routine.day && <button className="primary-action gm-today-event" onClick={() => setActiveView('Board & Finance')}>Open board meeting</button>}
+            {briefingDue &&
+              <button className="primary-action gm-today-event" onClick={goToMeeting}>Open governor briefing</button>}
+            {boardMeetingDue && <button className="primary-action gm-today-event" onClick={goToMeeting}>Open board meeting</button>}
             {shortTurnaround && <div className="assistant-note gm-today-alert" aria-label="Short turnaround">
               <strong>{clearDays === 0 ? 'Back-to-back' : `${clearDays} clear day${clearDays === 1 ? '' : 's'} before tip-off`}</strong>
               <span>Heavy minutes carry higher injury risk on short rest. {routine.lineup === 'staff' && !routine.overrides?.lineup
@@ -2373,7 +2398,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onBook={handleBookGovernor} onResolve={handleGovernorBriefing} />}
           {!isNabl && employment && !employment.outOfWork && meetingEvidence &&
             <BoardDirectorsPanel key={selectedTeam.id} clubId={selectedTeam.id} office={activeDirectorOffice} season={currentSeason}
-              day={routine.day} fixtureId={nextFixture?.id} fixtureDay={boardFixtureDate} detailed={detailedThisFixture}
+              day={routine.day} fixtureId={nextFixture?.id} slots={boardMeetingSlots} weekly={leagueName === 'BSBL'} detailed={detailedThisFixture}
               trainingLead={dutyLead(routine.department,'training').member.name} evidence={meetingEvidence}
               busy={isSimulating||Boolean(pendingMatch)} book={handleBookBoardMeeting} resolve={handleAdvanceDay} />}
           <SponsorLockup owner={selectedTeam.id} label="Club partner" />

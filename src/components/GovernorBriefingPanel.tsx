@@ -26,7 +26,7 @@ export function GovernorBriefingPanel({clubId, office, season, choices, activeFi
     <h3>Governor briefing</h3>
     <p><strong>{person.name}</strong> · {person.personality} · Trust {office.trust}/100</p>
     <p>Preferred evidence: <strong>{person.priority}</strong>. One briefing per season on the equal-weight lottery motion. Only your club’s vote can be influenced.</p>
-    {liveBooking&&<article className="panel" aria-label="Booked governor briefing">
+    {liveBooking&&<article className="panel" aria-label="Booked governor briefing" data-meeting-due={due ? true : undefined} tabIndex={-1}>
       <h4>{fixtureDate(liveBooking.date,true)} · Prep slot {liveBooking.day+1}</h4>
       <p>{due?'Briefing due now.':'Briefing confirmed.'} Moving past the slot without sending anyone costs trust.</p>
       {due&&<>
@@ -39,8 +39,9 @@ export function GovernorBriefingPanel({clubId, office, season, choices, activeFi
         <p>{detailed?'Dated training sessions are already staff-led and run as booked.'
           :governorClashesWithPractice(day)?`${trainingLead} decides this practice’s focus if you attend.`:'This slot does not overlap a weekly practice.'}</p>
         <div className="action-row">
-          <button type="button" className="primary-action" disabled={busy} onClick={()=>onResolve('Attend',brief)}>Attend governor briefing</button>
+          <button type="button" className="primary-action" disabled={busy} data-controller-primary onClick={()=>onResolve('Attend',brief)}>Attend governor briefing</button>
           <button type="button" className="secondary-action" disabled={busy} onClick={()=>onResolve('Delegate',brief)}>Send secretary to briefing</button>
+          <button type="button" className="secondary-action" disabled={busy} onClick={()=>onResolve('Advance')}>Skip briefing</button>
         </div>
       </>}
       <button type="button" className="secondary-action" disabled={busy||passed} onClick={()=>onResolve('Cancel')}>Cancel governor briefing</button>
