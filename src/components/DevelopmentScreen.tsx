@@ -34,7 +34,7 @@ export function DevelopmentScreen({ latestDevelopmentReport, team, history, seas
             })}</tbody>
           </table>
         </div>
-        <p className="muted">— No development record for the latest match.</p>
+        {team.roster.some((player) => !latest.has(player.id)) && <p className="muted">— No development record for the latest match.</p>}
       </article>
     </section>
   );

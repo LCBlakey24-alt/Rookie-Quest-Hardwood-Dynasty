@@ -4,6 +4,21 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv('GAME_URL', 'http://127.0.0.1:4182')
+# Actions wider than 25rem on the open page, folded sections included. A lone action in a wide panel stops at 24rem.
+# A ticket-price card keeps its full-width button: the card, not the page, sets its width.
+WIDE = """() => {
+  document.querySelectorAll('.gm-career-view details:not([open])').forEach(d => { d.open = true; });
+  const limit = 25 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return [...document.querySelectorAll('.gm-career-view :is(.primary-action, .secondary-action, .gm-inbox-open, .tactical-control > .option-button)')]
+    .filter(b => !b.closest('.gm-price-option'))
+    .map(b => [b.innerText.trim().replace(/\\s+/g, ' ').slice(0, 40), Math.round(b.getBoundingClientRect().width)])
+    .filter(([, width]) => width > limit);
+}"""
+# How far apart, top to bottom, the controls of a month toolbar sit. They share one row.
+TOOLBAR = """() => [...document.querySelectorAll('.full-month-toolbar')].map(bar => {
+  const mids = [...bar.children].map(el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });
+  return Math.round(Math.max(...mids) - Math.min(...mids));
+})"""
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
@@ -29,6 +44,18 @@ with sync_playwright() as pw:
         offer = page.get_by_role('region', name='Opening budget')
         expect(offer.locator('dt').filter(has_text='Room for new wages').locator('..').locator('dd')).to_have_text(quoted)
         button('Accept job').click()
+        expect(page.locator('.gm-club-header')).to_be_visible()
+        pages = [label for label in page.locator('button.nav-item:not([disabled])').evaluate_all('els => els.map(el => el.getAttribute("aria-label"))')
+                 if label not in (None, 'Settings', 'Main menu')]
+        assert len(pages) > 15, pages
+        for label in pages:
+            nav(label).click()
+            assert page.evaluate(WIDE) == [], (club, label, page.evaluate(WIDE))
+            if label == 'Schedule':
+                button('Month view').click()
+            if label in ('Schedule', 'Training'):
+                rows = page.evaluate(TOOLBAR)
+                assert rows and max(rows) <= 12, (club, label, rows)
         nav('Summary').click()
         expect(page.get_by_role('heading', name='Season recap pending')).to_be_visible()
         assert 'final season verdict' not in page.locator('main').inner_text()
@@ -51,4 +78,5 @@ with sync_playwright() as pw:
         assert not errors, errors
         page.close()
     browser.close()
-    print('Bristol and Orlando: career setup, quotes, season summary, analytics and reload. Orlando draft and college checks passed.')
+    print('Bristol and Orlando: career setup, quotes, no stretched action on any page, month toolbars in one row, season summary, '
+          'analytics and reload. Orlando draft and college checks passed.')

@@ -15,9 +15,21 @@ with sync_playwright() as pw:
     nav('Inbox').click()
     expect(page.locator('.gm-inbox-item').filter(has_text='League position:')).to_have_count(0)
     expect(page.locator('.gm-inbox-next').get_by_role('button', name='Review tactics')).to_be_visible()
+    # The recommended action is a button under its text, not a bar across the card.
+    assert page.locator('.gm-inbox-next').get_by_role('button', name='Review tactics').bounding_box()['width'] < 400
     expect(page.get_by_text('No urgent decisions', exact=True)).to_be_visible()
+    # The footnote explains the dash, so it shows only while a row has one.
+    nav('Development').click()
+    footnote = page.get_by_text('No development record for the latest match.', exact=False)
+    gains = page.locator('table.development-data tbody tr td:last-child')
+    dashes = lambda: gains.evaluate_all('cells => cells.filter(cell => cell.textContent === "—").length')
+    assert dashes() == gains.count() > 0, (dashes(), gains.count())
+    expect(footnote).to_have_count(1)
     nav('Dashboard').click()
     button('Quick Sim My Next Game').click()
+    nav('Development').click()
+    assert dashes() < gains.count(), 'Nobody has a development record after a game'
+    expect(footnote).to_have_count(1 if dashes() else 0)
     nav('Inbox').click()
     result = page.locator('.gm-inbox-item').filter(has_text='View results')
     expect(result).to_have_count(1)

@@ -17,6 +17,15 @@
 .gm-career-view :is(.secondary-action, .option-button) { border-radius: 4px; min-height: 2.35rem; padding: .45rem .8rem; }
 .gm-career-view .option-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; }
 .gm-career-view .option-row > .secondary-action { width: auto; margin-top: 0; }
+/* global.css makes every action full width, which suits a narrow card. In a row it sizes to its label,
+   and alone in a wide panel it stops at a button's width instead of spanning the page. */
+.gm-career-view :is(.panel-header, .briefing-context, .staff-market-link, .team-training-presets) > :is(.primary-action, .secondary-action) {
+  width: auto; flex: none; margin-top: 0;
+}
+.gm-career-view :is(.gm-today-alert, .gm-game-shot-chart) > :is(.primary-action, .secondary-action) { width: auto; justify-self: start; }
+.gm-career-view .panel > :is(.primary-action, .secondary-action) { display: block; max-width: 24rem; }
+.gm-career-view .panel > ul:not([class]) > li > :is(.primary-action, .secondary-action) { width: auto; margin: 0 0 0 .4rem; }
+.gm-career-view .tactical-control > .option-button { justify-self: end; min-width: 9rem; }
 
 .gm-career-view select,
 .gm-career-view input:is([type=text], [type=search], [type=number], :not([type])) {
@@ -114,6 +123,7 @@
 .gm-career-view .gm-inbox-next { display: flex; gap: 1rem; align-items: center; padding: .8rem 1rem; box-shadow: inset 3px 0 0 var(--club-accent, #f97316) !important; }
 .gm-career-view .gm-inbox-next[data-priority=High] { box-shadow: inset 3px 0 0 #ff6b5f !important; }
 .gm-inbox-next > div { display: grid; gap: .15rem; }
+.gm-career-view .gm-inbox-next .gm-inbox-open { justify-self: start; width: auto; margin-top: .35rem; }
 .gm-inbox-next .eyebrow { margin: 0; }
 .gm-career-view .gm-inbox-panel { padding: .8rem 1rem; display: grid; gap: .6rem; }
 .gm-inbox-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
