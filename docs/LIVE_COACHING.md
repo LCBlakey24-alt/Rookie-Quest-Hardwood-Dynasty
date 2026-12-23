@@ -46,6 +46,25 @@ The rules live in `src/game/officials.ts` (who stands where and when) and `src/g
 
 The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
 
+### Court lines
+
+Each league plays on the lines its own rule book asks for, on both the 2D and the 3D court.
+
+| | Britain, Europe and the other national leagues | NABL | College |
+| --- | --- | --- | --- |
+| Rule book | [FIBA 2026](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-0.pdf) | [American professional, 2023-24](https://ak-static.cms.nba.com/wp-content/uploads/sites/4/2023/10/2023-24-NBA-Season-Official-Playing-Rules.pdf) | [American college, 2024-25](https://nbcsports.brightspotcdn.com/15/c2/e15320424538aa0c375182350c65/ncaa-2024-25-mens-rules.pdf) |
+| Three-point arc from the ring | 6.75 m | 7.24 m (23 ft 9 in) | 6.75 m (22 ft 1¾ in) |
+| Three-point line from the sideline in the corner | 0.90 m | 0.91 m | 1.02 m |
+| Lane | 4.90 m wide | 4.88 m wide, with a dashed half circle | 3.66 m wide |
+| No-charge arc | 1.30 m to its outside | 4 ft to its inside | 4 ft to its inside |
+| Players beside the lane at a free throw | 3 defenders, 2 attackers | 3 defenders, 2 attackers | 4 defenders, 2 attackers, and the two places by the baseline stay empty |
+
+The marks beside the lane, the throw-in lines, the bench and coach marks and the substitutes' box also follow the books. A three is always shot with both feet behind that league's line, and a long two from inside it.
+
+All leagues share one 28 by 15 metre floor. The two American courts are really 65 cm longer and 24 cm wider, so their middle is a little short and the corner line is about 17 cm nearer the ring than it should be. The small shot charts on the profile and report pages are diagrams, not scale drawings, and look the same in every league.
+
+The sizes live in `src/game/courtLines.ts`, with tests in `test/court-lines.test.mjs`.
+
 ### Baskets and clocks
 
 The baskets in the 3D match are the ones your club has bought. The ten **Baskets** levels in the arena office run from a painted board on a padded post to a wheeled championship system with a four-sided clock and lights round the glass. Sponsors who paid for the baskets are on the padding.

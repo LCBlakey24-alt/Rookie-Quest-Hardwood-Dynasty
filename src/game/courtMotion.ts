@@ -1,4 +1,5 @@
 import { playerSignature } from './courtBroadcast';
+import { linesFor, perMetre, type Lines } from './courtLines';
 import type { CourtSpotId } from './courtSkills';
 import type { CourtAction, CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
@@ -92,7 +93,26 @@ function substitute(frame: CourtFrame, previous: Scene): Scene {
   return { ...previous, action:frame.action, tokens:[...retained, ...entering] };
 }
 
-export function playScene(frame: CourtFrame, half: number, previous?: Scene): Scene {
+/** Where everybody stands for a free throw. The places beside the lane belong to one side or the other, nearest the ring to the
+ * defence, and are where that rule book marks them. The other players wait behind the line and outside the arc. */
+function atTheLine(frame: CourtFrame, attack: Side, actor: string | undefined, side: number, lines: Lines): Token[] {
+  const defence = other(attack), waiting = frame[attack].filter(id => id !== actor), guards = [...frame[defence]], tokens: Token[] = [];
+  const beside = lines.lane.wide / 2 * perMetre + 12, place = (metres: number, way: number, wide = 0): Point => [964 - metres * perMetre, 273 + way * (beside + wide)];
+  const stand = (team: Side, id: string | undefined, at: Point) => { if (id) tokens.push({ id, side: team, at }); };
+  const [first, second, third] = lines.places;
+  if (actor) stand(attack, actor, [964 - lines.lane.long * perMetre - 10, 273]);
+  // The big players go in by the ring.
+  for (const way of [side, -side]) stand(defence, guards.pop(), place(first, way));
+  for (const way of [side, -side]) stand(attack, waiting.pop(), place(second, way, 7));
+  stand(defence, guards.pop(), place(third, side));
+  if (lines.crowd > 5) stand(defence, guards.pop(), place(third, -side));
+  const outside: Point[] = [[646, 198], [604, 279]], beyond: Point[] = [[646, 352], [560, 226]];
+  for (const at of outside) stand(attack, waiting.pop(), at);
+  for (const at of beyond) stand(defence, guards.pop(), at);
+  return tokens;
+}
+
+export function playScene(frame: CourtFrame, half: number, previous?: Scene, lines: Lines = linesFor('BSBL')): Scene {
   const a = frame.action;
   if (a.kind === 'substitution') return previous ? substitute(frame, previous) : { ...tipScene(frame), action: a };
   const attack = attackOf(a);
@@ -108,17 +128,17 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
   const slot = (id: string, side: Side, point: Point) => tokens.push({ id, side, at:space(point,tokens) });
   const spread: Point[] = [[633,270],[702,122],[706,427],[871,67],[850,340]];
   const zone: Point[] = [[765,194],[765,352],[860,130],[861,418],[846,272]];
-  const free: Point[] = [[779,165],[785,380],[653,188],[604,279],[662,375]];
   const line = a.kind === 'freeThrows';
   const board = a.kind === 'rebound' && previous?.right === right ? previous : undefined;
   const loose = board && orient(board.ball, right);
   const sign = (frame[attack].indexOf(shooter(a) ?? '') % 2) ? 1 : -1;
   const focal: Point = a.spot ? shotSpots[a.spot] : a.zone ? shotSpots[zones[a.zone]]
-    : line ? [766,273] : a.kind === 'rebound' ? loose ? [loose[0]-20, loose[1]+12] : [865,273 + sign*53]
+    : a.kind === 'rebound' ? loose ? [loose[0]-20, loose[1]+12] : [865,273 + sign*53]
     : [691,273 + sign*95];
   const actor = shooter(a);
   const guard = marker(a);
-  if (actor) slot(actor,attack,focal);
+  if (line) tokens.push(...atTheLine(frame, attack, actor, sign, lines));
+  else if (actor) slot(actor,attack,focal);
   if (guard) {
     // Stay on the basket side of the shooter. A wing closeout needs to
     // arrive within reach even when a long jumper starts well outside.
@@ -133,9 +153,9 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
     const prior = board?.tokens.find(t => t.id === id && t.side === side);
     slot(id,side,prior ? mix(orient(prior.at, right), focal, .14) : target);
   }
-  frame[attack].forEach((id,i) => {
+  if (!line) frame[attack].forEach((id,i) => {
     if (id === actor) return;
-    const [x,y] = line ? free[i] : spread[i];
+    const [x,y] = spread[i];
     let target: Point = [x, right ? y : 546-y];
     if (shot(a)) {
       const [sx,sy] = target;
@@ -150,14 +170,13 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
     settle(id,attack,target);
   });
   const help = guard ? frame[other(attack)].indexOf(guard) : -1;
-  frame[other(attack)].forEach((id,i) => {
+  if (!line) frame[other(attack)].forEach((id,i) => {
     if (id === guard) return;
     // A switch changes just two assignments. Leave the weak side in place.
     const matchup = frame[attack][i] === actor ? frame[attack][help] : frame[attack][i];
     const mark = tokens.find(t => t.id === matchup)?.at ?? spread[i];
     const [zx,zy] = zone[i];
-    const target: Point = line ? [[844,160],[844,388],[735,179],[731,369],[577,171]][i] as Point
-      : a.defence === 'Zone' ? [zx, right ? zy : 546-zy]
+    const target: Point = a.defence === 'Zone' ? [zx, right ? zy : 546-zy]
       : mix(mark,rim,a.defence === 'Press' ? .09 : .29);
     settle(id,other(attack),target);
   });
@@ -196,12 +215,12 @@ function comeDown(previous: Scene, a: CourtAction, attack: Side, right: boolean)
 
 // Resolve only the context a play needs. Scrubbing to a board or substitution
 // gives the same arrangement as playing the preceding possession straight through.
-export function sceneAt(frames: readonly CourtFrame[], position: number, half: number): Scene {
+export function sceneAt(frames: readonly CourtFrame[], position: number, half: number, lines?: Lines): Scene {
   let start = position;
   while (start > 0 && frames[start].period === frames[start-1].period &&
     ['substitution','rebound'].includes(frames[start].action.kind)) start--;
-  let scene = playScene(frames[start],half);
-  for (let i = start+1; i <= position; i++) scene = playScene(frames[i],half,scene);
+  let scene = playScene(frames[start],half,undefined,lines);
+  for (let i = start+1; i <= position; i++) scene = playScene(frames[i],half,scene,lines);
   return scene;
 }
 
@@ -433,18 +452,18 @@ export function crowdedTransition(from: Scene, to: Scene) {
 /** One play as a court shows it: where everyone was, where they set off from and where they end up. Unrelated plays are cut
  * together, and then `from` is a setup for this play and not where the last one left everybody. */
 export type Transition = { last: Scene; from: Scene; scene: Scene; cut: boolean };
-const transitions = new WeakMap<CourtFrame, { after?: CourtFrame; next: boolean; half: number; fives: string; value: Transition }>();
-export function transition(frames: readonly CourtFrame[], position: number, previous: number, fives: Fives, half: number): Transition {
+const transitions = new WeakMap<CourtFrame, { after?: CourtFrame; next: boolean; half: number; lines?: Lines; fives: string; value: Transition }>();
+export function transition(frames: readonly CourtFrame[], position: number, previous: number, fives: Fives, half: number, lines?: Lines): Transition {
   const frame = frames[position], prior = frames[previous], next = previous === position - 1;
   const opening = prior ? '' : [...fives.home, '/', ...fives.away].join(' ');
   const known = frame && transitions.get(frame);
-  if (known && known.after === prior && known.next === next && known.half === half && known.fives === opening) return known.value;
-  const last = prior ? sceneAt(frames, previous, half) : tipScene(fives);
+  if (known && known.after === prior && known.next === next && known.half === half && known.lines === lines && known.fives === opening) return known.value;
+  const last = prior ? sceneAt(frames, previous, half, lines) : tipScene(fives);
   if (!frame) return { last, from: last, scene: tipScene(fives), cut: false };
-  const { beat } = frame, allowed = beat ? beat.from - beat.to : 0, plain = sceneAt(frames, position, half);
+  const { beat } = frame, allowed = beat ? beat.from - beat.to : 0, plain = sceneAt(frames, position, half, lines);
   const scene = allowed > 0 ? { ...plain, seconds: allowed } : plain, cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
   const value = { last, from: cut ? setupScene(scene) : last, scene, cut };
-  transitions.set(frame, { after: prior, next, half, fives: opening, value });
+  transitions.set(frame, { after: prior, next, half, lines, fives: opening, value });
   return value;
 }
 

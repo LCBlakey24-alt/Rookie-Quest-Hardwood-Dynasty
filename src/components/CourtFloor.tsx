@@ -3,6 +3,7 @@ import { arenaLettering } from '../data/clubCulture';
 import { leagueForClub, type Competition } from '../data/competitions';
 import { clubCrestImage } from '../game/clubCrests';
 import { blend, clubTheme } from '../game/clubTheme';
+import { linesFor, paintedLines } from '../game/courtLines';
 import { courtPartners, partnersOnWood, type Held } from '../game/kitPlacement';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import type { Team } from '../types/basketball';
@@ -44,10 +45,12 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral, competition 
   // The ground's name and its partners face the main camera. The rules say whether a partner may go on the wood.
   const arena = neutral ? '' : arenaLettering(home, competition);
   const { centre, corners, apron } = courtPartners(home, competition, neutral, held);
+  // Clear of the substitutes' box in the NABL and of the coaches' boxes in the college game.
+  const [besideTable, wide] = competition === 'NABL' ? [100, 80] : competition === 'college' ? [40, 70] : [70, 84];
   const signs: [partner: typeof centre[number], x: number, y: number, width: number][] = partnersOnWood(competition)
     ? [[centre[0], 377, 273, 104], [centre[1], 623, 273, 104], [corners[0], 650, 59, 124], [corners[1], 350, 487, 124]]
-    : [[apron[0], 430, 13, 84], [apron[1], 570, 13, 84], [apron[2], 430, 533, 84], [apron[3], 570, 533, 84]];
-  const arc = 'M36 56H151A226 226 0 0 1 151 490H36';
+    : [[apron[0], 500 - besideTable, 13, wide], [apron[1], 500 + besideTable, 13, wide], [apron[2], 430, 533, 84], [apron[3], 570, 533, 84]];
+  const book = linesFor(competition), lines = paintedLines(book);
   return <g data-floor="" aria-hidden="true" pointerEvents="none">
     <defs>
       <pattern id={id + 'maple'} patternUnits="userSpaceOnUse" width="520" height="342">
@@ -76,17 +79,11 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral, competition 
         <stop offset="1" stopColor="#281307" stopOpacity=".31"/>
       </linearGradient>
       <g id={id + 'end'}>
-        <path d={arc} fill="#ffebbf" fillOpacity=".23"/>
-        <path d="M36 194H224V352H36Z" fill={paint} fillOpacity=".88"/>
-        <path d="M36 194H224V214H36ZM36 332H224V352H36Z" fill={ink} opacity=".62"/>
-        <circle cx="224" cy="273" r="59" fill={ink} opacity=".18"/>
-        <g fill="none" stroke="#fffcf1" strokeWidth="3">
-          <path d={arc}/>
-          <path d="M36 194H224V352H36M224 214a59 59 0 0 1 0 118M74 233H88a40 40 0 1 1 0 80H74"/>
-          <path d="M224 214a59 59 0 0 0 0 118" strokeDasharray="10 7.7" strokeWidth="2.3"/>
-          <path strokeWidth="2" d="M36 214H224M36 332H224M111 194v-10m30 10v-10m30 10v-10m30 10v-10M111 352v10m30-10v10m30-10v10m30-10v10M312 26v17m0 477v-17"/>
-          <path strokeWidth="6" d="M96 194v-10m0 168v10"/>
-        </g>
+        <path d={lines.inside} fill="#ffebbf" fillOpacity=".23"/>
+        <path d={lines.paint} fill={paint} fillOpacity=".88"/>
+        <path d={lines.marks} fill="#fffcf1"/>
+        <path d={lines.arc + lines.lane + lines.small + lines.ticks} fill="none" stroke="#fffcf1" strokeWidth="2"/>
+        {lines.dashes && <path d={lines.dashes} fill="none" stroke="#fffcf1" strokeWidth="2" strokeDasharray={lines.dash}/>}
       </g>
       <g id={id + 'basket'}>
         <path d="M36 267H74V279H36ZM72 245h5v62h-5Z" fill="#040c16" opacity=".36" transform="translate(5 7)"/>
@@ -114,12 +111,13 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral, competition 
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}grain)`}/>
     <use href={'#' + id + 'end'}/>
     <use href={'#' + id + 'end'} transform="translate(1000 0) scale(-1 1)"/>
-    <path d="M500 26V520M492 26V16M508 26V16M492 520v10M508 520v10" stroke="#fffaf0" strokeWidth="3"/>
-    <circle cx="500" cy="273" r="59" fill={ink} stroke="#fffbf1" strokeWidth="3"/>
-    <circle cx="500" cy="273" r="54" stroke={trim} fill="none" strokeWidth="2"/>
+    <circle cx="500" cy="273" r={lines.circles[0]} fill={ink}/>
+    <circle cx="500" cy="273" r={lines.circles[0] - 5} stroke={trim} fill="none" strokeWidth="2"/>
+    <path d={lines.halfway} stroke="#fffaf0" strokeWidth="2"/>
+    {lines.circles.map(r => <circle key={r} cx="500" cy="273" r={r} fill="none" stroke="#fffbf1" strokeWidth="2"/>)}
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}lacquer)`}/>
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}edges)`} stroke="#fffdf3" strokeWidth="3"/>
-    {arena && [[350, 66], [650, 494]].map(([x, y]) => <text key={x} data-arena-name="" x={x} y={y} fontSize="20" letterSpacing="1" textAnchor="middle"
+    {arena && (book.ticks.some(tick => tick.inside) ? [[356, 76], [644, 484]] : [[350, 66], [650, 494]]).map(([x, y]) => <text key={x} data-arena-name="" x={x} y={y} fontSize="20" letterSpacing="1" textAnchor="middle"
       fontFamily={theme.family} fontWeight={theme.weight} fill={ink} opacity=".86" textLength={Math.min(236, arena.length * 12)} lengthAdjust="spacingAndGlyphs">{arena}</text>)}
     {signs.map(([{ name: partner, artwork }, x, y, width]) => <g key={[x, y].join()} data-partner={partner}>
       {partnersOnWood(competition) && <rect x={x - width / 2 - 5} y={y - width / 8 - 3} width={width + 10} height={width / 4 + 6} rx="3" fill={ink}/>}

@@ -12,6 +12,7 @@ import { followed, type Fixture } from '../game/officials';
 import { squadNumber } from '../court3d/looks';
 import { CourtCrew } from './CourtCrew';
 import { ballPath, framing, jumpPath, playerPath, releaseAt, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
+import { linesFor } from '../game/courtLines';
 import type { CourtAction, CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -185,7 +186,7 @@ export function TacticalCourt(props: Props) {
   const half = regulationPeriods(props.rules)/2;
   const competition = competitionAt(home.id,props.rules);
   const fives = props.starters ?? frame ?? {home:[],away:[]};
-  const move = transition(frames,position,props.previous,fives,half);
+  const move = transition(frames,position,props.previous,fives,half,linesFor(competition));
   const { last, from: previous, scene, cut } = move;
   const flight = ballPath(previous,scene);
   // The same three referees for these clubs and starting fives, live and in every replay.
