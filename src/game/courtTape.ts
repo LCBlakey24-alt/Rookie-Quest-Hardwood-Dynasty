@@ -2,6 +2,7 @@ import { courtSpots, type CourtSpotId } from './courtSkills';
 import { tacticOptions, type DefensiveStyle } from './tactics';
 import { shotZones, type ShotZone } from './playerSkills';
 import { rimFinishLabels, type RimFinish } from './rimFinishing';
+import { usablePlay, type RecordedPlay } from './courtActions';
 
 type Side = 'home' | 'away';
 const kinds = ['make', 'miss', 'block', 'rebound', 'turnover', 'steal', 'freeThrows', 'foul', 'substitution'] as const;
@@ -24,6 +25,9 @@ export type CourtAction = {
   points?: number;
   attempts?: number;
   offensive?: boolean;
+  /** The basketball play that led here: who ran it, what the defence showed and what was chosen. Matches recorded before
+   * engine 7 lack it, and so does any trip with fewer than five on a side. */
+  play?: RecordedPlay;
 };
 
 type Lineups = { home: string[]; away: string[] };
@@ -71,6 +75,18 @@ function validPlay(a: CourtAction, same: string[], other: string[]) {
   return same.includes(a.playerId) && (a.secondaryId === undefined || other.includes(a.secondaryId));
 }
 
+/** A play nobody can draw is left out and the event itself stays, exactly as an older recording would have it. */
+function withUsablePlay(action: CourtAction, own: readonly string[], other: readonly string[]): CourtAction {
+  if (action.play === undefined) return action;
+  const defending = action.kind === 'block' || action.kind === 'steal' || action.kind === 'foul';
+  const shoots = action.kind === 'make' || action.kind === 'miss' ? action.playerId : action.kind === 'block' || action.kind === 'foul' ? action.secondaryId : undefined;
+  const drawn = ['make', 'miss', 'block'].includes(action.kind) ? action.play?.option !== undefined : ['turnover', 'steal', 'foul'].includes(action.kind);
+  if (drawn && usablePlay(action.play, defending ? other : own, defending ? own : other, shoots)) return action;
+  const { play: _play, ...rest } = action;
+  void _play;
+  return rest;
+}
+
 /** The optional tape is presentation only. Missing or unusable metadata falls
  *  back to text coverage without ever rejecting an otherwise playable save. */
 export function courtFrames(tape: CourtTape | undefined, lines: readonly string[]): CourtFrame[] {
@@ -96,7 +112,7 @@ export function courtFrames(tape: CourtTape | undefined, lines: readonly string[
         onCourt[side] = own.flatMap(id => id !== playerId ? [id] : secondaryId ? [secondaryId] : []);
       }
       scores[side] += action.points ?? 0;
-      frames.push({ index, period, ...onCourt, homeScore: scores.home, awayScore: scores.away, action });
+      frames.push({ index, period, ...onCourt, homeScore: scores.home, awayScore: scores.away, action: withUsablePlay(action, own, onCourt[side === 'home' ? 'away' : 'home']) });
     }
   }
   return frames;

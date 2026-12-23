@@ -7,7 +7,7 @@ import { liveTime, mergeLivePeriods, quarterScores, startLiveCoaching, tickLiveC
 import type { LiveTeamFouls } from './liveTeamFouls';
 import type { PostgameLead } from './postgameStaff';
 import { mergeShotLines, type ShotLine } from './playerSkills';
-import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
+import { isPossessionEngine, LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
 import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
@@ -255,9 +255,9 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
-  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && (version === 3 || version === 4 || version === 5 || version === 6);
-  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5 || version === 6
-    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, version === 6 ? { gameScore: period === 'second' ? { home: firstHalf.homeScore, away: firstHalf.awayScore } : { home: 0, away: 0 } } : undefined, match.collectImpact && version >= 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
+  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && isPossessionEngine(version);
+  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => isPossessionEngine(version)
+    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, version >= 6 ? { gameScore: period === 'second' ? { home: firstHalf.homeScore, away: firstHalf.awayScore } : { home: 0, away: 0 } } : undefined, match.collectImpact && version >= 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;
