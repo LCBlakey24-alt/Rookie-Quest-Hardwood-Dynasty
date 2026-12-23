@@ -10,6 +10,7 @@ const { competitions, fixturesForLeague } = await mod('data/competitions');
 const { calculateStandings } = await mod('game/calculateStandings');
 const { nextPlayoffStage } = await mod('game/seasonProgress');
 const { startNextSeason } = await mod('game/seasonTransition');
+const { rivalWageBudget } = await mod('game/rivalRollover');
 const { applyRivalRosters } = await mod('game/rivalMarket');
 const { createEmptyCareerHistory } = await mod('types/careerSave');
 const { defaultRoutine } = await mod('game/managerRoutine');
@@ -70,6 +71,15 @@ test('a rival keeps its opening figure, so its building and the wages it already
   assert.equal(startingGrade(raised, 'BSBL'), startingGrade(rival, 'BSBL'));
   assert.equal(arenaCapacity(raised, 'BSBL', 1), arenaCapacity(rival, 'BSBL', 1));
   assert.equal(getTeamAnnualWages(raised), getTeamAnnualWages(rival));
+});
+
+test('a rival has one wage budget, whether a caller holds it as it opened or as it stands today', () => {
+  // The rollover once spent against the current figure while the market, trades and transfers checked the opening one.
+  for (const key of ['BSBL', 'NABL', 'IBL']) for (const rival of competitions[key].teams) for (const shift of [-14, -3, 5, 14]) {
+    const history = { ...createEmptyCareerHistory(), clubBudgetVersion: 1, clubReputation: { [rival.id]: shift } };
+    assert.equal(rivalWageBudget(withReputation(rival, history), history), rivalWageBudget(rival, history), rival.id + ' ' + shift);
+    assert.equal(rivalWageBudget(withReputation(rival, history)), rivalWageBudget(rival), rival.id + ' ' + shift);
+  }
 });
 
 const score = (f, winnerTeamId) => ({ fixtureId: f.id, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId, homeScore: winnerTeamId === f.homeTeamId ? 82 : 78,

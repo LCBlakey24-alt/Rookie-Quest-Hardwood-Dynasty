@@ -1,4 +1,5 @@
 import { openingClubBudget } from './clubBudgets';
+import { openingReputation } from './clubReputation';
 import { allStockClubs, competitions, leagueKeys } from '../data/competitions';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
@@ -26,6 +27,9 @@ export function rivalCoreRoster(history: CareerHistory, club: Team) {
 }
 
 export function rivalWageBudget(club: Team, history?: CareerHistory) {
+  // Callers hold a rival either as it opened or as it stands today. Both must get one answer, or a signing that one
+  // screen approves would put the club over the limit another screen applies.
+  club = { ...club, reputation: openingReputation(club) };
   const ordinary = getTeamAnnualWages(club) + 45000 + club.reputation * 750;
   // Use the club's opening board backing for all recruitment and renewal
   // decisions. Its existing contracts may outlive the visible transfer log
