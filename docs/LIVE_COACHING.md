@@ -8,9 +8,15 @@ Choose **Coach Live** on match day or for an eligible playoff fixture. Pick **Ti
 
 Choose **Every play** to see the full sequence. Switching coverage keeps the current play and takes effect on the next one. The browser remembers your preference. Skipped possessions still count towards the score and stats. You can follow the full commentary below the court or tick **Key plays only** to filter that list separately.
 
+## Choose a court and a camera
+
+**3D** above the court switches between the 3D court and the flat tactical one. The 3D court opens by itself only on a computer with a graphics card and with reduced motion off. If it runs too slowly, or cannot start, the flat court takes over and says so. Your own choice is remembered on this device and is not overruled for slowness. Both courts show the same recorded plays at the same moment.
+
+The camera list has **Sideline**, **Corner** and **Overhead** on both courts, and **Courtside** and **Under the basket** in 3D. On the flat court the two close cameras show the sideline, and your choice returns with 3D. **Follow ball** brings any camera closer and keeps it on the ball.
+
 ## Read the court
 
-Circles are the home side and squares are the visitors. Markers use the match kits. The highlighted player is featured beside the floor. Use **Follow ball** to zoom in, or toggle it off for the full court. Reduced motion groups the commentary by minute and shows static positions.
+On the flat court, circles are the home side and squares are the visitors. Markers use the match kits. On the 3D court, players wear them, and a ring and a name tag mark the featured player. The highlighted player is featured beside the floor. Use **Follow ball** to zoom in, or toggle it off for the full court. Reduced motion groups the commentary by minute and shows static positions.
 
 The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
 
@@ -30,4 +36,4 @@ The engine resolves a minute at a time. Playback speed and replay controls never
 
 ## Local checks
 
-Run `npm test` for the simulation, save and build checks. With the game running at `GAME_URL`, run `python test/browser/tactical_court.py` and `python test/browser/live_scoreboard.py` using Playwright and Chromium. The controller scenario uses simulated input. Physical controllers and consoles still need device testing.
+Run `npm test` for the simulation, save and build checks. With the game running at `GAME_URL`, run `python test/browser/tactical_court.py`, `python test/browser/court_3d.py` and `python test/browser/live_scoreboard.py` using Playwright and Chromium. The controller scenario uses simulated input. Physical controllers and consoles still need device testing.

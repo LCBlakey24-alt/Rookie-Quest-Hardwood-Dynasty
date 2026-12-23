@@ -4,8 +4,8 @@
 
 At a break, or after pausing mid-quarter, lineups and instructions can be changed for the next simulated minute. The opening plan and the assigned coach's preferred set play are treated as familiar. New instructions applied outside that plan raise separate, short-lived attack and defence adjustment costs; multiple changes can stack to six minutes, and switching back to the opening plan clears that side's cost. The cost uses the match engine's existing shot-quality preparation input, with a maximum swing of 2.88 percentage points on a field-goal chance, before chance limits. It does not change underlying player ratings or club tactics. Choosing and then cancelling an edit before resumption has no effect. Existing paused games without the adjustment field keep their previous rules through completion.
 
-See [Coach Live](LIVE_COACHING.md) for the illustrated 2D tactical court, substitution controls and recorded plays.
+See [Coach Live](LIVE_COACHING.md) for the 3D and flat tactical courts, substitution controls and recorded plays.
 
-## Future 3D key moments
+## The 3D court and future key moments
 
-Begin with replaying real recorded possessions, e.g. a corner kickout or a defender forcing a player onto their weaker hand. Use the existing game feed and telemetry; add spatial data before depicting movement the sim did not record. Offer a neutral “Key possession” cue, not a leaked outcome. Any tactical interpretation or advice still comes from the named coaching staff the GM actually asks or assigns, not an omniscient game overlay. Keep the text view and speed controls available independently of any 3D renderer.
+The 3D court is built on the candidate branch only. It replays recorded possessions and reads its timing from the flat court underneath, so speed, pausing and replays work the same on both. The rules it was built to, which still apply to anything added to it: use the existing game feed and telemetry; add spatial data before depicting movement the sim did not record. Offer a neutral “Key possession” cue, not a leaked outcome. Any tactical interpretation or advice still comes from the named coaching staff the GM actually asks or assigns, not an omniscient game overlay. Keep the text view and speed controls available independently of any 3D renderer.

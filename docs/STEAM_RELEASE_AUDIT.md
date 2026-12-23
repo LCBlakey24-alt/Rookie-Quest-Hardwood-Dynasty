@@ -31,6 +31,10 @@ By area:
 - **"NBA Cup-style"** in the NABL competition note is now "in-season cup".
 - **`docs/STEAM_PLAYTEST.md`** said the Windows build had never run on Windows; CI runs it on every pull request.
 
+## Done since, on the candidate branch
+
+Added on 23 December 2026 and marked below as missing or partly done at the audited revision: the credits page and the version number in the game (41, 42), club reputation that moves with results (64, 435), and the trophy night with its finals MVP (404, 406). What was tested is in the [product specification](PRODUCT_SPEC.md#22-december-2026-integrated-candidate-verification).
+
 ## What is missing, by section
 
 Only the items that are partly done or not done. Numbers are line numbers in `STEAM_RELEASE_TODO.md` at this revision.
