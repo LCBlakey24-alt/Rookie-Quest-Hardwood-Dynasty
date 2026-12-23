@@ -88,9 +88,9 @@ Only the items that are partly done or not done. Numbers are line numbers in `ST
 **24. Marketing.** The logo is confirmed. Everything else is not started or is an owner decision. The root `package.json` is still named `hoop-dynasty-manager`, while the desktop product name is Hardwood Dynasty.
 
 **25. Legal.** Needs the owner's attention before a store release:
-- The NABL's clubs are invented, but their cities and internal IDs mirror NBA franchises (for example `nabl-nyk`, `nabl-lag`) (711).
-- The league governance panel links to real documents, including the NBA constitution and NBA press releases, as sources for the fictional leagues' rules (`src/data/leagueGovernance.ts`). This was left as it is, because it is a design choice; whether to keep real-league links in a commercial release is a legal question.
-- There is no third-party licence notice for the npm packages and Electron (718), and no record of where non-font art came from (715, 719). Fonts all have their licences beside them (714).
+- The NABL's clubs are invented, but their cities and internal IDs mirror NBA franchises (for example `nabl-nyk`, `nabl-lag`) (711). Updated 23 December: their scoreboard codes no longer do (New York is NYS, Brooklyn BKS). The IDs are saved in careers and never shown.
+- Updated 23 December: the panel in **League** no longer links to real leagues' documents. It describes each fictional league in a sentence or two; the research and its sources are in [LEAGUE_GOVERNANCE.md](LEAGUE_GOVERNANCE.md).
+- Updated 23 December: the game ships the licences of its npm packages and fonts and shows them in **Settings → Open-source licences** (718). There is still no complete record of where non-font art came from (715, 719).
 
 **26. Testing.** Not done: known-issues list (758), balance feedback form (759). Partly: no reset-career test (748); the feedback form copies text but sends nothing (757). The Python browser scenarios in `test/browser/` are not run in CI.
 

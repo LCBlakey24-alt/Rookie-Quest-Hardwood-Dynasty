@@ -202,4 +202,16 @@ test('old stock careers refresh codes and badges without touching edits, rosters
     const edited = { ...old, ...change };
     assert.equal(currentClubIdentity(edited), edited);
   }
+
+  // North American clubs first used their id as the scoreboard code. The id stays; the code and crest move together.
+  const { worldClubArt } = await server.ssrLoadModule('/src/data/worldClubArt.ts');
+  for (const club of allStockClubs.filter(t => t.id.startsWith('nabl-'))) {
+    const before = { ...club, shortName: club.id.slice(5).toUpperCase() };
+    const after = currentClubIdentity(before);
+    assert.equal(after.shortName, club.shortName);
+    assert.equal(after.id, club.id);
+    assert.ok(worldClubArt(after.id, after), club.name);
+    const renamed = { ...before, name: 'Custom Club' };
+    assert.equal(currentClubIdentity(renamed), renamed);
+  }
 });

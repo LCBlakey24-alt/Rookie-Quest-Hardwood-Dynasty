@@ -8,7 +8,7 @@ const vite = await createServer({ configFile: false, appType: 'custom', optimize
 after(() => vite.close());
 const mod = name => vite.ssrLoadModule('/src/' + name + '.ts');
 const names = await mod('game/peopleNames');
-const { allStockClubs, competitions, leagueKeys } = await mod('data/competitions');
+const { allStockClubs, competitions, leagueKeys, showOpeningNames, firstOpeningName } = await mod('data/competitions');
 const { freeAgents } = await mod('data/freeAgents');
 const { collegeTeams } = await mod('data/collegeTeams');
 const { nablInternationalProspects } = await mod('data/nablInternationalProspects');
@@ -23,13 +23,17 @@ const digest = value => createHash('sha256').update(JSON.stringify(value)).diges
 const seed = 4427;
 /** A career begun before the shared lists: it has a portrait cohort but no `namesFrom`. */
 const earlier = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1 };
-/** A career begun with them. */
+/** A career begun with them. It has no `openingNames`, so both see the same rosters; test/opening-names.test.mjs covers that marker. */
 const fresh = { ...earlier, namesFrom: 1 };
 const people = roster => roster.map(p => [p.id, p.name, p.age, p.overall, p.potential, p.position]);
 const departures = [{ playerId: 'col-1-1-p1-e1', season: 1 }, { playerId: 'col-3-2-p4-e-2', season: 1 }, { playerId: 'col-9-5-p7-e2', season: 3 }];
-const academy = (league, season, cohort, careerSeed = seed) => academyFor(undefined, competitions[league].teams[0], season, careerSeed, cohort,
-  academyNamesFor(league, competitions[league].teams)).prospects.map(p => p.player);
-const stockNames = new Set([...allStockClubs.flatMap(club => club.roster.map(p => p.name)), ...freeAgents.map(p => p.name)]);
+const academy = (league, season, cohort, careerSeed = seed) => {
+  // The first academies borrow name parts from the league's rosters, so each career must see its own.
+  showOpeningNames(cohort?.openingNames);
+  return academyFor(undefined, competitions[league].teams[0], season, careerSeed, cohort,
+    academyNamesFor(league, competitions[league].teams)).prospects.map(p => p.player);
+};
+const stockNames = new Set([...allStockClubs.flatMap(club => club.roster.flatMap(p => [p.name, firstOpeningName(p)])), ...freeAgents.map(p => p.name)]);
 const firstNames = new Set([...names.legacyGiven.flatMap(a => names.legacyFamily.map(b => `${a} ${b}`)),
   ...names.legacyCollegeGiven.flatMap(a => names.legacyCollegeFamily.map(b => `${a} ${b}`))]);
 const parts = name => [name.slice(0, name.indexOf(' ')), name.slice(name.indexOf(' ') + 1)];

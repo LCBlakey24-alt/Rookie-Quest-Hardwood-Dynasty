@@ -28,6 +28,8 @@ export type SoloSeason = { league: LeagueKey; clubId: string; games: SoloGame[];
 export type SoloCareer = { version: 1; id: string; seed: number; name: string; league: LeagueKey; clubId: string;
   /** Only new rookies opt in. An absent version keeps the original ratings and purchase prices. */
   progression?: 2;
+  /** The rosters use the replacements in data/openingNames. Absent on rookies created before them. */
+  openingNames?: 2;
   tracked?: SoloTarget;
   position: Position; number: string; face: number; games: SoloGame[]; history?: SoloSeason[]; workouts?: SoloWorkout[]; upgrades?: Partial<Record<Skill, number>>;
   halftime?: { fixtureId: string; drill: SoloDrill; role: OffensiveRole; match: MatchAtBreak } };
@@ -260,6 +262,7 @@ export function readSoloCareers() {
         || typeof c.name !== 'string' || !c.name.trim() || !Number.isInteger(c.seed) || !/^\d{1,2}$/.test(c.number)
         || !Number.isInteger(c.face) || c.face < 0 || c.face >= headshotCount || !Array.isArray(c.games)) continue;
       if (c.progression !== undefined && c.progression !== 2) continue;
+      if (c.openingNames !== undefined && c.openingNames !== 2) continue;
       if (c.history !== undefined && !Array.isArray(c.history)) continue;
       const validSeason = (entry: SoloSeason, year: number, complete: boolean) => {
         if (!Object.hasOwn(competitions, entry.league) || !competitions[entry.league].teams.some(t => t.id === entry.clubId)

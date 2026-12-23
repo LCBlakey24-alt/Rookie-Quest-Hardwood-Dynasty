@@ -47,15 +47,17 @@ with sync_playwright() as runner:
     button(phone, 'Close phone').click()
 
     button(page, 'League').click()
-    page.get_by_text('League governance reference', exact=True).click()
-    reference = page.get_by_label('League governance reference')
+    page.get_by_text('How each league is run', exact=True).click()
+    reference = page.get_by_label('How each league is run')
     selector = reference.get_by_role('combobox', name='Competition')
     expect(selector.locator('option')).to_have_count(17)
     selector.select_option('NABL')
     expect(reference).to_contain_text('three-quarters of all governors')
     selector.select_option('JPL')
     expect(reference).to_contain_text('attendance, turnover and venue standards')
-    selector.select_option('CPL')
-    expect(reference).to_contain_text('promotion/relegation playoff')
+    selector.select_option('IB2')
+    expect(reference).to_contain_text('go up to the Iberian Basketball League')
+    # The fictional leagues do not point players at real ones.
+    expect(reference.get_by_role('link')).to_have_count(0)
     assert not errors, errors
-    print('Four outside-league headlines advanced with play, stayed identical after reload, and 17 source-backed governance cards were available.')
+    print('Four outside-league headlines advanced with play, stayed identical after reload, and 17 league descriptions were available.')

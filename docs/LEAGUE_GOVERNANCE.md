@@ -1,10 +1,11 @@
 # League governance and the wider world
 
-Audit date: 7 December 2026. The 17 competition cards in **League →
-League governance reference** cover the real-world reference systems for the
-current fictional playable leagues. They point to governing bodies'
-public texts or to their own documented decisions. They do not change
-a career's competition rules. The two Iberian tiers share a sporting
+Audit date: 7 December 2026. This is the research behind the 17 cards in
+**League → How each league is run**. The table points to real governing bodies'
+public texts or to their own documented decisions. Since 23 December 2026 the
+game itself shows only a short description of each fictional league, with no
+links to real leagues. The cards do not change a career's competition rules.
+The two Iberian tiers share a sporting
 pathway but do not share a governing body. The North American and
 Oceania leagues are cross-border, not separate voting systems by nationality.
 
@@ -27,6 +28,8 @@ Oceania leagues are cross-border, not separate voting systems by nationality.
 | Korean Premier League | [KBL board/assembly chronology](https://knights.kbl.or.kr/intro/history) | Board handles competition matters; an [extraordinary general meeting was used for Sono’s new membership](https://www.kbl.or.kr/upfiles/ebook/2425_media_guidebook.pdf#page=12). Not a sporting promotion. |
 | Chinese Premier League | [CBA/federation rules announced for 2026–27](https://www.sport.gov.cn/n20001280/n20067662/n20067613/c30106244/content.html) | Top-flight bottom two and tier-two top two have a promotion/relegation playoff route. This is a future in-game pyramid task, not already playable. |
 | Japan Premier League | [B.LEAGUE licensing reform](https://www.bleague.jp/new-bleague/) | From 2026–27, sporting automatic moves are replaced by admission screening (attendance, revenue and arena). Board checks licences separately. |
+
+Further sources: [Competition committee recommendation](https://pr.nba.com/nba-cup-semifinal-host-sites-coachs-challenge-rules/); [Rules for second-to-first division accession](https://cdn.lnb.fr/uploads/content-library/bc4f8822f25b5ad5ea9b385c77bd2034a574fb163e76d6b985512cad0539464d.pdf#page=12); [Federation relocation example](https://fip.it/consiglio-federale-straordinario-fip-avviato-liter-per-il-trasferimento-di-sede-della-vanoli-basket-da-cremona-a-roma/); [Tauragė licensing decision](https://en.lkl.lt/straipsniai/8783/lkl-licencijos-kitam-sezonui-suteiktos-desimciai-komandu); [Board decision on format and regulations](https://lkl.lt/straipsniai/3129/lkl-valdyboje-priimti-sprendimai-del-cempionato-formato-minimalaus-biudzeto-didinimo-ir-nuostatu-pakeitimu); [Federation referral example](https://www.esake.gr/el/FC707DC5); [General regulations and promotion](https://www.laliganacional.com.ar/uploadsarchivos/rln2425.pdf#page=18); [Expansion planning](https://www.nbl.com.au/news/new-teams-on-the-horizon-nbl-maps-expansion-plans); [Board licensing decisions](https://www.bleague.jp/news_detail/id%3D660278).
 
 ## Playable first vote: NABL lottery trial
 

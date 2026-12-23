@@ -8,7 +8,8 @@ import { teams as britishTeams } from './teams';
 import { nationalKeys, nationalFormats, nationalRulesId, type NationalKey } from './nationalFormats';
 import { nationalClubLists } from './nationalClubs';
 import { nationalSchedule } from '../game/nationalSchedule';
-import type { Team } from '../types/basketball';
+import { openingNames } from './openingNames';
+import type { Player, Team } from '../types/basketball';
 
 const baseCompetitions = {
   BSBL: { id: BSBL_RULES.id, title: 'British Super Basketball League', region: 'Great Britain', zone: 'Europe', teams: britishTeams },
@@ -28,6 +29,24 @@ export const leagueGroups = ['Europe','Americas','Asia','Oceania'].map((zone) =>
   zone, keys: leagueKeys.filter((key) => competitions[key].zone === zone),
 }));
 export const allStockClubs = leagueKeys.flatMap((key) => competitions[key].teams);
+
+const firstNames = new Map<string, string>();
+const openingRosters = allStockClubs.filter((club) => club.roster.some((player) => Object.hasOwn(openingNames, player.id))).map((club) => {
+  const first = club.roster;
+  for (const player of first) firstNames.set(player.id, player.name);
+  return { club, first, current: first.map((player) => Object.hasOwn(openingNames, player.id) ? { ...player, name: openingNames[player.id] } : player) };
+});
+/** The name an opening-roster player had before data/openingNames replaced it, or the only name they have had. */
+export const firstOpeningName = (player: Pick<Player, 'id' | 'name'>) => firstNames.get(player.id) ?? player.name;
+/**
+ * Which names the opening rosters show. A career begun before the replacements keeps the first ones, because its
+ * results, news and transfers already use them. Call it whenever a different career, or a new one, is about to be read.
+ * It swaps whole rosters and never edits a player, so a squad a career already holds is untouched.
+ */
+export function showOpeningNames(revision: 2 | undefined) {
+  for (const { club, first, current } of openingRosters) club.roster = revision === 2 ? current : first;
+}
+showOpeningNames(2);
 export const leagueForRules = (id?: CompetitionRulesId): LeagueKey => leagueKeys.find((key) => competitions[key].id === id) ?? 'BSBL';
 export const leagueForClub = (id: string): LeagueKey => leagueKeys.find((key) => competitions[key].teams.some((club) => club.id === id)) ?? 'BSBL';
 

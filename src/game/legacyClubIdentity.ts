@@ -14,8 +14,11 @@ const nicknames = [
 // history, pending game snapshots, uploaded crests, kits, colours and contracts.
 export function currentClubIdentity<T extends Omit<Team, 'roster'>>(team: T): T {
   const identity = team?.id && worldClubIdentity(team.id);
-  if (!identity || team.name === identity[0] || !team.city || !identity[0].startsWith(team.city + ' ')) return team;
-  if (team.id === 'ecl-ljd') {
+  if (!identity || !team.city || !identity[0].startsWith(team.city + ' ')) return team;
+  if (team.name === identity[0]) {
+    // North American clubs first used the id as their scoreboard code.
+    if (!team.id.startsWith('nabl-') || team.shortName === identity[1] || team.shortName !== team.id.slice(5).toUpperCase()) return team;
+  } else if (team.id === 'ecl-ljd') {
     if (team.name !== 'Ljubljana Dragons' || team.shortName !== 'LJD') return team;
   } else {
     if (!/^[a-z]{3}-\d{2}$/.test(team.id)) return team;

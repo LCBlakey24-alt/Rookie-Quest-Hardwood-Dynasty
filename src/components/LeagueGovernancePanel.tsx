@@ -5,9 +5,9 @@ import { leagueGovernance } from '../data/leagueGovernance';
 export function LeagueGovernancePanel({ league }: { league: LeagueKey }) {
   const [view, setView] = useState(league);
   const ref = leagueGovernance[view];
-  return <details className="panel" aria-label="League governance reference">
-    <summary>League governance reference</summary>
-    <p className="muted">Reference only. These examples do not change your career’s rules.</p>
+  return <details className="panel" aria-label="How each league is run">
+    <summary>How each league is run</summary>
+    <p className="muted">Background only. In your career, only the two Iberian divisions have promotion and relegation.</p>
     <label>Competition <select value={view} onChange={e => setView(e.target.value as LeagueKey)}>
       {leagueGroups.map(group => <optgroup key={group.zone} label={group.zone}>
         {group.keys.map(key => <option key={key} value={key}>{key} · {competitions[key].region}</option>)}
@@ -16,9 +16,6 @@ export function LeagueGovernancePanel({ league }: { league: LeagueKey }) {
     <ul>
       <li><strong>Who decides:</strong> {ref.authority}</li>
       <li><strong>Joining or moving up:</strong> {ref.route}</li>
-      <li><strong>Implementation note:</strong> {ref.note}</li>
     </ul>
-    <p>{ref.sources.map((source, index) => <span key={source.url}>{index ? ' · ' : ''}
-      <a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></span>)}</p>
   </details>;
 }

@@ -127,7 +127,7 @@ import { TacticsScreen } from './components/TacticsScreen';
 import { TeamSelectScreen } from './components/TeamSelectScreen';
 import { TeamLogo } from './components/TeamLogo';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
-import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, type LeagueKey } from './data/competitions';
+import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, showOpeningNames, type LeagueKey } from './data/competitions';
 import { getNablClub } from './data/nabl';
 import { europePostseason } from './game/europePostseason';
 import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
@@ -254,7 +254,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 }) {
   const [startingSave] = useState(() => {
     const loaded = initialNamed?.save ?? loadLocalSeasonSave();
-    return loaded && validCareerClub(loaded) ? resumePortraitCohort(loaded) : null;
+    const save = loaded && validCareerClub(loaded) ? resumePortraitCohort(loaded) : null;
+    if (save) showOpeningNames(save.careerHistory.portraitCohort?.openingNames);
+    return save;
   });
   const initialSave = startingSave;
   const initialTeamId = initialSave?.selectedTeamId ?? DEFAULT_TEAM_ID;
@@ -900,14 +902,17 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setActiveView('Landing');
   }
 
-  function resumeCareer() {
+  // The club setup and solo careers may have changed which opening names are showing.
+  function resumeCareer(history = careerHistory) {
     skipCareerWrite.current = true;
+    showOpeningNames(history.portraitCohort?.openingNames);
     setActiveView('Dashboard');
   }
 
   function beginClubSetup() {
     // No mutation to the active career until the GM confirms by taking a club.
     if (simulationLock.current) return;
+    showOpeningNames(2);
     setSetupLeague(leagueName);
     setSetupError(null);
     setOfferTeam(null);
@@ -933,6 +938,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   function applyCareer(loaded: LocalSeasonSave, selection: CareerSelection | null, name: string | null) {
     const save = resumePortraitCohort(loaded);
+    showOpeningNames(save.careerHistory.portraitCohort?.openingNames);
     activeSlot.current = selection;
     setActiveCareerName(name);
     setLaunchNotice(null);
@@ -962,7 +968,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setConfirmedKit(save.selectedTeamState?.kit);
     setSaveWarning(null);
     setHasCareer(true);
-    resumeCareer();
+    resumeCareer(save.careerHistory);
   }
 
   async function loadFromMenu(save: LocalSeasonSave, name: string | null) {
@@ -999,7 +1005,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const seed = generateSeed() || 1;
     // New careers draw from the widened third-donor face bank. Resumed careers
     // keep the cohort they were saved with, so established faces never change.
-    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1 };
+    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1, openingNames: 2 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: openingBoardHistory(establishMarketBaseline({
@@ -1781,7 +1787,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         saving: savingCareer, warning: saveWarning?.message } : null}
       activeName={activeCareerName} activeId={activeSlot.current?.id} storageNotice={launchNotice ?? undefined}
       teamName={(save) => save.selectedTeamState?.id === save.selectedTeamId ? save.selectedTeamState.name : getTeam(save.selectedTeamId).name}
-      onContinue={resumeCareer} onNewCareer={beginClubSetup}
+      onContinue={() => resumeCareer()} onNewCareer={beginClubSetup}
       onLoad={loadFromMenu} onOpenNamed={openNamedFromMenu} onCopyCurrent={copyCurrentFromMenu}
       onActiveRename={setActiveCareerName} onExport={(save) => handleExportSave(save ? encodeLocalSeasonSave(save) : currentSaveRaw.current)}
       presentation={presentation} onPresentation={setPresentation}

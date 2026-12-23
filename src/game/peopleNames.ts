@@ -1,4 +1,4 @@
-import { allStockClubs, competitions, leagueKeys, type LeagueKey } from '../data/competitions';
+import { allStockClubs, competitions, firstOpeningName, leagueKeys, type LeagueKey } from '../data/competitions';
 import { freeAgents } from '../data/freeAgents';
 import type { CareerPortraits } from './careerPortraits';
 import { seededDrawKey } from './competitionRules';
@@ -45,8 +45,7 @@ const overseasLeagues: LeagueKey[] = ['IB2', 'FPL', 'GBL', 'LPL', 'HBL', 'TSL', 
  * basketball players and coaches first, then people famous or notorious enough to be recognised. It was put
  * together from memory, one list at a time, and is not a complete screen: every list recombines common names,
  * so a name can still match someone. Each entry must be a combination one of the lists could otherwise form.
- * Some entries are also the name of a player in the opening rosters; leaving a name out here does not rename
- * that player.
+ * Opening-roster players who carried one of these names are renamed in data/openingNames.
  */
 const leftOut = [
   // General list.
@@ -140,7 +139,9 @@ let built: Spaces | undefined;
 
 function nameParts(league: LeagueKey) {
   const first = new Set<string>(), rest = new Set<string>();
-  for (const club of competitions[league].teams) for (const { name: full } of club.roster) {
+  // Always the first names: these lists are part of careers that began before some players were renamed.
+  for (const club of competitions[league].teams) for (const player of club.roster) {
+    const full = firstOpeningName(player);
     // Stock rosters mark a repeated name with a trailing initial ("J."); it is not part of the name.
     const name = full.replace(/ [A-Z]\.$/, '');
     const cut = name.indexOf(' ');
@@ -160,7 +161,7 @@ const product = (first: readonly string[], rest: readonly string[]) =>
 function build(): Spaces {
   // Nothing new may match a stock player, an opening free agent, or anything the first generators can draw.
   const barred = new Set<string>([
-    ...allStockClubs.flatMap((club) => club.roster.map((player) => player.name)),
+    ...allStockClubs.flatMap((club) => club.roster.map(firstOpeningName)),
     ...freeAgents.map((player) => player.name),
     ...product(legacyGiven, legacyFamily),
     ...product(legacyCollegeGiven, legacyCollegeFamily),
