@@ -1793,7 +1793,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     });
   }
 
-  const saveStatus = savingCareer ? <p className="muted" role="status">Saving career…</p> : saveWarning && (
+  const saveStatus = savingCareer ? <p className="saving-note" role="status">Saving career…</p> : saveWarning && (
     <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
       <strong>{saveWarning.message}</strong>
       {saveWarning.unsaved && <>

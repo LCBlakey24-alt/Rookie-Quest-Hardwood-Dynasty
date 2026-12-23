@@ -82,6 +82,15 @@
   .gm-calendar-strip[data-condensed] .gm-calendar-days li > span { white-space: normal; overflow-wrap: anywhere; }
 }
 
+/* Autosave runs after every action and every few live plays, so its note floats: taking up room pushed the whole page down and back.
+   The wait keeps a save that finishes at once from flashing. */
+.saving-note {
+  position: fixed; inset-inline: 0; bottom: 1.25rem; z-index: 60; width: max-content; margin: 0 auto; padding: .45rem .8rem; pointer-events: none;
+  border: 1px solid #3a4758; background: rgb(10 16 24 / .94); color: #c6d1df; font-size: .85rem; animation: saving-note-in .01s .4s backwards;
+}
+.controller-input .saving-note { bottom: 5rem; }
+@keyframes saving-note-in { from { opacity: 0; } }
+
 /* The Continue dock: one place, bottom right, on every GM page. */
 .gm-continue-dock {
   position: fixed; inset-inline-end: 1.25rem; bottom: 1.25rem; z-index: 40;

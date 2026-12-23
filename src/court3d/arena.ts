@@ -25,7 +25,7 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
   const owned: { dispose: () => void }[] = [];
   const own = <T extends { dispose: () => void }>(item: T) => { owned.push(item); return item; };
   const solid = (colour: string, roughness = .85, extra: THREE.MeshStandardMaterialParameters = {}) => own(new THREE.MeshStandardMaterial({ color: colour, roughness, ...extra }));
-  const box = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
+  const box = (w: number, h: number, d: number, material: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), material);
     mesh.position.set(x, y, z);
     parent.add(mesh);
@@ -65,7 +65,8 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
         people.push({ at: spot.clone().addScaledVector(along, (next() - .5) * .07), facing: facing + (next() - .5) * .3, scale: .93 + next() * .12, figure: anyone(next()), near: row < 2,
           block: part + Math.min(2, Math.floor((i / places) * 3)),
           shirt: plain ? everyday[Math.floor(next() * everyday.length)] : side === 1 ? club[Math.floor(next() * club.length)] : [colours.away, colours.awayTrim][Math.floor(next() * 2)],
-          skin: skinTones[Math.floor(next() * skinTones.length)], side });
+          // Anyone standing up on the camera's side would put their hands in front of the picture.
+          skin: skinTones[Math.floor(next() * skinTones.length)], side: facing === Math.PI ? 'calm' : side });
       }
     }
   }
@@ -181,7 +182,8 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     const screens = new THREE.Mesh(own(new THREE.BoxGeometry(4 * s, 2.25 * s, 4 * s)), [face, face, rim, rim, face, face]);
     screens.position.set(0, 9.4, -3);
     overhead.add(screens);
-    box(4.3 * s, .22, 4.3 * s, solid(colours.trim, .4), 0, 9.4 - 1.22 * s, -3, overhead);
+    const edge = solid(colours.trim, .4);
+    box(4.3 * s, .22, 4.3 * s, [edge, edge, rim, rim, edge, edge], 0, 9.4 - 1.22 * s, -3, overhead);
   }
 
   const nets: THREE.Object3D[] = [];
