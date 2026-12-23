@@ -2,7 +2,8 @@ import { currencyCodes, currencyChoice, currencies, currencyFor } from '../game/
 import { useEffect, useState } from 'react';
 import { Check, Maximize, Minimize } from 'lucide-react';
 import { desktopBridge, type InterfaceScale } from '../game/gameStorage';
-import { brightnessLevels, defaultPresentation, screenTints, textSizes, type PresentationPreferences } from '../game/presentationPreferences';
+import { brightnessLevels, defaultPresentation, screenTints, textSizes, type PresentationPreferences, type SoundPreferences } from '../game/presentationPreferences';
+import { playMenuSound } from '../audio/sound';
 
 type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type Focus = 'My Team' | 'League';
@@ -28,6 +29,33 @@ function Choices<T extends string>({ title, value, choices, change, label }: {
         onClick={() => change(choice)}>{choice === value && <Check size={14} aria-hidden="true" />}{label ? label(choice) : choice}</button>)}
     </div>
   </fieldset>;
+}
+
+const volumes = [['master', 'Overall volume'], ['music', 'Music'], ['effects', 'Menus and match effects'], ['crowd', 'Crowd']] as const;
+
+function SoundSettings({ sound, change }: { sound: SoundPreferences; change: (value: SoundPreferences) => void }) {
+  return <section className="hd-options-section">
+    <h3>Sound</h3>
+    <label className="hd-options-check">
+      <input type="checkbox" checked={sound.on} onChange={event => change({ ...sound, on: event.target.checked })}/>
+      <span>Sound</span>
+    </label>
+    {volumes.map(([name, title]) => <label key={name} className="hd-options-row">{title}
+      <span className="hd-options-slider">
+        <input type="range" min={0} max={100} step={5} value={sound[name]} disabled={!sound.on} aria-label={title}
+          aria-valuetext={`${sound[name]}%`} onChange={event => {
+            change({ ...sound, [name]: Number(event.target.value) });
+            // Something to judge the new level by. Music and the crowd are heard as they change.
+            if (name === 'effects' || name === 'master') playMenuSound('ui-confirm');
+          }}/>
+        <span aria-hidden="true">{sound[name]}%</span>
+      </span>
+    </label>)}
+    <label className="hd-options-check">
+      <input type="checkbox" checked={sound.muteInBackground} onChange={event => change({ ...sound, muteInBackground: event.target.checked })}/>
+      <span>Mute when another window is in front</span>
+    </label>
+  </section>;
 }
 
 /** The licences of the software and fonts in the game. The file also ships as plain text beside the game. */
@@ -129,6 +157,7 @@ export function GameSettingsControls(props: GameSettingsProps) {
       </div>}
       {fullscreenNotice && <p role="status">{fullscreenNotice}</p>}
     </section>
+    <SoundSettings sound={presentation.sound} change={sound => onPresentation({ ...presentation, sound })} />
     <section className="hd-options-section">
       <h3>Finances</h3>
       <label className="hd-options-row">Currency

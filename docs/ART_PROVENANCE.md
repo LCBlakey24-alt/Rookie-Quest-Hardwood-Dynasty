@@ -17,6 +17,7 @@ unknown needs an answer before the Steam content survey is submitted.
 | Game logo and store library art | `public/branding/`, `packaging/brand/` | Unknown who drew it | Supplied by the owner; see [BRAND.md](BRAND.md). |
 | Fonts | `public/club-fonts/`, `interface-fonts/`, `world-type/` | Shown: open licences | Licences ship beside the fonts and in **Settings → Open-source licences**. |
 | Uniform drawings, courts, shot charts, generated crests | code in `src/` | Shown: drawn by this game's own code | No image files. |
+| Every sound and all music | `public/audio/` | Shown: computed by `scripts/make_audio.py` | No samples, recordings, voices or outside service. The script is written with AI help and makes the same sounds every time. |
 
 ## Questions for the owner
 

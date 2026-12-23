@@ -1,6 +1,7 @@
 import './styles/club-visuals.css';
 import React from 'react';
 import { enableControllerFocus } from './controllerFocus';
+import { enableSound } from './audio/sound';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { GameErrorBoundary } from './components/CrashScreen';
@@ -39,8 +40,9 @@ import './styles/crash-screen.css';
 
 
 const removeControllerFocus = enableControllerFocus();
+const removeSound = enableSound();
 const stopWatchingProblems = watchProblems();
-if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); stopWatchingProblems(); });
+if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); removeSound(); stopWatchingProblems(); });
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);

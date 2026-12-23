@@ -191,6 +191,8 @@ function createWindow() {
       zoomFactor: scaleState(state.uiScale, firstSize).applied,
       // Keep the live match clock honest when the window is behind another app.
       backgroundThrottling: false,
+      // Title music starts with the window, not after the first click.
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
   if (state.maximized && !fullscreen && !forcedWindow) win.maximize();

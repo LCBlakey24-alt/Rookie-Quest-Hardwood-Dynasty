@@ -4,7 +4,8 @@ import { courtFrames } from '../game/courtTape';
 import { isCourtHighlight } from '../game/courtHighlights';
 import { coveragePreference, courtCoverage, movementTime, nextCourtBeat, settledCursor } from '../game/courtPlayback';
 import { LeadTrack, TipOff } from './Broadcast';
-import { CrowdSound } from './CrowdSound';
+import { MatchAudio } from './MatchAudio';
+import type { SoundPreferences } from '../game/presentationPreferences';
 import { intervalRead, margins } from '../game/broadcast';
 import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { MatchVenueHeader } from './MatchVenueHeader';
@@ -23,9 +24,10 @@ import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion, sound, onSound }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
   onFinal: () => void; reducedMotion: boolean;
+  sound: SoundPreferences; onSound: (value: SoundPreferences) => void;
   onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
@@ -184,7 +186,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         }}>
           {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
         </select></label>
-        <CrowdSound playing={watching} score={displayed.home + displayed.away} grade={match.presentation?.grade} />
+        <MatchAudio frames={frames} shown={quiet ? undefined : frames[cursor.position]} visibleCount={visibleCount} watching={watching}
+          minute={time.total} atBreak={atBreak} finished={time.finished} home={displayed.home} away={displayed.away} grouped={quiet}
+          neutral={match.neutralVenue} grade={match.presentation?.grade} sound={sound} onSound={onSound} />
         {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
           ? <span>Pause to make substitutions or change tactics.</span>
           : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>

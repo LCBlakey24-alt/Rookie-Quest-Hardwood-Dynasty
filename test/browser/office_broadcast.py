@@ -39,13 +39,12 @@ with sync_playwright() as pw:
     button('Coach Live').click()
     expect(page.locator('.opening-five .player-portrait')).to_have_count(10)
     expect(page.locator('.opening-five li').first).to_have_css('animation-name', 'none')
-    button('Crowd sound').click()
-    expect(button('Crowd sound')).to_have_attribute('aria-pressed', 'true')
+    expect(button('Sound')).to_have_attribute('aria-pressed', 'true')
     button('Play Next Minute').click()
     expect(page.locator('.opening-five')).to_have_count(0)
     expect(page.locator('.lead-track li')).to_have_count(1)
-    button('Crowd sound').click()
-    expect(button('Crowd sound')).to_have_attribute('aria-pressed', 'false')
+    button('Sound').click()
+    expect(button('Sound')).to_have_attribute('aria-pressed', 'false')
     # Step the rest of this game, allowing for extra periods.
     for _ in range(80):
         if button('View Results').count():

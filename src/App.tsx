@@ -75,6 +75,7 @@ import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmM
 import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { applyPresentation, readPresentation } from './game/presentationPreferences';
+import { applySound, setMusicScene } from './audio/sound';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
 import { StatsTable } from './components/StatsTable';
 import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed } from './sidebarToggle';
@@ -341,7 +342,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return readLocalPreference('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
   });
   const [presentation, setPresentation] = useState(readPresentation);
-  useEffect(() => { applyPresentation(presentation); }, [presentation]);
+  useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); }, [presentation]);
+  useEffect(() => {
+    setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'none' : 'office');
+  }, [activeView, pendingMatch]);
   const [motionMode, setMotionMode] = useState<MotionMode>(() => {
     if (typeof window === 'undefined') return 'Standard';
     return readLocalPreference('hoop-dynasty-motion-mode') === 'Reduced' ? 'Reduced' : 'Standard';
@@ -1849,7 +1853,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
-        exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'} />
+        exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'}
+        sound={presentation.sound} onSound={sound => setPresentation(current => ({ ...current, sound }))} />
       </div>
       <ControllerPromptBar primary="Play / Pause" />
     </main>;
