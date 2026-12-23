@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { CourtView, type CameraName, type MatchLook } from '../court3d/view';
+import { CourtView, type MatchLook } from '../court3d/view';
 import { stageAt, type Stage, type StagePlan } from '../game/courtStage';
+import type { CourtCamera } from '../game/courtBroadcast';
 import type { Scene, Side } from '../game/courtMotion';
 
 type Props = {
@@ -10,7 +11,7 @@ type Props = {
   play: string; pending: boolean; paused: boolean; quiet: boolean; duration: number;
   /** How far the flat court's own animation has run, so both courts always show the same moment. */
   progress: () => number;
-  camera: CameraName; follow: boolean; colours: Record<Side, { body: string; trim: string }>;
+  camera: CourtCamera; follow: boolean; colours: Record<Side, { body: string; trim: string }>;
   board: Parameters<CourtView['scoreline']>[0]; focus?: { key: string; name: string; side: Side };
   nameOf: (id: string, side: Side) => string; subSide?: Side; onSelect?: (id: string, side: Side) => void;
   onReady: () => void;

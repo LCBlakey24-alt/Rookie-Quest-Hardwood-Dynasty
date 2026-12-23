@@ -184,6 +184,45 @@ export function boardTexture(words: string[], face: Lettering, body: string, ink
   return asTexture(pen.canvas);
 }
 
+/** A club banner to hang on a wall: its colours, its short name and a striped foot. */
+export function bannerTexture(word: string, face: Lettering, body: string, ink: string, trim: string, motif: string) {
+  const width = 256, height = 512, pen = canvas(width, height);
+  pen.fillStyle = body;
+  pen.fillRect(0, 0, width, height);
+  pen.fillStyle = trim;
+  pen.fillRect(0, 0, width, 14);
+  pen.fillRect(0, height - 96, width, 16);
+  pen.fillStyle = motif;
+  pen.fillRect(0, height - 80, width, 80);
+  // Reads downwards, as banners do.
+  pen.translate(width / 2, (height - 96) / 2);
+  pen.rotate(Math.PI / 2);
+  fitted(pen, word.toUpperCase(), 0, 54, 170, 350, face, ink);
+  return asTexture(pen.canvas);
+}
+
+/** Eight metres of sports hall wall: painted blocks below, ribbed panels above. */
+export function wallTexture() {
+  const size = 512, pen = canvas(size, size), metre = size / 8, blocks = size - metre * 3.2;
+  pen.fillStyle = '#c3c6c2';
+  pen.fillRect(0, 0, size, size);
+  for (let x = 0; x < size; x += 16) {
+    pen.fillStyle = '#a9adab';
+    pen.fillRect(x, 0, 5, blocks);
+    pen.fillStyle = '#d3d6d2';
+    pen.fillRect(x + 5, 0, 3, blocks);
+  }
+  pen.fillStyle = '#8f9593';
+  pen.fillRect(0, blocks - 6, size, 6);
+  pen.strokeStyle = '#aaafac';
+  pen.lineWidth = 1.5;
+  for (let row = 0, y = blocks; y < size; row++, y += metre * .22) {
+    pen.strokeRect(-2, y, size + 4, metre * .22);
+    for (let x = row % 2 * metre * .22; x < size; x += metre * .44) { pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x, y + metre * .22); pen.stroke(); }
+  }
+  return asTexture(pen.canvas);
+}
+
 /** A tile of hair. The brighter a dot, the further out the strand through it still grows. */
 export function hairTexture(weave: Weave) {
   // Not a canvas: that forgets the colour of see-through dots, which would edge every strand in black.

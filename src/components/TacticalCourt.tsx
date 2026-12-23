@@ -12,7 +12,7 @@ import type { PlayerBoxScore } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { CourtFloor } from './CourtFloor';
 import { CourtBenches } from './CourtBenches';
-import { cameraPreference, courtCamera, courtCameras, courtReaction } from '../game/courtBroadcast';
+import { cameraPreference, closeCameras, courtCamera, courtCameras, courtReaction, flatCamera, type CourtCamera } from '../game/courtBroadcast';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { PlayerPortrait } from './PlayerPortrait';
 import { canDraw3D, chooseDimension, chosenDimension, openingDimension } from './courtDimension';
@@ -154,7 +154,7 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
 export function TacticalCourt(props: Props) {
   const { home, away, frames, position, kits, lines, box, quiet, paused, replay, controls, onSelect } = props;
   const [closeUp,setCloseUp] = useState(false);
-  const [camera,setCamera] = useState<ReturnType<typeof courtCamera>>(() => courtCamera(readLocalPreference(cameraPreference)));
+  const [camera,setCamera] = useState<CourtCamera>(() => courtCamera(readLocalPreference(cameraPreference)));
   const uid = useId();
   const [dimension,setDimension] = useState(() => openingDimension(quiet));
   const [drawn,setDrawn] = useState(false);
@@ -244,12 +244,12 @@ export function TacticalCourt(props: Props) {
           {replay && <b>{score(side)}</b>}
         </span>)}
         {props.coverageControl}
-        <select aria-label="Court camera" value={camera} onChange={event => {
+        <select aria-label="Court camera" value={solid ? camera : flatCamera(camera)} onChange={event => {
           const value = courtCamera(event.target.value);
           setCamera(value);
           writeLocalPreference(cameraPreference,value);
         }}>
-          {Object.entries(courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(solid ? {...courtCameras,...closeCameras} : courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Crosshair size={15} aria-hidden="true"/> Follow ball
@@ -266,7 +266,7 @@ export function TacticalCourt(props: Props) {
       </div>
       <div className="court-view">
       {/* The flat court stays in place under the 3D one. It keeps the time for both and is ready if 3D ever stops. */}
-      <div className="court-broadcast" data-camera={camera}>
+      <div className="court-broadcast" data-camera={flatCamera(camera)}>
         <CourtBenches colours={colours} reaction={reaction} play={frame?.index}
           title={reaction ? initials(nameOf(reaction.playerId,reaction.side)) :
             frame ? livePeriodLabel(frame.period,props.rules) : 'TIP'}

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ballRadius, metre, planStage, stature, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
 import type { Scene, Side } from '../game/courtMotion';
-import type { courtCamera } from '../game/courtBroadcast';
+import type { CourtCamera } from '../game/courtBroadcast';
 import { clubStrip, type KitSide } from '../game/clubVisuals';
 import { blend, clubTheme } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
@@ -11,14 +11,13 @@ import { Athlete, type Weave } from './body';
 import { crowdModel } from './crowd';
 import { playerLook, squadNumber } from './looks';
 import { Polish, reflects } from './polish';
-import { boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet } from './textures';
+import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet, wallTexture } from './textures';
 
-export type CameraName = ReturnType<typeof courtCamera>;
 export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
-export type Shot = { camera: CameraName; follow: boolean };
+export type Shot = { camera: CourtCamera; follow: boolean };
 
-const lens: Record<Exclude<CameraName, 'corner'>, { fov: number; follow: number }> = { broadcast: { fov: 25, follow: 18 }, tactical: { fov: 36, follow: 23 } };
+const lens: Record<Exclude<CourtCamera, 'corner'>, { fov: number; follow: number }> = { broadcast: { fov: 25, follow: 18 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 40, follow: 27 }, basket: { fov: 58, follow: 40 } };
 
 export class CourtView {
   private readonly renderer: THREE.WebGLRenderer;
@@ -39,6 +38,8 @@ export class CourtView {
   private readonly aim = new THREE.Vector3(0, 1.2, 0);
   private readonly stand = new THREE.Vector3();
   private settled = false;
+  /** Which basket the camera under the basket is at. */
+  private end = 1;
   private ratio: number;
   private gone = false;
 
@@ -105,8 +106,9 @@ export class CourtView {
     const names = match.neutral ? [match.home.name, match.away.name] : [match.home.name, match.home.shortName];
     const ribbon = this.own(boardTexture([...names, ...names], match.neutral ? plain : face, body, ink, strip.trim, 4096, 110));
     const table = this.own(boardTexture([match.home.shortName, match.home.name, match.home.shortName], match.neutral ? plain : face, body, ink, strip.trim, 1024, 125));
+    const banner = this.own(bannerTexture(match.home.shortName, match.neutral ? plain : face, body, ink, strip.trim, strip.motif));
     this.hall = buildHall(match.neutral ? 3 : match.grade ?? 1, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
-      ribbon, table, this.score.texture, crowd, true);
+      { ribbon, table, screen: this.score.texture, banner, wall: this.own(wallTexture()) }, crowd, true);
     this.owned.push(this.hall);
     const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 }))));
     boards.rotation.x = -Math.PI / 2;
@@ -198,6 +200,15 @@ export class CourtView {
     } else if (camera === 'corner') {
       want.set(bound(x, 12) * (follow ? .85 : .55) - (follow ? 0 : 1), follow ? 1.3 : .7, bound(z, 6) * (follow ? .6 : .3));
       from.set(-17.4, 7.6, 14.2);
+    } else if (camera === 'courtside') {
+      // Someone kneeling by the near touchline.
+      want.set(bound(x, 12.5), follow ? Math.max(1.2, y * .8) : 1.25 + Math.max(0, y - 2) * .3, bound(z, 6) * (follow ? .8 : .4) - .8);
+      from.set(bound(x, 12) * .72, 1.5, 11.2);
+    } else if (camera === 'basket') {
+      // Beside the stanchion. It changes ends with the play, and a cut is clearer than a dash across the hall.
+      if (x * this.end < (this.settled ? -2 : 0)) { this.end = -this.end; this.settled = false; }
+      want.set(this.end * 9.4 + (bound(x, 13) - this.end * 9.4) * (follow ? .8 : .45), 1.5 + Math.max(0, y - 1.4) * (follow ? .7 : .45), bound(z, 6) * (follow ? .8 : .5));
+      from.set(this.end * 15.1, 1.35, 3.3);
     } else {
       want.set(bound(x, 13) * (follow ? .88 : .6), (follow ? 1.35 : 1.25) + Math.max(0, y - 3.2) * .12, bound(z, 6) * (follow ? .35 : .1) - .6);
       from.set(bound(x, 13) * (follow ? .62 : .4), 8.4, 22.5);
@@ -205,7 +216,10 @@ export class CourtView {
     // From the corner one basket is twice as far away as the other, so that camera zooms with the play.
     const away = from.distanceTo(want), fov = camera !== 'corner' ? lens[camera][follow ? 'follow' : 'fov']
       : follow ? bound(480 / away, 28) : bound(700 / away, 40);
-    if (this.hall) this.hall.overhead.visible = camera !== 'tactical';
+    if (this.hall) {
+      this.hall.overhead.visible = camera !== 'tactical';
+      this.hall.ceiling.visible = camera === 'courtside' || camera === 'basket';
+    }
     // An operator eases after the ball instead of being bolted to it.
     const ease = this.settled ? 1 - Math.exp(-dt * 2.6) : 1;
     this.aim.lerp(want, ease);

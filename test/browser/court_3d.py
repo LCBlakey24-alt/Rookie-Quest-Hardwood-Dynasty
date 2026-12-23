@@ -49,13 +49,23 @@ with sync_playwright() as pw:
     expect(page.get_by_role('img', name='Bristol Breakers and Glasgow Giants · 3D court')).to_be_visible()
     expect(stage.locator('.court-broadcast')).to_be_hidden()
     pictures = []
-    for camera in ('broadcast', 'tactical', 'corner'):
-        stage.get_by_label('Court camera').select_option(camera)
+    chosen_camera = stage.get_by_label('Court camera')
+    for camera in ('broadcast', 'tactical', 'corner', 'courtside', 'basket'):
+        chosen_camera.select_option(camera)
         page.wait_for_timeout(300)
         pictures.append(canvas.screenshot())
         assert shades(pictures[-1]) > 12, f'{camera} camera shows a blank court'
-    assert len(set(pictures)) == 3, 'The cameras all show the same picture'
-    stage.get_by_label('Court camera').select_option('broadcast')
+    assert len(set(pictures)) == 5, 'Two cameras show the same picture'
+    # The two close cameras need 3D. The flat court shows its usual view, and 3D goes back to the one you chose.
+    toggle.click()
+    expect(stage).to_have_attribute('data-dimension', 'flat')
+    expect(chosen_camera).to_have_value('broadcast')
+    expect(chosen_camera.locator('option')).to_have_count(3)
+    expect(stage.locator('.court-broadcast')).to_have_attribute('data-camera', 'broadcast')
+    toggle.click()
+    expect(stage).to_have_attribute('data-dimension', '3d', timeout=60000)
+    expect(chosen_camera).to_have_value('basket')
+    chosen_camera.select_option('broadcast')
 
     # Clicking one of your own players on the court opens the change for that player.
     area = canvas.bounding_box()
@@ -164,4 +174,4 @@ with sync_playwright() as pw:
     expect(stage.get_by_role('button', name='3D court')).to_have_count(0)
     expect(stage.locator('.court-broadcast')).to_be_visible()
     plain.close()
-    print('3D court: opens on request, three cameras, picking players, live play, replay, seeking, sizes, lost graphics, missing models, reduced motion and no 3D passed.')
+    print('3D court: opens on request, five cameras, picking players, live play, replay, seeking, sizes, lost graphics, missing models, reduced motion and no 3D passed.')
