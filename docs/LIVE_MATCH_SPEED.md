@@ -1,10 +1,12 @@
 # Live match playback and tactical familiarity
 
-**Highlights** plays selected moments by default. **Every play** shows the full sequence. Slow, Medium and Fast change the length of each movement and the time spent showing its outcome. Pausing or changing speed keeps your place within the play. Reduced motion groups events by simulated minute. The game pauses at each period break under the competition’s clock rules. Both coverage and speed are local preferences. They leave the simulation, full replay and career save unchanged.
+Before tip-off, **How do you want to watch?** offers a **3D match** or a **2D court**, and the **Full game** or **Highlights**, with roughly how long each takes. The same choices stay above the court during the match. **Highlights** is the default.
+
+**Real time** lets every play last as long as its players need to run it: nobody outruns a human sprint, and a shot hangs as long as a shot does. Stoppages are left out, so a full game takes about 25 to 30 minutes and highlights about 7. Slow, Medium and Fast are shorter, even versions of the same plays, with less time on each outcome. Until someone picks a speed, the 3D match runs in real time and the 2D court at Medium. Pausing or changing speed keeps your place within the play. Reduced motion groups events by simulated minute. The game pauses at each period break under the competition’s clock rules. The view, coverage and speed are local preferences. They leave the simulation, full replay and career save unchanged.
 
 At a break, or after pausing mid-quarter, lineups and instructions can be changed for the next simulated minute. The opening plan and the assigned coach's preferred set play are treated as familiar. New instructions applied outside that plan raise separate, short-lived attack and defence adjustment costs; multiple changes can stack to six minutes, and switching back to the opening plan clears that side's cost. The cost uses the match engine's existing shot-quality preparation input, with a maximum swing of 2.88 percentage points on a field-goal chance, before chance limits. It does not change underlying player ratings or club tactics. Choosing and then cancelling an edit before resumption has no effect. Existing paused games without the adjustment field keep their previous rules through completion.
 
-See [Coach Live](LIVE_COACHING.md) for the 3D and flat tactical courts, substitution controls and recorded plays.
+See [Coach Live](LIVE_COACHING.md) for the 3D match and the 2D court, substitution controls and recorded plays.
 
 ## The 3D court and future key moments
 

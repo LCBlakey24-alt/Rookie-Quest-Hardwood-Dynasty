@@ -2,10 +2,13 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Film, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ShotReel } from '../game/shotFilm';
-import { isScoring } from '../game/courtMotion';
+import { isScoring, transition } from '../game/courtMotion';
+import { regulationPeriods } from '../game/competitionRules';
 import { isCourtHighlight } from '../game/courtHighlights';
 import { coveragePreference, courtCoverage, movementTime, type Coverage } from '../game/courtPlayback';
 import { readLocalPreference } from '../game/localSave';
+import { chooseDimension, openingDimension, type CourtView } from './courtDimension';
+import { realTime } from './realTime';
 import { usePlayClock } from './usePlayClock';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { savedCourtGame } from './savedCourtGame';
@@ -13,9 +16,11 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { TacticalCourt, type CourtGame } from './TacticalCourt';
 
-type Props = { game: CourtGame; instant?: boolean; coverage?: Coverage; onOpen?: () => void; reduced?: boolean };
+type Props = { game: CourtGame; instant?: boolean; coverage?: Coverage; onOpen?: () => void; reduced?: boolean;
+  /** The court someone is already watching. A replay opened anywhere else keeps its own. */
+  view?: CourtView };
 
-export function ReplayButton({ game, instant, coverage, onOpen, reduced }: Props) {
+export function ReplayButton({ game, instant, coverage, onOpen, reduced, view }: Props) {
   const [open,setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return <>
@@ -23,17 +28,19 @@ export function ReplayButton({ game, instant, coverage, onOpen, reduced }: Props
       aria-haspopup="dialog" onClick={() => { onOpen?.(); setOpen(true); }}>
       <Film size={18} aria-hidden="true" />{instant ? 'Instant replay' : 'Watch replay'}
     </button>
-    {open && <Replay game={game} instant={instant} coverage={coverage} reduced={reduced} close={() => {
+    {open && <Replay game={game} instant={instant} coverage={coverage} reduced={reduced} view={view} close={() => {
       setOpen(false);
       button.current?.focus({preventScroll:true});
     }} />}
   </>;
 }
 
-export function Replay({ game, instant, reduced, coverage, close, reel }: Props & { close: () => void; reel?: ShotReel }) {
+export function Replay({ game, instant, reduced, coverage, close, reel, view }: Props & { close: () => void; reel?: ShotReel }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [quiet,setQuiet] = useState(() => Boolean(reduced || document.body.classList.contains('reduced-motion') ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+  const [own,setOwn] = useState(() => openingDimension(quiet));
+  const shown: CourtView = view ?? [own, (value, chosen) => { if (chosen) chooseDimension(value); setOwn(value); }];
   const { frames, rules } = game;
   const highlights = useMemo(() => {
     const selected = new Set<number>();
@@ -66,10 +73,15 @@ export function Replay({ game, instant, reduced, coverage, close, reel }: Props 
   const pending = !quiet && moving;
   const playing = state === 'playing';
   const [rate,setRate] = useState(1);
-  const duration = movementTime(frames[position], 'highlights', 'Medium') / rate;
   const current = choices.indexOf(position);
   const next = choices[current+1];
   const prior = choices[current-1];
+  // Players on the 3D court move at their real speed. The 2D board is quicker to read, so it keeps its shorter plays.
+  const clock = pending && shown[0] === '3d'
+    ? realTime(transition(frames, position, prior ?? -1, frames[position], regulationPeriods(rules)/2)) : undefined;
+  // A rebound follows its miss without a wait.
+  const flows = shown[0] === '3d' && next === position+1 && frames[next].action.kind === 'rebound';
+  const duration = (clock ? clock.seconds*1000 : movementTime(frames[position], 'highlights', 'Medium')) / rate;
   const periods = Array.from(new Set(frames.map(frame => frame.period)));
   useEffect(() => {
     const modal = dialog.current;
@@ -81,11 +93,11 @@ export function Replay({ game, instant, reduced, coverage, close, reel }: Props 
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, [reduced]);
-  usePlayClock([iteration,position,pending].join('/'), playing, pending ? duration : (quiet ? 1900 : 700)/rate, () => {
+  usePlayClock([iteration,position,pending].join('/'), playing, pending ? duration : (quiet ? 1900 : flows ? 0 : 700)/rate, () => {
     if (pending) setMoving(false);
     else if (next === undefined) setState('ended');
     else { setPosition(next); setMoving(!quiet); }
-  });
+  }, clock);
   function seek(index: number) {
     setState('stopped');
     setMoving(false);
@@ -103,16 +115,16 @@ export function Replay({ game, instant, reduced, coverage, close, reel }: Props 
   const end = state === 'ended';
   const shot = filter === 'film' && reel?.shots[current];
   const shooter = shot ? game.box?.find(row => row.teamId === game[shot.side].id && row.playerId === shot.playerId) : undefined;
-  const clock = game.lines[frames[position].index]?.split(' · ')[1];
+  const time = game.lines[frames[position].index]?.split(' · ')[1];
   return createPortal(<dialog ref={dialog} className="court-replay" onClose={event => { event.stopPropagation(); close(); }} aria-label="Match replay">
     <header>
       <b><Film size={19} aria-hidden="true"/> {shot ? 'Shot film' : instant ? 'Instant replay' : 'Match replay'}</b>
-      {shot ? <strong className="shot-film-stamp">{shooter?.playerName ?? game[shot.side].shortName} · {livePeriodLabel(frames[position].period,rules)} · {clock ?? 'Clock unavailable'}</strong>
+      {shot ? <strong className="shot-film-stamp">{shooter?.playerName ?? game[shot.side].shortName} · {livePeriodLabel(frames[position].period,rules)} · {time ?? 'Clock unavailable'}</strong>
         : <span>{game.home.name} · {game.away.name}</span>}
       <button onClick={() => dialog.current?.close()}><X size={16} aria-hidden="true"/>{instant ? 'Back to match' : 'Close replay'}</button>
     </header>
     <div className="court-panel">
-      <TacticalCourt {...game} replay iteration={iteration} position={position} previous={prior ?? -1} pending={pending} duration={duration} quiet={quiet} paused={!playing} />
+      <TacticalCourt {...game} replay iteration={iteration} position={position} previous={prior ?? -1} pending={pending} duration={duration} clock={clock} view={shown} quiet={quiet} paused={!playing} />
       <div className="court-transport">
         <label>
           <span>Play {current+1} of {choices.length}</span>

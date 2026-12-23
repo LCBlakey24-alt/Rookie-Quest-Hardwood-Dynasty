@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     stage = open_match(page)
 
     # Software drawing is too slow to be anyone's first impression, so the flat court opens and 3D is not even downloaded.
-    toggle = stage.get_by_role('button', name='3D court')
+    toggle, flat = (stage.get_by_role('button', name=name) for name in ('3D court', '2D court'))
     expect(stage).to_have_attribute('data-dimension', 'flat')
     expect(toggle).to_have_attribute('aria-pressed', 'false')
     assert not fetched and page.evaluate(CHOICE) is None
@@ -57,7 +57,7 @@ with sync_playwright() as pw:
         assert shades(pictures[-1]) > 12, f'{camera} camera shows a blank court'
     assert len(set(pictures)) == 5, 'Two cameras show the same picture'
     # The two close cameras need 3D. The flat court shows its usual view, and 3D goes back to the one you chose.
-    toggle.click()
+    flat.click()
     expect(stage).to_have_attribute('data-dimension', 'flat')
     expect(chosen_camera).to_have_value('broadcast')
     expect(chosen_camera.locator('option')).to_have_count(3)
@@ -89,7 +89,7 @@ with sync_playwright() as pw:
     picture = canvas.screenshot()
     page.wait_for_function(PLAY + ' > ' + str(before))
     assert picture != canvas.screenshot(), 'The 3D court is not moving'
-    toggle.click()
+    flat.click()
     expect(stage).to_have_attribute('data-dimension', 'flat')
     expect(canvas).to_have_count(0)
     toggle.click()
@@ -172,6 +172,7 @@ with sync_playwright() as pw:
     stage = open_match(page)
     expect(stage).to_have_attribute('data-dimension', 'flat')
     expect(stage.get_by_role('button', name='3D court')).to_have_count(0)
+    expect(page.get_by_role('button', name='3D match')).to_be_disabled()
     expect(stage.locator('.court-broadcast')).to_be_visible()
     plain.close()
     print('3D court: opens on request, five cameras, picking players, live play, replay, seeking, sizes, lost graphics, missing models, reduced motion and no 3D passed.')

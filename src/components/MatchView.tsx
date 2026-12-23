@@ -1,0 +1,44 @@
+import { Box, Film, LayoutPanelTop, ListVideo } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { watchingMinutes, type Coverage } from '../game/courtPlayback';
+import type { PlaybackSpeed } from '../game/liveMatchSettings';
+import { canDraw3D, type Dimension } from './courtDimension';
+import '../styles/match-view.css';
+
+function Choice({ icon, title, children, chosen, disabled, pick }: {
+  icon: ReactNode; title: string; children: ReactNode; chosen: boolean; disabled?: boolean; pick: () => void;
+}) {
+  return <button type="button" aria-pressed={chosen} disabled={disabled} onClick={pick}>
+    {icon}<span><b>{title}</b><small>{children}</small></span>
+  </button>;
+}
+
+/** Asked once before tip-off. The same choices stay above the court for the whole match. */
+export function MatchView({ dimension, onDimension, coverage, onCoverage, speed, quiet, minutes }: {
+  dimension: Dimension; onDimension: (value: Dimension) => void; coverage: Coverage; onCoverage: (value: Coverage) => void;
+  speed: PlaybackSpeed; quiet: boolean; minutes: number;
+}) {
+  const able = canDraw3D(false);
+  const length = (value: Coverage) => quiet ? '' : ` About ${watchingMinutes(value, speed, minutes)} min.`;
+  return <section className="match-view" aria-labelledby="match-view-title">
+    <h2 id="match-view-title">How do you want to watch?</h2>
+    <div role="group" aria-label="View">
+      <Choice icon={<Box aria-hidden="true" />} title="3D match" chosen={dimension === '3d'} disabled={!able} pick={() => onDimension('3d')}>
+        {!able ? 'This computer cannot draw it.' : canDraw3D(true) ? 'See the players run every play.' : 'See the players run every play. It may be slow on this computer.'}
+      </Choice>
+      <Choice icon={<LayoutPanelTop aria-hidden="true" />} title="2D court" chosen={dimension === 'flat'} pick={() => onDimension('flat')}>
+        Read each play from above, like a tactics board.
+      </Choice>
+    </div>
+    <div role="group" aria-label="Show">
+      <Choice icon={<ListVideo aria-hidden="true" />} title="Full game" chosen={coverage === 'all'} pick={() => onCoverage('all')}>
+        Every play, in order.{length('all')}
+      </Choice>
+      <Choice icon={<Film aria-hidden="true" />} title="Highlights" chosen={coverage === 'highlights'} pick={() => onCoverage('highlights')}>
+        The key plays only.{length('highlights')}
+      </Choice>
+    </div>
+    <p>{quiet ? 'Reduced motion is on, so plays appear as still positions, one minute of the game at a time.'
+      : speed === 'Real time' ? 'Players move at the speed real people do.' : `Playback speed is ${speed}. Pick Real time to see players move at true speed.`} You can change all of this during the match.</p>
+  </section>;
+}

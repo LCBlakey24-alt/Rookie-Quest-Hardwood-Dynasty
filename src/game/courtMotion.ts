@@ -366,6 +366,23 @@ export function crowdedTransition(from: Scene, to: Scene) {
   return to.action.kind !== 'rebound' && !routesFor(from,to).clear;
 }
 
+/** One play as a court shows it: where everyone was, where they set off from and where they end up. Unrelated plays are cut
+ * together, and then `from` is a setup for this play and not where the last one left everybody. */
+export type Transition = { last: Scene; from: Scene; scene: Scene; cut: boolean };
+const transitions = new WeakMap<CourtFrame, { after?: CourtFrame; next: boolean; half: number; fives: string; value: Transition }>();
+export function transition(frames: readonly CourtFrame[], position: number, previous: number, fives: Fives, half: number): Transition {
+  const frame = frames[position], prior = frames[previous], next = previous === position - 1;
+  const opening = prior ? '' : [...fives.home, '/', ...fives.away].join(' ');
+  const known = frame && transitions.get(frame);
+  if (known && known.after === prior && known.next === next && known.half === half && known.fives === opening) return known.value;
+  const last = prior ? sceneAt(frames, previous, half) : tipScene(fives);
+  if (!frame) return { last, from: last, scene: tipScene(fives), cut: false };
+  const scene = sceneAt(frames, position, half), cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
+  const value = { last, from: cut ? setupScene(scene) : last, scene, cut };
+  transitions.set(frame, { after: prior, next, half, fives: opening, value });
+  return value;
+}
+
 export function playerPath(token: Token, from: Scene, to: Scene): Route {
   const target = to.tokens.find(t => t.side === token.side && t.id === token.id) ?? token;
   return routesFor(from,to).routes.get(target)!;

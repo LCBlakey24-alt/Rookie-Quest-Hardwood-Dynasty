@@ -30,6 +30,8 @@ export function chosenDimension(): Dimension | undefined {
   const saved = readLocalPreference(preference);
   return saved === '3d' || saved === 'flat' ? saved : undefined;
 }
+/** Which court is showing, and how to change it. `chosen` is false when 3D had to give up by itself. */
+export type CourtView = readonly [Dimension, (value: Dimension, chosen: boolean) => void];
 export const chooseDimension = (value: Dimension) => writeLocalPreference(preference, value);
 
 /** Without a choice: 3D on a computer that can draw it well, unless motion is reduced, where a flat diagram reads better. */

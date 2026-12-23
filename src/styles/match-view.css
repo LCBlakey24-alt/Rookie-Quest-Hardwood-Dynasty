@@ -1,0 +1,25 @@
+/* The choice of 2D or 3D, and full game or highlights, before tip-off. */
+.match-view {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem 1.2rem; margin:0;
+  padding:.85rem 1rem; color:#edf5fc; background:#101b26; border:1px solid #39495a; border-radius:.4rem;
+}
+.match-view h2, .match-view p { grid-column:1 / -1; margin:0; }
+.match-view h2 { font:800 1.45rem/1.1 "Barlow Condensed",sans-serif; }
+.match-view p { color:#becbd7; font-size:.86rem; line-height:1.4; }
+.match-view > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; min-width:0; }
+.match-view button {
+  display:flex; align-items:center; gap:.7rem; width:100%; min-height:max(44px,4rem); margin:0; padding:.6rem .8rem;
+  text-align:left; color:#edf5fc; background:#1b2b3b; border:2px solid #52657b; border-radius:.35rem; cursor:pointer;
+  font:inherit; white-space:normal;
+}
+.match-view button:hover:not(:disabled) { border-color:#ffcf81; }
+.match-view button[aria-pressed=true] { background:#ffcd8a; border-color:#ffcd8a; color:#101820; }
+.match-view button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+.match-view button:disabled { opacity:.6; cursor:not-allowed; }
+.match-view svg { width:1.5rem; height:1.5rem; flex:none; }
+.match-view button span { min-width:0; }
+.match-view b { display:block; font:800 1.15rem/1.15 "Barlow Condensed",sans-serif; }
+.match-view small { display:block; margin-top:.15rem; font-size:.8rem; line-height:1.3; }
+@container (max-width:58rem) { .match-view { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:58rem) { .match-view { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:30rem) { .match-view > div { grid-template-columns:minmax(0,1fr); } }

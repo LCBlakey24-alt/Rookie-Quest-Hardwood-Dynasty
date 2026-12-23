@@ -29,7 +29,26 @@ export function settledCursor(minute: number, count: number, frames: CourtFrame[
   return { minute, count, position, previous: position - 1, inFlight: false };
 }
 
-export function movementTime(frame: CourtFrame | undefined, coverage: Coverage, speed: PlaybackSpeed) {
+/** How long to stay on a finished play before the next one starts. In real time a rebound follows its miss at once. */
+function rest(shown: CourtFrame | undefined, next: CourtFrame | undefined, follows: boolean, speed: PlaybackSpeed) {
+  const { hold } = playbackSpeeds[speed];
+  if (speed !== 'Real time' || !shown) return hold;
+  if (next && !follows) return 1100;
+  if (next?.action.kind === 'rebound') return 0;
+  return ['make', 'freeThrows'].includes(shown.action.kind) ? 900 : hold;
+}
+
+/** Roughly how many minutes a whole match takes to watch. */
+export function watchingMinutes(coverage: Coverage, speed: PlaybackSpeed, played: number) {
+  // Measured over whole recorded matches: plays in each minute of the game, and how long a real play and the rest after it last.
+  const all = coverage === 'all', pace = playbackSpeeds[speed], { hold } = pace;
+  const each = speed === 'Real time' ? all ? 4200 : 5000 : (all ? pace.event * .8 : pace.highlight) + hold;
+  return Math.max(1, Math.round(played * ((all ? 8.6 : 1.9) * each + pace.gap + pace.skip) / 60000));
+}
+
+/** `real` is how long the play takes at the speed people move, where that is what someone asked to see. */
+export function movementTime(frame: CourtFrame | undefined, coverage: Coverage, speed: PlaybackSpeed, real?: number) {
+  if (real !== undefined && speed === 'Real time') return Math.round(real * 1000);
   const pace = playbackSpeeds[speed];
   const duration = coverage === 'highlights' ? pace.highlight : pace.event;
   // A loose ball or a whistle is shorter than an entire trip down court.
@@ -42,11 +61,11 @@ export function movementTime(frame: CourtFrame | undefined, coverage: Coverage, 
 // scores together, then stage the next selected play without revealing its
 // outcome. Once its movement finishes, release that one line and its score.
 export function nextCourtBeat(cursor: CourtCursor, frames: CourtFrame[], start: number, length: number,
-  coverage: Coverage, speed: PlaybackSpeed, rules?: CompetitionRulesId) {
+  coverage: Coverage, speed: PlaybackSpeed, rules?: CompetitionRulesId, real?: number) {
   const { count, position, inFlight } = cursor;
   const pace = playbackSpeeds[speed];
   if (inFlight) {
-    return { duration: movementTime(frames[position], coverage, speed),
+    return { duration: movementTime(frames[position], coverage, speed, real),
       next: { ...cursor, count: count + 1, inFlight: false } };
   }
   if (!frames.length) {
@@ -55,8 +74,8 @@ export function nextCourtBeat(cursor: CourtCursor, frames: CourtFrame[], start: 
   }
   const first = start + count;
   const event = frames.findIndex(frame => frame.index >= first && frame.index < start + length && included(frame, coverage, rules));
-  if (event < 0) return { duration: pace.hold, next: { ...cursor, count: length } };
-  const duration = count > 0 ? pace.hold : pace.skip;
+  if (event < 0) return { duration: rest(frames[position], undefined, false, speed), next: { ...cursor, count: length } };
+  const duration = count > 0 ? rest(frames[position], frames[event], event === position + 1, speed) : pace.skip;
   return { duration, next: { ...cursor, count: frames[event].index - start,
     previous: position, position: event, inFlight: true } };
 }

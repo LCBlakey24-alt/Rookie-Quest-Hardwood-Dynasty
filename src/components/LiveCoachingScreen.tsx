@@ -1,8 +1,12 @@
 import { LiveCourt } from './LiveCourt';
+import { MatchView } from './MatchView';
+import { chooseDimension, openingDimension, type CourtView } from './courtDimension';
+import { realTime } from './realTime';
+import { transition } from '../game/courtMotion';
 import { usePlayClock } from './usePlayClock';
 import { courtFrames } from '../game/courtTape';
 import { isCourtHighlight } from '../game/courtHighlights';
-import { coveragePreference, courtCoverage, movementTime, nextCourtBeat, settledCursor } from '../game/courtPlayback';
+import { coveragePreference, courtCoverage, movementTime, nextCourtBeat, settledCursor, type Coverage } from '../game/courtPlayback';
 import { LeadTrack, TipOff } from './Broadcast';
 import { MatchAudio } from './MatchAudio';
 import type { SoundPreferences } from '../game/presentationPreferences';
@@ -46,8 +50,6 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     return () => observer.disconnect();
   }, []);
   const [playback, setPlayback] = useState<'paused' | 'minute' | 'playing'>('paused');
-  const [speed, setSpeed] = useState(() => playbackSpeed(readLocalPreference(playbackPreference)));
-  const timing = playbackSpeeds[speed];
   const [highlights, setHighlights] = useState(false);
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -57,6 +59,13 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     return () => query.removeEventListener('change', change);
   }, []);
   const [coverage, setCoverage] = useState(() => courtCoverage(readLocalPreference(coveragePreference)));
+  function changeCoverage(next: Coverage) { setCoverage(next); writeLocalPreference(coveragePreference, next); }
+  const [dimension, setDimension] = useState(() => openingDimension(reduced || reducedMotion));
+  const view: CourtView = [dimension, (next, chosen) => { if (chosen) chooseDimension(next); setDimension(next); }];
+  // Until someone picks a speed, the 3D match runs in real time and the 2D court at its usual pace.
+  const [picked, setPicked] = useState(() => readLocalPreference(playbackPreference));
+  const speed = playbackSpeed(picked, dimension === '3d' ? 'Real time' : 'Medium');
+  const timing = playbackSpeeds[speed];
   const frames = useMemo(() => courtFrames(live.court, live.feed), [live.court, live.feed]);
   const [periodView, setPeriodView] = useState(-1);
   const [workloadPlayer, setWorkloadPlayer] = useState('');
@@ -142,12 +151,15 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     setCursor({ ...cursor, minute: time.total + 1, count: 0, inFlight: false });
     onTick();
   }
-  const beat = animating ? nextCourtBeat(cursor, frames, live.feed.length - length, length, coverage, speed, live.rules) : null;
+  const starters = live.starters.home.length ? live.starters : { home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away') };
+  const playClock = inFlight && speed === 'Real time' && frames[cursor.position]
+    ? realTime(transition(frames, cursor.position, cursor.previous, starters, regulationPeriods(live.rules) / 2)) : undefined;
+  const beat = animating ? nextCourtBeat(cursor, frames, live.feed.length - length, length, coverage, speed, live.rules, playClock?.seconds) : null;
   const step = [time.total, revealed, inFlight, quiet].join('/');
   usePlayClock(step, watching && (animating || time.remaining > 0), beat?.duration ?? (quiet ? timing.grouped : timing.gap), () => {
     if (beat) setCursor(beat.next);
     else advance('playing');
-  });
+  }, playClock);
 
   function start() {
     if (!time.total && desk.current && desk.current.getBoundingClientRect().top > 0) {
@@ -181,7 +193,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         </div>
         <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
           const next = playbackSpeed(e.target.value);
-          setSpeed(next);
+          setPicked(next);
           writeLocalPreference(playbackPreference, next);
         }}>
           {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
@@ -195,11 +207,13 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
+    {time.total === 0 && !animating && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
+      coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
     <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
       frames={frames} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
-      coverage={coverage} onCoverage={next => { setCoverage(next); writeLocalPreference(coveragePreference, next); }}
+      coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
       locked={watching || animating || time.finished} quiet={quiet}
-      duration={movementTime(frames[cursor.position], coverage, speed)} pause={() => setPlayback('paused')} />
+      duration={movementTime(frames[cursor.position], coverage, speed, playClock?.seconds)} pause={() => setPlayback('paused')} />
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
         points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),
