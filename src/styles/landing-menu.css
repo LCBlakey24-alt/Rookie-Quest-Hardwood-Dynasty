@@ -677,3 +677,9 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .density-tv .hd-launch-layout:has(.gm-menu-career) { padding-block: .4rem; }
 }
 .hd-resume-detail { display: block; margin-top: .18rem; font-variant-numeric: tabular-nums; }
+/* Very large text on a very narrow screen: the words matter more than the icons beside them. */
+.gm-title-menu { container-type: inline-size; }
+@container (max-width: 12rem) {
+  .gm-title-menu .gm-menu-button:not(.hd-continue) { grid-template-columns: minmax(0, 1fr); padding-inline-start: .7rem; overflow-wrap: anywhere; }
+  .gm-title-menu .gm-menu-button:not(.hd-continue) > svg { display: none; }
+}
