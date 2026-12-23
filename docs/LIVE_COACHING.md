@@ -22,6 +22,17 @@ The camera list has **Sideline**, **Corner** and **Overhead** on both courts, an
 
 On the 2D court, circles are the home side and squares are the visitors. Markers use the match kits. In the 3D match, players wear them, and a ring and a name tag mark the featured player. The highlighted player is featured beside the floor. Use **Follow ball** to zoom in, or toggle it off for the full court. Reduced motion groups the commentary by minute and shows static positions.
 
+### Why it mattered
+
+Once a play is over, the panel beside the court names the play that was called, what the defence did and whether the player with the ball read it. When the play changed something, a **Why it mattered** line says what:
+
+- the lead: a lead change late on, a comeback from six or more down, a tie broken, a run of eight or more points, the first lead of ten or twenty
+- your plans: a play that keeps working or keeps failing, after at least four shots
+- your players: foul trouble, a shooter who is hot or cold, a third steal or block, points milestones
+- habits: turnovers on three trips running, offensive rebounds piling up, misses at the rim
+
+If it is your problem, it adds something you can change during the match. Most plays have no such line. The rules are in `src/game/playMeaning.ts`. They read only the plays shown so far, so they cannot give a result away, and they change nothing in the match or the save. A recording with a gap gets no counts, and matches recorded before plays were kept show no play name.
+
 ### Referees
 
 Every match has a crew of **three referees**, because every league in the game has a real counterpart that uses three. They wear the shirt of their rule book: grey with black sides under international rules, black and white stripes in college, and plain grey with a number on the back in the NABL. On the 2D court they are the small round markers without initials. Hover over one for its title and job.

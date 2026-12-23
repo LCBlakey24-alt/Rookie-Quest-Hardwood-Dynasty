@@ -62,6 +62,9 @@
 .court-stage .court-feature h2 { margin:.86rem 0 .45rem; font:800 clamp(1.65rem,2.6cqw,2.35rem)/1 "Barlow Condensed",sans-serif; text-transform:uppercase; color:var(--court-gold); }
 .court-feature p { color:#e2ebf3; font-size:1rem; line-height:1.38; margin:0; }
 .court-feature p.court-assist { margin:.42rem 0; color:#89e2c6; }
+.court-feature p.court-why { margin-top:.6rem; padding-left:.65rem; border-left:3px solid var(--court-gold); color:#fff; }
+.court-why b { display:block; color:var(--court-gold); font-size:.82rem; line-height:1.3; }
+.court-feature p.court-call { margin-top:.5rem; font-size:.92rem; color:#c4d3e0; }
 .court-notes { display:flex; gap:.45rem; flex-wrap:wrap; margin-top:.7rem; }
 .court-notes span { border:1px solid #455462; color:#d7e3ec; padding:.25rem .5rem; font-size:.82rem; border-radius:.22rem; }
 .court-disclosure { color:#afbfce; line-height:1.25; font-size:.8rem; }

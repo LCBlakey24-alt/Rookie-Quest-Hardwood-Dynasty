@@ -13,6 +13,7 @@ import { squadNumber } from '../court3d/looks';
 import { CourtCrew } from './CourtCrew';
 import { ballPath, framing, jumpPath, playerPath, releaseAt, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
 import { linesFor } from '../game/courtLines';
+import { playMeaning } from '../game/playMeaning';
 import type { CourtAction, CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -220,6 +221,7 @@ export function TacticalCourt(props: Props) {
   const nameOf = (id: string, side: Side) => box?.find(row => row.playerId === id && row.teamId === props[side].id)?.playerName ??
     props[side].roster.find(p => p.id === id)?.name ?? 'Player';
   const stamp = frame && !pending ? lines[frame.index]?.split(' · ') : undefined;
+  const meaning = frame && !pending && !early ? playMeaning(frames,position,{rules:props.rules,club:side => props[side].name,nameOf,mine:props.subSide}) : undefined;
   const spot = !early && a?.spot && courtSpots.find(s => s.id === a.spot)?.label;
   const aimed = a && ['make','miss','freeThrows','block'].includes(a.kind);
   const arc = aimed && flight.filter(step => step.offset >= releaseAt(previous,scene));
@@ -369,6 +371,8 @@ export function TacticalCourt(props: Props) {
         <div className="court-outcome" key={pending ? 'live' : 'result'}>
           <h2>{action}</h2>
           {stamp && <p>{stamp.slice(2).join(' · ')}</p>}
+          {meaning?.why && <p className="court-why"><b>Why it mattered</b>{meaning.why}</p>}
+          {meaning?.call && <p className="court-call">{meaning.call}</p>}
           {!a && <p>{between ? 'Waiting for the next highlight. Follow every possession in the play-by-play.'
             : 'The starting fives are set. Pause at any time to review the action or coach the next minute.'}</p>}
         </div>
