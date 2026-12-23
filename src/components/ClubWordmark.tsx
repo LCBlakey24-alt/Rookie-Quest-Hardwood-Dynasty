@@ -30,11 +30,13 @@ function useWholeWords(text: string) {
       }
     };
     fit();
-    const observer = new ResizeObserver(fit);
+    // Fitting changes the height of the place being watched, so it waits for the next frame.
+    let frame = 0;
+    const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); });
     observer.observe(place);
     // Each club's lettering loads when it is first needed, and is a different width from the stand-in.
     document.fonts?.addEventListener('loadingdone', fit);
-    return () => { observer.disconnect(); document.fonts?.removeEventListener('loadingdone', fit); };
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); document.fonts?.removeEventListener('loadingdone', fit); };
   }, [text]);
   return ref;
 }

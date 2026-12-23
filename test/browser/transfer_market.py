@@ -89,7 +89,7 @@ def recruit(page):
     search.fill('missing club 404')
     expect(market).to_contain_text('No targets')
     click(market, 'Clear filters')
-    click(market, 'Shortlist Aaron Evans')
+    click(market, 'Shortlist Aaron Lethbridge')
     market.get_by_label('League', exact=True).select_option('JPL')
     market.get_by_label('Position', exact=True).select_option('PG')
     market.get_by_label('Within budget').check()
@@ -97,7 +97,7 @@ def recruit(page):
     click(market, 'Shortlist Abe Daichi')
     click(market, 'Shortlist')
     expect(market).to_contain_text('2/8 saved')
-    click(market, 'Request spacing report for Aaron Evans')
+    click(market, 'Request spacing report for Aaron Lethbridge')
     expect(market).to_contain_text('Report due')
     fits(page, 'scout')
     reload(page)
@@ -133,7 +133,7 @@ def recruit(page):
     capture(page, 'sale', market.locator('.market-sell'))
     click(market, 'Recruit players')
     # Each new save can draw different rivals. Find a contested player using public terms alone.
-    for name in ['Aaron Evans', 'Aaron Nolan', 'Abe Makoto', 'Abe Kenta', 'Abe Haruto', 'Abe Hayato', 'Abe Yuto', 'Abe Daichi']:
+    for name in ['Aaron Lethbridge', 'Aaron Nolan', 'Abe Makoto', 'Abe Kenta', 'Abe Haruto', 'Abe Hayato', 'Abe Yuto', 'Abe Daichi']:
         search.fill(name)
         fee = market.get_by_label('Transfer fee (£)')
         asking = fee.input_value()

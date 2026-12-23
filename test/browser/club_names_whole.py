@@ -20,6 +20,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce')
         page.set_default_timeout(15000)
         page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density', '{layout}')")
+        page.add_init_script("window.problems = []; addEventListener('error', event => problems.push(event.message))")
         page.goto(URL)
         page.get_by_role('button', name='New GM Career', exact=True).click()
         leagues = page.locator('.competition-choice')
@@ -33,6 +34,10 @@ with sync_playwright() as pw:
             # The lettering of each club loads when it is first drawn, and the name is then fitted again.
             page.wait_for_function(f'({CUT})().length === 0', timeout=8000)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, height, layout)
+        page.set_viewport_size({'width': width - 80, 'height': height})
+        page.wait_for_function(f'({CUT})().length === 0', timeout=8000)
+        # The desktop game writes every one of these to its problem log.
+        assert page.evaluate('problems') == [], page.evaluate('problems')
         page.close()
     assert clubs >= 4 * 150, clubs
     browser.close()
