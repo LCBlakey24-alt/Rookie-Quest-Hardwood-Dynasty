@@ -68,7 +68,7 @@ export function ResultScorecard({ game, home, away, recording }: Props) {
   return <article className="result-scorecard" aria-labelledby={headingId}>
     <MatchVenueHeader title="Match report" grade={game.presentation?.grade} headingId={headingId} home={home} neutral={game.neutralVenue}
       rules={game.competitionRulesId} summary={`${winner.name} win by ${margin}`} />
-    {game.arenaNight && <p className="muted">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
+    {game.arenaNight && <p className="muted result-attendance">Attendance {game.arenaNight.attendance.toLocaleString()} / {game.arenaNight.seats.toLocaleString()}{game.arenaNight.event && ' · ' + events[game.arenaNight.event].name}</p>}
     {game.arenaNight?.levels && <ArenaInterior levels={game.arenaNight.levels}/>}
     <MatchScoreboard label="Final score" home={{ team: uniforms.home, score: game.homeScore }} away={{ team: uniforms.away, score: game.awayScore }}>
       <strong>Final</strong>

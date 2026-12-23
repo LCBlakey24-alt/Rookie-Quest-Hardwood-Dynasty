@@ -46,3 +46,4 @@
 @media (forced-colors:active) { .venue-tour figcaption { position:static;padding:.5rem } }
 :root[data-high-contrast=true] .venue-tour figcaption { position:static;background:black;padding:.5rem }
 :root[data-high-contrast=true] .venue-office>header { background:#050911 }
+.result-attendance { margin:0; padding:.55rem 1rem; }
