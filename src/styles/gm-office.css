@@ -55,6 +55,13 @@
 }
 /* The fixed continue button would cover the phone or roster on short screens. */
 .content-area:has(.gm-office) .gm-continue-dock { position:static; margin-inline-start:auto; }
+/* The room is as large as the screen's height allows with its footer and the continue button in view.
+   The button shares the row under the room with the small game mark. */
+@media (min-width:701px) {
+  .gm-office { max-width:max(47.5rem,calc((100dvh - 20.1rem) * 2.12)); margin-inline:auto; }
+  .content-area:has(.gm-office) .gm-continue-dock { margin-top:-2.7rem; }
+  .content-area:has(.gm-office) .gm-game-signature { justify-content:flex-start; }
+}
 .office-room[data-room="executive"] .office-shelf { left:2.5%; top:29%; }
 @container (max-width:46rem) {
   .office-room[data-room="executive"] .office-shelf { left:4%; top:14cqw; }
