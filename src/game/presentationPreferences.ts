@@ -1,4 +1,5 @@
 import { currencyChoice, type CurrencyChoice } from './currency';
+import { readKeys, standardKeys, type KeyBindings } from './keyBindings';
 import { readLocalPreference, writeLocalPreference } from './localSave';
 
 export const brightnessLevels = [85, 90, 95, 100, 105, 110, 115] as const;
@@ -19,10 +20,11 @@ export type PresentationPreferences = {
   highContrast: boolean;
   playIntro: boolean;
   sound: SoundPreferences;
+  keys: KeyBindings;
 };
 export const defaultPresentation: PresentationPreferences = {
   currency: 'league',
-  brightness: 100, textSize: 100, tint: 'Neutral', highContrast: false, playIntro: true, sound: defaultSound,
+  brightness: 100, textSize: 100, tint: 'Neutral', highContrast: false, playIntro: true, sound: defaultSound, keys: standardKeys,
 };
 const preferenceKey = 'hardwood-display-settings-v1';
 
@@ -50,6 +52,7 @@ export function readPresentation(): PresentationPreferences {
       highContrast: stored.highContrast === true,
       playIntro: typeof stored.playIntro === 'boolean' ? stored.playIntro : !legacyHideIntro,
       sound: readSound(stored.sound),
+      keys: readKeys(stored.keys),
     };
   } catch {
     return { ...defaultPresentation };

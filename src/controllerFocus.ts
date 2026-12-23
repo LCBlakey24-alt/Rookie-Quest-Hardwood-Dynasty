@@ -1,3 +1,4 @@
+import { actionForKey } from './game/keyBindings';
 import { controllerKeyboardErase, controllerKeyboardOpen, openControllerKeyboard, textField } from './controllerKeyboard';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
@@ -256,14 +257,32 @@ function toggleMenu() {
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
 
+/** The Settings key closes only Settings: an open question or report is not thrown away by a stray key. */
+function toggleSettings() {
+  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  if (dialog && !dialog.matches('.gm-settings-dialog')) return false;
+  const trigger = document.querySelector('[data-controller-menu]');
+  if (!dialog && !trigger) return false;
+  toggleMenu();
+  return true;
+}
+
+function openPhone() {
+  const phone = document.querySelector<HTMLButtonElement>('.gm-phone-launch');
+  if (!phone || !usable(phone) || document.querySelector('dialog:modal')) return false;
+  phone.click();
+  return true;
+}
+
 /** Y / Triangle: jump to the page's main "continue" action; A then confirms it. The Continue button
  *  (marked "continue") wins when it is shown; otherwise the page's first marked action is used, such as
  *  the next playoff game. An action marked "press" (play and pause in a live match) is pressed straight away. */
-function focusPrimary() {
+function focusPrimary(pressIfThere = false) {
   if (document.querySelector('dialog:modal')) return false;
   const marked = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).filter(usable);
   const target = marked.find((control) => control.dataset.controllerPrimary === 'continue') ?? marked[0];
   if (!target) return false;
+  if (pressIfThere && target === document.activeElement) { target.click(); return true; }
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'center', behavior: 'instant' });
   if (target.dataset.controllerPrimary === 'press') target.click();
@@ -465,17 +484,15 @@ export function enableControllerFocus() {
     }
     // PC keys that mirror the pad. Typing in a field, and the pad keyboard, keep every key.
     if (!event.repeat && !event.isComposing && !event.target.closest('input, select, textarea, [contenteditable], dialog.hd-osk')) {
-      const letter = event.key.toLowerCase();
-      // Q and E are LT and RT: the previous and next page.
-      if (letter === 'q' || letter === 'e') {
-        if (cyclePage(letter === 'q' ? -1 : 1)) event.preventDefault();
-        return;
-      }
-      // Space is Y: jump to the day's main action, or play and pause a live match. A focused
-      // button, tick box or scrolling table keeps its own Space.
-      if (event.key === ' ' && event.target === document.body && focusPrimary()) {
-        event.preventDefault();
-        return;
+      // A focused button, tick box or scrolling table keeps its own Space.
+      const action = event.key === ' ' && event.target !== document.body ? undefined : actionForKey(event.key);
+      if (action) {
+        // The pages are LT and RT, the main action Y and Settings the Menu button. The main action is found by
+        // one press and pressed by the next; Space does the second part by itself, as the button's own key.
+        const done = action === 'previousPage' ? cyclePage(-1) : action === 'nextPage' ? cyclePage(1)
+          : action === 'mainAction' ? focusPrimary(event.key !== ' ') : action === 'settings' ? toggleSettings() : openPhone();
+        if (done) event.preventDefault();
+        if (done || event.key !== ' ') return;
       }
     }
     if (event.target.closest('input, select, textarea, [contenteditable], [role="tablist"], .table-scroll')) return;

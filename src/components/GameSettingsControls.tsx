@@ -4,6 +4,8 @@ import { Check, Maximize, Minimize } from 'lucide-react';
 import { desktopBridge, type InterfaceScale } from '../game/gameStorage';
 import { brightnessLevels, defaultPresentation, screenTints, textSizes, type PresentationPreferences, type SoundPreferences } from '../game/presentationPreferences';
 import { playMenuSound } from '../audio/sound';
+import { keyLabel } from '../game/keyBindings';
+import { KeySettings } from './KeySettings';
 
 type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV';
 type Focus = 'My Team' | 'League';
@@ -200,6 +202,7 @@ export function GameSettingsControls(props: GameSettingsProps) {
       </label>
       <div className="hd-options-row"><span>Interface language</span><strong lang="en-GB">English (UK)</strong></div>
     </section>
+    <KeySettings keys={presentation.keys} change={keys => onPresentation({ ...presentation, keys })} />
     {desktop && <section className="hd-options-section">
       <h3>Save files</h3>
       <p className="hd-options-help">Careers are saved as files on this PC and stay there when the game closes. The previous version of each file is kept beside it.</p>
@@ -212,7 +215,7 @@ export function GameSettingsControls(props: GameSettingsProps) {
     <details className="hd-options-instructions">
       <summary>Keyboard and controller</summary>
       <p>Use Tab, the D-pad or the left stick to move focus. Enter or the bottom face button selects a control. On a dropdown or number field, the bottom face button opens it, the D-pad changes the value (in a number field, up and down make larger steps), the bottom face button keeps it and the right face button puts the old value back. On a text field, the bottom face button opens an on-screen keyboard. Escape or the right face button closes a dialog or goes back in setup. In a player profile, Back returns to the roster. From the main career screens, the right face button returns to the dashboard.</p>
-      <p>Keyboard shortcuts: Q and E open the previous and next page. Space jumps to the day's main action when nothing else is selected, and plays or pauses a live match. Arrow keys move between controls and Escape goes back. Shortcuts are off while you type in a field.</p>
+      <p>Keyboard shortcuts: {keyLabel(presentation.keys.previousPage)} and {keyLabel(presentation.keys.nextPage)} open the previous and next page. {keyLabel(presentation.keys.mainAction)} jumps to the day's main action, and plays or pauses a live match. {keyLabel(presentation.keys.settings)} opens Settings and {keyLabel(presentation.keys.phone)} opens the phone. Space only acts as a shortcut when nothing else is selected. Arrow keys move between controls and Escape goes back. Shortcuts are off while you type in a field.</p>
       <p>In the front office, use the left shoulder button to focus the navigation menu and the right shoulder button to reach the actions on the current screen. The triggers open the previous or next page, the top face button jumps to the day's main action (Advance One Day or Go to match day), the Menu button opens Settings, and the right stick scrolls long pages. Button prompts appear at the bottom of the screen while a controller is in use.</p>
     </details>
     <LicenceNotices />

@@ -76,6 +76,7 @@ import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { applyPresentation, readPresentation } from './game/presentationPreferences';
 import { applySound, setMusicScene } from './audio/sound';
+import { setActiveKeys } from './game/keyBindings';
 import { careerAchievements } from './game/achievements';
 import { awardAchievements } from './game/achievementStore';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
@@ -344,7 +345,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return readLocalPreference('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
   });
   const [presentation, setPresentation] = useState(readPresentation);
-  useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); }, [presentation]);
+  useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'none' : 'office');
   }, [activeView, pendingMatch]);

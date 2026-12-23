@@ -101,6 +101,8 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
 .hd-options .hd-options-help,
 .hd-options-instructions p { margin: .1rem 0 .5rem; color: #b8c5d1; font-size: .87rem; line-height: 1.45; }
 .hd-options-row strong { font-size: .9em; font-weight: 600; }
+.hd-options .hd-options-key { min-width: 7.5rem; text-align: center; font-weight: 700; }
+.hd-options .hd-options-key[data-listening] { color: #0b1118; background: #f0b279; border-color: #f9dba0; }
 .hd-options-slider { display: flex; align-items: center; gap: .7rem; flex: 0 1 18rem; min-width: 0; }
 .hd-options-slider input { flex: 1; min-width: 0; height: 2.25rem; accent-color: #f0b279; cursor: pointer; }
 .hd-options-slider input:disabled { cursor: default; opacity: .45; }
