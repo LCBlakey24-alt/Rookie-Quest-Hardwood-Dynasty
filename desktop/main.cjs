@@ -1,5 +1,5 @@
 'use strict';
-// Hardwood Dynasty desktop shell (Windows first, Linux/Steam Deck second).
+// Hardwood Champions desktop shell (Windows first, Linux/Steam Deck second).
 // Serves the built web game from app://hardwood/, keeps saves as files in the
 // app data folder and owns display mode. Game rules stay in the web build.
 
@@ -7,6 +7,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, screen, shell 
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { adoptEarlierFolder } = require('./earlierFolder.cjs');
 const { createFileStore } = require('./fileStore.cjs');
 const { createProblemLog } = require('./problemLog.cjs');
 const { normalise, scaleState } = require('./uiScale.cjs');
@@ -22,6 +23,8 @@ if (process.env.HARDWOOD_DATA_DIR) app.setPath('userData', path.resolve(process.
 const webRoot = path.resolve(process.env.HARDWOOD_WEB_ROOT
   ?? (app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'dist')));
 
+// Where careers and settings are kept. Set at start-up, before anything reads or writes them.
+let dataFolder = app.getPath('userData');
 let store;
 let problems;
 let mainWindow = null;
@@ -49,7 +52,7 @@ function bigScreen() {
 }
 
 function windowStateFile() {
-  return path.join(app.getPath('userData'), 'window.json');
+  return path.join(dataFolder, 'window.json');
 }
 
 function readWindowState() {
@@ -262,11 +265,14 @@ function createWindow() {
 }
 
 function start() {
-  store = createFileStore(app.getPath('userData'));
-  problems = createProblemLog(app.getPath('userData'), {
+  const adopted = adoptEarlierFolder(app.getPath('userData'));
+  dataFolder = adopted.root;
+  store = createFileStore(dataFolder);
+  problems = createProblemLog(dataFolder, {
     details: { Version: app.getVersion(), Build: app.isPackaged ? 'packaged' : 'development',
       System: `${process.platform} ${process.arch} ${process.getSystemVersion()}`, Engine: `Electron ${process.versions.electron}` },
   });
+  if (adopted.problem) problems.record('save folder', adopted.problem);
   // Windows/Linux get no menu bar; macOS keeps the standard edit shortcuts.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },

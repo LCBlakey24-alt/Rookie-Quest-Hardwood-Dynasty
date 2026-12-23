@@ -20,14 +20,16 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
 
 | What | Where (Windows) | Format |
 | --- | --- | --- |
-| Named careers (Load Game slots) | `%APPDATA%\Hardwood Dynasty\Saves\careers\<id>.hdcareer` | One JSON file per career: latest checkpoint, previous checkpoint and metadata |
+| Named careers (Load Game slots) | `%APPDATA%\Hardwood Champions\Saves\careers\<id>.hdcareer` | One JSON file per career: latest checkpoint, previous checkpoint and metadata |
 | Which career Continue opens | `…\Saves\careers\selection.json` | `{ "current": "<id>" }` |
 | Autosave slot and solo player careers | `…\Saves\slots\*.hdsave` | Same packed text the browser build stores |
-| Preferences | `%APPDATA%\Hardwood Dynasty\settings.json` | Key/value JSON |
-| Window size, display mode and interface scale | `%APPDATA%\Hardwood Dynasty\window.json` | JSON |
-| Problem reports | `%APPDATA%\Hardwood Dynasty\Logs\problems.log` | Plain text, newest last |
+| Preferences | `%APPDATA%\Hardwood Champions\settings.json` | Key/value JSON |
+| Window size, display mode and interface scale | `%APPDATA%\Hardwood Champions\window.json` | JSON |
+| Problem reports | `%APPDATA%\Hardwood Champions\Logs\problems.log` | Plain text, newest last |
 
-On Linux and Steam Deck the folder is `~/.config/Hardwood Dynasty/`. Settings → Save files shows the exact path and has an **Open save folder** button.
+On Linux and Steam Deck the folder is `~/.config/Hardwood Champions/`. Settings → Save files shows the exact path and has an **Open save folder** button.
+
+**Careers from before the rename.** The program was called Hardwood Dynasty until 23 December 2026 and kept its files in a folder of that name. The first start of Hardwood Champions copies the earlier `Saves` folder, `settings.json` and `window.json` across, checks the copy, and only then uses it. The earlier folder is only read, never changed. If the copy fails (a full disk, say), the game keeps using the earlier folder, notes why in the problem report, and tries again next time. The rules are in `desktop/earlierFolder.cjs`. The app ID, save keys and file types keep their original names.
 
 How saves are kept safe:
 
@@ -40,7 +42,7 @@ How saves are kept safe:
 
 Browser careers do not move across automatically. Use **Export** in the browser build, then **Load Game → Import** in the desktop build. The existing import migrates older save versions.
 
-**Steam Cloud (not set up yet).** When the Steamworks app exists, use Auto-Cloud with root `WinAppDataRoaming` and the subfolder `Hardwood Dynasty/Saves`, matching `*.hdcareer`, `*.hdsave` and `selection.json`. Do not sync the rest of the folder, which holds Chromium caches.
+**Steam Cloud (not set up yet).** When the Steamworks app exists, use Auto-Cloud with root `WinAppDataRoaming` and the subfolder `Hardwood Champions/Saves`, matching `*.hdcareer`, `*.hdsave` and `selection.json`. Do not sync the rest of the folder, which holds Chromium caches.
 
 ## Controller (console-style)
 
@@ -125,9 +127,9 @@ From the repository root, `npm ci` and `npm test` are unchanged. For the desktop
 cd desktop
 npm ci                 # Electron 45.7.0 + electron-builder 26.18.0, pinned by desktop/package-lock.json
 npm run dev            # builds the web game, then opens it in Electron (windowed in development)
-npm run pack:win       # release/win-unpacked/Hardwood Dynasty.exe (a Steam depot is this folder)
+npm run pack:win       # release/win-unpacked/Hardwood Champions.exe (a Steam depot is this folder)
 npm run pack:win:details   # the same, run on Windows: also writes the icon, name and version into the .exe
-npm run pack:linux     # release/linux-unpacked/hardwood-dynasty
+npm run pack:linux     # release/linux-unpacked/hardwood-champions
 npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
 npm run test:packaged  # starts the packaged game for this platform and plays a disposable career
 SOAK_SEASONS=25 npm run test:soak   # plays many seasons through the game's screens and records save size, timings and memory
@@ -142,9 +144,9 @@ Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the
 `.github/workflows/build.yml` runs two desktop jobs on every pull request and on `main`:
 
 - `desktop` (Linux): the end-to-end test, then it packages the Linux folder and runs the packaged smoke test.
-- `desktop-windows` (Windows): the same end-to-end test, then it packages the Windows folder with the `.exe` details, runs the packaged smoke test against `Hardwood Dynasty.exe`, and keeps the folder as a download.
+- `desktop-windows` (Windows): the same end-to-end test, then it packages the Windows folder with the `.exe` details, runs the packaged smoke test against `Hardwood Champions.exe`, and keeps the folder as a download.
 
-The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workflow run's page in GitHub Actions. It is kept for 14 days. Unzip it and run `Hardwood Dynasty.exe`. It is unsigned, so Windows SmartScreen will warn before it starts. It is a playtest build, not a release.
+The download is the artifact **Hardwood-Champions-Windows-unsigned** on the workflow run's page in GitHub Actions. It is kept for 14 days. Unzip it and run `Hardwood Champions.exe`. It is unsigned, so Windows SmartScreen will warn before it starts. It is a playtest build, not a release.
 
 ## Verified so far (Linux container, virtual display)
 

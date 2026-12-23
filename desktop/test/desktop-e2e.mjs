@@ -296,7 +296,28 @@ await app.close();
 fs.rmSync(scaleDir, { recursive: true, force: true, maxRetries: 5 });
 const scaleNote = `interface scale (Auto ${Math.round(grown.applied * 100)}% at ${grown.size.width}x${grown.size.height}, chosen ${Math.round(largest * 100)}%)`;
 
+// The program's earlier name: its careers and settings come across once, and its folder is left alone.
+const renameBase = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-rename-'));
+const earlierDir = path.join(renameBase, 'Hardwood Dynasty');
+const renamedDir = path.join(renameBase, 'Hardwood Champions');
+fs.cpSync(path.join(dataDir, 'Saves'), path.join(earlierDir, 'Saves'), { recursive: true });
+fs.copyFileSync(path.join(dataDir, 'settings.json'), path.join(earlierDir, 'settings.json'));
+const listing = dir => fs.readdirSync(dir, { recursive: true }).sort().join();
+const earlierBefore = listing(earlierDir);
+({ app, page } = await launch({}, renamedDir));
+await page.getByRole('button', { name: 'Continue', exact: true }).waitFor();
+assert.equal(await page.evaluate(() => window.hardwoodDesktop.info().savesPath), path.join(renamedDir, 'Saves'));
+// Title music starts with the window, before anything is pressed. A machine without a sound card may stay silent.
+let audible = false;
+for (const end = Date.now() + 8000; !audible && Date.now() < end; await new Promise(resolve => setTimeout(resolve, 200))) {
+  audible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isCurrentlyAudible());
+}
+const soundNote = audible ? 'title music' : 'title music NOT HEARD (no sound device?)';
+await app.close();
+assert.equal(listing(earlierDir), earlierBefore, 'the earlier folder is only read');
+fs.rmSync(renameBase, { recursive: true, force: true, maxRetries: 5 });
+
 assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
   + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
-  + `window restart, ${scaleNote} passed. Data folder: ${dataDir}`);
+  + `window restart, ${scaleNote}, careers brought across from the earlier program name, ${soundNote} passed. Data folder: ${dataDir}`);
