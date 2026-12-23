@@ -22,6 +22,13 @@ const metresASecond = { walk: 1.7, slide: 2.1, jog: 3, dribble: 4.4, run: 5, dri
 type Pace = keyof typeof metresASecond | number;
 const speedOf = (pace: Pace) => (typeof pace === 'number' ? pace : metresASecond[pace]) * unit;
 
+/** What a player is doing, for bodies, hands and words. Attack: `run` up the floor, `space` out to keep a defender honest, `cut`,
+ * `screen`, `roll` off a screen, `ball` in hand, `post` up, `shoot`, `crash` the glass, get `back`, throw it `inbound`. Defence:
+ * `run` back, `onBall`, `deny` a pass, `help` off a player further away, `chase` round a screen, `closeOut` on a shooter,
+ * go up to `block` it, `strip` it, hold a place in the `zone`, `guard` a player close to the ring or after the play, `boxOut`. */
+export const deeds = ['run', 'space', 'cut', 'screen', 'roll', 'ball', 'post', 'shoot', 'crash', 'back', 'inbound', 'onBall', 'deny', 'help', 'chase', 'closeOut', 'block', 'strip', 'zone', 'guard', 'boxOut'] as const;
+export type Deed = typeof deeds[number];
+
 /** Somebody has the ball. `bounce` is when they are dribbling it. */
 export type Touch = { id: string; from: number; to: number; bounce?: [number, number] };
 export type Throw = { by: string; to: string; from: number; until: number; style: PassStyle };
@@ -37,6 +44,8 @@ export type Script = {
   touches: Touch[]; throws: Throw[];
   /** Players standing still for a team-mate to run off. */
   screens: { id: string; user: string; from: number; until: number }[];
+  /** What each player is doing and when, by side and id: one after another, from the first second to the last. */
+  deeds: ReadonlyMap<string, { what: Deed; from: number; until: number }[]>;
 };
 
 /** A drawn play the court can follow: both fives are known and on the floor, and the shot was taken from a recorded place. */
@@ -115,6 +124,8 @@ type Run = {
   throws: { by: number; to: number; from: number; until: number; style: PassStyle }[]; screens: { who: number; user: number; from: number; until: number }[]; warm: number;
   /** Where a missed or blocked shot comes down, when it is known who gets to it. */
   rest?: Point;
+  /** What everybody was doing at each step, as places in `deeds`. */
+  doing: number[][];
 };
 
 /** Seconds it takes to bring a ball this many court units away into somebody's hands. */
@@ -132,7 +143,7 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
   const zone = action.defence === 'Zone', press = action.defence === 'Press';
   const bodies: Body[] = opening ? opening.bodies.map(body => ({ ...body })) : [];
   const history: number[][] = Array.from({ length: 10 }, () => []);
-  const orders: (Order | undefined)[] = [];
+  const orders: (Order | undefined)[] = [], doing: number[][] = Array.from({ length: 10 }, () => []), task: Deed[] = Array(10).fill('run'), crashing: number[] = [];
   const touches: Run['touches'] = [], throws: Run['throws'] = [], screens: Run['screens'] = [];
   const assigned = [0, 1, 2, 3, 4], aim: Point[] = [];
   let now = 0, begin = Infinity, holder = -1, launch = Infinity, going = Infinity, outside = -1, fromBall: Point = [0, 0], follow: Run | undefined, chase: { who: number; to: Point } | undefined;
@@ -152,70 +163,86 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
     return [inward[0] - me[0] + Math.sin(s * 1.3) * 9 * size, inward[1] - me[1] + Math.cos(s * 1.1) * 12 * size];
   }
 
+  /** What an attacker is up to, from the order they were given and where they are. */
+  function deed(i: number): Deed {
+    const live = now >= begin, s = now - begin, wish = orders[i];
+    if (now > launch - .02) return i === agenda.shooter && shot(action) ? 'shoot' : crashing.includes(i) ? 'crash' : shot(action) ? 'back' : 'space';
+    if (i === outside) return 'inbound';
+    const picks = live ? agenda.screens.filter(row => row.who === i) : [];
+    if (picks.some(row => s > row.from - .25 && s < row.until + .05)) return 'screen';
+    if (live && play.id === 'postUp' && i === 1 && far(at(i), hoop) < 175) return 'post';
+    if (holder === i) return 'ball';
+    if (!wish || far(at(i), wish.to) < 34 || wish.pace < 3.5 * unit) return !live && wish && far(at(i), wish.to) > 120 ? 'run' : 'space';
+    return !live && far(at(i), wish.to) > 200 ? 'run' : picks.some(row => s >= row.until) ? 'roll' : 'cut';
+  }
+
   /** Where a defender wants to be, from the player they have, the ball and the ring. */
   function post(j: number): Point {
+    const say = (what: Deed, to: Point): Point => { task[j + 5] = what; return to; };
     const man = assigned[j], ball = ballAt(), when = now - begin, live = when >= 0;
     const plan = courtPlan(play.id), { look, option } = play, chosen = option === undefined ? undefined : plan.options[option];
     // While the attack is still coming, a team that is not pressing runs back and waits for where its player will be.
     const bringing = !live && !press, spotted = places[man], me = at(man);
-    const p: Point = bringing && me[0] < spotted[0] - 60 ? mix(me, spotted, clamp(.6 + (me[0] - 100) / 900, .6, 1)) : me;
+    // They get back wide apart, each in the lane where their player will finish up, not in a crowd down the middle.
+    const upfield = clamp(.6 + (me[0] - 100) / 900, .6, 1), p: Point = bringing && me[0] < spotted[0] - 60 ? [mix(me, spotted, upfield)[0], mix(me, spotted, Math.max(.9, upfield))[1]] : me;
     const range = far(p, hoop), shooting = now > launch - .02;
     if (shooting) {
       // The shot is up: find a body, get between it and the ring, then look for the ball.
-      if (agenda.thief === j || agenda.fouler === j) return at(j);
-      if (agenda.stop !== undefined) return mix(p, hoop, .22);
+      if (agenda.thief === j || agenda.fouler === j) return say(agenda.thief === j ? 'strip' : 'onBall', at(j));
+      if (agenda.stop !== undefined) return say('guard', mix(p, hoop, .22));
       const inside = clamp((range - 90) / 260, .1, .55);
-      return man === agenda.shooter && agenda.marker !== undefined && agenda.marker === j ? towards(p, hoop, 34) : range < 190 ? towards(p, hoop, 30) : mix(p, hoop, inside);
+      if (action.kind === 'block' && agenda.marker === j && now < launch + .5) return say('block', towards(at(agenda.shooter), hoop, 34));
+      return man === agenda.shooter && agenda.marker !== undefined && agenda.marker === j ? say('boxOut', towards(p, hoop, 34)) : range < 190 ? say('boxOut', towards(p, hoop, 30)) : say('guard', mix(p, hoop, inside));
     }
     const contest = agenda.marker === j && live && agenda.spot;
     if (contest) {
       // Whoever the match says challenged the shot comes to it, on time or a moment late.
       const target = agenda.shooter;
       // A blocker comes to where the shot will be, and is there when it goes up.
-      if (action.kind === 'block' && when > agenda.read - .3) return towards(far(at(target), agenda.spot!) < 60 ? at(target) : agenda.spot!, hoop, 27);
+      if (action.kind === 'block' && when > agenda.read - .3) return say(launch < Infinity ? 'block' : 'closeOut', towards(far(at(target), agenda.spot!) < 60 ? at(target) : agenda.spot!, hoop, 27));
       const given = [...throws].reverse().find(row => row.to === target);
       const own = man === target, go = given ? given.from - begin + (play.cover === 'late' ? .28 : .05) : agenda.read + (play.cover === 'late' ? .7 : .45);
-      if ((given || !own) && when > go && (holder === target || given)) return towards(at(target), hoop, clamp(far(at(target), hoop) * .55, 24, play.cover === 'late' ? 52 : 40));
+      if ((given || !own) && when > go && (holder === target || given)) return say((own && !given) || far(at(j + 5), at(target)) < 56 ? 'onBall' : 'closeOut', towards(at(target), hoop, clamp(far(at(target), hoop) * .55, 24, play.cover === 'late' ? 52 : 40)));
     }
     // Somebody else blocks it, so the shooter had already gone past the player who was guarding them.
-    if (action.kind === 'block' && agenda.marker !== undefined && agenda.marker !== j && man === agenda.shooter && when > agenda.read - .1) return towards(p, hoop, -32);
-    if (agenda.fouler === j && live && when > (agenda.stop ?? agenda.read + .4) - .6) return towards(at(agenda.shooter), hoop, 26);
-    if (agenda.thief === j && live && man !== 0 && when > agenda.stop! - .4) return mix(p, at(0), .3);
+    if (action.kind === 'block' && agenda.marker !== undefined && agenda.marker !== j && man === agenda.shooter && when > agenda.read - .1) return say('chase', towards(p, hoop, -32));
+    if (agenda.fouler === j && live && when > (agenda.stop ?? agenda.read + .4) - .6) return say('onBall', towards(at(agenda.shooter), hoop, 26));
+    if (agenda.thief === j && live && man !== 0 && when > agenda.stop! - .4) return say('strip', mix(p, at(0), .3));
     if (zone && !(breaking && !live)) {
       const slot = shell[j], side = (ball[1] - 273) / 220, ballRange = far(ball, hoop);
       const home: Point = [slot[0] + (j === 0 || j === 2 ? clamp(660 - ball[0], -30, 40) * -.35 : side * (slot[1] - 273) < 0 ? 22 : -6), slot[1] + side * (j === 1 ? 46 : j === 0 || j === 2 ? 58 : 34)];
       // The nearest of the five goes out to the ball. The others close the gaps behind.
       const out = shell.map((_, k) => k).sort((a, b) => far(shell[a], ball) - far(shell[b], ball))[0];
-      return out === j && ballRange < 330 ? towards(ball, hoop, clamp(ballRange * .3, 30, 56)) : home;
+      return out === j && ballRange < 330 ? say('onBall', towards(ball, hoop, clamp(ballRange * .3, 30, 56))) : say(!live && far(at(j + 5), home) > 200 ? 'run' : 'zone', home);
     }
     const screen = agenda.screens.find(row => when > row.from - .15 && when < row.until + .55);
     const steps = live ? agenda.screens.find(row => row.who === j && when > row.from - .2 && when < agenda.read + .9) : undefined;
     if (steps && assigned[j] === j) {
       const user = at(steps.user), big = at(j);
-      if (look === 'hedge' && when > steps.until - .55 && when < agenda.read + .35) return towards([user[0] + bodies[steps.user].vx * .3, user[1] + bodies[steps.user].vy * .3], hoop, 34);
-      if (look === 'drop' || look === 'tag' || look === 'under' || look === 'cheat') return mix(mix(big, user, .35), hoop, .4);
+      if (look === 'hedge' && when > steps.until - .55 && when < agenda.read + .35) return say('help', towards([user[0] + bodies[steps.user].vx * .3, user[1] + bodies[steps.user].vy * .3], hoop, 34));
+      if (look === 'drop' || look === 'tag' || look === 'under' || look === 'cheat') return say('help', mix(mix(big, user, .35), hoop, .4));
     }
     const chased = live && screen && screen.user === j && assigned[j] === j;
     if (chased) {
       const pick = at(screen.who);
-      if (look === 'under' && when > screen.from) return towards(pick, hoop, 40);
-      if (look === 'cheat' && when < screen.until) return mix(towards(p, hoop, 34), pick, .3);
-      if (look === 'overplay') return mix(p, ball, .24);
-      if (look === 'trail' || look === 'late') return towards(p, [p[0] - bodies[man].vx, p[1] - bodies[man].vy], 30);
+      if (look === 'under' && when > screen.from) return say('chase', towards(pick, hoop, 40));
+      if (look === 'cheat' && when < screen.until) return say('chase', mix(towards(p, hoop, 34), pick, .3));
+      if (look === 'overplay') return say('deny', mix(p, ball, .24));
+      if (look === 'trail' || look === 'late') return say('chase', towards(p, [p[0] - bodies[man].vx, p[1] - bodies[man].vy], 30));
     }
     if (man === holder) {
       // On the ball: chest to chest between it and the ring, giving a step to somebody still a long way out.
       const pick = press ? 34 : clamp(36 + (range - 270) * .5, range < 130 ? 26 : 34, 150);
-      return towards(p, hoop, Math.min(pick, range * .55));
+      return say(bringing && me[0] < 420 ? 'run' : 'onBall', towards(p, hoop, Math.min(pick, range * .55)));
     }
     const gap = far(p, ball), strong = clamp(1 - (gap - 170) / 190, 0, 1);
-    if (range < 120) return mix(towards(p, hoop, 24), ball, .06);
+    if (range < 120) return say('guard', mix(towards(p, hoop, 24), ball, .06));
     const helping = live && chosen && (look === 'collapse' || look === 'tag') && holder >= 0 && far(ball, hoop) < 215 && now < launch;
-    if (helping && (chosen.from ? man === agenda.shooter : j === agenda.marker) && !throws.some(row => row.to === agenda.shooter && row.from <= now && row.from >= begin)) return mix(ball, hoop, .42);
-    if (look === 'overplay' && live && parts[man] === plan.reader && when < agenda.read + .4) return mix(p, ball, .2);
+    if (helping && (chosen.from ? man === agenda.shooter : j === agenda.marker) && !throws.some(row => row.to === agenda.shooter && row.from <= now && row.from >= begin)) return say('help', mix(ball, hoop, .42));
+    if (look === 'overplay' && live && parts[man] === plan.reader && when < agenda.read + .4) return say('deny', mix(p, ball, .2));
     const danger = clamp((270 - far(ball, hoop)) / 150, 0, 1) * (look === 'single' ? .2 : 1);
     const sink = (press ? .1 : .16) + .2 * (1 - strong) + .1 * danger, shade = (press ? .16 : .1) + .1 * (1 - strong);
-    return mix(mix(p, hoop, sink), ball, shade);
+    return say(bringing && far(at(j + 5), p) > 170 ? 'run' : strong > .5 ? 'deny' : 'help', mix(mix(p, hoop, sink), ball, shade));
   }
 
   /** How close two players may come. A screen and its user brush shoulders, and so does a hand-off. */
@@ -298,6 +325,10 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
     // The shooter's feet go down exactly where the match recorded the shot.
     if (ready) { const body = bodies[agenda.shooter], w = Math.min(1, tick * 9); body.x += (agenda.spot![0] - body.x) * w; body.y += (agenda.spot![1] - body.y) * w; body.vx *= 1 - w; body.vy *= 1 - w; }
     bodies.forEach((body, i) => { const dx = body.x - were[i].x, dy = body.y - were[i].y, d = Math.hypot(dx, dy), most = 7.8 * unit * tick; if (d > most) { body.x = were[i].x + dx / d * most; body.y = were[i].y + dy / d * most; } });
+    for (let i = 0; i < 10; i++) {
+      const past = follow && Math.round((follow.begin + now - begin) / tick), what = past !== undefined ? follow!.doing[i][clamp(past, 0, follow!.doing[i].length - 1)] : deeds.indexOf(chase?.who === i ? 'crash' : i < 5 ? deed(i) : task[i]);
+      doing[i].push(what);
+    }
     now += tick;
     for (let i = 0; i < 10; i++) history[i].push(bodies[i].x, bodies[i].y);
   }
@@ -478,7 +509,7 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
     throws.push(...known.throws.map(row => ({ ...row, from: row.from + shift, until: row.until + shift })));
     follow = known; launch = known.launch + shift;
     wait(known.end + shift - now);
-    return { bodies: history.map(row => Float32Array.from(row)), begin, launch, end: known.end + shift, arrival: known.arrival + shift, touches, throws, screens, warm: 0 };
+    return { bodies: history.map(row => Float32Array.from(row)), begin, launch, end: known.end + shift, arrival: known.arrival + shift, touches, throws, screens, doing, warm: 0 };
   }
   const moves = [...agenda.moves].sort((a, b) => a.at - b.at), passes = [...agenda.passes].sort((a, b) => a.at - b.at);
   const time = () => now - begin;
@@ -526,6 +557,7 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
     // Two go to the glass from the far side, the rest get between the other team and their own basket.
     const others = [0, 1, 2, 3, 4].filter(i => i !== agenda.shooter), side = Math.sign((agenda.spot?.[1] ?? 273) - 273) || 1;
     const crash = [...others].sort((a, b) => far(at(a), hoop) - (a === 1 ? 90 : 0) - far(at(b), hoop) + (b === 1 ? 90 : 0)).slice(0, 2);
+    crashing.push(...crash);
     wait(.1);
     others.forEach(i => {
       if (crash.includes(i)) order(i, crash.indexOf(i) ? [842, 273 + side * 52] : [858, 273 - side * 62], 'run');
@@ -560,7 +592,7 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
     const self = thief + 5, from = at(self);
     while (now < last - 1e-6) { aim[thief] = [from[0] - 190 * ease(now, launch, last + .4), from[1]]; step(); }
   } else wait(last - now);
-  return { bodies: history.map(row => Float32Array.from(row)), begin, launch, end: last, arrival, touches, throws, screens, warm, ...(rest && { rest }) };
+  return { bodies: history.map(row => Float32Array.from(row)), begin, launch, end: last, arrival, touches, throws, screens, doing, warm, ...(rest && { rest }) };
 }
 
 // --- Turning a run into a script the court can play ------------------------------------------------------------------------
@@ -693,8 +725,23 @@ export function scriptOf(from: Scene, to: Scene, play: RecordedPlay): Script {
   touches.forEach((touch, n) => { touch.bounce = dribbling(paths.get(attackOf(action) + touch.id)!, step, touch, n === touches.length - 1, action, n === 0 && !!from.set); });
   return { seconds, launch, begin, arrival: run.arrival - start, step, paths, touches,
     throws: run.throws.filter(row => row.until > start).map(({ by, to: who, from: a, until, style }) => ({ by: id(by), to: id(who), from: cut(a), until: cut(until), style })),
-    screens: run.screens.map(({ who, user, from: a, until }) => ({ id: id(who), user: id(user), from: cut(a), until: cut(until) })) };
+    screens: run.screens.map(({ who, user, from: a, until }) => ({ id: id(who), user: id(user), from: cut(a), until: cut(until) })),
+    deeds: new Map(people.map(({ side, id: name }, i) => [side + name, told(run.doing[i], Math.round(start / tick), seconds, i === agenda.shooter && shot(action) ? launch : undefined)])) };
 }
+
+/** What one player did, as a list of stretches. A change that lasts less than a fifth of a second is not worth telling. */
+function told(doing: readonly number[], skip: number, seconds: number, launch?: number) {
+  const rows: { what: Deed; from: number; until: number }[] = [];
+  for (let k = skip; k < doing.length; k++) {
+    const from = (k - skip) * tick, what = launch !== undefined && from > launch - .66 ? 'shoot' : deeds[doing[k]], last = rows.at(-1);
+    if (last && (last.what === what || last.until - last.from < .2)) { last.what = what; last.until = from + tick; if (rows.at(-2)?.what === what) { rows.at(-2)!.until = last.until; rows.pop(); } }
+    else rows.push({ what, from, until: from + tick });
+  }
+  if (rows.length) rows.at(-1)!.until = seconds;
+  return rows;
+}
+/** What a player is doing after this many seconds. */
+export const deedAt = (script: Script, key: string, seconds: number): Deed | undefined => { const rows = script.deeds.get(key); return rows?.find(row => seconds < row.until)?.what ?? rows?.at(-1)?.what; };
 
 /** A player gets one dribble in each touch: it starts with the first real step and ends when the ball is picked up. */
 function dribbling(path: Float32Array, step: number, { from, to }: Touch, last: boolean, action: CourtAction, live: boolean): [number, number] | undefined {

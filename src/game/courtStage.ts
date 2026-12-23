@@ -181,7 +181,7 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   if (target && finish && reach) {
     // Everybody steps off to the side they are already on, so no one is thrown from one side to the other as the finisher goes by.
     const ux = (hoop[0] - spot![0]) / reach, uz = (hoop[2] - spot![2]) / reach, off = (track: Track, i: number) => { const dx = track.x[i] - target.x[i], dz = track.z[i] - target.z[i]; return [dx * ux + dz * uz, dz * ux - dx * uz]; };
-    const first = clamp(Math.floor((launch - .75) / tick), 1, samples - 1), wide = Math.max(1, Math.round(.09 / tick));
+    const first = clamp(Math.floor((launch - .75) / tick), 1, samples - 1), wide = Math.max(1, Math.round(.26 / tick));
     for (const track of tracks) if (track !== target) {
       let near = first, least = Infinity;
       for (let i = first; i < samples && i * tick < launch + .5; i++) { const far = Math.hypot(...off(track, i)); if (far < least) { least = far; near = i; } }
@@ -191,10 +191,12 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
         const [along, across] = off(track, i);
         need[i] = Math.max(0, Math.sqrt(Math.max(0, .66 ** 2 - along ** 2)) - across * side) * window4(i * tick, launch - .75, launch - .3, launch + .6, Math.max(launch + .8, seconds - .1));
       }
-      for (let i = first; i < samples; i++) {
+      // They see it coming: the step starts early and takes half a second.
+      const most = need.map((_, i) => { let top = 0; for (let k = Math.max(0, i - wide); k <= Math.min(samples, i + wide); k++) top = Math.max(top, need[k]); return top; });
+      for (let i = Math.max(1, first - wide); i < samples; i++) {
         let sum = 0;
-        for (let k = i - wide; k <= i + wide; k++) sum += need[clamp(k, 0, samples)];
-        const push = sum / (wide * 2 + 1) * side;
+        for (let k = i - wide; k <= i + wide; k++) sum += most[clamp(k, 0, samples)];
+        const push = sum / (wide * 2 + 1) * side * ease((samples - i) * tick, 0, .7);
         track.x[i] -= uz * push; track.z[i] += ux * push;
       }
     }

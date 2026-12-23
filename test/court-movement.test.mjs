@@ -8,7 +8,7 @@ after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { courtPlans, parts } = await load('courtActions');
 const { ballPath, orient, playScene, playerPath, releaseAt, rim, sceneAt, setupScene, shot, shotSpots, tipScene, transition } = await load('courtMotion');
-const { drawnScript, scriptClock, scriptPoint } = await load('courtScript');
+const { deedAt, deeds, drawnScript, scriptClock, scriptPoint } = await load('courtScript');
 const { naturalClock } = await load('courtClock');
 const { planStage, stageAt, toFloor } = await load('courtStage');
 const { courtFrames } = await load('courtTape');
@@ -25,7 +25,7 @@ function recorded(id, option, spot, zone, more = {}, play = {}) {
   return { side: 'home', kind: 'miss', playerId: by, ...(way.from && { assistId: five[parts.indexOf(way.from)] }), defenderId: guards[parts.indexOf(way.by)], zone, spot, defence: 'Man-to-Man',
     ...more, play: { id, five, guards, when: 'set', option, look: way.beats[0] ?? 'drop', seen: true, good: true, cover: 'in time', ...play } };
 }
-const scene = (action, next) => playScene({ ...base, action }, 2, undefined, next && { ...base, action: next });
+const scene = (action, board) => playScene({ ...base, action, ...(board && { board }) }, 2);
 const cut = to => { const from = setupScene(to); return { from, to, script: drawnScript(from, to) }; };
 const spotsOf = { rim: ['rimLeft', 'rimCentre'], paint: ['paintLeftBlock', 'paintCentre'], mid: ['midLeftElbow', 'midRightBaseline'], corner: ['threeLeftCorner', 'threeRightCorner'], above: ['threeTop', 'threeLeftWing'] };
 const every = Object.entries(courtPlans).flatMap(([id, plan]) => plan.options.flatMap((way, option) => Object.keys(way.zones).flatMap(zone => spotsOf[zone].map(spot => ({ id, option, spot, zone, against: plan.against })))));
@@ -38,7 +38,7 @@ const styles = ['Man-to-Man', 'Zone', 'Press'], games = styles.map((defensiveSty
   for (let minute = 0; minute < 6; minute++) live = tickLiveCoaching(match, live, rng);
   return courtFrames(live.court, live.feed).map(frame => {
     const { kind, play } = frame.action, seconds = play ? play.id === 'putback' ? 3 : play.when === 'break' ? 6 + dice() * 4 : 12 + dice() * 10 : kind === 'rebound' ? 1.3 : 0;
-    return { ...frame, beat: { from: 60, to: 60 - seconds, whistle: false } };
+    return { ...frame, beat: { from: 60, to: 60 - seconds, whistle: 0 } };
   });
 });
 const trips = games.flatMap(frames => frames.map((frame, i) => ({ frame, frames, i, ...transition(frames, i, i - 1, frames[0], 2) }))).map(row => ({ ...row, script: drawnScript(row.from, row.scene) }));
@@ -152,6 +152,18 @@ test('every trip starts where the last one ended, and the ball changes ends the 
   assert.ok(nets > 8 && boards > 8 && steals > 0, `${nets} ${boards} ${steals}`);
 });
 
+test('a court that is only given the plays shown so far draws the same picture as one that has them all', () => {
+  const [frames] = games, fives = frames[0], fresh = frames.map(frame => ({ ...frame, beat: undefined })), again = frames.map(frame => ({ ...frame, beat: undefined }));
+  let boards = 0;
+  for (let i = 0; i < 30; i++) {
+    const whole = transition(fresh, i, i - 1, fives, 2), shown = transition(again.slice(0, i + 1), i, i - 1, fives, 2);
+    assert.deepEqual(shown.scene, whole.scene); assert.deepEqual(shown.from, whole.from);
+    if (i && !shown.cut) assert.deepEqual(shown.from.tokens, transition(again.slice(0, i), i - 1, i - 2, fives, 2).scene.tokens, 'a play starts from the picture the last one left');
+    boards += !!frames[i].board;
+  }
+  assert.ok(boards > 3);
+});
+
 test('the ball is always held, dribbled, in the air to a team-mate or on its way as the match recorded', () => {
   for (const { from, scene: to, script, frame } of drawn) {
     const path = ballPath(from, to), { of } = scriptClock(script), name = `${frame.action.play.id} ${frame.action.kind}`;
@@ -175,11 +187,12 @@ test('the ball is always held, dribbled, in the air to a team-mate or on its way
 
 test('nothing in the picture says whether a shot goes in, or who gets the rebound, before the ball reaches the ring', () => {
   for (const { id, option, spot, zone, against } of every.filter((_, i) => i % 5 === 0)) {
-    const action = recorded(id, option, spot, zone, against && { defence: against[0] }), board = playerId => ({ kind: 'rebound', side: guards.includes(playerId) ? 'away' : 'home', offensive: five.includes(playerId), playerId });
+    const action = recorded(id, option, spot, zone, against && { defence: against[0] }), board = id => ({ side: guards.includes(id) ? 'away' : 'home', id });
     const views = [scene({ ...action, kind: 'make', points: 2 }), scene(action), scene(action, board('s')), scene(action, board('c'))].map(cut);
     const [{ script }] = views;
     for (const other of views.slice(1)) {
       assert.deepEqual([other.script.launch, other.script.arrival, other.script.seconds], [script.launch, script.arrival, script.seconds]);
+      for (let s = 0; s < script.arrival - .1; s += .1) for (const key of script.paths.keys()) assert.equal(deedAt(script, key, s), deedAt(other.script, key, s), `${id} ${key} at ${s.toFixed(1)}`);
       for (let s = 0; s < script.arrival - .1; s += .1) for (const key of script.paths.keys()) assert.ok(metres(scriptPoint(script, key, s), scriptPoint(other.script, key, s)) < 1e-6, `${id} ${key} at ${s.toFixed(1)}`);
     }
   }
@@ -204,6 +217,23 @@ test('the picture shows what the match says the defence did', () => {
   // On a switch each of the two defenders finishes on the other's player.
   const { script } = cut(scene(recorded('highPickAndRoll', 0, 'midLeftElbow', 'mid', {}, { look: 'switch' }))), at = key => scriptPoint(script, key, script.launch);
   assert.ok(metres(at('awayq'), at('homea')) < metres(at('awayp'), at('homea')), 'the big took the ball handler');
+});
+
+test('the script says what every player is doing, from the first second to the last', () => {
+  const seen = new Set();
+  for (const { scene: to, script, frame } of drawn) {
+    const name = `${frame.action.play.id} ${frame.action.kind}`, attack = to.attack;
+    assert.equal(script.deeds.size, 10);
+    for (const [key, rows] of script.deeds) {
+      assert.equal(rows[0].from, 0, name); assert.equal(rows.at(-1).until, script.seconds, name);
+      for (const [i, row] of rows.entries()) { assert.ok(deeds.includes(row.what) && row.until > row.from, name); if (i) assert.ok(Math.abs(row.from - rows[i - 1].until) < 1e-6 && row.what !== rows[i - 1].what, name); seen.add((key.startsWith(attack) ? 'attack ' : 'defence ') + row.what); }
+    }
+    for (const { id, from, to: until } of script.touches) if (until - from > .5) assert.ok(['ball', 'post', 'shoot', 'inbound', 'screen'].includes(deedAt(script, attack + id, (from + until) / 2)), `${name}: ${id} had the ball and was told to ${deedAt(script, attack + id, (from + until) / 2)}`);
+    if (shot(frame.action)) assert.equal(deedAt(script, attack + script.touches.at(-1).id, script.launch), 'shoot', name);
+    for (const { id, from, until } of script.screens) if (until < script.launch && until - from > .4) assert.equal(deedAt(script, attack + id, (from + until) / 2), 'screen', name);
+  }
+  for (const what of ['run', 'space', 'cut', 'screen', 'roll', 'ball', 'shoot', 'crash', 'back', 'inbound']) assert.ok(seen.has('attack ' + what), what);
+  for (const what of ['run', 'onBall', 'deny', 'help', 'closeOut', 'zone', 'guard', 'boxOut']) assert.ok(seen.has('defence ' + what), what);
 });
 
 test('a play the court cannot draw, or an old recording, falls back to the routes it always had', () => {

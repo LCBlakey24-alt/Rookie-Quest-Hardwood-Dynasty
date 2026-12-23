@@ -32,10 +32,20 @@ export type CourtAction = {
 
 type Lineups = { home: string[]; away: string[] };
 type Play = { index: number; action: CourtAction };
-/** Seconds left in the minute as an event begins and ends, when a whole match is watched against the clock. The two are equal
- * while the clock is stopped. Worked out by whoever is watching and never saved. */
-export type ClockBeat = { from: number; to: number; whistle: boolean };
-export type CourtFrame = Lineups & Play & { period: number; homeScore: number; awayScore: number; beat?: ClockBeat };
+export type CourtFrame = Lineups & Play & { period: number; homeScore: number; awayScore: number;
+  /** Its part of the minute, when the match is watched with the clock running. */
+  beat?: ClockBeat;
+  /** Who came up with the ball after a missed or blocked shot, from the event that follows. It says where the ball comes down,
+   * and nothing may show it before the ball has left the ring. */
+  board?: { side: 'home' | 'away'; id: string } };
+
+/** One recorded event on the running clock. */
+export type ClockBeat = {
+  /** Seconds left in the period when it starts and when it ends. They are equal while the clock is stopped. */
+  from: number; to: number;
+  /** Seconds to wait afterwards with the clock stopped. */
+  whistle: number;
+};
 
 // One set of IDs per minute, with mid-minute changes recorded inline. Absolute
 // feed indexes point at the existing text, including across a legacy save resume.
@@ -114,6 +124,8 @@ export function courtFrames(tape: CourtTape | undefined, lines: readonly string[
         // A foul-out changes the lineup from this frame forward, never retroactively.
         onCourt[side] = own.flatMap(id => id !== playerId ? [id] : secondaryId ? [secondaryId] : []);
       }
+      const shot = frames.at(-1);
+      if (action.kind === 'rebound' && shot && shot.period === period && (shot.action.kind === 'miss' || shot.action.kind === 'block')) shot.board = { side, id: playerId };
       scores[side] += action.points ?? 0;
       frames.push({ index, period, ...onCourt, homeScore: scores.home, awayScore: scores.away, action: withUsablePlay(action, own, onCourt[side === 'home' ? 'away' : 'home']) });
     }

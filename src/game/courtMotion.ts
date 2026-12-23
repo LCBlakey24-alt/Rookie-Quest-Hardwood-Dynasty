@@ -92,14 +92,14 @@ function substitute(frame: CourtFrame, previous: Scene): Scene {
   return { ...previous, action:frame.action, tokens:[...retained, ...entering] };
 }
 
-export function playScene(frame: CourtFrame, half: number, previous?: Scene, next?: CourtFrame): Scene {
+export function playScene(frame: CourtFrame, half: number, previous?: Scene): Scene {
   const a = frame.action;
   if (a.kind === 'substitution') return previous ? substitute(frame, previous) : { ...tipScene(frame), action: a };
   const attack = attackOf(a);
   const right = (attack === 'home') === (frame.period < half);
   const play = drawnPlay(a);
   if (play && usablePlay(play, frame[attack], frame[other(attack)])) {
-    const board = (a.kind === 'miss' || a.kind === 'block') && next?.action.kind === 'rebound' && next.action.playerId ? { side: next.action.side, id: next.action.playerId } : undefined;
+    const board = a.kind === 'miss' || a.kind === 'block' ? frame.board : undefined;
     return { ...drawnScene(a, play, right, 'end', { board }), attack, action: a, right, ...(board && { board }) };
   }
   const near = a.kind === 'rebound' && previous?.right === right && (previous.board || previous.action?.kind === 'freeThrows');
@@ -200,8 +200,8 @@ export function sceneAt(frames: readonly CourtFrame[], position: number, half: n
   let start = position;
   while (start > 0 && frames[start].period === frames[start-1].period &&
     ['substitution','rebound'].includes(frames[start].action.kind)) start--;
-  let scene = playScene(frames[start],half,undefined,frames[start+1]);
-  for (let i = start+1; i <= position; i++) scene = playScene(frames[i],half,scene,frames[i+1]);
+  let scene = playScene(frames[start],half);
+  for (let i = start+1; i <= position; i++) scene = playScene(frames[i],half,scene);
   return scene;
 }
 
