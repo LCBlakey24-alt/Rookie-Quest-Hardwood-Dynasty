@@ -52,6 +52,12 @@ function clockFor(from: Scene, to: Scene): NaturalClock {
     for (let k = -4; k <= 4; k++) if (rates[i + k] !== undefined) { sum += rates[i + k] * (5 - Math.abs(k)); weight += 5 - Math.abs(k); }
     return sum / weight;
   });
+  // With the clock running a play has a set time to fill. Whatever is over is spent before the ball goes up.
+  const wanted = to.seconds ?? 0, brisk = smooth.reduce((sum, rate) => sum + rate / steps, 0);
+  if (wanted > brisk) {
+    const lead = Math.max(1, Math.round(release * steps * .8)), early = smooth.slice(0, lead).reduce((sum, rate) => sum + rate / steps, 0);
+    for (let i = 0; i < lead; i++) smooth[i] *= 1 + (wanted - brisk) / early;
+  }
   const total = [0];
   smooth.forEach((rate, i) => total.push(total[i] + rate / steps));
   const seconds = total[steps];

@@ -1,4 +1,4 @@
-"""Before tip-off and during a match, a GM picks the 3D match or the 2D court, and the full game or highlights. The choice is
+"""Before tip-off and during a match, a GM picks the 3D match or the 2D court, and the full match, every play or highlights. The choice is
 kept, says honestly how long it takes, and never changes, skips or repeats a play. Uses disposable fictional careers.
 Run against a built preview: GAME_URL=http://127.0.0.1:4173 python test/browser/match_view.py"""
 import os
@@ -26,6 +26,21 @@ def minutes(panel, name):
     return int(re.search(r'About (\d+) min', panel.get_by_role('button', name=name).inner_text())[1])
 
 
+def pause_midway(page, longer_than=1000):
+    """Pauses from inside the page, in the middle of a play. A click from outside can arrive after a short play has ended."""
+    page.wait_for_function('''longer => { const ball = (''' + BALL + ''')();
+      if (!ball || ball.duration < longer || ball.progress < .05 || ball.progress > .5) return null;
+      const pause = [...document.querySelectorAll('.live-clock-controls button')].find(node => node.textContent.trim() === 'Pause and Coach');
+      pause?.click(); return pause && ball; }''', arg=longer_than, polling=30, timeout=60000)
+    page.wait_for_timeout(100)
+    return page.evaluate(BALL)
+
+
+def seconds(clock):
+    whole, _, rest = clock.rpartition(':')
+    return int(whole or 0) * 60 + float(rest)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 960})
@@ -38,11 +53,11 @@ with sync_playwright() as pw:
     stage, speed, coverage = page.locator('.court-panel .court-stage'), page.get_by_label('Playback speed'), page.get_by_label('Court coverage')
 
     # This machine draws in software, so the 2D court opens, and the 3D choice says it may be slow. Nothing is saved yet.
-    pressed('2D court'); pressed('3D match', False); pressed('Highlights'); pressed('Full game', False)
+    pressed('2D court'); pressed('3D match', False); pressed('Highlights'); pressed('Every play', False)
     expect(choice('3D match')).to_contain_text('may be slow')
     expect(speed).to_have_value('Medium')
     assert page.evaluate(SAVED) == [None, None, None]
-    quick = minutes(panel, 'Full game'), minutes(panel, 'Highlights')
+    quick = minutes(panel, 'Every play'), minutes(panel, 'Highlights')
     assert quick[0] > quick[1] * 2, quick
 
     # The 3D match brings real time with it for someone who never picked a speed. The switch above the court agrees.
@@ -51,15 +66,17 @@ with sync_playwright() as pw:
     pressed('3D match'); pressed('2D court', False)
     expect(stage.get_by_role('button', name='3D court')).to_have_attribute('aria-pressed', 'true')
     expect(speed).to_have_value('Real time')
-    real = minutes(panel, 'Full game'), minutes(panel, 'Highlights')
+    real = minutes(panel, 'Every play'), minutes(panel, 'Highlights')
     assert real[0] > quick[0] * 1.6 and 15 < real[0] < 40, (quick, real)
-    choice('Full game').click()
-    pressed('Full game'); pressed('Highlights', False)
+    choice('Every play').click()
+    pressed('Every play'); pressed('Highlights', False)
     expect(coverage).to_have_value('all')
     coverage.select_option('highlights')
     pressed('Highlights')
+    # The full match is as long as the game and its whistles, longer than every play in a row.
+    assert minutes(panel, 'Full match') > real[0] * 1.3 and 40 < minutes(panel, 'Full match') < 60
     # The keyboard reaches and changes the same choices.
-    choice('Full game').focus()
+    choice('Every play').focus()
     page.keyboard.press('Enter')
     expect(coverage).to_have_value('all')
     assert page.evaluate(SAVED) == ['3d', 'all', None]
@@ -67,12 +84,9 @@ with sync_playwright() as pw:
     # Real time: every play lasts as long as its players need, and the match starts with the choice out of the way.
     button('Tip Off').click()
     expect(panel).to_have_count(0)
-    page.wait_for_function('(' + BALL + ')()?.progress > .05')
-    ball = page.evaluate(BALL)
+    held = ball = pause_midway(page)
     assert ball['easing'] == 'linear' and 1000 < ball['duration'] < 9000, ball
     assert abs(ball['progress'] - ball['time'] / ball['duration']) > .0001, 'time does not bend: ' + str(ball)
-    button('Pause and Coach').click()
-    held = page.evaluate(BALL)
     score = page.locator('.broadcast-board').inner_text()
     # Changing the speed or the view keeps the very same moment of the play.
     for change in (lambda: speed.select_option('Fast'), lambda: speed.select_option('Real time'), lambda: stage.get_by_role('button', name='2D court').click(),
@@ -101,6 +115,49 @@ with sync_playwright() as pw:
     button('Pause and Coach').click()
     page.wait_for_timeout(1500)
 
+    # The full match, with the clock running. Changing to it in the middle of a play keeps the very same moment.
+    speed.select_option('Real time')
+    coverage.select_option('all')
+    button('Resume Play').click()
+    held = pause_midway(page, 2000)
+    coverage.select_option('match')
+    page.wait_for_timeout(200)
+    now = page.evaluate(BALL)
+    assert abs(now['progress'] - held['progress']) < .004 and now['duration'] >= held['duration'], (held, now)
+    assert page.evaluate(SAVED)[1] == 'match'
+    expect(speed.locator('option:checked')).to_have_text('Real time')
+    expect(speed).to_contain_text('4× real time')
+    button('Resume Play').click()
+    # Every reading of the clock, from the page itself: it never goes back, not even for one frame.
+    page.evaluate('''() => { window.readings = []; new MutationObserver(() => { const now = document.querySelector('.running-clock')?.textContent;
+      if (now && now !== window.readings.at(-1)) window.readings.push(now); }).observe(document.querySelector('.broadcast-board'), { subtree: true, childList: true, characterData: true }); }''')
+    # A trip that has only just started says who has the ball and not who will shoot. The clock ticks as fast as time does.
+    page.wait_for_function('(' + BALL + ')()?.duration > 8000 && (' + BALL + ')().progress < .2')
+    stamp = "() => ({ clock: document.querySelector('.running-clock').textContent, at: performance.now(), feature: document.querySelector('.court-feature').innerText, lines: document.querySelectorAll('.live-feed li').length })"
+    first = page.evaluate(stamp)
+    assert 'IN POSSESSION' in first['feature'].upper(), first
+    assert page.locator('.court-strip [data-active=true]').count() == 0
+    page.wait_for_timeout(3000)
+    later = page.evaluate(stamp)
+    ticked, passed = seconds(first['clock']) - seconds(later['clock']), (later['at'] - first['at']) / 1000
+    assert first['lines'] == later['lines'] and abs(ticked - passed) < 1.3, (first, later)
+    button('Pause and Coach').click()
+    stopped = page.evaluate(stamp)['clock']
+    page.wait_for_timeout(1200)
+    assert page.evaluate(stamp)['clock'] == stopped, 'the clock stops with the match'
+    button('Resume Play').click()
+    page.wait_for_function("document.querySelectorAll('.live-feed li').length > " + str(later['lines']), timeout=40000)
+    button('Pause and Coach').click()
+    # The line of a play carries the time it ended, and the clock has not gone back.
+    told = re.search(r'Q\d · ([\d:.]+)', page.locator('.live-feed li').first.inner_text())[1]
+    assert seconds(told) <= seconds(stopped) and seconds(page.evaluate(stamp)['clock']) <= seconds(told), (told, stopped)
+    readings = [seconds(reading) for reading in page.evaluate('window.readings')]
+    assert len(readings) > 6 and readings == sorted(readings, reverse=True), readings
+    page.wait_for_timeout(1500)
+    coverage.select_option('highlights')
+    speed.select_option('Fast')
+    page.wait_for_timeout(300)
+
     # The choices are still there after closing the game.
     page.reload()
     expect(page.get_by_role('button', name='Continue').first).to_be_visible(timeout=60000)
@@ -123,7 +180,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1280, 'height': 800})
     page.add_init_script(PAD)
     panel = open_match(page)
-    panel.get_by_role('button', name='Full game').focus()
+    panel.get_by_role('button', name='Every play').focus()
     page.evaluate('window.padInput(0)')
     expect(page.get_by_label('Court coverage')).to_have_value('all')
     page.close()
@@ -135,4 +192,4 @@ with sync_playwright() as pw:
     assert 'About' not in panel.inner_text()
     page.close()
     browser.close()
-    print('Match view: 2D or 3D, full game or highlights, real time, changes mid-play, keyboard, controller, four sizes, reload and reduced motion passed.')
+    print('Match view: 2D or 3D, full match, every play or highlights, real time, running clock, changes mid-play, keyboard, controller, four sizes, reload and reduced motion passed.')

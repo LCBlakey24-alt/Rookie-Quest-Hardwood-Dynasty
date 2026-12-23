@@ -62,7 +62,7 @@ export function Replay({ game, instant, reduced, coverage, close, reel, view }: 
     return selected;
   }, [frames, rules, instant]);
   const [filter,setFilter] = useState<string>(() => reel ? 'film' : highlights.size
-    ? coverage ?? courtCoverage(readLocalPreference(coveragePreference)) : 'all');
+    && (coverage ?? courtCoverage(readLocalPreference(coveragePreference))) === 'highlights' ? 'highlights' : 'all');
   function indexes(mode: string) {
     if (mode === 'film' && reel) return reel.shots.map(shot => shot.position);
     return frames.flatMap((frame,i) => {

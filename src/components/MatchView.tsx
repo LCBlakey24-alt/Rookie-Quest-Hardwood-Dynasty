@@ -1,4 +1,4 @@
-import { Box, Film, LayoutPanelTop, ListVideo } from 'lucide-react';
+import { Box, Film, LayoutPanelTop, ListVideo, Timer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { watchingMinutes, type Coverage } from '../game/courtPlayback';
 import type { PlaybackSpeed } from '../game/liveMatchSettings';
@@ -24,15 +24,18 @@ export function MatchView({ dimension, onDimension, coverage, onCoverage, speed,
     <h2 id="match-view-title">How do you want to watch?</h2>
     <div role="group" aria-label="View">
       <Choice icon={<Box aria-hidden="true" />} title="3D match" chosen={dimension === '3d'} disabled={!able} pick={() => onDimension('3d')}>
-        {!able ? 'This computer cannot draw it.' : canDraw3D(true) ? 'See the players run every play.' : 'See the players run every play. It may be slow on this computer.'}
+        {!able ? 'This computer cannot draw it.' : canDraw3D(true) ? 'Watch the players from the stands.' : 'Watch the players from the stands. It may be slow on this computer.'}
       </Choice>
       <Choice icon={<LayoutPanelTop aria-hidden="true" />} title="2D court" chosen={dimension === 'flat'} pick={() => onDimension('flat')}>
         Read each play from above, like a tactics board.
       </Choice>
     </div>
     <div role="group" aria-label="Show">
-      <Choice icon={<ListVideo aria-hidden="true" />} title="Full game" chosen={coverage === 'all'} pick={() => onCoverage('all')}>
-        Every play, in order.{length('all')}
+      <Choice icon={<Timer aria-hidden="true" />} title="Full match" chosen={coverage === 'match'} pick={() => onCoverage('match')}>
+        The whole game with the clock running.{length('match')}
+      </Choice>
+      <Choice icon={<ListVideo aria-hidden="true" />} title="Every play" chosen={coverage === 'all'} pick={() => onCoverage('all')}>
+        One after another, with no waiting.{length('all')}
       </Choice>
       <Choice icon={<Film aria-hidden="true" />} title="Highlights" chosen={coverage === 'highlights'} pick={() => onCoverage('highlights')}>
         The key plays only.{length('highlights')}

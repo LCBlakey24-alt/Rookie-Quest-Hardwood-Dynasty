@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Crosshair, Radio } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { clubStrip } from '../game/clubVisuals';
@@ -183,12 +183,21 @@ export function TacticalCourt(props: Props) {
   const flight = ballPath(previous,scene);
   const { layer, progress } = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
+  // With the clock running a trip up the floor can take twenty seconds. Who will finish it, and where, stays quiet until they do.
+  const playing = [position,props.iteration ?? 0].join('/');
+  const [told,setTold] = useState('');
+  const early = pending && !!frame?.beat && frame.beat.from > frame.beat.to && a?.kind !== 'rebound' && told !== playing;
+  useEffect(() => {
+    if (!early || paused) return;
+    const due = releaseAt(previous,scene), timer = window.setInterval(() => { if (progress() >= due) setTold(playing); }, 60);
+    return () => window.clearInterval(timer);
+  }, [early,paused,playing,previous,scene,progress]);
   // During a steal or a block, follow the attacker until the defender actually
   // makes the stop. No points, assists or result text before the ball lands.
   const defending = a && ['block','steal','foul'].includes(a.kind);
-  const focusId = a?.kind === 'substitution' ? a.secondaryId ?? a.playerId
+  const focusId = early ? undefined : a?.kind === 'substitution' ? a.secondaryId ?? a.playerId
     : pending && defending ? a.secondaryId : pending && a?.kind === 'rebound' ? undefined : a?.playerId;
-  const focusSide = pending && defending ? scene.attack : a?.side;
+  const focusSide = early ? undefined : pending && defending ? scene.attack : a?.side;
   const focusRow = focusSide && box?.find(row => row.teamId === props[focusSide].id && row.playerId === focusId);
   const focus = focusSide && (focusRow ? reportPlayer(props[focusSide], focusRow)
     : props[focusSide].roster.find(player => player.id === focusId));
@@ -199,13 +208,13 @@ export function TacticalCourt(props: Props) {
   const nameOf = (id: string, side: Side) => box?.find(row => row.playerId === id && row.teamId === props[side].id)?.playerName ??
     props[side].roster.find(p => p.id === id)?.name ?? 'Player';
   const stamp = frame && !pending ? lines[frame.index]?.split(' · ') : undefined;
-  const spot = a?.spot && courtSpots.find(s => s.id === a.spot)?.label;
+  const spot = !early && a?.spot && courtSpots.find(s => s.id === a.spot)?.label;
   const aimed = a && ['make','miss','freeThrows','block'].includes(a.kind);
   const arc = aimed && flight.filter(step => step.offset >= releaseAt(previous,scene));
   const ball = scene.ball;
   const between = !replay && lines.length > (frame?.index ?? -1)+1;
   const action = !a ? between ? 'In play' : 'Ready for tip-off'
-    : !pending || a.kind === 'substitution' ? playLabel(a)
+    : early ? 'In possession' : !pending || a.kind === 'substitution' ? playLabel(a)
     : a.kind === 'freeThrows' ? 'At the line' : a.kind === 'rebound' ? 'Loose ball'
     : a.zone === 'rim' ? 'At the rim' : a.zone === 'corner' || a.zone === 'above' ? 'Beyond the arc'
     : a.zone === 'paint' ? 'In the paint' : a.zone === 'mid' ? 'Mid-range' : 'In possession';
@@ -343,6 +352,7 @@ export function TacticalCourt(props: Props) {
           <div><small>{props[focusSide].shortName}{focus && ' · '+focus.position}</small>
             <strong>{nameOf(focusId,focusSide)}</strong></div>
         </div>}
+        {early && scene.attack && <div className="court-identity"><div><small>{props[scene.attack].shortName}</small><strong>{props[scene.attack].name}</strong></div></div>}
         <div className="court-outcome" key={pending ? 'live' : 'result'}>
           <h2>{action}</h2>
           {stamp && <p>{stamp.slice(2).join(' · ')}</p>}

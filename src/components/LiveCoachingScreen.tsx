@@ -5,8 +5,10 @@ import { realTime } from './realTime';
 import { transition } from '../game/courtMotion';
 import { usePlayClock } from './usePlayClock';
 import { courtFrames } from '../game/courtTape';
+import { timedFrames, timedLines } from '../game/matchClock';
+import { RunningClock } from './RunningClock';
 import { isCourtHighlight } from '../game/courtHighlights';
-import { coveragePreference, courtCoverage, movementTime, nextCourtBeat, settledCursor, type Coverage } from '../game/courtPlayback';
+import { coveragePreference, courtCoverage, movementTime, nextCourtBeat, rest, settledCursor, type Coverage } from '../game/courtPlayback';
 import { LeadTrack, TipOff } from './Broadcast';
 import { MatchAudio } from './MatchAudio';
 import type { SoundPreferences } from '../game/presentationPreferences';
@@ -19,7 +21,7 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { MatchScoreboard } from './MatchScoreboard';
 import { isCollegeRules, isNABLRules, quarterLength, regulationPeriods } from '../game/competitionRules';
 import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '../game/liveTeamFouls';
-import { displayMatchClock, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
+import { displayMatchClock, matchRates, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
@@ -64,9 +66,13 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const view: CourtView = [dimension, (next, chosen) => { if (chosen) chooseDimension(next); setDimension(next); }];
   // Until someone picks a speed, the 3D match runs in real time and the 2D court at its usual pace.
   const [picked, setPicked] = useState(() => readLocalPreference(playbackPreference));
-  const speed = playbackSpeed(picked, dimension === '3d' ? 'Real time' : 'Medium');
+  const running = coverage === 'match';
+  const speed = playbackSpeed(picked, dimension === '3d' || running ? 'Real time' : 'Medium');
   const timing = playbackSpeeds[speed];
   const frames = useMemo(() => courtFrames(live.court, live.feed), [live.court, live.feed]);
+  // With the clock running, every play has its own time on it and so does its line.
+  const timed = useMemo(() => running ? timedFrames(live.court, frames, live.feed, live.rules) : frames, [running, live.court, live.feed, live.rules, frames]);
+  const told = useMemo(() => running ? timedLines(live.feed, timed) : live.feed, [running, live.feed, timed]);
   const [periodView, setPeriodView] = useState(-1);
   const [workloadPlayer, setWorkloadPlayer] = useState('');
   const time = liveTime(live);
@@ -119,7 +125,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     .map(frame => frame.index)), [frames,live.rules]);
   const feed = [];
   for (let index = visibleCount - 1; index >= 0; index--) {
-    const line = live.feed[index];
+    const line = told[index];
     if (!line.startsWith(periodPrefix)) continue;
     const legacy = !frames.length || index < frames[0].index;
     if (!highlights || (legacy ? /Coaching change:|workload exception|Workload cap:|ends ·|scores|makes|steals|turns it over|blocks|foul/i.test(line)
@@ -152,11 +158,13 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     onTick();
   }
   const starters = live.starters.home.length ? live.starters : { home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away') };
-  const playClock = inFlight && speed === 'Real time' && frames[cursor.position]
-    ? realTime(transition(frames, cursor.position, cursor.previous, starters, regulationPeriods(live.rules) / 2)) : undefined;
-  const beat = animating ? nextCourtBeat(cursor, frames, live.feed.length - length, length, coverage, speed, live.rules, playClock?.seconds) : null;
+  const playClock = inFlight && (running || speed === 'Real time') && timed[cursor.position]
+    ? realTime(transition(timed, cursor.position, cursor.previous, starters, regulationPeriods(live.rules) / 2)) : undefined;
+  const beat = animating ? nextCourtBeat(cursor, timed, live.feed.length - length, length, coverage, speed, live.rules, playClock?.seconds) : null;
+  // The last play shown, or the one on the floor now, says what the clock reads.
+  const shownBeat = running && !quiet && time.total ? timed[cursor.position]?.beat : undefined;
   const step = [time.total, revealed, inFlight, quiet].join('/');
-  usePlayClock(step, watching && (animating || time.remaining > 0), beat?.duration ?? (quiet ? timing.grouped : timing.gap), () => {
+  const gone = usePlayClock(step, watching && (animating || time.remaining > 0), beat?.duration ?? (quiet ? timing.grouped : shownBeat ? rest(timed[cursor.position], undefined, false, coverage, speed) : timing.gap), () => {
     if (beat) setCursor(beat.next);
     else advance('playing');
   }, playClock);
@@ -176,7 +184,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         away={{ team: match.away.team, score: displayed.away }}
         animateScores={!quiet}>
         <h1 id="live-game-title">{periodTitle}</h1>
-        <strong aria-label={`${clock} on the game clock`}>{clock}</strong>
+        {shownBeat && !atBreak ? <RunningClock beat={shownBeat} moving={inFlight} ticking={watching} gone={gone} /> : <strong aria-label={`${clock} on the game clock`}>{clock}</strong>}
         <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
       </MatchScoreboard>
       <div className="live-clock-controls">
@@ -196,7 +204,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           setPicked(next);
           writeLocalPreference(playbackPreference, next);
         }}>
-          {Object.keys(playbackSpeeds).map((name) => <option key={name}>{name}</option>)}
+          {(Object.keys(playbackSpeeds) as (keyof typeof playbackSpeeds)[]).map((name) => <option key={name} value={name}>{running && name !== 'Real time' ? `${matchRates[name]}× real time` : name}</option>)}
         </select></label>
         <MatchAudio frames={frames} shown={quiet ? undefined : frames[cursor.position]} visibleCount={visibleCount} watching={watching}
           minute={time.total} atBreak={atBreak} finished={time.finished} home={displayed.home} away={displayed.away} grouped={quiet}
@@ -210,7 +218,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     {time.total === 0 && !animating && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
     <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
-      frames={frames} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
+      frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
       coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
       locked={watching || animating || time.finished} quiet={quiet}
       duration={movementTime(frames[cursor.position], coverage, speed, playClock?.seconds)} pause={() => setPlayback('paused')} />

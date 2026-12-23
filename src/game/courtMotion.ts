@@ -6,7 +6,9 @@ import type { ShotZone } from './playerSkills';
 export type Side = 'home' | 'away';
 export type Point = [number, number];
 export type Token = { id: string; side: Side; at: Point };
-export type Scene = { tokens: Token[]; ball: Point; attack?: Side; action?: CourtAction; right?: boolean };
+export type Scene = { tokens: Token[]; ball: Point; attack?: Side; action?: CourtAction; right?: boolean;
+  /** How long this play has to last, when the match is watched with the clock running. */
+  seconds?: number };
 type Fives = Pick<CourtFrame, Side>;
 
 // All geometry is in CourtFloor's 1000 × 546 space. These are centres of
@@ -377,7 +379,8 @@ export function transition(frames: readonly CourtFrame[], position: number, prev
   if (known && known.after === prior && known.next === next && known.half === half && known.fives === opening) return known.value;
   const last = prior ? sceneAt(frames, previous, half) : tipScene(fives);
   if (!frame) return { last, from: last, scene: tipScene(fives), cut: false };
-  const scene = sceneAt(frames, position, half), cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
+  const { beat } = frame, played = sceneAt(frames, position, half);
+  const scene = beat && beat.from > beat.to ? { ...played, seconds: beat.from - beat.to } : played, cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
   const value = { last, from: cut ? setupScene(scene) : last, scene, cut };
   transitions.set(frame, { after: prior, next, half, fives: opening, value });
   return value;

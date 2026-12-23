@@ -28,7 +28,17 @@ export type CourtAction = {
 
 type Lineups = { home: string[]; away: string[] };
 type Play = { index: number; action: CourtAction };
-export type CourtFrame = Lineups & Play & { period: number; homeScore: number; awayScore: number };
+export type CourtFrame = Lineups & Play & { period: number; homeScore: number; awayScore: number;
+  /** Its part of the minute, when the match is watched with the clock running. */
+  beat?: ClockBeat };
+
+/** One recorded event on the running clock. */
+export type ClockBeat = {
+  /** Seconds left in the period when it starts and when it ends. They are equal while the clock is stopped. */
+  from: number; to: number;
+  /** Seconds to wait afterwards with the clock stopped. */
+  whistle: number;
+};
 
 // One set of IDs per minute, with mid-minute changes recorded inline. Absolute
 // feed indexes point at the existing text, including across a legacy save resume.

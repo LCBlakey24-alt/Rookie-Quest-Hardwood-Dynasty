@@ -8,6 +8,8 @@ export const playbackSpeeds = {
   Fast:   { event: 490,  highlight: 930,  hold: 240, gap: 140, skip: 100, grouped: 530 },
 } as const;
 export type PlaybackSpeed = keyof typeof playbackSpeeds;
+/** With the clock running, a speed is how many times faster than life the match goes by. */
+export const matchRates: Record<PlaybackSpeed, number> = { 'Real time': 1, Slow: 1.5, Medium: 2, Fast: 4 };
 export const playbackPreference = 'hardwood-live-playback-speed';
 export function playbackSpeed(value: string | null, otherwise: PlaybackSpeed = 'Medium'): PlaybackSpeed {
   return value && Object.hasOwn(playbackSpeeds, value) ? value as PlaybackSpeed : otherwise;

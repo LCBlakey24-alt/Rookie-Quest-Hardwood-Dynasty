@@ -6,11 +6,15 @@ Choose **Coach Live** on match day or for an eligible playoff fixture. Pick **Ti
 
 **Highlights** is the default above the court. It shows three-pointers, assisted finishes at the rim, scores that tie the game or change the lead, steals, blocks and substitutions. In the final regulation period and overtime, it also includes baskets and made free throws that leave either side within five points or take them out of that range.
 
-Choose **Full game** to see every play. Switching coverage keeps the current play and takes effect on the next one. The browser remembers your preference. Skipped possessions still count towards the score and stats. You can follow the full commentary below the court or tick **Key plays only** to filter that list separately.
+Choose **Every play** to see every recorded play, one after another, without the time in between.
+
+Choose **Full match** to watch it as it would be played. The clock runs, both sides go up and down the floor, and misses, rebounds, turnovers and free throws all take their time. A ten-minute quarter takes about ten minutes of clock, plus the stoppages. The scoreboard and the commentary show the running time, with tenths in the last ten seconds of a period. Until the ball leaves a hand, the court says only which side has it, not who will shoot or from where.
+
+Switching coverage keeps the current play and takes effect on the next one. The browser remembers your preference. Skipped possessions still count towards the score and stats. You can follow the full commentary below the court or tick **Key plays only** to filter that list separately.
 
 ## Choose a court and a camera
 
-Before tip-off, pick the **3D match** or the **2D court**, and the **Full game** or **Highlights**. The screen says roughly how long each takes. **2D** and **3D** above the court change the view at any time without losing your place in the play. The 3D match opens by itself only on a computer with a graphics card and with reduced motion off. If it runs too slowly, or cannot start, the 2D court takes over and says so. Your own choice is remembered on this device and is not overruled for slowness. Both show the same recorded plays at the same moment.
+Before tip-off, pick the **3D match** or the **2D court**, and the **Full match**, **Every play** or **Highlights**. The screen says roughly how long each takes. **2D** and **3D** above the court change the view at any time without losing your place in the play. The 3D match opens by itself only on a computer with a graphics card and with reduced motion off. If it runs too slowly, or cannot start, the 2D court takes over and says so. Your own choice is remembered on this device and is not overruled for slowness. Both show the same recorded plays at the same moment.
 
 The camera list has **Sideline**, **Corner** and **Overhead** on both courts, and **Courtside** and **Under the basket** in 3D. On the 2D court the two close cameras show the sideline, and your choice returns with 3D. **Follow ball** brings any camera closer and keeps it on the ball.
 
