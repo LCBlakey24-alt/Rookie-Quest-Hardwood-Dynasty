@@ -11,6 +11,7 @@ const { startMatch } = await mod('simulateGame');
 const { BSBL_RULES, COLLEGE_RULES, NABL_RULES } = await mod('competitionRules');
 const { createSeededRng } = await mod('rng');
 const { courtFrames } = await mod('courtTape');
+const { rimFinishLabels } = await mod('rimFinishing');
 const { startLiveCoaching, tickLiveCoaching, selectLiveFive, setLiveFive, liveTime, finishLiveCoaching,
   revealedScore, discardOlderLiveReplay, validLiveCoaching } = await mod('liveCoaching');
 
@@ -19,7 +20,7 @@ const tip = (rules = BSBL_RULES, engineVersion = 6) =>
 const restore = value => JSON.parse(JSON.stringify(value));
 
 test('tape agrees with each revealed score, both fives, the box and silent simulation without consuming any additional draws', () => {
-  const kinds = new Set();
+  const kinds = new Set(), finishes = new Set();
   for (const rules of [BSBL_RULES, COLLEGE_RULES, NABL_RULES]) {
     const match = tip(rules), silent = tip(rules);
     match.home.tactics = silent.home.tactics = { ...match.home.tactics, defensiveStyle: 'Press' };
@@ -47,6 +48,11 @@ test('tape agrees with each revealed score, both fives, the box and silent simul
         assert.deepEqual({ home: homeScore, away: awayScore }, revealedScore(live.lastMinute, index - start + 1));
         const actor = match[action.side].team.roster.find(p => p.id === action.playerId);
         assert.ok(live.feed[index].includes(actor.name));
+        // The 3D court shows the finish the commentary names, whether or not it dropped.
+        if (action.zone === 'rim' && ['make', 'miss', 'block'].includes(action.kind)) {
+          assert.ok(live.feed[index].includes(rimFinishLabels[action.finish].toLowerCase()), live.feed[index]);
+          finishes.add(action.kind);
+        } else assert.equal(action.finish, undefined);
         if (['make', 'miss'].includes(action.kind)) {
           assert.equal(action.defence, action.side === 'home' ? 'Zone' : 'Press');
           assert.ok(action.spot);
@@ -73,6 +79,7 @@ test('tape agrees with each revealed score, both fives, the box and silent simul
     }
   }
   for (const kind of ['make', 'miss', 'block', 'steal', 'turnover', 'rebound', 'freeThrows', 'foul']) assert.ok(kinds.has(kind), kind);
+  for (const kind of ['make', 'miss', 'block']) assert.ok(finishes.has(kind), 'finish on a ' + kind);
 });
 
 test('the fifth foul shows the defender until the replacement event and a later manual change takes effect once', () => {
@@ -117,6 +124,14 @@ test('a legacy match can begin recording mid-game and a malformed tape never rep
   damaged.court.minutes[0].plays[0].action.playerId = 'missing';
   assert.deepEqual(courtFrames(damaged.court, damaged.feed), []);
   assert.ok(validLiveCoaching(damaged, match, match.home.team.id));
+  // A tape from before finishes were recorded still plays; a finish nobody has heard of does not.
+  const older = restore(next), odd = restore(next);
+  const rim = tape => tape.court.minutes.flatMap(minute => minute.plays).filter(play => play.action.finish);
+  assert.ok(rim(older).length);
+  rim(older).forEach(play => delete play.action.finish);
+  assert.equal(courtFrames(older.court, older.feed).length, frames.length);
+  rim(odd)[0].action.finish = 'windmill';
+  assert.deepEqual(courtFrames(odd.court, odd.feed), []);
 });
 
 test('overtime uses the actual period and original feed index', () => {

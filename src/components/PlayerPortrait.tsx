@@ -3,7 +3,7 @@ import type { StaffOutfit } from '../game/staffOutfits';
 import { PortraitJersey, PortraitShoulders } from './PortraitJersey';
 import { PortraitAge } from './PortraitAge';
 import { ageDetail, portraitAge } from '../game/portraitAge';
-import { playerLandmarks, portraitFit } from '../game/portraitFit';
+import { featuredPhotos, playerLandmarks, portraitFit } from '../game/portraitFit';
 import { useStudioPortrait } from './useStudioPortrait';
 import { rosterBankAppearance } from '../data/worldPortraitBank';
 import { memo, useId, useMemo, useState } from 'react';
@@ -94,9 +94,6 @@ function settle(path: string, loaded: boolean) {
 }
 
 // These media-day photographs also belong to a featured player in each of six leagues.
-const featuredPhotos: Record<string, number> = {
-  'fpl-01-p1': 0, 'gbl-01-p2': 1, 'jpl-01-p1': 2, 'ops-01-p3': 3, 'bpl-01-p1': 4, 'apl-01-p2': 5,
-};
 const alternateHair: Record<number, string> = {
   2: 'M30 62 27 43 30 23 35 17 78 16 86 21 91 44 88 63 82 51 80 41 42 40 36 49 35 62Z',
   4: 'M30 68Q22 62 28 54Q19 45 26 38Q20 28 31 25Q30 15 42 16Q47 7 58 13Q70 4 78 14Q90 10 91 23Q102 24 96 36Q103 48 94 51L90 67 83 63 81 44Q69 48 59 39Q49 47 37 44L36 65Z',

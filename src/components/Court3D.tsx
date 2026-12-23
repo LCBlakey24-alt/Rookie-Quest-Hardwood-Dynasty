@@ -1,0 +1,164 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { CourtView, type CameraName, type MatchLook } from '../court3d/view';
+import { stageAt, type Stage, type StagePlan } from '../game/courtStage';
+import type { Scene, Side } from '../game/courtMotion';
+
+type Props = {
+  match: Omit<MatchLook, 'floor'>; floor: () => SVGSVGElement | null; label: string;
+  from: Scene; to: Scene; cut: boolean;
+  /** Changes for each new play and each restart of one. */
+  play: string; pending: boolean; paused: boolean; quiet: boolean; duration: number;
+  /** How far the flat court's own animation has run, so both courts always show the same moment. */
+  progress: () => number;
+  camera: CameraName; follow: boolean; colours: Record<Side, { body: string; trim: string }>;
+  board: Parameters<CourtView['scoreline']>[0]; focus?: { key: string; name: string; side: Side };
+  nameOf: (id: string, side: Side) => string; subSide?: Side; onSelect?: (id: string, side: Side) => void;
+  onReady: () => void;
+  /** The picture could not be drawn, or this computer cannot keep up with it. */
+  onFail: (why: 'error' | 'slow') => void;
+};
+
+/** How loudly each end of the hall is celebrating. Nothing stirs until the ball is through the net or the stop is made. */
+function cheer(plan: StagePlan, t: number, seconds: number, after: number): [number, number] {
+  const stop = plan.kind === 'block' || plan.kind === 'steal';
+  const { attack } = plan.scene;
+  if (!attack || (!plan.scored && !stop)) return [0, 0];
+  const gone = (t - (stop ? plan.cues.settled : plan.cues.arrival)) * seconds + after;
+  const level = gone <= 0 ? 0 : Math.min(1, gone / .3) * Math.max(0, 1 - Math.max(0, gone - 1.8) / 1.6) * (stop ? .7 : 1);
+  return (attack === 'home') !== stop ? [level, 0] : [0, level];
+}
+
+export default function Court3D(props: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const tag = useRef<HTMLSpanElement>(null);
+  const live = useRef(props);
+  const sync = useRef<() => void>(undefined);
+  useLayoutEffect(() => {
+    live.current = props;
+    sync.current?.();
+  });
+  const { match } = props;
+  useEffect(() => {
+    const box = host.current!, canvas = document.createElement('canvas');
+    let view: CourtView | undefined, raf = 0, over = false, dressed = false;
+    let play = '', plan: StagePlan | undefined, stage: Stage | undefined, after = 0, time = 0, last = 0, framing = '';
+    let slow = 0, frames = 0;
+    const fail = (why: 'error' | 'slow') => { if (!over) live.current.onFail(why); };
+    const lost = (event: Event) => { event.preventDefault(); fail('error'); };
+    canvas.addEventListener('webglcontextlost', lost);
+    box.prepend(canvas);
+    /** The player of the managed club nearest to the pointer, if it is close enough to mean them. */
+    function under(event: MouseEvent) {
+      const p = live.current;
+      if (!view || !stage || !p.onSelect) return;
+      const area = box.getBoundingClientRect();
+      let best: string | undefined, reach = 34;
+      for (const actor of stage.actors) if (actor.side === p.subSide) for (const height of [.35, .6, .85]) {
+        const [x, y] = view.project([actor.x, actor.stature * height + actor.lift, actor.z]);
+        const away = Math.hypot(area.left + x * area.width - event.clientX, area.top + y * area.height - event.clientY);
+        if (away < reach) { reach = away; best = actor.id; }
+      }
+      return best;
+    }
+    const pick = (event: MouseEvent) => { const id = under(event); if (id) live.current.onSelect?.(id, live.current.subSide!); };
+    const hover = (event: MouseEvent) => { canvas.style.cursor = under(event) ? 'pointer' : ''; };
+    canvas.addEventListener('click', pick);
+    canvas.addEventListener('pointermove', hover);
+
+    function draw(dt: number) {
+      const p = live.current;
+      if (!view || !plan) return;
+      const seconds = p.duration / 1000, t = p.pending ? p.progress() : 1;
+      stage = stageAt(plan, t, seconds, after);
+      view.scoreline(p.board, [p.colours.home.body, p.colours.away.body]);
+      const { focus } = p;
+      view.render(stage, { camera: p.camera, follow: p.follow }, time, dt, { name: p.nameOf, focus: focus?.key,
+        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, seconds, after) });
+      const star = focus && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
+      if (label) {
+        const [x, y] = star ? view.project([star.x, star.stature + star.lift + .3, star.z]) : [-1, -1];
+        label.hidden = !star || x < 0 || x > 1 || y < .02 || y > 1;
+        label.style.left = `${Math.min(.93, Math.max(.07, x)) * 100}%`;
+        label.style.top = `${y * 100}%`;
+      }
+    }
+    const moving = () => !live.current.paused && !live.current.quiet && !document.hidden;
+    function tick(now: number) {
+      raf = 0;
+      if (over || !dressed) return;
+      const dt = Math.min(.5, Math.max(0, (now - last) / 1000));
+      last = now;
+      time += dt;
+      if (!live.current.pending) after += dt;
+      draw(Math.min(.1, dt));
+      // Judge the computer on steady running, not on the first frames or on a page that was in the background.
+      if (++frames > 20 && dt < .5) {
+        slow = slow * .95 + dt * .05;
+        if (frames > 70 && slow > .027) {
+          if (!view!.lighten() && slow > .085) { fail('slow'); return; }
+          frames = 0; slow = 0;
+        }
+      }
+      if (moving()) raf = requestAnimationFrame(tick);
+    }
+    function update() {
+      const p = live.current;
+      if (!dressed || !view) return;
+      if (play !== p.play) {
+        const fresh = !play || p.cut || !p.pending || p.quiet;
+        play = p.play;
+        plan = view.plan(p.from, p.to, fresh ? undefined : stage);
+        after = 0;
+        if (fresh) view.cut();
+      }
+      const shot = p.camera + p.follow;
+      if (framing !== shot) {
+        if (!moving() || (framing && !framing.startsWith(p.camera))) view.cut();
+        framing = shot;
+      }
+      if (moving()) { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+      else { view.cut(); draw(0); }
+    }
+    const resize = new ResizeObserver(() => {
+      if (!view || !box.clientWidth) return;
+      view.resize(box.clientWidth, box.clientHeight);
+      if (dressed && !raf) { view.cut(); draw(0); }
+    });
+    const wake = () => update();
+    async function open() {
+      try {
+        view = new CourtView(canvas);
+        const floor = live.current.floor();
+        if (!floor) throw Error('No floor');
+        if (!await view.dress({ ...live.current.match, floor }) || over) return;
+        view.resize(box.clientWidth, box.clientHeight);
+        dressed = true;
+        update();
+        live.current.onReady();
+      } catch (error) {
+        console.warn('3D court unavailable', error);
+        fail('error');
+      }
+    }
+    sync.current = update;
+    resize.observe(box);
+    document.addEventListener('visibilitychange', wake);
+    void open();
+    return () => {
+      over = true;
+      sync.current = undefined;
+      cancelAnimationFrame(raf);
+      resize.disconnect();
+      document.removeEventListener('visibilitychange', wake);
+      canvas.removeEventListener('webglcontextlost', lost);
+      view?.dispose();
+      canvas.remove();
+    };
+    // A new hall is built only when the fixture itself changes. Everything else arrives through `live`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match.home.id, match.away.id, match.kits.home, match.kits.away, match.neutral, match.grade]);
+
+  return <div className="court-3d" ref={host} role="img" aria-label={props.label}>
+    <span ref={tag} hidden aria-hidden="true" style={{ borderColor: props.focus && props.colours[props.focus.side].body }}>{props.focus?.name}</span>
+  </div>;
+}

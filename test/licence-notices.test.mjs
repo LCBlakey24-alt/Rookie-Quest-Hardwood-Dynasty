@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { notices, noticesPath, shippedFonts, shippedPackages } from '../scripts/licence-notices.mjs';
 
 test('the notices cover every package the game imports', () => {
-  assert.deepEqual(shippedPackages(), ['fflate', 'lucide-react', 'react', 'react-dom', 'scheduler', 'vite'],
+  assert.deepEqual(shippedPackages(), ['fflate', 'lucide-react', 'react', 'react-dom', 'scheduler', 'three', 'vite'],
     'a runtime dependency changed: run `node scripts/licence-notices.mjs` and check its licence allows commercial use');
 });
 

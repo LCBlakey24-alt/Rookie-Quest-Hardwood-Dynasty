@@ -38,6 +38,15 @@ export function portraitHair(g: Landmarks) {
   };
 }
 
+// Players whose first portrait was a media-day original.
+export const featuredPhotos: Record<string, number> = {
+  'fpl-01-p1': 0, 'gbl-01-p2': 1, 'jpl-01-p1': 2, 'ops-01-p3': 3, 'bpl-01-p1': 4, 'apl-01-p2': 5,
+};
+
+const cast = [...studio, ...media];
+/** The base photograph behind a set of landmarks: the studio plates in order, then the six media-day originals. */
+export const castIndex = (g: Landmarks) => cast.indexOf(g);
+
 const byFile = new Map(world.map(g => [g.file + '.webp', g]));
 
 export function playerLandmarks(photo?: number, studioPlate?: number, stockPath?: string) {

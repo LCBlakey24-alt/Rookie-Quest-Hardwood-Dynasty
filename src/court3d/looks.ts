@@ -1,0 +1,58 @@
+import { rosterBankAppearance } from '../data/worldPortraitBank';
+import { isStudioAppearance, studioRecipe } from '../game/careerPortraits';
+import { clubStrip, hash, portraitPlate, portraitRecipe, type KitSide } from '../game/clubVisuals';
+import { brightness } from '../game/clubTheme';
+import { castIndex, featuredPhotos, playerLandmarks } from '../game/portraitFit';
+import type { Player, Team } from '../types/basketball';
+import type { Beard, HairCut, Look } from './body';
+
+// The hair and beard in each base photograph, so a player on the 3D court matches the portrait beside it.
+const cuts: Record<string, HairCut> = { x: 'bald', z: 'buzz', s: 'short', c: 'crop', u: 'curls', a: 'afro', l: 'long', o: 'locs', r: 'braids', n: 'bun' };
+const beards: Record<string, Beard> = { '-': 'none', i: 'light', m: 'moustache', f: 'full' };
+const heads = `z-1b1513 c-b5501f c-15131a uf2a1a12 r-17110f xf15100d u-17110f c-c09a62 ui14100e lf2b1d15 c-1c1410 xf120e0c zf17110f sma4532a l-111015 c-2a1c14
+ o-14100e u-1f1511 xf1c1411 l-b98a55 z-121013 sf77777a ai3a2417 a-140f0d uf1a120e ufb07a3c c-c79a58 cm1a1310 sfc79a5a ni8a4322 s-1d1512 o-131011
+ u-c58f45 c-2a1b13 xf8d8782 z-14100e cm9c4420 um17110f zib9b4ac s-a58a63 ci3a251a r-14100e n-c19a55 cf8c857c ni14100e uf17110f
+ ui14100e z-8a4a2c l-14121a cf17110f rf17110f um1f1611`.split(/\s+/);
+const drawnSkin = ['#e6b895', '#dba57f', '#c99169', '#b57850', '#a4663f', '#965837', '#88502f', '#75412b', '#613626', '#51301f'];
+const drawnHair = ['#171622', '#2d2221', '#4d3126', '#634631', '#974d34', '#b78a52', '#ababa6'];
+const drawnCuts: HairCut[] = ['buzz', 'short', 'crop', 'curls', 'afro', 'crop', 'braids', 'short', 'long', 'locs'];
+
+/** The base photograph a player was cast from, by the same rules the portrait on every other page follows. */
+function castFor(player: Pick<Player, 'id' | 'appearance'>) {
+  const photo = player.appearance ? undefined : featuredPhotos[player.id];
+  const stock = portraitPlate(player);
+  const appearance = player.appearance?.version === 2 || photo !== undefined || stock ? player.appearance : rosterBankAppearance(player.id);
+  return playerLandmarks(photo, isStudioAppearance(appearance) ? appearance.reserve ?? studioRecipe(appearance).plate : undefined, stock);
+}
+
+export function playerLook(player: Pick<Player, 'id' | 'appearance'>, team: Team, side: KitSide): Look {
+  const strip = clubStrip(team, side), pick = (slot: string, size: number) => hash('court-look:' + slot + ':' + player.id) % size;
+  const landmarks = castFor(player), code = landmarks && heads[castIndex(landmarks)];
+  const drawn = portraitRecipe(player), colour = code ? '#' + code.slice(2) : drawnHair[drawn.hairColor];
+  const light = brightness(strip.body) > .5;
+  // One player in three wears a sleeve and one in four knee pads, always in a colour that suits the kit.
+  const accessory = light ? '#f4f4f1' : pick('accessory', 2) ? strip.body : '#14171c';
+  const sleeve = pick('sleeve', 6), knees = pick('knees', 8);
+  return {
+    skin: landmarks?.skin ?? drawnSkin[drawn.skin], hair: colour, beardColour: colour,
+    cut: code ? cuts[code[0]] : drawnCuts[drawn.hair], beard: code ? beards[code[1]] : drawn.beard > 4 ? 'full' : drawn.beard > 2 ? 'light' : 'none',
+    under: strip.body, shoe: [strip.body, '#f1f2f2', '#15181d', strip.trim][pick('shoe', 4)], sole: pick('sole', 3) ? '#f5f5f2' : strip.trim, sock: light || pick('sock', 3) ? '#f4f4f1' : '#1a1d22',
+    ...(sleeve === 0 && { sleeveL: accessory }), ...(sleeve === 1 && { sleeveR: accessory }),
+    ...((knees === 0 || knees === 2) && { kneeL: accessory }), ...((knees === 1 || knees === 2) && { kneeR: accessory }),
+  };
+}
+
+/** The number a club has given a player, or a steady one that no team-mate shares. */
+export function squadNumber(team: Team, playerId: string) {
+  const chosen = team.kit?.squadNumbers ?? {};
+  if (chosen[playerId]) return chosen[playerId];
+  const taken = new Set(Object.values(chosen).map(String));
+  for (const { id } of [...team.roster].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (chosen[id]) continue;
+    let number = hash('court-number:' + id) % 56;
+    while (taken.has(String(number))) number = (number + 1) % 100;
+    taken.add(String(number));
+    if (id === playerId) return String(number);
+  }
+  return String(hash('court-number:' + playerId) % 56);
+}

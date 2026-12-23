@@ -1,6 +1,7 @@
 import { courtSpots, type CourtSpotId } from './courtSkills';
 import { tacticOptions, type DefensiveStyle } from './tactics';
 import { shotZones, type ShotZone } from './playerSkills';
+import { rimFinishLabels, type RimFinish } from './rimFinishing';
 
 type Side = 'home' | 'away';
 const kinds = ['make', 'miss', 'block', 'rebound', 'turnover', 'steal', 'freeThrows', 'foul', 'substitution'] as const;
@@ -18,6 +19,8 @@ export type CourtAction = {
   defence?: DefensiveStyle;
   zone?: ShotZone;
   spot?: CourtSpotId;
+  /** How a shot at the rim was taken, made or not. Plays recorded before this existed simply lack it. */
+  finish?: RimFinish;
   points?: number;
   attempts?: number;
   offensive?: boolean;
@@ -52,6 +55,7 @@ function validPlay(a: CourtAction, same: string[], other: string[]) {
   } else if (a.points !== undefined) return false;
   if (a.defence !== undefined && !tacticOptions.defensiveStyle.includes(a.defence)) return false;
   if (a.zone !== undefined && !shotZones.includes(a.zone)) return false;
+  if (a.finish !== undefined && !(a.zone === 'rim' && Object.hasOwn(rimFinishLabels, a.finish))) return false;
   if (a.spot !== undefined && !courtSpots.some(s => s.id === a.spot && s.zone === a.zone)) return false;
   if (a.kind === 'substitution') {
     // A manual change is already applied at the start of the minute.

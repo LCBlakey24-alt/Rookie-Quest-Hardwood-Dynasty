@@ -243,6 +243,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   const finish = zone === 'rim' && shooter.rim
     ? chooseRimFinish(shooter.rim.ratings, shooter.rim.body, transition || play === 'Early Outlet', contest, rng(), rng())
     : undefined;
+  const taken = finish && { finish: finish.style };
   const finishName = finish ? rimFinishLabels[finish.style].toLowerCase() : undefined;
   const rating = finish ? rimFinishingInput(zoneRating, finish.rating) : zoneRating;
   const pass = handlerTraits ? .45 * handler.skills.pass + .55 * handlerTraits[passType(zone, transition || play === 'Early Outlet')]
@@ -276,8 +277,8 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
       : finishName ? `${shooter.line.playerName} misses a ${finishName}.` : spot ? `${shooter.line.playerName} misses from ${spot.label.toLowerCase()}.`
       : `${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`, undefined,
       blocked ? { kind: 'block', side: def.end, playerId: defender.line.playerId, secondaryId: shooter.line.playerId,
-        zone, spot: spot.id, handlerId: handler.line.playerId }
-        : { kind: 'miss', side: off.end, playerId: shooter.line.playerId, zone, ...(spot && { spot: spot.id }),
+        zone, spot: spot.id, ...taken, handlerId: handler.line.playerId }
+        : { kind: 'miss', side: off.end, playerId: shooter.line.playerId, zone, ...(spot && { spot: spot.id }), ...taken,
           defenderId: defender.line.playerId, handlerId: handler.line.playerId });
     return true;
   }
@@ -291,7 +292,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     if (evidence) evidence.assister = handler.line.playerId;
   }
   observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}${finishName ? ` with a ${finishName}` : ""}${spot ? ` from ${spot.label.toLowerCase()}` : ''}.`, { teamId: shooter.line.teamId, points },
-    { kind: 'make', side: off.end, playerId: shooter.line.playerId, points, zone, ...(spot && { spot: spot.id }),
+    { kind: 'make', side: off.end, playerId: shooter.line.playerId, points, zone, ...(spot && { spot: spot.id }), ...taken,
       defenderId: defender.line.playerId, handlerId: handler.line.playerId, ...(assisted && { assistId: handler.line.playerId }) });
   return false;
 }

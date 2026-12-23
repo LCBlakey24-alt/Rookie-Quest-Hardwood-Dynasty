@@ -1,0 +1,231 @@
+import * as THREE from 'three';
+import { ballRadius, metre, planStage, stature, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
+import type { Scene, Side } from '../game/courtMotion';
+import type { courtCamera } from '../game/courtBroadcast';
+import { clubStrip, type KitSide } from '../game/clubVisuals';
+import { blend, clubTheme } from '../game/clubTheme';
+import type { Team } from '../types/basketball';
+import { buildHall, type Hall } from './arena';
+import { Athlete } from './body';
+import { playerLook, squadNumber } from './looks';
+import { boardTexture, floorTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet } from './textures';
+
+export type CameraName = ReturnType<typeof courtCamera>;
+export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; floor: SVGSVGElement };
+export type Scoreline = Parameters<ScoreFace['draw']>[0];
+export type Shot = { camera: CameraName; follow: boolean };
+
+const lens: Record<Exclude<CameraName, 'corner'>, { fov: number; follow: number }> = { broadcast: { fov: 25, follow: 18 }, tactical: { fov: 36, follow: 23 } };
+
+export class CourtView {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(30, 1000 / 546, .3, 130);
+  private readonly key: THREE.DirectionalLight;
+  private readonly ball: THREE.Mesh;
+  private readonly marker: THREE.Mesh;
+  private readonly score = new ScoreFace();
+  private readonly people = new Map<string, Athlete>();
+  private readonly owned: { dispose: () => void }[] = [];
+  private readonly skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62 });
+  private hall?: Hall;
+  private match?: MatchLook;
+  private sheets?: Record<Side, KitSheet>;
+  private readonly aim = new THREE.Vector3(0, 1.2, 0);
+  private readonly stand = new THREE.Vector3();
+  private settled = false;
+  private ratio: number;
+  private gone = false;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.ratio = Math.min(2, window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(this.ratio);
+    this.scene.background = new THREE.Color('#070b11');
+    this.scene.fog = new THREE.Fog('#070b11', 38, 78);
+    this.scene.add(new THREE.HemisphereLight('#e8f1ff', '#7a4e2a', 1.25));
+    this.key = new THREE.DirectionalLight('#fff4e2', 2.6);
+    this.key.position.set(5, 21, 7);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.key.shadow.camera, { left: -17, right: 17, top: 11, bottom: -11, near: 4, far: 36 });
+    this.key.shadow.bias = -.0004;
+    this.key.shadow.normalBias = .02;
+    const fill = new THREE.DirectionalLight('#cfe0ff', .7);
+    fill.position.set(-9, 12, 14);
+    this.scene.add(this.key, fill);
+
+    this.ball = new THREE.Mesh(this.own(new THREE.SphereGeometry(ballRadius, 24, 16)), this.own(new THREE.MeshStandardMaterial({ map: this.own(leather()), roughness: .75 })));
+    this.ball.castShadow = true;
+    this.marker = new THREE.Mesh(this.own(new THREE.RingGeometry(.46, .56, 40)), this.own(new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .85, depthWrite: false })));
+    this.marker.rotation.x = -Math.PI / 2;
+    this.marker.visible = false;
+    this.scene.add(this.ball, this.marker);
+    this.owned.push(this.skin, this.score.texture, this.renderer);
+  }
+
+  private own<T extends { dispose: () => void }>(item: T) { this.owned.push(item); return item; }
+
+  /** Dress the hall and both squads. Resolves when everything needed for a first picture has loaded. */
+  async dress(match: MatchLook) {
+    const [home, away, face] = await Promise.all([kitSheet(match.home, match.kits.home), kitSheet(match.away, match.kits.away), lettering(match.home)]);
+    const wide = Math.min(4096, this.renderer.capabilities.maxTextureSize);
+    const floor = await floorTexture(match.floor, match.neutral ? '' : match.home.name, face, wide);
+    if (this.gone) { floor.dispose(); return false; }
+    this.match = match;
+    this.sheets = { home, away };
+    const theme = clubTheme(match.home), strip = clubStrip(match.home, 'home'), other = away.strip;
+    const plain = { family: '"Barlow Condensed", sans-serif', weight: 700 };
+    const body = match.neutral ? '#152238' : blend(theme.primary, '#0b1118', .3), ink = match.neutral ? '#fdb802' : '#ffffff';
+    const names = match.neutral ? [match.home.name, match.away.name] : [match.home.name, match.home.shortName];
+    const ribbon = this.own(boardTexture([...names, ...names], match.neutral ? plain : face, body, ink, strip.trim, 4096, 110));
+    const table = this.own(boardTexture([match.home.shortName, match.home.name, match.home.shortName], match.neutral ? plain : face, body, ink, strip.trim, 1024, 125));
+    this.hall = buildHall(match.neutral ? 3 : match.grade ?? 1, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
+      ribbon, table, this.score.texture, true);
+    this.owned.push(this.hall);
+    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 })));
+    boards.rotation.x = -Math.PI / 2;
+    boards.receiveShadow = true;
+    this.scene.add(boards, this.hall.group);
+    return true;
+  }
+
+  plan(from: Scene, to: Scene, previous?: Stage): StagePlan {
+    const heights = new Map<string, number>();
+    for (const { id, side } of to.tokens) heights.set(side + id, stature(id, this.match?.[side].roster.find(player => player.id === id)?.position));
+    const handover: Handover | undefined = previous && { ball: previous.ball, headings: new Map(previous.actors.map(actor => [actor.side + actor.id, actor.heading])) };
+    return planStage(from, to, heights, handover);
+  }
+
+  private athlete(side: Side, id: string, name: string) {
+    const key = side + id;
+    let athlete = this.people.get(key);
+    if (!athlete && this.match && this.sheets) {
+      const team = this.match[side], player = team.roster.find(row => row.id === id) ?? { id };
+      const shirt = this.own(shirtTexture(this.sheets[side], name.trim().split(/\s+/u).at(-1) ?? '', squadNumber(team, id)));
+      athlete = new Athlete(playerLook(player, team, this.match.kits[side]), shirt, { body: this.skin,
+        cloth: map => new THREE.MeshStandardMaterial({ map, alphaTest: .4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .8 }) });
+      this.people.set(key, athlete);
+      this.owned.push(athlete);
+      this.scene.add(athlete.root);
+    }
+    return athlete;
+  }
+
+  resize(width: number, height: number) {
+    this.renderer.setSize(Math.max(2, width), Math.max(2, height), false);
+    this.camera.aspect = width / Math.max(1, height);
+  }
+  /** Fewer pixels first, then a simpler shadow. Returns false once there is nothing left to give up. */
+  lighten() {
+    if (this.ratio > .75) {
+      this.ratio = Math.max(.7, this.ratio * .75);
+      this.renderer.setPixelRatio(this.ratio);
+    } else if (this.key.shadow.mapSize.x > 1024) {
+      this.key.shadow.mapSize.set(1024, 1024);
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map = null;
+    } else return false;
+    return true;
+  }
+
+  scoreline(board: Scoreline, colours: [string, string]) { this.score.draw(board, colours); }
+  /** The next frame should cut to the action, as a director does, rather than swing across the hall. */
+  cut() { this.settled = false; }
+
+  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number] }) {
+    const present = new Set<string>();
+    this.marker.visible = false;
+    for (const actor of stage.actors) {
+      const key = actor.side + actor.id, athlete = this.athlete(actor.side, actor.id, extra.name(actor.id, actor.side));
+      if (!athlete) continue;
+      present.add(key);
+      athlete.root.visible = true;
+      athlete.pose(actor, time);
+      if (key === extra.focus) {
+        this.marker.visible = true;
+        this.marker.position.set(actor.x, .012, actor.z);
+        (this.marker.material as THREE.MeshBasicMaterial).color.set(extra.ring);
+      }
+    }
+    for (const [key, athlete] of this.people) if (!present.has(key)) athlete.root.visible = false;
+    this.ball.position.set(...stage.ball);
+    this.ball.rotation.set(stage.spin, stage.spin * .13, .3);
+    for (const [i, net] of (this.hall?.nets ?? []).entries()) {
+      const near = (i ? -1 : 1) * stage.ball[0] > 0;
+      net.scale.set(1 + (near ? Math.abs(stage.net) * .16 : 0), 1 - (near ? stage.net * .3 : 0), 1 + (near ? Math.abs(stage.net) * .16 : 0));
+    }
+    for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
+    this.direct(stage.ball, shot, dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private direct([x, y, z]: Vec, { camera, follow }: Shot, dt: number) {
+    const bound = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
+    const want = new THREE.Vector3(), from = new THREE.Vector3();
+    if (camera === 'tactical') {
+      want.set(follow ? bound(x, 9) : 0, 0, follow ? bound(z, 4) * .7 : .2);
+      from.set(want.x, 25, want.z + 3.2);
+    } else if (camera === 'corner') {
+      want.set(bound(x, 12) * (follow ? .85 : .55) - (follow ? 0 : 1), follow ? 1.3 : .7, bound(z, 6) * (follow ? .6 : .3));
+      from.set(-17.4, 7.6, 14.2);
+    } else {
+      want.set(bound(x, 13) * (follow ? .88 : .6), (follow ? 1.35 : 1.25) + Math.max(0, y - 3.2) * .12, bound(z, 6) * (follow ? .35 : .1) - .6);
+      from.set(bound(x, 13) * (follow ? .62 : .4), 8.4, 22.5);
+    }
+    // From the corner one basket is twice as far away as the other, so that camera zooms with the play.
+    const away = from.distanceTo(want), fov = camera !== 'corner' ? lens[camera][follow ? 'follow' : 'fov']
+      : follow ? bound(480 / away, 28) : bound(700 / away, 40);
+    if (this.hall) this.hall.overhead.visible = camera !== 'tactical';
+    // An operator eases after the ball instead of being bolted to it.
+    const ease = this.settled ? 1 - Math.exp(-dt * 2.6) : 1;
+    this.aim.lerp(want, ease);
+    this.stand.lerp(from, ease);
+    // A narrow window keeps the same width of court in shot.
+    const tall = THREE.MathUtils.degToRad(fov), widest = 1000 / 546;
+    const angle = this.camera.aspect < widest ? 2 * Math.atan(Math.tan(tall / 2) * widest / this.camera.aspect) : tall;
+    this.camera.fov = this.settled ? THREE.MathUtils.lerp(this.camera.fov, THREE.MathUtils.radToDeg(angle), ease) : THREE.MathUtils.radToDeg(angle);
+    this.settled = true;
+    this.camera.position.copy(this.stand);
+    this.camera.lookAt(this.aim);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Where a point in the hall falls on the picture, as fractions of its width and height. */
+  project(point: Vec): [number, number] {
+    const p = new THREE.Vector3(...point).project(this.camera);
+    return [(p.x + 1) / 2, (1 - p.y) / 2];
+  }
+
+  dispose() {
+    this.gone = true;
+    this.owned.forEach(item => item.dispose());
+    this.owned.length = 0;
+    this.renderer.forceContextLoss();
+  }
+}
+
+function leather() {
+  const pen = document.createElement('canvas').getContext('2d')!;
+  pen.canvas.width = 512; pen.canvas.height = 256;
+  pen.fillStyle = '#d4641f';
+  pen.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 5200; i++) {
+    pen.fillStyle = i % 2 ? 'rgba(90,30,5,.16)' : 'rgba(255,170,100,.14)';
+    pen.fillRect((i * 97.31) % 512, (i * 53.77 + i * i * .013) % 256, 2, 2);
+  }
+  pen.strokeStyle = '#2a130a';
+  pen.lineWidth = 5;
+  pen.beginPath();
+  pen.moveTo(0, 128); pen.lineTo(512, 128);
+  for (const x of [128, 384]) { pen.moveTo(x, 0); pen.lineTo(x, 256); }
+  for (let x = 0; x <= 512; x += 4) pen[x ? 'lineTo' : 'moveTo'](x, 128 + Math.cos(x / 512 * Math.PI * 4) * 74);
+  for (let x = 0; x <= 512; x += 4) pen[x ? 'lineTo' : 'moveTo'](x, 128 - Math.cos(x / 512 * Math.PI * 4) * 74);
+  pen.stroke();
+  const texture = new THREE.CanvasTexture(pen.canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}

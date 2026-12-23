@@ -196,3 +196,16 @@ dialog.court-replay::backdrop { background:#02070dea; }
   .court-hud > button { padding:.2rem; }
   .court-hud > select:only-of-type + button { grid-column:span 2; }
 }
+
+/* The 3D court covers the flat one exactly, so switching between them never moves the page. */
+.court-view { position:relative; margin:auto 0; background:#070b11; }
+.court-stage[data-dimension="3d"] .court-broadcast { visibility:hidden; }
+.court-3d { position:absolute; inset:0; overflow:hidden; visibility:hidden; }
+.court-stage[data-dimension="3d"] .court-3d { visibility:visible; }
+.court-3d canvas { display:block; width:100%; height:100%; }
+.court-3d > span {
+  position:absolute; transform:translate(-50%,-100%); padding:.12rem .45rem .16rem; pointer-events:none; white-space:nowrap;
+  font:750 .84rem/1.15 "Barlow Condensed",sans-serif; letter-spacing:.03em; text-transform:uppercase;
+  color:#fff; background:#0a121bd9; border-left:.24rem solid; border-radius:.15rem;
+}
+.court-notice { margin:0; padding:.4rem .85rem; color:#ffe1b4; background:#2a2114; font-size:.82rem; }

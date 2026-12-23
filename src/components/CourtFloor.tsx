@@ -39,7 +39,7 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral }: Props) {
     : resolveClubCrest(home.id, home, home.logoUrl ?? home.miniLogoUrl, 'badge') ?? clubCrestImage(home);
   const name = home.name.toUpperCase();
   const arc = 'M36 56H151A226 226 0 0 1 151 490H36';
-  return <g aria-hidden="true" pointerEvents="none">
+  return <g data-floor="" aria-hidden="true" pointerEvents="none">
     <defs>
       <pattern id={id + 'maple'} patternUnits="userSpaceOnUse" width="520" height="342">
         <rect width="520" height="342" fill="#dca971"/>

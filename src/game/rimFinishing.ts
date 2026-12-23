@@ -10,6 +10,7 @@ export const rimFinishLabels = {
   standingLayup: 'Standing layup', drivingLayup: 'Driving layup', contactLayup: 'Contact layup',
 } as const;
 type Finish = keyof typeof rimFinishLabels;
+export type RimFinish = Finish;
 type Ratings = Record<Finish, number>;
 const keys = {
   standing: ['standingDunk', 'standingLayup'],

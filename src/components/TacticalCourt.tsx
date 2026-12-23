@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Crosshair, Radio } from 'lucide-react';
+import { Component, lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Box, Crosshair, Radio } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { clubStrip } from '../game/clubVisuals';
 import { reportPlayer } from '../game/matchPresentation';
@@ -15,10 +15,20 @@ import { CourtBenches } from './CourtBenches';
 import { cameraPreference, courtCamera, courtCameras, courtReaction } from '../game/courtBroadcast';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { PlayerPortrait } from './PlayerPortrait';
+import { canDraw3D, chooseDimension, chosenDimension, openingDimension } from './courtDimension';
 import '../styles/tactical-court.css';
 
+// The 3D court is a separate download, fetched only when someone is about to watch it.
+const Court3D = lazy(() => import('./Court3D'));
+class FlatOnError extends Component<{ children: ReactNode; onError: () => void }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() { return { broken: true }; }
+  componentDidCatch() { this.props.onError(); }
+  render() { return this.state.broken ? null : this.props.children; }
+}
+
 export type CourtGame = {
-  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean;
+  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number;
   lines: readonly string[]; frames: readonly CourtFrame[];
   box?: PlayerBoxScore[];
 };
@@ -133,14 +143,23 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
       else if (!paused && anim.playState === 'paused') anim.play();
     }
   }, [paused, quiet, frame?.index, iteration]);
-  return layer;
+  // The 3D court has no clock of its own: it asks how far this one has run.
+  const progress = useCallback(() => {
+    const running = active.current[0];
+    return running ? running.effect?.getComputedTiming().progress ?? 1 : 1;
+  }, []);
+  return { layer, progress };
 }
 
 export function TacticalCourt(props: Props) {
   const { home, away, frames, position, kits, lines, box, quiet, paused, replay, controls, onSelect } = props;
   const [closeUp,setCloseUp] = useState(false);
-  const [camera,setCamera] = useState(() => courtCamera(readLocalPreference(cameraPreference)));
+  const [camera,setCamera] = useState<ReturnType<typeof courtCamera>>(() => courtCamera(readLocalPreference(cameraPreference)));
   const uid = useId();
+  const [dimension,setDimension] = useState(() => openingDimension(quiet));
+  const [drawn,setDrawn] = useState(false);
+  const [notice,setNotice] = useState('');
+  const solid = dimension === '3d';
   const frame = frames[position];
   const pending = props.pending;
   const reaction = courtReaction(frame,pending,props.rules);
@@ -153,7 +172,7 @@ export function TacticalCourt(props: Props) {
     || crowdedTransition(last,scene));
   const previous = cut ? setupScene(scene) : last;
   const flight = ballPath(previous,scene);
-  const layer = useMovement(frame,last,previous,scene,props,cut,flight);
+  const { layer, progress } = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
   // During a steal or a block, follow the attacker until the defender actually
   // makes the stop. No points, assists or result text before the ball lands.
@@ -208,10 +227,18 @@ export function TacticalCourt(props: Props) {
       </g>;
     });
   }
-  return <div className="court-stage" data-quiet={quiet} data-paused={paused} data-phase={pending ? 'playing' : 'settled'}>
+  const goFlat = (why: 'error' | 'slow') => {
+    setDrawn(false);
+    // Someone who asked for 3D on a slow computer keeps it. Someone who never chose gets a court that runs smoothly.
+    if (why === 'slow' && chosenDimension()) return;
+    setDimension('flat');
+    setNotice(why === 'slow' ? 'The 3D court was running slowly here, so this is the flat one. The 3D button brings it back.'
+      : 'The 3D court could not be drawn here, so this is the flat one.');
+  };
+  return <div className="court-stage" data-quiet={quiet} data-paused={paused} data-phase={pending ? 'playing' : 'settled'} data-dimension={solid && drawn ? '3d' : 'flat'}>
     <div className="court-visual">
       <div className="court-hud">
-        <span className="court-bug" data-replay={!!replay}><Radio size={16} aria-hidden="true"/>{replay ? 'Replay' : 'Tactical court'}</span>
+        <span className="court-bug" data-replay={!!replay}><Radio size={16} aria-hidden="true"/>{replay ? 'Replay' : solid ? '3D court' : 'Tactical court'}</span>
         {teams.map(side => <span key={side} title={props[side].name}>
           <i data-side={side} style={{background:colours[side].body}}/>{props[side].shortName}
           {replay && <b>{score(side)}</b>}
@@ -227,7 +254,18 @@ export function TacticalCourt(props: Props) {
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Crosshair size={15} aria-hidden="true"/> Follow ball
         </button>
+        {canDraw3D(false) && <button type="button" className="court-dimension" aria-pressed={solid} aria-label="3D court" onClick={() => {
+          const next = solid ? 'flat' : '3d';
+          chooseDimension(next);
+          setDimension(next);
+          setDrawn(false);
+          setNotice('');
+        }}>
+          <Box size={15} aria-hidden="true"/> 3D
+        </button>}
       </div>
+      <div className="court-view">
+      {/* The flat court stays in place under the 3D one. It keeps the time for both and is ready if 3D ever stops. */}
       <div className="court-broadcast" data-camera={camera}>
         <CourtBenches colours={colours} reaction={reaction} play={frame?.index}
           title={reaction ? initials(nameOf(reaction.playerId,reaction.side)) :
@@ -269,6 +307,17 @@ export function TacticalCourt(props: Props) {
           </div>
         </div>
       </div>
+      {solid && <FlatOnError key={props.home.id + props.away.id} onError={() => goFlat('error')}><Suspense fallback={null}>
+        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade }}
+          floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
+          from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
+          progress={progress} camera={camera} follow={closeUp} colours={colours}
+          board={{ home: home.shortName, away: away.shortName, homeScore: frame && score('home'), awayScore: frame && score('away'), period: frame ? livePeriodLabel(frame.period,props.rules) : '' }}
+          focus={focusSide && focusId ? { key: focusSide+focusId, name: nameOf(focusId,focusSide).trim().split(/\s+/).at(-1)!, side: focusSide } : undefined}
+          nameOf={nameOf} subSide={props.subSide} onSelect={onSelect} onReady={() => setDrawn(true)} onFail={goFlat}/>
+      </Suspense></FlatOnError>}
+      </div>
+      {notice && <p className="court-notice" role="status">{notice}</p>}
       <div className="court-strip">
         {teams.map(side => <div key={side}>
           <b>{props[side].shortName}</b>

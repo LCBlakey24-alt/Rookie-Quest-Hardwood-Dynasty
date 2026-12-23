@@ -394,7 +394,7 @@ export function LandingScreen(props: LandingProps) {
               <div><dt>A game by</dt><dd>Rookie Quest Games</dd></div>
               <div><dt>Version</dt><dd>{__HARDWOOD_VERSION__} <small>({__HARDWOOD_BUILD__})</small></dd></div>
               <div><dt>Sound and music</dt><dd>Made for this game</dd></div>
-              <div><dt>Built with</dt><dd>{desktopBridge() ? 'React, Lucide and Electron' : 'React and Lucide'}</dd></div>
+              <div><dt>Built with</dt><dd>{desktopBridge() ? 'React, three.js, Lucide and Electron' : 'React, three.js and Lucide'}</dd></div>
             </dl>
             <p className="muted">Every club, player, member of staff and result in Hardwood Champions is made up. The game is not connected with any real league, club or player.</p>
             <LicenceNotices />
