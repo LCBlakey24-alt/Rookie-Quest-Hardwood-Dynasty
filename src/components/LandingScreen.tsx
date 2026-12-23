@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Info, UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -8,14 +8,15 @@ import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
-import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
+import { GameSettingsControls, LicenceNotices, type GameSettingsProps } from './GameSettingsControls';
 import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
 
 const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
 
-export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements';
+export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits';
 declare const __HARDWOOD_BUILD__: string;
+declare const __HARDWOOD_VERSION__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
   fromSetup: boolean;
@@ -85,7 +86,7 @@ export function LandingScreen(props: LandingProps) {
   const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
   const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
-  const feedbackTemplate = `Hardwood Champions browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
+  const feedbackTemplate = `Hardwood Champions ${desktopBridge() ? '' : 'browser '}playtest\nBuild: ${__HARDWOOD_VERSION__} ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\n${desktopBridge() ? 'PC' : 'Browser and device'} (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
   const [intro, setIntro] = useState(() => props.initialPage === 'title' && props.presentation.playIntro
@@ -358,9 +359,10 @@ export function LandingScreen(props: LandingProps) {
         )}
         {page === 'playtest' && (
           <section className="gm-menu-pane" aria-labelledby="playtest-heading">
-            <h2 ref={(node) => { focus.current = node; }} id="playtest-heading" tabIndex={-1}>Browser playtest</h2>
+            <h2 ref={(node) => { focus.current = node; }} id="playtest-heading" tabIndex={-1}>{desktopBridge() ? 'Playtest' : 'Browser playtest'}</h2>
             <p>Start a GM career, pick a club and play your first game. Then reload and check you can continue where you left off.</p>
-            <p>This early build is free to test. Saves are stored in this browser. Export a backup in Load Game before changing browsers or clearing site data.</p>
+            <p>{desktopBridge() ? 'Careers are saved as files on this PC. Settings shows the folder.'
+              : 'This early build is free to test. Saves are stored in this browser. Export a backup in Load Game before changing browsers or clearing site data.'}</p>
             <label>Feedback <textarea ref={feedbackField} rows={10} maxLength={4000}
               value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
             <p>Copy this note to share with whoever invited you to test. Nothing is sent or saved by this form. Don’t include passwords or private information.</p>
@@ -383,7 +385,24 @@ export function LandingScreen(props: LandingProps) {
             <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
           </section>
         )}
+        {page === 'credits' && (
+          <section className="gm-menu-pane hd-credits" aria-labelledby="credits-heading">
+            <h2 ref={(node) => { focus.current = node; }} id="credits-heading" tabIndex={-1}>Credits</h2>
+            <dl>
+              <div><dt>A game by</dt><dd>Rookie Quest Games</dd></div>
+              <div><dt>Version</dt><dd>{__HARDWOOD_VERSION__} <small>({__HARDWOOD_BUILD__})</small></dd></div>
+              <div><dt>Sound and music</dt><dd>Made for this game</dd></div>
+              <div><dt>Built with</dt><dd>{desktopBridge() ? 'React, Lucide and Electron' : 'React and Lucide'}</dd></div>
+            </dl>
+            <p className="muted">Every club, player, member of staff and result in Hardwood Champions is made up. The game is not connected with any real league, club or player.</p>
+            <LicenceNotices />
+            <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
+          </section>
+        )}
         {page === 'title' && <footer className="hd-title-footer">
+          <button id="hd-title-credits" className="hd-feedback-action" onClick={() => navigate('credits')}>
+            <Info size={15} aria-hidden="true" />Credits
+          </button>
           <button id="hd-title-playtest" className="hd-feedback-action" onClick={() => navigate('playtest')}>
             <MessageSquare size={15} aria-hidden="true" />Playtest &amp; feedback
           </button>

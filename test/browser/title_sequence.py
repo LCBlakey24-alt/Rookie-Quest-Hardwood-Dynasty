@@ -43,7 +43,11 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Settings', exact=True).click()
     page.get_by_role('button', name='TV', exact=True).click()
     page.get_by_role('button', name='Back to main menu').click()
-    assert page.evaluate('document.documentElement.scrollHeight === innerHeight')
+    for width, height in ((1280, 800), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (1280, 720)):
+        page.set_viewport_size({'width': width, 'height': height})
+        page.wait_for_timeout(150)
+        assert page.evaluate('document.documentElement.scrollHeight === innerHeight'), (width, height)
+        assert page.locator('.gm-title-menu .gm-menu-button').evaluate_all('rows => rows.every(row => row.getBoundingClientRect().height >= 44)'), (width, height)
     page.evaluate("sessionStorage.removeItem('hardwood-dynasty-opening-seen')")
     page.reload()
     expect(skip).to_be_focused()

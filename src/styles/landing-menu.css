@@ -488,7 +488,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 .hd-career-footnote p { margin: .2rem 0; }
 .hd-title-footer {
-  border-top: 1px solid var(--launch-rule); display: flex; align-items: center; gap: .5rem; padding-top: .3rem;
+  border-top: 1px solid var(--launch-rule); display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6rem; padding-top: .3rem;
 }
 .hd-feedback-action, .hd-skip {
   display: inline-flex; align-items: center; gap: .58rem; min-height: 2.75rem;
@@ -496,6 +496,11 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   font: 650 .85rem/1.2 system-ui, sans-serif; cursor: pointer;
 }
 .hd-feedback-action:hover, .hd-skip:hover { text-decoration: underline; }
+.hd-credits dl { display: grid; margin: .5rem 0 1rem; }
+.hd-credits dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1.5rem; padding: .55rem 0; border-top: 1px solid var(--launch-rule); }
+.hd-credits dt { color: #c7d3d7; }
+.hd-credits dd { margin: 0; color: #fff; font-weight: 650; }
+.hd-credits small { color: #c7d3d7; font-weight: 400; }
 .hd-title-subpage::before { opacity: .2; }
 .hd-title-subpage .gm-title-frame { padding-bottom: 2rem; }
 .hd-subpage-brand { padding-block: 1.3rem 1.1rem; }
@@ -652,11 +657,15 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 
 @media (min-width: 47.01rem) {
   .density-tv .gm-title-menu { width: min(100%, 30rem); }
-  .density-tv .gm-title-menu .gm-menu-button { min-height: 3.5rem; font-size: 1.14rem; }
+  .density-tv .gm-title-menu .gm-menu-button { min-height: min(3.5rem, 6vh); padding-block: 0; font-size: 1.14rem; }
+  .density-tv .gm-title-menu .hd-continue { padding-block: .6rem; }
+  /* With a career to continue, the logo gives way so the whole menu stays on the screen. */
+  .density-tv .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 17vh; width: auto; }
+  .density-tv .hd-launch-layout:has(.gm-menu-career) { padding-block: 1.6vh; }
   .density-tv .hd-continue #hd-career-summary, .density-tv .hd-career-footnote { font-size: 1rem; }
 }
 @media (max-height: 50rem) and (min-width: 47.01rem) {
-  .density-tv .gm-title-menu .gm-menu-button { min-height: 2.7rem; font-size: 1rem; }
+  .density-tv .gm-title-menu .gm-menu-button { min-height: min(2.7rem, 6.2vh); font-size: 1rem; }
   .density-tv .hd-continue #hd-career-summary, .density-tv .hd-career-footnote { font-size: .84rem; }
   .density-tv .hd-title-footer .hd-feedback-action { min-height: 2.1rem; }
   .density-tv .hd-wordmark { font-size: clamp(4.75rem, 14vh, 6.7rem); }
@@ -666,6 +675,5 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 @media (max-height: 50rem) and (min-width: 47.01rem) {
   .density-tv .hd-launch-layout:has(.gm-menu-career) { padding-block: .4rem; }
-  .density-tv .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 17vh; width: auto; }
 }
 .hd-resume-detail { display: block; margin-top: .18rem; font-variant-numeric: tabular-nums; }

@@ -61,7 +61,7 @@ function SoundSettings({ sound, change }: { sound: SoundPreferences; change: (va
 }
 
 /** The licences of the software and fonts in the game. The file also ships as plain text beside the game. */
-function LicenceNotices() {
+export function LicenceNotices() {
   const [notices, setNotices] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   function open(isOpen: boolean) {
