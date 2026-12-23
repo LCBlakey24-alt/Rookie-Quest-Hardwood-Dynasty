@@ -1,6 +1,10 @@
 import { memo, useId } from 'react';
+import { arenaLettering } from '../data/clubCulture';
+import { leagueForClub, type Competition } from '../data/competitions';
+import { partnersAt } from '../data/sponsors';
 import { clubCrestImage } from '../game/clubCrests';
 import { blend, clubTheme } from '../game/clubTheme';
+import { partnersOnWood } from '../game/kitPlacement';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import type { Team } from '../types/basketball';
 
@@ -26,9 +30,9 @@ function parquet() {
 }
 const boards = parquet();
 
-type Props = { home: Team; neutral?: boolean };
+type Props = { home: Team; neutral?: boolean; competition?: Competition };
 
-export const CourtFloor = memo(function CourtFloor({ home, neutral }: Props) {
+export const CourtFloor = memo(function CourtFloor({ home, neutral, competition = leagueForClub(home.id) }: Props) {
   const id = useId();
   const theme = clubTheme(home);
   const ink = neutral ? '#0a1730' : blend(theme.secondary, '#081424', .76);
@@ -38,6 +42,12 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral }: Props) {
   const mark = neutral ? import.meta.env.BASE_URL + 'branding/hardwood-dynasty/hardwood-dynasty-mark.svg'
     : resolveClubCrest(home.id, home, home.logoUrl ?? home.miniLogoUrl, 'badge') ?? clubCrestImage(home);
   const name = home.name.toUpperCase();
+  // The ground's name and its partners face the main camera. The rules say whether a partner may go on the wood.
+  const arena = neutral ? '' : arenaLettering(home, competition);
+  const [first, second, third, fourth] = partnersAt(neutral ? competition : home.id, competition, neutral ? undefined : home.kit?.sponsor);
+  const signs: [partner: typeof first, x: number, y: number, width: number][] = partnersOnWood(competition)
+    ? [[first, 377, 273, 104], [first, 623, 273, 104], [second, 650, 59, 124], [third, 350, 487, 124]]
+    : [[first, 430, 13, 84], [second, 570, 13, 84], [third, 430, 533, 84], [fourth, 570, 533, 84]];
   const arc = 'M36 56H151A226 226 0 0 1 151 490H36';
   return <g data-floor="" aria-hidden="true" pointerEvents="none">
     <defs>
@@ -110,7 +120,13 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral }: Props) {
     <circle cx="500" cy="273" r="54" stroke={trim} fill="none" strokeWidth="2"/>
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}lacquer)`}/>
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}edges)`} stroke="#fffdf3" strokeWidth="3"/>
-    <image href={mark} x={500 - markSize / 2} y={273 - markSize / 2} width={markSize} height={markSize}
+    {arena && [[350, 66], [650, 494]].map(([x, y]) => <text key={x} data-arena-name="" x={x} y={y} fontSize="20" letterSpacing="1" textAnchor="middle"
+      fontFamily={theme.family} fontWeight={theme.weight} fill={ink} opacity=".86" textLength={Math.min(236, arena.length * 12)} lengthAdjust="spacingAndGlyphs">{arena}</text>)}
+    {signs.map(([{ name: partner, artwork }, x, y, width]) => <g key={[x, y].join()} data-partner={partner}>
+      {partnersOnWood(competition) && <rect x={x - width / 2 - 5} y={y - width / 8 - 3} width={width + 10} height={width / 4 + 6} rx="3" fill={ink}/>}
+      <image href={artwork} x={x - width / 2} y={y - width / 8} width={width} height={width / 4}/>
+    </g>)}
+    <image data-crest="" href={mark} x={500 - markSize / 2} y={273 - markSize / 2} width={markSize} height={markSize}
       onError={e => {
         if (!neutral) {
           const fallback = clubCrestImage(home);

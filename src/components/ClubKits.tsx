@@ -1,7 +1,6 @@
 import { UniformImage } from './UniformImage';
-import { leagueForClub, type LeagueKey } from '../data/competitions';
-import { sponsorPlacement } from '../game/kitPlacement';
-import { sponsorFor } from '../data/sponsors';
+import type { LeagueKey } from '../data/competitions';
+import { kitPartner } from '../game/kitPlacement';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import { clubCrestImage } from '../game/clubCrests';
 import { clubTypeface } from '../game/clubTheme';
@@ -63,8 +62,7 @@ export function ClubKits({
   const [expanded, setExpanded] = useState<KitSide>('home');
   const dialog = useRef<HTMLDialogElement>(null);
   const front = view === 'front';
-  const placement = sponsorPlacement[league ?? leagueForClub(team.id)];
-  const sponsor = team.kit?.sponsor === 'none' ? null : sponsorFor(team.id, team.kit?.sponsor);
+  const sponsor = kitPartner(team, league), placement = sponsor?.placement;
   const emblem = shirtEmblem(team);
   const number =
     player?.number ?? (member && 'id' in member ? team.kit?.squadNumbers?.[member.id] : undefined) ?? '24';

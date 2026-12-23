@@ -12,9 +12,12 @@ import { crowdModel } from './crowd';
 import { measurementsOf, playerLook, squadNumber } from './looks';
 import { Polish, reflects } from './polish';
 import { clothMaterials, knit, pores, skinMaterial } from './surfaces';
-import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet, wallTexture } from './textures';
+import { arenaLettering } from '../data/clubCulture';
+import { leagueForClub, type Competition } from '../data/competitions';
+import { partnersAt } from '../data/sponsors';
+import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ScoreFace, shirtTexture, signTexture, type KitSheet, wallTexture } from './textures';
 
-export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; floor: SVGSVGElement };
+export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; competition?: Competition; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
 export type Shot = { camera: CourtCamera; follow: boolean };
 
@@ -83,9 +86,11 @@ export class CourtView {
 
   /** Dress the hall and both squads. Resolves when everything needed for a first picture has loaded. */
   async dress(match: MatchLook) {
-    const [home, away, face, model, crowd] = await Promise.all([kitSheet(match.home, match.kits.home), kitSheet(match.away, match.kits.away), lettering(match.home), athleteModel(), crowdModel()]);
+    const { competition = leagueForClub(match.home.id) } = match;
+    const [home, away, face, model, crowd, ...art] = await Promise.all([kitSheet(match.home, match.kits.home, competition), kitSheet(match.away, match.kits.away, competition), lettering(match.home), athleteModel(), crowdModel(),
+      ...partnersAt(match.neutral ? competition : match.home.id, competition, match.neutral ? undefined : match.home.kit?.sponsor).map(({ artwork }) => partnerArt(artwork))]);
     const wide = Math.min(4096, this.renderer.capabilities.maxTextureSize);
-    const floor = await floorTexture(match.floor, match.neutral ? '' : match.home.name, face, wide);
+    const floor = await floorTexture(match.floor, face, wide);
     if (this.gone) { [floor, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
     this.model = model;
     const hair = this.own(model.skins.hair), fine = this.own(pores()), weave = this.own(knit());
@@ -97,12 +102,14 @@ export class CourtView {
     const theme = clubTheme(match.home), strip = clubStrip(match.home, 'home'), other = away.strip;
     const plain = { family: '"Barlow Condensed", sans-serif', weight: 700 };
     const body = match.neutral ? '#152238' : blend(theme.primary, '#0b1118', .3), ink = match.neutral ? '#fdb802' : '#ffffff';
-    const names = match.neutral ? [match.home.name, match.away.name] : [match.home.name, match.home.shortName];
-    const ribbon = this.own(boardTexture([...names, ...names], match.neutral ? plain : face, body, ink, strip.trim, 4096, 110));
-    const table = this.own(boardTexture([match.home.shortName, match.home.name, match.home.shortName], match.neutral ? plain : face, body, ink, strip.trim, 1024, 125));
+    const names = match.neutral ? [match.home.name, match.away.name] : [match.home.name, arenaLettering(match.home, competition)], partners = art.filter(one => one !== undefined);
+    const between = [...names, ...names].flatMap((name, i) => partners.length ? [name, partners[i % partners.length]] : [name]);
+    const ribbon = this.own(boardTexture(between, match.neutral ? plain : face, body, ink, strip.trim, 4096, 110));
+    const table = this.own(boardTexture([partners[0] ?? match.home.shortName, match.home.name, partners[1] ?? match.home.shortName], match.neutral ? plain : face, body, ink, strip.trim, 1536, 188));
+    const signs = partners.map(one => this.own(signTexture(one, strip.trim)));
     const banner = this.own(bannerTexture(match.home.shortName, match.neutral ? plain : face, body, ink, strip.trim, strip.motif));
     this.hall = buildHall(match.neutral ? 3 : match.grade ?? 1, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
-      { ribbon, table, screen: this.score.texture, banner, wall: this.own(wallTexture()) }, crowd, true);
+      { ribbon, table, screen: this.score.texture, banner, signs, wall: this.own(wallTexture()) }, crowd, true);
     this.owned.push(this.hall);
     const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 }))));
     boards.rotation.x = -Math.PI / 2;

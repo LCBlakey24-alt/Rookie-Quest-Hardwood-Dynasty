@@ -1,4 +1,4 @@
-import { BSBL_RULES, ECL_RULES, IB2_RULES, IBL_RULES, NABL_RULES, type CompetitionRulesId } from '../game/competitionRules';
+import { BSBL_RULES, ECL_RULES, IB2_RULES, IBL_RULES, isCollegeRules, NABL_RULES, type CompetitionRulesId } from '../game/competitionRules';
 import { iblTeams, eclTeams } from './europe';
 import { ib2Teams } from './iberianSecond';
 import { createSeasonFixtures, seasonFixtures } from './fixtures';
@@ -49,6 +49,9 @@ export function showOpeningNames(revision: 2 | undefined) {
 showOpeningNames(2);
 export const leagueForRules = (id?: CompetitionRulesId): LeagueKey => leagueKeys.find((key) => competitions[key].id === id) ?? 'BSBL';
 export const leagueForClub = (id: string): LeagueKey => leagueKeys.find((key) => competitions[key].teams.some((club) => club.id === id)) ?? 'BSBL';
+export type Competition = LeagueKey | 'college';
+/** Whose rules a game is played under. An older record names none, so it was the home club's own league. */
+export const competitionAt = (home: string, rules?: CompetitionRulesId): Competition => isCollegeRules(rules) ? 'college' : rules ? leagueForRules(rules) : leagueForClub(home);
 
 const iberianStockIds: ReadonlySet<string> = new Set([...iblTeams, ...ib2Teams].map((team) => team.id));
 

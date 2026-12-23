@@ -5,7 +5,9 @@ import { Crowd, skinTones, type CrowdModel, type Figure, type Spectator } from '
 // The hall around the court. It grows with the club's arena grade, from a sports hall with one low stand to a bowl.
 
 /** The pictures a hall is dressed with. */
-export type HallPrints = { ribbon: THREE.Texture; table: THREE.Texture; screen: THREE.Texture; banner: THREE.Texture; wall: THREE.Texture };
+export type HallPrints = { ribbon: THREE.Texture; table: THREE.Texture; screen: THREE.Texture; banner: THREE.Texture; wall: THREE.Texture;
+  /** One panel for each partner. */
+  signs: THREE.Texture[] };
 export type HallColours = { body: string; motif: string; trim: string; away: string; awayTrim: string };
 const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), turned = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const random = (seed: number) => { let n = seed; return () => { n = Math.imul(n ^ n >>> 15, 1 | n); n ^= n + Math.imul(n ^ n >>> 7, 61 | n); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
@@ -110,10 +112,12 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
   const crowds = [new Crowd(crowd, people, grade < 2 ? .8 : .56), new Crowd(crowd, staff, 1)];
   crowds.forEach(one => { group.add(one.group); owned.push(one); });
 
-  // A lit ribbon along the front of the far stand and the ends.
-  if (grade >= 1) {
-    const lit = own(new THREE.MeshBasicMaterial({ map: prints.ribbon, toneMapped: false }));
-    const ribbon = new THREE.Mesh(own(new THREE.PlaneGeometry(30, .8)), lit);
+  // Club and partner boards along the front of the far stand and the ends: printed in the smallest hall, lit in the others.
+  {
+    const board = (map: THREE.Texture) => own(grade ? new THREE.MeshBasicMaterial({ map, toneMapped: false }) : new THREE.MeshStandardMaterial({ map, roughness: .7 }));
+    const half = own(prints.ribbon.clone());
+    half.repeat.x = .5;
+    const lit = board(half), ribbon = new THREE.Mesh(own(new THREE.PlaneGeometry(30, .8)), board(prints.ribbon));
     ribbon.position.set(0, .44, -sideLine + .16);
     group.add(ribbon);
     shiny.push(ribbon);
@@ -125,6 +129,15 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
       shiny.push(end);
     }
   }
+  const signs = prints.signs.map(map => own(new THREE.MeshStandardMaterial({ map, roughness: .75 }))), panel = own(new THREE.PlaneGeometry(1, .25));
+  const sign = (n: number, wide: number, x: number, y: number, z: number, turn: number, parent: THREE.Object3D) => {
+    if (!signs.length) return;
+    const mesh = new THREE.Mesh(panel, signs[n % signs.length]);
+    mesh.scale.setScalar(wide);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = turn;
+    parent.add(mesh);
+  };
   // Walls close a small hall. A big one fades into the dark above the lights.
   const depth = sideLine + far * tread + (grade < 2 ? 1.4 : 4), width = baseLine + ends * tread + (grade < 2 ? 2 : 5), tall = grade < 2 ? 8 : 15;
   // [how long, where, which way it faces, rows of seats in front]
@@ -143,6 +156,7 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     box(long, tall, .3, own(new THREE.MeshStandardMaterial({ map: print, color: '#a4a8a6', roughness: .95 })), 0, tall / 2, 0, wall);
     const stripe = 1.75 + rows * rise;
     box(long, .8, .34, band, 0, stripe, .02, wall);
+    for (let i = Math.floor(long / 6.2), n = 0; n < i; n++) sign(n, 2.6, (n - (i - 1) / 2) * 6.2, stripe, .2, 0, wall);
     // High windows with a club banner after every second one.
     const bays = Math.floor(long / 3.1);
     for (let i = 0; i < bays; i++) {
@@ -184,6 +198,14 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     overhead.add(screens);
     const edge = solid(colours.trim, .4);
     box(4.3 * s, .22, 4.3 * s, [edge, edge, rim, rim, edge, edge], 0, 9.4 - 1.22 * s, -3, overhead);
+    // The first two partners hang below the screens, a pair on each side.
+    for (let side = 0; side < 4; side++) {
+      const turn = new THREE.Group();
+      turn.position.set(0, 9.4 - 1.64 * s, -3);
+      turn.rotation.y = side * Math.PI / 2;
+      overhead.add(turn);
+      for (const n of [0, 1]) sign(n, 2.1 * s, (n - .5) * 2.12 * s, 0, 2.12 * s, 0, turn);
+    }
   }
 
   const nets: THREE.Object3D[] = [];
@@ -218,6 +240,9 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     box(.34, 3.1, .34, pad, 3, -1.5, 0, hoop);
     const foot = box(2, .5, 1, pad, 3.7, -2.8, 0, hoop);
     for (const part of [ring, arm, foot]) part.castShadow = true;
+    // The padding faces the court and both sides.
+    for (const side of [1, -1]) sign(0, 1.8, 3.7, -2.8, side * .505, side > 0 ? 0 : Math.PI, hoop);
+    sign(0, .92, 2.695, -2.8, 0, -Math.PI / 2, hoop);
     group.add(hoop);
     shiny.push(hoop);
   }

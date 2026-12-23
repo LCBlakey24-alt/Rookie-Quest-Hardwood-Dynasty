@@ -109,7 +109,11 @@ export function clothMaterials(map: THREE.Texture, weave: THREE.Texture, drift: 
     shader.uniforms.drift = { value: drift };
     shader.vertexShader = add(shader.vertexShader, '#include <common>', `${drifting(net)}\nattribute float shade;\nvarying vec2 vFinish;`)
       .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nobjectNormal = normalize(objectNormal + drifted(1.));')
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += drifted(0.);\nvFinish = vec2(shade, 1.);');
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += drifted(0.);\nvFinish = vec2(shade, 1.);')
+      // A bulging shoulder may press a centimetre or two through the strap over it. Cloth facing the eye wins that close contest.
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + .022 * smoothstep(.1, .5, normalize(transformedNormal).z), 1.);
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
     let surface = add(shader.fragmentShader, '#include <common>', 'varying vec2 vFinish;');
     // The print is on the outside. Inside, it only shows through.
     surface = add(surface, '#include <map_fragment>', 'if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), .25) * .62;');

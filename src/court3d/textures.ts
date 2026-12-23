@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import type { Weave } from './body';
 import { clubTypeface } from '../game/clubTheme';
+import { clubCrestImage } from '../game/clubCrests';
 import { clubStrip, type KitSide } from '../game/clubVisuals';
+import { kitPartner } from '../game/kitPlacement';
+import { resolveClubCrest } from '../game/resolveClubCrest';
+import type { Competition } from '../data/competitions';
 import { uniformSource } from '../components/uniformArt';
 import type { Team } from '../types/basketball';
 
@@ -48,11 +52,28 @@ function fitted(pen: CanvasRenderingContext2D, text: string, x: number, y: numbe
   pen.restore();
 }
 
-export type KitSheet = { front: CanvasImageSource; back: CanvasImageSource; strip: ReturnType<typeof clubStrip>; face: Lettering };
-export async function kitSheet(team: Team, side: KitSide): Promise<KitSheet> {
-  const strip = clubStrip(team, side);
-  const [front, back, face] = await Promise.all([uniformSource(team, side, 'front').then(picture), uniformSource(team, side, 'back').then(picture), lettering(team, strip.font)]);
-  return { front: finished(front, true), back: finished(back, false), strip, face };
+type Patch = { art: CanvasImageSource; at: 'crest' | 'front' | 'badge' | 'leg' };
+export type KitSheet = { front: CanvasImageSource; back: CanvasImageSource; strip: ReturnType<typeof clubStrip>; face: Lettering; patches: Patch[] };
+export async function kitSheet(team: Team, side: KitSide, competition?: Competition): Promise<KitSheet> {
+  const strip = clubStrip(team, side), partner = kitPartner(team, competition);
+  const crest = resolveClubCrest(team.id, team, team.miniLogoUrl ?? team.logoUrl, 'small') ?? clubCrestImage(team, 'small');
+  const patches = [picture(crest).then((art): Patch => ({ art, at: 'crest' })), partner && picture(partner.artwork).then((art): Patch => ({ art, at: partner.placement }))];
+  const [front, back, face, ...sewn] = await Promise.all([uniformSource(team, side, 'front').then(picture), uniformSource(team, side, 'back').then(picture), lettering(team, strip.font),
+    ...patches.map(patch => patch?.catch(() => undefined))]);
+  return { front: finished(front, true), back: finished(back, false), strip, face, patches: sewn.filter(patch => patch !== undefined) };
+}
+/** The club's crest on chest and shorts, and its partner where the competition allows one. */
+function badge(pen: CanvasRenderingContext2D, { art, at }: Patch, light: boolean) {
+  if (at === 'crest') { pen.drawImage(art, 165 * s, 79 * s, 18 * s, 18 * s); pen.drawImage(art, 51 * s, 535 * s, 26 * s, 26 * s); return; }
+  const [x, y, wide] = { front: [82, 205, 116], badge: [97, 79, 18], leg: [153, 538, 68] }[at], whole = at === 'badge' ? wide * 4 : wide, tall = whole / 4;
+  // Partners are drawn for dark cloth. Light cloth gets a dark panel behind them.
+  if (light) { pen.fillStyle = '#121923'; pen.beginPath(); pen.roundRect((x - 3) * s, (y - 1.5) * s, (wide + 6) * s, (tall + 3) * s, 2 * s); pen.fill(); }
+  pen.save();
+  pen.beginPath();
+  pen.rect(x * s, y * s, wide * s, tall * s);
+  pen.clip();
+  pen.drawImage(art, x * s, y * s, whole * s, tall * s);
+  pen.restore();
 }
 
 const w = 420, h = 960, s = 1.5;
@@ -153,58 +174,86 @@ function sew(pen: CanvasRenderingContext2D, left: number, colour: string, back: 
   pen.restore();
 }
 /** One player's shirt and shorts: the club's own kit picture, front and back, with this player's name and number on it. */
-export function shirtTexture({ front, back, strip, face }: KitSheet, name: string, number: string) {
+export function shirtTexture({ front: chest, back, strip, face, patches }: KitSheet, name: string, number: string) {
   const pen = canvas(w * 2, h);
   pen.imageSmoothingQuality = 'high';
-  pen.drawImage(front, 0, 0, w, h);
+  pen.drawImage(chest, 0, 0, w, h);
   sew(pen, 0, strip.trim, false);
   pen.drawImage(back, w, 0, w, h);
   sew(pen, w, strip.trim, true);
-  const line = strip.outline;
+  patches.forEach(patch => badge(pen, patch, strip.text === '#030405'));
+  // A partner across the front takes the room below the number.
+  const line = strip.outline, front = patches.some(({ at }) => at === 'front');
   fitted(pen, strip.wordmark.toUpperCase(), 140 * s, 128 * s, 34 * s, 128 * s, face, strip.number, line);
-  fitted(pen, number, 140 * s, 205 * s, 78 * s, 104 * s, face, strip.number, line);
+  fitted(pen, number, 140 * s, (front ? 195 : 205) * s, (front ? 72 : 78) * s, 104 * s, face, strip.number, line);
   fitted(pen, name.toUpperCase(), w + 140 * s, 82 * s, 28 * s, 112 * s, face, strip.number, line);
   fitted(pen, number, w + 140 * s, 192 * s, 122 * s, 128 * s, face, strip.number, line);
   return asTexture(pen.canvas);
 }
 
-/** The flat court's own artwork, laid on the 3D floor. Pictures inside a drawing cannot load files, so the crest and the
- *  club name are printed on top; the drawn baskets are left out because real ones stand there. */
-export async function floorTexture(court: SVGSVGElement, name: string, face: Lettering, size: number) {
+/** The flat court's own artwork, laid on the 3D floor. A drawing used as a picture cannot load files or the club's lettering, so
+ *  the crest, the partners and every word are printed on top, where the drawing has them. The drawn baskets are left out because
+ *  real ones stand there. */
+export async function floorTexture(court: SVGSVGElement, face: Lettering, size: number) {
   const floor = court.querySelector<SVGGElement>('[data-floor]');
   if (!floor) throw Error('No floor drawing');
-  const crest = floor.querySelector('image'), copy = floor.cloneNode(true) as SVGGElement;
+  const copy = floor.cloneNode(true) as SVGGElement, images = [...copy.querySelectorAll('image')], words = [...copy.querySelectorAll('text')];
   copy.querySelectorAll('image, text, use[href$="basket"], [id$="basket"]').forEach(node => node.remove());
   const drawing = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), high = Math.round(size * .546);
   for (const [key, value] of [['viewBox', '0 0 1000 546'], ['width', size], ['height', high]] as const) drawing.setAttribute(key, String(value));
   drawing.append(copy);
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(drawing)], { type: 'image/svg+xml' }));
-  const pen = canvas(size, high);
+  const pen = canvas(size, high), number = (node: Element, key: string) => Number(node.getAttribute(key));
   try { pen.drawImage(await picture(url), 0, 0, size, high); } finally { URL.revokeObjectURL(url); }
-  const k = size / 1000, mark = crest?.getAttribute('href'), wide = Number(crest?.getAttribute('width'));
-  if (mark && wide) await picture(mark).then(image => {
-    const fit = Math.min(1, image.height ? image.width / image.height : 1), tall = Math.min(1, image.width ? image.height / image.width : 1);
-    pen.drawImage(image, (500 - wide * fit / 2) * k, (273 - wide * tall / 2) * k, wide * fit * k, wide * tall * k);
-  }).catch(() => undefined);
-  if (name) for (const [x, angle] of [[17, -Math.PI / 2], [983, Math.PI / 2]] as const) {
+  pen.scale(size / 1000, size / 1000);
+  for (const node of images) await picture(node.getAttribute('href') ?? '').then(image => {
+    const wide = number(node, 'width'), tall = number(node, 'height'), fit = Math.min(wide / (image.width || wide), tall / (image.height || tall));
+    const w = (image.width || wide) * fit, h = (image.height || tall) * fit;
+    pen.drawImage(image, number(node, 'x') + (wide - w) / 2, number(node, 'y') + (tall - h) / 2, w, h);
+  }).catch(() => undefined); // A missing picture must not hold up the match.
+  for (const node of words) {
+    const turn = node.transform.baseVal.consolidate()?.matrix;
     pen.save();
-    pen.translate(x * k, 273 * k);
-    pen.rotate(angle);
-    fitted(pen, name.toUpperCase(), 0, 7 * k, 22 * k, 377 * k, face, '#fff8e5');
+    if (turn) pen.transform(turn.a, turn.b, turn.c, turn.d, turn.e, turn.f);
+    pen.globalAlpha = number(node, 'opacity') || 1;
+    fitted(pen, node.textContent ?? '', number(node, 'x'), number(node, 'y'), number(node, 'font-size'), number(node, 'textLength'), face, node.getAttribute('fill') ?? node.parentElement?.getAttribute('fill') ?? '#fff8e5');
     pen.restore();
   }
   return asTexture(pen.canvas);
 }
 
-/** A strip of lettering for the table and the ribbon boards. */
-export function boardTexture(words: string[], face: Lettering, body: string, ink: string, trim: string, width = 2048, height = 96) {
-  const pen = canvas(width, height);
+/** A partner's artwork. Without it the place stays plain. */
+export const partnerArt = (artwork: string) => picture(artwork).catch(() => undefined);
+const screen = '#0d141d';
+function lockup(pen: CanvasRenderingContext2D, art: CanvasImageSource, x: number, y: number, width: number, height: number) {
+  const wide = Math.min(width, height * 4);
+  pen.drawImage(art, x - wide / 2, y - wide / 8, wide, wide / 4);
+}
+
+/** A strip of lettering and partners for the scorer's table and the boards around the floor. */
+export function boardTexture(items: (string | CanvasImageSource)[], face: Lettering, body: string, ink: string, trim: string, width = 2048, height = 96) {
+  const pen = canvas(width, height), cell = width / items.length;
   pen.fillStyle = body;
   pen.fillRect(0, 0, width, height);
+  items.forEach((item, i) => {
+    if (typeof item === 'string') { fitted(pen, item.toUpperCase(), cell * (i + .5), height * .72, height * .62, cell * .82, face, ink); return; }
+    pen.fillStyle = screen;
+    pen.fillRect(cell * i, 0, cell, height);
+    lockup(pen, item, cell * (i + .5), height * .47, cell * .9, height * .82);
+  });
   pen.fillStyle = trim;
   pen.fillRect(0, height - 7, width, 7);
-  const cell = width / words.length;
-  words.forEach((word, i) => fitted(pen, word.toUpperCase(), cell * (i + .5), height * .72, height * .62, cell * .82, face, ink));
+  return asTexture(pen.canvas);
+}
+
+/** One partner on a panel of its own, for the hall walls and the padding under the baskets. */
+export function signTexture(art: CanvasImageSource, trim: string) {
+  const width = 640, height = 160, pen = canvas(width, height);
+  pen.fillStyle = trim;
+  pen.fillRect(0, 0, width, height);
+  pen.fillStyle = screen;
+  pen.fillRect(6, 6, width - 12, height - 12);
+  lockup(pen, art, width / 2, height / 2, width * .9, height * .86);
   return asTexture(pen.canvas);
 }
 

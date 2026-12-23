@@ -1,6 +1,6 @@
 import { americanCulture } from './americanCulture';
 import { campusCulture } from './campusCulture';
-import { allStockClubs } from './competitions';
+import { allStockClubs, type Competition } from './competitions';
 import { domesticCulture } from './domesticCulture';
 import { internationalCulture } from './internationalCulture';
 import { pacificCulture } from './pacificCulture';
@@ -30,3 +30,6 @@ export function clubCulture(club: Club | string) {
 export function clubArena(club: Club | string, fallback = typeof club === 'string' ? 'Club arena' : club.city) {
   return clubCulture(club)?.arena ?? fallback;
 }
+
+/** The ground's name in capitals, as painted on the floor and the boards. Turkish keeps the dot on its i. */
+export const arenaLettering = (club: Club, competition: Competition) => clubArena(club).toLocaleUpperCase(competition === 'TSL' ? 'tr' : 'en');

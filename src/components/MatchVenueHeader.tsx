@@ -1,8 +1,8 @@
 import { venueArt } from './venueArt';
 import { venueClasses } from '../game/arenaDevelopment';
-import { competitions, leagueForClub, leagueForRules } from '../data/competitions';
+import { competitionAt, competitions } from '../data/competitions';
 import { clubArena } from '../data/clubCulture';
-import { isCollegeRules, type CompetitionRulesId } from '../game/competitionRules';
+import type { CompetitionRulesId } from '../game/competitionRules';
 import type { Team } from '../types/basketball';
 import { LeagueMark } from './LeagueIdentity';
 import { SponsorLockup } from './SponsorLockup';
@@ -11,8 +11,7 @@ import '../styles/match-venue.css';
 export function MatchVenueHeader({ title, headingId, summary, home, neutral, rules, grade }: {
   grade?: number; title: string; headingId?: string; summary?: string; home: Team; neutral?: boolean; rules?: CompetitionRulesId;
 }) {
-  const competitionKey = rules ? leagueForRules(rules) : leagueForClub(home.id);
-  const league = isCollegeRules(rules) ? 'college' : competitionKey;
+  const league = competitionAt(home.id, rules);
   const competition = league === 'college' ? 'US College Basketball' : competitions[league].title;
   const venue = neutral ? 'Neutral court' : clubArena(home);
   const site = neutral ? undefined : grade;

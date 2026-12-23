@@ -6,6 +6,7 @@ import { reportPlayer } from '../game/matchPresentation';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
 import type { NaturalClock } from '../game/courtClock';
+import { competitionAt } from '../data/competitions';
 import { ballPath, framing, jumpPath, playerPath, releaseAt, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
 import type { CourtAction, CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
@@ -173,6 +174,7 @@ export function TacticalCourt(props: Props) {
   const pending = props.pending;
   const reaction = courtReaction(frame,pending,props.rules);
   const half = regulationPeriods(props.rules)/2;
+  const competition = competitionAt(home.id,props.rules);
   const fives = props.starters ?? frame ?? {home:[],away:[]};
   const { last, from: previous, scene, cut } = transition(frames,position,props.previous,fives,half);
   const flight = ballPath(previous,scene);
@@ -286,7 +288,7 @@ export function TacticalCourt(props: Props) {
                   <stop offset="1" stopColor="#000" stopOpacity=".33"/>
                 </linearGradient>
               </defs>
-              <CourtFloor home={home} neutral={props.neutral} />
+              <CourtFloor home={home} neutral={props.neutral} competition={competition} />
               <g ref={layer}>
                 {pending && cut && <g data-outgoing="" pointerEvents="none" opacity="0" aria-hidden="true">
                   {markers(last,true)}
@@ -309,7 +311,7 @@ export function TacticalCourt(props: Props) {
         </div>
       </div>
       {solid && <FlatOnError key={props.home.id + props.away.id} onError={() => goFlat('error')}><Suspense fallback={null}>
-        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade }}
+        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, competition }}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
           progress={progress} camera={camera} follow={closeUp} colours={colours}
