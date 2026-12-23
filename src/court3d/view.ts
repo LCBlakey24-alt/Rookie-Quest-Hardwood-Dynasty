@@ -138,8 +138,8 @@ export class CourtView {
 
   plan(from: Scene, to: Scene, previous?: Stage): StagePlan {
     const builds = new Map(to.tokens.map(({ id, side }): [string, Build] => {
-      const { height, reach, jump } = this.measured(side, id);
-      return [side + id, { stature: height / 100, reach: reach / 100, jump }];
+      const { height, reach, jump, hand } = this.measured(side, id);
+      return [side + id, { stature: height / 100, reach: reach / 100, jump, hand }];
     }));
     const handover: Handover | undefined = previous && { ball: previous.ball, actors: previous.actors };
     return planStage(from, to, builds, handover);
@@ -234,8 +234,10 @@ export class CourtView {
     this.hall?.update(time, dt, stage.ball);
     this.direct(stage.ball, shot, dt);
     this.swing(stage, dt, extra.dunk);
-    // Nobody is drawn right in front of the lens.
-    for (const { root } of this.crew) root.visible = Math.hypot(root.position.x - this.camera.position.x, root.position.z - this.camera.position.z) > 1.7;
+    // Nobody is drawn right in front of the lens, and from a courtside seat the nearest official keeps out of the way of the play until there is a call to give.
+    for (const { who, x, z, signal } of extra.crew) {
+      const { root } = this.crew[who] ?? {}; if (root) root.visible = Math.hypot(x - this.camera.position.x, z - this.camera.position.z) > (shot.camera === 'courtside' && !signal ? 5.4 : 1.7);
+    }
     this.polish.draw(this.renderer, this.scene, this.camera, shot.camera !== 'tactical');
     this.renderer.render(this.scene, this.camera);
   }

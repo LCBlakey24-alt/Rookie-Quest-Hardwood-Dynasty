@@ -287,7 +287,7 @@ export function officialsAt(plan: CrewPlan, s: number): Official[] {
     };
     return {
       who, duty: shifts[k].posting.duties[who], title: crew.titles[who], ...body, lean: at(track.lean, s), tilt: at(track.tilt, s), stature: track.stature,
-      feet: { left: footAt(track.walk, track.feet[0], 0, s, 0, 0), right: footAt(track.walk, track.feet[1], 1, s, 0, 0) },
+      feet: { left: footAt(track.walk, track.feet[0], 0, s, 0), right: footAt(track.walk, track.feet[1], 1, s, 0) },
       look: toss && !who ? [0, 1.7, -4] : desk ? [0, 1.2, -9.4] : [at(balls.x, s), 1.3, at(balls.z, s)], arms: { left: blend('left'), right: blend('right') },
       reach: toss && !who ? [0, 1.32, 0] : undefined, signal: own.filter(signal => s < signal.to).at(-1),
     };

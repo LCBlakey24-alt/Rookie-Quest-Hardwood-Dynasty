@@ -8,7 +8,7 @@ export type Fall = { on: number; off: number; x: number; z: number; yaw: number 
  * how much of the player it carries. */
 export type Foot = { x: number; z: number; up: number; yaw: number; pitch: number; load: number };
 export type Feet = { left: Foot; right: Foot };
-export type Leap = { up: number; down: number; /** A lay-up leaves the floor from the left foot, everything else from both. */ single: boolean };
+export type Leap = { up: number; down: number; /** Off one foot, as for a lay-up, or off both. */ single: boolean; /** Which one: 0 for the left, and that is the usual one, or 1. */ foot?: 0 | 1 };
 export type Walk = {
   seconds: number; at: (s: number) => Body; leap?: Leap; stature: number;
   /** Half the distance between the feet. */
@@ -40,7 +40,7 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
   // of the player as they will be past it when they jump.
   let last = leap ? index(leap.up) : 0;
   for (let gone = 0; last > 0 && gone < .84 * size; last--) gone += Math.hypot(body[last].x - body[last - 1].x, body[last].z - body[last - 1].z);
-  const shift = leap?.single ? 1e-6 - phase[last] : share[0] - .04 + first * .5;
+  const spring = leap?.foot ?? 0, shift = leap?.single ? 1e-6 - phase[last] + spring * .5 : share[0] - .04 + first * .5;
   const turn = (i: number, foot: number) => phase[i] + shift - foot * .5;
 
   function place(foot: number, on: number, off: number): Omit<Fall, 'on' | 'off'> {
@@ -72,7 +72,7 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
       const rising = !!leap && now >= leap.up && fall.on < leap.up;
       if (!rising) {
         const pull = strain(foot, i);
-        if (now > seconds - (speed > 1.8 ? .09 : .2) || (before && now > leap.up - (leap.single && foot ? .06 : pull > .55 * size ? .17 : .2))) continue;
+        if (now > seconds - (speed > 1.8 ? .09 : .2) || (before && now > leap.up - (leap.single && foot !== spring ? .06 : pull > .55 * size ? .17 : .2))) continue;
         const done = turn(i, foot) - Math.floor(turn(i, foot)) >= share[i] && Math.floor(turn(i, foot)) > cycle[foot];
         const paced = speed > .3 && done && now - fall.on > .1 && (planted || flying);
         // Players often hop into a jump shot, with both feet in the air for a moment.
@@ -102,8 +102,9 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
   return falls;
 }
 
-/** The foot at a moment. `lift` is how far the body is off the floor and `drive` how high a lay-up pulls the knee. */
-export function footAt(walk: Walk, falls: Fall[], foot: number, s: number, lift: number, drive: number): Foot {
+/** The foot at a moment. `lift` is how far the body is off the floor, `knee` how high this leg is pulled up in the air, and
+ * `swing` how many metres in front of the body it is thrown. */
+export function footAt(walk: Walk, falls: Fall[], foot: number, s: number, lift: number, knee = 0, swing = 0): Foot {
   let k = falls.length - 1;
   while (k > 0 && falls[k].on > s) k--;
   const { leap, stature } = walk, size = stature / 2, fall = falls[k], next = falls[k + 1], now = walk.at(s);
@@ -118,11 +119,11 @@ export function footAt(walk: Walk, falls: Fall[], foot: number, s: number, lift:
   if (leap && next.on === leap.down) {
     // In the air both feet hang under the body, and come back down to where it will land.
     const leave = smooth(s, fall.off, fall.off + (fall.off < leap.up ? .3 : .16)), arrive = smooth(s, leap.down - .16, leap.down);
-    const side = foot ? -1 : 1, knee = foot ? drive : 0, ahead = (.2 * knee - .07) * size, half = .1 * size;
+    const side = foot ? -1 : 1, ahead = (.2 * knee - .07 + swing) * size, half = .1 * size;
     const x = now.x + Math.sin(now.heading) * ahead + Math.cos(now.heading) * half * side, z = now.z + Math.cos(now.heading) * ahead - Math.sin(now.heading) * half * side;
     const early = fall.off < leap.up ? .1 * leave * (1 - arrive) * size : 0;
     return {
-      x: lerp(lerp(fall.x, x, leave), next.x, arrive), z: lerp(lerp(fall.z, z, leave), next.z, arrive), up: lift + early + .42 * knee * leave * size,
+      x: lerp(lerp(fall.x, x, leave), next.x, arrive), z: lerp(lerp(fall.z, z, leave), next.z, arrive), up: lift + early + (.42 * knee + .5 * Math.abs(swing)) * leave * (1 - arrive) * size,
       yaw: fall.yaw + wrap(next.yaw - fall.yaw) * leave, pitch: lerp(lerp(rolled, .62 - .3 * knee, leave), .3, arrive) * (1 - smooth(s, leap.down - .05, leap.down)), load,
     };
   }

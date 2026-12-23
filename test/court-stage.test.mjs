@@ -9,6 +9,7 @@ const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { playScene, setupScene, tipScene } = await load('courtMotion');
 const { courtSpots } = await load('courtSkills');
 const { naturalClock } = await load('courtClock');
+const { techniques } = await load('courtMoves');
 const { planStage, stageAt, toFloor, averageBuild, bounce, rimHeight, ballRadius } = await load('courtStage');
 
 const base = { period:0, homeScore:3, awayScore:0, index:2, home:['a','b','c','d','e'], away:['p','q','r','s','t'] };
@@ -126,16 +127,17 @@ test('a change of ends takes as long as real legs need, and the clock for it run
   for (const { plan, name } of plays) assert.ok(plan.clock.seconds > 1 && plan.clock.seconds < 6, `${name}: ${plan.clock.seconds}`);
 });
 
-test('a jump is as long as gravity makes it, off both feet for a shot and off the left for a lay-up', () => {
+test('a jump is as long as gravity makes it, off both feet for a shot and off one for a lay-up', () => {
   for (const { name, plan } of plays) for (const track of plan.tracks) {
     if (!track.air) continue;
-    const { up, down, single } = track.air;
-    assert.ok(down - up > .4 && down - up < .85 && up > .1, `${name}: ${down - up}`);
-    if (track.role === 'shooter') assert.equal(single, !!plan.finish && !plan.bothHands, name);
+    const { up, down, single, foot = 0 } = track.air, free = down - up - (track.hang ? track.hang.until - track.apex : 0);
+    assert.ok(free > .4 && free < .85 && up > .1, `${name}: ${down - up}`);
+    if (track.role === 'shooter') assert.equal(single, techniques[plan.shot.style].feet === 1, name);
     const feet = s => stageAt(plan, plan.clock.of(s)).actors[plan.tracks.indexOf(track)].feet;
     const before = feet(up - .03), above = feet((up + down) / 2);
-    assert.ok(before.left.up === 0 && (single || before.right.up === 0), `${name}: ${track.id} was not ready to jump`);
-    if (single) assert.ok(before.right.up > .05, `${name}: ${track.id} left the floor from both feet`);
+    const [last, other] = foot ? [before.right, before.left] : [before.left, before.right];
+    assert.ok(last.up === 0 && (single || other.up === 0), `${name}: ${track.id} was not ready to jump`);
+    if (single) assert.ok(other.up > .05, `${name}: ${track.id} left the floor from both feet`);
     assert.ok(above.left.up > .2 && above.right.up > .2, name);
   }
 });

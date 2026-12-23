@@ -88,6 +88,26 @@ Each league plays with an original ball in the style of its real counterpart, ma
 
 No source was found for the balls used in Korea, France, Italy or Germany, and sources for China disagree. Those leagues have the international ball. The choice is in `src/game/matchBall.ts`.
 
+### Moves
+
+In the 3D match every recorded shot, stop and dribble is played with one of a set of moves. The match decides what happened. The move only decides how it looks, so a make and a miss are the same until the ball reaches the ring.
+
+| What was recorded | What you may see |
+| --- | --- |
+| Dunk | One hand, two hands, tomahawk, cradle, windmill or backwards. The last four need a player with height to spare, and are most likely with nobody in the way. Some dunkers hang on the ring. |
+| Lay-up | Overhand, finger roll, scoop, reverse, euro step, double clutch, or a power lay-up off both feet |
+| Jump shot | Catch and shoot, pull-up, step back, fadeaway, turnaround, hook or floater, to suit the spot and the option the play used |
+| Block | Swatted away, or smothered with two hands |
+| Steal | A dribble poked loose, or a pass picked off |
+| Dribble | Straight, or changed over in front, between the legs or behind the back |
+| Defence | A low stance on the ball, an arm in the passing lane, a slide to help, a run to close out, and hands up at the shot |
+
+Each player has favourite moves and shoots with the hand on their profile. A right-hander on the left side of the ring sometimes finishes with the left. How high a player goes comes from their measured reach and jump.
+
+The moves are drawn by hand from published descriptions of the technique. They are not motion capture. The sources are studies of the [lay-up](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10618240/), the [running two-foot jump](https://www.frontiersin.org/articles/10.3389/fspor.2025.1597058/full) and the [jump shot](https://pmc.ncbi.nlm.nih.gov/articles/PMC8822900/), and coaching guides to the [defensive stance](https://www.breakthroughbasketball.com/defense/stance) and [shot blocking](https://active.com/basketball/articles/8-drills-to-create-a-great-shot-blocker-d). No source was found for the steals.
+
+The rules live in `src/game/courtMoves.ts`, and `src/game/courtStage.ts` turns them into positions. The tests are in `test/court-moves.test.mjs`.
+
 ## Make a substitution
 
 1. Before tip-off or while paused at a minute boundary, choose **Make substitution**. During a partially displayed minute, choose **Finish this minute** first. The existing lineup editor also remains available.

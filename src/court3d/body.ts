@@ -260,7 +260,7 @@ const scratch = { s: new THREE.Quaternion(), target: v(), to: v(), pole: v(), el
 const turn = (x: number, y = 0, z = 0) => scratch.q.setFromEuler(scratch.e.set(x, y, z, 'YXZ'));
 
 /** What a body needs to know to stand somewhere. A referee has no ball to reach for, but talks with both arms. */
-export type Posed = Pick<Actor, 'x' | 'z' | 'heading' | 'stature' | 'speed' | 'feet' | 'lean' | 'tilt' | 'look'> & Partial<Pick<Actor, 'lift' | 'crouch' | 'snap' | 'reach'>> & { arms?: HeldArms };
+export type Posed = Pick<Actor, 'x' | 'z' | 'heading' | 'stature' | 'speed' | 'feet' | 'lean' | 'tilt' | 'look'> & Partial<Pick<Actor, 'lift' | 'crouch' | 'snap' | 'reach' | 'twist' | 'hand'>> & { arms?: HeldArms };
 
 export class Person {
   readonly root = new THREE.Group();
@@ -321,7 +321,7 @@ export class Person {
 
   /** Stand where the stage says, in the pose it describes. `time` only drives breathing. */
   pose(actor: Posed, time: number) {
-    const { bone, length } = this, scale = actor.stature / 2, { feet: { left, right }, crouch = 0, lift = 0, snap = 0, tilt } = actor;
+    const { bone, length } = this, scale = actor.stature / 2, { feet: { left, right }, crouch = 0, lift = 0, snap = 0, twist = 0, tilt } = actor;
     const run = clamp((actor.speed - 1.2) / 4.8, 0, 1), moving = clamp(actor.speed / 1.1, 0, 1);
     this.root.position.set(actor.x, 0, actor.z);
     this.root.rotation.y = actor.heading;
@@ -333,7 +333,7 @@ export class Person {
     const under = (load: number, z: number) => load * (1 - Math.min(1, (z / .44) ** 2)), onLeft = under(left.load, ankle.L.z), onRight = under(right.load, ankle.R.z);
     const idle = (1 - moving) * Math.min(left.load, right.load), breath = Math.sin(time * 1.7 + actor.stature * 40) * .006 * (1 - run), shift = Math.sin(time * .5 + actor.stature * 90) * .016 * idle;
     const swivel = -split * .2 * moving, drop = (onLeft - onRight) * .05 * moving;
-    bone.hips.quaternion.copy(turn(actor.lean * .42 + crouch * .14, swivel, drop - tilt * .55 - shift));
+    bone.hips.quaternion.copy(turn(actor.lean * .42 + crouch * .14, swivel + twist * .16, drop - tilt * .55 - shift));
     // Hips ride as high as the knees allow, sink over a bent leg, and rise between the steps of a run.
     const fold = .1 + crouch * 1.42 + run * .36, hips = bone.hips.position;
     hips.set(tilt * .3 + (onLeft - onRight) * .022 * moving + shift, (length.thigh + length.shin) * Math.cos(fold / 2) + length.ankle + lift / scale + breath + run * .03 * (1 - 2 * Math.max(onLeft, onRight)), -crouch * .1);
@@ -346,11 +346,11 @@ export class Person {
     }
     hips.y -= low;
     for (const [end, foot, s] of [['L', left, 1], ['R', right, -1]] as const) this.stride(end, foot, foot.yaw - actor.heading, crouch, s);
-    bone.spine.quaternion.copy(turn(actor.lean * .36 + crouch * .22, -swivel * .75, -tilt * .25 - drop * .6 + shift * .7));
-    bone.chest.quaternion.copy(turn(actor.lean * .22 + crouch * .12 - Math.min(1, lift / .2) * .06 + breath * 2, -swivel * .95, -tilt * .15 - drop * .4));
+    bone.spine.quaternion.copy(turn(actor.lean * .36 + crouch * .22, twist * .38 - swivel * .75, -tilt * .25 - drop * .6 + shift * .7));
+    bone.chest.quaternion.copy(turn(actor.lean * .22 + crouch * .12 - Math.min(1, lift / .2) * .06 + breath * 2, twist * .46 - swivel * .95, -tilt * .15 - drop * .4));
 
     // Eyes on the ball, within the reach of a neck.
-    const yaw = Math.atan2(actor.look[0] - actor.x, actor.look[2] - actor.z) - actor.heading;
+    const yaw = Math.atan2(actor.look[0] - actor.x, actor.look[2] - actor.z) - actor.heading - twist;
     const far = Math.hypot(actor.look[0] - actor.x, actor.look[2] - actor.z);
     const seen = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(yaw), Math.cos(yaw)))) * (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 2.4 ? .3 : 1);
     const nod = Math.max(-.55, Math.min(.5, Math.atan2(actor.look[1] - actor.stature * .93 - lift, Math.max(.6, far))));
@@ -370,11 +370,11 @@ export class Person {
       lower.set(0, -Math.cos(fold), Math.sin(fold)).applyQuaternion(hang);
       const weight = reach ? actor.reach!.weight : 0;
       for (const name of ['twist', 'cuff', 'wrist'] as const) bone[`${name}${end}`].quaternion.identity();
-      if (weight > .001) this.stretch(end, reach!, actor.look, s, weight, snap * (end === 'R' ? 1 : .35));
+      if (weight > .001) this.stretch(end, reach!, actor.look, s, weight, snap * ((end === 'R') === (actor.hand !== -1) ? 1 : .35), actor.reach!.flare ?? 0);
       else if (sign) this.signal(end, sign, s);
       else this.fold(end);
       // A resting hand hangs half closed; one on the ball opens around it.
-      const close = lerp(.38 + run * .35, .16, weight);
+      const close = lerp(lerp(.38 + run * .35, .16, weight), 1.2, (actor.reach?.grip ?? 0) * weight);
       this.close(end, close, sign);
     }
   }
@@ -433,7 +433,7 @@ export class Person {
   }
 
   /** Two-bone reach: put the palm on a point in the hall, facing the ball, with the elbow falling naturally. */
-  private stretch(end: End, point: Vec, ball: Vec, side: number, weight: number, snap: number) {
+  private stretch(end: End, point: Vec, ball: Vec, side: number, weight: number, snap: number, flare: number) {
     const { target, to, pole, elbow: bend, fore, joint, upper, lower, q } = scratch, { bone, rest, length } = this;
     const clavicle = bone[`clavicle${end}`], elbow = bone[`elbow${end}`], wrist = bone[`wrist${end}`];
     bone.chest.worldToLocal(target.set(...point));
@@ -445,7 +445,9 @@ export class Person {
     const far = Math.max(.12, Math.min(length.upper + length.fore - .004, target.length()));
     to.copy(target).normalize();
     const overhead = Math.max(0, to.y);
-    pole.set(side * (.55 + overhead * .7), -1 + overhead * .9, -.45 + overhead * .9);
+    // A shooter keeps the elbow in and under the ball. Somebody protecting it, or going up in a crowd, has them out wide.
+    const tuck = Math.max(0, -flare), out = Math.max(0, flare);
+    pole.set(side * (.55 + overhead * .7) * (1 - .8 * tuck) + side * .6 * out, -1 + overhead * .9 + .6 * out, -.45 + overhead * .9 + .5 * tuck);
     pole.addScaledVector(to, -pole.dot(to)).normalize();
     const cos = (length.upper * length.upper + far * far - length.fore * length.fore) / (2 * length.upper * far);
     const along = clamp(cos, -1, 1), across = Math.sqrt(1 - along * along);

@@ -3,7 +3,8 @@ import { isStudioAppearance, studioRecipe } from '../game/careerPortraits';
 import { clubStrip, hash, portraitPlate, portraitRecipe, type KitSide } from '../game/clubVisuals';
 import { brightness } from '../game/clubTheme';
 import { castIndex, featuredPhotos, playerLandmarks } from '../game/portraitFit';
-import { detailedSkills } from '../game/courtSkills';
+import { detailedSkills, handSkills } from '../game/courtSkills';
+import type { Hand } from '../game/courtMoves';
 import { physicalProfile } from '../game/physicalProfile';
 import { playerSkills } from '../game/playerSkills';
 import type { Player, Team } from '../types/basketball';
@@ -30,11 +31,11 @@ function castFor(player: Pick<Player, 'id' | 'appearance'>) {
 }
 
 /** The numbers on the player's Measurements page. Someone who has since left both squads gets a forward's average body. */
-export function measurementsOf(player: Pick<Player, 'id'> & Partial<Player>): Measured & { jump: number } {
+export function measurementsOf(player: Pick<Player, 'id'> & Partial<Player>): Measured & { jump: number; hand: Hand } {
   const known = 'position' in player && 'overall' in player ? player as Player : undefined, traits = known && detailedSkills(known, playerSkills(known));
-  if (!traits) return { height: 199, wingspan: 207, reach: 253, weight: 96, handSpan: 22, strength: 68, jump: .7 };
+  if (!traits) return { height: 199, wingspan: 207, reach: 253, weight: 96, handSpan: 22, strength: 68, jump: .7, hand: 1 };
   const body = physicalProfile(known, traits);
-  return { ...body, strength: traits.strength, jump: body.approachJump / 100 };
+  return { ...body, strength: traits.strength, jump: body.approachJump / 100, hand: handSkills(known, playerSkills(known).handle).dominant === 'left' ? -1 : 1 };
 }
 
 /** A steady share between two bounds for this player, so that nobody's face changes from game to game. */
