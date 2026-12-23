@@ -17,7 +17,7 @@ for (const [league, pace] of [['BSBL', 'Balanced'], ['BSBL', 'Slow'], ['NABL', '
   let state = live.startLiveCoaching(match, 'home');
   for (let i = 0; i < (league === 'NABL' ? 48 : 40); i++) state = live.tickLiveCoaching(match, state, draw);
   const frames = courtFrames(state.court, state.feed);
-  matches.push({ state, frames, length: league === 'NABL' ? 12 : 10 });
+  matches.push({ pace, state, frames, length: league === 'NABL' ? 12 : 10 });
   for (const { plays } of state.court.minutes) if (plays.length) minutes.push({ pace, salt: plays[0].index, actions: plays.map(({ action }) => action) });
   assert.ok(frames.length > 120);
 }
@@ -39,22 +39,26 @@ test('every recorded minute fills its sixty seconds, in order, with nothing adde
 });
 
 test('a trip up the floor takes about as long as a real one', () => {
-  const trips = [], spread = {};
-  for (const { actions, salt, pace } of minutes) {
-    const beats = minuteClock(actions, salt);
-    let trip = 0, side;
-    actions.forEach((action, i) => {
-      if (['substitution', 'freeThrows'].includes(action.kind)) return;
+  const trips = [], once = [], spread = {};
+  for (const { state, frames, pace } of matches) {
+    let trip = 0, side, period, again = false;
+    const done = () => { trips.push(trip); (spread[pace] ??= []).push(trip); if (!again) once.push(trip); trip = 0; again = false; };
+    for (const { action, beat, period: now } of timedFrames(state.court, frames, state.feed, state.rules)) {
+      if (['substitution', 'freeThrows'].includes(action.kind)) continue;
       const attack = action.kind === 'rebound' && !action.offensive ? side : attackOf(action);
-      if (side && attack !== side) { trips.push(trip); (spread[pace] ??= []).push(trip); trip = 0; }
-      side = attack; trip += beats[i].from - beats[i].to;
-    });
-    trips.push(trip);
+      if (side && (attack !== side || now !== period)) done();
+      // A board under the other ring, or a foul, starts the shot clock again.
+      again ||= (action.kind === 'rebound' && action.offensive) || action.kind === 'foul';
+      side = attack; period = now; trip += beat.from - beat.to;
+    }
+    done();
   }
-  const mean = list => list.reduce((sum, n) => sum + n, 0) / list.length, sorted = [...trips].sort((a, b) => a - b), at = share => sorted[Math.floor(share * (sorted.length - 1))];
+  const mean = list => list.reduce((sum, n) => sum + n, 0) / list.length, share = (list, test) => list.filter(test).length / list.length;
   assert.ok(trips.length > 1800);
   assert.ok(mean(trips) > 13 && mean(trips) < 16, String(mean(trips)));
-  assert.ok(at(.05) > 6 && at(.95) < 29, `${at(.05)} ${at(.95)}`);
+  assert.ok(share(trips, n => n < 5.9) < .06, `${share(trips, n => n < 5.9)} are too quick to be true`);
+  // Four seconds or so go on bringing the ball in, before the shot clock starts.
+  assert.ok(share(once, n => n > 28) < .03, `${share(once, n => n > 28)} run out the shot clock`);
   assert.ok(mean(spread.Slow) > mean(spread.Fast) + 4, 'a slow team really does play slower');
 });
 

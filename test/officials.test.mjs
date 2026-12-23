@@ -119,7 +119,7 @@ test('a signal answers what the recording says and never comes before it', () =>
       assert.equal(!!of('three'), three && a.kind === 'make');
       assert.equal(!!of('two'), !three && a.kind === 'make' && plan.crew.code === 'world');
       if (of('attempt')) assert.ok(of('attempt').from >= launch);
-      for (const made of ['three', 'two']) if (of(made)) assert.ok(of(made).from > launch + .3, 'counted before the ball got there');
+      for (const made of ['three', 'two']) if (of(made)) assert.ok(of(made).from > launch + (a.finish?.endsWith('Dunk') ? .05 : .3), 'counted before the ball got there');
     }
     if (a.kind === 'foul') {
       assert.ok(of('foul').from >= launch);

@@ -5,7 +5,7 @@ import { BSBL_RULES, NABL_RULES, isCollegeRules, regulationPeriods, isNABLRules,
 import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
 import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
-import { playPossessionPeriod } from './possessionEngine';
+import { isPossessionEngine, playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
 import { breakStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
 import type { TacticalSettings } from './tactics';
@@ -288,7 +288,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     benchOrder: { home: benchOrder('home'), away: benchOrder('away') },
     finalFive: { home: homeFive, away: awayFive },
   } : undefined;
-  const part = playPossessionPeriod(home, away, rng, false, match.engineVersion === 5 || match.engineVersion === 6 ? match.engineVersion : 4, match.collectShotQuality !== false, {
+  const part = playPossessionPeriod(home, away, rng, false, isPossessionEngine(match.engineVersion) && match.engineVersion >= 5 ? match.engineVersion : 4, match.collectShotQuality !== false, {
     possessionsPerSide, neutralVenue: match.neutralVenue, fouls: foulWindow, personal, collegeFouls: isCollegeRules(state.rules),
     gameScore: { home: time.home, away: time.away },
     penalty: penalty ? (side) => {
@@ -299,7 +299,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     } : undefined, trackOnCourtPair: match.collectLivePair, observe: silent ? undefined : (event, scoring, action) => report({ line: `${mark} · ${event}`, ...(scoring ? {
       side: scoring.teamId === home.team.id ? 'home' : 'away', points: scoring.points,
     } : {}) }, action),
-  }, match.collectImpact && (match.engineVersion === 5 || match.engineVersion === 6) ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
+  }, match.collectImpact && (match.engineVersion ?? 0) >= 5 ? { previous: periods[index].nextImpactLoss } : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true);
   const updateStrain = (end: End, side: Side) => {
     const played = new Set(part[box(end)].filter((p) => p.minutes > 0 || p.appeared).map((p) => p.playerId));
     return Object.fromEntries(side.team.roster.map((p) => [p.id,

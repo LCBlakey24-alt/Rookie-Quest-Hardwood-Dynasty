@@ -72,7 +72,7 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
       const rising = !!leap && now >= leap.up && fall.on < leap.up;
       if (!rising) {
         const pull = strain(foot, i);
-        if (now > seconds - .2 || (before && now > leap.up - (leap.single && foot ? .06 : pull > .55 * size ? .17 : .2))) continue;
+        if (now > seconds - (speed > 1.8 ? .09 : .2) || (before && now > leap.up - (leap.single && foot ? .06 : pull > .55 * size ? .17 : .2))) continue;
         const done = turn(i, foot) - Math.floor(turn(i, foot)) >= share[i] && Math.floor(turn(i, foot)) > cycle[foot];
         const paced = speed > .3 && done && now - fall.on > .1 && (planted || flying);
         // Players often hop into a jump shot, with both feet in the air for a moment.

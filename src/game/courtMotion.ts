@@ -2,13 +2,23 @@ import { playerSignature } from './courtBroadcast';
 import type { CourtSpotId } from './courtSkills';
 import type { CourtAction, CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
+import { drawnPlay, drawnScene, drawnScript, latestScript, reaching, scriptClock, scriptPoint, type Board, type Script } from './courtScript';
+import { usablePlay } from './courtActions';
 
 export type Side = 'home' | 'away';
 export type Point = [number, number];
-export type Token = { id: string; side: Side; at: Point };
-export type Scene = { tokens: Token[]; ball: Point; attack?: Side; action?: CourtAction; right?: boolean;
-  /** How long this play has to last, when the match is watched with the clock running. */
-  seconds?: number };
+export type Token = { id: string; side: Side; at: Point; /** Units a second they are still moving at, where a play ends on the run. */ going?: Point };
+export type Scene = {
+  tokens: Token[]; ball: Point; attack?: Side; action?: CourtAction; right?: boolean;
+  /** How long the play that ends in this picture has to last. Without it a play takes the time it needs. */
+  seconds?: number;
+  /** Who comes up with this miss, so that the ball can come down where they are. */
+  board?: Board;
+  /** A rebound close to where the last picture left everybody. */
+  step?: true;
+  /** The picture a drawn play is cut to: everybody is in their place and the ball is with whoever starts it. */
+  set?: true;
+};
 type Fives = Pick<CourtFrame, Side>;
 
 // All geometry is in CourtFloor's 1000 × 546 space. These are centres of
@@ -87,6 +97,13 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
   if (a.kind === 'substitution') return previous ? substitute(frame, previous) : { ...tipScene(frame), action: a };
   const attack = attackOf(a);
   const right = (attack === 'home') === (frame.period < half);
+  const play = drawnPlay(a);
+  if (play && usablePlay(play, frame[attack], frame[other(attack)])) {
+    const board = a.kind === 'miss' || a.kind === 'block' ? frame.board : undefined;
+    return { ...drawnScene(a, play, right, 'end', { board }), attack, action: a, right, ...(board && { board }) };
+  }
+  const near = a.kind === 'rebound' && previous?.right === right && (previous.board || previous.action?.kind === 'freeThrows');
+  if (near && previous?.tokens.some(t => t.id === a.playerId && t.side === a.side)) return { ...comeDown(previous, a, attack, right), attack, action: a, right, step: true };
   const tokens: Token[] = [];
   const slot = (id: string, side: Side, point: Point) => tokens.push({ id, side, at:space(point,tokens) });
   const spread: Point[] = [[633,270],[702,122],[706,427],[871,67],[850,340]];
@@ -156,6 +173,27 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene): Sc
   return { tokens: ordered, ball, attack, action:a, right };
 }
 
+/** The second after a miss: whoever got it goes up for the ball where it came down. The other nine take a step, back
+ * towards their own basket if it is the other team's ball now, or in around it if it is not. */
+function comeDown(previous: Scene, a: CourtAction, attack: Side, right: boolean): Pick<Scene, 'tokens' | 'ball'> {
+  const loose = orient(previous.ball, right), local = previous.tokens.map(t => ({ ...t, at: orient(t.at, right) })), lost = a.side !== attack;
+  const taker = local.find(t => t.id === a.playerId && t.side === a.side)!;
+  for (const t of local) {
+    if (t === taker) { t.at = mix(loose, t.at, Math.min(1, 12 / (distance(loose, t.at) || 1))); continue; }
+    // The guards furthest from the ring are already going the other way.
+    const up = Math.max(0, Math.min(34, (rim[0] - t.at[0]) * .16));
+    t.at = lost ? [t.at[0] - 8 - up, t.at[1]] : mix(t.at, loose, Math.min(.12, 22 / (distance(loose, t.at) || 1)));
+  }
+  for (let turn = 0; turn < 24; turn++) for (const [i, p] of local.entries()) for (const q of local.slice(i + 1)) {
+    const least = p.side === q.side ? 40 : 29, far = distance(p.at, q.at) || .01, short = least - far;
+    if (short <= 0) continue;
+    const dx = (p.at[0] - q.at[0]) / far * short, dy = (p.at[1] - q.at[1]) / far * short, w = p === taker ? 0 : q === taker ? 1 : .5;
+    p.at = [p.at[0] + dx * w, p.at[1] + dy * w]; q.at = [q.at[0] - dx * (1 - w), q.at[1] - dy * (1 - w)];
+  }
+  const tokens = local.map(t => ({ ...t, at: orient([clamp(t.at[0], 58, 942), clamp(t.at[1], 50, 496)], right) }));
+  return { tokens, ball: atHand(tokens[local.indexOf(taker)].at, lost ? !right : right) };
+}
+
 // Resolve only the context a play needs. Scrubbing to a board or substitution
 // gives the same arrangement as playing the preceding possession straight through.
 export function sceneAt(frames: readonly CourtFrame[], position: number, half: number): Scene {
@@ -173,6 +211,8 @@ export function setupScene(scene: Scene): Scene {
   const a = scene.action;
   if (!a || !scene.attack || a.kind === 'substitution') return scene;
   const right = !!scene.right;
+  const play = drawnPlay(a, scene.tokens);
+  if (play) return { ...drawnScene(a, play, right, 'set', scene), attack: scene.attack, right, set: true };
   const local: Token[] = [];
   for (const t of scene.tokens) {
     const [x,y] = orient(t.at,right);
@@ -195,6 +235,8 @@ export const shotRelease = .57;
 // Give a fast break time to cross the centre line before the final pass.
 // All cues share the same normalised clock at every playback speed.
 export function releaseAt(from: Scene, to: Scene) {
+  const script = drawnScript(from, to);
+  if (script) return scriptClock(script).of(script.launch);
   return from.right !== undefined && from.right !== to.right && to.action && shot(to.action) ? .71 : shotRelease;
 }
 
@@ -219,7 +261,27 @@ function routesFor(from: Scene, to: Scene) {
   const cached = routeCache.get(to);
   if (cached?.from === from) return cached;
   const routes = new Map<Token, Route>();
+  const script = drawnScript(from, to);
+  if (script) {
+    // The match recorded the play itself, so the ten follow it instead of a likely lane.
+    const { at } = scriptClock(script), count = Math.max(samples, Math.round(script.seconds * 8));
+    for (const token of to.tokens) routes.set(token, Array.from({ length: count }, (_, i) => ({ at: scriptPoint(script, token.side + token.id, at(i / count)), offset: i / count })));
+    for (const token of to.tokens) routes.get(token)!.at(-1)!.at = token.at;
+    const plan = { from, routes, clear: true };
+    routeCache.set(to, plan);
+    return plan;
+  }
   const a = to.action;
+  if (a && to.step) {
+    // Everybody is a step from where they are going, and close to somebody else. They just take the step.
+    for (const token of to.tokens) {
+      const start = from.tokens.find(t => t.side === token.side && t.id === token.id)?.at ?? token.at, end = token.id === a.playerId && token.side === a.side ? .74 : .98;
+      routes.set(token, Array.from({ length: samples }, (_, i) => ({ at: mix(start, token.at, stride(clamp(i / (samples - 1) / end, 0, 1), .4, .45)), offset: i / samples })));
+    }
+    const plan = { from, routes, clear: true };
+    routeCache.set(to, plan);
+    return plan;
+  }
   const release = releaseAt(from,to);
   const hoop = orient(rim, !!to.right);
   const finishSpot = a && to.tokens.find(t => t.side === to.attack && t.id === shooter(a));
@@ -379,8 +441,8 @@ export function transition(frames: readonly CourtFrame[], position: number, prev
   if (known && known.after === prior && known.next === next && known.half === half && known.fives === opening) return known.value;
   const last = prior ? sceneAt(frames, previous, half) : tipScene(fives);
   if (!frame) return { last, from: last, scene: tipScene(fives), cut: false };
-  const { beat } = frame, played = sceneAt(frames, position, half);
-  const scene = beat && beat.from > beat.to ? { ...played, seconds: beat.from - beat.to } : played, cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
+  const { beat } = frame, allowed = beat ? beat.from - beat.to : 0, plain = sceneAt(frames, position, half);
+  const scene = allowed > 0 ? { ...plain, seconds: allowed } : plain, cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
   const value = { last, from: cut ? setupScene(scene) : last, scene, cut };
   transitions.set(frame, { after: prior, next, half, fives: opening, value });
   return value;
@@ -402,6 +464,11 @@ export function jumpPath(token: Token, from: Scene, to: Scene) {
   if (!shooterJump && !contest && !board) return [];
   const apex = board ? reboundCatch : releaseAt(from,to) + (contest ? contestDelay : 0);
   const height = board ? jump.rebound : contest ? jump.contest : jump.shot;
+  const script = drawnScript(from, to);
+  if (script) {
+    const { of } = scriptClock(script), top = script.launch + (contest ? .14 : 0);
+    return [[-9, 0], [-.46, 0], [-.34, -2], [-.15, height * .8], [0, height], [.19, height * .74], [.4, -1.5], [.56, 0], [99, 0]].map(([after, lift]) => ({ offset: of(top + after), lift }));
+  }
   return [
     { offset:0, lift:0 }, { offset:apex-.14, lift:0 }, { offset:apex-.102, lift:-2 },
     { offset:apex-.046, lift:height*.8 }, { offset:apex, lift:height },
@@ -417,6 +484,8 @@ export type BallStep = { at: Point; offset: number; height: number; phase: BallP
 export function ballPath(from: Scene, to: Scene): BallStep[] {
   const a = to.action;
   if (!a || a.kind === 'substitution') return [];
+  const script = drawnScript(from, to);
+  if (script) return drawnBall(script, from, to);
   const hoop = orient(rim, !!to.right);
   const inHand = (id: string | undefined, offset: number) => {
     const t = to.tokens.find(t => t.id === id && t.side === to.attack);
@@ -491,6 +560,65 @@ export function ballPath(from: Scene, to: Scene): BallStep[] {
   return steps;
 }
 
+/** The ball through a drawn play: dribbled, held and thrown by whoever had it, then on its way as the match recorded. */
+function drawnBall(script: Script, from: Scene, to: Scene): BallStep[] {
+  const a = to.action!, right = !!to.right, hoop = orient(rim, right), { of } = scriptClock(script), attack = to.attack!, defence = other(attack);
+  const { touches, throws, launch, arrival, seconds } = script;
+  const hand = (id: string, s: number, side = attack) => atHand(scriptPoint(script, side + id, s), side === attack ? right : !right);
+  const steps: BallStep[] = [{ at: from.ball, offset: 0, height: 0, phase: 'start' }];
+  const put = (at: Point, s: number, height: number, phase: BallPhase) => { const offset = of(s); if (offset > steps.at(-1)!.offset + 1e-5) steps.push({ at, offset, height, phase }); };
+  function arc(phase: BallPhase, end: Point, start: number, until: number, peak: number, count: number, catchHeight = 0) {
+    const first = steps.at(-1)!;
+    for (let i = 1; i <= count; i++) {
+      const t = i / count;
+      put(mix(first.at, end, t), start + (until - start) * t, first.height * (1 - t) + catchHeight * t + 4 * peak * t * (1 - t), phase);
+    }
+  }
+  touches.forEach((touch, n) => {
+    const thrown = throws.find(row => row.to === touch.id && Math.abs(row.until - touch.from) < .06);
+    // To begin with the ball comes up off the floor, out of the net or back from the official.
+    if (!thrown) {
+      const up = Math.max(touch.from, .12), waits = Math.max(0, up - reaching(distance(from.ball, hand(touch.id, up))));
+      if (waits) put(from.ball, waits, 0, 'feed');
+      arc('feed', hand(touch.id, up), waits, up, Math.min(8, touch.from * 9), 6);
+    }
+    else arc('pass', hand(touch.id, touch.from), thrown.from, thrown.until, { chest: 13, bounce: -15, lob: 34, hand: 0 }[thrown.style], thrown.style === 'hand' ? 3 : 9);
+    const [a0, b0] = touch.bounce ?? [Infinity, Infinity], end = n === touches.length - 1 ? launch - (shot(a) ? .16 : 0) : touch.to;
+    const beats = Math.max(1, Math.round((b0 - a0) * 1.9));
+    for (let s = touch.from + .125; s < Math.min(end, a0) - .02; s += .125) put(hand(touch.id, s), s, 0, 'gather');
+    if (touch.bounce) for (let i = 0; i <= beats * 6; i++) {
+      const s = a0 + (b0 - a0) * i / (beats * 6), at = hand(touch.id, s), [x, y] = scriptPoint(script, attack + touch.id, Math.min(seconds, s + .1)), [u, v] = scriptPoint(script, attack + touch.id, Math.max(0, s - .1));
+      // Down to the floor, off it and back up into the hand, pushed a little ahead of a player on the move.
+      const drop = (1 - Math.abs(1 - (i % 6) / 3)) ** 2, reach = Math.sin((i % 6) * Math.PI / 6) * .13;
+      put([at[0] + (x - u) * reach * 4, at[1] + (y - v) * reach * 4], s, -16 * drop, 'dribble');
+    }
+    for (let s = (touch.bounce ? b0 : end) + .125; s < end - .02; s += .125) put(hand(touch.id, s), s, 0, 'gather');
+    put(hand(touch.id, end), end, 0, 'gather');
+  });
+  const last = touches.at(-1)!.id, release = hand(last, launch);
+  if (shot(a)) put(release, launch - .001, jump.shot, 'gather');
+  if (a.kind === 'block') {
+    // Sent away towards whoever got to it next. With nobody recorded, the blocker keeps it.
+    const met = to.board ? hand(a.playerId, arrival, defence) : to.ball;
+    arc('swat', met, launch, arrival, 2, 6, jump.contest);
+    if (to.board) arc('carom', to.ball, arrival, seconds - .02, 9, 8);
+    else { put(to.ball, arrival + .2, jump.contest * .74, 'secure'); put(to.ball, arrival + .43, 0, 'secure'); }
+  } else if (shot(a)) {
+    arc('shot', hoop, launch, arrival, Math.min(68, 14 + distance(release, hoop) * .23), 14);
+    if (a.kind === 'miss') arc('carom', to.ball, arrival, seconds - .02, 13, 8);
+  } else if (a.kind === 'turnover') {
+    // Thrown away or kicked loose: it runs on over the line.
+    arc('spill', mix(release, to.ball, .62), launch, launch + .45, 9, 6);
+    arc('spill', to.ball, launch + .45, seconds - .15, 3, 6);
+  } else if (a.kind === 'steal') {
+    arc('strip', hand(a.playerId, arrival, defence), launch, arrival, 4, 6);
+    const goes = arrival + .22;
+    put(hand(a.playerId, goes, defence), goes, 0, 'secure');
+    for (let i = 1; i <= 10; i++) { const s = goes + (seconds - goes) * i / 10; put(i === 10 ? to.ball : hand(a.playerId, s, defence), s, i % 5 ? -14 * Math.sin((i % 5) * Math.PI / 5) : 0, 'secure'); }
+  } else for (let s = launch + .15; s < seconds; s += .15) put(hand(last, s), s, 0, 'secure');
+  return steps;
+}
+
 export function isScoring(frame: CourtFrame) {
   return (frame.action.points ?? 0) > 0;
 }
@@ -507,10 +635,21 @@ export function framing(scene: Scene): Point {
   return [x,actor.at[1] < 80 ? 0 : actor.at[1] > 466 ? 546 : y];
 }
 
+/** The camera's own cues for a drawn play. */
+function drawnTiming(to: Scene) {
+  const script = latestScript(to);
+  if (!script) return;
+  const { of } = scriptClock(script), { launch, seconds } = script, settle = of(launch - .1), low = of(launch - 2.6);
+  return { count: Math.max(samples, Math.round(seconds * 5)), settle, over: Math.max(.02, 1 - .01 - settle), low, high: Math.max(.02, of(launch - .7) - low), catching: Math.max(.02, of(1.3)) };
+}
+
 export function trackingPath(last: Scene, to: Scene, ball: ReturnType<typeof ballPath>, cut: boolean) {
   const start = framing(last), finish = framing(to);
-  const path = Array.from({length:samples+1},(_,i) => {
-    const offset = i/samples;
+  // A drawn play knows its own seconds: catch the ball up in the first of them, and settle on the shot once it is on its way.
+  const script = !cut || to.action ? drawnTiming(to) : undefined, count = script?.count ?? samples;
+  const cues = script ?? { settle:.6, over:.38, low:.2, high:.28, catching:cut ? .34 : .21 };
+  const path = Array.from({length:count+1},(_,i) => {
+    const offset = i/count;
     if (!i) return start;
     if (!ball.length) return mix(start,finish,stride(Math.min(1,offset/.32),.42,.42));
     // Follow the floor projection, ignoring height so dribbles never shake
@@ -518,18 +657,18 @@ export function trackingPath(last: Scene, to: Scene, ball: ReturnType<typeof bal
     const next = ball.findIndex(p => p.offset >= offset);
     const previous = ball[next-1];
     const current = next > 0 ? mix(previous.at,ball[next].at,(offset-previous.offset)/(ball[next].offset-previous.offset)) : to.ball;
-    const target = mix(current,finish,stride(clamp((offset-.6)/.38,0,1),.4,.4));
+    const target = mix(current,finish,stride(clamp((offset-cues.settle)/cues.over,0,1),.4,.4));
     if (finish[1] === 0 || finish[1] === 546) {
-      target[1] = mix(target,finish,stride(clamp((offset-.2)/.28,0,1),.4,.4))[1];
+      target[1] = mix(target,finish,stride(clamp((offset-cues.low)/cues.high,0,1),.4,.4))[1];
     }
-    return mix(start,target,stride(Math.min(1,offset/(cut ? .34 : .21)),.4,.4));
+    return mix(start,target,stride(Math.min(1,offset/cues.catching),.4,.4));
   });
   // A symmetric averaging window anticipates passes without lagging behind
   // their catch. Preserve the exact endpoints through play/hold/seek.
   return path.map((at,i) => {
-    const span = Math.min(3,i,samples-i);
+    const span = Math.min(3,i,count-i);
     let centre = at;
     for (let d=1; d<=span; d++) centre = mix(centre,mix(path[i-d],path[i+d],.5),2/(2*d+1));
-    return { offset:i/samples, at:centre };
+    return { offset:i/count, at:centre };
   });
 }

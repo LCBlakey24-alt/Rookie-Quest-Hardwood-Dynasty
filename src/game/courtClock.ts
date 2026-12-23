@@ -1,4 +1,5 @@
 import { playerPath, reboundCatch, releaseAt, shot, type Scene } from './courtMotion';
+import { drawnScript, scriptClock } from './courtScript';
 
 // How long a recorded play would really take. Routes and cues are planned on a clock that runs from 0 to 1, and the quick
 // speeds play that clock evenly in a second or two. Real people need six or seven seconds to change ends, so this file
@@ -26,7 +27,16 @@ function unhurried(scene: Scene) {
   return a.kind === 'rebound' ? 1.2 : shot(a) ? 3.5 : a.kind === 'freeThrows' ? 4 : 3;
 }
 
+/** For an animation whose own line runs from 0 to 1. */
+const bend = (seconds: number, of: (seconds: number) => number) => `linear(${Array.from({ length: steps + 1 }, (_, i) => +of(i / steps * seconds).toFixed(5)).join(', ')})`;
+
 function clockFor(from: Scene, to: Scene): NaturalClock {
+  const script = drawnScript(from, to);
+  if (script) {
+    // A drawn play is directed in seconds to begin with, and fills the time it was given.
+    const { of, at } = scriptClock(script), { seconds } = script;
+    return { seconds, of, at: t => at(t), easing: bend(seconds, of) };
+  }
   // From the release on, there is always time for a long shot to rise, drop and come off the ring, and after a rebound for
   // the player who took it to come down.
   const base = unhurried(to), board = to.action?.kind === 'rebound', release = board ? reboundCatch : to.action && shot(to.action) ? releaseAt(from, to) : 1;
@@ -42,22 +52,29 @@ function clockFor(from: Scene, to: Scene): NaturalClock {
       pace[i] = Math.max(pace[i], Math.hypot(b[0] - a[0], b[1] - a[1]) * metre * path.length);
     }
   }
-  let gone = 0;
-  rates.forEach((rate, i) => {
-    rates[i] = Math.max(rate, pace[i] / Math.min(sprint, 1 + burst * gone));
-    gone += rates[i] / steps;
-  });
+  if (to.step) {
+    // The ball comes off the ring towards whoever got it, so they are only a step or two away.
+    const far = (side: string, id: string) => {
+      const a = from.tokens.find(t => t.side === side && t.id === id), b = to.tokens.find(t => t.side === side && t.id === id);
+      return a && b ? Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) * metre : 0;
+    };
+    const { side, playerId } = to.action!, taken = Math.max(.6, .4 + far(side, playerId) / 4.2), whole = Math.max(1.3, taken + .55, ...to.tokens.map(t => far(t.side, t.id) / 1.9));
+    rates.forEach((_, i) => { rates[i] = (i + .5) / steps < release ? taken / release : (whole - taken) / (1 - release); });
+  } else {
+    let gone = 0;
+    rates.forEach((rate, i) => {
+      rates[i] = Math.max(rate, pace[i] / Math.min(sprint, 1 + burst * gone));
+      gone += rates[i] / steps;
+    });
+  }
   const smooth = rates.map((_, i) => {
     let sum = 0, weight = 0;
     for (let k = -4; k <= 4; k++) if (rates[i + k] !== undefined) { sum += rates[i + k] * (5 - Math.abs(k)); weight += 5 - Math.abs(k); }
     return sum / weight;
   });
-  // With the clock running a play has a set time to fill. Whatever is over is spent before the ball goes up.
-  const wanted = to.seconds ?? 0, brisk = smooth.reduce((sum, rate) => sum + rate / steps, 0);
-  if (wanted > brisk) {
-    const lead = Math.max(1, Math.round(release * steps * .8)), early = smooth.slice(0, lead).reduce((sum, rate) => sum + rate / steps, 0);
-    for (let i = 0; i < lead; i++) smooth[i] *= 1 + (wanted - brisk) / early;
-  }
+  // Asked to last longer, a play nobody recorded in full takes its time before the finish.
+  const needs = smooth.reduce((sum, rate) => sum + rate, 0) / steps, early = Math.round(release * .8 * steps);
+  if (to.seconds && to.seconds > needs) for (let i = 0; i < early; i++) smooth[i] += (to.seconds - needs) * steps / early;
   const total = [0];
   smooth.forEach((rate, i) => total.push(total[i] + rate / steps));
   const seconds = total[steps];
@@ -72,7 +89,7 @@ function clockFor(from: Scene, to: Scene): NaturalClock {
     while (high - low > 1) { const middle = (low + high) >> 1; if (total[middle] <= gone) low = middle; else high = middle; }
     return (low + (gone - total[low]) / (total[high] - total[low])) / steps;
   };
-  return { seconds, at, of, easing: `linear(${Array.from({ length: steps + 1 }, (_, i) => +of(i / steps * seconds).toFixed(5)).join(', ')})` };
+  return { seconds, at, of, easing: bend(seconds, of) };
 }
 
 const known = new WeakMap<Scene, { from: Scene; clock: NaturalClock }>();
