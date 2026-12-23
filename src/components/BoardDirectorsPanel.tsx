@@ -22,7 +22,7 @@ export function BoardDirectorsPanel({clubId, office: value, season, day, fixture
     Results: evidence.Results ? 'Wins are on pace with the season target.' : 'Not yet on target or fewer than four games played.',
   };
   return <section className="panel" aria-label="Board directors">
-    <div className="section-heading"><h3>Board directors</h3><span className="chip">Confidence from relationships: {signed(boardRelationshipEffect(office))}</span></div>
+    <div className="section-heading"><h3>Board directors</h3><span className="chip">Confidence from director trust: {signed(boardRelationshipEffect(office))}</span></div>
     <p>Each director takes one meeting per season. Trust carries into future seasons, but it does not change formal targets or dismissal rules.</p>
     <div className="box-score-list">
       {roles.map(role => {
@@ -35,7 +35,7 @@ export function BoardDirectorsPanel({clubId, office: value, season, day, fixture
               !office.recent.some(row=>row.status==='Cancelled'&&row.role===role&&row.season===season&&row.fixtureId===fixtureId&&row.day===slot.day))
               .map(slot=><button type="button" className="secondary-action" disabled={busy} key={slot.slot}
                 onClick={()=>{setAgenda('');book(role,slot.day);}}>Book {director.title.toLowerCase()} · {slot.label}</button>)}
-            {met&&<span>Meeting used this season</span>}
+            {met&&<span>Already met this season</span>}
           </div>
         </article>;
       })}

@@ -32,8 +32,8 @@ export function TradeCentre({ context, onOffer, onConfirm, onWithdraw, onScout, 
   const eligibleMedic = qualifiedTradeReviewer(context.reviewers?.medic);
   return <section className="panel trade-centre">
     <h3>Trade Centre</h3>
-    <p className="muted">BSBL · One contracted player each · Through Round {starterTradeRules.throughRound}. No cash, draft picks or cross-league deals.</p>
-    {!windowOpen && <p role="status">The trade window is closed or a match is underway.</p>}
+    <p className="muted">One contracted player per club · BSBL only · Through Round {starterTradeRules.throughRound}.</p>
+    {!windowOpen && <p role="status">{context.busy ? 'Finish the match before trading.' : 'The trade window is closed.'}</p>}
     {refused && <article className="panel" aria-label="Refused medical inspection">
       <h4>Medical inspection refused</h4>
       <p>{refused.medical?.by}: {refused.medical?.report}</p>

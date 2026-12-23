@@ -317,8 +317,8 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
               </div>
 
               <dl className="club-job-facts" data-comparing={shortlistOnly || undefined}>
-                <div><dt>Annual player budget</dt><dd>{budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</dd></div>
-                {shortlistOnly && <div><dt>Room for signings</dt><dd>{budgetMoney(budget.room, rules !== BSBL_RULES.id)}</dd></div>}
+                <div><dt>Room for new wages</dt><dd>{budgetMoney(budget.room, rules !== BSBL_RULES.id)} / yr</dd></div>
+                {shortlistOnly && <div><dt>Annual player budget</dt><dd>{budgetMoney(budget.limit, rules !== BSBL_RULES.id)}</dd></div>}
                 <div><dt>Reputation</dt><dd>{team.reputation}</dd></div>
                 <div><dt>Titles</dt><dd>{team.championships}</dd></div>
               </dl>

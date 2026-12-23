@@ -12,7 +12,7 @@ export function problemReport(error: unknown, componentStack = ''): string {
   const stack = (fault.stack ?? '').split('\n').slice(0, 14).join('\n');
   const where = componentStack.trim().split('\n').slice(0, 10).map(line => line.trim()).join('\n');
   return [
-    'Hardwood Dynasty problem report',
+    'Hardwood Champions problem report',
     `Time: ${new Date().toISOString()}`,
     `Build: ${build}`,
     `Window: ${window.innerWidth}x${window.innerHeight}, ${document.body.className.match(/density-[\w-]+/)?.[0] ?? 'default layout'}`,

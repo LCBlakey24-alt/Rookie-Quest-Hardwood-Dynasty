@@ -264,7 +264,7 @@ function focusPrimary() {
 function scrollContent(pad: Gamepad) {
   const y = pad.axes?.[3] ?? 0;
   if (Math.abs(y) < .25) return false;
-  const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.scrollingElement;
+  const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.querySelector<HTMLElement>('body.controller-input .live-match-workspace') ?? document.scrollingElement;
   target?.scrollBy({ top: Math.sign(y) * (Math.abs(y) - .2) * 30, behavior: 'instant' });
   return true;
 }

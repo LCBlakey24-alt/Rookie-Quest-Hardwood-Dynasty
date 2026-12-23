@@ -53,8 +53,8 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam }:
             </table>
           </div>
         </details>
-        <p className="muted analysis-caveat">These stats explain where the score separated, not which tactic caused it. Nothing changes automatically.</p>
-      </> : <p className="muted">This result doesn’t have a complete set of shot and possession records. The final score stands, but there isn’t enough evidence for a scoring breakdown or tactical advice.</p>}
+        <p className="muted analysis-caveat">This breakdown shows where the points came from, not why.</p>
+      </> : <p className="muted">No scoring breakdown was saved for this game.</p>}
     </article>
   );
 }

@@ -32,12 +32,12 @@ export function NablDraftScreen({programs,season,lotteryWeights,proFinished,coll
   }).sort((a,b)=>b.season-a.season||a.number-b.number);
   const name=(id:string)=>clubNames.get(id)??id;
   return <section className="league-screen">
-    <CompetitionHeading league="NABL" eyebrow="NABL · Offseason" title="Draft Room" status={`Season ${season}`} />
-    <p role="status" aria-label="Active lottery weights">{lotteryMode}</p>
+    <CompetitionHeading league="NABL" eyebrow={proFinished ? "NABL · Offseason" : "NABL · Recruitment"} title="Draft Room" status={`Season ${season}`} />
+    <details className="panel"><summary>Lottery rules</summary><p role="status" aria-label="Active lottery weights">{lotteryMode}</p></details>
     {notice&&<p role="status">{notice}</p>}
     {!state&&<article className="panel">
       <h3>Lottery and draft</h3>
-      <p>{!proFinished?'Finish the NABL Finals to open this year’s draft.'
+      <p>{!proFinished?'The draft opens after the NABL Finals.'
         :!collegeFinished?'Finish the current college championship to lock the prospect class.'
         :'The college and overseas entry list is ready. Run the lottery to set the two-round order.'}</p>
       {proFinished&&!collegeFinished&&<button className="secondary-action" onClick={openCollege}>Open College Basketball</button>}

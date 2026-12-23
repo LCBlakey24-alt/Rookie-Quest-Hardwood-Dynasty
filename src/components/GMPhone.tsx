@@ -19,7 +19,6 @@ type Person = { id: string; name: string; role: string; player?: Player };
 type AppName = Channel | 'Contacts' | 'News';
 type PhoneView = AppName | 'Home';
 type TextFilter = 'All' | 'Unread' | 'Needs reply';
-const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const apps = [{ name: 'Email', Icon: Mail }, { name: 'Texts', Icon: MessageSquareText }, { name: 'Contacts', Icon: ContactRound }, { name: 'News', Icon: Newspaper }] as const;
 const TYPING_MS = 1100;
 const TOAST_MS = 8000;
@@ -308,7 +307,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
             </div>
           </article> : <>
             <h3 className="gm-app-title">Email</h3>
-            <p className="gm-phone-muted gm-phone-address">Inbox · gm@{team.id}.hardwood.invalid{emailCount ? ` · ${emailCount} unread` : ''}</p>
+            <p className="gm-phone-muted gm-phone-address">Club inbox{emailCount ? ` · ${emailCount} unread` : ''}</p>
             {mail.length ? <ul className="gm-phone-list gm-mail-list">{mail.map((message) => {
               const { name } = splitSender(message.sender);
               const isNew = unreadIds(message).length > 0;
@@ -334,7 +333,7 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
               <button type="button" className="gm-phone-icon-command gm-thread-info" onClick={() => openContact(currentPerson.id)}
                 aria-label={`View contact: ${currentPerson.name}`}><ContactRound size={15} aria-hidden="true" /></button>
             </div>
-            {thread.length === 0 && <p className="gm-phone-muted gm-thread-empty">No messages yet. This thread starts when a club event involves {currentPerson.name}.</p>}
+            {thread.length === 0 && <p className="gm-phone-muted gm-thread-empty">No messages yet. You can reply when {currentPerson.name} contacts you.</p>}
             {thread.map((message, index) => {
               const reply = replyFor(message);
               const state = reply ? replyState(reply, clock) : null;
@@ -348,10 +347,10 @@ export function GMPhone({ messages, history, team, games, staff, clock, dayLabel
                   {reply ? <>
                     <p className="gm-chat-bubble outbound"><span className="gm-sr-only">You: </span>{reply.sentText ?? message.options?.[reply.choice]
                       ?? (reply.choice === 'support' ? 'Supportive reply sent' : 'Firm reply sent')}</p>
-                    <p className="gm-chat-meta">{state === 'arrived' ? 'Read' : 'Delivered'} · Trust {signed(reply.trustChange)} · Morale {signed(reply.moraleChange)}</p>
+                    <p className="gm-chat-meta">{state === 'arrived' ? 'Read' : 'Delivered'}</p>
                     {state === 'waiting' && <div className="gm-chat-wait" role="status">
                       <span className="gm-chat-bubble inbound gm-chat-dots" aria-hidden="true"><i /><i /><i /></span>
-                      <span>Awaiting reply · Next simulated day</span>
+                      <span>Awaiting reply · Advance a day</span>
                     </div>}
                     {state === 'arrived' && (typingHere
                       ? <TypingBubble name={message.sender} />
@@ -452,7 +451,7 @@ function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
   const player = person.player;
   const contract = player?.contract;
   const rows: [string, string][] = player ? [
-    ['Role', 'Player'], ['Position', player.position], ['Age', String(player.age)],
+    ['Age', String(player.age)],
     ...(contract ? [['Contract', `${formatMoney(contract.annualWage)} a year · ${contract.yearsRemaining} ${contract.yearsRemaining === 1 ? 'year' : 'years'} left`] as [string, string]] : []),
   ] : [['Role', person.role]];
   return <article className="gm-contact-card" aria-labelledby="gm-contact-name">
@@ -463,9 +462,9 @@ function ContactCard({ person, team, heading, hasThread, back, onMessage }: {
       <small>{player ? `${player.position} · ${team.name}` : `${person.role} · ${team.name}`}</small>
     </div>
     <div className="gm-contact-actions">
-      <button type="button" onClick={onMessage}><MessageSquareText size={17} aria-hidden="true" /><span>Message</span></button>
+      <button type="button" onClick={onMessage}><MessageSquareText size={17} aria-hidden="true" /><span>View conversation</span></button>
     </div>
-    {!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. A thread starts when a club event involves {person.name.split(' ')[0]}.</p>}
+    {!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. You can reply when {person.name.split(' ')[0]} contacts you.</p>}
     <dl className="gm-contact-details">
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>

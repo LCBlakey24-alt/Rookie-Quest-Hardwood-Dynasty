@@ -87,6 +87,7 @@ with sync_playwright() as pw:
             expect(matchday).to_contain_text('No regular-season home games left')
         else:
             expect(matchday).to_contain_text('1 home game recorded')
+            matchday.get_by_text('Recent matchday receipts', exact=True).click()
             receipt = matchday.get_by_role('list', name='Matchday receipts').get_by_role('listitem')
             expect(receipt).to_contain_text(opponent.split(': ', 1)[1])
             expect(receipt).to_contain_text(f'£{price} each')
@@ -96,6 +97,7 @@ with sync_playwright() as pw:
             button(page, 'Continue').click()
             finance.click()
             expect(matchday).to_contain_text('1 home game recorded')
+            matchday.get_by_text('Recent matchday receipts', exact=True).click()
             assert receipt.inner_text() == observed[mode]
         expect(page.get_by_role('article', name='Player payroll budget')).to_contain_text(original_budget.split('Annual player budget: ')[1].splitlines()[0])
         if mode == 'quick':
@@ -107,6 +109,7 @@ with sync_playwright() as pw:
                 away = fixture_club(page, 'Away') == 'Bristol Breakers'
                 button(page, 'Quick Sim My Next Game').click()
                 finance.click()
+                matchday.get_by_text('Recent matchday receipts', exact=True).click()
                 if away:
                     assert receipts.inner_text() == before
                     break

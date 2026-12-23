@@ -63,7 +63,7 @@ def recovery(browser, width, height, layout):
     hit(A)
     expect(crash.get_by_role('status')).to_have_text('Problem report copied.')
     report = page.evaluate('navigator.clipboard.readText()')
-    assert report.startswith('Hardwood Dynasty problem report\n'), report
+    assert report.startswith('Hardwood Champions problem report\n'), report
     assert 'Build: Web build' in report and 'Problem: Error: Test fault: number display' in report, report
     assert f'Window: {width}x{height}, density-{layout.lower()}' in report, report
     assert 'Recovery Test Career' not in report and 'Bristol' not in report, report
@@ -82,7 +82,7 @@ def recovery(browser, width, height, layout):
     expect(page.locator('[data-opening-decision]')).to_be_visible()
     nav.get_by_role('button', name='Board & Finance', exact=True).click()
     expect(nav.get_by_role('button', name='Board & Finance', exact=True)).to_have_attribute('aria-current', 'page')
-    expect(page.get_by_role('button', name='Ask supporters', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name='Preview fan reaction', exact=True)).to_be_visible()
     expect(crash).to_have_count(0)
     assert not errors, errors
     context.close()

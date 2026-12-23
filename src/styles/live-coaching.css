@@ -8,15 +8,15 @@
   margin: 0 auto;
   padding: clamp(8px, 1.6vw, 24px);
 }
-.live-coaching-page > .gm-calendar { position: static; margin: 0; }
-.live-coaching-page > button.secondary-action {
+.live-match-workspace > .gm-calendar { position: static; margin: 0; }
+.live-match-workspace > button.secondary-action {
   width: auto;
   min-height: 2.8rem;
   margin: 0;
   padding: .4rem .85rem;
   border: 1px solid #425061 !important;
 }
-.live-coaching-page > :not(.gm-calendar, button) { grid-column: 1 / -1; }
+.live-match-workspace > :not(.gm-calendar, button) { grid-column: 1 / -1; }
 .live-coaching-page .panel.live-coaching {
   display: grid;
   gap: .9rem;
@@ -328,8 +328,8 @@
 }
 @media (max-width: 700px) {
   .live-coaching-page.content-area { grid-template-columns: minmax(0, 1fr); padding: 6px; gap: .4rem; }
-  .live-coaching-page > button.secondary-action { justify-self: start; min-height: 44px; }
-  .live-coaching-page > .gm-calendar { width: 100%; }
+  .live-match-workspace > button.secondary-action { justify-self: start; min-height: 44px; }
+  .live-match-workspace > .gm-calendar { width: 100%; }
   .broadcast-board { grid-template-columns: minmax(0, 1fr) max(4.9rem, 23%) minmax(0, 1fr); }
   .broadcast-feed .live-feed { max-height: 13rem; }
   .live-feed li { grid-template-columns: 4.8rem minmax(0, 1fr); gap: .3rem; padding-inline: .68rem; }
@@ -408,4 +408,31 @@
   0% { transform: scaleX(.08); opacity: 1; }
   40% { transform: scaleX(1); opacity: 1; }
   to { transform: scaleX(1); opacity: 0; }
+}
+
+/* Keep the pad hints outside the live game scroll area. */
+.live-match-workspace { display: contents; }
+body.controller-input main.live-coaching-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  height: 100dvh;
+  padding-bottom: .6rem;
+}
+body.controller-input .live-match-workspace {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: .7rem;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-gutter: stable;
+  scroll-padding-block: .5rem;
+}
+body.controller-input .live-coaching-page > .hd-prompt-bar {
+  position: static;
+  justify-self: end;
 }

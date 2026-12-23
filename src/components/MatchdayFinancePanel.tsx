@@ -18,9 +18,11 @@ export function MatchdayFinancePanel({ history, season, clubId, options, current
       <span className="chip">{money(net)} net this season</span>
     </div>
     <p>{thisSeason.length} home {thisSeason.length === 1 ? 'game' : 'games'} recorded · {money(income)} ticket sales · {money(parking)} club parking income · {money(costs)} venue and event costs</p>
-    {newBudget && <p className="muted">The board adds 15% of positive matchday surplus (up to £35,000) to next season’s wage allowance only. At today’s surplus: {money(gateReinvestment(net))}.
-      {' '}This season’s matchday-funded allowance: {money(gateWageAllowance(history, clubId))}.</p>}
-    {!newBudget && <p className="muted">Matchday income is tracked here. It does not change this older save’s wage rules.</p>}
+    {newBudget && <details>
+      <summary>Projected wage bonus next season: {money(gateReinvestment(net))}</summary>
+      <p className="muted">The board adds 15% of any matchday surplus to next season’s wage allowance, up to £35,000. This season’s bonus: {money(gateWageAllowance(history, clubId))}.</p>
+    </details>}
+    {!newBudget && <p className="muted">Matchday income doesn’t affect wages in this career.</p>}
     {options[0] ? <>
       <h4>Next home game: {options[0].opponent}</h4>
       <p>{options[0].seats.toLocaleString('en-GB')} seats · Current price: <strong>{money(currentPrice)}</strong></p>
@@ -28,7 +30,7 @@ export function MatchdayFinancePanel({ history, season, clubId, options, current
       <ul className="gm-price-options" aria-label="Ticket price options">
         {options.map(gate => <li className="gm-price-option" data-selected={gate.price === currentPrice || undefined} key={gate.price}>
           <strong>{money(gate.price)} per ticket</strong>
-          <span>Expected attendance: {gate.attendance.toLocaleString('en-GB')} · Net: {money(gateAmounts(gate).net)}</span>
+          <span>Expected attendance: {gate.attendance.toLocaleString('en-GB')} · Estimated net: {money(gateAmounts(gate).net)}</span>
           <button className="secondary-action" disabled={locked || gate.price === currentPrice}
             onClick={() => onPrice(gate.fixtureId, gate.price)}>
             {gate.price === currentPrice ? `${money(gate.price)} selected` : `Set ${money(gate.price)} tickets`}
@@ -37,7 +39,7 @@ export function MatchdayFinancePanel({ history, season, clubId, options, current
       </ul>
       <p className="muted">This price applies to this game only. Unpriced games use £18. The price locks at tip-off.</p>
     </> : <p>No regular-season home games left to price.</p>}
-    {thisSeason.length > 0 && <details open><summary>Recent matchday receipts</summary>
+    {thisSeason.length > 0 && <details><summary>Recent matchday receipts</summary>
       <ol className="assistant-notes" aria-label="Matchday receipts">
         {thisSeason.slice(-5).reverse().map(gate => <li className="assistant-note" key={gate.fixtureId}>
           <strong>vs {gate.opponent}</strong>

@@ -61,10 +61,10 @@ function StudioSignature() {
   </span>;
 }
 
-function GameWordmark() {
+function GameWordmark({ tagline = false }: { tagline?: boolean }) {
   return <h1 className="hd-wordmark">
-    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-dynasty/hardwood-dynasty-logo.svg`} width="1752" height="538" alt="" />
-    <span className="hd-wordmark-text">Hardwood Dynasty</span>
+    <img className="hd-wordmark-logo" src={`${import.meta.env.BASE_URL}branding/hardwood-champions/${tagline ? 'hardwood-champions-tagline-dark.svg' : 'hardwood-champions-logo-dark.svg'}`} width="1752" height={tagline ? 630 : 538} alt="" />
+    <span className="hd-wordmark-text">Hardwood Champions</span>
   </h1>;
 }
 
@@ -83,7 +83,7 @@ export function LandingScreen(props: LandingProps) {
   const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
   const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
-  const feedbackTemplate = `Hardwood Dynasty browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
+  const feedbackTemplate = `Hardwood Champions browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
   const [intro, setIntro] = useState(() => props.initialPage === 'title' && props.presentation.playIntro
@@ -159,7 +159,7 @@ export function LandingScreen(props: LandingProps) {
   async function previewFile(file: File) {
     await act(async () => {
       const save = file.size <= 32 * 1024 * 1024 ? decodeLocalSeasonSave(await file.text()) : null;
-      if (!save) throw new Error('This file could not be read as a Hardwood Dynasty save. Nothing was changed.');
+      if (!save) throw new Error('This file could not be read as a Hardwood Champions save. Nothing was changed.');
       pick({ kind: 'file', save }, props.teamName(save));
     });
   }
@@ -213,11 +213,11 @@ export function LandingScreen(props: LandingProps) {
       </div>}
       <div className="gm-title-frame" inert={intro} style={props.current ? clubThemeProperties(props.current.team) : undefined}>
         <header className="hd-studio-bar"><StudioSignature />
-          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Dynasty'}</span></div>
+          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Champions'}</span></div>
         </header>
         {page === 'title' ? <div className="hd-launch-layout">
           <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
-            <GameWordmark />
+            <GameWordmark tagline />
             <section className="gm-title-menu" aria-label="Main menu">
               {props.current && <aside className="gm-menu-career" aria-label="Current career">
                 <button ref={node => { focus.current = node; }} className="gm-menu-button gm-menu-primary hd-continue" onClick={props.onContinue}
@@ -253,7 +253,7 @@ export function LandingScreen(props: LandingProps) {
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
               </button>
               <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
-                <UserRound aria-hidden="true" size={18} />Solo Player Career<ChevronRight aria-hidden="true" size={20} />
+                <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
               </button>
               {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
                 <LogOut aria-hidden="true" size={18} />Quit to Desktop
@@ -270,7 +270,7 @@ export function LandingScreen(props: LandingProps) {
               <p>{desktopBridge() ? 'Careers are saved as files on this PC.' : 'Careers are kept in this browser.'} Export a file to take a career to another device or keep a separate backup.</p>
               {listError && <p role="status">{listError}</p>}
               {!cards && <p role="status">Looking for named careers…</p>}
-              {cards?.length === 0 && !listError && <p>No named careers yet.</p>}
+              {cards?.length === 0 && !listError && <div className="gm-menu-slot"><p>{desktopBridge() ? "No named careers saved on this PC yet." : "No named careers saved in this browser yet."}</p><button className="gm-menu-button" disabled={busy} onClick={props.onNewCareer}>Start a GM career</button></div>}
               {cards?.map((card) => (
                 <section key={card.id} className="gm-menu-slot">
                   <h3>{card.name}{card.id === props.activeId && <small> · Current</small>}</h3>

@@ -7,7 +7,7 @@ export function LeagueGovernancePanel({ league }: { league: LeagueKey }) {
   const ref = leagueGovernance[view];
   return <details className="panel" aria-label="League governance reference">
     <summary>League governance reference</summary>
-    <p className="muted">Real-world models for the fictional competitions. This reference does not change a career’s rules or membership.</p>
+    <p className="muted">Reference only. These examples do not change your career’s rules.</p>
     <label>Competition <select value={view} onChange={e => setView(e.target.value as LeagueKey)}>
       {leagueGroups.map(group => <optgroup key={group.zone} label={group.zone}>
         {group.keys.map(key => <option key={key} value={key}>{key} · {competitions[key].region}</option>)}

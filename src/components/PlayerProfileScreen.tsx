@@ -33,6 +33,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
   const [competition, setCompetition] = useState<Competition>('league');
   const [expandedAppearance, setExpandedAppearance] = useState<string | null>(null);
   const [statSeason, setStatSeason] = useState(data.season);
+  const [seasonStatDisplay, setSeasonStatDisplay] = useState<'per-game' | 'totals'>('per-game');
   const heading = useRef<HTMLHeadingElement>(null);
   const sectionButtons = useRef<Partial<Record<typeof sections[number], HTMLButtonElement | null>>>({});
   function jumpTo(value: typeof sections[number]) {
@@ -89,17 +90,28 @@ export function PlayerProfileScreen({ data, team, player, back }: {
             <article className="gm-profile-card">
               <h3>Key ratings</h3>
               <div className="gm-profile-fit">
-                <Rating label="Corner three" value={ratings.corner} />
-                <Rating label="Above-the-break three" value={ratings.above} />
-                <Rating label="Ball handling" value={ratings.handle} />
-                <Rating label="Perimeter defence" value={ratings.perimeter} />
+                {player.position === 'C' || player.position === 'PF' ? <>
+                  <Rating label="Rim finishing" value={ratings.finish} />
+                  <Rating label="Rim protection" value={ratings.protect} />
+                  <Rating label="Offensive rebounding" value={ratings.offensiveBoard} />
+                  <Rating label="Defensive rebounding" value={ratings.defensiveBoard} />
+                </> : player.position === 'PG' ? <>
+                  <Rating label="Ball handling" value={ratings.handle} />
+                  <Rating label="Passing" value={ratings.pass} />
+                  <Rating label="Above-the-break three" value={ratings.above} />
+                  <Rating label="Perimeter defence" value={ratings.perimeter} />
+                </> : <>
+                  <Rating label="Corner three" value={ratings.corner} />
+                  <Rating label="Above-the-break three" value={ratings.above} />
+                  <Rating label="Rim finishing" value={ratings.finish} />
+                  <Rating label="Perimeter defence" value={ratings.perimeter} />
+                </>}
               </div>
               <p className="gm-profile-game-shots"><strong>{dribblingHandLabel(hand)}</strong> · Left {hand.left} / Right {hand.right}</p>
               {player.lastHandPractice && <p className="gm-profile-game-shots">Last individual practice: {player.lastHandPractice.hand} hand {player.lastHandPractice.before} → {player.lastHandPractice.after}</p>}
               <button type="button" className="gm-profile-button" onClick={() => jumpTo('Attributes')}>Show all attributes <ChevronRight size={17} aria-hidden="true" /></button>
             </article>
             <article className="gm-profile-card">
-              <p className="gm-profile-kicker">On-court evidence</p>
               <h3>Latest appearance</h3>
               {latest ? <>
                 <p>{latest.line.teamId !== team.id && `With ${latest.clubName} · `}{latest.won ? 'Win' : 'Loss'} {latest.clubScore}–{latest.opponentScore} · {latest.venue} vs {latest.opponent}</p>
@@ -114,7 +126,7 @@ export function PlayerProfileScreen({ data, team, player, back }: {
                   setCompetition(group);
                   setExpandedAppearance(`${group}:${latest.key}`);
                   jumpTo('Game Log');
-                }}>View last game <ChevronRight size={17} aria-hidden="true" /></button>
+                }}>View latest appearance <ChevronRight size={17} aria-hidden="true" /></button>
               </> : <p>No recorded appearances this season. Play a match to see minutes, points, rebounds and assists here.</p>}
             </article>
           </div>
@@ -156,14 +168,18 @@ export function PlayerProfileScreen({ data, team, player, back }: {
         <PlayerImpactCard results={competitionResults} teamId={team.id} playerId={player.id} openTactics={data.openTactics} />
       )}
       {section === 'Stats' && <article className="gm-profile-card">
-        <h3>Season production · {team.name}</h3>
+        <h3>Season stats · {team.name}</h3>
         {seasonLine ? <>
           <p>{seasonLine.games} recorded appearance{seasonLine.games === 1 ? '' : 's'} for {team.name}.</p>
+          <label>Show <select aria-label="Season stat display" value={seasonStatDisplay}
+            onChange={(event) => setSeasonStatDisplay(event.target.value === 'totals' ? 'totals' : 'per-game')}>
+            <option value="per-game">Per game</option>
+            <option value="totals">Totals</option>
+          </select></label>
           <Metrics items={[
-            ['Minutes per game', (seasonLine.minutes / seasonLine.games).toFixed(1)], ['Points per game', (seasonLine.points / seasonLine.games).toFixed(1)],
-            ['Rebounds per game', (seasonLine.rebounds / seasonLine.games).toFixed(1)], ['Assists per game', (seasonLine.assists / seasonLine.games).toFixed(1)],
-            ['Total minutes', seasonLine.minutes], ['Total points', seasonLine.points], ['Total rebounds', seasonLine.rebounds], ['Total assists', seasonLine.assists],
-          ]} />
+            ['Minutes', seasonLine.minutes], ['Points', seasonLine.points],
+            ['Rebounds', seasonLine.rebounds], ['Assists', seasonLine.assists],
+          ].map(([label, total]) => [String(label), seasonStatDisplay === 'totals' ? Number(total) : (Number(total) / seasonLine.games).toFixed(1)] as const)} />
           <Shooting title="Shooting by court area" shooting={seasonLine.shooting} coverage={`Shot detail covers ${seasonLine.trackedGames} of ${seasonLine.games} recorded appearances.`} />
         </> : <p>No box-score appearances recorded for this season and competition. Older saves may not have retained this detail.</p>}
         {archivedStints.length > 0 && <>

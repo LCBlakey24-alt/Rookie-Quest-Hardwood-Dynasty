@@ -56,7 +56,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
       <div><p className="eyebrow">{team.name}</p><h3>Staff Recruitment</h3></div>
       <span className="chip">{staff.length}/{budget.maxStaffSlots} posts filled · {money(Math.max(0, budget.annualBudget - used))} remaining</span>
     </header>
-    <p className="muted">Hire for one season at the listed wage, or negotiate a different job, wage and term. Annual wages use the separate staff allowance.</p>
+    <p className="muted">Staff wages come from your staff budget. Role fit combines several skills; scouting is one skill.</p>
     {confirmed && <p role="status">{confirmed.name} joined as {confirmed.role}.</p>}
     {target&&onOffer&&onConfirm&&<StaffOfferPanel key={target.id} team={team} department={department} season={season} blocked={Boolean(blocked)} candidate={target}
       offer={offer?.candidateId===target.id?offer:undefined} onSubmit={terms=>onOffer(target.id,terms)}
@@ -102,9 +102,9 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
         <thead><tr>
           <th scope="col">Candidate &amp; duties</th>
           <th scope="col" aria-sort={sort === 'wage' ? 'ascending' : undefined}>Annual wage</th>
-          <th scope="col" aria-sort={sort === 'scouting' ? 'descending' : undefined}>Scouting</th>
-          <th scope="col" aria-sort={sort === 'scoutFit' ? 'descending' : undefined}>Scout fit</th>
-          <th scope="col" aria-sort={sort === 'primaryFit' ? 'descending' : undefined}>Role fit</th>
+          <th scope="col" aria-sort={sort === 'scouting' ? 'descending' : undefined}>Scouting skill</th>
+          <th scope="col" aria-sort={sort === 'scoutFit' ? 'descending' : undefined}>Recruitment scout fit</th>
+          <th scope="col" aria-sort={sort === 'primaryFit' ? 'descending' : undefined}>Listed role fit</th>
           {sort in staffRatingLabels && sort !== 'scouting' && <th scope="col" aria-sort="descending">{staffRatingLabels[sort as StaffSkill]}</th>}
           {skill && skill !== 'scouting' && skill !== sort && <th scope="col">{staffRatingLabels[skill]}</th>}
           <th scope="col">Availability</th>
@@ -131,9 +131,9 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
             {skill && skill !== 'scouting' && skill !== sort && <td>{ratings[skill]}</td>}
             <td>
               <button type="button" className="secondary-action" aria-label={`Hire ${candidate.name}`} disabled={blocked||!approval.canHire}
-                onClick={() => { onHire(candidate.id); setConfirmedId(candidate.id); }}>Hire</button>{' '}
+                onClick={() => { onHire(candidate.id); setConfirmedId(candidate.id); }}>Hire for 1 season</button>{' '}
               {onOffer&&<button type="button" className="secondary-action" aria-label={`Make offer to ${candidate.name}`} data-offer-candidate={candidate.id}
-                disabled={blocked||approval.remainingSlots<1} onClick={()=>setEditor(candidate.id)}>Make offer</button>}
+                disabled={blocked||approval.remainingSlots<1} onClick={()=>setEditor(candidate.id)}>Negotiate offer</button>}
               {!approval.canHire && <small className="warning">{approval.remainingSlots === 0 ? 'No open staff posts' : 'Over staff allowance'}</small>}
             </td>
           </tr>;

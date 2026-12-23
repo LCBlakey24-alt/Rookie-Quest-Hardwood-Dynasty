@@ -47,6 +47,7 @@ export function TeamTrainingCalendar({
   const [view, setView] = useState<'team'|'player'>('team');
   const [repeat, setRepeat] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [clearDay, setClearDay] = useState<number>();
   const selected = calendar.days.find((cell) => cell.inMonth && cell.day === dayOverride)
     ?? calendar.days.find((cell) => cell.inMonth && cell.today)
     ?? calendar.days.find((cell) => cell.inMonth && !cell.locked)
@@ -54,15 +55,15 @@ export function TeamTrainingCalendar({
   const editableMonth = !busy && calendar.days.some((cell) => cell.inMonth && !cell.locked && !cell.match);
   const locked = Boolean(selected?.locked || busy);
   const reportsNewest = reports.filter(report => !report.playerId).sort((a, b) => b.day - a.day || TRAINING_PERIODS.indexOf(b.period) - TRAINING_PERIODS.indexOf(a.period));
-  const navigate = (delta: -1 | 1) => { setDay(undefined); setFeedback(''); onNavigate(delta); };
+  const navigate = (delta: -1 | 1) => { setDay(undefined); setFeedback(''); setClearDay(undefined); onNavigate(delta); };
 
   return <section className="panel team-training" aria-label="Team training calendar">
     <header className="panel-header">
-      <div><p className="eyebrow">Team training</p><h3>Training calendar</h3></div>
+      <div><h3>Monthly training calendar</h3></div>
       <span className="chip">Training lead: {coachName}</span>
       {enabled && <button type="button" className="secondary-action" disabled={busy} onClick={onUseWeekly}>Use weekly training</button>}
     </header>
-    {!enabled && <p className="muted">Weekly training is active. Editing a training day or applying a monthly preset switches to the calendar.</p>}
+    {!enabled && <p className="muted">Weekly training is selected. Edit a day or apply a preset to switch to monthly training.</p>}
     {onAssignPlayer && <nav className="option-row" aria-label="Training options">
       <button type="button" className="secondary-action" aria-pressed={view === 'team'} onClick={() => setView('team')}>Team training</button>
       <button type="button" className="secondary-action" aria-pressed={view === 'player'} onClick={() => setView('player')}>Player training</button>
@@ -86,7 +87,7 @@ export function TeamTrainingCalendar({
       <button type="button" className="secondary-action" disabled={!calendar.canPrevious} onClick={() => navigate(-1)}>Previous month</button>
       <h4 aria-live="polite">{calendar.label}</h4>
       <button type="button" className="secondary-action" disabled={!calendar.canNext} onClick={() => navigate(1)}>Next month</button>
-      <button type="button" className="secondary-action" onClick={() => { setDay(calendar.days.find((cell) => cell.today)?.day); setFeedback(''); onCurrent(); }}>Today</button>
+      <button type="button" className="secondary-action" onClick={() => { setDay(calendar.days.find((cell) => cell.today)?.day); setFeedback(''); setClearDay(undefined); onCurrent(); }}>Today</button>
       {offseason && onAdvanceOffseason && <button type="button" className="secondary-action" disabled={busy} onClick={onAdvanceOffseason}>Advance offseason training week</button>}
     </div>
     <div className="full-month-grid" aria-label="Training dates">
@@ -101,7 +102,7 @@ export function TeamTrainingCalendar({
           data-fixture={Boolean(cell.match)} data-sessions={count > 0}
           aria-pressed={cell.day === selected?.day} aria-current={cell.today ? 'date' : undefined}
           aria-label={`${fixtureDate(cell.day, true)} · ${details}`}
-          onClick={() => { setDay(cell.day); setFeedback(''); }}>
+          onClick={() => { setDay(cell.day); setFeedback(''); setClearDay(undefined); }}>
           <time dateTime={fixtureIsoDate(cell.day)}>{cell.number}</time><span>{details}</span>
         </button>;
       })}
@@ -153,9 +154,17 @@ export function TeamTrainingCalendar({
           })}
         </div>
         {locked ? <p className="muted">{busy ? 'Training cannot be edited while the game advances.' : 'This date is locked.'}</p>
+          : clearDay === selected.day ? <div className="action-row" role="group" aria-label="Confirm clearing training">
+            <p>Remove all team and individual sessions for this date? This does not schedule rest.{!enabled && " Clearing this date also switches to monthly training."}</p>
+            <button type="button" className="option-button" onClick={() => {
+              onClear(selected.day); setClearDay(undefined);
+              setFeedback('Team and player sessions cleared. This date stays empty unless you edit it or reapply a monthly preset.');
+            }}>Confirm clear sessions</button>
+            <button type="button" className="option-button" onClick={() => setClearDay(undefined)}>Keep sessions</button>
+          </div>
           : <div className="action-row"><button type="button" className="option-button" onClick={() => {
-            onClear(selected.day); setFeedback('Team and player slots cleared. This date stays empty unless you edit it or reapply a monthly preset.');
-          }}>Clear day to rest</button></div>}
+            setFeedback(''); setClearDay(selected.day);
+          }}>Clear team and player sessions</button></div>}
       </>}
       {feedback && <p className="muted team-training-status" role="status">{feedback}</p>}
     </section>}
