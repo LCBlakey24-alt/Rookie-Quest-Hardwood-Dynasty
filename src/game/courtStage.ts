@@ -3,6 +3,7 @@ import { naturalClock, type NaturalClock } from './courtClock';
 import { footAt, planFeet, type Fall, type Feet, type Leap, type Walk } from './courtFeet';
 import { attackOf, ballPath, carrier, marker, orient, playerPath, reboundCatch, releaseAt, rim, shooter, shot,
   type BallPhase, type Point, type Scene, type Side, type Token } from './courtMotion';
+import { drawnScript, reaching, scriptPoint, type Script } from './courtScript';
 
 // The recorded play, staged in three dimensions. Every position on the floor, every cue and every outcome comes from
 // courtMotion, so the 3D court, the flat court and a replay always agree. This file adds only what a flat court cannot
@@ -14,7 +15,6 @@ export type Vec = [number, number, number];
 export const metre = 28 / 928;
 export const rimHeight = 3.05;
 export const ballRadius = .12;
-const samples = 168;
 const gravity = 9.8;
 
 export const toFloor = ([x, y]: Point, height = 0): Vec => [(x - 500) * metre, height, (y - 273) * metre];
@@ -49,6 +49,8 @@ export type StagePlan = {
   /** A shot at the rim is laid in or dunked, as the match recorded it. Everything else is a jump shot. */
   finish?: 'layup' | 'dunk'; bothHands: boolean; bounces: number;
   before?: ReadonlyMap<string, Actor>;
+  /** A play the match recorded in full: who had the ball when, every pass and every screen, in natural seconds. */
+  script?: Script; holders: ReadonlyMap<string, Track>;
 };
 export type Reach = { left?: Vec; right?: Vec; weight: number };
 export type Actor = {
@@ -70,11 +72,11 @@ export type Stage = { actors: Actor[]; ball: Vec; spin: number; net: number; hel
 export type Handover = { ball: Vec; actors: readonly Actor[] };
 
 const at = (values: Line, share: number) => {
-  const p = clamp(share, 0, 1) * samples, i = Math.min(samples - 1, Math.floor(p));
+  const last = values.length - 1, p = clamp(share, 0, 1) * last, i = Math.min(last - 1, Math.floor(p));
   return lerp(values[i], values[i + 1], p - i);
 };
 const angleAt = (values: Line, share: number) => {
-  const p = clamp(share, 0, 1) * samples, i = Math.min(samples - 1, Math.floor(p));
+  const last = values.length - 1, p = clamp(share, 0, 1) * last, i = Math.min(last - 1, Math.floor(p));
   return values[i] + wrap(values[i + 1] - values[i]) * (p - i);
 };
 
@@ -117,11 +119,13 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const right = !!to.right;
   const attack = a ? attackOf(a) : to.attack;
   const hoop = toFloor(orient(rim, right), rimHeight);
-  const ball = ballPath(from, to), clock = naturalClock(from, to), { seconds } = clock;
+  const ball = ballPath(from, to), clock = naturalClock(from, to), { seconds } = clock, script = drawnScript(from, to);
+  // Long plays keep the same fine grain as short ones.
+  const samples = script ? Math.max(168, Math.round(seconds * 28)) : 168;
   const until = (phase: BallPhase) => ball.filter(step => step.phase === phase).at(-1)?.offset;
   const live = !!a && a.kind !== 'substitution';
-  const launch = clock.at(live ? a.kind === 'rebound' ? reboundCatch : releaseAt(from, to) : 1);
-  const collect = clock.at(until('feed') ?? 0);
+  const launch = script ? script.launch : clock.at(live ? a.kind === 'rebound' ? reboundCatch : releaseAt(from, to) : 1);
+  const collect = script ? script.touches[0].from : clock.at(until('feed') ?? 0);
   const aimed = !!a && (shot(a) || a.kind === 'freeThrows');
   const landing = clock.at(until('shot') ?? until('swat') ?? until('strip') ?? until('board') ?? until('spill') ?? releaseAt(from, to));
   const finisher = aimed ? to.tokens.find(t => t.side === attack && t.id === shooter(a)) : undefined;
@@ -132,10 +136,11 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   // A lay-up does not hang in the air as long as a three. The flight never depends on whether the shot drops, or a quick
   // eye could call a miss before it reached the ring.
   const arrival = a?.kind === 'block' ? launch + .14 : finish === 'dunk' ? launch + .05
-    : aimed ? Math.min(clock.at(.94), launch + clamp(.3 + reach * .125, .42, 1.22)) : Math.max(landing, launch);
+    : aimed ? Math.min(clock.at(.94), launch + clamp(.3 + reach * .125, .42, 1.22)) : script ? script.arrival : Math.max(landing, launch);
   // A shot is caught, or the dribble picked up, a moment before it goes. A pass crosses the floor as quickly as a real one.
-  const caught = Math.max(collect, launch - (finish ? .66 : a?.kind === 'freeThrows' ? 1 : .62));
-  const passerId = live && a.kind !== 'rebound' ? carrier(a) : undefined, targetId = live && a.kind !== 'rebound' ? shooter(a) : undefined;
+  const last = script?.touches.at(-1), pass = last && script!.throws.find(row => row.to === last.id && Math.abs(row.until - last.from) < .06);
+  const caught = last ? Math.max(last.from, launch - (aimed ? .66 : .2)) : Math.max(collect, launch - (finish ? .66 : a?.kind === 'freeThrows' ? 1 : .62));
+  const passerId = script ? pass?.by : live && a.kind !== 'rebound' ? carrier(a) : undefined, targetId = last ? last.id : live && a.kind !== 'rebound' ? shooter(a) : undefined;
 
   const line = () => new Float32Array(samples + 1), tick = seconds / samples, share = (s: number) => s / seconds;
   const tracks = to.tokens.map((token: Token): Track => {
@@ -160,7 +165,7 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
       walk: undefined!, feet: undefined!,
     };
     for (let i = 0; i <= samples; i++) {
-      const [x, , z] = toFloor(route ? routePoint(route, clock.of(i * tick)) : token.at);
+      const [x, , z] = toFloor(script ? scriptPoint(script, token.side + token.id, i * tick) : route ? routePoint(route, clock.of(i * tick)) : token.at);
       track.x[i] = x; track.z[i] = z;
       if (role === 'shooter' && finish && reach) {
         // The last steps carry the player to the ring and back to where the play leaves them.
@@ -173,13 +178,32 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const passer = tracks.find(track => track.role === 'passer');
   const target = tracks.find(track => track.role === 'shooter');
   // Nobody runs through the player finishing at the ring. They give up just enough floor to make room.
-  if (target && finish) for (const track of tracks) if (track !== target) for (let i = 1; i < samples; i++) {
-    const dx = track.x[i] - target.x[i], dz = track.z[i] - target.z[i], far = Math.hypot(dx, dz) || .01;
-    const push = Math.max(0, .66 - far) * window4(i * tick, launch - .75, launch - .3, launch + .6, Math.max(launch + .8, seconds - .1));
-    track.x[i] += dx / far * push; track.z[i] += dz / far * push;
+  if (target && finish && reach) {
+    // Everybody steps off to the side they are already on, so no one is thrown from one side to the other as the finisher goes by.
+    const ux = (hoop[0] - spot![0]) / reach, uz = (hoop[2] - spot![2]) / reach, off = (track: Track, i: number) => { const dx = track.x[i] - target.x[i], dz = track.z[i] - target.z[i]; return [dx * ux + dz * uz, dz * ux - dx * uz]; };
+    const first = clamp(Math.floor((launch - .75) / tick), 1, samples - 1), wide = Math.max(1, Math.round(.09 / tick));
+    for (const track of tracks) if (track !== target) {
+      let near = first, least = Infinity;
+      for (let i = first; i < samples && i * tick < launch + .5; i++) { const far = Math.hypot(...off(track, i)); if (far < least) { least = far; near = i; } }
+      if (least >= .66) continue;
+      const side = off(track, near)[1] < 0 ? -1 : 1, need = line();
+      for (let i = first; i < samples; i++) {
+        const [along, across] = off(track, i);
+        need[i] = Math.max(0, Math.sqrt(Math.max(0, .66 ** 2 - along ** 2)) - across * side) * window4(i * tick, launch - .75, launch - .3, launch + .6, Math.max(launch + .8, seconds - .1));
+      }
+      for (let i = first; i < samples; i++) {
+        let sum = 0;
+        for (let k = i - wide; k <= i + wide; k++) sum += need[clamp(k, 0, samples)];
+        const push = sum / (wide * 2 + 1) * side;
+        track.x[i] -= uz * push; track.z[i] += ux * push;
+      }
+    }
   }
   const thrown = passer && target ? Math.hypot(at(passer.x, share(caught)) - at(target.x, share(caught)), at(passer.z, share(caught)) - at(target.z, share(caught))) / 11 + .12 : 0;
-  const feed = Math.max(Math.min(collect + .1, caught), caught - thrown);
+  const feed = pass ? pass.from : last ? caught : Math.max(Math.min(collect + .1, caught), caught - thrown);
+  const holders = new Map(tracks.filter(track => track.attacking).map(track => [track.id, track]));
+  // Where the ball is on the floor, for everybody's eyes.
+  const eyes = Array.from({ length: samples + 1 }, (_, i) => toFloor(flatBall(ball, to.ball, clock.of(i * tick))));
   const before = handover && new Map(handover.actors.map(actor => [actor.side + actor.id, actor]));
   for (const track of tracks) {
     const prior = before?.get(track.side + track.id);
@@ -194,12 +218,13 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
     for (let i = 0; i <= samples; i++) {
       const s = i * tick, speed = Math.hypot(vx[i], vz[i]);
       // Where the eyes and chest want to be: the ball, the man, or the basket once a shot is on its way.
-      const loose = toFloor(flatBall(ball, to.ball, clock.of(s)));
+      const loose = eyes[i];
       let focus: Vec = !live || s < launch ? loose : aimed ? hoop : loose;
       if (track.role === 'shooter') focus = s < feed && passer ? loose : hoop;
       else if (track.role === 'passer') focus = target && s > feed - .35 && s < launch ? [target.x[i], 0, target.z[i]] : s < launch ? hoop : focus;
       else if (track.role === 'guard' && target && s < launch) focus = [target.x[i], 0, target.z[i]];
       else if (!live) focus = [0, 0, track.z[i] * .4];
+      if (script && track.attacking && s < launch) focus = watching(script, holders, track, s, loose, hoop) ?? loose;
       const fx = focus[0] - track.x[i], fz = focus[2] - track.z[i], far = Math.hypot(fx, fz) || 1;
       // A defender slides and keeps watching. Everyone turns their hips to run once the distance demands it.
       const run = track.role === 'shooter' && finish && s > launch - .56 ? 0 : track.attacking ? ease(speed, 1.6, 3.2) : ease(speed, 2.6, 4.2);
@@ -234,13 +259,24 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const scored = !!a && (a.kind === 'make' || (a.kind === 'freeThrows' && !!a.points));
   const when = { collect, feed, caught, launch, arrival, settled: clock.at(until('secure') ?? 0) || arrival };
   return {
-    tracks, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before,
+    tracks, script, holders, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before,
     missed: !!a && (a.kind === 'miss' || (a.kind === 'freeThrows' && !a.points)),
     cues: Object.fromEntries(Object.entries(when).map(([cue, s]) => [cue, clock.of(s)])) as Cues,
     start: handover?.ball ?? toFloor(from.ball, a?.kind === 'rebound' ? 2.1 : .95),
     celebrates: a?.kind === 'make' && (a.points === 3 || !!finish), finish, bothHands,
     bounces: Math.max(1, Math.round((feed - collect) * 1.75)),
   };
+}
+
+/** Whoever has the ball looks at the ring until there is somebody to throw it to. A screener squares up to the player being
+ * freed. Everybody else keeps an eye on the ball. */
+function watching(script: Script, holders: ReadonlyMap<string, Track>, track: Track, s: number, ball: Vec, hoop: Vec): Vec | undefined {
+  const spot = (id: string): Vec | undefined => { const other = holders.get(id); return other && [at(other.x, s / script.seconds), 0, at(other.z, s / script.seconds)]; };
+  const pass = script.throws.find(row => row.by === track.id && s > row.from - .35 && s < row.until);
+  if (pass) return spot(pass.to);
+  if (script.touches.some(touch => touch.id === track.id && s >= touch.from + .25 && s < touch.to)) return hoop;
+  const screen = script.screens.find(row => row.id === track.id && s > row.from - .4 && s < row.until);
+  return screen ? spot(screen.user) ?? ball : ball;
 }
 
 const forward = (heading: number): [number, number] => [Math.sin(heading), Math.cos(heading)];
@@ -283,11 +319,41 @@ export function bounce(height: number, rise: number, seconds: number) {
   return ballRadius;
 }
 
+/** A blocked shot that somebody else picks up, or the blocker a moment later, is knocked loose. */
+const batted = (plan: StagePlan) => plan.kind === 'block' && !!plan.scene.board;
 /** Who has the ball in their hands at the end of the play. */
-const keeper = (plan: StagePlan) => plan.kind === 'rebound' ? 'rebounder' : plan.kind === 'steal' || plan.kind === 'block' ? 'stopper'
+const keeper = (plan: StagePlan) => plan.kind === 'rebound' ? 'rebounder' : plan.kind === 'steal' || (plan.kind === 'block' && !batted(plan)) ? 'stopper'
   : plan.kind === 'foul' ? 'shooter' : undefined;
 
 type Ball = { at: Vec; held?: Track; dribble?: number; /** Since when, in seconds. */ since?: number };
+
+/** The ball through a recorded play, up to the moment it is gathered for the shot: picked up, dribbled, held and passed. */
+function playedBall(plan: StagePlan, script: Script, s: number): Ball {
+  const { touches, throws } = script, n = touches.findIndex(touch => s < touch.to), touch = touches[n < 0 ? touches.length - 1 : n], track = plan.holders.get(touch.id)!;
+  const catchOf = (row: Script['touches'][number]) => throws.find(({ to, until }) => to === row.id && Math.abs(until - row.from) < .06);
+  const thrown = catchOf(touch);
+  if (s < touch.from) {
+    if (thrown) {
+      const by = plan.holders.get(thrown.by)!, p = clamp((s - thrown.from) / (thrown.until - thrown.from), 0, 1), time = thrown.until - thrown.from;
+      const at = mixVec(chest(by, thrown.from, .5), chest(track, thrown.until, .38), p), arc = gravity / 2 * time * time * p * (1 - p);
+      // A bounce pass meets the floor two thirds of the way there.
+      if (thrown.style === 'bounce') at[1] = lerp(at[1], ballRadius, p < .64 ? (p / .64) ** 1.4 : ((1 - p) / .36) ** 1.4);
+      else at[1] += arc;
+      return { at };
+    }
+    // Left on the floor, or in the net, until somebody bends down for it.
+    const goal = chest(track, touch.from, .38), lift = Math.min(touch.from, reaching(Math.hypot(goal[0] - plan.start[0], goal[2] - plan.start[2]) / metre)), p = clamp((s - touch.from + lift) / (lift || 1), 0, 1), rest: Vec = [plan.start[0], Math.min(plan.start[1], bounce(plan.start[1], 0, s)), plan.start[2]];
+    const at = mixVec(rest, chest(track, s, .38), ease(p));
+    return { at };
+  }
+  const next = touches[n + 1], ahead = lerp(thrown || !n ? .38 : .28, .28, ease(s, touch.from, touch.from + .4)), out = next ? ease(s, touch.to - .3, touch.to - .04) : 0;
+  const held = chest(track, s, lerp(ahead, .5, out)), [a, b] = touch.bounce ?? [Infinity, Infinity];
+  if (s <= a || s >= b) return { at: held, held: track, since: touch.from };
+  const beats = Math.max(1, Math.round((b - a) * 1.75)), beat = (s - a) / (b - a) * beats % 1, drop = beat < .46 ? (beat / .46) ** 1.7 : ((1 - beat) / .54) ** 1.7;
+  const at = hip(track, s), w = window4(s, a, a + .2, b - .2, b);
+  at[1] = lerp(at[1], ballRadius, clamp(drop, 0, 1));
+  return { at: mixVec(held, at, w), held: track, dribble: w, since: touch.from };
+}
 function ballAt(plan: StagePlan, s: number, after: number): Ball {
   const { when, tracks, hoop, kind, floorBall, clock } = plan;
   const by = (role: Role) => tracks.find(track => track.role === role);
@@ -296,7 +362,8 @@ function ballAt(plan: StagePlan, s: number, after: number): Ball {
     const y = kind ? Math.min(plan.start[1], bounce(plan.start[1], 0, s + after)) : 1.45;
     return { at: [floorBall[0], y, floorBall[2]] };
   }
-  const receiver = by('shooter'), handler = by('passer') ?? receiver, held = by(keeper(plan) ?? 'other');
+  if (plan.script && s < when.caught) return playedBall(plan, plan.script, s);
+  const receiver = by('shooter'), handler = plan.script ? by('shooter') : by('passer') ?? by('shooter'), held = by(keeper(plan) ?? 'other');
   if (kind === 'rebound') {
     const board = by('rebounder');
     if (!board) return { at: floorBall };
@@ -361,6 +428,13 @@ function ballAt(plan: StagePlan, s: number, after: number): Ball {
     const y = free ? bounce(hoop[1] - .42, -1.6, free) : hoop[1] + .06 - .48 * (through / .16);
     return { at: [hoop[0] + inward * Math.min(free, 1.7) * .34, y, hoop[2] + Math.min(free, 1.7) * .16] };
   }
+  const blocker = batted(plan) ? by('stopper') : undefined;
+  if (blocker) {
+    const p = clamp((s - when.launch) / (when.arrival - when.launch), 0, 1), met = overhead(blocker, when.arrival);
+    if (p < 1) return { at: mixVec(release, met, p) };
+    const q = clamp((s - when.arrival) / (clock.seconds - when.arrival || 1), 0, 1) * .75 + clamp(after, 0, 1.2) * .25 / 1.2;
+    return { at: [lerp(met[0], floorBall[0], q), bounce(met[1], 1.2, s - when.arrival + after), lerp(met[2], floorBall[2], q)] };
+  }
   if (kind === 'block' && held) {
     const p = clamp((s - when.launch) / (when.arrival - when.launch), 0, 1);
     if (p < 1) return { at: mixVec(release, overhead(held, s), p) };
@@ -384,6 +458,19 @@ const offset = (p: Vec, heading: number, ahead: number, across: number, up: numb
   return [p[0] + fx * ahead - fz * across, p[1] + up, p[2] + fz * ahead + fx * across];
 };
 
+/** Hands without the ball in a recorded play: up for a catch, following a pass, bending for a loose ball, crossed on a screen. */
+function playingHands(script: Script, track: Track, s: number, ball: Ball): Reach | undefined {
+  if (!track.attacking) return;
+  const { heading } = track.walk.at(s), both = (point: Vec, weight: number): Reach => ({ left: offset(point, heading, -.02, -.12, -.02), right: offset(point, heading, -.02, .12, -.02), weight });
+  const coming = script.throws.find(row => row.to === track.id && s > row.from - .28 && s < row.until), gone = script.throws.find(row => row.by === track.id && s >= row.from && s < row.from + .5);
+  if (coming) return both(chest(track, s, .42), ease(s, coming.from - .28, coming.from + .06));
+  if (gone) return both(chest(track, s, .62), 1 - ease(s, gone.from + .16, gone.from + .5));
+  const [first] = script.touches;
+  if (first.id === track.id && s < first.from) return both(ball.at, ease(s, first.from - .5, first.from - .1));
+  const screen = script.screens.find(row => row.id === track.id && s > row.from - .3 && s < row.until + .3);
+  if (screen) return { right: beside(track, s, .2, -.06, track.stature * .6), left: beside(track, s, .2, .06, track.stature * .57), weight: window4(s, screen.from - .3, screen.from, screen.until, screen.until + .3) };
+}
+
 function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: Ball, lift: number): Reach {
   const { when, kind } = plan;
   const now = track.walk.at(s), { heading } = now, tall = track.stature;
@@ -401,7 +488,9 @@ function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: 
     if (single) return { right: offset(ball.at, heading, -.03, .02, plan.finish === 'dunk' ? .02 : -.11), left: mixVec(offset(ball.at, heading, -.02, -.12, -.02), local(.3, -.36, .86), single), weight: 1 };
     return both(ball.at);
   }
-  if (s < when.collect && track === (plan.tracks.find(row => row.role === 'passer') ?? plan.tracks.find(row => row.role === 'shooter'))) {
+  const played = plan.script && s < when.launch ? playingHands(plan.script, track, s, ball) : undefined;
+  if (played) return played;
+  if (!plan.script && s < when.collect && track === (plan.tracks.find(row => row.role === 'passer') ?? plan.tracks.find(row => row.role === 'shooter'))) {
     return { right: offset(ball.at, heading, -.02, .02, .13), left: local(.3, -.3, .56), weight: ease(s, Math.max(0, when.collect - .6), when.collect - .1) };
   }
   if (track.role === 'shooter' && plan.reach > 0 && s >= when.launch) {
@@ -417,7 +506,7 @@ function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: 
     // Hands left empty by a steal or a fumble grasp for a moment before they drop.
     return both(chest(track, s, .28), 1 - ease(s, when.launch + .1, when.launch + .4));
   }
-  if (track.role === 'shooter' && s > when.feed - .22 && s < when.caught) return both(chest(track, s, .42), ease(s, when.feed - .22, when.feed + .06));
+  if (!plan.script && track.role === 'shooter' && s > when.feed - .22 && s < when.caught) return both(chest(track, s, .42), ease(s, when.feed - .22, when.feed + .06));
   if (track.role === 'passer' && s >= when.feed) {
     const w = 1 - ease(s, when.feed + .16, when.feed + .5);
     if (w > 0) return both(chest(track, s, .62), w);
@@ -425,7 +514,7 @@ function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: 
   if (track.role === 'rebounder' && s < when.launch) return both(mixVec(high(.18, 0, .985), ball.at, ease(s, when.launch - .18, when.launch)), ease(s, when.launch - .5, when.launch - .12));
   if ((track.role === 'guard' || (track.role === 'stopper' && kind === 'block')) && plan.reach > 0) {
     const up = window4(s, when.launch - .32, when.launch + .02, when.launch + .38, when.launch + .75);
-    if (up > .02) return { right: kind === 'block' && s > when.launch - .06 ? ball.at : high(.34, .1, 1.02), left: local(.25, -.42, .8), weight: up };
+    if (up > .02) return { right: kind === 'block' && s > when.launch - .06 && (!batted(plan) || s < when.arrival + .05) ? ball.at : high(.34, .1, 1.02), left: local(.25, -.42, .8), weight: up };
   }
   if (track.role === 'stopper' && kind === 'steal') {
     const w = window4(s, when.launch - .4, when.launch, plan.clock.seconds, plan.clock.seconds + .3);
@@ -483,9 +572,11 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
     const dip = air ? (air.single ? .45 : .82) * window4(s, air.up - .4, air.up - .13, air.up - .11, air.up + .03) + .5 * window4(s, air.down - .02, air.down + .09, air.down + .12, air.down + .5) : 0;
     const set = plan.kind === 'freeThrows' && track.role === 'shooter' ? window4(s, when.launch - .75, when.launch - .32, when.launch - .28, when.launch) * .5 : 0;
     const dribbling = ball.held === track && ball.dribble ? .16 : 0;
-    const stance = !live || plan.kind === 'freeThrows' ? .08 : track.attacking ? .16 + .1 * track.seed + dribbling : (track.role === 'guard' || track.role === 'stopper' ? .62 : .42) + .12 * track.seed;
+    // In a recorded play a defender sits lower the nearer the ball comes.
+    const low = plan.script ? .4 + .24 * (1 - ease(Math.hypot(ball.at[0] - x, ball.at[2] - z), 1.6, 4)) : track.role === 'guard' || track.role === 'stopper' ? .62 : .42;
+    const stance = !live || plan.kind === 'freeThrows' ? .08 : track.attacking ? .16 + .1 * track.seed + dribbling : low + .12 * track.seed;
     const settled = live && !track.attacking ? 1 - .55 * ease(s, when.launch + .3, when.launch + 1.1) : 1;
-    const crouch = clamp(Math.max(dip, set, stance * settled * (1 - ease(speed, 3.2, 5.6)) * (lift ? 0 : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
+    const crouch = clamp(Math.max(dip, set, stance * settled * (1 - ease(speed, 3.2, 5.6)) * (air ? 1 - window4(s, air.up - .16, air.up, air.down, air.down + .16) : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
     const drive = track.role === 'shooter' && plan.finish ? (plan.bothHands ? .25 : 1) * window4(s, when.launch - .42, when.launch - .16, when.launch + .12, when.launch + .34) : 0;
     const p = s / clock.seconds, blend = (then: number | undefined, value: number) => then === undefined ? value : lerp(value, then, left);
     const held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : ball.at;
