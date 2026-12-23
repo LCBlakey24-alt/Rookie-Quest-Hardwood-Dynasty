@@ -44,6 +44,8 @@ A short label beside the referee says the same in words. Referees only answer wh
 
 The rules live in `src/game/officials.ts` (who stands where and when) and `src/game/officialSignals.ts` (the hands), with tests in `test/officials.test.mjs`. Sources: the [FIBA 2026 rules](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-0.pdf), the [NCAA 2024–25 men's rules](https://nbcsports.brightspotcdn.com/15/c2/e15320424538aa0c375182350c65/ncaa-2024-25-mens-rules.pdf), the [NBA 2023–24 rules](https://ak-static.cms.nba.com/wp-content/uploads/sites/4/2023/10/2023-24-NBA-Season-Official-Playing-Rules.pdf) and [three-person mechanics](https://bendigobasketball.com.au/wp-content/uploads/2019/12/3-person-officiating-basic-mechanics.pdf). Not every league's own handbook was available: for Korea, Japan, China, Australia and Germany the crew of three follows general reports on professional basketball.
 
+The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
+
 ### Baskets and clocks
 
 The baskets in the 3D match are the ones your club has bought. The ten **Baskets** levels in the arena office run from a painted board on a padded post to a wheeled championship system with a four-sided clock and lights round the glass. Sponsors who paid for the baskets are on the padding.
@@ -56,7 +58,35 @@ From basket level 5, a clock hangs above each board. It shows the match clock in
 
 The rules live in `src/game/arenaFittings.ts` (what a hall shows), `src/game/hallClock.ts` (the clocks) and `src/court3d/net.ts` (the net), with tests in `test/court-basket.test.mjs`.
 
-The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
+### Halls, benches and boards
+
+The 3D hall is the one your club owns. Its size follows the class of venue, and each level bought in the arena office can be seen:
+
+- **Seating:** plank benches, then chairs, tip-up seats and padded seats. From level 6 the corners fill in, from level 7 there is a second tier above a gallery, and from level 8 the gallery has lit boxes.
+- **Lighting:** each level adds another system, from rows of gym lamps to a full grid. They hang above the court, so the low cameras show them best.
+- **Cameras:** each level adds to the crew, up to a camera on wires that follows the ball.
+
+On nights when your club sells tickets, the stands are as full as the gate was, and the match record keeps that figure for replays. Other matches use a usual crowd for the class of venue. Small halls show the live score on their walls and big ones on a screen above the court.
+
+Every substitute has a chair of their own. The head coach stands, the assistants sit nearest the scorer's table, and dark clubs wear lighter warm-up tops so that the bench can be seen.
+
+In the British league, lit boards run right round the court and the benches sit behind them. Each panel holds one whole advert and the boards move on every eight seconds. This layout follows the owner's description of British matches; no published source for it was found. Other leagues keep their boards along the front of the stands, with the benches in the open.
+
+The rules live in `src/game/arenaFittings.ts`. `src/court3d/stands.ts`, `courtside.ts` and `rig.ts` build the hall, with tests in `test/court-hall.test.mjs`.
+
+### The ball
+
+Each league plays with an original ball in the style of its real counterpart, marked with the league's own name. No maker's name or mark is copied.
+
+| Leagues | Ball | Why |
+| --- | --- | --- |
+| British, and others under international rules | Twelve panels in orange and cream | Molten supplies [Britain](https://www.sportcal.com/news/slb-continues-uk-basketballs-long-standing-molten-relationship/), [Brazil](https://lnb.com.br/noticias/lnb-e-molten-fecham-acordo-por-tres-temporadas-e-empresa-japonesa-sera-a-fornecedora-oficial-da-bola-do-nbb-caixa/) and [FIBA](https://www.fiba.basketball/en/news/molten-unveils-fiba-eurobasket-2025-official-game-ball) |
+| NABL | Eight panels of dark leather | The NBA's ball is leather with [eight panels](https://www.nba.com/news/wilson-nba-official-game-ball-unveil) |
+| College | Eight panels, brighter orange | A Wilson ball is used in the [NCAA tournament](https://en.wikipedia.org/wiki/Basketball_(ball)) |
+| ECL | Eight panels, orange | Spalding supplies the [EuroLeague](https://www.eurohoops.net/basket/spalding/?lang=en) |
+| OPS | Eight panels, orange | An undated report says Australia's NBL [signed with Wilson](https://www.botinagy.com/blog/nbl-casts-away-old-balls/) |
+
+No source was found for the balls used in Korea, France, Italy or Germany, and sources for China disagree. Those leagues have the international ball. The choice is in `src/game/matchBall.ts`.
 
 ## Make a substitution
 

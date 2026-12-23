@@ -35,7 +35,7 @@ class FlatOnError extends Component<{ children: ReactNode; onError: () => void }
 }
 
 export type CourtGame = {
-  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: Fittings;
+  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: Partial<Fittings>;
   lines: readonly string[]; frames: readonly CourtFrame[];
   box?: PlayerBoxScore[];
 };

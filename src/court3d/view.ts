@@ -5,8 +5,10 @@ import type { CourtCamera } from '../game/courtBroadcast';
 import { clubStrip, hash, type KitSide } from '../game/clubVisuals';
 import { blend, clubTheme } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
+import { ballFor } from '../game/matchBall';
 import { buildHall, type Hall } from './arena';
 import { athleteModel, officialModel, type Model, type Officials } from './athleteModel';
+import { MatchBall } from './ball';
 import { Athlete, type Weave } from './body';
 import { crowdModel } from './crowd';
 import { measurementsOf, officialLook, officialSize, playerLook, squadNumber } from './looks';
@@ -16,12 +18,12 @@ import { clothMaterials, knit, pores, skinMaterial, suitMaterial } from './surfa
 import { arenaLettering } from '../data/clubCulture';
 import { leagueForClub, type Competition } from '../data/competitions';
 import { courtPartners, type Held } from '../game/kitPlacement';
-import { fittingsOf, type Fittings } from '../game/arenaFittings';
+import { boardsAllRound, fittingsOf, type Fittings } from '../game/arenaFittings';
 import type { HallClock } from '../game/hallClock';
 import { crewFor, type Fixture, type Official } from '../game/officials';
-import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ClockFace, ScoreFace, shirtTexture, signTexture, type KitSheet, wallTexture } from './textures';
+import { apronTexture, bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ClockFace, ScoreFace, shirtTexture, signTexture, wallTexture, type KitSheet } from './textures';
 
-export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; /** What the hall is fitted with, if the match recorded it. */ fittings?: Fittings; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
+export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; /** What the hall is fitted with, if the match recorded it. */ fittings?: Partial<Fittings>; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
 export type Shot = { camera: CourtCamera; follow: boolean };
 
@@ -32,7 +34,7 @@ export class CourtView {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(30, 1000 / 546, .3, 130);
   private readonly key: THREE.DirectionalLight;
-  private readonly ball: THREE.Mesh;
+  private ball?: MatchBall;
   private readonly marker: THREE.Mesh;
   private readonly score = new ScoreFace();
   private readonly clock = new ClockFace();
@@ -79,13 +81,10 @@ export class CourtView {
     this.scene.add(this.key, fill);
     reflects(...this.scene.children);
 
-    this.ball = new THREE.Mesh(this.own(new THREE.SphereGeometry(ballRadius, 24, 16)), this.own(new THREE.MeshStandardMaterial({ map: this.own(leather()), roughness: .75 })));
-    this.ball.castShadow = true;
     this.marker = new THREE.Mesh(this.own(new THREE.RingGeometry(.46, .56, 40)), this.own(new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .85, depthWrite: false })));
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.visible = false;
-    this.scene.add(this.ball, this.marker);
-    reflects(this.ball);
+    this.scene.add(this.marker);
     this.owned.push(this.score.texture, this.clock.texture, this.polish, this.renderer);
   }
 
@@ -124,13 +123,15 @@ export class CourtView {
     const signs = { baskets: printed('baskets'), banners: printed('banners') };
     const banner = this.own(bannerTexture(match.home.shortName, match.neutral ? plain : face, body, ink, strip.trim, strip.motif));
     const grade = match.neutral ? 3 : match.grade ?? 1;
-    this.hall = buildHall(grade, fittingsOf(grade, match.neutral ? undefined : match.fittings), code, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
-      { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()) }, crowd, true);
+    this.hall = buildHall({ grade, fittings: fittingsOf(grade, match.neutral ? undefined : match.fittings), code, ring: boardsAllRound(competition), crowd, colours: { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
+      prints: { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()), apron: this.own(apronTexture(blend(match.neutral ? '#1b2c46' : strip.body, '#10161e', .5))) } });
     this.owned.push(this.hall);
     const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 }))));
     boards.rotation.x = -Math.PI / 2;
     boards.receiveShadow = true;
-    this.scene.add(boards, this.hall.group);
+    this.ball = this.own(new MatchBall(ballFor(competition)));
+    this.scene.add(boards, this.hall.group, this.ball.mesh);
+    reflects(this.ball.mesh);
     reflects(...this.hall.shiny);
     return true;
   }
@@ -228,9 +229,9 @@ export class CourtView {
     for (const [key, athlete] of this.people) if (!present.has(key)) athlete.root.visible = false;
     this.dressCrew(extra.crew);
     for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.reach && { right: official.reach, weight: 1 } }, time);
-    this.ball.position.set(...stage.ball);
-    this.ball.rotation.set(stage.spin, stage.spin * .13, .3);
+    this.ball?.move(stage.ball, stage.spin);
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
+    this.hall?.update(time, dt, stage.ball);
     this.direct(stage.ball, shot, dt);
     this.swing(stage, dt, extra.dunk);
     // Nobody is drawn right in front of the lens.
@@ -306,26 +307,4 @@ export class CourtView {
     this.owned.length = 0;
     this.renderer.forceContextLoss();
   }
-}
-
-function leather() {
-  const pen = document.createElement('canvas').getContext('2d')!;
-  pen.canvas.width = 512; pen.canvas.height = 256;
-  pen.fillStyle = '#d4641f';
-  pen.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 5200; i++) {
-    pen.fillStyle = i % 2 ? 'rgba(90,30,5,.16)' : 'rgba(255,170,100,.14)';
-    pen.fillRect((i * 97.31) % 512, (i * 53.77 + i * i * .013) % 256, 2, 2);
-  }
-  pen.strokeStyle = '#2a130a';
-  pen.lineWidth = 5;
-  pen.beginPath();
-  pen.moveTo(0, 128); pen.lineTo(512, 128);
-  for (const x of [128, 384]) { pen.moveTo(x, 0); pen.lineTo(x, 256); }
-  for (let x = 0; x <= 512; x += 4) pen[x ? 'lineTo' : 'moveTo'](x, 128 + Math.cos(x / 512 * Math.PI * 4) * 74);
-  for (let x = 0; x <= 512; x += 4) pen[x ? 'lineTo' : 'moveTo'](x, 128 - Math.cos(x / 512 * Math.PI * 4) * 74);
-  pen.stroke();
-  const texture = new THREE.CanvasTexture(pen.canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }

@@ -1,20 +1,18 @@
 import * as THREE from 'three';
 import type { Fittings } from '../game/arenaFittings';
+import type { Vec } from '../game/courtStage';
 import type { Code } from '../game/officialSignals';
 import { Stand } from './basket';
-import { Crowd, skinTones, type CrowdModel, type Figure, type Spectator } from './crowd';
+import { buildCourtside } from './courtside';
+import { Crowd, type CrowdModel } from './crowd';
+import { hallKit, Workshop, type HallColours, type HallPrints, type Own } from './parts';
+import { buildRig } from './rig';
+import { buildSeating } from './stands';
 
-// The hall around the court. It grows with the club's arena grade, from a sports hall with one low stand to a bowl.
+// The hall around the court. It grows with the club's arena grade, from a sports hall with one low stand to a bowl, and
+// shows what the club has bought for it: seats, lights, cameras and baskets.
 
-/** The pictures a hall is dressed with. */
-export type HallPrints = { ribbon: THREE.Texture; table: THREE.Texture; screen: THREE.Texture; clock: THREE.Texture; banner: THREE.Texture; wall: THREE.Texture;
-  /** One panel for each partner seen in that place. */
-  signs: Record<'baskets' | 'banners', THREE.Texture[]> };
-export type HallColours = { body: string; motif: string; trim: string; away: string; awayTrim: string };
-const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), turned = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const random = (seed: number) => { let n = seed; return () => { n = Math.imul(n ^ n >>> 15, 1 | n); n ^= n + Math.imul(n ^ n >>> 7, 61 | n); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
-
-const everyday = ['#2c3440', '#56606d', '#8a8f96', '#e8e4da', '#3b4f6b', '#6b3b3b', '#38543f', '#1c2027', '#b8a68a', '#7a4b2c'];
 
 export type Hall = { group: THREE.Group; crowds: Crowd[]; baskets: Stand[];
   /** Whatever hangs above the court, which would block a view from overhead. */
@@ -22,166 +20,109 @@ export type Hall = { group: THREE.Group; crowds: Crowd[]; baskets: Stand[];
   /** The roof, which the high cameras would otherwise be above. */
   ceiling: THREE.Group;
   /** What a polished floor would show: hoops, boards, lit screens and lamps. */
-  shiny: THREE.Object3D[]; dispose: () => void };
+  shiny: THREE.Object3D[];
+  /** Moving adverts and cameras. */
+  update: (time: number, dt: number, ball: Vec) => void; dispose: () => void };
+type Look = { grade: number; fittings: Fittings; code: Code; /** Lit boards all round the court. */ ring: boolean; colours: HallColours; prints: HallPrints; crowd: CrowdModel };
 
-export function buildHall(grade: number, fittings: Fittings, code: Code, colours: HallColours, prints: HallPrints, crowd: CrowdModel, full: boolean): Hall {
-  const group = new THREE.Group(), shiny: THREE.Object3D[] = [];
-  const owned: { dispose: () => void }[] = [];
-  const own = <T extends { dispose: () => void }>(item: T) => { owned.push(item); return item; };
-  const solid = (colour: string, roughness = .85, extra: THREE.MeshStandardMaterialParameters = {}) => own(new THREE.MeshStandardMaterial({ color: colour, roughness, ...extra }));
-  const box = (w: number, h: number, d: number, material: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D = group) => {
-    const mesh = new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), material);
-    mesh.position.set(x, y, z);
-    parent.add(mesh);
-    return mesh;
-  };
-  const dark = new THREE.Color(colours.body).lerp(new THREE.Color('#0b1118'), .8);
-  const concrete = own(new THREE.MeshStandardMaterial({ color: dark, roughness: .95 }));
-  const surround = new THREE.Mesh(own(new THREE.PlaneGeometry(110, 90)), solid(grade < 2 ? '#3d4650' : '#121922', .8));
-  surround.rotation.x = -Math.PI / 2;
-  surround.position.y = -.025;
-  surround.receiveShadow = true;
-  group.add(surround);
+export function buildHall({ grade, fittings, code, ring, colours, prints, crowd }: Look): Hall {
+  const owned: { dispose: () => void }[] = [], small = grade < 2;
+  const own: Own = item => { owned.push(item); return item; };
+  const kit = hallKit(own, random(4021 + grade)), { group, paint, shop, shiny } = kit;
+  const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(130, 110)), paint(small ? '#3d4650' : '#121922', .8));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -.025;
+  ground.receiveShadow = true;
+  group.add(ground);
+  // The boards carry on past the lines, painted in the club's colour.
+  const boards = own(prints.apron.clone());
+  const apron = own(new THREE.MeshStandardMaterial({ map: boards, roughness: .5 })), shape = new THREE.Shape([[-17.2, -9.9], [17.2, -9.9], [17.2, 9.9], [-17.2, 9.9]].map(([x, y]) => new THREE.Vector2(x, y)));
+  shape.holes.push(new THREE.Path([[-13.99, -7.63], [13.99, -7.63], [13.99, 7.63], [-13.99, 7.63]].map(([x, y]) => new THREE.Vector2(x, y))));
+  const around = new THREE.Mesh(own(new THREE.ShapeGeometry(shape)), apron);
+  around.rotation.x = -Math.PI / 2;
+  around.position.y = -.004;
+  around.receiveShadow = true;
+  group.add(around);
 
-  // Stands: [far side, each end, camera side] rows for the five arena grades.
-  const [far, ends, near] = [[4, 0, 0], [7, 4, 0], [11, 8, 3], [16, 13, 4], [21, 17, 4]][Math.max(0, Math.min(4, grade))];
-  const rise = .42, tread = .86, next = random(4021 + grade);
-  const steps: THREE.Matrix4[] = [], people: Spectator[] = [], seats: THREE.Matrix4[] = [];
-  const fill = [.55, .7, .8, .86, .92][Math.max(0, Math.min(4, grade))];
-  const club = [colours.body, colours.motif, colours.trim, colours.body];
-  const anyone = (roll: number): Figure => roll < .4 ? 'man' : roll < .54 ? 'big' : roll < .8 ? 'woman' : 'girl';
-  function stand(rows: number, length: number, from: number, facing: number, part: number) {
-    const inward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing)), along = new THREE.Vector3(inward.z, 0, -inward.x);
-    turned.setFromAxisAngle(up, facing);
-    const lift = grade < 2 ? .1 : .7;
-    for (let row = 0; row < rows; row++) {
-      const wide = length + row * (grade < 2 ? 0 : .9), y = lift + row * rise, back = from + row * tread;
-      place.copy(inward).multiplyScalar(-back - tread / 2).setY(y / 2);
-      steps.push(new THREE.Matrix4().compose(place, turned, size.set(wide, y, tread)));
-      const places = Math.floor(wide / .6);
-      for (let i = 0; i < places; i++) {
-        const across = (i - (places - 1) / 2) * .6;
-        if (Math.abs(across) % 8.4 > 7.6) continue; // Aisles.
-        const spot = new THREE.Vector3().copy(inward).multiplyScalar(-back - .52).addScaledVector(along, across).setY(y);
-        seats.push(new THREE.Matrix4().compose(spot, turned, size.setScalar(1)));
-        if (next() > fill || (!full && next() > .55)) continue;
-        const roll = next(), side = roll < .6 ? 1 : roll < .7 ? -1 : 0, plain = side === 0 || next() < .42;
-        people.push({ at: spot.clone().addScaledVector(along, (next() - .5) * .07), facing: facing + (next() - .5) * .3, scale: .93 + next() * .12, figure: anyone(next()), near: row < 2,
-          block: part + Math.min(2, Math.floor((i / places) * 3)),
-          shirt: plain ? everyday[Math.floor(next() * everyday.length)] : side === 1 ? club[Math.floor(next() * club.length)] : [colours.away, colours.awayTrim][Math.floor(next() * 2)],
-          // Anyone standing up on the camera's side would put their hands in front of the picture.
-          skin: skinTones[Math.floor(next() * skinTones.length)], side: facing === Math.PI ? 'calm' : side });
-      }
-    }
-  }
-  const sideLine = grade < 2 ? 11.4 : 12, baseLine = grade < 2 ? 18 : 18.4;
-  stand(far, 30, sideLine, 0, 0);
-  stand(ends, 17, baseLine, Math.PI / 2, 3);
-  stand(ends, 17, baseLine, -Math.PI / 2, 6);
-  stand(near, 30, sideLine + .5, Math.PI, 9);
+  const seating = buildSeating(kit, { level: fittings.seating, small, filled: fittings.filled, colours, ribbon: prints.ribbon });
+  const courtside = buildCourtside(kit, { grade, cameras: fittings.cameras, ring, colours, prints, seating });
+  const { sideLine, baseLine, far, ends } = seating;
 
-  const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, list: THREE.Matrix4[]) => {
-    const mesh = own(new THREE.InstancedMesh(own(geometry), material, list.length));
-    list.forEach((item, i) => mesh.setMatrixAt(i, item));
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    return mesh;
-  };
-  if (steps.length) instanced(new THREE.BoxGeometry(1, 1, 1), concrete, steps);
-  const chairs = solid('#' + new THREE.Color(colours.body).lerp(new THREE.Color('#1a222c'), .72).getHexString(), .7);
-  if (seats.length) {
-    instanced(new THREE.BoxGeometry(.48, .44, .05).translate(0, .6, -.2), chairs, seats);
-    instanced(new THREE.BoxGeometry(.48, .05, .4).translate(0, .355, 0), chairs, seats);
-  }
-
-  // Benches and the scorer's table along the far side, opposite the camera.
-  const staff: Spectator[] = [];
-  for (const [side, x0, shirt] of [[1, -11.4, colours.body], [-1, 4.4, colours.away]] as const) {
-    box(7.4, .42, .5, solid(side === 1 ? colours.motif : colours.awayTrim, .6), x0 + 3.5, .21, -9.95);
-    for (let i = 0; i < 7; i++) {
-      const coach = i === (side === 1 ? 6 : 0);
-      staff.push({ at: new THREE.Vector3(x0 + .5 + i, 0, -9.9), facing: (next() - .5) * .5, scale: coach ? 1 : 1.12, figure: 'man', near: true,
-        shirt: coach ? '#20252d' : shirt, kitted: true, skin: skinTones[Math.floor(next() * skinTones.length)], side });
-    }
-  }
-  for (let i = 0; i < 5; i++) staff.push({ at: new THREE.Vector3(-2 + i, 0, -10.35), facing: 0, figure: i % 2 ? 'girl' : 'man', near: true, shirt: '#e6e9ee', skin: skinTones[(i * 2 + 1) % 6], side: 'calm' });
-  const table = new THREE.Mesh(own(new THREE.BoxGeometry(6.4, .78, .55)), [concrete, concrete, solid('#1b232d'), concrete,
-    own(new THREE.MeshBasicMaterial({ map: prints.table, toneMapped: false })), concrete]);
-  table.position.set(0, .39, -9.55);
-  table.castShadow = true;
-  group.add(table);
-  shiny.push(table);
-  const crowds = [new Crowd(crowd, people, grade < 2 ? .8 : .56), new Crowd(crowd, staff, 1)];
-  crowds.forEach(one => { group.add(one.group); owned.push(one); });
-
-  // Club and partner boards along the front of the far stand and the ends: printed in the smallest hall, lit in the others.
-  {
-    const board = (map: THREE.Texture) => own(grade ? new THREE.MeshBasicMaterial({ map, toneMapped: false }) : new THREE.MeshStandardMaterial({ map, roughness: .7 }));
-    const half = own(prints.ribbon.clone());
-    half.repeat.x = .5;
-    const lit = board(half), ribbon = new THREE.Mesh(own(new THREE.PlaneGeometry(30, .8)), board(prints.ribbon));
-    ribbon.position.set(0, .44, -sideLine + .16);
-    group.add(ribbon);
-    shiny.push(ribbon);
-    for (const s of [1, -1]) if (ends) {
-      const end = new THREE.Mesh(own(new THREE.PlaneGeometry(17, .8)), lit);
-      end.position.set(s * (baseLine - .16), .44, 0);
-      end.rotation.y = -s * Math.PI / 2;
-      group.add(end);
-      shiny.push(end);
-    }
-  }
   const print = (maps: THREE.Texture[]) => maps.map(map => own(new THREE.MeshStandardMaterial({ map, roughness: .75 })));
   const signs = { baskets: print(prints.signs.baskets), banners: print(prints.signs.banners) }, panel = own(new THREE.PlaneGeometry(1, .25));
-  const sign = (at: 'baskets' | 'banners', n: number, wide: number, x: number, y: number, z: number, turn: number, parent: THREE.Object3D) => {
-    if (!signs[at].length) return;
-    const mesh = new THREE.Mesh(panel, signs[at][n % signs[at].length]);
-    mesh.scale.setScalar(wide);
+  const cloth = own(new THREE.MeshStandardMaterial({ map: prints.banner, roughness: .9, side: THREE.DoubleSide })), flag = own(new THREE.PlaneGeometry(1.05, 2.1));
+  const hang = (shape: THREE.BufferGeometry, material: THREE.Material, size: number, [x, y, z]: Vec, parent: THREE.Object3D, turn = 0) => {
+    const mesh = new THREE.Mesh(shape, material);
+    mesh.scale.setScalar(size);
     mesh.position.set(x, y, z);
     mesh.rotation.y = turn;
     parent.add(mesh);
   };
   // Walls close a small hall. A big one fades into the dark above the lights.
-  const depth = sideLine + far * tread + (grade < 2 ? 1.4 : 4), width = baseLine + ends * tread + (grade < 2 ? 2 : 5), tall = grade < 2 ? 8 : 15;
-  // [how long, where, which way it faces, rows of seats in front]
-  const walls: [number, number, number, number, number][] = [[width * 2, 0, -depth, 0, far], [depth * 2, width, 0, -Math.PI / 2, ends], [depth * 2, -width, 0, Math.PI / 2, ends]];
-  const night = grade < 2 ? undefined : solid('#0d131b', .95), band = solid(colours.body, .8), cloth = own(new THREE.MeshStandardMaterial({ map: prints.banner, roughness: .9 }));
-  const pane = own(new THREE.MeshBasicMaterial({ color: '#8fa9ba' })), frame = solid('#4b545d', .7);
-  for (const [long, x, z, facing, rows] of walls) {
-    const wall = new THREE.Group();
+  const depth = sideLine + far.back + (small ? 1.4 : 4), width = baseLine + ends.back + (small ? 2 : 5), tall = small ? Math.max(8, 1.8 + far.top + 4.6) : Math.max(15, far.top + 6);
+  const roof = small ? tall - .8 : Math.max(12.5, far.top + 4), wood = paint('#6b4a2e', .6), glow = own(new THREE.MeshBasicMaterial({ color: '#46d07a', toneMapped: false })), mat = paint(colours.body, .75);
+  // [how long, where, which way it faces, how high the seats in front of it are]
+  const walls: [number, number, number, number, number][] = [[width * 2, 0, -depth, 0, far.top], [depth * 2, width, 0, -Math.PI / 2, ends.top], [depth * 2, -width, 0, Math.PI / 2, ends.top]];
+  const face = own(new THREE.MeshBasicMaterial({ map: prints.screen, toneMapped: false }));
+  for (const [long, x, z, facing, top] of walls) {
+    if (!small) { shop.at(x, 0, z, facing).box(paint('#0d131b', .95), [long, tall, .3], [0, tall / 2, 0]); continue; }
+    const wall = new THREE.Group(), kept = new Workshop(), side = facing !== 0;
     wall.position.set(x, 0, z);
     wall.rotation.y = facing;
     group.add(wall);
-    if (night) { box(long, tall, .3, night, 0, tall / 2, 0, wall); continue; }
-    const print = own(prints.wall.clone());
-    print.wrapS = THREE.RepeatWrapping;
-    print.repeat.set(long / tall, 1);
-    box(long, tall, .3, own(new THREE.MeshStandardMaterial({ map: print, color: '#a4a8a6', roughness: .95 })), 0, tall / 2, 0, wall);
-    const stripe = 1.75 + rows * rise;
-    box(long, .8, .34, band, 0, stripe, .02, wall);
-    for (let i = Math.floor(long / 6.2), n = 0; n < i; n++) sign('banners', n, 2.6, (n - (i - 1) / 2) * 6.2, stripe, .2, 0, wall);
+    const picture = own(prints.wall.clone());
+    picture.wrapS = THREE.RepeatWrapping;
+    picture.repeat.set(long / tall, 1);
+    kept.box(own(new THREE.MeshStandardMaterial({ map: picture, color: '#a4a8a6', roughness: .95 })), [long, tall, .3], [0, tall / 2, 0]);
+    const stripe = 1.8 + top;
+    kept.box(paint(colours.body, .8), [long, .8, .34], [0, stripe, .02]);
+    // The score, for anybody in the hall without a scoreboard above the court.
+    const scored = stripe + 1.55;
+    kept.box(paint('#0d1218', .6), [3.4, 1.98, .12], [0, scored, .22]);
+    const score = new THREE.Mesh(own(new THREE.PlaneGeometry(3.24, 1.82)), face);
+    score.position.set(0, scored, .285);
+    wall.add(score);
+    if (signs.banners.length) for (let i = Math.floor(long / 6.2), n = 0; n < i; n++) hang(panel, signs.banners[n % signs.banners.length], 2.6, [(n - (i - 1) / 2) * 6.2, stripe, .2], wall);
     // High windows with a club banner after every second one.
-    const bays = Math.floor(long / 3.1);
+    const bays = Math.floor(long / 3.1), high = Math.max(6.7, tall - 1.4);
     for (let i = 0; i < bays; i++) {
       const across = (i - (bays - 1) / 2) * 3.1;
-      if (i % 3 === 1) {
-        const banner = new THREE.Mesh(own(new THREE.PlaneGeometry(1.05, 2.1)), cloth);
-        banner.position.set(across, Math.max(5.6, stripe + 1.5), .24);
-        wall.add(banner);
-      } else {
-        box(2.5, 1.1, .32, frame, across, 6.7, .02, wall);
-        for (const half of [-.6, .6]) box(1.08, .92, .36, pane, across + half, 6.7, .02, wall);
-      }
+      if (Math.abs(across) < 2.6) continue;
+      if (i % 3 === 1) { hang(flag, cloth, 1, [across, Math.max(5.6, stripe + 1.6), .24], wall); continue; }
+      kept.box(paint('#4b545d', .7), [2.5, 1.1, .32], [across, high, .02]);
+      for (const half of [-.6, .6]) kept.box(own(new THREE.MeshBasicMaterial({ color: '#8fa9ba' })), [1.08, .92, .36], [across + half, high, .02]);
+    }
+    // Doors with a lit sign over them, and thick mats behind each basket.
+    for (const s of side ? [1, -1] : []) {
+      kept.at(s * (depth - 2.6), 0, 0).box(paint('#39424b', .7), [2.1, 2.25, .34], [0, 1.12, .02]).box(wood, [.96, 2.1, .37], [-.5, 1.05, .02]).box(wood, [.96, 2.1, .37], [.5, 1.05, .02]).box(glow, [.62, .2, .06], [0, 2.5, .2]);
+      for (const door of [-.5, .5]) kept.box(own(new THREE.MeshBasicMaterial({ color: '#6e8290' })), [.22, .7, .38], [door, 1.45, .02]);
+      kept.at();
+    }
+    if (side && !top) for (let i = -4; i <= 4; i++) kept.box(mat, [1.18, 1.9, .1], [i * 1.2, 1.05, .2], .04);
+    wall.add(kept.finish(own));
+  }
+
+  // The ways to the dressing rooms, through the corners.
+  const drape = paint('#10161e', .95), carpet = paint(colours.body, .9), inside = own(new THREE.MeshBasicMaterial({ color: '#d8c6a0' }));
+  for (const { x, z, facing } of seating.tunnels) {
+    shop.at(x, 0, z, facing).box(paint(colours.body, .7), [4.4, .5, .3], [0, 2.65, 0]).box(paint(colours.trim, .6), [4.4, .06, .32], [0, 2.38, 0]).box(drape, [.6, 2.4, .3], [1.9, 1.2, 0]).box(drape, [.6, 2.4, .3], [-1.9, 1.2, 0]);
+    shop.box(drape, [.1, 2.4, 3.2], [1.62, 1.2, -1.6]).box(drape, [.1, 2.4, 3.2], [-1.62, 1.2, -1.6]).box(drape, [3.3, .1, 3.2], [0, 2.42, -1.6]).box(drape, [3.3, 2.4, .1], [0, 1.2, -3.2]).box(carpet, [2.4, .02, 4.2], [0, .0, -.9]);
+    for (const n of [-.7, -1.7, -2.7]) shop.box(inside, [1.6, .03, .1], [0, 2.35, n]);
+    // Where the stands leave the corner open, curtains close it.
+    if (fittings.seating < 6) {
+      shop.box(drape, [4.6, 5.2, .12], [4.4, 2.6, -.1]).box(drape, [4.6, 5.2, .12], [-4.4, 2.6, -.1]).box(drape, [4.4, 2.4, .12], [0, 4.1, -.1]);
+      const banners = new THREE.Group();
+      banners.position.set(x, 0, z);
+      banners.rotation.y = facing;
+      for (const s of [1, -1]) hang(flag, cloth, 1.35, [s * 3.6, 3.3, .02], banners);
+      group.add(banners);
     }
   }
-  const lamp = own(new THREE.MeshBasicMaterial({ color: '#fff7e4', toneMapped: false })), truss = solid(grade < 2 ? '#59626c' : '#1b222c', .7);
-  const roof = grade < 2 ? 7.2 : 12.5, overhead = new THREE.Group();
-  const ceiling = new THREE.Group();
-  group.add(overhead, ceiling);
-  shiny.push(overhead);
-  for (const z of [-9, -3.5]) { box(34, .12, .12, truss, 0, roof + .3, z, overhead); for (let x = -15; x <= 15; x += 5) box(1.5, .1, .5, lamp, x, roof, z, overhead); }
 
-  if (grade < 2) {
+  const rig = buildRig(kit, { grade, lighting: fittings.lighting, cameras: fittings.cameras, roof, colours, prints, signs: signs.banners }), ceiling = new THREE.Group();
+  group.add(rig.group, ceiling);
+  shiny.push(rig.group);
+  if (small) {
     const lining = own(prints.wall.clone());
     lining.wrapS = lining.wrapT = THREE.RepeatWrapping;
     // The ribbed upper part of the wall picture, laid along the hall.
@@ -190,26 +131,11 @@ export function buildHall(grade: number, fittings: Fittings, code: Code, colours
     const sheets = new THREE.Mesh(own(new THREE.PlaneGeometry(width * 2, depth * 2)), own(new THREE.MeshBasicMaterial({ map: lining, color: '#50565b' })));
     sheets.position.y = tall;
     sheets.rotation.x = Math.PI / 2;
-    ceiling.add(sheets);
-    for (let x = -Math.floor(width / 5) * 5; x <= width; x += 5) box(.22, .45, depth * 2, truss, x, tall - .25, 0, ceiling);
+    const beams = new Workshop();
+    for (let x = -Math.floor(width / 5) * 5; x <= width; x += 5) beams.box(paint('#59626c', .6), [.22, .45, depth * 2], [x, tall - .25, 0]);
+    ceiling.add(sheets, beams.finish(own));
   }
-  if (grade >= 2) {
-    const face = own(new THREE.MeshBasicMaterial({ map: prints.screen, toneMapped: false })), rim = solid('#0a0f16', .5);
-    const s = grade > 3 ? 1.35 : grade > 2 ? 1.15 : .9;
-    const screens = new THREE.Mesh(own(new THREE.BoxGeometry(4 * s, 2.25 * s, 4 * s)), [face, face, rim, rim, face, face]);
-    screens.position.set(0, 9.4, -3);
-    overhead.add(screens);
-    const edge = solid(colours.trim, .4);
-    box(4.3 * s, .22, 4.3 * s, [edge, edge, rim, rim, edge, edge], 0, 9.4 - 1.22 * s, -3, overhead);
-    // The first two partners hang below the screens, a pair on each side.
-    for (let side = 0; side < 4; side++) {
-      const turn = new THREE.Group();
-      turn.position.set(0, 9.4 - 1.64 * s, -3);
-      turn.rotation.y = side * Math.PI / 2;
-      overhead.add(turn);
-      for (const n of [0, 1]) sign('banners', n, 2.1 * s, (n - .5) * 2.12 * s, 0, 2.12 * s, 0, turn);
-    }
-  }
+  group.add(shop.finish(own));
 
   const baskets = ([1, -1] as const).map(end => {
     const stand = own(new Stand(end, fittings.baskets, code, { pad: colours.body, trim: colours.trim }, { signs: signs.baskets, clock: prints.clock }));
@@ -217,5 +143,9 @@ export function buildHall(grade: number, fittings: Fittings, code: Code, colours
     shiny.push(stand.group);
     return stand;
   });
-  return { group, crowds, baskets, overhead, ceiling, shiny, dispose: () => owned.forEach(item => item.dispose()) };
+  const crowds = [own(new Crowd(crowd, seating.people, small ? .8 : .56)), own(new Crowd(crowd, courtside.people, 1))];
+  crowds.forEach(one => group.add(one.group));
+  return { group, crowds, baskets, overhead: rig.group, ceiling, shiny,
+    update(time, dt, ball) { courtside.update(time); rig.update(dt, ball); },
+    dispose: () => owned.forEach(item => item.dispose()) };
 }

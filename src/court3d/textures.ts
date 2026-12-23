@@ -274,6 +274,24 @@ export function bannerTexture(word: string, face: Lettering, body: string, ink: 
   return asTexture(pen.canvas);
 }
 
+/** Two metres of painted floor: narrow boards with staggered ends. */
+export function apronTexture(colour: string) {
+  const size = 512, pen = canvas(size, size), plank = size / 28;
+  pen.fillStyle = colour;
+  pen.fillRect(0, 0, size, size);
+  for (let row = 0; row < 28; row++) {
+    pen.fillStyle = `rgba(${row * 7 % 3 ? '255,255,255' : '0,0,0'},${.012 + row * 13 % 5 * .009})`;
+    pen.fillRect(0, row * plank, size, plank);
+    pen.fillStyle = 'rgba(0,0,0,.34)';
+    pen.fillRect(0, row * plank, size, 1.2);
+    pen.fillRect(row * 197 % size, row * plank, 1.4, plank);
+  }
+  const texture = asTexture(pen.canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(.5, .5);
+  return texture;
+}
+
 /** Eight metres of sports hall wall: painted blocks below, ribbed panels above. */
 export function wallTexture() {
   const size = 512, pen = canvas(size, size), metre = size / 8, blocks = size - metre * 3.2;

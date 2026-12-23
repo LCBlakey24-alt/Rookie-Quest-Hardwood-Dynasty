@@ -1197,13 +1197,21 @@ POSES = {
     'lean': dict(hips=(12, 0, 0), spine=(18, 0, 0), chest=(14, 0, 0), neck=(-16, 0, 0), head=(-14, 0, 0), thigh=(-98, 0, 13), knee=(88, 0, 0), shoulder=(-58, 0, 1), elbow=(-52, 30, 0), wrist=(0, -35, 0), fingers=(-25, 0, 0)),
     'cheer': dict(spine=(-3, 0, 0), head=(-6, 0, 0), thigh=(-2, 0, 5), knee=(3, 0, 0), clavicle=(0, 0, 18), shoulder=(-142, 0, 24), elbow=(-44, 0, 0), fingers=(-10, 0, 0)),
 }
+# People at work round the court: coaches, stewards, camera operators and photographers. A limb can have a turn of its own.
+WORK = {
+    'stand': dict(spine=(2, 0, 0), thigh=(-2, 0, 6), knee=(4, 0, 0), shoulder=(4, -8, 7), elbow=(-16, 0, 0), wrist=(0, -20, 0), fingers=(-20, 0, 0)),
+    'clasp': dict(spine=(2, 0, 0), thigh=(-1, 0, 8), knee=(2, 0, 0), shoulder=(-16, 26, 10), elbow=(-46, 0, 0), wrist=(0, -30, 0), fingers=(-30, 0, 0)),
+    'call': dict(spine=(8, 0, 0), chest=(4, 0, 0), head=(-6, 0, 0), thigh=(-10, 0, 9), knee=(18, 0, 0), shoulder=(-46, 24, 10), elbow=(-74, 0, 0), wrist=(0, -40, 0), fingers=(-6, 0, 0)),
+    'operate': dict(spine=(6, 0, 0), chest=(4, 0, 0), head=(4, 0, 0), thighL=(-14, 0, 6), thighR=(10, 0, 6), knee=(6, 0, 0), shoulder=(-40, 14, 10), elbow=(-62, 0, 0), wrist=(0, -40, 0), fingers=(-40, 0, 0)),
+    'kneel': dict(spine=(10, 0, 0), chest=(6, 0, 0), head=(-6, 0, 0), thighL=(-92, 0, 12), kneeL=(94, 0, 0), thighR=(4, 0, 8), kneeR=(96, 0, 0), ankleR=(30, 0, 0), shoulder=(-58, 20, 12), elbow=(-104, 0, 0), wrist=(0, -50, 0), fingers=(-40, 0, 0)),
+}
 
 
 def struck(points, frame, turned, pose, weights=skin_weight):
     """The figure with its joints turned, moved so that its hips are over the origin."""
     def bend(name):
         stem, end = (name[:-1], name[-1]) if name[-1] in 'LR' else (name, '')
-        x, y, z = pose.get(stem, (0, 0, 0))
+        x, y, z = pose.get(name, pose.get(stem, (0, 0, 0)))
         side = -1 if end == 'R' else 1
         return Rotation.from_euler('YXZ', [y * side, x, z * side], degrees=True)
     where, moved = {}, np.zeros_like(points)
@@ -1253,7 +1261,8 @@ def eyelids():
 EYES = eyelids()
 
 
-def spectator(recipe, height, long_hair, size):
+def spectator(recipe, height, long_hair, size, moods=POSES):
+    first = next(iter(moods))
     raw = shape(**recipe)
     ground = raw[body, 1].min()
     points = (raw - [0, ground, 0]) * scale
@@ -1285,15 +1294,16 @@ def spectator(recipe, height, long_hair, size):
     level = y - frame['head'][1] + HEAD
     grown, deep = scalp_at(x, level, z), hairline(x, level, z)
     belt = frame['hips'][1]
-    # Every layer runs a little way under the one above it, so there is never a gap at an edge.
+    # Every layer runs a little way under the one above it, so there is never a gap at an edge. Someone sitting hides their own belt.
+    tuck = 0 if 'sit' in moods else .05
     layers = [('skin', ~arm & (collar > -.035) & (deep < .075), 0, 88), ('hair', ~arm & (collar > .06) & (grown > .3), .034 if long_hair else .02, 52),
-        ('shirt', ~leg & (collar < .01) & (y > belt - .035) & (fore < -.12), .023, 112), ('sleeve', (fore > -.3) & (fore < 1), .011, 40), ('skin', fore > .9, .003, 48),
-        ('trousers', ~arm & (y < belt + .03) & (shin < 1.02), .016, 76)]
-    result, cloth, triangles = {name: [[], []] for name in POSES}, [], []
-    seen = {name: struck(solid, frame, turned, pose) for name, pose in POSES.items()}
+        ('shirt', ~leg & (collar < .01) & (y > belt - .035 - tuck) & (fore < -.12), .023, 112), ('sleeve', (fore > -.3) & (fore < 1), .011, 40), ('skin', fore > .9, .003, 48),
+        ('trousers', ~arm & (y < belt + .03 + tuck) & (shin < 1.02), .016, 76)]
+    result, cloth, triangles = {name: [[], []] for name in moods}, [], []
+    seen = {name: struck(solid, frame, turned, pose) for name, pose in moods.items()}
     def add(poses, kind, faces):
         triangles.append(faces + sum(map(len, cloth)))
-        cloth.append(np.full(len(poses['sit']), CLOTH.index(kind)))
+        cloth.append(np.full(len(poses[first]), CLOTH.index(kind)))
         for name, spots in poses.items():
             result[name][0].append(spots)
             result[name][1].append(facing_out(spots, faces))
@@ -1302,23 +1312,25 @@ def spectator(recipe, height, long_hair, size):
     for kind, whole, weights, faces, budget in clothes:
         used, faces = np.unique(faces, return_inverse=True)
         faces = faces.reshape(-1, 3)
-        worn = {name: struck(whole, frame, turned, pose, weights)[used] for name, pose in POSES.items()}
-        # Fewer triangles, worked out sitting down. Each point left stands for one real point, so it is right in every pose.
-        spots = worn['sit'].astype(np.float32)
-        _, _, folds = fast_simplification.simplify(spots, faces.astype(np.int32), target_count=int(budget * size), agg=4, return_collapses=True)
+        worn = {name: struck(whole, frame, turned, pose, weights)[used] for name, pose in moods.items()}
+        # Fewer triangles, worked out in the first pose. Each point left stands for one real point, so it is right in every pose.
+        spots = worn[first].astype(np.float32)
+        _, _, folds = fast_simplification.simplify(spots, faces.astype(np.int32), target_count=int(budget * size), agg=4 if size > .5 else 9, return_collapses=True)
         near, few, onto = fast_simplification.replay_simplification(spots, faces.astype(np.int32), folds)
         stands = np.array([(lambda all_of: all_of[np.linalg.norm(spots[all_of] - near[i], axis=1).argmin()])(np.where(onto == i)[0]) for i in range(len(near))])
         few = few[(few[:, 0] != few[:, 1]) & (few[:, 1] != few[:, 2]) & (few[:, 2] != few[:, 0])]
         add({name: one[stands] for name, one in worn.items()}, kind, few)
     lids, faces = np.unique(EYES, return_inverse=True)
-    add({name: struck(solid + out * .002, frame, turned, pose)[lids] for name, pose in POSES.items()}, 'dark', faces.reshape(-1, 3))
+    # Nobody can see an eye from the far rows, and hair needs fewer folds.
+    if size > .5: add({name: struck(solid + out * .002, frame, turned, pose)[lids] for name, pose in moods.items()}, 'dark', faces.reshape(-1, 3))
     if long_hair:
         # A curtain of hair from the crown to the shoulders, seen from both sides.
-        turns, fall = np.linspace(-1.95, 1.95, 9), [(1.985, .055, .07), (1.93, .098, .118), (1.85, .1, .112), (1.76, .094, .1), (1.70, .07, .088)]
+        turns, fall = np.linspace(-1.95, 1.95, 9 if size > .5 else 5), [(1.985, .055, .07), (1.93, .098, .118), (1.85, .1, .112), (1.76, .094, .1), (1.70, .07, .088)][::1 if size > .5 else 2]
+        wide = len(turns)
         sheet = np.array([[-np.sin(a) * rx, h + frame['head'][1] - HEAD, .035 - np.cos(a) * rz] for h, rx, rz in fall for a in turns])
-        grid = np.array([[r * 9 + c, r * 9 + c + 9, r * 9 + c + 1, r * 9 + c + 1, r * 9 + c + 9, r * 9 + c + 10] for r in range(4) for c in range(8)]).reshape(-1, 3)
+        grid = np.array([[r * wide + c, r * wide + c + wide, r * wide + c + 1, r * wide + c + 1, r * wide + c + wide, r * wide + c + wide + 1] for r in range(len(fall) - 1) for c in range(wide - 1)]).reshape(-1, 3)
         hung = {}
-        for name in POSES:
+        for name in moods:
             # Carried by the head: find how the head moved from points that belong to it alone.
             still = np.where(skin_weight[:, BONES.index('head')] > .999)[0]
             a, b = solid[still].mean(0), seen[name][still].mean(0)
@@ -1328,8 +1340,8 @@ def spectator(recipe, height, long_hair, size):
     cloth, triangles = np.concatenate(cloth), np.vstack(triangles)
     result = {name: [np.vstack(part) for part in parts] for name, parts in result.items()}
     # Soft shadow where the body closes in on itself: under the chin, between the arms and the chest, below the lap.
-    everyone, shade = seen['sit'][np.unique(BODY)][::3], []
-    for spot, way in zip(*result['sit']):
+    everyone, shade = seen[first][np.unique(BODY)][::3], []
+    for spot, way in zip(*result[first]):
         line = everyone - spot - way * .012
         far = np.linalg.norm(line, axis=1)
         shade.append((np.clip(line @ way / np.maximum(far, 1e-6), 0, 1) * np.exp(-far / .11) * (far > .01)).sum())
@@ -1343,8 +1355,8 @@ CROWD = {'man': (dict(muscle=.5, weight=.55, people=(.4, .5, .1)), 1.77, False),
     'woman': (dict(sex='female', muscle=.45, weight=.5, people=(.4, .4, .2)), 1.66, True), 'girl': (dict(sex='female', muscle=.5, weight=.4, people=(.5, .2, .3)), 1.63, False)}
 blocks, table, at, figures = [], {}, 0, {}
 for name, (recipe, height, long_hair) in CROWD.items():
-    for level, size in (('far', 1), ('near', 3.4)):
-        poses, cloth, shade, triangles = spectator(recipe, height, long_hair, size)
+    for level, size, moods in (('deep', .3, POSES), ('far', 1, POSES), ('near', 3.4, POSES), ('work', 3.4, WORK)):
+        poses, cloth, shade, triangles = spectator(recipe, height, long_hair, size, moods)
         key = f'{name}:{level}'
         figures[key] = len(triangles)
         for pose, (spots, ways) in poses.items():

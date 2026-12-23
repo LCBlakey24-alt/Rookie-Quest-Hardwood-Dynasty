@@ -88,7 +88,7 @@ test('the kit is whole, has been hung on every build, and carries a net for its 
 test('every spectator can sit, lean in and stand up to cheer, and is light enough to fill an arena', () => {
   const { header, array } = model('crowd'), figures = source('crowd.ts').match(/const figures = \[([^\]]+)\]/)[1].match(/\w+/g);
   assert.deepEqual(header.people, figures);
-  for (const figure of figures) for (const [level, most] of [['far', 650], ['near', 1800]]) {
+  for (const figure of figures) for (const [level, most] of [['deep', 200], ['far', 650], ['near', 1800]]) {
     const name = `${figure}:${level}`, index = array(name + ':index'), points = header.arrays[name + ':cloth'].count / 2;
     assert.ok(index.length % 3 === 0 && index.length / 3 <= most, `${name} has ${index.length / 3} triangles`);
     assert.ok(index.every(i => i < points), name);
@@ -101,6 +101,15 @@ test('every spectator can sit, lean in and stand up to cheer, and is light enoug
       return [pose, Math.max(...height) * scale];
     }));
     assert.ok(top.lean < top.sit && top.sit < 1.5 && top.cheer > 1.9, name + JSON.stringify(top));
+  }
+  // People at work round the court: on their feet, or kneeling with a camera.
+  for (const figure of figures) {
+    const points = header.arrays[figure + ':work:cloth'].count / 2;
+    for (const pose of ['stand', 'clasp', 'call', 'operate', 'kneel']) {
+      const { count, scale } = header.arrays[`${figure}:work:${pose}`], height = array(`${figure}:work:${pose}`).filter((_, i) => i % 3 === 1), top = Math.max(...height) * scale;
+      assert.equal(count, points * 3, `${figure} ${pose}`);
+      assert.ok(Math.min(...height) === 0 && (pose === 'kneel' ? top < 1.45 : top > 1.5), `${figure} ${pose} ${top}`);
+    }
   }
 });
 
