@@ -64,12 +64,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
         <span className="chip">{seasonVerdict}</span>
       </div>
 
-      <article className="panel champion-panel season-champion-panel">
-        <p className="eyebrow">{league} Champion</p>
-        <h3>{champion.standing.teamName}</h3>
-        <p className="muted">{league === 'IB2' ? 'The regular-season winner earned the first promotion spot.' : 'Seed ' + champion.seed + ' completed the postseason and lifted the title.'}</p>
-      </article>
-
       <section className="season-summary-grid">
         <SummaryCard label="Season Verdict" value={seasonVerdict} helper={getSeasonVerdictHelper(seasonVerdict)} />
         <SummaryCard label="Your Record" value={userStanding ? `${userStanding.wins}-${userStanding.losses}` : '—'} helper={userPosition ? `${ordinal(userPosition)} in regular season` : 'No finish recorded'} />
@@ -84,7 +78,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
               <p className="eyebrow">Season Awards</p>
               <h3>League honours</h3>
             </div>
-            <span className="chip">Immersion</span>
           </div>
           <div className="assistant-notes">
             <SeasonNote title="MVP" body={awards.mvp} />
@@ -99,7 +92,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
               <p className="eyebrow">Campaign Review</p>
               <h3>Season story</h3>
             </div>
-            <span className="chip">Narrative</span>
           </div>
           <div className="assistant-notes">
             <SeasonNote title="Champion" body={`${champion.standing.teamName} ended the year as ${league} champions from seed ${champion.seed}.`} />
@@ -114,7 +106,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
               <p className="eyebrow">Franchise Legacy</p>
               <h3>Historical context</h3>
             </div>
-            <span className="chip">Legacy</span>
           </div>
           <div className="assistant-notes">
             <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${titleCount(userTeam)} titles since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
@@ -186,7 +177,7 @@ function getSeasonAwards(teams: Team[], standings: Standing[], championTeamId?: 
   return {
     mvp,
     bestDefence: defence ? `${defence.teamName} · ${(defence.pointsAgainst / defence.played).toFixed(1)} points conceded per game` : 'No completed games.',
-    championCoach: championCoachTeam ? `${championCoachTeam.name} staff win Coach of the Year momentum award.` : 'Champion pending.',
+    championCoach: championCoachTeam ? `The ${championCoachTeam.name} coaching staff, for winning the title.` : 'Champion pending.',
   };
 }
 

@@ -137,6 +137,8 @@ import { europePostseason } from './game/europePostseason';
 import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
 import { nationalPlayoffField, nationalPostseason } from './game/nationalPostseason';
 import { nablPostseason, nablTables } from './game/nablPostseason';
+import { finalsMvp, playoffRun } from './game/trophyNight';
+import { TrophyNight } from './components/TrophyNight';
 import { bsblPlayoffView, plannedStages, seriesPlayoffView, tableQualifiers } from './game/playoffView';
 import { leagueTableGroups } from './game/leagueTable';
 import { calculateStandings } from './game/calculateStandings';
@@ -498,6 +500,20 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return { ...selection, grade: venue.site.grade, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
+  const playoffView = () => post ? seriesPlayoffView(post, plannedStages(leagueName), tableQualifiers(leagueName, leagueTableGroups(leagueName, standings, conferenceTables), standings))
+    : bsblPlayoffView(standings, playoffResults);
+  function trophyNight() {
+    if (!champion) return null;
+    const id = champion.standing.teamId;
+    const winner = effectiveTeams.find(team => team.id === id);
+    const view = playoffView();
+    const run = playoffRun(view, id);
+    return <TrophyNight career={String(rngSeed)} league={leagueName} season={currentSeason} club={selectedTeam} champion={champion} winner={winner}
+      titles={winner ? clubTitles(winner, careerHistory.champions, { seasonNumber: currentSeason, championTeamId: id }) : 1}
+      grade={winner && venueAt(careerHistory.arenas?.[id] ?? openingArena(), winner, leagueName, arenaDay).site.grade}
+      run={run} mvp={finalsMvp(playoffResults, id, run.at(-1)?.opponent.teamId)} mine={playoffRun(view, selectedTeam.id)} table={goalStandings}
+      promoted={leagueName === 'IB2' && id !== selectedTeam.id && iberianPromotion(standings, playoffResults).promoted.includes(selectedTeam.id)} />;
+  }
   const nextArenaFixture = nextHomeGate(outstanding, selectedTeam.id);
   const nextTicketFixture = nextArenaFixture;
   const confirmedTicketPrice = nextTicketFixture ? ticketPriceFor(careerHistory.matchdayTicket, {
@@ -540,7 +556,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return reviewBoardEmployment(board, selectedTeam, results, false, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed });
   }, [leagueName, boardStored, selectedTeam, currentSeason, clubGameCount, results, academyPromoted, boardTradeWindowClosed]);
   const boardFinal = employment && champion && !employment.outOfWork
-    ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed }) : undefined;
+    ? reviewBoardEmployment(employment, selectedTeam, results, true, { academyPromoted, tradeWindowClosed: boardTradeWindowClosed, champion: champion?.standing.teamId === selectedTeam.id }) : undefined;
   // Keep the first wage deadline even if the player never reloads or visits Board & Finance.
   useEffect(() => {
     if (!employment?.wageReview || employment.outOfWork || !hasCareer) return;
@@ -1948,7 +1964,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     : continueKind === 'playoff-game' ? { label: 'Go to playoff game', detail: 'Playoff game day', onPress: () => setActiveView('Playoffs') }
     : continueKind === 'finish-league' ? { label: 'Finish league games', detail: 'Your games are done. Play out the other fixtures.', disabled: isSimulating, onPress: handleSimulateRestOfSeason }
     : continueKind === 'playoffs' ? { label: 'Go to playoffs', detail: 'Regular season complete', onPress: () => setActiveView('Playoffs') }
-    : continueKind === 'summary' ? { label: 'Go to season summary', detail: 'Season complete', onPress: () => setActiveView('Summary') }
+    : continueKind === 'summary' ? { label: championId === selectedTeam.id ? 'Lift the trophy' : 'Go to season summary', detail: 'Season complete', onPress: () => setActiveView('Summary') }
     : null;
 
   const fixtureInfo = activeView === 'Dashboard' && nextFixture ? fixtureArenaInfo(nextFixture) : undefined;
@@ -2547,8 +2563,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             totalGames={seasonFixtures.length}
             standings={standings}
             groups={leagueTableGroups(leagueName, standings, conferenceTables)}
-            view={post ? seriesPlayoffView(post, plannedStages(leagueName), tableQualifiers(leagueName, leagueTableGroups(leagueName, standings, conferenceTables), standings))
-              : bsblPlayoffView(standings, playoffResults)}
+            view={playoffView()}
             userTeamId={selectedTeam.id}
             intro={leagueName === 'IB2' ? 'The regular-season winner takes the first promotion spot. The Final Four winner takes the second.' : undefined}
             simulateLabel={post ? 'Simulate Next Playoff Games' : undefined}
@@ -2594,6 +2609,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView === 'Summary' && (
           <>
+            {trophyNight()}
             {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} />}
             {offseasonRoster && !boardFinal?.outOfWork && <OffseasonDevelopment team={selectedTeam} season={currentSeason}
               history={careerHistory} department={routine.department}
