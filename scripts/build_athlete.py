@@ -3,13 +3,15 @@
 Everything it reads was released by the MakeHuman project under CC0 1.0, so the result may be sold without credit:
   https://github.com/makehumancommunity/makehuman               (body, shapes, joints and weights: makehuman/data)
   https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
-The players' skin is that pack's muscled body, proxymeshes/male_muscle_13290. Only the shape of the trainers is used. Their photograph shows a real maker's badge, so it is never read: the design
-painted here is the game's own.
+The players' skin is that pack's muscled body, proxymeshes/male_muscle_13290. Only the shape of the trainers is used. Their
+photograph shows a real maker's badge, so it is never read: the design painted here is the game's own, and so is the kit, which
+is cut here from flat panels and hung on each body until it settles.
 
   python scripts/build_athlete.py MAKEHUMAN_DATA_DIR UNPACKED_ASSET_PACK_DIR [OUTPUT_DIR]
 Needs numpy, scipy, Pillow and fast-simplification. The same input always gives the same output.
 """
 import json
+import multiprocessing
 import sys
 from pathlib import Path
 import fast_simplification
@@ -194,7 +196,7 @@ def shown(face):
     ids = [corner[0] for corner in face]
     x, y, _ = stood[ids].mean(0)
     if all(hidden[i] for i in ids): return False
-    return not (abs(x) < .3 and .8 < y < 1.33)
+    return not (abs(x) < .3 and .8 < y < 1.27)
 
 
 hidden = [all(i in shoes.hide for i in row) or all(i in inside for i in row) for row in flesh.on]
@@ -275,7 +277,7 @@ for end in 'LR':
     for name, source in dict(humerus='shoulder', olecranon='elbow', twist='elbow', cuff='wrist', seat='thigh', patella='knee').items(): frame[name + end] = frame[source + end]
 
 
-def stages(weight):
+def stages(weight, points):
     weight = np.column_stack([weight, np.zeros((len(weight), len(EXTRA)))])
     column = JOINTS.index
     for end in 'LR':
@@ -300,7 +302,7 @@ def stages(weight):
     return weight
 
 
-plain_weight, weight = weight, stages(weight)
+plain_weight, weight = weight, stages(weight, points)
 top = np.argsort(-weight, axis=1)[:, :4]
 share = np.take_along_axis(weight, top, 1)
 share = np.round(share / share.sum(1, keepdims=True) * 255).astype(int)
@@ -469,7 +471,7 @@ for end in 'LR':
 
 
 def girth(points):
-    """How far the bare body reaches from its middle, by height and direction. The kit is cut to hang just outside it."""
+    """How far the bare body reaches from its middle, by height and direction: the trunk, then a thigh. The kit is cut to these."""
     kept = skin_weight.argmax(1)
     trunk = np.isin(kept, [BONES.index(name) for name in ('hips', 'spine', 'chest', 'neck', 'clavicleL', 'clavicleR', 'thighL', 'thighR')])
     trunk[[i for i in range(len(BASE)) if i not in on_body]] = False
@@ -484,6 +486,12 @@ def girth(points):
                 off = np.abs((turn_of - i / GIRTH_TURNS * 2 * np.pi + np.pi) % (2 * np.pi) - np.pi)
                 near = np.exp(-((use[:, 1] - y) / .018) ** 2 - (off / .14) ** 2)
                 tables.append((near * far).sum() / near.sum() if near.sum() > .05 else 0)
+    tables = np.reshape(tables, (2, len(GIRTH_ROWS), GIRTH_TURNS))
+    # Where the arms and legs join, the trunk has no surface of its own. Carry the nearest measured height across.
+    for part in tables:
+        for turn in part.T:
+            known = np.where(turn > 0)[0]
+            for row in np.where(turn <= 0)[0]: turn[row] = turn[known[np.abs(known - row).argmin()]]
     return tables
 
 
@@ -526,22 +534,414 @@ def drape(points):
             if c >= neck: path = np.vstack([path, [path[-1, 0] + .001, np.mean([far[s][min(up[-1], high - 1), c] for s in (1, -1)])]]) if abs(far[1][up[-1], c]) < 5 else path
             gone = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path, axis=0).T))])
             table += [np.interp(np.linspace(0, gone[-1], CLIMB), gone, path[:, i]) for i in (0, 1)]
-    return table
+    return np.reshape(table, (2, len(COLUMNS), 2, CLIMB))
 
 
 GIRTH_ROWS, GIRTH_TURNS, on_body = np.arange(.6, 1.801, .025), 32, set(body)
-moves, girths, drapes = {}, [], []
+moves, bare = {}, {}
 for name, recipe in people.items():
     if name.startswith('face'):
         # A face ends in the neck. Cutting it off sharply would leave a ledge across the shoulders.
         moves[name] = (posed(recipe)[2] - points) * (step(1.70, 1.80, points[:, 1]) * step(.125, .1, np.abs(points[:, 0])))[:, None]
         continue
     whole, ground, shaped = posed(recipe)
-    girths.append(girth((whole - [0, ground, 0]) * scale))
-    drapes.append(drape((whole - [0, ground, 0]) * scale))
+    if name == 'base': girths, drapes = girth((whole - [0, ground, 0]) * scale), drape((whole - [0, ground, 0]) * scale)
+    bare[name] = (flesh.fit(whole) - [0, ground, 0]) * scale
     if name != 'base': moves[name] = shaped - points
 # How far the muscles stand out from the smooth body under them.
 moves['defined'] = points - posed({}, 0)[2]
+
+# ---- The kit. Its panels are cut from the outline that every club's kit picture shares, sewn round the body, and left to hang until
+# they settle. So the vest falls from the chest and the shoulder blades, and gathers where the shorts hold it in, as cloth does.
+WAIST, HEM, TUCK, CROTCH = 1.155, .648, 1.06, .94
+SKIN = np.array([(face[0][0], face[i][0], face[i + 1][0]) for face in flesh.faces for i in range(1, len(face) - 1)])
+# Outlines in the picture, which is 280 dots wide and 640 high: how far the cloth reaches from the middle at each row.
+vest_edge = ramp([(128, 95.5), (160, 90), (192, 87), (224, 86), (256, 90), (288, 93), (326, 95)])
+shorts_edge = ramp([(368, 87), (384, 93), (400, 97.5), (432, 104), (464, 109), (496, 114), (528, 118), (560, 121.5), (592, 124), (612, 126)])
+inside_leg = ramp([(510, 0), (528, 4), (560, 8), (592, 12.5), (612, 15)])
+shoulder_seam = ramp([(0, 17), (20, 15), (40, 10), (45, 9.5), (50, 12), (60, 16.5), (70, 19.5), (75, 21), (100, 23)])
+armhole = ramp([(9, 60), (20, 68.5), (52, 69), (64, 70.5), (76, 72.5), (92, 76), (108, 80), (118, 82.5), (126, 85), (132, 87.5), (137, 90.5), (140.5, 95), (142, 130)])
+
+
+def around(leg, y, angle):
+    """How far the body reaches from the middle of the trunk or of a thigh, at a height and in a direction."""
+    row, turn = np.clip((y - GIRTH_ROWS[0]) / .025, 0, len(GIRTH_ROWS) - 1.001), angle / (2 * np.pi) % 1 * GIRTH_TURNS
+    r, t = np.floor(row).astype(int), np.floor(turn).astype(int)
+    at = lambda a, b: girths[int(leg)][a, b % GIRTH_TURNS]
+    return (at(r, t) * (1 - turn + t) + at(r, t + 1) * (turn - t)) * (1 - row + r) + (at(r + 1, t) * (1 - turn + t) + at(r + 1, t + 1) * (turn - t)) * (row - r)
+
+
+def over(x, back, up):
+    """The way over the shoulder: height and depth of the body, `up` from 0 at the armpit to 1 at the seam on top."""
+    column, rung = min(len(COLUMNS) - 1.001, abs(x) / .01), min(CLIMB - 1.001, up * (CLIMB - 1))
+    a, b, way = int(column), int(rung), drapes[int(back)]
+    low, high = (way[a, :, n] * (1 - column + a) + way[a + 1, :, n] * (column - a) for n in (b, b + 1))
+    return low * (1 - rung + b) + high * (rung - b)
+
+
+def walk(radius, start, stop, middle=0):
+    """Goes round part of the body at one height, by the length of cloth used."""
+    angle = np.linspace(start, stop, 41)
+    path = np.column_stack([middle + np.cos(angle) * radius(angle), .01 + np.sin(angle) * radius(angle)])
+    gone = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path, axis=0).T))])
+    return gone[-1], lambda share: np.array([np.interp(np.clip(share, 0, 1) * gone[-1], gone, path[:, k]) for k in (0, 1)])
+
+
+# Print keeps its true width across the front of the body. The plain panel at the side takes up the rest.
+spread = lambda dots, edge, length, dot: dots * dot / length + (1 - edge * dot / length) * (dots / edge) ** 5
+ellipse = lambda rx, rz, angle: rx * rz / np.hypot(rz * np.cos(angle), rx * np.sin(angle))
+cloth_at, cloth_paint, cloth_spot, cloth_faces = [], [], [], []
+
+
+def sew(rows, back, flip=False):
+    """A sheet of cloth. Each point has its place, its [dots from the middle, row] in the picture, and its [tube, turn, row] in the net below."""
+    first, wide = len(cloth_at), len(rows[0])
+    for row in rows:
+        for at, paint, spot in row:
+            cloth_at.append(at); cloth_paint.append((*paint, back)); cloth_spot.append(spot)
+    for r in range(len(rows) - 1):
+        for i in range(wide - 1):
+            a = first + r * wide + i
+            b = a + wide
+            # Every other square is split the other way, so that the cloth folds as easily to either side.
+            pair = [(a, b, a + 1), (b, b + 1, a + 1)] if (r + i) % 2 else [(a, b, b + 1), (a, b + 1, a + 1)]
+            cloth_faces.extend(pair if back == flip else [three[::-1] for three in pair])
+
+
+HALF, ACROSS, UP, DOWN, LEG, FALL = .199, 36, 24, 24, 24, 32 # half the width of the chest, then how finely each panel is divided
+
+
+def vest_round(y, angle):
+    body = around(False, np.full_like(angle, y - .008), angle) + .008
+    fall = around(False, np.full_like(angle, 1.5), angle) * (1 - .07 * step(0, .3, ARMPIT - y))
+    return np.maximum(body, body + (fall - body) * step(WAIST - .02, WAIST + .09, y))
+
+
+def seat_round(y, angle):
+    return np.maximum(np.maximum(vest_round(max(y, 1.03), angle) + .008, around(False, np.full_like(angle, max(y, 1)), angle) + .014), ellipse(.178, .135, angle))
+
+
+for back in (False, True):
+    side, columns, rows = -1 if back else 1, np.linspace(-1, 1, ACROSS + 1), []
+    for up in np.linspace(1, 0, UP + 1):
+        row = []
+        for t in columns:
+            y, z = over(t * HALF, back, up) if up < 1 else (over(t * HALF, False, 1) + over(t * HALF, True, 1)) / 2
+            crest = shoulder_seam(abs(t) * 95)
+            row.append(((t * HALF, y, z), (side * t * 95, 128 + (crest - 128) * np.clip((y - ARMPIT) / (over(t * HALF, back, 1)[0] - ARMPIT), 0, 1)), (0, 0, -1)))
+        rows.append(row)
+    start = np.array([at for at, _, _ in rows[-1]])
+    for n, y in enumerate(np.linspace(ARMPIT, TUCK, DOWN + 1)[1:], 1):
+        drop, row = n / DOWN, []
+        edge, close = 95 + (vest_edge(128 + drop * 197) - 98) * step(0, .1, drop), step(0, .017, ARMPIT - y)
+        ends = [walk(lambda angle: vest_round(y, angle), side * np.pi / 2, stop) for stop in (0, side * np.pi)]
+        for i, t in enumerate(columns):
+            length, at = ends[int(t < 0)]
+            x, z = at(spread(abs(t) * edge, edge, length, HALF / 95))
+            row.append(((start[i, 0] + (x - start[i, 0]) * close, y, start[i, 2] + (z - start[i, 2]) * close), (side * t * edge, 128 + drop * (197 + (1 - t * t) * 19)), (0, (2 - t if back else t) / 4 + .25, n)))
+        rows.append(row)
+    sew(rows, back)
+
+# The shorts start as one ring round the hips and part into two legs at the crotch.
+hip, knee = frame['thighL'], frame['kneeL']
+for back in (False, True):
+    for s in (1, -1):
+        side, out, rows = -1 if back else 1, 0 if s > 0 else np.pi, []
+        for n, y in enumerate(np.linspace(WAIST, HEM, FALL + 1)):
+            line = 353 + n / FALL * 255
+            outer, inner = shorts_edge(line) - 4, max(0, inside_leg(line) + 3 * step(470, 500, line))
+            low, parted, middle = step(0, .3, .95 - y), step(0, 1.05 - CROTCH, 1.05 - y), s * (hip[0] + (hip[1] - y) / (hip[1] - knee[1]) * (knee[0] - hip[0]))
+            length, hips = walk(lambda angle: seat_round(y, angle), side * np.pi / 2, side * out)
+
+            def leg_round(angle):
+                flat = angle if s > 0 else side * np.pi - angle
+                return np.maximum(around(True, np.full_like(angle, y), flat) + .012, ellipse(.102 + .004 * low, .13 - .008 * low, flat))
+            _, leg = walk(leg_round, side * (np.pi - out), side * out, middle)
+            (seam_x, seam_z), closed, row = leg(0), 1 - step(0, .07, CROTCH - y), []
+            for t in np.linspace(0, 1, LEG + 1):
+                (hx, hz), (lx, lz), within = hips(spread(outer * t, outer, length, .0021)), leg(t), (1 - t) ** 3
+                # Both legs meet at one line under the body, so there is never a gap to see through.
+                x, z = hx + (lx - seam_x * within * closed - hx) * parted, hz + (lz - seam_z * within - hz) * parted
+                row.append(((x, y, z), (side * s * (inner + (outer - inner) * t), line), (1 if s > 0 else 2, (-t if back else t) / 2 % 1, n)))
+            rows.append(row)
+        sew(rows, back, flip=s < 0)
+
+
+def within_pattern(paint, spot):
+    """How far inside the armholes and the collar a point of the vest is, in dots. Everything else counts as well inside."""
+    dots, row, back = paint.T
+    front = np.where(row < 78, (np.hypot(dots / 46.5, (row - 8) / 64.5) - 1) * 46, 99)
+    neck = np.where(back > 0, row - 24 + 14.5 * (np.abs(dots) / 46.5) ** 2.4, front)
+    return np.where(spot[:, 0] == 0, np.minimum(np.where(row < 141, armhole(row) - np.abs(dots), 99), neck), 99)
+
+
+def cut(points, paint, spot, faces):
+    """Triangles that cross the pattern's outline are cut along it, so an edge of cloth is as smooth as its curve."""
+    depth, sheets, made, new, kept = within_pattern(paint, spot), (points, paint, spot), {}, [[], [], []], []
+
+    def between(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in made:
+            low, high, (a, b) = 0., 1., key
+            for _ in range(24):
+                half = (low + high) / 2
+                if (within_pattern(paint[a:a + 1] * (1 - half) + paint[b:b + 1] * half, spot[a:a + 1])[0] > 0) == (depth[a] > 0): low = half
+                else: high = half
+            made[key] = len(points) + len(new[0])
+            for store, sheet in zip(new, sheets): store.append(sheet[a] * (1 - low) + sheet[b] * low)
+        return made[key]
+    for a, b, c in faces:
+        inside = [depth[i] > 0 for i in (a, b, c)]
+        if all(inside): kept.append((a, b, c))
+        elif any(inside):
+            while not (depth[a] > 0 and depth[c] <= 0): a, b, c = b, c, a
+            if depth[b] > 0:
+                p, q = between(b, c), between(a, c)
+                kept += [(a, b, p), (a, p, q)]
+            else: kept.append((a, between(a, b), between(a, c)))
+    used, faces = np.unique(np.array(kept), return_inverse=True)
+    return *(np.vstack([sheet, more])[used] for sheet, more in zip(sheets, new)), faces.reshape(-1, 3)
+
+
+cloth_at, cloth_paint, cloth_spot, cloth_faces = cut(*(np.array(rows, float) for rows in (cloth_at, cloth_paint, cloth_spot)), cloth_faces)
+# Points that share a place are one point of the cloth, whichever panels meet there.
+_, first, sewn = np.unique(np.round(cloth_at, 4) + 0., axis=0, return_index=True, return_inverse=True)
+sewn = sewn.ravel()
+flat, is_vest, web = cloth_at[first], cloth_spot[first, 0] == 0, sewn[cloth_faces]
+web = web[(web[:, 0] != web[:, 1]) & (web[:, 1] != web[:, 2]) & (web[:, 0] != web[:, 2])]
+
+
+def links(faces):
+    """Every edge, and for every fold line the two points that face each other over it."""
+    edges, facing = {}, []
+    for face in faces:
+        for k in range(3):
+            key, far = tuple(sorted((face[k], face[(k + 1) % 3]))), face[(k + 2) % 3]
+            if key in edges: facing.append((edges[key], far))
+            else: edges[key] = far
+    return np.array(list(edges)), np.array([pair for pair in facing if pair[0] != pair[1]])
+
+
+def apart(pairs):
+    """Sorts links into groups in which no point appears twice, so that a whole group can be put right at once."""
+    busy, group = {}, []
+    for a, b in pairs:
+        used, n = busy.setdefault(a, set()) | busy.setdefault(b, set()), 0
+        while n in used: n += 1
+        busy[a].add(n); busy[b].add(n); group.append(n)
+    return [np.where(np.array(group) == n)[0] for n in range(max(group) + 1)]
+
+
+edge, bend = links(web)
+pair = np.vstack([edge, bend])
+groups = [(ids, 1.) for ids in apart(edge)] + [(ids + len(edge), .08) for ids in apart(bend)]
+
+
+def lengths():
+    """Real kit is wider than the body in it. The spare cloth is what makes the folds."""
+    way, y, vest = flat[pair[:, 0]] - flat[pair[:, 1]], flat[pair, 1].mean(1), is_vest[pair[:, 0]]
+    wide = np.where(vest, 1.03 + .16 * step(.02, .2, ARMPIT - y), 1.05 + .08 * step(0, .03, WAIST - .03 - y) * step(.95, 1.06, y))
+    tall = np.where(vest, 1.01 - .045 * step(1.34, 1.26, y), 1.02)
+    return np.hypot(np.hypot(way[:, 0], way[:, 2]) * wide, way[:, 1] * tall)
+
+
+rest = lengths()
+# The waistband holds the shorts up and the vest in.
+held = np.where(is_vest, flat[:, 1] < WAIST - .03, flat[:, 1] > WAIST - .032)
+loose, middle = (~held).astype(float), ~is_vest & (np.abs(flat[:, 0]) < 1e-6)
+legged = np.where(~is_vest & (flat[:, 1] < CROTCH - .005) & ~middle, np.sign(flat[:, 0]), 0)
+sharing = np.maximum(1, loose[pair[:, 0]] + loose[pair[:, 1]])
+flesh_weight = stages(flesh.weight(), bare['base'])
+solid = (flesh_weight[:, [JOINTS.index(name + end) for end in 'LR' for name in ('olecranon', 'elbow', 'twist', 'cuff', 'wrist', 'fingers', 'tips')]].sum(1) < .3) & (np.abs(bare['base'][:, 1] - 1.125) < .625)
+
+
+def outward(points, faces):
+    across, out = np.cross(points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]]), np.zeros_like(points)
+    for i in range(3): np.add.at(out, faces[:, i], across)
+    return out / np.maximum(1e-12, np.linalg.norm(out, axis=1, keepdims=True))
+
+
+def clearance(x, points, out, tree):
+    """How far outside the skin each point of the cloth is, and which way is out."""
+    far, near = tree.query(x, k=4)
+    share = 1 / (far ** 2 + 1e-7)
+    share /= share.sum(1, keepdims=True)
+    way = (out[near] * share[..., None]).sum(1)
+    return (np.einsum('ijk,ijk->ij', x[:, None] - points[near], out[near]) * share).sum(1), way / (np.linalg.norm(way, axis=1, keepdims=True) + 1e-9)
+
+
+def hang(x, body, rest, moments):
+    """Position based dynamics: let the cloth fall a little, then put every length and every contact right, and again."""
+    out, x, speed = outward(body, SKIN)[solid], x.copy(), np.zeros_like(x)
+    points = body[solid]
+    ring = np.where(held & ~is_vest)[0]
+    tree, band = cKDTree(points), cKDTree(x[ring])
+    for _ in range(moments):
+        before = x.copy()
+        speed = speed * .94 - [0, .0004, 0]
+        x += speed * loose[:, None]
+        for turn in range(12):
+            for ids, stiff in groups:
+                i, j = pair[ids].T
+                way = x[j] - x[i]
+                long = np.sqrt((way * way).sum(1)) + 1e-9
+                # Cloth fights being stretched far more than being pushed together. That is why it folds.
+                way *= ((long - rest[ids]) / long * stiff * np.where(long > rest[ids], 1, .35) / sharing[ids])[:, None]
+                x[i] += way * loose[i, None]
+                x[j] -= way * loose[j, None]
+            if turn % 4 < 3: continue
+            deep, way = clearance(x, points, out, tree)
+            push = np.maximum(0, np.where(is_vest, .0055, np.where(x[:, 1] > 1, .012, .009)) - deep) * loose
+            x += way * push[:, None]
+            x[:, 0] = np.where(legged > 0, np.maximum(x[:, 0], .004), np.where(legged < 0, np.minimum(x[:, 0], -.004), np.where(middle, 0, x[:, 0])))
+            # What is inside the waistband stays inside it.
+            tucked = np.where(is_vest & (x[:, 1] < WAIST) & ~held)[0]
+            _, close = band.query(x[tucked])
+            wide, most = np.hypot(x[tucked, 0], x[tucked, 2] - .01), np.hypot(x[ring][close, 0], x[ring][close, 2] - .01) - .005
+            x[tucked] = [0, 0, .01] + (x[tucked] - [0, 0, .01]) * np.column_stack([np.minimum(1, most / wide), np.ones(len(tucked)), np.minimum(1, most / wide)])
+        speed = x - before
+        speed[push > 0] *= .35
+        speed *= np.minimum(1, .02 / np.maximum(np.linalg.norm(speed, axis=1, keepdims=True), 1e-9))
+    return x
+
+
+ONCE = np.unique(np.sort(np.vstack([web[:, [0, 1]], web[:, [1, 2]], web[:, [2, 0]]]), axis=1), axis=0, return_counts=True)
+rim = ONCE[0][ONCE[1] == 1]
+beside = np.vstack([edge, edge[:, ::-1]])
+beside_count = np.maximum(1, np.bincount(beside[:, 0], minlength=len(flat)))[:, None]
+
+
+def eased(values, rounds, amount, still):
+    for _ in range(rounds):
+        total = np.zeros_like(values)
+        np.add.at(total, beside[:, 0], values[beside[:, 1]])
+        values = values + (total / beside_count - values) * amount * still[:, None]
+    return values
+
+
+def dressed(name):
+    """The kit in this build's size, moved from the ordinary body to this one a little at a time so that its folds stay where they are."""
+    a, b = bare['base'], bare[name]
+    if name == 'base': return hang(flat + np.random.default_rng(3).normal(0, .002, flat.shape) * loose[:, None], a, rest, 120)
+    def round_at(points, y):
+        near = points[solid & (np.abs(points[:, 1] - y) < .02) & (np.abs(points[:, 0]) < .25)]
+        return np.ptp(near[:, 0]) + np.ptp(near[:, 2])
+    x, way = worn_base.copy(), worn_base[pair[:, 0]] - worn_base[pair[:, 1]]
+    size = np.where(is_vest[pair[:, 0]], round_at(b, 1.45) / round_at(a, 1.45), round_at(b, 1.02) / round_at(a, 1.02))
+    larger = rest * (1 + (size - 1) * np.hypot(way[:, 0], way[:, 2]) / (np.linalg.norm(way, axis=1) + 1e-9))
+    _, near = cKDTree(a[solid]).query(flat[held], k=6)
+    shift = (b - a)[solid][near].mean(1)
+    for n in range(40):
+        x[held] += shift / 40
+        x = hang(x, a + (b - a) * (n + 1) / 40, larger, 1)
+    return hang(x, b, larger, 40)
+
+
+worn_base = dressed('base')
+with multiprocessing.get_context('fork').Pool(4) as pool: worn = {'base': worn_base, **dict(zip(list(bare)[1:], pool.map(dressed, list(bare)[1:])))}
+on_rim = np.zeros(len(flat), bool)
+on_rim[rim] = True
+worn = {name: eased(x, 2, .35, ~on_rim & ~middle) for name, x in worn.items()}
+
+# The cloth moves with the skin beside it. An arm lifts the edge of a vest a little, but does not carry it away.
+arm = [JOINTS.index(name + end) for end in 'LR' for name in ('deltoid', 'humerus', 'shoulder')]
+far, near = cKDTree(bare['base'][solid]).query(worn_base, k=8)
+pull = (flesh_weight[solid][near] / (far[..., None] + .004)).sum(1)
+keep = np.zeros(len(JOINTS))
+keep[[JOINTS.index(name) for name in ('hips', 'spine', 'chest', 'neck', 'clavicleL', 'clavicleR')] + arm] = 1
+shorts_keep = np.isin(JOINTS, ['hips', *[name + end for end in 'LR' for name in ('seat', 'thigh', 'patella')]])
+pull *= np.where(is_vest[:, None], keep, shorts_keep)
+pull /= pull.sum(1, keepdims=True)
+carried = pull[:, arm].sum(1)
+pull[:, arm] *= (np.minimum(carried, .45) / np.maximum(carried, 1e-9))[:, None]
+pull /= pull.sum(1, keepdims=True)
+pull = eased(pull, 14, .5, np.ones(len(flat)))
+
+# Turned edges give the cloth a thickness wherever it ends: over the rim, then a finger's width back up the inside.
+rims = {tuple(ends) for ends in rim if not held[ends].any()}
+turned_at, hem_faces, folds = {}, [], []
+for face in cloth_faces:
+    for i, j in zip(face, np.roll(face, -1)):
+        if tuple(sorted((sewn[i], sewn[j]))) not in rims: continue
+        for n in (i, j):
+            if n not in turned_at:
+                turned_at[n] = len(cloth_at) + len(folds)
+                folds += [n] * 3
+        before, after = [i, *range(turned_at[i], turned_at[i] + 3)], [j, *range(turned_at[j], turned_at[j] + 3)]
+        for k in range(3): hem_faces += [(after[k], before[k], before[k + 1]), (after[k], before[k + 1], after[k + 1])]
+made_from = np.concatenate([np.arange(len(cloth_at)), folds]).astype(int)
+kit_faces = np.vstack([cloth_faces, hem_faces])
+
+
+def finished(x):
+    out, inward = outward(x, web), np.zeros_like(x)
+    for face in web:
+        for a, b, c in (face, np.roll(face, -1), np.roll(face, -2)):
+            if tuple(sorted((a, b))) in rims:
+                along = (x[b] - x[a]) / (np.linalg.norm(x[b] - x[a]) + 1e-9)
+                way = x[c] - x[a] - along * ((x[c] - x[a]) @ along)
+                inward[[a, b]] += way / (np.linalg.norm(way) + 1e-9)
+    inward -= out * np.einsum('ij,ij->i', inward, out)[:, None]
+    inward /= np.linalg.norm(inward, axis=1, keepdims=True) + 1e-9
+    n = sewn[folds]
+    ahead, under = np.tile([-.0014, 0, .012], len(folds) // 3)[:, None], np.tile([.0016, .0032, .0038], len(folds) // 3)[:, None]
+    return np.vstack([x[sewn], x[n] + inward[n] * ahead - out[n] * under])
+
+
+kit_at = {name: finished(x) for name, x in worn.items()}
+kit_weight = pull[sewn][made_from]
+kit_uv = np.column_stack([cloth_paint[:, 2] / 2 + .25 + cloth_paint[:, 0] / 560, 1 - cloth_paint[:, 1] / 640])[made_from]
+
+# A coarse net over the loose parts: the vest from the chest down, then each leg of the shorts. The game moves the net as cloth
+# and the rest of the kit goes with it.
+ROUND, NET = 24, [(4, 2), (11, 3), (11, 3)] # points in a ring, then the first row of each net and the rows from one ring to the next
+RINGS = 8
+tube, turned_by, fallen = cloth_spot.T
+spot_at = {(int(t), round(u * 240), round(n)): i for i, (t, u, n) in reversed(list(enumerate(cloth_spot))) if n >= 0}
+net = [spot_at[t, k * 10, start + ring * by] for t, (start, by) in enumerate(NET) for ring in range(RINGS) for k in range(ROUND)]
+ring_of = np.where(fallen < 0, 0, np.clip((fallen - np.array(NET)[tube.astype(int), 0]) / np.array(NET)[tube.astype(int), 1], 0, RINGS - 1))
+kit_spot = np.round(np.column_stack([turned_by % 1 * 240, ring_of * 30, tube]))[made_from]
+# How far each point of the net can move in before it meets the skin.
+room = np.min([clearance(worn[name][sewn[net]], body[solid], outward(body, SKIN)[solid], cKDTree(body[solid]))[0] for name, body in bare.items()], axis=0)
+
+
+# ---- Soft shade where light seldom reaches: under the chin, in the armpits, inside the collar and up the legs of the shorts.
+def sprinkled(points, faces, apart=.004):
+    """Points spread evenly enough over a surface to stand in for it."""
+    a, b, c = (points[faces[:, i]] for i in range(3))
+    many = np.maximum(1, np.ceil(np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2 / apart ** 2)).astype(int)
+    which, chance = np.repeat(np.arange(len(faces)), many), np.random.default_rng(5).random((many.sum(), 2))
+    chance = np.where(chance.sum(1, keepdims=True) > 1, 1 - chance, chance)
+    return a[which] + (b - a)[which] * chance[:, :1] + (c - a)[which] * chance[:, 1:]
+
+
+def open_to_light(points, out, blockers, directions=128, cell=.007, reach=.3, near=.008):
+    """How much of the light from all round reaches each point, from 0 to 1."""
+    golden, lit, whole = np.pi * (3 - 5 ** .5), np.zeros(len(points)), np.zeros(len(points))
+    for n in range(directions):
+        up = 1 - 2 * (n + .5) / directions
+        way = np.array([np.cos(golden * n) * (1 - up * up) ** .5, up, np.sin(golden * n) * (1 - up * up) ** .5])
+        across = np.cross(way, [0, 0, 1] if abs(way[2]) < .9 else [1, 0, 0])
+        across /= np.linalg.norm(across)
+        plane = np.column_stack([across, np.cross(way, across)])
+        spot, own = np.round((blockers @ plane + 2.5) / cell).astype(int), np.round((points @ plane + 2.5) / cell).astype(int)
+        nearest = np.full(720 * 720, -9.)
+        np.maximum.at(nearest, spot[:, 0] * 720 + spot[:, 1], blockers @ way)
+        ahead = nearest[own[:, 0] * 720 + own[:, 1]] - (points + out * .006) @ way
+        share = np.maximum(0, out @ way) * (1 + .5 * up) # more comes from the lamps than from the floor
+        lit += share * np.where(ahead < near, 1, np.clip(ahead / reach, 0, 1) ** 2)
+        whole += share
+    return lit / np.maximum(whole, 1e-9)
+
+
+kit_out = outward(kit_at['base'], kit_faces)
+by_place = lambda points, out: (lambda back: (lambda total: total / np.maximum(1e-12, np.linalg.norm(total, axis=1, keepdims=True)))(np.column_stack([np.bincount(back, out[:, k]) for k in range(3)]))[back])(np.unique(np.round(points, 5), axis=0, return_inverse=True)[1].ravel())
+kit_out = by_place(kit_at['base'], kit_out)
+blockers = np.vstack([sprinkled(points, faces), sprinkled(kit_at['base'], cloth_faces)])
+# Skin that lies wholly behind cloth is never drawn, so it can never show through. The lower thigh is kept: it can be seen from below.
+in_sight = open_to_light(points, normal, sprinkled(kit_at['base'], cloth_faces), reach=1e9, near=-.004)
+under = (in_sight < .04) & (np.abs(points[:, 0]) < .3) & (points[:, 1] > .84) & (points[:, 1] < 1.62)
+shade_of = {'': open_to_light(points, normal, blockers), 'kit:': open_to_light(kit_at['base'], kit_out, blockers)}
 
 # ---- What a tape measure and a scale would say, so that the game can fit the figure to a player's own numbers. In metres and
 # litres. `sole` is the thickness of the trainer under the foot, `hand` runs from the wrist to the middle fingertip.
@@ -581,12 +981,26 @@ for name, where in (('scalp', scalp_at), ('beard', beard_at)): store(name, np.ro
 store('index', faces, 'uint16')
 store('part', [3 if sock else list(kinds).index(kind) for sock, (kind, _, _) in zip(is_sock, order)], 'uint8')
 for name, move in moves.items(): store('shape:' + name, np.round(move / STEP), 'int16', scale=STEP)
-store('drape', np.round(np.array(drapes) / STEP), 'int16', scale=STEP)
-store('girth', np.round(np.array(girths) / STEP), 'int16', scale=STEP)
+store('shade', np.round(shade_of[''] * 255), 'uint8', scale=1 / 255)
+top_pull = np.argsort(-kit_weight, axis=1)[:, :4]
+kit_share = np.take_along_axis(kit_weight, top_pull, 1)
+kit_share = np.round(kit_share / kit_share.sum(1, keepdims=True) * 255).astype(int)
+kit_share[:, 0] += 255 - kit_share.sum(1)
+store('under', under, 'uint8')
+store('kit:position', np.round(kit_at['base'] / STEP), 'int16', scale=STEP)
+store('kit:uv', np.round(kit_uv * 65535), 'uint16', scale=1 / 65535)
+store('kit:bone', top_pull, 'uint8')
+store('kit:weight', kit_share, 'uint8', scale=1 / 255)
+store('kit:index', kit_faces, 'uint16')
+store('kit:shade', np.round(shade_of['kit:'] * 255), 'uint8', scale=1 / 255)
+store('kit:spot', kit_spot, 'uint8')
+store('kit:net', net, 'uint16')
+store('kit:room', np.clip(np.round(room * 1000), 0, 255), 'uint8', scale=.001)
+for name in list(bare)[1:]: store('kit:shape:' + name, np.round((kit_at[name] - kit_at['base']) / STEP), 'int16', scale=STEP)
 (OUT / 'athlete.bin').write_bytes(b''.join(blocks))
 rounded = lambda values: [round(float(n), 5) for n in np.asarray(values).ravel()]
 (OUT / 'athlete.json').write_text(json.dumps({'note': 'Made by scripts/build_athlete.py from MakeHuman assets released under CC0 1.0.', 'parts': [*kinds, 'sock'], 'room': ROOM, 'plain': [(PLAIN[0] + 8) / SIZE, 1 - (PLAIN[1] + 8) / SIZE],
-    'palm': {end: rounded(grip[end]) for end in 'LR'}, 'drape': {'armpit': ARMPIT, 'step': .01, 'columns': len(COLUMNS), 'climb': CLIMB}, 'measure': measure, 'girth': {'from': .6, 'step': .025, 'rows': len(GIRTH_ROWS), 'turns': GIRTH_TURNS, 'builds': [name for name in people if not name.startswith('face')]},
+    'palm': {end: rounded(grip[end]) for end in 'LR'}, 'measure': measure, 'net': {'nets': len(NET), 'rings': RINGS, 'round': ROUND}, 'builds': list(bare),
     'bones': [{'name': name, 'at': rounded(frame[name]), 'turn': rounded(turned[name])} for name in JOINTS], 'arrays': table}, separators=(',', ':')) + '\n')
 Image.fromarray(np.uint8(np.round(mask * 255))).save(OUT / 'athlete-hair.webp', quality=90, method=6)
 for name in ('dark', 'light'): finish(detail[name]).save(OUT / f'athlete-{name}.webp', quality=88, method=6)

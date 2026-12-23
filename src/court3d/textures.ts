@@ -52,7 +52,7 @@ export type KitSheet = { front: CanvasImageSource; back: CanvasImageSource; stri
 export async function kitSheet(team: Team, side: KitSide): Promise<KitSheet> {
   const strip = clubStrip(team, side);
   const [front, back, face] = await Promise.all([uniformSource(team, side, 'front').then(picture), uniformSource(team, side, 'back').then(picture), lettering(team, strip.font)]);
-  return { front: straighten(front), back: straighten(back), strip, face };
+  return { front: finished(front, true), back: finished(back, false), strip, face };
 }
 
 const w = 420, h = 960, s = 1.5;
@@ -94,6 +94,35 @@ function straighten(image: HTMLImageElement) {
     }
   }
   pen.putImageData(sheet, 0, 0);
+  return pen;
+}
+/** The picture shows the inside of the collar, and frays along the shoulders. On a body the neck comes out there, and the cloth
+ *  runs on over the shoulder. So the cloth below carries on up in its place. */
+function fillCollar(pen: CanvasRenderingContext2D, front: boolean) {
+  const sheet = pen.getImageData(0, 0, w, h), ring = 66 * s, top = 15 * s, middle = 140 * s, seam = (front ? 24 : 32) * s;
+  for (let x = Math.ceil(middle - 80 * s); x < middle + 80 * s; x++) {
+    // Piping crosses the ring, and is sewn again later. Take the cloth to one side of it.
+    const out = Math.abs(x - middle) / s, clear = Math.sign(x - middle) * (out > 45 && out < 53 ? 45 : out >= 53 && out < 60 ? 60 : out) * s + middle;
+    const below = (at: number) => Math.max(seam, front ? top + Math.sqrt(Math.max(0, ring * ring - (at - middle) ** 2)) : 0), edge = Math.ceil(below(clear)) + 1, own = below(x);
+    for (let y = 0; y < own; y++) sheet.data.copyWithin((y * w + x) * 4, (Math.round(edge + (own - y) * .3) * w + Math.round(clear)) * 4, (Math.round(edge + (own - y) * .3) * w + Math.round(clear)) * 4 + 4);
+  }
+  pen.putImageData(sheet, 0, 0);
+}
+/** Colours run on past the edge of the picture, so that the rim of the cloth never shows what is beyond it. */
+function bleed(pen: CanvasRenderingContext2D) {
+  const copy = canvas(w, h);
+  pen.globalCompositeOperation = 'destination-over';
+  for (const far of [2, 4, 8, 16]) {
+    copy.clearRect(0, 0, w, h);
+    copy.drawImage(pen.canvas, 0, 0);
+    for (let i = 0; i < 8; i++) pen.drawImage(copy.canvas, Math.round(Math.cos(i * Math.PI / 4) * far), Math.round(Math.sin(i * Math.PI / 4) * far));
+  }
+  pen.globalCompositeOperation = 'source-over';
+}
+function finished(image: HTMLImageElement, front: boolean) {
+  const pen = straighten(image);
+  fillCollar(pen, front);
+  bleed(pen);
   return pen.canvas;
 }
 /** Then sew a clean line over the piping itself, on the cloth only. */
@@ -115,10 +144,11 @@ function sew(pen: CanvasRenderingContext2D, left: number, colour: string, back: 
     });
     pen.stroke();
   }
-  // Every club's kit has the same round neck: a ring at the front, a shallow band at the back.
+  // Every club's kit has the same round neck, bound just inside the edge the cloth is cut to: see `within_pattern` in scripts/build_athlete.py.
   pen.lineWidth = 6.5;
   pen.beginPath();
-  if (back) { pen.lineWidth = 9; pen.moveTo(88, 12); pen.lineTo(98, 13.5); pen.quadraticCurveTo(140, 25, 182, 13.5); pen.lineTo(192, 12); } else pen.arc(140, 15, 61, 0, Math.PI);
+  if (back) for (let x = -58; x <= 58; x += 2) pen.lineTo(140 + x * 1.05, 24 - 14.5 * (Math.abs(x) / 46.5) ** 2.4 + 3);
+  else pen.ellipse(140, 8, 49.5, 67.5, 0, 0, Math.PI * 2);
   pen.stroke();
   pen.restore();
 }
@@ -128,12 +158,6 @@ export function shirtTexture({ front, back, strip, face }: KitSheet, name: strin
   pen.imageSmoothingQuality = 'high';
   pen.drawImage(front, 0, 0, w, h);
   sew(pen, 0, strip.trim, false);
-  // The picture shows the inside of the collar. On a body that is where the neck comes out.
-  pen.globalCompositeOperation = 'destination-out';
-  pen.beginPath();
-  pen.ellipse(140 * s, 8 * s, 42 * s, 61 * s, 0, 0, Math.PI * 2);
-  pen.fill();
-  pen.globalCompositeOperation = 'source-over';
   pen.drawImage(back, w, 0, w, h);
   sew(pen, w, strip.trim, true);
   const line = strip.outline;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Actor, Vec } from '../game/courtStage';
 import { parentBone, stemOf, type Bone, type End, type Model } from './athleteModel';
+import { Cloth, type NetShape } from './cloth';
 import { physiqueOf, type Measured, type Physique } from './physique';
 
 // One player: the shared figure in this player's own proportions, face and colours, wearing their club's kit. The model is
@@ -17,8 +18,6 @@ export type Look = {
   face: Record<string, number>;
 };
 
-type Weight = [Bone, number][];
-type Vertex = { x: number; y: number; z: number; u: number; v: number; w: Weight };
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 
 /** The way each point of a surface faces. Points in one place face one way, so a seam in the picture never shows. */
@@ -80,166 +79,21 @@ function refit(geometry: THREE.BufferGeometry, carry: Carry) {
   return geometry;
 }
 
-/** Vertices that share a place share a direction, so a seam in the picture never shows as a crease. */
-function smooth(geometry: THREE.BufferGeometry) {
-  geometry.computeVertexNormals();
-  const at = geometry.getAttribute('position'), normal = geometry.getAttribute('normal'), sums = new Map<string, THREE.Vector3>();
-  const key = (i: number) => [at.getX(i), at.getY(i), at.getZ(i)].map(n => Math.round(n * 1e4)).join();
-  for (let i = 0; i < at.count; i++) {
-    const sum = sums.get(key(i)) ?? new THREE.Vector3();
-    sums.set(key(i), sum.add(new THREE.Vector3().fromBufferAttribute(normal, i)));
-  }
-  for (let i = 0; i < at.count; i++) {
-    const { x, y, z } = sums.get(key(i))!.clone().normalize();
-    normal.setXYZ(i, x, y, z);
-  }
-  return geometry;
-}
-
-// The kit pictures are 280 × 640 with the vest above the shorts. The front fills the left half of the sheet.
-const sheet = (u: number, v: number, back: boolean): [number, number] => [(back ? .5 : 0) + u * .5, 1 - v];
-// Where the cloth ends in the artwork, as [row, half-width] in pixels. Every club's kit is cut to this one outline.
-const profile = (points: [number, number][]) => (row: number) => {
-  const next = points.findIndex(([y]) => y >= row);
-  if (next <= 0) return points[next ? points.length - 1 : 0][1];
-  const [y0, a] = points[next - 1], [y1, b] = points[next];
-  return a + (b - a) * (row - y0) / (y1 - y0);
-};
-const vestEdge = profile([[128, 95.5], [160, 90], [192, 87], [224, 86], [256, 90], [288, 93], [326, 95]]);
-const shortsEdge = profile([[368, 87], [384, 93], [400, 97.5], [432, 104], [464, 109], [496, 114], [528, 118], [560, 121.5], [592, 124], [612, 126]]);
-const insideLeg = profile([[510, 0], [528, 4], [560, 8], [592, 12.5], [612, 15]]);
-// The shoulder seam in the artwork, as [half-width, row].
-const seam = profile([[0, 17], [20, 15], [40, 10], [45, 9.5], [50, 12], [60, 16.5], [70, 19.5], [75, 21], [100, 23]]);
-const vestHem = 1.07, waist = 1.155, hem = .648;
-
-/** The kit, cut to hang just outside one build. */
-function tailor(model: Model, build: Physique['build'], skin: Float32Array) {
-  const vertices: Vertex[] = [], index: number[] = [];
-  const others = Object.entries(build).filter(([name]) => name !== 'defined'), own = 1 - others.reduce((sum, [, share]) => sum + share, 0);
-  const girth = (leg: boolean, y: number, angle: number) => others.reduce((sum, [name, share]) => sum + share * model.girth(name, leg, y, angle), own * model.girth('base', leg, y, angle));
-  const { armpit } = model;
-  /** A sheet of cloth: `rows` of `columns` points, joined to their neighbours. Front and back are separate pictures, so each is its own sheet. */
-  const sew = (rows: Vertex[][], back: boolean) => {
-    const first = vertices.length, wide = rows[0].length;
-    vertices.push(...rows.flat());
-    for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < wide - 1; i++) {
-      const a = first + r * wide + i, b = a + wide;
-      index.push(...back ? [a, a + 1, b, b, a + 1, b + 1] : [a, b, a + 1, b, b + 1, a + 1]);
-    }
-  };
-  const span = (count: number, from = 0, to = 1) => Array.from({ length: count + 1 }, (_, i) => lerp(from, to, i / count));
-  /** Walks round part of the body at one height, from one angle to another, by the length of cloth used. */
-  const walk = (radius: (angle: number) => number, from: number, to: number, middle = 0) => {
-    const path = span(20, from, to).map(angle => { const r = radius(angle); return [middle + Math.cos(angle) * r, .01 + Math.sin(angle) * r]; }), gone = [0];
-    for (let i = 1; i < path.length; i++) gone.push(gone[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
-    const length = gone[gone.length - 1];
-    return { length, at: (share: number) => {
-      const far = clamp(share, 0, 1) * length, next = Math.max(1, gone.findIndex(n => n >= far - 1e-9)), t = (far - gone[next - 1]) / (gone[next] - gone[next - 1]);
-      return [lerp(path[next - 1][0], path[next][0], t), lerp(path[next - 1][1], path[next][1], t)];
-    } };
-  };
-  /** Print keeps its true width across the front of the body. The plain panel at the side takes up the rest. */
-  const spread = (px: number, edge: number, length: number, dot: number) => px * dot / length + (1 - edge * dot / length) * (px / edge) ** 5;
-  const mix = (y: number, stops: [number, Bone][]): Weight => {
-    const next = stops.findIndex(([height]) => height <= y);
-    if (next <= 0) return [[stops[next ? stops.length - 1 : 0][1], 1]];
-    const [high, a] = stops[next - 1], [low, b] = stops[next], t = (high - y) / (high - low);
-    return [[a, 1 - t], [b, t]];
-  };
-  /** Loose cloth never lies perfectly flat: soft creases that deepen towards the hem. */
-  const crease = (angle: number, y: number, seed: number) => Math.sin(angle * 5 + y * 13 + seed) * .45 + Math.sin(angle * 9 - y * 21 + seed * 2.3) * .33 + Math.sin(angle * 14 + y * 9 + seed * 3.1) * .22;
-  const ellipse = (rx: number, rz: number, angle: number) => rx * rz / Math.hypot(rz * Math.cos(angle), rx * Math.sin(angle));
-
-  // Cloth over the shoulders lies on the skin nearest to it, and moves with that skin.
-  const trunk = Array.from({ length: skin.length / 3 }, (_, i) => i).filter(i => skin[i * 3 + 1] > 1.24 && skin[i * 3 + 1] < 1.72);
-  const nearest = (vertex: Vertex): Weight => {
-    const { x, y, z, w } = vertex;
-    if (y < 1.3) return w;
-    let best = Infinity, found = 0;
-    for (const i of trunk) {
-      const away = (skin[i * 3] - x) ** 2 + (skin[i * 3 + 1] - y) ** 2 + (skin[i * 3 + 2] - z) ** 2;
-      if (away < best) { best = away; found = i; }
-    }
-    const { normal } = model, n = [0, 1, 2].map(k => normal[found * 3 + k]);
-    const clear = (x - skin[found * 3]) * n[0] + (y - skin[found * 3 + 1]) * n[1] + (z - skin[found * 3 + 2]) * n[2], lift = Math.max(0, .0085 - clear);
-    vertex.x += n[0] * lift; vertex.y += n[1] * lift; vertex.z += n[2] * lift;
-    const pull: Weight = [0, 1, 2, 3].map(k => [model.order[model.bone[found * 4 + k]], model.weight[found * 4 + k]]);
-    const arm = pull.reduce((sum, [name, share]) => sum + (/^(deltoid|humerus|shoulder|elbow)/.test(name) ? share : 0), 0), keep = Math.min(arm, .45);
-    const near: Weight = pull.map(([name, share]) => [name, /^(deltoid|humerus|shoulder|elbow)/.test(name) ? share / Math.max(arm, .001) * keep : share / Math.max(.001, 1 - arm) * (1 - keep)]);
-    const blend = smoothstep(y, 1.3, 1.37);
-    return [...near.map(([name, share]): [Bone, number] => [name, share * blend]), ...w.map(([name, share]): [Bone, number] => [name, share * (1 - blend)])]
-      .sort((a, b) => b[1] - a[1]).slice(0, 4);
-  };
-  const chestAt = Array.from({ length: 65 }, (_, i) => girth(false, 1.5, i / 64 * Math.PI * 2));
-  const vest = (y: number, angle: number) => {
-    const body = girth(false, y - .008, angle) + .007;
-    // From the chest the cloth falls almost straight, then gathers into the waistband.
-    const turn = ((angle / (Math.PI * 2)) % 1 + 1) % 1 * 64, fall = chestAt[Math.round(turn)] * lerp(1, .93, smoothstep(armpit - y, 0, .3));
-    const drop = smoothstep(armpit - y, .02, .3), gathered = smoothstep(y, waist - .02, waist + .09);
-    return Math.max(body, lerp(body, fall, gathered)) + crease(angle, y, 1) * .0065 * drop * gathered;
-  };
-  // Above the arms the picture lies flat against the chest and over the shoulder, so its own armholes and collar cut the vest.
-  // Below them it reaches round to the side seams.
-  const half = .199, dot = half / 95, columns = span(28, -1, 1);
-  const over = (x: number, back: boolean, up: number) => {
-    const of = (name: string) => model.drape(name, back, x, up), [y0, z0] = of('base').map(n => n * own);
-    return others.reduce(([y, z], [name, amount]) => { const [a, b] = of(name); return [y + a * amount, z + b * amount]; }, [y0, z0]);
-  };
-  for (const back of [false, true]) {
-    const side = back ? -1 : 1, paint = (px: number, row: number) => sheet(.5 + side * px / 280, row / 640, back);
-    const upper = span(13, 1, 0).map(up => columns.map(t => {
-      const px = t * 95, [y, z] = over(t * half, back, up), [crest] = over(t * half, back, 1), [u, v] = paint(px, lerp(128, seam(Math.abs(px)), clamp((y - armpit) / (crest - armpit), 0, 1)));
-      return { x: t * half, y, z, u, v, w: [['chest', 1]] as Weight };
-    }));
-    const start = upper[upper.length - 1];
-    const lower = span(16, armpit, vestHem).slice(1).map(y => {
-      const drop = (armpit - y) / (armpit - vestHem), edge = lerp(95, vestEdge(128 + drop * 197) - 2, smoothstep(drop, 0, .1)), round = smoothstep(armpit - y, 0, .1);
-      const ends = [1, -1].map(s => walk(angle => vest(y, angle), side * Math.PI / 2, s > 0 ? 0 : side * Math.PI));
-      return columns.map((t, i) => {
-        const px = Math.abs(t) * edge, end = ends[t < 0 ? 1 : 0], [x, z] = end.at(spread(px, edge, end.length, dot)), [u, v] = paint(t * edge, 128 + drop * (197 + (1 - t * t) * 19));
-        return { x: lerp(start[i].x, x, round), y, z: lerp(start[i].z, z, round), u, v, w: mix(y, [[1.42, 'chest'], [1.27, 'spine'], [1.13, 'hips']]) };
-      });
-    });
-    const cloth = [...upper, ...lower];
-    for (const vertex of cloth.flat()) vertex.w = nearest(vertex);
-    sew(cloth, back);
-  }
-
-  // The shorts start as one ring round the hips and part into two legs at the crotch.
-  const rowOf = (y: number) => 353 + (waist - y) / (waist - hem) * 257, crotch = .94;
-  const { at: hip } = model.joints.get('thighL')!, { at: knee } = model.joints.get('kneeL')!;
-  const seat = (y: number, angle: number) => Math.max(vest(Math.max(y, 1.03), angle) + .007, girth(false, Math.max(y, 1), angle) + .012, ellipse(.178, .135, angle)) + crease(angle, y, 4) * .004 * smoothstep(waist - y, .05, .15);
-  for (const back of [false, true]) for (const s of [1, -1]) {
-    const side = back ? -1 : 1, name: Bone = s > 0 ? 'thighL' : 'thighR', shin: Bone = s > 0 ? 'kneeL' : 'kneeR', other: Bone = s > 0 ? 'thighR' : 'thighL';
-    const rows = span(20, waist, hem).map(y => {
-      const row = rowOf(y), outer = shortsEdge(row) - 3, inner = Math.max(0, insideLeg(row) + 2 * smoothstep(row, 470, 500)), low = smoothstep(1.02 - y, 0, .37);
-      const parted = smoothstep(1.05 - y, 0, 1.05 - crotch), middle = s * lerp(hip.x, knee.x, (hip.y - y) / (hip.y - knee.y));
-      const hips = walk(angle => seat(y, angle), side * Math.PI / 2, s > 0 ? 0 : side * Math.PI);
-      const leg = walk(angle => {
-        const flat = s > 0 ? angle : side * Math.PI - angle;
-        return Math.max(girth(true, y, flat) + .011, ellipse(lerp(.1, .118, low), lerp(.128, .142, low), flat)) + crease(flat, y, 7 + s) * lerp(.002, .009, low);
-      }, s > 0 ? side * Math.PI : 0, s > 0 ? 0 : side * Math.PI, middle);
-      const [seam, depth] = leg.at(0), closed = 1 - smoothstep(crotch - y, 0, .07);
-      return span(15).map(t => {
-        const px = inner + (outer - inner) * t, [hx, hz] = hips.at(spread(outer * t, outer, hips.length, .0021)), [lx, lz] = leg.at(t), inside = (1 - t) ** 3;
-        // Both legs meet at one line under the body, so there is never a gap to see through.
-        const x = lerp(hx, lx - seam * inside * closed, parted), z = lerp(hz, lz - depth * inside, parted);
-        const [u, v] = sheet(.5 + side * s * px / 280, (y < hem + .02 ? row + 4 * (1 - Math.abs(t * 2 - 1)) : row) / 640, back);
-        const swing = smoothstep(1.06 - y, 0, .13), own = lerp(1, .5, (1 - smoothstep(t, 0, .4)) * closed), bend = smoothstep(.72 - y, 0, .2);
-        return { x, y, z, u, v, w: [['hips', 1 - swing], [name, swing * own * (1 - bend)], [other, swing * (1 - own)], [shin, swing * own * bend]] as Weight };
-      });
-    });
-    sew(rows.map(row => s > 0 ? row : row.reverse()), back);
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices.flatMap(({ x, y, z }) => [x, y, z]), 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(vertices.flatMap(({ u, v }) => [u, v]), 2));
-  const four = vertices.map(({ w }) => [...w, ...Array.from({ length: 4 }, (): [Bone, number] => ['hips', 0])].slice(0, 4) as Weight);
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(four.flatMap(w => w.map(([name]) => model.order.indexOf(name))), 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(four.flatMap(w => { const all = w.reduce((sum, [, share]) => sum + share, 0); return w.map(([, share]) => share / all); }), 4));
-  geometry.setIndex(index);
-  return geometry;
+/** The kit in one player's size: mixed from the same builds as the body in it, then carried to that body's proportions. */
+function dressed({ kit }: Model, build: Physique['build'], carry: Carry) {
+  const { uv, bone, weight, index, weld, shade, spot, net, room, layout } = kit, flat = Float32Array.from(kit.position);
+  for (const [name, share] of Object.entries(build)) if (share && name !== 'defined') kit.shape(name).forEach((move, i) => { flat[i] += move * share; });
+  const placed = carry(flat, bone, weight), geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(placed, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(facing(placed, index, weld), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
+  geometry.setAttribute('spot', new THREE.BufferAttribute(spot, 3));
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  const picked = (from: ArrayLike<number>, size: number) => Float32Array.from({ length: net.length * size }, (_, i) => from[net[Math.floor(i / size)] * size + i % size]);
+  return { geometry, net: { shape: layout, at: picked(placed, 3), bone: picked(bone, 4), weight: picked(weight, 4), room } };
 }
 
 type HairStyle = { weave: Weave; grow: number; layers: number; sides: number; dense: number; painted: number };
@@ -324,13 +178,13 @@ function crownOf({ position, part, shape }: Model, face: Look['face']) {
 
 /** The shared figure in one player's build, face and colours, with any sleeves and knee pads laid over the skin. */
 function figure(model: Model, look: Look, build: Physique['build'], carry: Carry) {
-  const { position, uv, bone, weight, index, part, order, room, plain, scalp, weld } = model, count = part.length;
+  const { position, uv, bone, weight, index, part, order, room, plain, scalp, weld, shade, under } = model, count = part.length;
   const shaped = Float32Array.from(position);
   for (const [name, share] of [...Object.entries(build), ...Object.entries(look.face)]) if (share) model.shape(name).forEach((move, i) => { shaped[i] += move * share; });
   const placed = carry(shaped, bone, weight), normal = facing(placed, index, weld);
   const tint = (value: string) => new THREE.Color(value).multiplyScalar(1 / room);
   const skin = tint(look.skin), shoe = tint(look.shoe), sock = tint(look.sock), eye = new THREE.Color(1, 1, 1).multiplyScalar(1 / (room * 1.4));
-  const colour = new Float32Array(count * 3), fuzz = new Float32Array(count * 4);
+  const colour = new Float32Array(count * 3), finish = new Float32Array(count * 2), fuzz = new Float32Array(count * 4);
   const hair = new THREE.Color(look.hair), stubble = new THREE.Color(look.beardColour), second = new THREE.Color(look.sole), brow = hair.clone().multiplyScalar(.7);
   const painted = look.cut === 'bald' ? 0 : styles[look.cut].painted;
   // Fair or grey stubble lets the skin through. Laid on solid it looks like paint.
@@ -347,11 +201,14 @@ function figure(model: Model, look: Look, build: Physique['build'], carry: Carry
   };
   for (let i = 0; i < count; i++) {
     [skin, eye, shoe, sock][part[i]].toArray(colour, i * 3);
+    // Eyes are wet and socks are wool. The forehead, nose and shoulders of someone playing hard shine a little.
+    finish[i * 2] = part[i] === 1 ? .5 + shade[i] / 2 : shade[i];
+    finish[i * 2 + 1] = [position[i * 3 + 1] > 1.52 ? .47 : .53, .12, .62, .95][part[i]];
     const [ink, strength] = inkAt(i);
     ink.toArray(fuzz, i * 4);
     fuzz[i * 4 + 3] = strength;
   }
-  const worn = { at: [] as number[], normal: [] as number[], uv: [] as number[], bone: [] as number[], weight: [] as number[], colour: [] as number[], index: [] as number[] };
+  const worn = { at: [] as number[], normal: [] as number[], uv: [] as number[], bone: [] as number[], weight: [] as number[], colour: [] as number[], finish: [] as number[], index: [] as number[] };
   /** How far along a limb a point lies: 0 at the upper joint, 1 at the lower one. */
   const along = (i: number, from: Bone, to: Bone) => {
     const a = model.joints.get(from)!.at, b = model.joints.get(to)!.at, line = b.clone().sub(a);
@@ -368,7 +225,7 @@ function figure(model: Model, look: Look, build: Physique['build'], carry: Carry
         if (!copy.has(i)) {
           copy.set(i, count + worn.at.length / 3);
           for (let k = 0; k < 3; k++) { worn.at.push(placed[i * 3 + k] + normal[i * 3 + k] * .0028); worn.normal.push(normal[i * 3 + k]); }
-          worn.uv.push(...plain); worn.colour.push(...paint.toArray());
+          worn.uv.push(...plain); worn.colour.push(...paint.toArray()); worn.finish.push(shade[i], .82);
           for (let k = 0; k < 4; k++) { worn.bone.push(bone[i * 4 + k]); worn.weight.push(weight[i * 4 + k]); }
         }
         worn.index.push(copy.get(i)!);
@@ -385,10 +242,12 @@ function figure(model: Model, look: Look, build: Physique['build'], carry: Carry
   geometry.setAttribute('normal', new THREE.BufferAttribute(join(normal, worn.normal), 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(join(uv, worn.uv), 2));
   geometry.setAttribute('color', new THREE.BufferAttribute(join(colour, worn.colour), 3));
+  geometry.setAttribute('finish', new THREE.BufferAttribute(join(finish, worn.finish), 2));
   geometry.setAttribute('fuzz', new THREE.BufferAttribute(join(fuzz, worn.at.flatMap((_, i) => i % 3 ? [] : [0, 0, 0, 0])), 4));
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from([...bone, ...worn.bone]), 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(join(weight, worn.weight), 4));
-  geometry.setIndex(new THREE.BufferAttribute(Uint16Array.from([...index, ...worn.index]), 1));
+  const seen = index.filter((_, i) => { const first = i - i % 3; return !(under[index[first]] && under[index[first + 1]] && under[index[first + 2]]); });
+  geometry.setIndex(new THREE.BufferAttribute(Uint16Array.from([...seen, ...worn.index]), 1));
   return { geometry, shaped };
 }
 
@@ -410,8 +269,10 @@ export class Athlete {
   /** How a joint is bent where the figure was drawn. The joint halfway through a bend starts from here. */
   private readonly drawn = {} as Record<Bone, THREE.Quaternion>;
   readonly body: Physique;
+  private readonly cloth: Cloth;
+  private readonly drift: THREE.DataTexture;
 
-  constructor(private readonly model: Model, look: Look, measured: Measured, kit: THREE.Texture, materials: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material>; cloth: (map: THREE.Texture) => THREE.Material }) {
+  constructor(private readonly model: Model, look: Look, measured: Measured, kit: THREE.Texture, materials: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material>; cloth: (map: THREE.Texture, drift: THREE.Texture, net: NetShape) => { look: THREE.Material; shadow?: THREE.Material } }) {
     this.bone = {} as Record<Bone, THREE.Bone>;
     this.rest = {} as Record<Bone, THREE.Vector3>;
     this.body = physiqueOf(measured, { ...model.figure, crown: crownOf(model, look.face) });
@@ -432,7 +293,13 @@ export class Athlete {
     this.hinge = { L: folds('L'), R: folds('R') };
     this.flex = { L: down.clone().cross(model.palm.L), R: down.clone().cross(model.palm.R) };
     const { geometry, shaped } = figure(model, look, this.body.build, carry), light = new THREE.Color(look.skin).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l > .52;
-    this.meshes = [new THREE.SkinnedMesh(geometry, materials.skin[light ? 'light' : 'dark']), new THREE.SkinnedMesh(smooth(refit(tailor(model, this.body.build, shaped), carry)), materials.cloth(kit))];
+    const worn = dressed(model, this.body.build, carry);
+    this.cloth = new Cloth(worn.net, this.body.scale);
+    this.drift = new THREE.DataTexture(this.cloth.picture, this.cloth.width, this.cloth.height, THREE.RGBAFormat, THREE.FloatType);
+    this.drift.needsUpdate = true;
+    const { look: fabric, shadow } = materials.cloth(kit, this.drift, worn.net.shape), shirt = new THREE.SkinnedMesh(worn.geometry, fabric);
+    if (shadow) shirt.customDepthMaterial = shadow;
+    this.meshes = [new THREE.SkinnedMesh(geometry, materials.skin[light ? 'light' : 'dark']), shirt];
     for (const crown of [hairpiece(model, look, shaped), hairpiece(model, look, shaped, true)]) if (crown) this.meshes.push(new THREE.SkinnedMesh(refit(crown.geometry, carry), materials.hair[crown.weave]));
     for (const mesh of this.meshes) {
       mesh.castShadow = true;
@@ -447,6 +314,8 @@ export class Athlete {
   dispose() {
     this.meshes.forEach(mesh => mesh.geometry.dispose());
     (this.meshes[1].material as THREE.Material).dispose();
+    this.meshes[1].customDepthMaterial?.dispose();
+    this.drift.dispose();
     this.skeleton.dispose();
   }
 
@@ -515,6 +384,15 @@ export class Athlete {
       bone[`fingers${end}`].quaternion.setFromAxisAngle(this.flex[end], close);
       bone[`tips${end}`].quaternion.setFromAxisAngle(this.flex[end], close * 1.25);
     }
+  }
+
+  /** Let the loose cloth catch up with the body. `dt` is in seconds; without one the cloth simply goes where the body carries it. */
+  sway(dt?: number) {
+    this.root.updateMatrixWorld(true);
+    this.skeleton.update();
+    if (dt === undefined) this.cloth.rest();
+    else this.cloth.step(this.skeleton.boneMatrices!, dt, this.root.rotation.y);
+    this.drift.needsUpdate = true;
   }
 
   /** Give a joint half the bend of the one it sits on, so the skin turns the corner in two easy steps. */

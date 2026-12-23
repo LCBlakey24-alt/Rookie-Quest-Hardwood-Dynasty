@@ -30,7 +30,7 @@ test('the 3D people are one complete set of files, and every one of them is used
 });
 
 test('every point of the 3D player has a place, a direction, a joint and a part', () => {
-  const each = { position: 3, normal: 3, uv: 2, bone: 4, weight: 4, part: 1, scalp: 1, beard: 1 };
+  const each = { position: 3, normal: 3, uv: 2, bone: 4, weight: 4, part: 1, scalp: 1, beard: 1, shade: 1, under: 1 };
   for (const [name, size] of Object.entries(each)) assert.equal(header.arrays[name].count, points * size, name);
   assert.ok(array('index').every(i => i < points));
   assert.equal(header.arrays.index.count % 3, 0);
@@ -57,10 +57,31 @@ test('every build and face the game asks for is in the file', () => {
   const asked = new Set([...source('looks.ts').matchAll(/\bface\d\b/g), ...source('physique.ts').match(/type Shape = ([^;]+);/)[1].matchAll(/\w+/g)].map(([name]) => name));
   assert.ok(asked.size >= 8, [...asked].join());
   for (const name of asked) assert.equal(header.arrays['shape:' + name]?.count, points * 3, name);
-  assert.deepEqual(header.girth.builds, ['base', 'power', 'thin', 'soft', 'cut', 'mass']);
-  const { rows, turns, builds } = header.girth, { columns, climb } = header.drape;
-  assert.equal(header.arrays.girth.count, builds.length * 2 * rows * turns);
-  assert.equal(header.arrays.drape.count, builds.length * 2 * columns * 2 * climb);
+  assert.deepEqual(header.builds, ['base', 'power', 'thin', 'soft', 'cut', 'mass']);
+});
+
+test('the kit is whole, has been hung on every build, and carries a net for its loose cloth', () => {
+  const cloth = header.arrays['kit:position'].count / 3, { nets, rings, round } = header.net;
+  const each = { uv: 2, bone: 4, weight: 4, shade: 1, spot: 3 };
+  for (const [name, size] of Object.entries(each)) assert.equal(header.arrays['kit:' + name].count, cloth * size, name);
+  for (const build of header.builds.slice(1)) assert.equal(header.arrays['kit:shape:' + build].count, cloth * 3, build);
+  assert.ok(array('kit:index').every(i => i < cloth) && header.arrays['kit:index'].count % 3 === 0);
+  const weight = array('kit:weight'), bone = array('kit:bone'), names = header.bones.map(({ name }) => name);
+  for (let i = 0; i < cloth; i++) {
+    const four = [...weight.subarray(i * 4, i * 4 + 4)];
+    assert.equal(four.reduce((sum, n) => sum + n, 0), 255, 'point ' + i);
+    assert.ok(four.every((n, k) => n || four.slice(k).every(rest => !rest)), 'joints that do not pull come last');
+    // A vest never follows an elbow, nor shorts a shin.
+    for (let k = 0; k < 4; k++) if (four[k]) assert.match(names[bone[i * 4 + k]], /^(hips|spine|chest|neck|clavicle.|deltoid.|humerus.|shoulder.|seat.|thigh.|patella.)$/);
+  }
+  assert.equal(header.arrays['kit:net'].count, nets * rings * round);
+  assert.equal(header.arrays['kit:room'].count, nets * rings * round);
+  assert.ok(array('kit:net').every(i => i < cloth) && array('kit:room').every(n => n >= 3), 'the net starts clear of the skin');
+  const spot = array('kit:spot');
+  for (let i = 0; i < cloth; i++) assert.ok(spot[i * 3] <= 240 && spot[i * 3 + 1] <= (rings - 1) * 30 && spot[i * 3 + 2] < nets, 'point ' + i);
+  // Skin that is never drawn lies behind cloth: not on the arms, the neck, the head or the lower legs.
+  const under = array('under'), position = array('position'), { scale } = header.arrays.position;
+  for (let i = 0; i < points; i++) if (under[i]) { const y = position[i * 3 + 1] * scale; assert.ok(y > .8 && y < 1.65 && Math.abs(position[i * 3] * scale) < .3, 'point ' + i); }
 });
 
 test('every spectator can sit, lean in and stand up to cheer, and is light enough to fill an arena', () => {

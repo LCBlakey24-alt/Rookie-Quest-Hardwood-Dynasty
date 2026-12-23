@@ -11,6 +11,7 @@ import { Athlete, type Weave } from './body';
 import { crowdModel } from './crowd';
 import { measurementsOf, playerLook, squadNumber } from './looks';
 import { Polish, reflects } from './polish';
+import { clothMaterials, knit, pores, skinMaterial } from './surfaces';
 import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet, wallTexture } from './textures';
 
 export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; floor: SVGSVGElement };
@@ -32,7 +33,9 @@ export class CourtView {
   private readonly sizes = new Map<string, ReturnType<typeof measurementsOf>>();
   private readonly owned: { dispose: () => void }[] = [];
   private model?: Model;
-  private paints?: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material> };
+  private paints?: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material>; cloth: ConstructorParameters<typeof Athlete>[4]['cloth'] };
+  /** Whether loose cloth moves by itself. */
+  private flowing = true;
   private hall?: Hall;
   private match?: MatchLook;
   private sheets?: Record<Side, KitSheet>;
@@ -85,20 +88,10 @@ export class CourtView {
     const floor = await floorTexture(match.floor, match.neutral ? '' : match.home.name, face, wide);
     if (this.gone) { [floor, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
     this.model = model;
-    const hair = this.own(model.skins.hair);
-    const skin = (map: THREE.Texture) => {
-      const material = this.own(new THREE.MeshStandardMaterial({ map: this.own(map), vertexColors: true, roughness: .55 }));
-      // Hairlines, brows, beards and the second colour of the trainers: painted where the hair picture says, in this player's own colour.
-      material.onBeforeCompile = shader => {
-        shader.uniforms.hairMap = { value: hair };
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 fuzz;\nvarying vec4 vFuzz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFuzz = fuzz;');
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D hairMap;\nvarying vec4 vFuzz;')
-          .replace('#include <color_fragment>', '#include <color_fragment>\nfloat grown = texture2D(hairMap, vMapUv).r;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vFuzz.rgb * mix(.45, 1.12, smoothstep(.55, 1., grown)), min(1., grown * 1.6) * vFuzz.a);');
-      };
-      return material;
-    };
+    const hair = this.own(model.skins.hair), fine = this.own(pores()), weave = this.own(knit());
     const locks = (weave: Weave) => this.own(new THREE.MeshStandardMaterial({ map: this.own(hairTexture(weave)), vertexColors: true, alphaTest: .3, alphaToCoverage: true, roughness: .85 }));
-    this.paints = { skin: { dark: skin(model.skins.dark), light: skin(model.skins.light) }, hair: { strands: locks('strands'), curls: locks('curls'), rows: locks('rows') } };
+    this.paints = { skin: { dark: this.own(skinMaterial(this.own(model.skins.dark), hair, fine)), light: this.own(skinMaterial(this.own(model.skins.light), hair, fine)) }, hair: { strands: locks('strands'), curls: locks('curls'), rows: locks('rows') },
+      cloth: (map, drift, net) => clothMaterials(map, weave, drift, net) };
     this.match = match;
     this.sheets = { home, away };
     const theme = clubTheme(match.home), strip = clubStrip(match.home, 'home'), other = away.strip;
@@ -140,8 +133,7 @@ export class CourtView {
     if (!athlete && this.match && this.sheets && this.model && this.paints) {
       const team = this.match[side], player = team.roster.find(row => row.id === id) ?? { id };
       const shirt = this.own(shirtTexture(this.sheets[side], name.trim().split(/\s+/u).at(-1) ?? '', squadNumber(team, id)));
-      athlete = new Athlete(this.model, playerLook(player, team, this.match.kits[side]), this.measured(side, id), shirt, { ...this.paints,
-        cloth: map => new THREE.MeshStandardMaterial({ map, alphaTest: .4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .8 }) });
+      athlete = new Athlete(this.model, playerLook(player, team, this.match.kits[side]), this.measured(side, id), shirt, this.paints);
       this.people.set(key, athlete);
       this.owned.push(athlete);
       this.scene.add(athlete.root);
@@ -154,10 +146,13 @@ export class CourtView {
     this.renderer.setSize(Math.max(2, width), Math.max(2, height), false);
     this.camera.aspect = width / Math.max(1, height);
   }
-  /** The polish goes first, then pixels, then the finer shadow. Returns false once there is nothing left to give up. */
+  /** The polish goes first, then the moving cloth, then pixels, then the finer shadow. Returns false once there is nothing left to give up. */
   lighten() {
     if (this.polish.on) this.polish.on = false;
-    else if (this.ratio > .75) {
+    else if (this.flowing) {
+      this.flowing = false;
+      this.people.forEach(athlete => athlete.sway());
+    } else if (this.ratio > .75) {
       this.ratio = Math.max(.7, this.ratio * .75);
       this.renderer.setPixelRatio(this.ratio);
     } else if (this.key.shadow.mapSize.x > 1024) {
@@ -181,6 +176,7 @@ export class CourtView {
       present.add(key);
       athlete.root.visible = true;
       athlete.pose(actor, time);
+      if (this.flowing) athlete.sway(dt);
       if (key === extra.focus) {
         this.marker.visible = true;
         this.marker.position.set(actor.x, .012, actor.z);

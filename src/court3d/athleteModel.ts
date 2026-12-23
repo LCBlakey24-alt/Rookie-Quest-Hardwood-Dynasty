@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { modelFile, modelFolder, once, type Arrays } from './files';
+import type { NetShape } from './cloth';
 import type { Figure } from './physique';
 
 // The body every player on the 3D court shares: one figure, its joints, the other bodies it can be mixed with, five other
@@ -28,9 +29,17 @@ export function parentBone(bone: Bone) {
 type Header = {
   parts: ['skin', 'eye', 'shoe', 'sock']; room: number; plain: [number, number]; palm: Record<End, number[]>;
   bones: { name: Bone; at: number[]; turn: number[] }[]; measure: Omit<Figure, 'at'>;
-  drape: { armpit: number; step: number; columns: number; climb: number };
-  girth: { from: number; step: number; rows: number; turns: number; builds: string[] };
-  arrays: Arrays;
+  net: NetShape; builds: string[]; arrays: Arrays;
+};
+
+/** The vest and shorts, cut from flat panels and hung on the figure until they settled, once for each of its builds. */
+export type Kit = {
+  position: Float32Array; uv: Float32Array; bone: Uint8Array; weight: Float32Array; index: Uint16Array; weld: Uint32Array; shade: Float32Array;
+  shape: (name: string) => Float32Array;
+  /** Where each point lies on the net that moves the loose cloth: 240ths of the way round, 30ths of a ring down, and which net. */
+  spot: Uint8Array;
+  /** The points of the kit that make the net, and how far each can move in before it meets the skin. */
+  net: Uint16Array; room: Float32Array; layout: NetShape;
 };
 
 export type Model = {
@@ -38,6 +47,9 @@ export type Model = {
   /** How thickly hair can grow at each point: on the scalp, and as a beard. */
   scalp: Float32Array; beard: Float32Array;
   shape: (name: string) => Float32Array;
+  /** How open each point is to the light, and whether it lies wholly behind the kit. */
+  shade: Float32Array; under: Uint8Array;
+  kit: Kit;
   /** The first point that shares each point's place. The picture's seams split the surface, but light should not show them. */
   weld: Uint32Array;
   figure: Figure;
@@ -48,11 +60,6 @@ export type Model = {
   room: number;
   /** A spot in the picture with no detail, for anything of one flat colour. */
   plain: [number, number];
-  /** How far a build's bare trunk or thigh reaches from its middle at a height and direction. */
-  girth: (build: string, leg: boolean, y: number, angle: number) => number;
-  /** Height of the armpit, and the way over the shoulder from there: `up` runs from 0 to 1 at the seam on top. Gives height and depth. */
-  armpit: number;
-  drape: (build: string, back: boolean, x: number, up: number) => [number, number];
   skins: Record<'dark' | 'light' | 'hair', THREE.Texture>;
 };
 
@@ -61,45 +68,29 @@ function inOrder(bones: Bone[]) {
   return [...bones].sort((a, b) => depth(a) - depth(b));
 }
 
-/** The figure is fetched once. */
-export const bodyModel = once(async (): Promise<Omit<Model, 'skins'>> => {
-  const { header, raw, scaled } = await modelFile<Header>('athlete');
-  const { from, step, rows, turns, builds } = header.girth, girths = scaled('girth');
-  const { armpit, step: strip, columns, climb } = header.drape, drapes = scaled('drape');
-  // Where the arms and legs join, the trunk has no surface of its own. Carry the nearest measured height across.
-  for (let block = 0; block < builds.length * 2; block++) for (let turn = 0; turn < turns; turn++) {
-    const spot = (row: number) => (block * rows + row) * turns + turn;
-    const known = Array.from({ length: rows }, (_, row) => row).filter(row => girths[spot(row)] > 0);
-    for (let row = 0; row < rows; row++) if (girths[spot(row)] <= 0) {
-      const near = known.reduce((best, one) => Math.abs(one - row) < Math.abs(best - row) ? one : best, known[0] ?? 0);
-      girths[spot(row)] = -girths[spot(near)];
-    }
-    for (let row = 0; row < rows; row++) girths[spot(row)] = Math.abs(girths[spot(row)]);
-  }
-  const position = scaled('position'), seen = new Map<string, number>(), at = new Map(header.bones.map(({ name, at }) => [name, at as [number, number, number]]));
-  const weld = Uint32Array.from({ length: position.length / 3 }, (_, i) => {
+function welded(position: Float32Array) {
+  const seen = new Map<string, number>();
+  return Uint32Array.from({ length: position.length / 3 }, (_, i) => {
     const key = [0, 1, 2].map(k => Math.round(position[i * 3 + k] * 1e5)).join();
     if (!seen.has(key)) seen.set(key, i);
     return seen.get(key)!;
   });
+}
+
+/** The figure is fetched once. */
+export const bodyModel = once(async (): Promise<Omit<Model, 'skins'>> => {
+  const { header, raw, scaled } = await modelFile<Header>('athlete');
+  const position = scaled('position'), kit = scaled('kit:position'), at = new Map(header.bones.map(({ name, at }) => [name, at as [number, number, number]]));
   return {
-    weld, figure: { ...header.measure, at: joint => at.get(joint)! },
+    weld: welded(position), shade: scaled('shade'), under: raw('under') as Uint8Array, figure: { ...header.measure, at: joint => at.get(joint)! },
     position, normal: scaled('normal'), uv: scaled('uv'), bone: raw('bone') as Uint8Array, weight: scaled('weight'), index: raw('index') as Uint16Array, part: raw('part') as Uint8Array,
     scalp: scaled('scalp'), beard: scaled('beard'),
     shape: name => scaled('shape:' + name), order: header.bones.map(({ name }) => name), chain: inOrder(header.bones.map(({ name }) => name)), room: header.room, plain: header.plain,
     joints: new Map(header.bones.map(({ name, at, turn }) => [name, { at: new THREE.Vector3(...at), turn: new THREE.Matrix4().setFromMatrix3(new THREE.Matrix3().set(...turn as Parameters<THREE.Matrix3['set']>)) }])),
     palm: { L: new THREE.Vector3(...header.palm.L), R: new THREE.Vector3(...header.palm.R) },
-    armpit,
-    drape: (build, back, x, up) => {
-      const block = (builds.indexOf(build) * 2 + (back ? 1 : 0)) * columns, column = Math.min(columns - 1.001, Math.abs(x) / strip), rung = Math.max(0, Math.min(climb - 1.001, up * (climb - 1)));
-      const c = Math.floor(column), r = Math.floor(rung), at = (a: number, b: number, k: number) => drapes[((block + a) * 2 + k) * climb + b];
-      const get = (k: number) => THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(c, r, k), at(c + 1, r, k), column - c), THREE.MathUtils.lerp(at(c, r + 1, k), at(c + 1, r + 1, k), column - c), rung - r);
-      return [get(0), get(1)];
-    },
-    girth: (build, leg, y, angle) => {
-      const block = (builds.indexOf(build) * 2 + (leg ? 1 : 0)) * rows, row = Math.max(0, Math.min(rows - 1.001, (y - from) / step)), turn = ((angle / (Math.PI * 2)) % 1 + 1) % 1 * turns;
-      const r = Math.floor(row), t = Math.floor(turn), at = (a: number, b: number) => girths[(block + a) * turns + b % turns];
-      return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(r, t), at(r, t + 1), turn - t), THREE.MathUtils.lerp(at(r + 1, t), at(r + 1, t + 1), turn - t), row - r);
+    kit: {
+      position: kit, uv: scaled('kit:uv'), bone: raw('kit:bone') as Uint8Array, weight: scaled('kit:weight'), index: raw('kit:index') as Uint16Array, weld: welded(kit),
+      shade: scaled('kit:shade'), spot: raw('kit:spot') as Uint8Array, shape: name => scaled('kit:shape:' + name), net: raw('kit:net') as Uint16Array, room: scaled('kit:room'), layout: header.net,
     },
   };
 });
