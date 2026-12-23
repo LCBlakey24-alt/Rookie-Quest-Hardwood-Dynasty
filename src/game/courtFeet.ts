@@ -63,8 +63,9 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
     return Math.hypot(now.x + Math.cos(now.heading) * half * side - fall.x, now.z - Math.sin(now.heading) * half * side - fall.z)
       + Math.max(0, Math.abs(wrap(fall.yaw - now.heading)) - .3) * .3 * size;
   };
+  const runs = (i: number) => Math.min(body[i].speed, body[index(i * step + .2)].speed) > 2.2;
   for (let i = 0; i <= count; i++) {
-    const now = i * step, { speed } = body[i], flying = Math.min(speed, body[index(now + .2)].speed) > 2.2;
+    const now = i * step, { speed } = body[i], flying = runs(i);
     // The foot in the worse place goes first.
     for (const foot of strain(0, i) >= strain(1, i) ? [0, 1] : [1, 0]) {
       if (swing[foot] > now) continue;
@@ -72,12 +73,14 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
       const rising = !!leap && now >= leap.up && fall.on < leap.up;
       if (!rising) {
         const pull = strain(foot, i);
-        if (now > seconds - (speed > 1.8 ? .09 : .2) || (before && now > leap.up - (leap.single && foot !== spring ? .06 : pull > .55 * size ? .17 : .2))) continue;
+        if (now > seconds - (speed > 1.8 || pull > .5 * size ? .09 : .2) || (before && now > leap.up - (leap.single && foot !== spring ? .06 : pull > .55 * size ? .17 : .2))) continue;
         const done = turn(i, foot) - Math.floor(turn(i, foot)) >= share[i] && Math.floor(turn(i, foot)) > cycle[foot];
         const paced = speed > .3 && done && now - fall.on > .1 && (planted || flying);
         // Players often hop into a jump shot, with both feet in the air for a moment.
         const hop = before && !leap.single && speed > 1 && leap.up - now < .42;
-        const caught = now - fall.on > .14 && (planted || hop ? pull > (speed > .3 ? .6 : .17) * size : flying && pull > .74 * size);
+        // The slower they are going, the less they can lean away from their feet before one has to move.
+        const loose = speed > .3 ? .24 + .17 * Math.min(speed, 2.1) : .17;
+        const caught = now - fall.on > .14 && (planted || hop ? pull > loose * size : (flying || speed > 1) && pull > (flying ? .74 : .86) * size);
         if (!paced && !caught) continue;
       }
       const lap = Math.floor(turn(i, foot));
@@ -85,7 +88,11 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
       while (land < count && turn(land, foot) < lap + 1) land++;
       let on = clamp(land * step, now + .2, now + (flying ? .44 : speed > 2 ? .33 : .42));
       if (rising) on = leap.down;
-      else if (before && on > leap.up - .1) on = leap.single ? leap.down : Math.max(now + .12, leap.up - .1);
+      else if (before && on > leap.up - .1) on = leap.single && foot !== spring ? leap.down : Math.max(now + .12, leap.up - .1);
+      // Somebody braking or turning puts this foot down early, before the body has left the other one behind.
+      if (planted && on !== leap?.down) for (let k = index(now + .15); k < count && k * step < on; k++) if (!runs(k) && strain(1 - foot, k) > .6 * size) on = k * step;
+      // A run into a jump off both feet: this one lands late enough to be still under them when they go up.
+      if (before && !leap.single) while (on < Math.min(leap.up - .12, now + .44) && Math.hypot(body[index(leap.up)].x - body[index(on)].x, body[index(leap.up)].z - body[index(on)].z) > size) on += step;
       on = Math.min(on, seconds);
       let leave = index(on);
       while (leave < count && turn(leave, foot) < lap + 1 + share[leave]) leave++;

@@ -344,7 +344,8 @@ export class Person {
       const reach = (length.thigh + length.shin) * .994;
       low = Math.max(low, foot.load * (hips.y + joint.y - ankle[end].y - Math.sqrt(Math.max(.05, reach * reach - far * far))));
     }
-    hips.y -= low;
+    // Past a deep lunge the foot that is left behind comes up instead: nobody drops into the splits.
+    hips.y -= low < .14 ? low : .14 + .16 * (1 - Math.exp((.14 - low) / .16));
     for (const [end, foot, s] of [['L', left, 1], ['R', right, -1]] as const) this.stride(end, foot, foot.yaw - actor.heading, crouch, s);
     bone.spine.quaternion.copy(turn(actor.lean * .36 + crouch * .22, twist * .38 - swivel * .75, -tilt * .25 - drop * .6 + shift * .7));
     bone.chest.quaternion.copy(turn(actor.lean * .22 + crouch * .12 - Math.min(1, lift / .2) * .06 + breath * 2, twist * .46 - swivel * .95, -tilt * .15 - drop * .4));

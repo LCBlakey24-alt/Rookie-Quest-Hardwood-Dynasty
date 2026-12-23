@@ -300,5 +300,5 @@ test('in three dimensions recorded plays join up, nobody skates or spins, and th
       last = { ball: was.ball, actors: was.actors };
     }
   }
-  assert.ok(held > 20000); assert.ok(stretched / planted < .002, `${stretched} of ${planted} planted feet were out of reach`);
+  assert.ok(held > 20000); assert.ok(stretched / planted < .0002, `${stretched} of ${planted} planted feet were out of reach`);
 });
