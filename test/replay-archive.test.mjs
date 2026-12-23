@@ -21,7 +21,7 @@ const { packBrowserSave, compressText, decompressText } = await load('savePackin
 function play(seed, fixtureId, side = 'home') {
   const [home, away] = side === 'home' ? teams : [teams[1], teams[0]];
   const match = startMatch(home, away, { tipOffOnly: true, collectSpots: true,
-    competitionRulesId: fixtureId ? NABL_RULES.id : BSBL_RULES.id, engineVersion: 6 });
+    competitionRulesId: fixtureId ? NABL_RULES.id : BSBL_RULES.id });
   const rng = createSeededRng(seed);
   let live = startLiveCoaching(match, side);
   while (!liveTime(live).finished) live = tickLiveCoaching(match, live, rng);

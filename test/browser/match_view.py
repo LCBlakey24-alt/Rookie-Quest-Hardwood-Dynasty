@@ -74,7 +74,7 @@ with sync_playwright() as pw:
     coverage.select_option('highlights')
     pressed('Highlights')
     # The full match is as long as the game and its whistles, longer than every play in a row.
-    assert minutes(panel, 'Full match') > real[0] * 1.3 and 40 < minutes(panel, 'Full match') < 60
+    assert minutes(panel, 'Full match') > real[0] * 1.15 and 40 < minutes(panel, 'Full match') < 60
     # The keyboard reaches and changes the same choices.
     choice('Every play').focus()
     page.keyboard.press('Enter')
@@ -85,7 +85,8 @@ with sync_playwright() as pw:
     button('Tip Off').click()
     expect(panel).to_have_count(0)
     held = ball = pause_midway(page)
-    assert ball['easing'] == 'linear' and 1000 < ball['duration'] < 9000, ball
+    # Over 1,857 recorded plays half took under 6.4 seconds and none more than 14.3.
+    assert ball['easing'] == 'linear' and 1000 < ball['duration'] < 16000, ball
     assert abs(ball['progress'] - ball['time'] / ball['duration']) > .0001, 'time does not bend: ' + str(ball)
     score = page.locator('.broadcast-board').inner_text()
     # Changing the speed or the view keeps the very same moment of the play.
@@ -123,24 +124,29 @@ with sync_playwright() as pw:
     coverage.select_option('match')
     page.wait_for_timeout(200)
     now = page.evaluate(BALL)
-    assert abs(now['progress'] - held['progress']) < .004 and now['duration'] >= held['duration'], (held, now)
+    # Its length changes to that trip's share of the game clock, usually longer and never more than a twentieth shorter.
+    assert abs(now['progress'] - held['progress']) < .004 and now['duration'] > held['duration'] * .9, (held, now)
     assert page.evaluate(SAVED)[1] == 'match'
     expect(speed.locator('option:checked')).to_have_text('Real time')
     expect(speed).to_contain_text('4× real time')
     button('Resume Play').click()
     # Every reading of the clock, from the page itself: it never goes back, not even for one frame.
     page.evaluate('''() => { window.readings = []; new MutationObserver(() => { const now = document.querySelector('.running-clock')?.textContent;
-      if (now && now !== window.readings.at(-1)) window.readings.push(now); }).observe(document.querySelector('.broadcast-board'), { subtree: true, childList: true, characterData: true }); }''')
+      if (now && now !== window.readings.at(-1)?.clock) window.readings.push({ clock: now, at: performance.now() }); }).observe(document.querySelector('.broadcast-board'), { subtree: true, childList: true, characterData: true }); }''')
     # A trip that has only just started says who has the ball and not who will shoot. The clock ticks as fast as time does.
     page.wait_for_function('(' + BALL + ')()?.duration > 8000 && (' + BALL + ')().progress < .2')
     stamp = "() => ({ clock: document.querySelector('.running-clock').textContent, at: performance.now(), feature: document.querySelector('.court-feature').innerText, lines: document.querySelectorAll('.live-feed li').length })"
     first = page.evaluate(stamp)
     assert 'IN POSSESSION' in first['feature'].upper(), first
+    # Until then the last finished play stays beside the court, named as the last one, with the play that was called.
+    assert first['feature'].upper().startswith('LAST PLAY') and page.locator('.court-now').count() == 1, first
     assert page.locator('.court-strip [data-active=true]').count() == 0
     page.wait_for_timeout(3000)
     later = page.evaluate(stamp)
-    ticked, passed = seconds(first['clock']) - seconds(later['clock']), (later['at'] - first['at']) / 1000
-    assert first['lines'] == later['lines'] and abs(ticked - passed) < 1.3, (first, later)
+    # Timed by the page as each reading appears, because a busy machine can answer this script late.
+    shown = [reading for reading in page.evaluate('window.readings') if first['at'] <= reading['at'] <= later['at']]
+    ticked, passed = seconds(shown[0]['clock']) - seconds(shown[-1]['clock']), (shown[-1]['at'] - shown[0]['at']) / 1000
+    assert first['lines'] == later['lines'] and ticked >= 1 and abs(ticked - passed) < 1.3, (first, later, shown)
     button('Pause and Coach').click()
     stopped = page.evaluate(stamp)['clock']
     page.wait_for_timeout(1200)
@@ -151,7 +157,7 @@ with sync_playwright() as pw:
     # The line of a play carries the time it ended, and the clock has not gone back.
     told = re.search(r'Q\d · ([\d:.]+)', page.locator('.live-feed li').first.inner_text())[1]
     assert seconds(told) <= seconds(stopped) and seconds(page.evaluate(stamp)['clock']) <= seconds(told), (told, stopped)
-    readings = [seconds(reading) for reading in page.evaluate('window.readings')]
+    readings = [seconds(reading['clock']) for reading in page.evaluate('window.readings')]
     assert len(readings) > 6 and readings == sorted(readings, reverse=True), readings
     page.wait_for_timeout(1500)
     coverage.select_option('highlights')

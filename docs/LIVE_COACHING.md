@@ -24,7 +24,7 @@ On the 2D court, circles are the home side and squares are the visitors. Markers
 
 ### Why it mattered
 
-Once a play is over, the panel beside the court names the play that was called, what the defence did and whether the player with the ball read it. When the play changed something, a **Why it mattered** line says what:
+Once a play is over, the panel beside the court names the play that was called, what the defence did and whether the player with the ball read it. In a full match the panel keeps the last play until the next one takes shape, with a line saying who has the ball now. When the play changed something, a **Why it mattered** line says what:
 
 - the lead: a lead change late on, a comeback from six or more down, a tie broken, a run of eight or more points, the first lead of ten or twenty
 - your plans: a play that keeps working or keeps failing, after at least four shots

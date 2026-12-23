@@ -13,7 +13,7 @@ import { squadNumber } from '../court3d/looks';
 import { CourtCrew } from './CourtCrew';
 import { ballPath, framing, jumpPath, playerPath, releaseAt, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
 import { linesFor } from '../game/courtLines';
-import { playMeaning } from '../game/playMeaning';
+import { lastPlay, playMeaning } from '../game/playMeaning';
 import type { CourtAction, CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -211,9 +211,10 @@ export function TacticalCourt(props: Props) {
   const focusId = early ? undefined : a?.kind === 'substitution' ? a.secondaryId ?? a.playerId
     : pending && defending ? a.secondaryId : pending && a?.kind === 'rebound' ? undefined : a?.playerId;
   const focusSide = early ? undefined : pending && defending ? scene.attack : a?.side;
-  const focusRow = focusSide && box?.find(row => row.teamId === props[focusSide].id && row.playerId === focusId);
-  const focus = focusSide && (focusRow ? reportPlayer(props[focusSide], focusRow)
-    : props[focusSide].roster.find(player => player.id === focusId));
+  const playerOf = (id: string, side: Side) => {
+    const row = box?.find(entry => entry.teamId === props[side].id && entry.playerId === id);
+    return row ? reportPlayer(props[side], row) : props[side].roster.find(player => player.id === id);
+  };
   const colours = {
     home: clubStrip(home,kits?.home ?? 'home'),
     away: clubStrip(away,kits?.away ?? 'away'),
@@ -221,8 +222,16 @@ export function TacticalCourt(props: Props) {
   const nameOf = (id: string, side: Side) => box?.find(row => row.playerId === id && row.teamId === props[side].id)?.playerName ??
     props[side].roster.find(p => p.id === id)?.name ?? 'Player';
   const stamp = frame && !pending ? lines[frame.index]?.split(' · ') : undefined;
-  const meaning = frame && !pending && !early ? playMeaning(frames,position,{rules:props.rules,club:side => props[side].name,nameOf,mine:props.subSide}) : undefined;
-  const spot = !early && a?.spot && courtSpots.find(s => s.id === a.spot)?.label;
+  // A running match goes straight into the next trip, so the panel keeps the last finished play until this one takes shape.
+  const about = {rules:props.rules,club:(side: Side) => props[side].name,nameOf,mine:props.subSide};
+  const own = frame && !pending ? playMeaning(frames,position,about) : undefined;
+  const recap = frame?.beat && (early || a?.kind === 'rebound' && !own?.why && (pending || !paused)) ? lastPlay(frames,position,about) : undefined;
+  const meaning = recap ? recap.meaning : own;
+  const shown = recap ? recap.frame.action : early ? undefined : a;
+  const result = recap ? lines[recap.frame.index]?.split(' · ') : stamp;
+  const panel = recap ? {id:recap.frame.action.playerId,side:recap.frame.action.side} : focusSide && focusId ? {id:focusId,side:focusSide} : undefined;
+  const person = panel && playerOf(panel.id,panel.side);
+  const spot = shown?.spot && courtSpots.find(s => s.id === shown.spot)?.label;
   const aimed = a && ['make','miss','freeThrows','block'].includes(a.kind);
   const arc = aimed && flight.filter(step => step.offset >= releaseAt(previous,scene));
   const ball = scene.ball;
@@ -357,22 +366,22 @@ export function TacticalCourt(props: Props) {
       </div>
     </div>
     <div className="court-studio">
-      <div className="court-feature" key={frame?.index}>
+      <div className="court-feature" key={(recap?.frame ?? frame)?.index}>
         <div className="court-kicker">
-          {frame ? <><span>{between && 'Last play · '}{livePeriodLabel(frame.period,props.rules)} · Play {position+1}</span>
-            {!pending && a?.points ? <b>+{a.points} {a.points === 1 ? 'PT' : 'PTS'}</b> : null}</> : <span>{between ? 'Live coverage' : 'Opening lineup'}</span>}
+          {frame ? <><span>{(between || recap) && 'Last play · '}{livePeriodLabel((recap?.frame ?? frame).period,props.rules)} · Play {(recap?.position ?? position)+1}</span>
+            {(recap || !pending) && shown?.points ? <b>+{shown.points} {shown.points === 1 ? 'PT' : 'PTS'}</b> : null}</> : <span>{between ? 'Live coverage' : 'Opening lineup'}</span>}
         </div>
-        {focusSide && focusId && <div className="court-identity">
-          {focus && <PlayerPortrait player={focus} team={props[focusSide]} kitSide={kits?.[focusSide] ?? focusSide} decorative compact />}
-          <div><small>{props[focusSide].shortName}{focus && ' · '+focus.position}</small>
-            <strong>{nameOf(focusId,focusSide)}</strong></div>
+        {panel && <div className="court-identity">
+          {person && <PlayerPortrait player={person} team={props[panel.side]} kitSide={kits?.[panel.side] ?? panel.side} decorative compact />}
+          <div><small>{props[panel.side].shortName}{person && ' · '+person.position}</small>
+            <strong>{nameOf(panel.id,panel.side)}</strong></div>
         </div>}
-        {early && scene.attack && <div className="court-identity"><div><small>{props[scene.attack].shortName}</small><strong>{props[scene.attack].name}</strong></div></div>}
-        <div className="court-outcome" key={pending ? 'live' : 'result'}>
-          <h2>{action}</h2>
-          {stamp && <p>{stamp.slice(2).join(' · ')}</p>}
-          {meaning?.why && <p className="court-why"><b>Why it mattered</b>{meaning.why}</p>}
-          {meaning?.call && <p className="court-call">{meaning.call}</p>}
+        {early && !recap && scene.attack && <div className="court-identity"><div><small>{props[scene.attack].shortName}</small><strong>{props[scene.attack].name}</strong></div></div>}
+        <div className="court-outcome" key={pending && !recap ? 'live' : 'result'}>
+          <h2>{recap ? playLabel(recap.frame.action) : action}</h2>
+          {result && <p>{result.slice(2).join(' · ')}</p>}
+          {meaning?.why && <div className="court-why"><b>Why it mattered</b>{meaning.why}</div>}
+          {meaning?.call && <div className="court-call">{meaning.call}</div>}
           {!a && <p>{between ? 'Waiting for the next highlight. Follow every possession in the play-by-play.'
             : 'The starting fives are set. Pause at any time to review the action or coach the next minute.'}</p>}
         </div>
@@ -385,10 +394,11 @@ export function TacticalCourt(props: Props) {
             </div>;
           })}
         </div>}
-        {!pending && a?.assistId && <p className="court-assist">Assist · {nameOf(a.assistId,a.side)}</p>}
-        {(spot || a?.defence) && <div className="court-notes">
-          {spot && <span>{spot}</span>}{a?.defence && <span>{a.defence} defence</span>}
+        {(recap || !pending) && shown?.assistId && <p className="court-assist">Assist · {nameOf(shown.assistId,shown.side)}</p>}
+        {(spot || (shown ?? a)?.defence) && <div className="court-notes">
+          {spot && <span>{spot}</span>}{(shown ?? a)?.defence && <span>{(shown ?? a)!.defence} defence</span>}
         </div>}
+        {recap && <p className="court-now">{early && scene.attack ? <><b>{props[scene.attack].shortName}</b> in possession</> : pending || !a ? 'Loose ball' : <><b>{playLabel(a)}</b> {nameOf(a.playerId,a.side)}</>}</p>}
       </div>
       {controls}
       <small className="court-disclosure">Recorded plays · Illustrated movement</small>

@@ -30,7 +30,7 @@ function callOf(action: CourtAction, play: RecordedPlay, surname: (id: string) =
   const who = (part: typeof parts[number]) => surname(play.five[parts.indexOf(part)]), doer = who(passes.has(option.id) ? option.from ?? option.by : option.by), reader = who(plan.reader);
   // Without knowing what the defence showed there is nothing to say about the choice.
   const did = !look || play.seen === undefined ? `${look ? look[0].toUpperCase() + look.slice(1) + '. ' : ''}${doer} ${answer}`
-    : `${look[0].toUpperCase()}${look.slice(1)}. ${reader} ${play.seen ? 'read it' : 'missed it'}${doer === reader ? '' : ','} and ${doer === reader ? '' : doer + ' '}${answer}`;
+    : `${look[0].toUpperCase()}${look.slice(1)}. ${reader} ${play.seen ? 'read it' : 'did not see it'}${doer === reader ? '' : ','} and ${doer === reader ? '' : doer + ' '}${answer}`;
   return `${name}. ${did}.${choice === 'improvised' ? ' It was improvised.' : ''}`;
 }
 
@@ -128,4 +128,15 @@ export function playMeaning(frames: readonly CourtFrame[], position: number, abo
   const { action } = frame, attack = attackOf(action), play = usablePlay(action.play, frame[attack], frame[other(attack)]);
   const rows = history(frames, position), why = rows && whyOf(rows, about);
   return { ...(play && { call: callOf(action, play, id => about.nameOf(id, attack).trim().split(/\s+/).at(-1)!) }), ...(why && { why }) };
+}
+
+/** The last play before this one worth keeping in front of the manager while the next takes shape. A rebound gives way to the
+ * shot it came from, unless there is something to say about the rebound itself. */
+export function lastPlay(frames: readonly CourtFrame[], position: number, about: About) {
+  for (let i = position - 1; i >= 0 && frames[i].period === frames[position]?.period; i--) {
+    const { kind } = frames[i].action;
+    if (kind === 'substitution') continue;
+    const meaning = playMeaning(frames, i, about);
+    if (kind !== 'rebound' || meaning.why) return { frame: frames[i], position: i, meaning };
+  }
 }

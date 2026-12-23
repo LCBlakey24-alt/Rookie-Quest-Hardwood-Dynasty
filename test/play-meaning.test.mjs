@@ -6,7 +6,7 @@ const vite = await createServer({ configFile: false, appType:'custom',
   optimizeDeps:{ noDiscovery:true, include:[] }, server:{ middlewareMode:true, watch:null, ws:false } });
 after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
-const { playMeaning } = await load('playMeaning');
+const { lastPlay, playMeaning } = await load('playMeaning');
 const { courtPlans } = await load('courtActions');
 const { courtFrames } = await load('courtTape');
 const { startLiveCoaching, tickLiveCoaching } = await load('liveCoaching');
@@ -32,7 +32,7 @@ test('it says what was called, what the defence did and whether it was read', ()
   const option = pick.options.findIndex(way => way.id === 'pullUp'), roll = pick.options.findIndex(way => way.id === 'roll');
   const said = (n, more) => last(game(two('home', 0, { playerId: home[['lead', 'big', 'wing', 'corner', 'link'].indexOf(pick.options[n].by)], play: play('highPickAndRoll', n, more) }))).call;
   assert.equal(said(option, { look: 'drop', seen: true, good: true }), 'High pick-and-roll. The big dropped back to the ring. Ash read it and pulled up off the dribble.');
-  assert.equal(said(option, { look: 'switch', seen: false, good: false }), 'High pick-and-roll. The defenders switched. Ash missed it and pulled up off the dribble.');
+  assert.equal(said(option, { look: 'switch', seen: false, good: false }), 'High pick-and-roll. The defenders switched. Ash did not see it and pulled up off the dribble.');
   assert.match(said(roll, { look: 'hedge', seen: true, good: true }), /^High pick-and-roll\. The big jumped out at the ball\. Ash read it and hit the big rolling to the ring\.$/);
   assert.equal(said(option, {}), 'High pick-and-roll. Ash pulled up off the dribble.');
   assert.equal(last(game({ kind: 'steal', side: 'away', playerId: away[0], secondaryId: home[0], play: play('highPickAndRoll', undefined) })).call, 'High pick-and-roll, broken up before a shot.');
@@ -88,6 +88,17 @@ test('a recording with a gap gets no counts', () => {
   assert.ok(last(frames).why);
   assert.equal(last(frames.slice(2)).why, undefined); assert.deepEqual(playMeaning([], 0, about), {});
   assert.deepEqual(last(game({ kind: 'substitution', side: 'home', playerId: home[0], secondaryId: 'x' })), {});
+});
+
+test('while the next trip starts, the last play stays: the shot, not the rebound it led to', () => {
+  const board = { kind: 'rebound', side: 'away', playerId: away[2] }, swap = { kind: 'substitution', side: 'home', playerId: home[0], secondaryId: 'x' };
+  const frames = game(two(), miss('home', 1), board, swap, two('away'), two('home', 0, { period: 1 }));
+  assert.equal(lastPlay(frames, 0, about), undefined);
+  for (const [position, back] of [[1, 0], [2, 1], [3, 1], [4, 1]]) assert.equal(lastPlay(frames, position, about).position, back);
+  assert.equal(lastPlay(frames, 5, about), undefined, 'a new period starts afresh');
+  const many = game([1, 2, 3, 4, 5, 6].map(() => ({ kind: 'rebound', side: 'home', offensive: true, playerId: home[1] })), two());
+  assert.deepEqual(lastPlay(many, 6, about).meaning, { why: 'Breakers have 6 offensive rebounds.' });
+  assert.equal(lastPlay(many, 5, about), undefined);
 });
 
 test('over real matches it speaks now and then, in whole sentences, and never from what comes later', () => {
