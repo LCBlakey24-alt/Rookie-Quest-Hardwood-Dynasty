@@ -42,7 +42,7 @@ How saves are kept safe:
 
 Browser careers do not move across automatically. Use **Export** in the browser build, then **Load Game → Import** in the desktop build. The existing import migrates older save versions.
 
-**Steam Cloud (not set up yet).** When the Steamworks app exists, use Auto-Cloud with root `WinAppDataRoaming` and the subfolder `Hardwood Champions/Saves`, matching `*.hdcareer`, `*.hdsave` and `selection.json`. Do not sync the rest of the folder, which holds Chromium caches.
+**Steam Cloud (not set up yet).** The settings to enter, with the upload steps, achievements and overlay, are in [STEAM_SETUP.md](STEAM_SETUP.md).
 
 ## Controller (console-style)
 

@@ -5,6 +5,7 @@ import { enableSound } from './audio/sound';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { AchievementNotice } from './components/Achievements';
+import { matchSteamAchievements } from './game/achievementStore';
 import { GameErrorBoundary } from './components/CrashScreen';
 import { watchProblems } from './problemReport';
 import { namedSaveError, readSelectedCareer } from './game/namedSaves';
@@ -42,6 +43,7 @@ import './styles/crash-screen.css';
 
 const removeControllerFocus = enableControllerFocus();
 const removeSound = enableSound();
+void matchSteamAchievements();
 const stopWatchingProblems = watchProblems();
 if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); removeSound(); stopWatchingProblems(); });
 

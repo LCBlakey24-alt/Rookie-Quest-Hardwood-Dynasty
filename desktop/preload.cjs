@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('hardwoodDesktop', {
       return () => ipcRenderer.removeListener('hd:display:scale', handler);
     },
   },
+  achievements: { sync: (all, earned) => ipcRenderer.invoke('hd:achievements:sync', all, earned) },
   openSavesFolder: () => ipcRenderer.invoke('hd:app:open-saves'),
   reportProblem: (kind, text) => ipcRenderer.invoke('hd:app:report-problem', String(kind), String(text)),
   quit: () => ipcRenderer.send('hd:app:quit'),

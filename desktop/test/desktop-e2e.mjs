@@ -317,7 +317,26 @@ await app.close();
 assert.equal(listing(earlierDir), earlierBefore, 'the earlier folder is only read');
 fs.rmSync(renameBase, { recursive: true, force: true, maxRetries: 5 });
 
+// Achievements reach Steam once, and what the account already had arrives without a fuss. A stand-in plays Steam.
+const steamDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-steam-'));
+const steamLibrary = path.join(steamDir, 'steam.cjs');
+const steamLog = path.join(steamDir, 'log.json');
+fs.writeFileSync(steamLibrary, `const fs = require('fs'), log = ${JSON.stringify(steamLog)}, has = new Set(['CHAMPIONS']), sent = [];
+const save = () => fs.writeFileSync(log, JSON.stringify(sent));
+exports.init = () => { save(); return { achievement: { isActivated: id => has.has(id), activate: id => { has.add(id); sent.push(id); save(); } } }; };`);
+const steamStore = path.join(steamDir, 'data');
+fs.mkdirSync(steamStore);
+const achievementKey = 'hardwood-achievements-v1';
+fs.writeFileSync(path.join(steamStore, 'settings.json'), JSON.stringify({ [achievementKey]: JSON.stringify({ version: 1, earned: { FIRST_WIN: '2026-12-01T12:00:00.000Z' } }) }));
+({ app, page } = await launch({ HARDWOOD_STEAM_LIBRARY: steamLibrary }, steamStore));
+await page.locator('#hd-title-achievements').click();
+await page.getByText('2 of 23 earned', { exact: false }).waitFor();
+assert.deepEqual(JSON.parse(fs.readFileSync(steamLog, 'utf8')), ['FIRST_WIN']);
+assert.equal(await page.locator('.achievement-notice').count(), 0);
+await app.close();
+fs.rmSync(steamDir, { recursive: true, force: true, maxRetries: 5 });
+
 assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
   + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
-  + `window restart, ${scaleNote}, careers brought across from the earlier program name, ${soundNote} passed. Data folder: ${dataDir}`);
+  + `window restart, ${scaleNote}, careers brought across from the earlier program name, ${soundNote}, achievements exchanged with a stand-in for Steam passed. Data folder: ${dataDir}`);

@@ -10,6 +10,7 @@ const { pathToFileURL } = require('node:url');
 const { adoptEarlierFolder } = require('./earlierFolder.cjs');
 const { createFileStore } = require('./fileStore.cjs');
 const { createProblemLog } = require('./problemLog.cjs');
+const { connectSteam } = require('./steam.cjs');
 const { normalise, scaleState } = require('./uiScale.cjs');
 
 const ORIGIN = 'app://hardwood';
@@ -27,6 +28,7 @@ const webRoot = path.resolve(process.env.HARDWOOD_WEB_ROOT
 let dataFolder = app.getPath('userData');
 let store;
 let problems;
+let steam;
 let mainWindow = null;
 let lastWindowFailure = 0;
 
@@ -39,6 +41,8 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
+  // Before the window exists, because the Steam overlay changes how Windows draws it.
+  steam = connectSteam(steamOptions());
   app.whenReady().then(start);
 }
 
@@ -49,6 +53,12 @@ app.on('window-all-closed', () => app.quit());
 // mode. The game then starts in its TV layout until the player picks another.
 function bigScreen() {
   return ['SteamDeck', 'SteamTenfoot', 'HARDWOOD_BIG_SCREEN'].some(name => process.env[name] === '1');
+}
+
+function steamOptions() {
+  // Tests stand in for Steam. A packaged game only ever uses its own App ID and library.
+  const stand = !app.isPackaged && process.env.HARDWOOD_STEAM_LIBRARY;
+  return stand ? { appId: 1, load: () => require(path.resolve(stand)) } : { appId: require('./steam.json').appId };
 }
 
 function windowStateFile() {
@@ -159,6 +169,7 @@ function registerIpc() {
   });
   // A fault that repeats every frame must not turn the log into the problem.
   let reports = 0;
+  ipcMain.handle('hd:achievements:sync', (_event, all, earned) => steam.sync(all, earned));
   ipcMain.handle('hd:app:report-problem', (event, kind, text) => {
     if (!fromGame(event) || typeof text !== 'string') return { ok: false, message: 'Refused.' };
     if (++reports > 40) return { ok: false, file: problems.file, message: 'Enough problems are already recorded for this session.' };
@@ -273,6 +284,7 @@ function start() {
       System: `${process.platform} ${process.arch} ${process.getSystemVersion()}`, Engine: `Electron ${process.versions.electron}` },
   });
   if (adopted.problem) problems.record('save folder', adopted.problem);
+  if (steam.problem) problems.record('steam', steam.problem);
   // Windows/Linux get no menu bar; macOS keeps the standard edit shortcuts.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },

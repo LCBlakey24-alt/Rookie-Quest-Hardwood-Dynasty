@@ -85,7 +85,7 @@ Only the items that are partly done or not done. Numbers are line numbers in `ST
 
 **23. Trailer and screenshots.** Nothing store-ready. The longest video clip is 10 seconds; there are no tactics, staff, offseason or season-summary screenshots.
 
-**24. Marketing.** The logo is confirmed. Everything else is not started or is an owner decision. The root `package.json` is still named `hoop-dynasty-manager`, while the desktop product name is Hardwood Dynasty.
+**24. Marketing.** The logo is confirmed. Everything else is not started or is an owner decision. Updated 23 December: the installed program is named Hardwood Champions. The root `package.json` keeps its old internal name, which players never see.
 
 **25. Legal.** Needs the owner's attention before a store release:
 - The NABL's clubs are invented, but their cities and internal IDs mirror NBA franchises (for example `nabl-nyk`, `nabl-lag`) (711). Updated 23 December: their scoreboard codes no longer do (New York is NYS, Brooklyn BKS). The IDs are saved in careers and never shown.

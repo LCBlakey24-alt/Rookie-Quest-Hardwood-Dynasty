@@ -34,6 +34,8 @@
       "earlierFolder.cjs",
       "fileStore.cjs",
       "problemLog.cjs",
+      "steam.cjs",
+      "steam.json",
       "uiScale.cjs",
       "package.json"
     ],

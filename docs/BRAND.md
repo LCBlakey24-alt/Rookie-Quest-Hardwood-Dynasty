@@ -12,7 +12,7 @@ The 21 December wordmark revision preserves the original “HARDWOOD” artwork,
 - Compact subpages and crash/recovery: `public/branding/hardwood-champions/hardwood-champions-logo-dark.svg`, without the small descriptor. Use the paired light versions on light backgrounds.
 - README fallback: `public/branding/hardwood-champions/hardwood-champions-logo-dark.webp`.
 - The crowned basketball icon and team/league assets contain no old title and are unchanged. The old wordmark paths are preserved for links, but are no longer used in the active game.
-- Only display branding changes. Preserve desktop `productName`, app IDs, the default save directory, save formats, browser keys and URLs. Draft Steam art is not clearance or publication.
+- From 23 December the installed program and its save folder also carry the name Hardwood Champions; earlier careers are copied across (see [DESKTOP_BUILD.md](DESKTOP_BUILD.md)). Preserve the app ID, save formats, save keys, browser keys and URLs. Draft Steam art is not clearance or publication.
 
 ## Note for AI assistants
 

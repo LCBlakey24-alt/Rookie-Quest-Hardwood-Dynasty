@@ -1,5 +1,5 @@
 import { achievements, type AchievementId } from './achievements';
-import { gameStorage } from './gameStorage';
+import { desktopBridge, gameStorage } from './gameStorage';
 
 // Achievements belong to the player, not to one career: they are kept beside the display settings, outlast deleted
 // careers, and are only ever added to. Each is recorded once, with the moment it was first earned.
@@ -35,6 +35,22 @@ export function earnedAchievements(): EarnedAchievements {
 
 /** Records any of these that are new and tells the listeners once. Returns the new ones. */
 export function awardAchievements(ids: readonly AchievementId[], now = new Date()): Achievement[] {
+  const fresh = record(ids, now);
+  if (fresh.length) {
+    for (const listener of listeners) listener(fresh);
+    void matchSteamAchievements();
+  }
+  return fresh;
+}
+
+/** On Steam, unlocks what was earned here and quietly brings in what the player earned on another computer. */
+export async function matchSteamAchievements() {
+  const held = await desktopBridge()?.achievements?.sync(achievements.map(({ id }) => id), achievements.filter(({ id }) => earnedAchievements()[id]).map(({ id }) => id))
+    .catch(() => null);
+  if (held?.length) record(achievements.filter(({ id }) => held.includes(id)).map(({ id }) => id), new Date());
+}
+
+function record(ids: readonly AchievementId[], now: Date): Achievement[] {
   const known = earnedAchievements();
   if (ids.every(id => known[id])) return [];
   // Another window may have earned some since this one looked.
@@ -43,7 +59,6 @@ export function awardAchievements(ids: readonly AchievementId[], now = new Date(
   session = { ...before, ...Object.fromEntries(fresh.map(({ id }) => [id, now.toISOString()])) };
   // If storage is full the session still remembers, and the career earns it again next time.
   try { gameStorage().setItem(storeKey, JSON.stringify({ version: 1, earned: session })); } catch { /* As above. */ }
-  if (fresh.length) for (const listener of listeners) listener(fresh);
   return fresh;
 }
 
