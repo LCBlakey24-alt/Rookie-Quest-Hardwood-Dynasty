@@ -90,7 +90,7 @@ Only the items that are partly done or not done. Numbers are line numbers in `ST
 **25. Legal.** Needs the owner's attention before a store release:
 - The NABL's clubs are invented, but their cities and internal IDs mirror NBA franchises (for example `nabl-nyk`, `nabl-lag`) (711). Updated 23 December: their scoreboard codes no longer do (New York is NYS, Brooklyn BKS). The IDs are saved in careers and never shown.
 - Updated 23 December: the panel in **League** no longer links to real leagues' documents. It describes each fictional league in a sentence or two; the research and its sources are in [LEAGUE_GOVERNANCE.md](LEAGUE_GOVERNANCE.md).
-- Updated 23 December: the game ships the licences of its npm packages and fonts and shows them in **Settings → Open-source licences** (718). There is still no complete record of where non-font art came from (715, 719).
+- Updated 23 December: the game ships the licences of its npm packages and fonts and shows them in **Settings → Open-source licences** (718). [ART_PROVENANCE.md](ART_PROVENANCE.md) records where the art came from, with a draft answer for Steam's AI question; the unknowns in it need the owner (715, 719).
 
 **26. Testing.** Not done: known-issues list (758), balance feedback form (759). Partly: no reset-career test (748); the feedback form copies text but sends nothing (757). The Python browser scenarios in `test/browser/` are not run in CI.
 
