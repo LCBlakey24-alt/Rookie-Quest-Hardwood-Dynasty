@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { Foot } from '../game/courtFeet';
 import type { Actor, Vec } from '../game/courtStage';
-import { parentBone, stemOf, type Bone, type End, type Model } from './athleteModel';
+import type { Arm } from '../game/officialSignals';
+import type { HeldArms } from '../game/officials';
+import { digits, parentBone, stemOf, type Bone, type End, type Joint, type Model } from './athleteModel';
 import { Cloth, type NetShape } from './cloth';
 import { physiqueOf, type Measured, type Physique } from './physique';
 
-// One player: the shared figure in this player's own proportions, face and colours, wearing their club's kit. The model is
-// two metres tall, faces +z and its right hand is on the -x side. At rest every limb hangs straight down.
+// One person on the court: the shared figure in their own proportions, face and colours. A player wears their club's kit. The
+// model is two metres tall, faces +z and its right hand is on the -x side. At rest every limb hangs straight down.
 
 /** Hair and beards are their own small mesh, so one body serves every player. */
 export type HairCut = 'bald' | 'buzz' | 'short' | 'crop' | 'curls' | 'afro' | 'long' | 'locs' | 'braids' | 'bun';
@@ -22,7 +24,7 @@ export type Look = {
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 
 /** The way each point of a surface faces. Points in one place face one way, so a seam in the picture never shows. */
-function facing(position: ArrayLike<number>, index: ArrayLike<number>, weld: Uint32Array) {
+export function facing(position: ArrayLike<number>, index: ArrayLike<number>, weld: Uint32Array) {
   const sum = new Float32Array(position.length), out = new Float32Array(position.length);
   for (let t = 0; t < index.length; t += 3) {
     const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
@@ -46,9 +48,9 @@ function proportioned(model: Model, { shoulder, upper, fore, hand, trunk, leg, h
   const size: Record<ReturnType<typeof stemOf>[0], Vec> = {
     hips: sides, spine: sides, chest: sides, neck: [neck, trunk, neck], head: [head, head, head], clavicle: [shoulder, trunk, 1],
     deltoid: arm, humerus: arm, shoulder: arm, olecranon: [1, (upper + fore) / 2, 1], elbow: forearm, twist: forearm, cuff: forearm,
-    wrist: palm, fingers: palm, tips: palm, seat: limb, thigh: limb, patella: limb, knee: limb, ankle: foot, toe: foot,
+    wrist: palm, fingers: palm, tips: palm, thumb: palm, thumbTip: palm, index: palm, indexTip: palm, middle: palm, middleTip: palm, ring: palm, ringTip: palm, little: palm, littleTip: palm, seat: limb, thigh: limb, patella: limb, knee: limb, ankle: foot, toe: foot,
   };
-  const joints: Joints = new Map(), moves = new Map<Bone, THREE.Matrix4>();
+  const joints: Joints = new Map(), moves = new Map<Joint, THREE.Matrix4>();
   for (const name of model.chain) {
     const { at, turn } = model.joints.get(name)!, above = parentBone(name), place = above ? at.clone().applyMatrix4(moves.get(above)!) : at.clone();
     joints.set(name, { at: place, turn });
@@ -72,7 +74,7 @@ function proportioned(model: Model, { shoulder, upper, fore, hand, trunk, leg, h
   };
   return { joints, carry };
 }
-type Carry = ReturnType<typeof proportioned>['carry'];
+export type Carry = ReturnType<typeof proportioned>['carry'];
 /** Move a garment or a head of hair, sewn on the shared figure, to where it sits on this player. */
 function refit(geometry: THREE.BufferGeometry, carry: Carry) {
   const place = geometry.getAttribute('position');
@@ -254,75 +256,72 @@ function figure(model: Model, look: Look, build: Physique['build'], carry: Carry
 
 const down = new THREE.Vector3(0, -1, 0), upright = new THREE.Vector3(0, 1, 0), sideways = new THREE.Vector3(1, 0, 0);
 const v = () => new THREE.Vector3();
-const scratch = { target: v(), to: v(), pole: v(), elbow: v(), fore: v(), joint: v(), side: v(), ball: v(), idle: v(), aim: v(), upper: v(), lower: v(), knee: v(), thigh: v(), across: v(), ankle: { L: v(), R: v() }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), e: new THREE.Euler() };
+const scratch = { s: new THREE.Quaternion(), target: v(), to: v(), pole: v(), elbow: v(), fore: v(), joint: v(), side: v(), ball: v(), idle: v(), aim: v(), upper: v(), lower: v(), knee: v(), thigh: v(), across: v(), ankle: { L: v(), R: v() }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), e: new THREE.Euler() };
 const turn = (x: number, y = 0, z = 0) => scratch.q.setFromEuler(scratch.e.set(x, y, z, 'YXZ'));
 
-export class Athlete {
+/** What a body needs to know to stand somewhere. A referee has no ball to reach for, but talks with both arms. */
+export type Posed = Pick<Actor, 'x' | 'z' | 'heading' | 'stature' | 'speed' | 'feet' | 'lean' | 'tilt' | 'look'> & Partial<Pick<Actor, 'lift' | 'crouch' | 'snap' | 'reach'>> & { arms?: HeldArms };
+
+export class Person {
   readonly root = new THREE.Group();
-  readonly bone: Record<Bone, THREE.Bone>;
+  readonly bone = {} as Record<Bone, THREE.Bone> & Partial<Record<Joint, THREE.Bone>>;
   readonly skeleton: THREE.Skeleton;
-  private readonly meshes: THREE.SkinnedMesh[];
-  private readonly rest: Record<Bone, THREE.Vector3>;
+  readonly body: Physique;
+  protected readonly carry: Carry;
+  private readonly meshes: THREE.SkinnedMesh[] = [];
+  private readonly rest = {} as Record<Joint, THREE.Vector3>;
   private readonly length: { upper: number; fore: number; thigh: number; shin: number; ankle: number };
   private readonly flex: Record<End, THREE.Vector3>;
   /** The way each elbow folds, as a turn about the hanging arm. */
   private readonly hinge: Record<End, number>;
   /** How a joint is bent where the figure was drawn. The joint halfway through a bend starts from here. */
-  private readonly drawn = {} as Record<Bone, THREE.Quaternion>;
-  readonly body: Physique;
-  private readonly cloth: Cloth;
-  private readonly drift: THREE.DataTexture;
+  private readonly drawn = {} as Record<Joint, THREE.Quaternion>;
 
-  constructor(private readonly model: Model, look: Look, measured: Measured, kit: THREE.Texture, materials: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material>; cloth: (map: THREE.Texture, drift: THREE.Texture, net: NetShape) => { look: THREE.Material; shadow?: THREE.Material } }) {
-    this.bone = {} as Record<Bone, THREE.Bone>;
-    this.rest = {} as Record<Bone, THREE.Vector3>;
+  constructor(protected readonly model: Model, look: Look, measured: Measured, materials: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material> }) {
     this.body = physiqueOf(measured, { ...model.figure, crown: crownOf(model, look.face) });
     const { joints, carry } = proportioned(model, this.body);
+    this.carry = carry;
     for (const name of model.chain) {
       const parent = parentBone(name), { at, turn: rest } = joints.get(name)!, bone = this.bone[name] = new THREE.Bone(), from = parent ? joints.get(parent) : undefined;
       // The library's figure stands with its arms out. Undoing each joint's turn makes "no rotation" mean "hanging down".
       this.rest[name] = from ? at.clone().sub(from.at).applyMatrix4(from.turn.clone().transpose()) : at.clone();
       bone.position.copy(this.rest[name]);
-      if (parent) this.bone[parent].add(bone);
+      if (parent) this.bone[parent]!.add(bone);
       this.drawn[name] = new THREE.Quaternion().setFromRotationMatrix(from ? from.turn.clone().transpose().multiply(rest) : rest);
     }
     this.root.add(this.bone.hips);
-    this.skeleton = new THREE.Skeleton(model.order.map(name => this.bone[name]), model.order.map(name => joints.get(name)!.turn.clone().setPosition(joints.get(name)!.at).invert()));
+    this.skeleton = new THREE.Skeleton(model.order.map(name => this.bone[name]!), model.order.map(name => joints.get(name)!.turn.clone().setPosition(joints.get(name)!.at).invert()));
     const { rest } = this;
     this.length = { upper: rest.elbowL.length(), fore: rest.cuffL.length() + rest.fingersL.length() * .62, thigh: rest.kneeL.length(), shin: rest.ankleL.length(), ankle: model.joints.get('ankleL')!.at.y };
     const folds = (end: End) => { const { x, z } = down.clone().applyQuaternion(this.drawn[`elbow${end}`]); return Math.atan2(x, z); };
     this.hinge = { L: folds('L'), R: folds('R') };
     this.flex = { L: down.clone().cross(model.palm.L), R: down.clone().cross(model.palm.R) };
     const { geometry, shaped } = figure(model, look, this.body.build, carry), light = new THREE.Color(look.skin).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l > .52;
-    const worn = dressed(model, this.body.build, carry);
-    this.cloth = new Cloth(worn.net, this.body.scale);
-    this.drift = new THREE.DataTexture(this.cloth.picture, this.cloth.width, this.cloth.height, THREE.RGBAFormat, THREE.FloatType);
-    this.drift.needsUpdate = true;
-    const { look: fabric, shadow } = materials.cloth(kit, this.drift, worn.net.shape), shirt = new THREE.SkinnedMesh(worn.geometry, fabric);
-    if (shadow) shirt.customDepthMaterial = shadow;
-    this.meshes = [new THREE.SkinnedMesh(geometry, materials.skin[light ? 'light' : 'dark']), shirt];
-    for (const crown of [hairpiece(model, look, shaped), hairpiece(model, look, shaped, true)]) if (crown) this.meshes.push(new THREE.SkinnedMesh(refit(crown.geometry, carry), materials.hair[crown.weave]));
-    for (const mesh of this.meshes) {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      // The bones move the vertices, so the resting bounds say nothing about where the player is.
-      mesh.frustumCulled = false;
-      this.root.add(mesh);
-      mesh.bind(this.skeleton, new THREE.Matrix4());
-    }
+    this.wear(geometry, materials.skin[light ? 'light' : 'dark']);
+    for (const crown of [hairpiece(model, look, shaped), hairpiece(model, look, shaped, true)]) if (crown) this.wear(refit(crown.geometry, carry), materials.hair[crown.weave]);
+  }
+
+  /** Hang a surface on the skeleton: skin, hair or clothes. */
+  protected wear(geometry: THREE.BufferGeometry, material: THREE.Material, shadow?: THREE.Material) {
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    if (shadow) mesh.customDepthMaterial = shadow;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    // The bones move the vertices, so the resting bounds say nothing about where the body is.
+    mesh.frustumCulled = false;
+    this.root.add(mesh);
+    mesh.bind(this.skeleton, new THREE.Matrix4());
+    this.meshes.push(mesh);
   }
 
   dispose() {
     this.meshes.forEach(mesh => mesh.geometry.dispose());
-    (this.meshes[1].material as THREE.Material).dispose();
-    this.meshes[1].customDepthMaterial?.dispose();
-    this.drift.dispose();
     this.skeleton.dispose();
   }
 
-  /** Stand the player where the stage says, in the pose it describes. `time` only drives breathing. */
-  pose(actor: Actor, time: number) {
-    const { bone, length } = this, scale = actor.stature / 2, { feet: { left, right }, crouch, tilt } = actor;
+  /** Stand where the stage says, in the pose it describes. `time` only drives breathing. */
+  pose(actor: Posed, time: number) {
+    const { bone, length } = this, scale = actor.stature / 2, { feet: { left, right }, crouch = 0, lift = 0, snap = 0, tilt } = actor;
     const run = clamp((actor.speed - 1.2) / 4.8, 0, 1), moving = clamp(actor.speed / 1.1, 0, 1);
     this.root.position.set(actor.x, 0, actor.z);
     this.root.rotation.y = actor.heading;
@@ -337,7 +336,7 @@ export class Athlete {
     bone.hips.quaternion.copy(turn(actor.lean * .42 + crouch * .14, swivel, drop - tilt * .55 - shift));
     // Hips ride as high as the knees allow, sink over a bent leg, and rise between the steps of a run.
     const fold = .1 + crouch * 1.42 + run * .36, hips = bone.hips.position;
-    hips.set(tilt * .3 + (onLeft - onRight) * .022 * moving + shift, (length.thigh + length.shin) * Math.cos(fold / 2) + length.ankle + actor.lift / scale + breath + run * .03 * (1 - 2 * Math.max(onLeft, onRight)), -crouch * .1);
+    hips.set(tilt * .3 + (onLeft - onRight) * .022 * moving + shift, (length.thigh + length.shin) * Math.cos(fold / 2) + length.ankle + lift / scale + breath + run * .03 * (1 - 2 * Math.max(onLeft, onRight)), -crouch * .1);
     // Nobody can stand on a foot their leg does not reach.
     let low = 0;
     for (const [end, foot] of [['L', left], ['R', right]] as const) {
@@ -348,13 +347,13 @@ export class Athlete {
     hips.y -= low;
     for (const [end, foot, s] of [['L', left, 1], ['R', right, -1]] as const) this.stride(end, foot, foot.yaw - actor.heading, crouch, s);
     bone.spine.quaternion.copy(turn(actor.lean * .36 + crouch * .22, -swivel * .75, -tilt * .25 - drop * .6 + shift * .7));
-    bone.chest.quaternion.copy(turn(actor.lean * .22 + crouch * .12 - Math.min(1, actor.lift / .2) * .06 + breath * 2, -swivel * .95, -tilt * .15 - drop * .4));
+    bone.chest.quaternion.copy(turn(actor.lean * .22 + crouch * .12 - Math.min(1, lift / .2) * .06 + breath * 2, -swivel * .95, -tilt * .15 - drop * .4));
 
     // Eyes on the ball, within the reach of a neck.
     const yaw = Math.atan2(actor.look[0] - actor.x, actor.look[2] - actor.z) - actor.heading;
     const far = Math.hypot(actor.look[0] - actor.x, actor.look[2] - actor.z);
     const seen = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(yaw), Math.cos(yaw)))) * (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 2.4 ? .3 : 1);
-    const nod = Math.max(-.55, Math.min(.5, Math.atan2(actor.look[1] - actor.stature * .93 - actor.lift, Math.max(.6, far))));
+    const nod = Math.max(-.55, Math.min(.5, Math.atan2(actor.look[1] - actor.stature * .93 - lift, Math.max(.6, far))));
     const forward = actor.lean + crouch * .46;
     bone.neck.quaternion.copy(turn(-forward * .4 - nod * .4, seen * .4, tilt * .35));
     bone.head.quaternion.copy(turn(-forward * .45 - nod * .6, seen * .6, tilt * .35));
@@ -362,35 +361,26 @@ export class Athlete {
     // Hanging arms pull the collarbones down a little.
     for (const [end, s] of [['L', 1], ['R', -1]] as const) bone[`clavicle${end}`].quaternion.copy(turn(0, 0, -s * .1));
     this.root.updateMatrixWorld(true);
-    for (const [end, s, reach] of [['L', 1, actor.reach.left], ['R', -1, actor.reach.right]] as const) {
+    for (const [end, s, reach, sign] of [['L', 1, actor.reach?.left, actor.arms?.left], ['R', -1, actor.reach?.right, actor.arms?.right]] as const) {
       // Each arm goes with the opposite leg.
       const swing = -split * s * moving * (.3 + .55 * run), { upper, lower } = scratch;
       // Where an idle arm hangs and swings, as the way its two halves point.
       const hang = turn(-swing - .08 + forward * .5, 0, s * (.24 + crouch * .12)), fold = .28 + 1.15 * run * moving + Math.max(0, swing) * .4;
       upper.copy(down).applyQuaternion(hang);
       lower.set(0, -Math.cos(fold), Math.sin(fold)).applyQuaternion(hang);
-      const weight = reach ? actor.reach.weight : 0;
+      const weight = reach ? actor.reach!.weight : 0;
       for (const name of ['twist', 'cuff', 'wrist'] as const) bone[`${name}${end}`].quaternion.identity();
-      if (weight > .001) this.stretch(end, reach!, actor.look, s, weight, actor.snap * (end === 'R' ? 1 : .35));
+      if (weight > .001) this.stretch(end, reach!, actor.look, s, weight, snap * (end === 'R' ? 1 : .35));
+      else if (sign) this.signal(end, sign, s);
       else this.fold(end);
       // A resting hand hangs half closed; one on the ball opens around it.
       const close = lerp(.38 + run * .35, .16, weight);
-      bone[`fingers${end}`].quaternion.setFromAxisAngle(this.flex[end], close);
-      bone[`tips${end}`].quaternion.setFromAxisAngle(this.flex[end], close * 1.25);
+      this.close(end, close, sign);
     }
   }
 
-  /** Let the loose cloth catch up with the body. `dt` is in seconds; without one the cloth simply goes where the body carries it. */
-  sway(dt?: number) {
-    this.root.updateMatrixWorld(true);
-    this.skeleton.update();
-    if (dt === undefined) this.cloth.rest();
-    else this.cloth.step(this.skeleton.boneMatrices!, dt, this.root.rotation.y);
-    this.drift.needsUpdate = true;
-  }
-
   /** Where an ankle has to be, on the figure, for the foot to rest where the stage says. A rising heel turns about the ball of the foot. */
-  private ankle(end: End, { x, z, up, yaw, pitch }: Foot, actor: Actor) {
+  private ankle(end: End, { x, z, up, yaw, pitch }: Foot, actor: Posed) {
     const { ankle: { [end]: to }, q } = scratch, scale = actor.stature / 2, dx = (x - actor.x) / scale, dz = (z - actor.z) / scale;
     const across = Math.cos(actor.heading), ahead = Math.sin(actor.heading), toe = this.rest[`toe${end}`], face = q.setFromAxisAngle(upright, yaw - actor.heading);
     to.set(toe.x, toe.y, toe.z).applyQuaternion(face).add(scratch.side.set(dx * across - dz * ahead, this.length.ankle + up / scale, dx * ahead + dz * across));
@@ -474,13 +464,88 @@ export class Athlete {
     const idle = scratch.idle.set(-side * .3, -.22, .06).transformDirection(bone.chest.matrixWorld).multiplyScalar(.4);
     const face = elbow.worldToLocal(scratch.ball.set(point[0] + idle.x, point[1] + idle.y, point[2] + idle.z).lerp(scratch.aim.set(...ball), eager)).sub(scratch.side.set(0, -length.fore, 0)), palm = this.model.palm[end];
     if (Math.hypot(face.x, face.z) > .02) {
-      const wrap = Math.atan2(face.x, face.z) - Math.atan2(palm.x, palm.z);
-      const roll = clamp(Math.atan2(Math.sin(wrap), Math.cos(wrap)), -1.5, 1.5) * weight;
-      bone[`twist${end}`].quaternion.setFromAxisAngle(upright, roll * .5);
-      bone[`cuff${end}`].quaternion.setFromAxisAngle(upright, roll);
+      this.roll(end, Math.atan2(face.x, face.z) - Math.atan2(palm.x, palm.z), weight, 1.5);
       const tip = clamp(Math.atan2(-face.y, Math.hypot(face.x, face.z)), -.9, .7) * weight;
       // A shooter's hand waves the ball goodbye.
       wrist.quaternion.setFromAxisAngle(this.flex[end], lerp(tip * .8, 1.05, snap));
     }
+  }
+
+  /** Turn a palm by rolling the forearm. Its two bones cross a little more with every step from the elbow to the wrist. */
+  private roll(end: End, angle: number, weight: number, limit: number) {
+    const turned = clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -limit, limit) * weight;
+    this.bone[`twist${end}`].quaternion.setFromAxisAngle(upright, turned * .5);
+    this.bone[`cuff${end}`].quaternion.setFromAxisAngle(upright, turned);
+  }
+
+  /** Hold an arm the way a signal asks, whatever the body underneath is doing. */
+  private signal(end: End, { upper: above, lower: below, palm: open, wrist, weight }: Arm & { weight: number }, side: number) {
+    const { upper, lower, aim, q, r } = scratch, { bone } = this, trunk = r.copy(bone.hips.quaternion).multiply(bone.spine.quaternion).multiply(bone.chest.quaternion).invert();
+    aim.set(...above).normalize();
+    // A raised arm starts from the collarbone.
+    const collar = bone[`clavicle${end}`].quaternion.setFromEuler(scratch.e.set(0, -side * Math.max(0, aim.z) * .2 * weight, side * lerp(-.1, this.body.raise * smoothstep(aim.y, -.2, 1) - .1 * (1 - smoothstep(aim.y, -.6, .2)), weight), 'YXZ'));
+    const from = scratch.s.copy(collar).invert().multiply(trunk);
+    upper.normalize().lerp(aim.applyQuaternion(from), weight);
+    lower.normalize().lerp(aim.set(...below).normalize().applyQuaternion(from), weight);
+    this.fold(end);
+    aim.set(...open).normalize().applyQuaternion(from).applyQuaternion(q.copy(bone[`shoulder${end}`].quaternion).multiply(bone[`elbow${end}`].quaternion).invert());
+    const palm = this.model.palm[end];
+    if (Math.hypot(aim.x, aim.z) > .05) this.roll(end, Math.atan2(aim.x, aim.z) - Math.atan2(palm.x, palm.z), weight, 2.1);
+    bone[`wrist${end}`].quaternion.setFromAxisAngle(this.flex[end], wrist * weight);
+  }
+
+  /** Close a hand: all of it by `close`, or finger by finger where it has them and a signal asks. */
+  private close(end: End, close: number, sign?: Arm & { weight: number }) {
+    const { bone, flex: { [end]: across } } = this, { q } = scratch, weight = sign?.weight ?? 0;
+    bone[`fingers${end}`].quaternion.setFromAxisAngle(across, close);
+    bone[`tips${end}`].quaternion.setFromAxisAngle(across, close * 1.25);
+    if (!bone[`index${end}`]) return;
+    const palm = this.model.palm[end], side = end === 'L' ? 1 : -1;
+    for (const [n, name] of digits.entries()) {
+      const base = bone[`${name}${end}`]!, tip = bone[`${name}Tip${end}`]!, folded = sign ? sign.hand.fold[n] : 0;
+      if (!n) {
+        // A thumb closes across the palm, over the fingers.
+        base.quaternion.setFromAxisAngle(across, lerp(.1, folded * -.22, weight)).multiply(q.setFromAxisAngle(palm, -side * lerp(.14, lerp(-.12, .42, folded), weight)));
+        tip.quaternion.setFromAxisAngle(palm, -side * lerp(.15, folded * .85, weight)).multiply(q.setFromAxisAngle(across, folded * -.34 * weight));
+        continue;
+      }
+      const bent = lerp(close * (.8 + n * .08), .04 + folded * 1.42, weight), fan = (sign?.hand.spread ?? 0) * weight * (2.4 - n) * .13 * (1 - folded);
+      base.quaternion.setFromAxisAngle(palm, side * fan).multiply(q.setFromAxisAngle(across, bent));
+      tip.quaternion.setFromAxisAngle(across, lerp(close * 1.2, .05 + folded * 1.75, weight));
+    }
+  }
+}
+
+type Fabric = { cloth: (map: THREE.Texture, drift: THREE.Texture, net: NetShape) => { look: THREE.Material; shadow?: THREE.Material } };
+/** A player: a person in their club's vest and shorts, which hang loose and move. */
+export class Athlete extends Person {
+  private readonly cloth: Cloth;
+  private readonly drift: THREE.DataTexture;
+  private readonly fabric: ReturnType<Fabric['cloth']>;
+
+  constructor(model: Model, look: Look, measured: Measured, kit: THREE.Texture, materials: ConstructorParameters<typeof Person>[3] & Fabric) {
+    super(model, look, measured, materials);
+    const worn = dressed(model, this.body.build, this.carry);
+    this.cloth = new Cloth(worn.net, this.body.scale);
+    this.drift = new THREE.DataTexture(this.cloth.picture, this.cloth.width, this.cloth.height, THREE.RGBAFormat, THREE.FloatType);
+    this.drift.needsUpdate = true;
+    this.fabric = materials.cloth(kit, this.drift, worn.net.shape);
+    this.wear(worn.geometry, this.fabric.look, this.fabric.shadow);
+  }
+
+  dispose() {
+    super.dispose();
+    this.fabric.look.dispose();
+    this.fabric.shadow?.dispose();
+    this.drift.dispose();
+  }
+
+  /** Let the loose cloth catch up with the body. `dt` is in seconds; without one the cloth simply goes where the body carries it. */
+  sway(dt?: number) {
+    this.root.updateMatrixWorld(true);
+    this.skeleton.update();
+    if (dt === undefined) this.cloth.rest();
+    else this.cloth.step(this.skeleton.boneMatrices!, dt, this.root.rotation.y);
+    this.drift.needsUpdate = true;
   }
 }

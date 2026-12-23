@@ -22,6 +22,28 @@ The camera list has **Sideline**, **Corner** and **Overhead** on both courts, an
 
 On the 2D court, circles are the home side and squares are the visitors. Markers use the match kits. In the 3D match, players wear them, and a ring and a name tag mark the featured player. The highlighted player is featured beside the floor. Use **Follow ball** to zoom in, or toggle it off for the full court. Reduced motion groups the commentary by minute and shows static positions.
 
+### Referees
+
+Every match has a crew of **three referees**, because every league in the game has a real counterpart that uses three. They wear the shirt of their rule book: grey with black sides under international rules, black and white stripes in college, and plain grey with a number on the back in the NABL. On the 2D court they are the small round markers without initials. Hover over one for its title and job.
+
+They work the way three-person crews do. The **Lead** stands behind the baseline, the **Trail** follows the ball near the same sideline, and the **Centre** is level with the free-throw line on the other side. When the ball changes ends the Trail sprints ahead and becomes the Lead. When the ball settles on the Centre's side the Lead crosses over and the other two swap jobs. After a foul, the referee who called it reports to the scorer's table and moves across the floor.
+
+Their signals follow the rule book of the league, down to which fingers show a three:
+
+| What was recorded | What the crew shows |
+| --- | --- |
+| Three-point shot | One arm up with three fingers, then both arms if it goes in |
+| Two-point basket | Two fingers flagged from the wrist (international rules only) |
+| Foul | Fist up, how many shots, then to the table: the player's number, the kind of contact and the penalty |
+| Free throws | The Lead shows how many are left, and under international rules the Centre does too |
+| Turnover | Open palm, then the direction of play |
+| Substitution | Crossed arms under international rules, then the wave on |
+| Restart after a whistle | The chop that starts the clock |
+
+A short label beside the referee says the same in words. Referees only answer what the recording already shows, and never signal before it happens. The recording does not say what kind of contact a foul was, so the crew mimes a likely one and no text names it. It does not say why the ball was turned over either, so there are no travel or double-dribble signals yet.
+
+The rules live in `src/game/officials.ts` (who stands where and when) and `src/game/officialSignals.ts` (the hands), with tests in `test/officials.test.mjs`. Sources: the [FIBA 2026 rules](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-0.pdf), the [NCAA 2024–25 men's rules](https://nbcsports.brightspotcdn.com/15/c2/e15320424538aa0c375182350c65/ncaa-2024-25-mens-rules.pdf), the [NBA 2023–24 rules](https://ak-static.cms.nba.com/wp-content/uploads/sites/4/2023/10/2023-24-NBA-Season-Official-Playing-Rules.pdf) and [three-person mechanics](https://bendigobasketball.com.au/wp-content/uploads/2019/12/3-person-officiating-basic-mechanics.pdf). Not every league's own handbook was available: for Korea, Japan, China, Australia and Germany the crew of three follows general reports on professional basketball.
+
 The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
 
 ## Make a substitution

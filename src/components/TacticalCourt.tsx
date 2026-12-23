@@ -7,6 +7,9 @@ import { regulationPeriods, type CompetitionRulesId } from '../game/competitionR
 import { courtSpots } from '../game/courtSkills';
 import type { NaturalClock } from '../game/courtClock';
 import { competitionAt } from '../data/competitions';
+import { followed, type Fixture } from '../game/officials';
+import { squadNumber } from '../court3d/looks';
+import { CourtCrew } from './CourtCrew';
 import { ballPath, framing, jumpPath, playerPath, releaseAt, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
 import type { CourtAction, CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
@@ -42,6 +45,8 @@ type Props = CourtGame & {
   /** The play's own clock, when it runs at the speed people move. Without one it runs evenly. */
   clock?: NaturalClock;
   subSide?: Side; onSelect?: (id: string, side: Side) => void;
+  /** The play after this one, where only a whole recording has it. The referees need it to know what a foul leads to. */
+  follows?: CourtFrame;
 };
 const translate = ([x,y]: Point) => `translate(${x}px,${y}px)`;
 // Restrict the pan near the baseline so the ball and the backboard stay
@@ -179,8 +184,13 @@ export function TacticalCourt(props: Props) {
   const half = regulationPeriods(props.rules)/2;
   const competition = competitionAt(home.id,props.rules);
   const fives = props.starters ?? frame ?? {home:[],away:[]};
-  const { last, from: previous, scene, cut } = transition(frames,position,props.previous,fives,half);
+  const move = transition(frames,position,props.previous,fives,half);
+  const { last, from: previous, scene, cut } = move;
   const flight = ballPath(previous,scene);
+  // The same three referees for these clubs and starting fives, live and in every replay.
+  const openers = props.starters ?? frames[0], fixture = [home.id,away.id,...openers?.home ?? [],...openers?.away ?? []].join(':');
+  const crew = useMemo((): Fixture => ({ seed: fixture, rules: props.rules, number: (side,id) => squadNumber(side === 'home' ? home : away,id) }), [fixture,props.rules,home,away]);
+  const moment = { frames, position, previous: props.previous, move, follows: props.follows ?? followed(frames,position) };
   const { layer, progress } = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
   // With the clock running a trip up the floor can take twenty seconds. Who will finish it, and where, stays quiet until they do.
@@ -310,6 +320,7 @@ export function TacticalCourt(props: Props) {
                   {arc && <polyline points={arc.map(({at,height}) => at[0]+','+(at[1]-height)).join(' ')}
                     pathLength={1} data-trace="" fill="none" stroke="#243040" strokeWidth="4" strokeLinecap="round" strokeDasharray="1" opacity=".8"/>}
                   {markers(scene)}
+                  {!(solid && drawn) && <CourtCrew fixture={crew} moment={moment} progress={progress} pending={pending} paused={paused} quiet={quiet} duration={props.duration} clock={props.clock} iteration={props.iteration}/>}
                   {a?.points ? <circle data-flash="" cx={ball[0]} cy={ball[1]} r="30" stroke="#ffed98" fill="#ffac51" opacity="0" strokeWidth="5"/> : null}
                   <ellipse data-shadow="" style={{transform:translate(ball)}} cy="7" rx="11" ry="8" fill="#312311" opacity=".5"/>
                   <g data-ball="" style={{transform:translate(ball)}} stroke="#411e0c" strokeWidth="1.4">
@@ -323,7 +334,7 @@ export function TacticalCourt(props: Props) {
         </div>
       </div>
       {solid && <FlatOnError key={props.home.id + props.away.id} onError={() => goFlat('error')}><Suspense fallback={null}>
-        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, competition, held }}
+        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, competition, held, crew }} moment={moment}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
           progress={progress} camera={camera} follow={closeUp} colours={colours}

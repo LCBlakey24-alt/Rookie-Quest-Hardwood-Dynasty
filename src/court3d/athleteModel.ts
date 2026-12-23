@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { modelFile, modelFolder, once, type Arrays } from './files';
 import type { NetShape } from './cloth';
 import type { Figure } from './physique';
+import type { Code } from '../game/officialSignals';
 
 // The body every player on the 3D court shares: one figure, its joints, the other bodies it can be mixed with, five other
 // faces and its skin in two tones. scripts/build_athlete.py makes these files from CC0 MakeHuman assets.
@@ -13,22 +14,29 @@ type Trunk = 'hips' | 'spine' | 'chest' | 'neck' | 'head';
  * roll of the arm, while `deltoid`, `olecranon`, `seat` and `patella` take half the bend of the joint they sit on. */
 type Limb = 'clavicle' | 'shoulder' | 'elbow' | 'wrist' | 'fingers' | 'tips' | 'thigh' | 'knee' | 'ankle' | 'toe'
   | 'deltoid' | 'humerus' | 'olecranon' | 'twist' | 'cuff' | 'seat' | 'patella';
+/** A referee counts on separate fingers. A player's hand closes as one. */
+export const digits = ['thumb', 'index', 'middle', 'ring', 'little'] as const;
+type Finger = `${typeof digits[number]}${'' | 'Tip'}`;
 export type Bone = Trunk | `${Limb}${End}`;
-export const parentOf: Record<Trunk | Limb, Trunk | Limb | null> = {
+export type Joint = Bone | `${Finger}${End}`;
+export const parentOf: Record<Trunk | Limb | Finger, Trunk | Limb | Finger | null> = {
   hips: null, spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck',
   clavicle: 'chest', deltoid: 'clavicle', humerus: 'clavicle', shoulder: 'clavicle', olecranon: 'shoulder', elbow: 'shoulder', twist: 'elbow', cuff: 'elbow',
   wrist: 'cuff', fingers: 'wrist', tips: 'fingers', seat: 'hips', thigh: 'hips', patella: 'thigh', knee: 'thigh', ankle: 'knee', toe: 'ankle',
+  thumb: 'wrist', thumbTip: 'thumb', index: 'wrist', indexTip: 'index', middle: 'wrist', middleTip: 'middle', ring: 'wrist', ringTip: 'ring', little: 'wrist', littleTip: 'little',
 };
 /** The limb or part of the trunk a joint belongs to, and its side. */
-export const stemOf = (bone: Bone) => (/^(hips|spine|chest|neck|head)$/.test(bone) ? [bone, ''] : [bone.slice(0, -1), bone.slice(-1)]) as [Trunk | Limb, End | ''];
-export function parentBone(bone: Bone) {
+export const stemOf = (bone: Joint) => (/^(hips|spine|chest|neck|head)$/.test(bone) ? [bone, ''] : [bone.slice(0, -1), bone.slice(-1)]) as [Trunk | Limb | Finger, End | ''];
+export function parentBone(bone: Joint) {
   const [stem, end] = stemOf(bone), above = parentOf[stem];
-  return above && (/^(hips|spine|chest|neck|head)$/.test(above) ? above : above + end) as Bone;
+  return above && (/^(hips|spine|chest|neck|head)$/.test(above) ? above : above + end) as Joint;
 }
 
+type Placed = { name: Joint; at: number[]; turn: number[] };
+const placed = ({ name, at, turn }: Placed) => [name, { at: new THREE.Vector3(...at), turn: new THREE.Matrix4().setFromMatrix3(new THREE.Matrix3().set(...turn as Parameters<THREE.Matrix3['set']>)) }] as const;
 type Header = {
   parts: ['skin', 'eye', 'shoe', 'sock']; room: number; plain: [number, number]; palm: Record<End, number[]>;
-  bones: { name: Bone; at: number[]; turn: number[] }[]; measure: Omit<Figure, 'at'>;
+  bones: Placed[]; measure: Omit<Figure, 'at'>;
   net: NetShape; builds: string[]; arrays: Arrays;
 };
 
@@ -53,9 +61,9 @@ export type Model = {
   /** The first point that shares each point's place. The picture's seams split the surface, but light should not show them. */
   weld: Uint32Array;
   figure: Figure;
-  joints: Map<Bone, { at: THREE.Vector3; turn: THREE.Matrix4 }>; order: Bone[];
+  joints: Map<Joint, { at: THREE.Vector3; turn: THREE.Matrix4 }>; order: Joint[];
   /** The same joints with every one after the joint it hangs from. */
-  chain: Bone[]; palm: Record<End, THREE.Vector3>;
+  chain: Joint[]; palm: Record<End, THREE.Vector3>;
   /** Skin pictures hold 1.0 at this brightness, so that highlights have room above it. */
   room: number;
   /** A spot in the picture with no detail, for anything of one flat colour. */
@@ -63,8 +71,8 @@ export type Model = {
   skins: Record<'dark' | 'light' | 'hair', THREE.Texture>;
 };
 
-function inOrder(bones: Bone[]) {
-  const depth = (bone: Bone): number => { const above = parentBone(bone); return above ? depth(above) + 1 : 0; };
+function inOrder(bones: Joint[]) {
+  const depth = (bone: Joint): number => { const above = parentBone(bone); return above ? depth(above) + 1 : 0; };
   return [...bones].sort((a, b) => depth(a) - depth(b));
 }
 
@@ -86,7 +94,7 @@ export const bodyModel = once(async (): Promise<Omit<Model, 'skins'>> => {
     position, normal: scaled('normal'), uv: scaled('uv'), bone: raw('bone') as Uint8Array, weight: scaled('weight'), index: raw('index') as Uint16Array, part: raw('part') as Uint8Array,
     scalp: scaled('scalp'), beard: scaled('beard'),
     shape: name => scaled('shape:' + name), order: header.bones.map(({ name }) => name), chain: inOrder(header.bones.map(({ name }) => name)), room: header.room, plain: header.plain,
-    joints: new Map(header.bones.map(({ name, at, turn }) => [name, { at: new THREE.Vector3(...at), turn: new THREE.Matrix4().setFromMatrix3(new THREE.Matrix3().set(...turn as Parameters<THREE.Matrix3['set']>)) }])),
+    joints: new Map(header.bones.map(placed)),
     palm: { L: new THREE.Vector3(...header.palm.L), R: new THREE.Vector3(...header.palm.R) },
     kit: {
       position: kit, uv: scaled('kit:uv'), bone: raw('kit:bone') as Uint8Array, weight: scaled('kit:weight'), index: raw('kit:index') as Uint16Array, weld: welded(kit),
@@ -96,13 +104,31 @@ export const bodyModel = once(async (): Promise<Omit<Model, 'skins'>> => {
 });
 
 /** Pictures belong to one view, because each view has its own graphics memory to give back. */
+async function picture(name: string, flat = false) {
+  const texture = await new THREE.TextureLoader().loadAsync(`${modelFolder}${name}.webp`);
+  if (!flat) texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
 export async function athleteModel(): Promise<Model> {
-  const picture = async (name: string) => {
-    const texture = await new THREE.TextureLoader().loadAsync(`${modelFolder}athlete-${name}.webp`);
-    if (name !== 'hair') texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    return texture;
-  };
-  const [model, dark, light, hair] = await Promise.all([bodyModel(), picture('dark'), picture('light'), picture('hair')]);
+  const [model, dark, light, hair] = await Promise.all([bodyModel(), picture('athlete-dark'), picture('athlete-light'), picture('athlete-hair', true)]);
   return { ...model, skins: { dark, light, hair } };
+}
+
+/** What turns the shared figure into a referee: a shirt and trousers, a joint for every finger, and less skin to draw. */
+export type Suit = Pick<Kit, 'position' | 'uv' | 'bone' | 'weight' | 'index' | 'weld' | 'shade' | 'shape'> & {
+  /** Where a number on the back goes in the shirt's picture: across and down it for each metre across and up, then the middle. */
+  back: number[];
+};
+const suitModel = once(async () => {
+  const [{ header, raw, scaled }, body] = await Promise.all([modelFile<{ bones: Placed[]; back: number[]; arrays: Arrays }>('official'), bodyModel()]);
+  const position = scaled('position'), bone = Uint8Array.from(body.bone), weight = Float32Array.from(body.weight), bones = raw('hand:bone'), weights = scaled('hand:weight'), order = [...body.order, ...header.bones.map(({ name }) => name)];
+  raw('hand:point').forEach((point, i) => { for (let k = 0; k < 4; k++) { bone[point * 4 + k] = bones[i * 4 + k]; weight[point * 4 + k] = weights[i * 4 + k]; } });
+  const suit: Suit = { position, uv: scaled('uv'), bone: raw('bone') as Uint8Array, weight: scaled('weight'), index: raw('index') as Uint16Array, weld: welded(position), shade: scaled('shade'), shape: name => scaled('shape:' + name), back: header.back };
+  return { suit, body: { ...body, bone, weight, order, chain: inOrder(order), joints: new Map([...body.joints, ...header.bones.map(placed)]), index: raw('bare') as Uint16Array, under: new Uint8Array(body.under.length) } };
+});
+export type Officials = { model: Model; suit: Suit; shirt: THREE.Texture; folds: THREE.Texture };
+export async function officialModel(code: Code, skins: Model['skins']): Promise<Officials> {
+  const [{ suit, body }, shirt, folds] = await Promise.all([suitModel(), picture('official-' + code), picture('official-folds', true)]);
+  return { suit, model: { ...body, skins }, shirt, folds };
 }

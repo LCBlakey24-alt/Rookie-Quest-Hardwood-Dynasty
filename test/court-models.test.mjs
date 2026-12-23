@@ -14,8 +14,9 @@ const points = header.arrays.position.count / 3;
 const source = name => readFileSync(new URL('../src/court3d/' + name, import.meta.url), 'utf8');
 
 test('the 3D people are one complete set of files, and every one of them is used', () => {
-  assert.deepEqual(readdirSync(folder).sort(), ['athlete-dark.webp', 'athlete-hair.webp', 'athlete-light.webp', 'athlete.bin', 'athlete.json', 'crowd.bin', 'crowd.json']);
-  for (const { header, size } of [model('athlete'), model('crowd')]) {
+  assert.deepEqual(readdirSync(folder).sort(), ['athlete-dark.webp', 'athlete-hair.webp', 'athlete-light.webp', 'athlete.bin', 'athlete.json', 'crowd.bin', 'crowd.json',
+    'official-college.webp', 'official-folds.webp', 'official-pro.webp', 'official-world.webp', 'official.bin', 'official.json']);
+  for (const { header, size } of [model('athlete'), model('crowd'), model('official')]) {
     let end = 0;
     for (const [name, { at, count, type }] of Object.entries(header.arrays)) {
       assert.equal(at, end, name + ' starts where the last array stopped');
@@ -23,8 +24,8 @@ test('the 3D people are one complete set of files, and every one of them is used
     }
     assert.equal(end, size);
   }
-  for (const file of ['dark', 'light', 'hair']) {
-    const picture = readFileSync(new URL(`athlete-${file}.webp`, folder));
+  for (const file of ['athlete-dark', 'athlete-light', 'athlete-hair', 'official-world', 'official-college', 'official-pro', 'official-folds']) {
+    const picture = readFileSync(new URL(file + '.webp', folder));
     assert.equal(picture.toString('latin1', 0, 4) + picture.toString('latin1', 8, 12), 'RIFFWEBP');
   }
 });
@@ -101,4 +102,25 @@ test('every spectator can sit, lean in and stand up to cheer, and is light enoug
     }));
     assert.ok(top.lean < top.sit && top.sit < 1.5 && top.cheer > 1.9, name + JSON.stringify(top));
   }
+});
+
+test('a referee is the same figure in a shirt and trousers, with fingers that move one by one', () => {
+  const { header: file, array } = model('official'), worn = file.arrays.position.count / 3, joints = [...header.bones.map(({ name }) => name), ...file.bones.map(({ name }) => name)];
+  assert.deepEqual(file.bones.map(({ name }) => name).sort(), ['L', 'R'].flatMap(end => ['thumb', 'index', 'middle', 'ring', 'little'].flatMap(finger => [finger + end, finger + 'Tip' + end])).sort());
+  for (const [name, size] of Object.entries({ uv: 2, bone: 4, weight: 4, shade: 1 })) assert.equal(file.arrays[name].count, worn * size, name);
+  for (const build of header.builds.slice(1)) assert.equal(file.arrays['shape:' + build].count, worn * 3, build);
+  assert.ok(array('index').every(i => i < worn) && file.arrays.index.count % 3 === 0);
+  // The skin that is left is part of the players' own, and only their hands follow different joints.
+  assert.ok(array('bare').every(i => i < points) && file.arrays.bare.count % 3 === 0 && file.arrays.bare.count < header.arrays.index.count);
+  const spots = array('hand:point');
+  assert.ok(spots.length > 500 && spots.every(i => i < points));
+  for (const [bones, weights, count] of [['bone', 'weight', worn], ['hand:bone', 'hand:weight', spots.length]]) {
+    const bone = array(bones), weight = array(weights);
+    for (let i = 0; i < count; i++) {
+      assert.equal(weight[i * 4] + weight[i * 4 + 1] + weight[i * 4 + 2] + weight[i * 4 + 3], 255, `${bones} ${i}`);
+      for (let k = 0; k < 4; k++) assert.ok(bone[i * 4 + k] < joints.length);
+    }
+  }
+  // A number in the middle of the back lands on the shirt's picture.
+  assert.ok(file.back[4] > 0 && file.back[4] < 1 && file.back[5] > 0 && file.back[5] < 1);
 });

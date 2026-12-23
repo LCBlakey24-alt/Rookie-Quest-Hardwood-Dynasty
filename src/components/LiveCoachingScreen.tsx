@@ -158,8 +158,10 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     onTick();
   }
   const starters = live.starters.home.length ? live.starters : { home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away') };
-  const playClock = inFlight && (running || speed === 'Real time') && timed[cursor.position]
+  // A play keeps its own length while it is shown, so whoever is still moving after it, such as a referee, keeps the same pace.
+  const shownClock = (running || speed === 'Real time') && timed[cursor.position]
     ? realTime(transition(timed, cursor.position, cursor.previous, starters, regulationPeriods(live.rules) / 2)) : undefined;
+  const playClock = inFlight ? shownClock : undefined;
   const beat = animating ? nextCourtBeat(cursor, timed, live.feed.length - length, length, coverage, speed, live.rules, playClock?.seconds) : null;
   // The last play shown, or the one on the floor now, says what the clock reads.
   const shownBeat = running && !quiet && time.total ? timed[cursor.position]?.beat : undefined;
@@ -221,7 +223,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
       coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
       locked={watching || animating || time.finished} quiet={quiet}
-      duration={movementTime(frames[cursor.position], coverage, speed, playClock?.seconds)} pause={() => setPlayback('paused')} />
+      duration={movementTime(frames[cursor.position], coverage, speed, shownClock?.seconds)} pause={() => setPlayback('paused')} />
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
         points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),

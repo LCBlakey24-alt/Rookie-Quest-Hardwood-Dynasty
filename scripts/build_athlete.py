@@ -1,4 +1,5 @@
-"""Builds the people in the 3D hall: the basketball player in public/models/athlete.* and the spectators in crowd.*.
+"""Builds the people in the 3D hall: the basketball player in public/models/athlete.*, what turns that figure into a referee in
+official.*, and the spectators in crowd.*.
 
 Everything it reads was released by the MakeHuman project under CC0 1.0, so the result may be sold without credit:
   https://github.com/makehumancommunity/makehuman               (body, shapes, joints and weights: makehuman/data)
@@ -309,23 +310,29 @@ share = np.round(share / share.sum(1, keepdims=True) * 255).astype(int)
 share[:, 0] += 255 - share.sum(1)
 
 # ---- Pictures. Where each picture dot sits on the body decides what is painted there.
-place_map, kind_map = np.full((SIZE, SIZE, 3), np.nan), np.zeros((SIZE, SIZE), np.uint8)
+def laid(points, uv, faces, size, kind_of):
+    """For every dot of a picture, the place on the figure that it colours and the kind of thing found there."""
+    place, kind = np.full((size, size, 3), np.nan), np.zeros((size, size), np.uint8)
+    for a, b, c in faces:
+        p = np.column_stack([uv[[a, b, c], 0] * size, (1 - uv[[a, b, c], 1]) * size])
+        x0, y0 = np.floor(p.min(0) - 1.5).astype(int); x1, y1 = np.ceil(p.max(0) + 1.5).astype(int)
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(size, x1), min(size, y1)
+        if x1 <= x0 or y1 <= y0: continue
+        gx, gy = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
+        area = np.linalg.det(np.array([p[1] - p[0], p[2] - p[0]]))
+        if abs(area) < 1e-9: continue
+        u = ((gx - p[0, 0]) * (p[2, 1] - p[0, 1]) - (gy - p[0, 1]) * (p[2, 0] - p[0, 0])) / area
+        v = ((gy - p[0, 1]) * (p[1, 0] - p[0, 0]) - (gx - p[0, 0]) * (p[1, 1] - p[0, 1])) / area
+        edge = 1.2 / max(1, abs(area) ** .5)
+        inside_it = (u > -edge) & (v > -edge) & (u + v < 1 + edge)
+        spot = points[a] + u[..., None] * (points[b] - points[a]) + v[..., None] * (points[c] - points[a])
+        place[y0:y1, x0:x1][inside_it] = spot[inside_it]
+        kind[y0:y1, x0:x1][inside_it] = kind_of[a]
+    return place, kind
+
+
 kinds = {'skin': 1, 'eye': 2, 'shoe': 3}
-for a, b, c in faces:
-    p = np.column_stack([uv[[a, b, c], 0] * SIZE, (1 - uv[[a, b, c], 1]) * SIZE])
-    x0, y0 = np.floor(p.min(0) - 1.5).astype(int); x1, y1 = np.ceil(p.max(0) + 1.5).astype(int)
-    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(SIZE, x1), min(SIZE, y1)
-    if x1 <= x0 or y1 <= y0: continue
-    gx, gy = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
-    area = np.linalg.det(np.array([p[1] - p[0], p[2] - p[0]]))
-    if abs(area) < 1e-9: continue
-    u = ((gx - p[0, 0]) * (p[2, 1] - p[0, 1]) - (gy - p[0, 1]) * (p[2, 0] - p[0, 0])) / area
-    v = ((gy - p[0, 1]) * (p[1, 0] - p[0, 0]) - (gx - p[0, 0]) * (p[1, 1] - p[0, 1])) / area
-    edge = 1.2 / max(1, abs(area) ** .5)
-    inside_it = (u > -edge) & (v > -edge) & (u + v < 1 + edge)
-    spot = points[a] + u[..., None] * (points[b] - points[a]) + v[..., None] * (points[c] - points[a])
-    place_map[y0:y1, x0:x1][inside_it] = spot[inside_it]
-    kind_map[y0:y1, x0:x1][inside_it] = 4 if is_sock[a] else kinds[order[a][0]]
+place_map, kind_map = laid(points, uv, faces, SIZE, [4 if is_sock[i] else kinds[order[i][0]] for i in range(len(order))])
 
 linear = lambda image: np.where(image <= .04045, image / 12.92, ((image + .055) / 1.055) ** 2.4)
 display = lambda light: np.where(light <= .0031308, light * 12.92, 1.055 * np.clip(light, 0, None) ** (1 / 2.4) - .055)
@@ -1004,6 +1011,182 @@ rounded = lambda values: [round(float(n), 5) for n in np.asarray(values).ravel()
     'bones': [{'name': name, 'at': rounded(frame[name]), 'turn': rounded(turned[name])} for name in JOINTS], 'arrays': table}, separators=(',', ':')) + '\n')
 Image.fromarray(np.uint8(np.round(mask * 255))).save(OUT / 'athlete-hair.webp', quality=90, method=6)
 for name in ('dark', 'light'): finish(detail[name]).save(OUT / f'athlete-{name}.webp', quality=88, method=6)
+
+# ---- The referees: the players' own figure in a short-sleeved shirt tucked into long trousers, with fingers that move one by one
+# so that a hand can show a number. Only the shape and the folds of the library's clothes are used; the shirts are painted here.
+suit = Fitted(PACK / 'clothes/male_casualsuit04', 'male_casualsuit04')
+WAIST, BELT = 1.198, .032
+tops = np.array(suit.fit(raw)[:, 1])
+joined = list(range(len(tops)))
+
+
+def piece(i):
+    while joined[i] != i: i = joined[i]
+    return i
+
+
+for face in suit.faces:
+    for corner in face[1:]: joined[piece(corner[0])] = piece(face[0][0])
+piece_of = np.array([piece(i) for i in range(len(tops))])
+is_shirt = piece_of == piece_of[tops.argmax()]
+
+
+def tucked(raw, ground):
+    """The clothes on one body, with the shirt gathered into the waistband instead of hanging over it."""
+    x = (suit.fit(raw) - [0, ground, 0]) * scale
+    turn_of, far = np.arctan2(x[:, 2] - .01, x[:, 0]), np.hypot(x[:, 0], x[:, 2] - .01)
+    # The top edge of the trousers, which sits lower at the back than at the front.
+    edge = np.where(~is_shirt & (x[:, 1] > WAIST - .09))[0]
+    close = np.abs((turn_of[edge][:, None] - turn_of[edge] + np.pi) % (2 * np.pi) - np.pi) < .2
+    edge = edge[x[edge, 1] > np.where(close, x[edge, 1], 0).max(1) - .008]
+    edge = edge[np.argsort(turn_of[edge])]
+    along = np.concatenate([turn_of[edge] - 2 * np.pi, turn_of[edge], turn_of[edge] + 2 * np.pi])
+    round_at, top_at = (np.interp(turn_of, along, np.tile(values[edge], 3)) for values in (far, x[:, 1]))
+    # Below the belt the shirt is inside; just above it the cloth spills out a little.
+    under = np.clip((top_at + .042 - x[:, 1]) / .036, 0, 1) * is_shirt
+    near = np.minimum(far, round_at - .012) * under + far * (1 - under)
+    x[:, [0, 2]] = [0, .01] + (x[:, [0, 2]] - [0, .01]) * (near / np.maximum(far, 1e-6))[:, None]
+    return x, is_shirt & (x[:, 1] < top_at - .004)
+
+
+suit_at = {name: tucked(*posed(recipe)[:2]) for name, recipe in people.items() if not name.startswith('face')}
+suit_at, hidden = {name: x for name, (x, _) in suit_at.items()}, suit_at['base'][1]
+suit_corners, suit_order, suit_faces = {}, [], []
+for face in suit.faces:
+    if all(hidden[point] for point, _ in face): continue
+    ids = [suit_corners.setdefault(tuple(corner), len(suit_corners)) for corner in face]
+    suit_faces += [(ids[0], ids[i], ids[i + 1]) for i in range(1, len(ids) - 1)]
+suit_order, suit_faces = np.array(list(suit_corners)), np.array(suit_faces)
+suit_at = {name: x[suit_order[:, 0]] for name, x in suit_at.items()}
+suit_uv, suit_shirt, worn_at = suit.uv[suit_order[:, 1]], is_shirt[suit_order[:, 0]], suit_at['base']
+suit_weight = stages(suit.weight()[suit_order[:, 0]], worn_at)
+_, suit_weld = np.unique(np.round(worn_at, 5), axis=0, return_inverse=True)
+suit_weld = suit_weld.ravel()
+suit_out = np.column_stack([np.bincount(suit_weld, outward(worn_at, suit_faces)[:, k]) for k in range(3)])[suit_weld]
+suit_out /= np.maximum(1e-9, np.linalg.norm(suit_out, axis=1, keepdims=True))
+
+# What the clothes cover is never drawn, and no referee shows a sock.
+covered = np.array([kind == 'skin' and all(i in suit.hide for i in flesh.on[point]) for kind, point, _ in order]) | (is_sock & (points[:, 1] > .1))
+bare_faces = faces[~covered[faces].all(1)]
+
+# Hands. The library moves every finger by itself; the players' hands close as one, which is all a ball needs.
+FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
+finger_bones = [name + tip + end for end in 'LR' for name in FINGERS for tip in ('', 'Tip')]
+finger_weight, all_weight = np.zeros((len(BASE), len(finger_bones))), np.zeros(len(BASE))
+for name, rows in WEIGHTS.items():
+    stem, _, end = name.partition('.')
+    ids, amounts = np.array([int(i) for i, _ in rows], int), np.array([float(n) for _, n in rows])
+    np.add.at(all_weight, ids, amounts)
+    if stem.startswith('finger') and stem[6].isdigit():
+        np.add.at(finger_weight[:, finger_bones.index(FINGERS[int(stem[6]) - 1] + ('' if stem.endswith('-1') else 'Tip') + end)], ids, amounts)
+finger_weight /= np.maximum(all_weight, 1e-9)[:, None]
+is_skin = np.array([kind == 'skin' for kind, _, _ in order])
+on, share_of = flesh.on[[point if kind == 'skin' else 0 for kind, point, _ in order]], np.clip(flesh.share, 0, None)[[point if kind == 'skin' else 0 for kind, point, _ in order]]
+own_fingers = np.einsum('ij,ijk->ik', share_of / share_of.sum(1, keepdims=True), finger_weight[on]) * is_skin[:, None]
+hand_points = np.where(own_fingers.sum(1) > .004)[0]
+hand_weight = np.column_stack([weight[hand_points], own_fingers[hand_points]])
+column = JOINTS.index
+for end in 'LR':
+    thumb = own_fingers[hand_points][:, [finger_bones.index('thumb' + tip + end) for tip in ('', 'Tip')]].sum(1)
+    hand_weight[:, column('wrist' + end)] = np.maximum(0, hand_weight[:, column('wrist' + end)] - thumb)
+    hand_weight[:, [column('fingers' + end), column('tips' + end)]] = 0
+hand_weight /= hand_weight.sum(1, keepdims=True)
+standing = (raw - [0, floor, 0]) * scale
+finger_frame = []
+for end in 'LR':
+    for n, name in enumerate(FINGERS, 1):
+        base, middle, last = joint(standing, f'finger{n}-1.{end}'), joint(standing, f'finger{n}-2.{end}'), joint(standing, f'finger{n}-3.{end}', 'tail')
+        first = second = turned['wrist' + end]
+        if n > 1:
+            first = first @ swing(np.array([0, -1., 0]), first.T @ (middle - base))
+            second = first @ swing(np.array([0, -1., 0]), first.T @ (last - middle))
+        finger_frame += [(name + end, base, first), (name + 'Tip' + end, middle, second)]
+
+
+def fours(weights):
+    """The four joints that pull each point most, and their shares in 255ths."""
+    best = np.argsort(-weights, axis=1)[:, :4]
+    part = np.take_along_axis(weights, best, 1)
+    part = np.round(part / part.sum(1, keepdims=True) * 255).astype(int)
+    part[:, 0] += 255 - part.sum(1)
+    return best, part
+
+
+# ---- Three shirts. International referees wear grey with black sleeves and sides, college ones the black and white stripes, and
+# those in the North American league light grey with a number on the back. No federation's or maker's badge is drawn.
+SHIRT = 1024
+suit_place, suit_kind = laid(worn_at, suit_uv, suit_faces, SHIRT, np.where(suit_shirt, 1, 2))
+sx, sy, sz = np.moveaxis(np.nan_to_num(suit_place), 2, 0)
+wide, about = np.abs(sx), np.abs(np.arctan2(sz - .01, np.abs(sx)))
+# One seam runs down from the collar to the armpit and on to the waist. Everything outside it is the darker cloth.
+outside = wide > np.interp(sy, [1.16, 1.3, 1.42, 1.5, 1.70, 1.76], [.128, .138, .163, .163, .083, .07])
+edges = np.sort(np.vstack([suit_weld[suit_faces[:, [0, 1]]], suit_weld[suit_faces[:, [1, 2]]], suit_weld[suit_faces[:, [2, 0]]]]), axis=1)
+lone, times = np.unique(edges, axis=0, return_counts=True)
+place_of = np.zeros((suit_weld.max() + 1, 3))
+place_of[suit_weld] = worn_at
+hems = np.concatenate([place_of[pair] for pair in [lone[times == 1]]]).reshape(-1, 2, 3)
+hems = (hems[:, :1] + (hems[:, 1:] - hems[:, :1]) * np.linspace(0, 1, 9)[None, :, None]).reshape(-1, 3)
+from_hem = lambda chosen: cKDTree(hems[chosen]).query(np.nan_to_num(suit_place).reshape(-1, 3))[0].reshape(SHIRT, SHIRT)
+collar, cuffs = from_hem(hems[:, 1] > 1.6) < .017, from_hem((hems[:, 1] < 1.6) & (hems[:, 1] > 1.3) & (np.abs(hems[:, 0]) > .2)) < .017
+folds = np.asarray(Image.open(PACK / 'clothes/male_casualsuit04/male_casualsuit04_ao.png').convert('L').resize((SHIRT, SHIRT), Image.LANCZOS), float) / 255
+black, trousers = np.array([.026, .027, .03]), np.array([.021, .022, .025])
+stripe = lambda at: step(-.0016, .0016, np.abs((at / .0508) % 1 - .5) * .0508 - .0127)[..., None]
+grey, silver = np.array([.33, .345, .365]), np.array([.47, .485, .5])
+panel = outside[..., None]
+shirts = {
+    'world': np.where(panel | (collar | cuffs)[..., None], black, grey),
+    'college': np.where(panel | collar[..., None], black, .8 * stripe(sx) + black * (1 - stripe(sx))),
+    'pro': np.where((collar | cuffs | ((about < .22) & (sy < 1.45)))[..., None], black, silver),
+}
+belt = (suit_kind == 2) & (sy > WAIST - BELT)
+low = np.where(belt[..., None], np.array([.008, .008, .009]), trousers)
+filled = suit_kind > 0
+
+
+def spread(image):
+    """Colour carried past the edge of every patch, so that a smaller picture never shows what lies between them."""
+    image, known = image.copy(), filled.copy()
+    for _ in range(10):
+        total, count = np.zeros_like(image), np.zeros(known.shape)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            there = np.roll(known, (dx, dy), (0, 1))
+            total += np.roll(image, (dx, dy), (0, 1)) * there[..., None]
+            count += there
+        new = ~known & (count > 0)
+        image[new] = total[new] / count[new][:, None]
+        known |= new
+    return image
+
+
+for name, shirt in shirts.items():
+    whole = np.where((suit_kind == 1)[..., None], shirt, low) * (.35 + .65 * np.where(filled, folds, 1))[..., None]
+    Image.fromarray(np.uint8(np.round(np.clip(display(spread(whole)), 0, 1) * 255))).save(OUT / f'official-{name}.webp', quality=86, method=6)
+Image.open(PACK / 'clothes/male_casualsuit04/male_casualsuit04_normal.png').convert('RGB').resize((SHIRT, SHIRT), Image.LANCZOS).save(OUT / 'official-folds.webp', quality=82, method=6)
+# Where a number on the back goes in the picture: its dots across and down for a metre across the back and up it.
+spine = suit_shirt & (worn_at[:, 2] < -.02) & (np.abs(worn_at[:, 0]) < .1) & (np.abs(worn_at[:, 1] - 1.47) < .13)
+fit_back, off_back, *_ = np.linalg.lstsq(np.column_stack([worn_at[spine][:, :2] - [0, 1.47], np.ones(spine.sum())]), np.column_stack([suit_uv[spine, 0], 1 - suit_uv[spine, 1]]), rcond=None)
+
+suit_skin = sprinkled(points, bare_faces)
+suit_shade = open_to_light(worn_at, suit_out, np.vstack([suit_skin, sprinkled(worn_at, suit_faces)]))
+blocks, table, at = [], {}, 0
+suit_best, suit_part = fours(suit_weight)
+hand_best, hand_part = fours(hand_weight)
+store('position', np.round(worn_at / STEP), 'int16', scale=STEP)
+store('uv', np.round(np.clip(suit_uv, 0, 1) * 65535), 'uint16', scale=1 / 65535)
+store('bone', suit_best, 'uint8')
+store('weight', suit_part, 'uint8', scale=1 / 255)
+store('index', suit_faces, 'uint16')
+store('shade', np.round(suit_shade * 255), 'uint8', scale=1 / 255)
+for name, x in suit_at.items():
+    if name != 'base': store('shape:' + name, np.round((x - worn_at) / STEP), 'int16', scale=STEP)
+store('bare', bare_faces, 'uint16')
+store('hand:point', hand_points, 'uint16')
+store('hand:bone', hand_best, 'uint8')
+store('hand:weight', hand_part, 'uint8', scale=1 / 255)
+rounded = lambda values: [round(float(n), 5) for n in np.asarray(values).ravel()]
+(OUT / 'official.bin').write_bytes(b''.join(blocks))
+(OUT / 'official.json').write_text(json.dumps({'note': 'Made by scripts/build_athlete.py from MakeHuman assets released under CC0 1.0.', 'back': rounded(fit_back),
+    'bones': [{'name': name, 'at': rounded(at_), 'turn': rounded(turn_)} for name, at_, turn_ in finger_frame], 'arrays': table}, separators=(',', ':')) + '\n')
 
 # ---- Everyone who is not playing: men and women in ordinary clothes, with few enough triangles to fill an arena.
 PARENT = dict(spine='hips', chest='spine', neck='chest', head='neck', clavicle='chest', deltoid='clavicle', shoulder='clavicle', elbow='shoulder',

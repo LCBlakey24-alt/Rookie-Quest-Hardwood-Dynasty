@@ -43,8 +43,8 @@ export function rest(shown: CourtFrame | undefined, next: CourtFrame | undefined
 
 /** Roughly how many minutes a whole match takes to watch. */
 export function watchingMinutes(coverage: Coverage, speed: PlaybackSpeed, played: number) {
-  // With the clock running, free throws and whistles add about a sixth to the clock itself.
-  if (coverage === 'match') return Math.max(1, Math.round(played * 1.17 / matchRates[speed]));
+  // With the clock running, free throws and whistles add about a tenth to the clock itself.
+  if (coverage === 'match') return Math.max(1, Math.round(played * 1.1 / matchRates[speed]));
   // Measured over whole recorded matches: plays in each minute of the game, and how long a real play and the rest after it last.
   const all = coverage === 'all', pace = playbackSpeeds[speed], { hold } = pace;
   const each = speed === 'Real time' ? all ? 4200 : 5000 : (all ? pace.event * .8 : pace.highlight) + hold;
@@ -80,7 +80,8 @@ export function nextCourtBeat(cursor: CourtCursor, frames: CourtFrame[], start: 
   }
   const first = start + count;
   const event = frames.findIndex(frame => frame.index >= first && frame.index < start + length && included(frame, coverage, rules));
-  if (event < 0) return { duration: rest(frames[position], undefined, false, coverage, speed), next: { ...cursor, count: length } };
+  // What is left of the minute is only words. With the clock running, the wait for a whistle comes once, at the end of the minute.
+  if (event < 0) return { duration: coverage === 'match' ? 0 : rest(frames[position], undefined, false, coverage, speed), next: { ...cursor, count: length } };
   const duration = count > 0 ? rest(frames[position], frames[event], event === position + 1, coverage, speed) : coverage === 'match' ? 0 : pace.skip;
   return { duration, next: { ...cursor, count: frames[event].index - start,
     previous: position, position: event, inFlight: true } };

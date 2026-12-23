@@ -90,10 +90,13 @@ export function planFeet({ seconds, at, leap, stature, wide, start, first }: Wal
       let leave = index(on);
       while (leave < count && turn(leave, foot) < lap + 1 + share[leave]) leave++;
       const off = Math.min(leave * step, seconds, leap && on < leap.up ? leap.up : Infinity);
+      // Someone who stops on this foot stands over it, wherever they go afterwards. A mere change of direction is not a stop.
+      let halt = index(on);
+      while (halt < leave && !(body[halt].speed < .12 && body[index(halt * step + .35)].speed < .12)) halt++;
       cycle[foot] = lap;
       fall.off = rising ? leap!.up : now;
       swing[foot] = on;
-      falls[foot].push({ on, off: Infinity, ...place(foot, on, Math.max(on, off)) });
+      falls[foot].push({ on, off: Infinity, ...place(foot, on, Math.max(on, Math.min(off, halt * step))) });
     }
   }
   return falls;

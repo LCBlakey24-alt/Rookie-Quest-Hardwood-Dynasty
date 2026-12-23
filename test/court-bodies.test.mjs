@@ -104,7 +104,7 @@ function nearest(skin) {
 test('the kit sits on top of every body, from the lightest to the heaviest', () => {
   for (const each of new Set(extremes)) {
     const athlete = drawn(each), skin = points(athlete, { ...still, stature: each.size.height / 100 }).map((spot, i) => model.part[i] ? [9, 9, 9] : spot);
-    const [body, kit] = athlete.root.children.filter(child => child.isSkinnedMesh), facing = body.geometry.getAttribute('normal'), close = nearest(skin), at = new THREE.Vector3(), out = new THREE.Vector3();
+    const worn = athlete.root.children.filter(child => child.isSkinnedMesh), body = worn[0], kit = worn.at(-1), facing = body.geometry.getAttribute('normal'), close = nearest(skin), at = new THREE.Vector3(), out = new THREE.Vector3();
     // A hanging arm rests against the side of a shirt, and a hand against the shorts, and presses them in. That is contact, not a bad fit.
     const arm = skin.map((_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + (/^(deltoid|humerus|shoulder|olecranon|elbow|twist|cuff|wrist|fingers|tips)/.test(model.order[model.bone[i * 4 + k]]) ? model.weight[i * 4 + k] : 0), 0));
     const { layout, net } = model.kit, hems = new Set(net.filter((_, i) => i % (layout.rings * layout.round) >= (layout.rings - 1) * layout.round));

@@ -2,22 +2,24 @@ import * as THREE from 'three';
 import { ballRadius, metre, planStage, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
 import type { Scene, Side } from '../game/courtMotion';
 import type { CourtCamera } from '../game/courtBroadcast';
-import { clubStrip, type KitSide } from '../game/clubVisuals';
+import { clubStrip, hash, type KitSide } from '../game/clubVisuals';
 import { blend, clubTheme } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
 import { buildHall, type Hall } from './arena';
-import { athleteModel, type Model } from './athleteModel';
+import { athleteModel, officialModel, type Model, type Officials } from './athleteModel';
 import { Athlete, type Weave } from './body';
 import { crowdModel } from './crowd';
-import { measurementsOf, playerLook, squadNumber } from './looks';
+import { measurementsOf, officialLook, officialSize, playerLook, squadNumber } from './looks';
 import { Polish, reflects } from './polish';
-import { clothMaterials, knit, pores, skinMaterial } from './surfaces';
+import { numbered, Referee } from './referee';
+import { clothMaterials, knit, pores, skinMaterial, suitMaterial } from './surfaces';
 import { arenaLettering } from '../data/clubCulture';
 import { leagueForClub, type Competition } from '../data/competitions';
 import { courtPartners, type Held } from '../game/kitPlacement';
+import { crewFor, type Fixture, type Official } from '../game/officials';
 import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ScoreFace, shirtTexture, signTexture, type KitSheet, wallTexture } from './textures';
 
-export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; competition?: Competition; held?: Record<Side, Held>; floor: SVGSVGElement };
+export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
 export type Shot = { camera: CourtCamera; follow: boolean };
 
@@ -36,6 +38,8 @@ export class CourtView {
   private readonly sizes = new Map<string, ReturnType<typeof measurementsOf>>();
   private readonly owned: { dispose: () => void }[] = [];
   private model?: Model;
+  private officials?: Officials;
+  private readonly crew: Referee[] = [];
   private paints?: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material>; cloth: ConstructorParameters<typeof Athlete>[4]['cloth'] };
   /** Whether loose cloth moves by itself. */
   private flowing = true;
@@ -89,13 +93,17 @@ export class CourtView {
     const { competition = leagueForClub(match.home.id) } = match;
     const shown = courtPartners(match.home, competition, match.neutral, match.held?.home);
     const artwork = [...new Set(Object.values(shown).flat().map(partner => partner.artwork))];
-    const [home, away, face, model, crowd, ...loaded] = await Promise.all([kitSheet(match.home, match.kits.home, competition, match.held?.home), kitSheet(match.away, match.kits.away, competition, match.held?.away), lettering(match.home), athleteModel(), crowdModel(),
+    const { code } = crewFor(match.crew.rules), skins = athleteModel();
+    const [home, away, face, model, officials, crowd, ...loaded] = await Promise.all([kitSheet(match.home, match.kits.home, competition, match.held?.home), kitSheet(match.away, match.kits.away, competition, match.held?.away), lettering(match.home), skins, skins.then(({ skins }) => officialModel(code, skins)), crowdModel(),
       ...artwork.map(partnerArt)]);
     const art = (at: keyof typeof shown) => shown[at].map(partner => loaded[artwork.indexOf(partner.artwork)]).filter(one => one !== undefined);
     const wide = Math.min(4096, this.renderer.capabilities.maxTextureSize);
     const floor = await floorTexture(match.floor, face, wide);
-    if (this.gone) { [floor, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
+    if (this.gone) { [floor, officials.shirt, officials.folds, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
     this.model = model;
+    this.officials = officials;
+    this.own(officials.shirt);
+    this.own(officials.folds);
     const hair = this.own(model.skins.hair), fine = this.own(pores()), weave = this.own(knit());
     const locks = (weave: Weave) => this.own(new THREE.MeshStandardMaterial({ map: this.own(hairTexture(weave)), vertexColors: true, alphaTest: .3, alphaToCoverage: true, roughness: .85 }));
     this.paints = { skin: { dark: this.own(skinMaterial(this.own(model.skins.dark), hair, fine)), light: this.own(skinMaterial(this.own(model.skins.light), hair, fine)) }, hair: { strands: locks('strands'), curls: locks('curls'), rows: locks('rows') },
@@ -153,6 +161,20 @@ export class CourtView {
     return athlete;
   }
 
+  /** The three referees, in the shirt their rule book gives them. Built together, because all three are always on the floor. */
+  private dressCrew(crew: readonly Official[]) {
+    if (this.crew.length || !this.officials || !this.match || !this.paints) return;
+    const { model, suit, shirt, folds } = this.officials, { crew: { seed, rules } } = this.match, plain = this.own(suitMaterial(shirt, folds)), pro = crewFor(rules).code === 'pro';
+    for (const { who, stature } of crew) {
+      // Numbers go up to 99 and no two of a crew share one.
+      const number = String(hash(`official-number:${seed}`) % 30 + 1 + who * 23), cloth = pro ? this.own(suitMaterial(this.own(numbered(shirt, suit, number)), folds)) : plain;
+      const referee = this.own(new Referee(model, suit, officialLook(seed, who), officialSize(seed, who, stature), cloth, this.paints));
+      this.crew.push(referee);
+      this.scene.add(referee.root);
+      reflects(referee.root);
+    }
+  }
+
   resize(width: number, height: number) {
     this.renderer.setSize(Math.max(2, width), Math.max(2, height), false);
     this.camera.aspect = width / Math.max(1, height);
@@ -178,7 +200,7 @@ export class CourtView {
   /** The next frame should cut to the action, as a director does, rather than swing across the hall. */
   cut() { this.settled = false; }
 
-  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number] }) {
+  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; crew: readonly Official[] }) {
     const present = new Set<string>();
     this.marker.visible = false;
     for (const actor of stage.actors) {
@@ -195,6 +217,8 @@ export class CourtView {
       }
     }
     for (const [key, athlete] of this.people) if (!present.has(key)) athlete.root.visible = false;
+    this.dressCrew(extra.crew);
+    for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.reach && { right: official.reach, weight: 1 } }, time);
     this.ball.position.set(...stage.ball);
     this.ball.rotation.set(stage.spin, stage.spin * .13, .3);
     for (const [i, net] of (this.hall?.nets ?? []).entries()) {
@@ -203,6 +227,8 @@ export class CourtView {
     }
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
     this.direct(stage.ball, shot, dt);
+    // Nobody is drawn right in front of the lens.
+    for (const { root } of this.crew) root.visible = Math.hypot(root.position.x - this.camera.position.x, root.position.z - this.camera.position.z) > 1.7;
     this.polish.draw(this.renderer, this.scene, this.camera, shot.camera !== 'tactical');
     this.renderer.render(this.scene, this.camera);
   }

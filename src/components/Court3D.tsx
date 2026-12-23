@@ -3,10 +3,14 @@ import { CourtView, type MatchLook } from '../court3d/view';
 import { stageAt, type Stage, type StagePlan } from '../game/courtStage';
 import type { CourtCamera } from '../game/courtBroadcast';
 import type { Scene, Side } from '../game/courtMotion';
+import { callText } from '../game/officialSignals';
+import { officialsAt, planCrew, type CrewPlan, type Moment, type Official } from '../game/officials';
 
 type Props = {
   match: Omit<MatchLook, 'floor'>; floor: () => SVGSVGElement | null; label: string;
   from: Scene; to: Scene; cut: boolean;
+  /** The same play as the referees need to know it. */
+  moment: Moment;
   /** Changes for each new play and each restart of one. */
   play: string; pending: boolean; paused: boolean; quiet: boolean; duration: number;
   /** How far the flat court's own animation has run, so both courts always show the same moment. */
@@ -31,7 +35,7 @@ function cheer(plan: StagePlan, t: number, after: number): [number, number] {
 
 export default function Court3D(props: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const tag = useRef<HTMLSpanElement>(null);
+  const tag = useRef<HTMLSpanElement>(null), call = useRef<HTMLSpanElement>(null);
   const live = useRef(props);
   const sync = useRef<() => void>(undefined);
   useLayoutEffect(() => {
@@ -42,7 +46,7 @@ export default function Court3D(props: Props) {
   useEffect(() => {
     const box = host.current!, canvas = document.createElement('canvas');
     let view: CourtView | undefined, raf = 0, over = false, dressed = false;
-    let play = '', plan: StagePlan | undefined, stage: Stage | undefined, after = 0, time = 0, last = 0, framing = '';
+    let play = '', plan: StagePlan | undefined, stage: Stage | undefined, crew: CrewPlan | undefined, officials: Official[] | undefined, after = 0, time = 0, last = 0, framing = '';
     let slow = 0, frames = 0;
     const fail = (why: 'error' | 'slow') => { if (!over) live.current.onFail(why); };
     const lost = (event: Event) => { event.preventDefault(); fail('error'); };
@@ -68,19 +72,30 @@ export default function Court3D(props: Props) {
 
     function draw(dt: number) {
       const p = live.current;
-      if (!view || !plan) return;
+      if (!view || !plan || !crew) return;
       const t = p.pending ? p.progress() : 1;
       stage = stageAt(plan, t, after);
+      // The referees keep the pace the play ran at while everyone else waits for the next one.
+      officials = officialsAt(crew, plan.clock.at(t) + after * Math.min(6, Math.max(.5, plan.clock.seconds * 1000 / p.duration)));
       view.scoreline(p.board, [p.colours.home.body, p.colours.away.body]);
       const { focus } = p;
       view.render(stage, { camera: p.camera, follow: p.follow }, time, dt, { name: p.nameOf, focus: focus?.key,
-        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after) });
+        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials });
       const star = focus && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
       if (label) {
         const [x, y] = star ? view.project([star.x, star.stature + star.lift + .3, star.z]) : [-1, -1];
         label.hidden = !star || x < 0 || x > 1 || y < .02 || y > 1;
         label.style.left = `${Math.min(.93, Math.max(.07, x)) * 100}%`;
         label.style.top = `${y * 100}%`;
+      }
+      // What a referee's hands are saying, for anyone who has not learned the signals.
+      const caller = officials.find(one => one.signal && callText(one.signal.call)), words = call.current;
+      if (words) {
+        const [x, y] = caller ? view.project([caller.x, caller.stature + .62, caller.z]) : [-1, -1];
+        words.hidden = !caller || x < .02 || x > .98 || y < .03 || y > 1;
+        words.textContent = caller ? callText(caller.signal!.call)! : '';
+        words.style.left = `${Math.min(.92, Math.max(.08, x)) * 100}%`;
+        words.style.top = `${y * 100}%`;
       }
     }
     const moving = () => !live.current.paused && !live.current.quiet && !document.hidden;
@@ -109,6 +124,7 @@ export default function Court3D(props: Props) {
         const fresh = !play || p.cut || !p.pending || p.quiet;
         play = p.play;
         plan = view.plan(p.from, p.to, fresh ? undefined : stage);
+        crew = planCrew(p.match.crew, p.moment, plan.when, fresh ? undefined : officials);
         after = 0;
         if (fresh) view.cut();
       }
@@ -161,5 +177,6 @@ export default function Court3D(props: Props) {
 
   return <div className="court-3d" ref={host} role="img" aria-label={props.label}>
     <span ref={tag} hidden aria-hidden="true" style={{ borderColor: props.focus && props.colours[props.focus.side].body }}>{props.focus?.name}</span>
+    <span ref={call} hidden aria-hidden="true" className="court-call" />
   </div>;
 }

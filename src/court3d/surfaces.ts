@@ -130,3 +130,13 @@ export function clothMaterials(map: THREE.Texture, weave: THREE.Texture, drift: 
   };
   return { look, shadow };
 }
+
+/** A referee's shirt and trousers: a close weave with drawn folds and soft shade in the creases. */
+export function suitMaterial(map: THREE.Texture, folds: THREE.Texture) {
+  const material = new THREE.MeshStandardMaterial({ map, normalMap: folds, normalScale: new THREE.Vector2(.85, .85), side: THREE.DoubleSide, roughness: .86 });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = add(add(shader.vertexShader, '#include <common>', 'attribute float shade;\nvarying vec2 vFinish;'), '#include <begin_vertex>', 'vFinish = vec2(shade, 1.);');
+    shader.fragmentShader = add(shader.fragmentShader, '#include <common>', 'varying vec2 vFinish;').replace('#include <aomap_fragment>', softShade('vec3(1.)'));
+  };
+  return material;
+}

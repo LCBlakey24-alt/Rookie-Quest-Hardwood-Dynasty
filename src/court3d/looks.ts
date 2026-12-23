@@ -77,3 +77,19 @@ export function squadNumber(team: Team, playerId: string) {
   }
   return String(hash('court-number:' + playerId) % 56);
 }
+
+/** A referee's face, hair and age for one fixture: a different three each time, and the same three whenever it is shown again. */
+export function officialLook(seed: string, who: number): Look {
+  const key = `official:${who}:${seed}`, pick = (slot: string, size: number) => hash('court-look:' + slot + ':' + key) % size;
+  // Three people of one crew are never three of one skin tone.
+  const skin = drawnSkin[(pick('skin', 3) + who * 3 + hash('court-crew:' + seed) % drawnSkin.length) % drawnSkin.length], fair = brightness(skin) > .62;
+  // Many who reach this level are old enough for some grey.
+  const hair = pick('grey', 5) < 2 ? ['#8f8b86', '#6b6560', '#ababa6'][pick('shade', 3)] : drawnHair[pick('hair', fair ? 5 : 2)];
+  const cut = (fair ? ['short', 'short', 'buzz', 'short', 'bald'] : ['buzz', 'bald', 'buzz', 'crop', 'bald'])[pick('cut', 5)] as HairCut;
+  return { skin, hair, beardColour: hair, cut, beard: (['none', 'none', 'light', 'full', 'none'] as const)[pick('beard', 5)], face: faceOf(key, skin), under: '#17191d', shoe: '#15171b', sole: '#23262b', sock: '#17191d' };
+}
+/** A fit adult of this height with ordinary arms. */
+export function officialSize(seed: string, who: number, stature: number): Measured {
+  const height = stature * 100, key = `official:${who}:${seed}`;
+  return { height, wingspan: height * share(key, 'span', 1, 1.03), reach: height * share(key, 'reach', 1.28, 1.31), weight: (height / 100) ** 2 * share(key, 'weight', 23.4, 26.6), handSpan: 21, strength: share(key, 'strength', 44, 62) };
+}

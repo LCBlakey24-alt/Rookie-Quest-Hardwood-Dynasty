@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CourtFrame } from '../game/courtTape';
 import type { NaturalClock } from '../game/courtClock';
 import { courtCoverage, type Coverage } from '../game/courtPlayback';
+import { followed } from '../game/officials';
 import { selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { CourtSubs } from './CourtSubs';
@@ -28,7 +29,7 @@ export function LiveCourt({ match, live, onFive, visibleCount, paused, locked, q
   const noRecord = visibleCount > 0 && !frames.length;
   return <section className="court-panel" aria-label="Tactical court">
     {noRecord ? <p className="court-unavailable">No court recording for these plays. The text feed is still available.</p> :
-      <TacticalCourt {...game} subSide={live.sides} starters={starters} frames={timed.slice(0,position+1)}
+      <TacticalCourt {...game} subSide={live.sides} starters={starters} frames={timed.slice(0,position+1)} follows={followed(timed,position)}
         position={position} previous={previous} pending={inFlight} paused={paused} quiet={quiet} duration={duration} clock={clock} view={view}
         coverageControl={<select aria-label="Court coverage" value={coverage}
           onChange={e => onCoverage(courtCoverage(e.target.value))}>
