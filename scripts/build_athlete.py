@@ -1,4 +1,4 @@
-"""Builds the basketball player drawn on the 3D court: public/models/athlete.{json,bin} and its two pictures.
+"""Builds the people in the 3D hall: the basketball player in public/models/athlete.* and the spectators in crowd.*.
 
 Everything it reads was released by the MakeHuman project under CC0 1.0, so the result may be sold without credit:
   https://github.com/makehumancommunity/makehuman               (body, shapes, joints and weights: makehuman/data)
@@ -7,15 +7,17 @@ Only the shape of the trainers is used. Their photograph shows a real maker's ba
 painted here is the game's own.
 
   python scripts/build_athlete.py MAKEHUMAN_DATA_DIR UNPACKED_ASSET_PACK_DIR [OUTPUT_DIR]
-Needs numpy, scipy and Pillow. The same input always gives the same output.
+Needs numpy, scipy, Pillow and fast-simplification. The same input always gives the same output.
 """
 import json
 import sys
 from pathlib import Path
+import fast_simplification
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation, Slerp
 
 DATA, PACK = Path(sys.argv[1]), Path(sys.argv[2])
 OUT = Path(sys.argv[3] if len(sys.argv) > 3 else Path(__file__).resolve().parent.parent / 'public/models')
@@ -51,18 +53,18 @@ def target(name):
     return move
 
 
-def shape(muscle=.75, weight=.5, tall=.35, ideal=.35, people=(1, 0, 0), **extra):
-    """A young man: muscle and weight from 0 to 1, and a blend of the three face families."""
-    young, points = 'macrodetails/universal-male-young-', BASE.copy()
+def shape(muscle=.75, weight=.5, tall=.35, ideal=.35, people=(1, 0, 0), sex='male', **extra):
+    """A young adult: muscle and weight from 0 to 1, and a blend of the three face families."""
+    young, points = f'macrodetails/universal-{sex}-young-', BASE.copy()
     sides = [('minmuscle', max(0, 1 - muscle * 2)), ('averagemuscle', 1 - abs(muscle * 2 - 1)), ('maxmuscle', max(0, muscle * 2 - 1))]
     loads = [('minweight', max(0, 1 - weight * 2)), ('averageweight', 1 - abs(weight * 2 - 1)), ('maxweight', max(0, weight * 2 - 1))]
     for m, a in sides:
         for w, b in loads:
             if a * b:
-                points += a * b * (target(f'{young}{m}-{w}') + tall * target(f'macrodetails/height/male-young-{m}-{w}-maxheight')
-                    + ideal * target(f'macrodetails/proportions/male-young-{m}-{w}-idealproportions'))
+                points += a * b * (target(f'{young}{m}-{w}') + tall * target(f'macrodetails/height/{sex}-young-{m}-{w}-maxheight')
+                    + ideal * target(f'macrodetails/proportions/{sex}-young-{m}-{w}-idealproportions'))
     for name, amount in zip(('african', 'caucasian', 'asian'), people):
-        if amount: points += amount * target(f'macrodetails/{name}-male-young')
+        if amount: points += amount * target(f'macrodetails/{name}-{sex}-young')
     # The library's tall figures get their height below the knee. Move some of it to the thigh.
     points += .55 * target('measure/measure-lowerleg-height-decr') + .5 * target('measure/measure-upperleg-height-incr')
     for name, amount in extra.items(): points += amount * target(name.replace('__', '/').replace('_', '-'))
@@ -396,16 +398,21 @@ def swing(a, b):
     return np.eye(3) + cross + cross @ cross / (1 + cos)
 
 
-down, turned = np.array([0, -1., 0]), {name: np.eye(3) for name in BONES}
-for end in 'LR':
-    for chain in (['shoulder', 'elbow', 'wrist', 'fingers', 'tips', 'end'], ['thigh', 'knee', 'ankle']):
-        so_far = np.eye(3)
-        for name, after in zip(chain, chain[1:]):
-            so_far = so_far @ swing(down, so_far.T @ (frame[after + end] - frame[name + end]))
-            turned[name + end] = so_far
-    turned['deltoid' + end] = turned['shoulder' + end]
-    along = frame['toe' + end] - frame['ankle' + end]
-    turned['ankle' + end] = turned['toe' + end] = swing(np.array([0, 0, 1.]), np.array([along[0], 0, along[2]]))
+def hanging(frame):
+    down, turned = np.array([0, -1., 0]), {name: np.eye(3) for name in BONES}
+    for end in 'LR':
+        for chain in (['shoulder', 'elbow', 'wrist', 'fingers', 'tips', 'end'], ['thigh', 'knee', 'ankle']):
+            so_far = np.eye(3)
+            for name, after in zip(chain, chain[1:]):
+                so_far = so_far @ swing(down, so_far.T @ (frame[after + end] - frame[name + end]))
+                turned[name + end] = so_far
+        turned['deltoid' + end] = turned['shoulder' + end]
+        along = frame['toe' + end] - frame['ankle' + end]
+        turned['ankle' + end] = turned['toe' + end] = swing(np.array([0, 0, 1.]), np.array([along[0], 0, along[2]]))
+    return turned
+
+
+turned = hanging(frame)
 
 # The way each palm faces and the axis its fingers close around, seen from the resting hand.
 grip = {}
@@ -523,4 +530,171 @@ rounded = lambda values: [round(float(n), 5) for n in np.asarray(values).ravel()
     'bones': [{'name': name, 'at': rounded(frame[name]), 'turn': rounded(turned[name])} for name in BONES], 'arrays': table}, separators=(',', ':')) + '\n')
 Image.fromarray(np.uint8(np.round(mask * 255))).save(OUT / 'athlete-hair.webp', quality=90, method=6)
 for name in ('dark', 'light'): finish(detail[name]).save(OUT / f'athlete-{name}.webp', quality=88, method=6)
-print(f'{len(points)} points, {len(faces)} triangles.', *(f'{file.name}: {file.stat().st_size:,} bytes.' for file in sorted(OUT.glob('athlete*'))), sep='\n')
+
+# ---- Everyone who is not playing: men and women in ordinary clothes, with few enough triangles to fill an arena.
+PARENT = dict(spine='hips', chest='spine', neck='chest', head='neck', clavicle='chest', deltoid='clavicle', shoulder='clavicle', elbow='shoulder',
+    wrist='elbow', fingers='wrist', tips='fingers', thigh='hips', knee='thigh', ankle='knee', toe='ankle')
+# Turns in degrees from standing with the arms hanging: nod or swing (- is forward for a limb), twist, tilt. Tilt opens a limb away from the body.
+POSES = {
+    'sit': dict(spine=(6, 0, 0), neck=(-4, 0, 0), thigh=(-84, 0, 9), knee=(84, 0, 0), shoulder=(-26, -8, 5), elbow=(-52, 0, 0), wrist=(0, -75, 0), fingers=(-6, 0, 0)),
+    'lean': dict(hips=(12, 0, 0), spine=(18, 0, 0), chest=(14, 0, 0), neck=(-16, 0, 0), head=(-14, 0, 0), thigh=(-98, 0, 13), knee=(88, 0, 0), shoulder=(-58, 0, 1), elbow=(-52, 30, 0), wrist=(0, -35, 0), fingers=(-25, 0, 0)),
+    'cheer': dict(spine=(-3, 0, 0), head=(-6, 0, 0), thigh=(-2, 0, 5), knee=(3, 0, 0), clavicle=(0, 0, 18), shoulder=(-142, 0, 24), elbow=(-44, 0, 0), fingers=(-10, 0, 0)),
+}
+
+
+def struck(points, frame, turned, pose, weights=skin_weight):
+    """The figure with its joints turned, moved so that its hips are over the origin."""
+    def bend(name):
+        stem, end = (name[:-1], name[-1]) if name[-1] in 'LR' else (name, '')
+        x, y, z = pose.get(stem, (0, 0, 0))
+        side = -1 if end == 'R' else 1
+        return Rotation.from_euler('YXZ', [y * side, x, z * side], degrees=True)
+    where, moved = {}, np.zeros_like(points)
+    for i, name in enumerate(BONES):
+        stem, end = (name[:-1], name[-1]) if name[-1] in 'LR' else (name, '')
+        above = PARENT.get(stem)
+        above = above and (above if above in BONES else above + end)
+        turn = bend(name)
+        if stem == 'deltoid': turn = Slerp([0, 1], Rotation.concatenate([Rotation.from_matrix(turned[name]), bend('shoulder' + end)]))(.5)
+        if above:
+            spin, at = where[above]
+            where[name] = spin @ turn.as_matrix(), at + spin @ turned[above].T @ (frame[name] - frame[above])
+        else: where[name] = turn.as_matrix(), np.zeros(3)
+        spin, at = where[name]
+        moved += weights[:, i:i + 1] * ((points - frame[name]) @ (spin @ turned[name].T).T + at)
+    return moved
+
+
+def facing_out(points, faces):
+    across, out = np.cross(points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]]), np.zeros_like(points)
+    for i in range(3): np.add.at(out, faces[:, i], across)
+    return out / np.maximum(1e-12, np.linalg.norm(out, axis=1, keepdims=True))
+
+
+BODY = np.array([[ids[0], ids[i], ids[i + 1]] for face in GROUPS['body'] if not all(corner[0] in inside for corner in face) for ids in [[corner[0] for corner in face]] for i in (1, 2) if i + 1 < len(ids)])
+LINKS = np.unique(np.sort(np.vstack([BODY[:, [0, 1]], BODY[:, [1, 2]], BODY[:, [2, 0]]]), axis=1), axis=0)
+LINKS = np.vstack([LINKS, LINKS[:, ::-1]])
+CLOTH = ['shirt', 'skin', 'trousers', 'hair', 'dark', 'sleeve'] # A sleeve is cloth on some people and bare skin on others.
+
+
+def eyelids():
+    """The library's eyes are balls behind open lids. From the stands a dark patch across each opening is enough."""
+    edges, after = {}, {}
+    for face in BODY:
+        for one, two in zip(face, np.roll(face, -1)): edges[(one, two)] = 1
+    for one, two in edges:
+        if (two, one) not in edges: after[two] = one
+    patches = []
+    while after:
+        loop = [next(iter(after))]
+        while loop[-1] in after: loop.append(after.pop(loop[-1]))
+        middle = standard[loop].mean(0)
+        if standard[body, 1].max() - .25 / scale < middle[1] and len(loop) < 60: patches += [(loop[0], loop[i], loop[i + 1]) for i in range(1, len(loop) - 2)]
+    return np.array(patches)
+
+
+EYES = eyelids()
+
+
+def spectator(recipe, height, long_hair, size):
+    raw = shape(**recipe)
+    ground = raw[body, 1].min()
+    points = (raw - [0, ground, 0]) * scale
+    frame = joints(points)
+    turned = hanging(frame)
+    stem = np.array([name[:-1] if name[-1] in 'LR' else name for name in np.array(BONES)[skin_weight.argmax(1)]])
+    limb = lambda *names: np.isin(stem, names)
+    # Cloth hides the body's detail, and nobody can count toes from the other side of a court.
+    ease = np.select([limb('ankle', 'toe'), limb('head'), limb('fingers', 'tips', 'wrist')], [.75, .06, .15], .6)[:, None]
+    count = np.maximum(1, np.bincount(LINKS[:, 0], minlength=len(points)))[:, None]
+    solid = points.copy()
+    for _ in range(30):
+        around = np.zeros_like(solid)
+        np.add.at(around, LINKS[:, 0], solid[LINKS[:, 1]])
+        solid += np.where(np.bincount(LINKS[:, 0], minlength=len(points))[:, None] > 0, ease * (around / count - solid), 0)
+    out = facing_out(solid, BODY)
+    middle = points[BODY].mean(1)
+    x, y, z = middle.T
+    # How far down the forearm, and down the shin, each triangle lies: 0 at the elbow or knee, 1 at the wrist or ankle.
+    def along(a, b):
+        found = np.zeros(len(BODY))
+        for end, side in (('L', x > 0), ('R', x <= 0)):
+            line = frame[b + end] - frame[a + end]
+            found[side] = ((middle[side] - frame[a + end]) @ line) / (line @ line)
+        return found
+    arm, leg = np.isin(stem[BODY], ['deltoid', 'shoulder', 'elbow', 'wrist', 'fingers', 'tips']).all(1), np.isin(stem[BODY], ['thigh', 'knee', 'ankle', 'toe']).all(1)
+    fore, shin = np.where(arm, along('elbow', 'wrist'), -9), np.where(leg, along('knee', 'ankle'), -9)
+    collar = y - (frame['neck'][1] - .002 - .32 * (z - frame['neck'][2]))
+    level = y - frame['head'][1] + HEAD
+    grown, deep = scalp_at(x, level, z), hairline(x, level, z)
+    belt = frame['hips'][1]
+    # Every layer runs a little way under the one above it, so there is never a gap at an edge.
+    layers = [('skin', ~arm & (collar > -.035) & (deep < .075), 0, 88), ('hair', ~arm & (collar > .06) & (grown > .3), .034 if long_hair else .02, 52),
+        ('shirt', ~leg & (collar < .01) & (y > belt - .035) & (fore < -.12), .023, 112), ('sleeve', (fore > -.3) & (fore < 1), .011, 40), ('skin', fore > .9, .003, 48),
+        ('trousers', ~arm & (y < belt + .03) & (shin < 1.02), .016, 76)]
+    result, cloth, triangles = {name: [[], []] for name in POSES}, [], []
+    seen = {name: struck(solid, frame, turned, pose) for name, pose in POSES.items()}
+    def add(poses, kind, faces):
+        triangles.append(faces + sum(map(len, cloth)))
+        cloth.append(np.full(len(poses['sit']), CLOTH.index(kind)))
+        for name, spots in poses.items():
+            result[name][0].append(spots)
+            result[name][1].append(facing_out(spots, faces))
+    clothes = [(kind, solid + out * thick, skin_weight, BODY[chosen], budget) for kind, chosen, thick, budget in layers]
+    clothes.append(('dark', (shoes.fit(raw) - [0, ground, 0]) * scale, shoes.weight(), np.array([(face[0][0], face[i][0], face[i + 1][0]) for face in shoes.faces for i in range(1, len(face) - 1)]), 40))
+    for kind, whole, weights, faces, budget in clothes:
+        used, faces = np.unique(faces, return_inverse=True)
+        faces = faces.reshape(-1, 3)
+        worn = {name: struck(whole, frame, turned, pose, weights)[used] for name, pose in POSES.items()}
+        # Fewer triangles, worked out sitting down. Each point left stands for one real point, so it is right in every pose.
+        spots = worn['sit'].astype(np.float32)
+        _, _, folds = fast_simplification.simplify(spots, faces.astype(np.int32), target_count=int(budget * size), agg=4, return_collapses=True)
+        near, few, onto = fast_simplification.replay_simplification(spots, faces.astype(np.int32), folds)
+        stands = np.array([(lambda all_of: all_of[np.linalg.norm(spots[all_of] - near[i], axis=1).argmin()])(np.where(onto == i)[0]) for i in range(len(near))])
+        few = few[(few[:, 0] != few[:, 1]) & (few[:, 1] != few[:, 2]) & (few[:, 2] != few[:, 0])]
+        add({name: one[stands] for name, one in worn.items()}, kind, few)
+    lids, faces = np.unique(EYES, return_inverse=True)
+    add({name: struck(solid + out * .002, frame, turned, pose)[lids] for name, pose in POSES.items()}, 'dark', faces.reshape(-1, 3))
+    if long_hair:
+        # A curtain of hair from the crown to the shoulders, seen from both sides.
+        turns, fall = np.linspace(-1.95, 1.95, 9), [(1.985, .055, .07), (1.93, .098, .118), (1.85, .1, .112), (1.76, .094, .1), (1.70, .07, .088)]
+        sheet = np.array([[-np.sin(a) * rx, h + frame['head'][1] - HEAD, .035 - np.cos(a) * rz] for h, rx, rz in fall for a in turns])
+        grid = np.array([[r * 9 + c, r * 9 + c + 9, r * 9 + c + 1, r * 9 + c + 1, r * 9 + c + 9, r * 9 + c + 10] for r in range(4) for c in range(8)]).reshape(-1, 3)
+        hung = {}
+        for name in POSES:
+            # Carried by the head: find how the head moved from points that belong to it alone.
+            still = np.where(skin_weight[:, BONES.index('head')] > .999)[0]
+            a, b = solid[still].mean(0), seen[name][still].mean(0)
+            spin, _ = Rotation.align_vectors(seen[name][still] - b, solid[still] - a)
+            hung[name] = (sheet - a) @ spin.as_matrix().T + b
+        for way in (grid, grid[:, ::-1]): add(hung, 'hair', way)
+    cloth, triangles = np.concatenate(cloth), np.vstack(triangles)
+    result = {name: [np.vstack(part) for part in parts] for name, parts in result.items()}
+    # Soft shadow where the body closes in on itself: under the chin, between the arms and the chest, below the lap.
+    everyone, shade = seen['sit'][np.unique(BODY)][::3], []
+    for spot, way in zip(*result['sit']):
+        line = everyone - spot - way * .012
+        far = np.linalg.norm(line, axis=1)
+        shade.append((np.clip(line @ way / np.maximum(far, 1e-6), 0, 1) * np.exp(-far / .11) * (far > .01)).sum())
+    shade = 1 - .62 * np.clip(np.array(shade) / 60, 0, 1)
+    for name, (spots, ways) in result.items(): result[name] = [(spots - [0, spots[:, 1].min(), 0]) * height / points[body, 1].max(), ways]
+    return result, cloth, shade, triangles
+
+
+HEAD = frame['head'][1]
+CROWD = {'man': (dict(muscle=.5, weight=.55, people=(.4, .5, .1)), 1.77, False), 'big': (dict(muscle=.5, weight=.95, people=(.5, .4, .1)), 1.8, False),
+    'woman': (dict(sex='female', muscle=.45, weight=.5, people=(.4, .4, .2)), 1.66, True), 'girl': (dict(sex='female', muscle=.5, weight=.4, people=(.5, .2, .3)), 1.63, False)}
+blocks, table, at, figures = [], {}, 0, {}
+for name, (recipe, height, long_hair) in CROWD.items():
+    for level, size in (('far', 1), ('near', 3.4)):
+        poses, cloth, shade, triangles = spectator(recipe, height, long_hair, size)
+        key = f'{name}:{level}'
+        figures[key] = len(triangles)
+        for pose, (spots, ways) in poses.items():
+            store(f'{key}:{pose}', np.round(spots / STEP), 'int16', scale=STEP)
+            store(f'{key}:{pose}:normal', np.round(ways * 127), 'int8', scale=1 / 127)
+        store(f'{key}:cloth', np.column_stack([cloth * 40, np.round(shade * 255)]), 'uint8')
+        store(f'{key}:index', triangles, 'uint16')
+(OUT / 'crowd.bin').write_bytes(b''.join(blocks))
+(OUT / 'crowd.json').write_text(json.dumps({'note': 'Made by scripts/build_athlete.py from MakeHuman assets released under CC0 1.0.', 'people': list(CROWD), 'cloth': CLOTH, 'arrays': table}, separators=(',', ':')) + '\n')
+print(f'{len(points)} points, {len(faces)} triangles.', figures, *(f'{file.name}: {file.stat().st_size:,} bytes.' for file in sorted(OUT.iterdir())), sep='\n')

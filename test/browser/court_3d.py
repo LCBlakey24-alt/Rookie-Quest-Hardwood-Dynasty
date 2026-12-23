@@ -122,15 +122,21 @@ with sync_playwright() as pw:
     assert not errors, errors
     page.close()
 
-    # A player model that will not load leaves the flat court up. Asking again once it is back works.
+    # Models that will not load leave the flat court up. Asking again once they are back works.
     broken = browser.new_page(viewport={'width': 1280, 'height': 800})
-    broken.route('**/models/athlete.bin', lambda route: route.abort())
+    broken.route('**/models/*.bin', lambda route: route.abort())
     stage = open_match(broken)
     stage.get_by_role('button', name='3D court').click()
     expect(stage.locator('.court-notice')).to_contain_text('could not be drawn', timeout=60000)
     expect(stage).to_have_attribute('data-dimension', 'flat')
     expect(stage.locator('.court-broadcast')).to_be_visible()
-    broken.unroute('**/models/athlete.bin')
+    # The players are back, but the crowd is not.
+    broken.unroute('**/models/*.bin')
+    broken.route('**/models/crowd.bin', lambda route: route.abort())
+    stage.get_by_role('button', name='3D court').click()
+    expect(stage).to_have_attribute('data-dimension', 'flat', timeout=60000)
+    expect(stage.locator('.court-notice')).to_contain_text('could not be drawn', timeout=60000)
+    broken.unroute('**/models/crowd.bin')
     stage.get_by_role('button', name='3D court').click()
     expect(stage).to_have_attribute('data-dimension', '3d', timeout=60000)
     expect(stage.locator('.court-notice')).to_have_count(0)
@@ -158,4 +164,4 @@ with sync_playwright() as pw:
     expect(stage.get_by_role('button', name='3D court')).to_have_count(0)
     expect(stage.locator('.court-broadcast')).to_be_visible()
     plain.close()
-    print('3D court: opens on request, three cameras, picking players, live play, replay, seeking, sizes, lost graphics, a missing player model, reduced motion and no 3D passed.')
+    print('3D court: opens on request, three cameras, picking players, live play, replay, seeking, sizes, lost graphics, missing models, reduced motion and no 3D passed.')

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rimHeight } from '../game/courtStage';
+import { Crowd, skinTones, type CrowdModel, type Figure, type Spectator } from './crowd';
 
 // The hall around the court. It grows with the club's arena grade, from a sports hall with one low stand to a bowl.
 
@@ -7,76 +8,16 @@ export type HallColours = { body: string; motif: string; trim: string; away: str
 const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), turned = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const random = (seed: number) => { let n = seed; return () => { n = Math.imul(n ^ n >>> 15, 1 | n); n ^= n + Math.imul(n ^ n >>> 7, 61 | n); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
 
-function merge(parts: { geometry: THREE.BufferGeometry; kind: number; raise?: boolean }[]) {
-  const position: number[] = [], normal: number[] = [], kinds: number[] = [], raises: number[] = [], index: number[] = [];
-  for (const { geometry, kind, raise } of parts) {
-    const first = position.length / 3;
-    position.push(...geometry.getAttribute('position').array);
-    normal.push(...geometry.getAttribute('normal').array);
-    for (let i = 0; i < geometry.getAttribute('position').count; i++) { kinds.push(kind); raises.push(raise ? 1 : 0); }
-    index.push(...Array.from(geometry.index!.array, i => i + first));
-    geometry.dispose();
-  }
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  merged.setAttribute('kind', new THREE.Float32BufferAttribute(kinds, 1));
-  merged.setAttribute('raise', new THREE.Float32BufferAttribute(raises, 1));
-  merged.setIndex(index);
-  return merged;
-}
-
-/** Everyone who is not playing: a seated figure with a shirt, a skin tone and arms that go up when their side scores. */
-export class Crowd {
-  readonly mesh: THREE.InstancedMesh;
-  private readonly uniforms = { time: { value: 0 }, joy: { value: new THREE.Vector2() } };
-  constructor(people: { at: THREE.Vector3; facing: number; shirt: string; skin: string; side: 0 | 1 | -1; scale?: number }[], shade: number) {
-    const body = new THREE.CapsuleGeometry(.17, .34, 2, 7).scale(1.12, 1, .72).translate(0, .62, 0);
-    const head = new THREE.SphereGeometry(.112, 8, 6).scale(.9, 1.12, 1).translate(0, 1.09, .01);
-    const lap = new THREE.BoxGeometry(.34, .16, .46).translate(0, .38, .2);
-    const legs = new THREE.BoxGeometry(.32, .42, .14).translate(0, .16, .4);
-    const arm = (s: number) => new THREE.CapsuleGeometry(.052, .4, 1, 5).rotateX(-.85).translate(s * .215, .66, .13);
-    const hand = (s: number) => new THREE.SphereGeometry(.055, 6, 4).translate(s * .2, .5, .3);
-    const geometry = merge([{ geometry: body, kind: 0 }, { geometry: head, kind: 1 }, { geometry: lap, kind: 2 }, { geometry: legs, kind: 2 },
-      { geometry: arm(1), kind: 0, raise: true }, { geometry: arm(-1), kind: 0, raise: true }, { geometry: hand(1), kind: 1, raise: true }, { geometry: hand(-1), kind: 1, raise: true }]);
-    const skins = new Float32Array(people.length * 3), moods = new Float32Array(people.length * 2);
-    const material = new THREE.MeshLambertMaterial();
-    material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, this.uniforms);
-      shader.vertexShader = `attribute float kind; attribute float raise; attribute vec3 skinTone; attribute vec2 mood; uniform float time; uniform vec2 joy;\n` + shader.vertexShader
-        .replace('#include <color_vertex>', `#include <color_vertex>
-          vColor.rgb = kind < .5 ? vColor.rgb : kind < 1.5 ? skinTone : vec3(.035, .045, .07);`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float glad = mood.y > .5 ? joy.x : mood.y < -.5 ? joy.y : max(joy.x, joy.y) * .4;
-          glad *= smoothstep(0., .35, glad + fract(mood.x * 7.3) * .5 - .2);
-          transformed.y += abs(sin(time * 7.5 + mood.x * 6.28)) * glad * .2 + sin(time * 1.1 + mood.x * 40.) * .006;
-          if (raise > .5) { float reach = clamp((position.z + .05) / .35, 0., 1.); transformed.y += glad * (.2 + reach * .72); transformed.z *= 1. - glad * .7; }`);
-    };
-    this.mesh = new THREE.InstancedMesh(geometry, material, people.length);
-    const colour = new THREE.Color();
-    people.forEach((person, i) => {
-      this.mesh.setMatrixAt(i, matrix.compose(person.at, turned.setFromAxisAngle(up, person.facing), size.setScalar(person.scale ?? 1)));
-      this.mesh.setColorAt(i, colour.set(person.shirt).multiplyScalar(shade));
-      colour.set(person.skin).multiplyScalar(shade).toArray(skins, i * 3);
-      moods[i * 2] = (i * .618) % 1; moods[i * 2 + 1] = person.side;
-    });
-    geometry.setAttribute('skinTone', new THREE.InstancedBufferAttribute(skins, 3));
-    geometry.setAttribute('mood', new THREE.InstancedBufferAttribute(moods, 2));
-    this.mesh.frustumCulled = false;
-  }
-  update(time: number, home: number, away: number) { this.uniforms.time.value = time; this.uniforms.joy.value.set(home, away); }
-  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
-}
-
-const skinTones = ['#f0c4a2', '#d9a27a', '#b97a52', '#8c5637', '#643c29', '#e6b591'];
 const everyday = ['#2c3440', '#56606d', '#8a8f96', '#e8e4da', '#3b4f6b', '#6b3b3b', '#38543f', '#1c2027', '#b8a68a', '#7a4b2c'];
 
 export type Hall = { group: THREE.Group; crowds: Crowd[]; nets: THREE.Object3D[];
   /** Whatever hangs above the court, which would block a view from overhead. */
-  overhead: THREE.Group; dispose: () => void };
+  overhead: THREE.Group;
+  /** What a polished floor would show: hoops, boards, lit screens and lamps. */
+  shiny: THREE.Object3D[]; dispose: () => void };
 
-export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.Texture, tableMap: THREE.Texture, screenMap: THREE.Texture, full: boolean): Hall {
-  const group = new THREE.Group();
+export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.Texture, tableMap: THREE.Texture, screenMap: THREE.Texture, crowd: CrowdModel, full: boolean): Hall {
+  const group = new THREE.Group(), shiny: THREE.Object3D[] = [];
   const owned: { dispose: () => void }[] = [];
   const own = <T extends { dispose: () => void }>(item: T) => { owned.push(item); return item; };
   const solid = (colour: string, roughness = .85, extra: THREE.MeshStandardMaterialParameters = {}) => own(new THREE.MeshStandardMaterial({ color: colour, roughness, ...extra }));
@@ -97,10 +38,11 @@ export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.
   // Stands: [far side, each end, camera side] rows for the five arena grades.
   const [far, ends, near] = [[4, 0, 0], [7, 4, 0], [11, 8, 3], [16, 13, 4], [21, 17, 4]][Math.max(0, Math.min(4, grade))];
   const rise = .42, tread = .86, next = random(4021 + grade);
-  const steps: THREE.Matrix4[] = [], people: ConstructorParameters<typeof Crowd>[0] = [], seats: THREE.Matrix4[] = [];
+  const steps: THREE.Matrix4[] = [], people: Spectator[] = [], seats: THREE.Matrix4[] = [];
   const fill = [.55, .7, .8, .86, .92][Math.max(0, Math.min(4, grade))];
   const club = [colours.body, colours.motif, colours.trim, colours.body];
-  function stand(rows: number, length: number, from: number, facing: number) {
+  const anyone = (roll: number): Figure => roll < .4 ? 'man' : roll < .54 ? 'big' : roll < .8 ? 'woman' : 'girl';
+  function stand(rows: number, length: number, from: number, facing: number, part: number) {
     const inward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing)), along = new THREE.Vector3(inward.z, 0, -inward.x);
     turned.setFromAxisAngle(up, facing);
     const lift = grade < 2 ? .1 : .7;
@@ -112,21 +54,22 @@ export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.
       for (let i = 0; i < places; i++) {
         const across = (i - (places - 1) / 2) * .6;
         if (Math.abs(across) % 8.4 > 7.6) continue; // Aisles.
-        const spot = new THREE.Vector3().copy(inward).multiplyScalar(-back - .45).addScaledVector(along, across).setY(y);
+        const spot = new THREE.Vector3().copy(inward).multiplyScalar(-back - .52).addScaledVector(along, across).setY(y);
         seats.push(new THREE.Matrix4().compose(spot, turned, size.setScalar(1)));
         if (next() > fill || (!full && next() > .55)) continue;
         const roll = next(), side = roll < .6 ? 1 : roll < .7 ? -1 : 0, plain = side === 0 || next() < .42;
-        people.push({ at: spot.clone().add(new THREE.Vector3((next() - .5) * .08, .02, 0)), facing: facing + (next() - .5) * .3, scale: .92 + next() * .16,
+        people.push({ at: spot.clone().addScaledVector(along, (next() - .5) * .07), facing: facing + (next() - .5) * .3, scale: .93 + next() * .12, figure: anyone(next()), near: row < 2,
+          block: part + Math.min(2, Math.floor((i / places) * 3)),
           shirt: plain ? everyday[Math.floor(next() * everyday.length)] : side === 1 ? club[Math.floor(next() * club.length)] : [colours.away, colours.awayTrim][Math.floor(next() * 2)],
           skin: skinTones[Math.floor(next() * skinTones.length)], side });
       }
     }
   }
   const sideLine = grade < 2 ? 11.4 : 12, baseLine = grade < 2 ? 18 : 18.4;
-  stand(far, 30, sideLine, 0);
-  stand(ends, 17, baseLine, Math.PI / 2);
-  stand(ends, 17, baseLine, -Math.PI / 2);
-  stand(near, 30, sideLine + .5, Math.PI);
+  stand(far, 30, sideLine, 0, 0);
+  stand(ends, 17, baseLine, Math.PI / 2, 3);
+  stand(ends, 17, baseLine, -Math.PI / 2, 6);
+  stand(near, 30, sideLine + .5, Math.PI, 9);
 
   const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, list: THREE.Matrix4[]) => {
     const mesh = own(new THREE.InstancedMesh(own(geometry), material, list.length));
@@ -136,24 +79,31 @@ export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.
     return mesh;
   };
   if (steps.length) instanced(new THREE.BoxGeometry(1, 1, 1), concrete, steps);
-  const chair = new THREE.BoxGeometry(.48, .46, .07).translate(0, .55, -.17);
-  if (seats.length) instanced(chair, solid('#' + new THREE.Color(colours.body).lerp(new THREE.Color('#1a222c'), .72).getHexString(), .7), seats);
+  const chairs = solid('#' + new THREE.Color(colours.body).lerp(new THREE.Color('#1a222c'), .72).getHexString(), .7);
+  if (seats.length) {
+    instanced(new THREE.BoxGeometry(.48, .44, .05).translate(0, .6, -.2), chairs, seats);
+    instanced(new THREE.BoxGeometry(.48, .05, .4).translate(0, .355, 0), chairs, seats);
+  }
 
   // Benches and the scorer's table along the far side, opposite the camera.
-  const staff: typeof people = [];
+  const staff: Spectator[] = [];
   for (const [side, x0, shirt] of [[1, -11.4, colours.body], [-1, 4.4, colours.away]] as const) {
     box(7.4, .42, .5, solid(side === 1 ? colours.motif : colours.awayTrim, .6), x0 + 3.5, .21, -9.95);
-    for (let i = 0; i < 7; i++) staff.push({ at: new THREE.Vector3(x0 + .5 + i, .06, -9.9), facing: (next() - .5) * .5, scale: 1.12,
-      shirt: i === (side === 1 ? 6 : 0) ? '#20252d' : shirt, skin: skinTones[Math.floor(next() * skinTones.length)], side });
+    for (let i = 0; i < 7; i++) {
+      const coach = i === (side === 1 ? 6 : 0);
+      staff.push({ at: new THREE.Vector3(x0 + .5 + i, 0, -9.9), facing: (next() - .5) * .5, scale: coach ? 1 : 1.12, figure: 'man', near: true,
+        shirt: coach ? '#20252d' : shirt, kitted: true, skin: skinTones[Math.floor(next() * skinTones.length)], side });
+    }
   }
-  for (let i = 0; i < 5; i++) staff.push({ at: new THREE.Vector3(-2 + i, .06, -10.35), facing: 0, shirt: '#e6e9ee', skin: skinTones[(i * 2 + 1) % 6], side: 0 });
+  for (let i = 0; i < 5; i++) staff.push({ at: new THREE.Vector3(-2 + i, 0, -10.35), facing: 0, figure: i % 2 ? 'girl' : 'man', near: true, shirt: '#e6e9ee', skin: skinTones[(i * 2 + 1) % 6], side: 'calm' });
   const table = new THREE.Mesh(own(new THREE.BoxGeometry(6.4, .78, .55)), [concrete, concrete, solid('#1b232d'), concrete,
     own(new THREE.MeshBasicMaterial({ map: tableMap, toneMapped: false })), concrete]);
   table.position.set(0, .39, -9.55);
   table.castShadow = true;
   group.add(table);
-  const crowds = [new Crowd(people, grade < 2 ? .66 : .46), new Crowd(staff, 1)];
-  crowds.forEach(crowd => { group.add(crowd.mesh); owned.push(crowd); });
+  shiny.push(table);
+  const crowds = [new Crowd(crowd, people, grade < 2 ? .8 : .56), new Crowd(crowd, staff, 1)];
+  crowds.forEach(one => { group.add(one.group); owned.push(one); });
 
   // A lit ribbon along the front of the far stand and the ends.
   if (grade >= 1) {
@@ -161,11 +111,13 @@ export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.
     const ribbon = new THREE.Mesh(own(new THREE.PlaneGeometry(30, .8)), lit);
     ribbon.position.set(0, .44, -sideLine + .16);
     group.add(ribbon);
+    shiny.push(ribbon);
     for (const s of [1, -1]) if (ends) {
       const end = new THREE.Mesh(own(new THREE.PlaneGeometry(17, .8)), lit);
       end.position.set(s * (baseLine - .16), .44, 0);
       end.rotation.y = -s * Math.PI / 2;
       group.add(end);
+      shiny.push(end);
     }
   }
   // Walls close a small hall. A big one fades into the dark above the lights.
@@ -181,6 +133,7 @@ export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.
   const lamp = own(new THREE.MeshBasicMaterial({ color: '#fff7e4', toneMapped: false })), truss = solid(grade < 2 ? '#59626c' : '#1b222c', .7);
   const roof = grade < 2 ? 7.2 : 12.5, overhead = new THREE.Group();
   group.add(overhead);
+  shiny.push(overhead);
   for (const z of [-9, -3.5]) { box(34, .12, .12, truss, 0, roof + .3, z, overhead); for (let x = -15; x <= 15; x += 5) box(1.5, .1, .5, lamp, x, roof, z, overhead); }
 
   if (grade >= 2) {
@@ -225,6 +178,7 @@ export function buildHall(grade: number, colours: HallColours, ribbonMap: THREE.
     const foot = box(2, .5, 1, pad, 3.7, -2.8, 0, hoop);
     for (const part of [ring, arm, foot]) part.castShadow = true;
     group.add(hoop);
+    shiny.push(hoop);
   }
-  return { group, crowds, nets, overhead, dispose: () => owned.forEach(item => item.dispose()) };
+  return { group, crowds, nets, overhead, shiny, dispose: () => owned.forEach(item => item.dispose()) };
 }

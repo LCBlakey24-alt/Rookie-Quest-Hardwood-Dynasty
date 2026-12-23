@@ -8,7 +8,9 @@ import type { Team } from '../types/basketball';
 import { buildHall, type Hall } from './arena';
 import { athleteModel, type Model } from './athleteModel';
 import { Athlete, type Weave } from './body';
+import { crowdModel } from './crowd';
 import { playerLook, squadNumber } from './looks';
+import { Polish, reflects } from './polish';
 import { boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet } from './textures';
 
 export type CameraName = ReturnType<typeof courtCamera>;
@@ -26,6 +28,7 @@ export class CourtView {
   private readonly ball: THREE.Mesh;
   private readonly marker: THREE.Mesh;
   private readonly score = new ScoreFace();
+  private readonly polish = new Polish();
   private readonly people = new Map<string, Athlete>();
   private readonly owned: { dispose: () => void }[] = [];
   private model?: Model;
@@ -59,6 +62,7 @@ export class CourtView {
     const fill = new THREE.DirectionalLight('#cfe0ff', .7);
     fill.position.set(-9, 12, 14);
     this.scene.add(this.key, fill);
+    reflects(...this.scene.children);
 
     this.ball = new THREE.Mesh(this.own(new THREE.SphereGeometry(ballRadius, 24, 16)), this.own(new THREE.MeshStandardMaterial({ map: this.own(leather()), roughness: .75 })));
     this.ball.castShadow = true;
@@ -66,14 +70,15 @@ export class CourtView {
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.visible = false;
     this.scene.add(this.ball, this.marker);
-    this.owned.push(this.score.texture, this.renderer);
+    reflects(this.ball);
+    this.owned.push(this.score.texture, this.polish, this.renderer);
   }
 
   private own<T extends { dispose: () => void }>(item: T) { this.owned.push(item); return item; }
 
   /** Dress the hall and both squads. Resolves when everything needed for a first picture has loaded. */
   async dress(match: MatchLook) {
-    const [home, away, face, model] = await Promise.all([kitSheet(match.home, match.kits.home), kitSheet(match.away, match.kits.away), lettering(match.home), athleteModel()]);
+    const [home, away, face, model, crowd] = await Promise.all([kitSheet(match.home, match.kits.home), kitSheet(match.away, match.kits.away), lettering(match.home), athleteModel(), crowdModel()]);
     const wide = Math.min(4096, this.renderer.capabilities.maxTextureSize);
     const floor = await floorTexture(match.floor, match.neutral ? '' : match.home.name, face, wide);
     if (this.gone) { [floor, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
@@ -101,12 +106,13 @@ export class CourtView {
     const ribbon = this.own(boardTexture([...names, ...names], match.neutral ? plain : face, body, ink, strip.trim, 4096, 110));
     const table = this.own(boardTexture([match.home.shortName, match.home.name, match.home.shortName], match.neutral ? plain : face, body, ink, strip.trim, 1024, 125));
     this.hall = buildHall(match.neutral ? 3 : match.grade ?? 1, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
-      ribbon, table, this.score.texture, true);
+      ribbon, table, this.score.texture, crowd, true);
     this.owned.push(this.hall);
-    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 })));
+    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 }))));
     boards.rotation.x = -Math.PI / 2;
     boards.receiveShadow = true;
     this.scene.add(boards, this.hall.group);
+    reflects(...this.hall.shiny);
     return true;
   }
 
@@ -128,6 +134,7 @@ export class CourtView {
       this.people.set(key, athlete);
       this.owned.push(athlete);
       this.scene.add(athlete.root);
+      reflects(athlete.root);
     }
     return athlete;
   }
@@ -136,9 +143,10 @@ export class CourtView {
     this.renderer.setSize(Math.max(2, width), Math.max(2, height), false);
     this.camera.aspect = width / Math.max(1, height);
   }
-  /** Fewer pixels first, then a simpler shadow. Returns false once there is nothing left to give up. */
+  /** The polish goes first, then pixels, then the finer shadow. Returns false once there is nothing left to give up. */
   lighten() {
-    if (this.ratio > .75) {
+    if (this.polish.on) this.polish.on = false;
+    else if (this.ratio > .75) {
       this.ratio = Math.max(.7, this.ratio * .75);
       this.renderer.setPixelRatio(this.ratio);
     } else if (this.key.shadow.mapSize.x > 1024) {
@@ -177,6 +185,7 @@ export class CourtView {
     }
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
     this.direct(stage.ball, shot, dt);
+    this.polish.draw(this.renderer, this.scene, this.camera, shot.camera !== 'tactical');
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { modelFile, modelFolder, once, type Arrays } from './files';
 
 // The body every player on the 3D court shares: one figure, its joints, three other builds, five other faces and its
 // skin in two tones. scripts/build_athlete.py makes these files from CC0 MakeHuman assets.
@@ -19,7 +20,7 @@ type Header = {
   bones: { name: Bone; at: number[]; turn: number[] }[];
   drape: { armpit: number; step: number; columns: number; climb: number };
   girth: { from: number; step: number; rows: number; turns: number; builds: string[] };
-  arrays: Record<string, { at: number; count: number; type: 'int16' | 'int8' | 'uint16' | 'uint8'; scale?: number }>;
+  arrays: Arrays;
 };
 
 export type Model = {
@@ -40,19 +41,9 @@ export type Model = {
   skins: Record<'dark' | 'light' | 'hair', THREE.Texture>;
 };
 
-const folder = `${import.meta.env.BASE_URL}models/`;
-const arrays = { int16: Int16Array, int8: Int8Array, uint16: Uint16Array, uint8: Uint8Array };
-
-async function fetched(name: string) {
-  const response = await fetch(folder + name);
-  if (!response.ok) throw Error(`${name}: ${response.status}`);
-  return response;
-}
-
-async function load(): Promise<Omit<Model, 'skins'>> {
-  const [header, data] = await Promise.all([fetched('athlete.json').then(file => file.json() as Promise<Header>), fetched('athlete.bin').then(file => file.arrayBuffer())]);
-  const raw = (name: string) => { const { at, count, type } = header.arrays[name]; return new arrays[type](data, at, count); };
-  const scaled = (name: string) => { const { scale = 1 } = header.arrays[name]; return Float32Array.from(raw(name), n => n * scale); };
+/** The figure is fetched once. */
+const figure = once(async (): Promise<Omit<Model, 'skins'>> => {
+  const { header, raw, scaled } = await modelFile<Header>('athlete');
   const { from, step, rows, turns, builds } = header.girth, girths = scaled('girth');
   const { armpit, step: strip, columns, climb } = header.drape, drapes = scaled('drape');
   // Where the arms and legs join, the trunk has no surface of its own. Carry the nearest measured height across.
@@ -84,18 +75,16 @@ async function load(): Promise<Omit<Model, 'skins'>> {
       return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(r, t), at(r, t + 1), turn - t), THREE.MathUtils.lerp(at(r + 1, t), at(r + 1, t + 1), turn - t), row - r);
     },
   };
-}
+});
 
-let ready: Promise<Omit<Model, 'skins'>> | undefined;
-/** The figure is fetched once. Pictures belong to one view, because each view has its own graphics memory to give back. */
+/** Pictures belong to one view, because each view has its own graphics memory to give back. */
 export async function athleteModel(): Promise<Model> {
-  ready ??= load().catch(error => { ready = undefined; throw error; });
   const picture = async (name: string) => {
-    const texture = await new THREE.TextureLoader().loadAsync(`${folder}athlete-${name}.webp`);
+    const texture = await new THREE.TextureLoader().loadAsync(`${modelFolder}athlete-${name}.webp`);
     if (name !== 'hair') texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     return texture;
   };
-  const [model, dark, light, hair] = await Promise.all([ready, picture('dark'), picture('light'), picture('hair')]);
+  const [model, dark, light, hair] = await Promise.all([figure(), picture('dark'), picture('light'), picture('hair')]);
   return { ...model, skins: { dark, light, hair } };
 }

@@ -3,22 +3,26 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const folder = new URL('../public/models/', import.meta.url);
-const header = JSON.parse(readFileSync(new URL('athlete.json', folder), 'utf8'));
-const data = readFileSync(new URL('athlete.bin', folder));
 const types = { int16: Int16Array, int8: Int8Array, uint16: Uint16Array, uint8: Uint8Array };
-const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
-const array = name => { const { at, count, type } = header.arrays[name]; return new types[type](bytes, at, count); };
+const model = name => {
+  const header = JSON.parse(readFileSync(new URL(name + '.json', folder), 'utf8')), data = readFileSync(new URL(name + '.bin', folder));
+  const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+  return { header, size: data.length, array: part => { const { at, count, type } = header.arrays[part]; return new types[type](bytes, at, count); } };
+};
+const { header, array } = model('athlete');
 const points = header.arrays.position.count / 3;
 const source = name => readFileSync(new URL('../src/court3d/' + name, import.meta.url), 'utf8');
 
-test('the 3D player is one complete set of files, and every one of them is used', () => {
-  assert.deepEqual(readdirSync(folder).sort(), ['athlete-dark.webp', 'athlete-hair.webp', 'athlete-light.webp', 'athlete.bin', 'athlete.json']);
-  let end = 0;
-  for (const [name, { at, count, type }] of Object.entries(header.arrays)) {
-    assert.equal(at, end, name + ' starts where the last array stopped');
-    end = at + Math.ceil(count * types[type].BYTES_PER_ELEMENT / 4) * 4;
+test('the 3D people are one complete set of files, and every one of them is used', () => {
+  assert.deepEqual(readdirSync(folder).sort(), ['athlete-dark.webp', 'athlete-hair.webp', 'athlete-light.webp', 'athlete.bin', 'athlete.json', 'crowd.bin', 'crowd.json']);
+  for (const { header, size } of [model('athlete'), model('crowd')]) {
+    let end = 0;
+    for (const [name, { at, count, type }] of Object.entries(header.arrays)) {
+      assert.equal(at, end, name + ' starts where the last array stopped');
+      end = at + Math.ceil(count * types[type].BYTES_PER_ELEMENT / 4) * 4;
+    }
+    assert.equal(end, size);
   }
-  assert.equal(end, data.length);
   for (const file of ['dark', 'light', 'hair']) {
     const picture = readFileSync(new URL(`athlete-${file}.webp`, folder));
     assert.equal(picture.toString('latin1', 0, 4) + picture.toString('latin1', 8, 12), 'RIFFWEBP');
@@ -57,4 +61,23 @@ test('every build and face the game asks for is in the file', () => {
   const { rows, turns, builds } = header.girth, { columns, climb } = header.drape;
   assert.equal(header.arrays.girth.count, builds.length * 2 * rows * turns);
   assert.equal(header.arrays.drape.count, builds.length * 2 * columns * 2 * climb);
+});
+
+test('every spectator can sit, lean in and stand up to cheer, and is light enough to fill an arena', () => {
+  const { header, array } = model('crowd'), figures = source('crowd.ts').match(/const figures = \[([^\]]+)\]/)[1].match(/\w+/g);
+  assert.deepEqual(header.people, figures);
+  for (const figure of figures) for (const [level, most] of [['far', 650], ['near', 1800]]) {
+    const name = `${figure}:${level}`, index = array(name + ':index'), points = header.arrays[name + ':cloth'].count / 2;
+    assert.ok(index.length % 3 === 0 && index.length / 3 <= most, `${name} has ${index.length / 3} triangles`);
+    assert.ok(index.every(i => i < points), name);
+    assert.ok(array(name + ':cloth').every((n, i) => i % 2 || n % 40 === 0 && n / 40 < header.cloth.length), name);
+    const top = Object.fromEntries(['sit', 'lean', 'cheer'].map(pose => {
+      const { count, scale } = header.arrays[`${name}:${pose}`], height = array(`${name}:${pose}`).filter((_, i) => i % 3 === 1);
+      assert.equal(count, points * 3, `${name} ${pose}`);
+      assert.equal(header.arrays[`${name}:${pose}:normal`].count, points * 3, `${name} ${pose}`);
+      assert.ok(Math.min(...height) === 0, `${name} ${pose} has feet on the floor`);
+      return [pose, Math.max(...height) * scale];
+    }));
+    assert.ok(top.lean < top.sit && top.sit < 1.5 && top.cheer > 1.9, name + JSON.stringify(top));
+  }
 });
