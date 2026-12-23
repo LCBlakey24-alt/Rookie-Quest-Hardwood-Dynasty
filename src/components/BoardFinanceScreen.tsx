@@ -9,6 +9,7 @@ import type { CareerState } from '../game/careerState';
 import type { Standing, Team } from '../types/basketball';
 import type { BoardEmployment } from '../game/boardEmployment';
 import { BoardEmploymentPanel } from './BoardEmploymentPanel';
+import { reputationReason } from '../game/clubReputation';
 import { CareerStatusPanel } from './CareerStatusPanel';
 
 type BoardFinanceScreenProps = {
@@ -40,6 +41,8 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
   const season = careerState?.currentSeason ?? 1;
   const fees = transferFinances({ season, moves: careerState ? transferMoves(careerState.careerHistory, season) : [] }, selectedTeam);
   const history = careerState?.careerHistory;
+  const moved = history?.lastReputation;
+  const standingNote = moved?.clubId === selectedTeam.id && moved.season === season - 1 ? reputationReason(moved) : `Club reputation: ${selectedTeam.reputation}.`;
   const budget = history && activeClubBudget(selectedTeam, history);
   const signingLimit = history && budget ? getSigningWageLimit(selectedTeam, replacementWageLimit(history, selectedTeam)) : undefined;
   const { exact, compact: displayMoney, code } = useCurrency();
@@ -64,7 +67,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
 
-      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} />}
+      {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} reputation={standingNote} />}
       {budget && signingLimit !== undefined && <article className="panel" aria-label="Player payroll budget">
         <div className="panel-header"><div><p className="eyebrow">Recruitment</p><h3>Player payroll budget</h3></div>
           <span className="chip">{exact(Math.max(0, signingLimit - finance.currentWages))} available per year</span></div>

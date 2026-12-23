@@ -1,3 +1,4 @@
+import { openingReputation } from './clubReputation';
 import { validSite, venueClasses, type VenueSite } from './arenaDevelopment';
 import type { Fixture, Team } from '../types/basketball';
 import { seededDrawKey } from './competitionRules';
@@ -26,7 +27,7 @@ export type Arena = { site?: VenueSite; balance: number; levels: Record<Facility
 export const openingArena = (): Arena => ({ balance: 85000, levels: { concessions: 1, seating: 1, cameras: 1, court: 1, baskets: 1, lighting: 1 }, settled: [] });
 
 export function arenaCapacity(club: Team, league: LeagueKey, tier: number, extraSeats = 0) {
-  const local = Math.max(1200, Math.min(4000, Math.round((2000 + (club.reputation - 68) * 60) / 100) * 100));
+  const local = Math.max(1200, Math.min(4000, Math.round((2000 + (openingReputation(club) - 68) * 60) / 100) * 100));
   const scale = league === 'BSBL' || league === 'IB2' ? 1 : league === 'NABL' ? 6 : league === 'ECL' ? 4 : 2;
   return local * scale + (tier - 1) * 350 * scale + extraSeats;
 }

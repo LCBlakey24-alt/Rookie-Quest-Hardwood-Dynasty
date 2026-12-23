@@ -138,6 +138,7 @@ import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
 import { nationalPlayoffField, nationalPostseason } from './game/nationalPostseason';
 import { nablPostseason, nablTables } from './game/nablPostseason';
 import { finalsMvp, playoffRun } from './game/trophyNight';
+import { reputationReason, seasonReputations } from './game/clubReputation';
 import { TrophyNight } from './components/TrophyNight';
 import { bsblPlayoffView, plannedStages, seriesPlayoffView, tableQualifiers } from './game/playoffView';
 import { leagueTableGroups } from './game/leagueTable';
@@ -502,6 +503,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
   const playoffView = () => post ? seriesPlayoffView(post, plannedStages(leagueName), tableQualifiers(leagueName, leagueTableGroups(leagueName, standings, conferenceTables), standings))
     : bsblPlayoffView(standings, playoffResults);
+  /** The same sum the rollover makes, shown before the season is closed. */
+  function reputationForecast() {
+    if (!champion) return undefined;
+    const id = champion.standing.teamId;
+    const runnerUp = post ? post.runnerUp?.standing.teamId : playoffRun(playoffView(), id).at(-1)?.opponent.teamId;
+    const ours = seasonReputations(currentSeason, effectiveTeams, standings, id, runnerUp).find(({ clubId }) => clubId === selectedTeam.id);
+    return ours && reputationReason(ours);
+  }
   function trophyNight() {
     if (!champion) return null;
     const id = champion.standing.teamId;
@@ -2610,7 +2619,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Summary' && (
           <>
             {trophyNight()}
-            {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} />}
+            {boardFinal && <BoardEmploymentPanel board={boardFinal} clubName={selectedTeam.name} reputation={reputationForecast()} />}
             {offseasonRoster && !boardFinal?.outOfWork && <OffseasonDevelopment team={selectedTeam} season={currentSeason}
               history={careerHistory} department={routine.department}
               choose={(plan) => setCareerHistory((history) => ({ ...history, offseasonCamp: plan }))} />}

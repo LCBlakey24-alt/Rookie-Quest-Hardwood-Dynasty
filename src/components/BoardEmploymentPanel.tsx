@@ -2,7 +2,9 @@ import { useCurrency } from './useCurrency';
 import { currentBoardApplication, type BoardEmployment, type BoardVacancy } from '../game/boardEmployment';
 import type { previewClubAppointment } from '../game/clubAppointment';
 
-export function BoardEmploymentPanel({ clubName, board }: { clubName: string; board: BoardEmployment }) {
+export function BoardEmploymentPanel({ clubName, board, reputation }: { clubName: string; board: BoardEmployment;
+  /** Where the club's reputation stands, or where the finished season is taking it. */
+  reputation?: string }) {
   const { exact: formatMoney, boardLetter } = useCurrency();
   return <article className="panel" aria-label="Board of directors">
     <div className="panel-header">
@@ -15,6 +17,7 @@ export function BoardEmploymentPanel({ clubName, board }: { clubName: string; bo
       <li>Regular-season wins: {board.wins} / {board.targetWins}, after {board.played} of {board.totalGames} games.</li>
       <li>Player wages: {formatMoney(board.payroll)} / {formatMoney(board.wageBudget)} per year.</li>
       {board.academyGoal && <li>Promote a prospect to the senior squad: {board.academyPromoted ? 'Complete' : 'Open'}.</li>}
+      {reputation && <li>{reputation} A better name brings bigger crowds and budgets, and a board that expects more.</li>}
     </ul>
     <p className="muted">{board.protectedFirstSeason
       ? 'This career started before board dismissals were added. Your job is protected until next season.'

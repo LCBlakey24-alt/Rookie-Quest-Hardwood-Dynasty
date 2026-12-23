@@ -152,6 +152,10 @@ export type CareerHistory = {
   freeAgentMarket?: FreeAgentEntry[];
   replacementWageLimit?: number;
   clubBudgetVersion?: 1;
+  /** Each club's distance from its opening reputation. Clubs that have not moved are left out. */
+  clubReputation?: Record<string, number>;
+  /** What last season did to the managed club's reputation. */
+  lastReputation?: import('../game/clubReputation').SeasonReputation;
   leagueBudgetGrowth?: Partial<Record<CompetitionRulesId, number>>;
   clubBudgetAward?: { clubId: string; rules: CompetitionRulesId };
   champions: SeasonChampionRecord[];

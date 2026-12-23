@@ -1,3 +1,4 @@
+import { openingReputation, seasonReputations, storeReputations, withReputation } from './clubReputation';
 import { transferBook, transferMoves, type LoanReport } from './transferBook';
 import { earnedDevelopment, loanTraining } from './loanDevelopment';
 import { publicBoxScoreStints } from './publicRecruitment';
@@ -181,7 +182,7 @@ export function startNextSeason(input: SeasonFinish) {
     season, team.id);
   const reclaimed = loans ? { ...funded, rivalRosters: loans.rivalRosters } : funded;
   const withDraft = isNabl ? finishDraftYear(reclaimed,season) : reclaimed;
-  const regularClubs = iberianClubs ?? input.clubs;
+  const regularClubs = (iberianClubs ?? input.clubs)?.map(club => club.id === team.id ? club : withReputation(club, history));
   const rolled = regularClubs ? rollRivalClubsForward(withDraft, regularClubs, returning, season + 1, {
     standings: [...standings, ...(moved?.companionStandings ?? [])],
     games: [...regularResults, ...playoffResults],
@@ -195,16 +196,20 @@ export function startNextSeason(input: SeasonFinish) {
     const report = move.season === season && move.kind === 'loan' && loans.reports.get(move.playerId);
     return report ? { ...move, loanReport: report } : move;
   });
+  const judged = (regularClubs ?? []).map(club => club.id === team.id ? team : club);
+  const reputations = [...seasonReputations(season, judged, standings, champion.standing.teamId, runnerUp.standing.teamId),
+    ...seasonReputations(season, judged, moved?.companionStandings ?? [])];
+  const ours = reputations.find(({ clubId }) => clubId === team.id);
   return {
     season: season + 1,
-    history: { ...pruneRoom(withPublicStats, returning, season + 1),
+    history: { ...storeReputations(pruneRoom(withPublicStats, returning, season + 1), judged, reputations, team.id),
       ...(book && { transferMarket: book }),
       rivalWorkload: loans?.workload,
       ...(moved ? { iberianPyramid: moved.membership,
         iberianLastMovement: { season, moves: moved.moves, companionLeague: moved.companionLeague, companionStandings: moved.companionStandings } } : {}),
       competitionRulesId: nextRules },
     leagueMovement,
-    team: returning,
+    team: ours ? { ...returning, openingReputation: openingReputation(team), reputation: ours.after } : returning,
     departedPlayerNames: projection.departing.map((player) => player.name),
     retiredPlayerNames: projection.retiring.map(({ name }) => name),
     retiredStaffNames: staff.retiredStaff,

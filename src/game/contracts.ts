@@ -1,3 +1,4 @@
+import { openingReputation } from './clubReputation';
 import { currencyFor } from './currency';
 import { playerRetiresThisOffseason } from './careerPipeline';
 import type { Player, PlayerContract, Team } from '../types/basketball';
@@ -141,7 +142,7 @@ function calculateDefaultAnnualWage(player: Player, team: Team) {
       : player.role === 'Depth'
         ? 0.58
         : 0.34;
-  const reputationMultiplier = 0.75 + team.reputation / 130;
+  const reputationMultiplier = 0.75 + openingReputation(team) / 130;
   const potentialPremium = Math.max(0, player.potential - player.overall) * 950;
   const agePremium = player.age >= 27 && player.age <= 31 ? 8500 : 0;
   const base = player.overall * 1250 * roleMultiplier * reputationMultiplier;

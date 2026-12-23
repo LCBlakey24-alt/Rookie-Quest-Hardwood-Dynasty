@@ -1,3 +1,4 @@
+import { withReputation } from './clubReputation';
 import type { Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, MarketDecision, RivalSigning } from '../types/careerSave';
 import { returningTeam } from './loanReturns';
@@ -26,7 +27,7 @@ export function applyRivalRosters(clubs: Team[], history: CareerHistory, season:
     if (group) group.push(deal);
     else signings.set(deal.teamId, [deal]);
   }
-  const cores = clubs.map((club) => club.id === managedId ? club : { ...club, roster: rivalCoreRoster(history, club) });
+  const cores = clubs.map((club) => club.id === managedId ? club : { ...withReputation(club, history), roster: rivalCoreRoster(history, club) });
   if (!signings.size) return cores;
   const used = new Set(cores.flatMap((club) => club.roster.map((player) => player.id)));
   return cores.map((club) => {

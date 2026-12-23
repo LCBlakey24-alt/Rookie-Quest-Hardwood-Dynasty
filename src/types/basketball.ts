@@ -98,6 +98,8 @@ export type Team = {
   legacyStory: string;
   playStyle: string;
   reputation: number;
+  /** Set once a club's reputation has moved: the figure it began the career with. */
+  openingReputation?: number;
   record: {
     wins: number;
     losses: number;

@@ -106,10 +106,25 @@ with sync_playwright() as playwright:
         button(page, 'GM Office').click()
         button(page, 'Trophies').click()
         expect(page.locator('.office-awards figure')).to_have_count(1)
+        button(page, 'Close').click()
+        # The club's name grows. What the summary promises is what the new season starts with, before and after a reload.
+        button(page, 'Lift the trophy').click()
+        board = page.get_by_role('article', name='Board of directors')
+        promise = board.get_by_text('Club reputation rises from').inner_text()
+        assert 'after winning the title and finishing' in promise and 'bigger crowds and budgets' in promise, promise
+        page.once('dialog', lambda dialog: dialog.accept())
+        button(page, 'Start Season 2').click()
+        expect(page.get_by_text('Season 2 is ready.', exact=False)).to_be_visible()
+        for _ in range(2):
+            button(page, 'Board & Finance').click()
+            assert board.get_by_text('Club reputation rises from').inner_text() == promise
+            expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0, timeout=30000)
+            page.reload()
+            button(page, 'Continue').click()
         assert not errors, errors
         context.close()
         break
     assert won and lost, (won, lost)
     print(f'Trophy night: title won with seed {won}, another club\'s title with seed {lost}; road, finals MVP, sound once, board praise, '
-          'seven window sizes, reduced motion and a cold reload all hold.')
+          'seven window sizes, reduced motion, a cold reload and the reputation carried into season 2 all hold.')
     browser.close()
