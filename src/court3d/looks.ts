@@ -3,8 +3,12 @@ import { isStudioAppearance, studioRecipe } from '../game/careerPortraits';
 import { clubStrip, hash, portraitPlate, portraitRecipe, type KitSide } from '../game/clubVisuals';
 import { brightness } from '../game/clubTheme';
 import { castIndex, featuredPhotos, playerLandmarks } from '../game/portraitFit';
+import { detailedSkills } from '../game/courtSkills';
+import { physicalProfile } from '../game/physicalProfile';
+import { playerSkills } from '../game/playerSkills';
 import type { Player, Team } from '../types/basketball';
 import type { Beard, HairCut, Look } from './body';
+import type { Measured } from './physique';
 
 // The hair and beard in each base photograph, so a player on the 3D court matches the portrait beside it.
 const cuts: Record<string, HairCut> = { x: 'bald', z: 'buzz', s: 'short', c: 'crop', u: 'curls', a: 'afro', l: 'long', o: 'locs', r: 'braids', n: 'bun' };
@@ -25,20 +29,23 @@ function castFor(player: Pick<Player, 'id' | 'appearance'>) {
   return playerLandmarks(photo, isStudioAppearance(appearance) ? appearance.reserve ?? studioRecipe(appearance).plate : undefined, stock);
 }
 
-/** A steady share between two bounds for this player, so that nobody's face or build changes from game to game. */
+/** The numbers on the player's Measurements page. Someone who has since left both squads gets a forward's average body. */
+export function measurementsOf(player: Pick<Player, 'id'> & Partial<Player>): Measured & { jump: number } {
+  const known = 'position' in player && 'overall' in player ? player as Player : undefined, traits = known && detailedSkills(known, playerSkills(known));
+  if (!traits) return { height: 199, wingspan: 207, reach: 253, weight: 96, handSpan: 22, strength: 68, jump: .7 };
+  const body = physicalProfile(known, traits);
+  return { ...body, strength: traits.strength, jump: body.approachJump / 100 };
+}
+
+/** A steady share between two bounds for this player, so that nobody's face changes from game to game. */
 const share = (id: string, slot: string, from: number, to: number) => from + (to - from) * (hash('court-body:' + slot + ':' + id) % 1000) / 999;
-const builds: Record<Player['position'], (id: string) => Record<string, number>> = {
-  PG: id => ({ lean: share(id, 'build', .35, 1) }), SG: id => ({ lean: share(id, 'build', .1, .8) }),
-  SF: id => ({ power: share(id, 'build', 0, .6) }), PF: id => ({ power: share(id, 'build', .3, .8), heavy: share(id, 'bulk', 0, .2) }),
-  C: id => ({ heavy: share(id, 'bulk', .15, .7), power: share(id, 'build', 0, .3) }),
-};
 /** A blend of the model's five other faces. Paler skin leans on the ones drawn for it; every face stays its own mixture. */
 function faceOf(id: string, skin: string) {
   const pale = Math.max(0, Math.min(1, (brightness(skin) - .36) / .34)), other = 1 - pale;
   return { face1: pale * share(id, 'f1', .35, 1), face2: pale * share(id, 'f2', 0, .4), face3: other * share(id, 'f3', -.3, 1), face4: other * share(id, 'f4', -.3, .9), face5: share(id, 'f5', -.2, .7) };
 }
 
-export function playerLook(player: Pick<Player, 'id' | 'appearance'> & Partial<Pick<Player, 'position'>>, team: Team, side: KitSide): Look {
+export function playerLook(player: Pick<Player, 'id' | 'appearance'>, team: Team, side: KitSide): Look {
   const strip = clubStrip(team, side), pick = (slot: string, size: number) => hash('court-look:' + slot + ':' + player.id) % size;
   const landmarks = castFor(player), code = landmarks && heads[castIndex(landmarks)];
   const drawn = portraitRecipe(player), colour = code ? '#' + code.slice(2) : drawnHair[drawn.hairColor];
@@ -49,7 +56,7 @@ export function playerLook(player: Pick<Player, 'id' | 'appearance'> & Partial<P
   return {
     skin, hair: colour, beardColour: colour,
     cut: code ? cuts[code[0]] : drawnCuts[drawn.hair], beard: code ? beards[code[1]] : drawn.beard > 4 ? 'full' : drawn.beard > 2 ? 'light' : 'none',
-    build: builds[player.position ?? 'SF'](player.id), face: faceOf(player.id, skin),
+    face: faceOf(player.id, skin),
     under: strip.body, shoe: [strip.body, '#f1f2f2', '#15181d', strip.trim][pick('shoe', 4)], sole: pick('sole', 3) ? '#f5f5f2' : strip.trim, sock: light || pick('sock', 3) ? '#f4f4f1' : '#1a1d22',
     ...(sleeve === 0 && { sleeveL: accessory }), ...(sleeve === 1 && { sleeveR: accessory }),
     ...((knees === 0 || knees === 2) && { kneeL: accessory }), ...((knees === 1 || knees === 2) && { kneeR: accessory }),

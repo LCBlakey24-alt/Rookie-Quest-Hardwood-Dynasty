@@ -26,7 +26,7 @@ export function physicalProfile(player: Player, traits: DetailedSkills) {
   return { height, wingspan, reach, weight, handSpan, standingJump, approachJump, benchFive, legStrength };
 }
 
-type Physical = ReturnType<typeof physicalProfile>;
+export type Physical = ReturnType<typeof physicalProfile>;
 export function physicalCourtEffects(p: Physical) {
   const maxStandingReach = p.reach + p.standingJump;
   const maxApproachReach = p.reach + p.approachJump;

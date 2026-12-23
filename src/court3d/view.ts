@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ballRadius, metre, planStage, stature, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
+import { ballRadius, metre, planStage, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
 import type { Scene, Side } from '../game/courtMotion';
 import type { CourtCamera } from '../game/courtBroadcast';
 import { clubStrip, type KitSide } from '../game/clubVisuals';
@@ -9,7 +9,7 @@ import { buildHall, type Hall } from './arena';
 import { athleteModel, type Model } from './athleteModel';
 import { Athlete, type Weave } from './body';
 import { crowdModel } from './crowd';
-import { playerLook, squadNumber } from './looks';
+import { measurementsOf, playerLook, squadNumber } from './looks';
 import { Polish, reflects } from './polish';
 import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet, wallTexture } from './textures';
 
@@ -29,6 +29,7 @@ export class CourtView {
   private readonly score = new ScoreFace();
   private readonly polish = new Polish();
   private readonly people = new Map<string, Athlete>();
+  private readonly sizes = new Map<string, ReturnType<typeof measurementsOf>>();
   private readonly owned: { dispose: () => void }[] = [];
   private model?: Model;
   private paints?: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material> };
@@ -119,10 +120,18 @@ export class CourtView {
   }
 
   plan(from: Scene, to: Scene, previous?: Stage): StagePlan {
-    const heights = new Map<string, number>();
-    for (const { id, side } of to.tokens) heights.set(side + id, stature(id, this.match?.[side].roster.find(player => player.id === id)?.position));
+    const builds = new Map(to.tokens.map(({ id, side }): [string, Build] => {
+      const { height, reach, jump } = this.measured(side, id);
+      return [side + id, { stature: height / 100, reach: reach / 100, jump }];
+    }));
     const handover: Handover | undefined = previous && { ball: previous.ball, headings: new Map(previous.actors.map(actor => [actor.side + actor.id, actor.heading])) };
-    return planStage(from, to, heights, handover);
+    return planStage(from, to, builds, handover);
+  }
+
+  private measured(side: Side, id: string) {
+    const key = side + id, known = this.sizes.get(key) ?? measurementsOf(this.match?.[side].roster.find(player => player.id === id) ?? { id });
+    this.sizes.set(key, known);
+    return known;
   }
 
   private athlete(side: Side, id: string, name: string) {
@@ -131,7 +140,7 @@ export class CourtView {
     if (!athlete && this.match && this.sheets && this.model && this.paints) {
       const team = this.match[side], player = team.roster.find(row => row.id === id) ?? { id };
       const shirt = this.own(shirtTexture(this.sheets[side], name.trim().split(/\s+/u).at(-1) ?? '', squadNumber(team, id)));
-      athlete = new Athlete(this.model, playerLook(player, team, this.match.kits[side]), shirt, { ...this.paints,
+      athlete = new Athlete(this.model, playerLook(player, team, this.match.kits[side]), this.measured(side, id), shirt, { ...this.paints,
         cloth: map => new THREE.MeshStandardMaterial({ map, alphaTest: .4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .8 }) });
       this.people.set(key, athlete);
       this.owned.push(athlete);

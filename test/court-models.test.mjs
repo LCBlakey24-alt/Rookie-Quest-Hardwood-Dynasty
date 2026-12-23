@@ -54,10 +54,10 @@ test('the 3D player is two metres tall, stands on the floor and has the joints t
 });
 
 test('every build and face the game asks for is in the file', () => {
-  const asked = new Set([...source('looks.ts').matchAll(/\b(lean|heavy|power|face\d)\b/g)].map(([name]) => name));
+  const asked = new Set([...source('looks.ts').matchAll(/\bface\d\b/g), ...source('physique.ts').match(/type Shape = ([^;]+);/)[1].matchAll(/\w+/g)].map(([name]) => name));
   assert.ok(asked.size >= 8, [...asked].join());
   for (const name of asked) assert.equal(header.arrays['shape:' + name]?.count, points * 3, name);
-  assert.deepEqual(header.girth.builds, ['base', 'lean', 'heavy', 'power']);
+  assert.deepEqual(header.girth.builds, ['base', 'power', 'thin', 'soft', 'cut', 'mass']);
   const { rows, turns, builds } = header.girth, { columns, climb } = header.drape;
   assert.equal(header.arrays.girth.count, builds.length * 2 * rows * turns);
   assert.equal(header.arrays.drape.count, builds.length * 2 * columns * 2 * climb);

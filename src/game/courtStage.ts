@@ -1,4 +1,3 @@
-import { hash } from './clubVisuals';
 import { playerSignature } from './courtBroadcast';
 import { attackOf, ballPath, carrier, jumpPath, marker, orient, playerPath, reboundCatch, releaseAt, rim, shooter, shot,
   type BallPhase, type Point, type Scene, type Side, type Token } from './courtMotion';
@@ -26,15 +25,14 @@ const window4 = (t: number, a: number, b: number, c: number, d: number) => ease(
 const mixVec = (a: Vec, b: Vec, t: number): Vec => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-/** Standing height in metres. The game stores no heights, so this is appearance only and follows the position. */
-export function stature(playerId: string, position?: string) {
-  const base = { PG: 1.87, SG: 1.94, SF: 2, PF: 2.05, C: 2.11 }[position ?? 'SF'] ?? 1.98;
-  return base + (hash('court-height:' + playerId) % 11 - 5) * .01;
-}
+/** A player's own measurements in metres: standing height, standing reach and running jump. They set how high a hand gets and
+ * how far a player leaves the floor, never when a play happens or how it ends. */
+export type Build = { stature: number; reach: number; jump: number };
+export const averageBuild: Build = { stature: 1.99, reach: 2.53, jump: .72 };
 
 type Role = 'shooter' | 'passer' | 'guard' | 'rebounder' | 'stopper' | 'other';
 type Track = {
-  id: string; side: Side; role: Role; attacking: boolean; stature: number; seed: number;
+  id: string; side: Side; role: Role; attacking: boolean; stature: number; palm: number; seed: number;
   x: Float32Array; z: Float32Array; heading: Float32Array; speed: Float32Array; travel: Float32Array; gait: Float32Array;
   apex: number; leap: number;
 };
@@ -89,7 +87,7 @@ function flatBall(path: ReturnType<typeof ballPath>, fallback: Point, t: number)
   return [lerp(a.at[0], b.at[0], p), lerp(a.at[1], b.at[1], p)];
 }
 
-export function planStage(from: Scene, to: Scene, heights: ReadonlyMap<string, number>, handover?: Handover): StagePlan {
+export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Build>, handover?: Handover): StagePlan {
   const a = to.action;
   const right = !!to.right;
   const attack = a ? attackOf(a) : to.attack;
@@ -122,15 +120,17 @@ export function planStage(from: Scene, to: Scene, heights: ReadonlyMap<string, n
       : attacking && token.id === carrier(a) ? 'passer'
       : !attacking && token.id === marker(a) ? 'guard' : 'other';
     const jump = a ? jumpPath(token, from, to) : [];
+    const { stature, reach: fingertips, jump: spring } = builds.get(token.side + token.id) ?? averageBuild;
     const track: Track = {
-      id: token.id, side: token.side, role, attacking, stature: heights.get(token.side + token.id) ?? stature(token.id),
+      id: token.id, side: token.side, role, attacking, stature, palm: fingertips - .1,
       seed: playerSignature(token.id).cadence,
       x: new Float32Array(samples + 1), z: new Float32Array(samples + 1), heading: new Float32Array(samples + 1),
       speed: new Float32Array(samples + 1), travel: new Float32Array(samples + 1), gait: new Float32Array(samples + 1),
-      apex: jump[4]?.offset ?? 0, leap: role === 'rebounder' ? .6 : role === 'shooter' ? finish === 'layup' ? .56 : .4 : .42,
+      apex: jump[4]?.offset ?? 0,
+      leap: role === 'rebounder' ? clamp(spring * .8, .42, .72) : role !== 'shooter' ? clamp(.18 + spring * .33, .32, .55) : finish === 'layup' ? clamp(spring * .76, .42, .7) : clamp(.2 + spring * .27, .32, .48),
     };
     // A dunker goes exactly as high as it takes to put the ball over the ring.
-    if (role === 'shooter' && finish === 'dunk') track.leap = clamp(rimHeight + .16 - track.stature * reachUp, .4, 1.05);
+    if (role === 'shooter' && finish === 'dunk') track.leap = clamp(rimHeight + .16 - track.palm, .34, Math.max(.5, spring + .06));
     for (let i = 0; i <= samples; i++) {
       const [x, , z] = toFloor(route ? routePoint(route, i / samples) : token.at);
       track.x[i] = x; track.z[i] = z;
@@ -202,15 +202,13 @@ function liftOf(track: Track, t: number) {
   return Math.abs(p) < 1 ? track.leap * (1 - p * p) : 0;
 }
 const chest = (track: Track, t: number, ahead = .3): Vec => beside(track, t, ahead, 0, track.stature * .66 + liftOf(track, t));
-const overhead = (track: Track, t: number): Vec => beside(track, t, .2, .06, track.stature * 1.13 + liftOf(track, t));
-/** How far above the floor a palm gets, as a share of standing height. */
-const reachUp = 1.2;
+const overhead = (track: Track, t: number): Vec => beside(track, t, .2, .06, track.palm * .93 + liftOf(track, t));
 /** The ball in the shooter's hands on the way up: over the head for a jump shot, off one hand for a lay-up, cocked back and over the ring for a dunk. */
 function raised(plan: StagePlan, track: Track, t: number): Vec {
   const { cues, finish, hoop } = plan;
-  if (finish === 'layup') return beside(track, t, .34, .12, track.stature * 1.16 + liftOf(track, t));
+  if (finish === 'layup') return beside(track, t, .34, .12, track.palm * .955 + liftOf(track, t));
   if (finish !== 'dunk') return overhead(track, t);
-  const cocked = beside(track, t, -.02, plan.bothHands ? 0 : .2, track.stature * 1.17 + liftOf(track, t));
+  const cocked = beside(track, t, -.02, plan.bothHands ? 0 : .2, track.palm * .96 + liftOf(track, t));
   const [x, z] = hoopSide(plan, track, .06);
   return mixVec(cocked, [x, hoop[1] + .2, z], ease(t, cues.launch - .055, cues.launch));
 }
@@ -336,6 +334,8 @@ function handsOf(plan: StagePlan, track: Track, t: number, after: number, ball: 
   const { cues, kind } = plan;
   const heading = angleAt(track.heading, t), tall = track.stature;
   const local = (ahead: number, across: number, height: number): Vec => beside(track, t, ahead, across, height * tall + lift);
+  /** The same, for a raised hand: the height is a share of how high this player's palm goes. */
+  const high = (ahead: number, across: number, height: number): Vec => beside(track, t, ahead, across, height * track.palm + lift);
   const both = (point: Vec, weight = 1): Reach => ({ left: offset(point, heading, -.02, -.12, -.02), right: offset(point, heading, -.02, .12, -.02), weight });
   if (ball.held === track) {
     if (ball.dribble) {
@@ -357,7 +357,7 @@ function handsOf(plan: StagePlan, track: Track, t: number, after: number, ball: 
       // The hands come down with the ball, on to the ring and off it.
       const [x, z] = hoopSide(plan, track, .24), ring: Vec = [x, plan.hoop[1] + .03, z], w = 1 - ease(t, cues.launch + .05, cues.launch + .15);
       if (w > 0) return plan.bothHands ? both(ring, w) : { right: ring, left: local(.3, -.36, .8), weight: w };
-    } else if (hold > 0) return { right: local(.3, .1, 1.17), left: plan.finish ? local(.3, -.36, .8) : local(.24, -.16, 1.02), weight: hold };
+    } else if (hold > 0) return { right: high(.3, .1, .965), left: plan.finish ? local(.3, -.36, .8) : local(.24, -.16, 1.02), weight: hold };
   }
   if (track.role === 'shooter' && !plan.reach && t >= cues.launch && t < cues.launch + .12) {
     // Hands left empty by a steal or a fumble grasp for a moment before they drop.
@@ -368,10 +368,10 @@ function handsOf(plan: StagePlan, track: Track, t: number, after: number, ball: 
     const w = 1 - ease(t, cues.feed + .05, cues.feed + .16);
     if (w > 0) return both(chest(track, t, .62), w);
   }
-  if (track.role === 'rebounder' && t < cues.launch) return both(mixVec(local(.18, 0, 1.2), ball.at, ease(t, cues.launch - .1, cues.launch)), ease(t, cues.launch - .24, cues.launch - .06));
+  if (track.role === 'rebounder' && t < cues.launch) return both(mixVec(high(.18, 0, .985), ball.at, ease(t, cues.launch - .1, cues.launch)), ease(t, cues.launch - .24, cues.launch - .06));
   if ((track.role === 'guard' || (track.role === 'stopper' && kind === 'block')) && plan.reach > 0) {
     const up = window4(t, cues.launch - .12, cues.launch - .01, cues.launch + .1, cues.launch + .22);
-    if (up > .02) return { right: kind === 'block' && t > cues.launch - .02 ? ball.at : local(.34, .1, 1.24), left: local(.25, -.42, .8), weight: up };
+    if (up > .02) return { right: kind === 'block' && t > cues.launch - .02 ? ball.at : high(.34, .1, 1.02), left: local(.25, -.42, .8), weight: up };
   }
   if (track.role === 'stopper' && kind === 'steal') {
     const w = window4(t, cues.launch - .12, cues.launch, 1, 1.1);
@@ -382,8 +382,8 @@ function handsOf(plan: StagePlan, track: Track, t: number, after: number, ball: 
     const w = window4(after, .05, .35, 1.7, 2.2), s = mirror ? -1 : 1;
     const pose: Record<typeof gesture, [Vec, Vec]> = {
       salute: [local(.18, .14 * s, .97), local(.1, -.34 * s, .5)], pump: [local(.3, .24 * s, .82), local(.1, -.3 * s, .52)],
-      point: [local(.4, .2 * s, 1.2), local(.1, -.3 * s, .5)], flex: [local(.12, .42, .98), local(.12, -.42, .98)],
-      spread: [local(.1, .85, .86), local(.1, -.85, .86)], double: [local(.1, .3, 1.24), local(.1, -.3, 1.24)],
+      point: [high(.4, .2 * s, .985), local(.1, -.3 * s, .5)], flex: [local(.12, .42, .98), local(.12, -.42, .98)],
+      spread: [local(.1, .85, .86), local(.1, -.85, .86)], double: [high(.1, .3, 1.02), high(.1, -.3, 1.02)],
     };
     const [right, left] = pose[gesture];
     return s > 0 ? { right, left, weight: w } : { right: left, left: right, weight: w };

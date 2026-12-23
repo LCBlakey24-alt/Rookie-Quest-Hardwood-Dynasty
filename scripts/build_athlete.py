@@ -3,7 +3,7 @@
 Everything it reads was released by the MakeHuman project under CC0 1.0, so the result may be sold without credit:
   https://github.com/makehumancommunity/makehuman               (body, shapes, joints and weights: makehuman/data)
   https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
-Only the shape of the trainers is used. Their photograph shows a real maker's badge, so it is never read: the design
+The players' skin is that pack's muscled body, proxymeshes/male_muscle_13290. Only the shape of the trainers is used. Their photograph shows a real maker's badge, so it is never read: the design
 painted here is the game's own.
 
   python scripts/build_athlete.py MAKEHUMAN_DATA_DIR UNPACKED_ASSET_PACK_DIR [OUTPUT_DIR]
@@ -145,12 +145,12 @@ for end in 'LR':
 
 
 class Fitted:
-    """Something worn: each of its points hangs from three points of the body."""
-    def __init__(self, folder, name):
+    """Something laid over the library's figure: each of its points hangs from three points of the body."""
+    def __init__(self, folder, name, kind='mhclo'):
         self.points, self.uv, groups = read_obj(folder / f'{name}.obj')
         self.faces = [face for group in groups.values() for face in group]
         self.rows, self.hide, self.size, section = [], set(), {}, ''
-        for line in open(folder / f'{name}.mhclo'):
+        for line in open(folder / f'{name}.{kind}'):
             word = line.split()
             if not word or word[0].startswith('#'): continue
             if word[0] in ('x_scale', 'y_scale', 'z_scale'): self.size[word[0][0]] = (int(word[1]), int(word[2]), float(word[3]))
@@ -165,16 +165,20 @@ class Fitted:
         rows = np.array(self.rows)
         self.on, self.share, self.off = rows[:, :3].astype(int), rows[:, 3:6], rows[:, 6:9]
 
-    def fit(self, points):
+    def fit(self, points, raised=1):
         size = [abs(points[a, i] - points[b, i]) / length for i, (a, b, length) in enumerate(self.size[axis] for axis in 'xyz')]
-        return np.einsum('ij,ijk->ik', self.share, points[self.on]) + self.off * size
+        return np.einsum('ij,ijk->ik', self.share, points[self.on]) + self.off * size * raised
 
     def weight(self): return np.einsum('ij,ijk->ik', np.clip(self.share, 0, None) / np.clip(self.share, 0, None).sum(1, keepdims=True), skin_weight[self.on])
 
 
+# The library's figure for muscled bodies: its triangles follow the collarbones, the shoulder caps and the muscles of the arms.
+flesh = Fitted(PACK / 'proxymeshes/male_muscle_13290', 'male_muscle_13290', 'proxy')
 shoes, eyes = Fitted(PACK / 'clothes/shoes06', 'shoes06'), Fitted(PACK / 'eyes/low-poly', 'low-poly')
+# The corners of what a player's body can be, from average to full muscle and from no spare weight to plenty. The game mixes
+# them until the body weighs what the player weighs.
 people = {
-    'base': dict(), 'lean': dict(muscle=.55, weight=.28), 'heavy': dict(muscle=.9, weight=.82), 'power': dict(muscle=1, weight=.5),
+    'base': dict(), 'power': dict(muscle=1, weight=.5), 'thin': dict(muscle=.5, weight=0), 'soft': dict(muscle=.5, weight=1), 'cut': dict(muscle=1, weight=0), 'mass': dict(muscle=1, weight=1),
     'face1': dict(people=(0, 1, 0)), 'face2': dict(people=(0, 0, 1)),
     'face3': dict(people=(.8, .2, 0), chin__chin_width_incr=.7, head__head_square=.5, nose__nose_scale_horiz_incr=.4),
     'face4': dict(people=(.7, .1, .2), head__head_oval=.6, chin__chin_height_incr=.5, nose__nose_scale_vert_incr=.5),
@@ -182,18 +186,19 @@ people = {
 }
 
 # ---- Which faces can ever be seen. The kit covers the rest, and cloth over hidden skin only pokes through it.
-stood = settle(standard)
+stood = (flesh.fit(standard) - [0, standard[body, 1].min(), 0]) * scale
 inside = {corner[0] for face in GROUPS['body'] for corner in face if BASE_UV[corner[1]][0] > .75 and BASE_UV[corner[1]][1] < .14}
 
 
 def shown(face):
     ids = [corner[0] for corner in face]
     x, y, _ = stood[ids].mean(0)
-    if all(i in shoes.hide for i in ids) or all(i in inside for i in ids): return False
+    if all(hidden[i] for i in ids): return False
     return not (abs(x) < .3 and .8 < y < 1.33)
 
 
-parts = {'skin': [face for face in GROUPS['body'] if shown(face)], 'eye': eyes.faces, 'shoe': shoes.faces}
+hidden = [all(i in shoes.hide for i in row) or all(i in inside for i in row) for row in flesh.on]
+parts = {'skin': [face for face in flesh.faces if shown(face)], 'eye': eyes.faces, 'shoe': shoes.faces}
 SHOE_BOX, EYE_BOX, PLAIN = (178, 392, 200), (440, 400, 128), (400, 410) # left, top, size in the picture, over skin that is never seen
 
 
@@ -202,8 +207,8 @@ def place(uv, box):
     return np.column_stack([(left + uv[:, 0] * size) / SIZE, 1 - (top + (1 - uv[:, 1]) * size) / SIZE])
 
 
-uv_of = {'skin': BASE_UV, 'eye': place(eyes.uv, EYE_BOX), 'shoe': place(shoes.uv, SHOE_BOX)}
-weight_of = {'skin': skin_weight, 'eye': eyes.weight(), 'shoe': shoes.weight()}
+uv_of = {'skin': flesh.uv, 'eye': place(eyes.uv, EYE_BOX), 'shoe': place(shoes.uv, SHOE_BOX)}
+weight_of = {'skin': flesh.weight(), 'eye': eyes.weight(), 'shoe': shoes.weight()}
 corners, order, faces = {}, [], []
 for kind, rows in parts.items():
     for face in rows:
@@ -240,9 +245,9 @@ SOCK = sock_points()
 is_sock = np.array([kind == 'shoe' and spot in SOCK for kind, _, spot in order])
 
 
-def posed(recipe):
+def posed(recipe, raised=1):
     raw = shape(**recipe)
-    worn = {'skin': raw, 'eye': eyes.fit(raw), 'shoe': shoes.fit(raw)}
+    worn = {'skin': flesh.fit(raw, raised), 'eye': eyes.fit(raw), 'shoe': shoes.fit(raw)}
     floor = worn['shoe'][:, 1].min()
     return raw, floor, np.array([(worn[kind][i] - [0, floor, 0]) * scale for kind, i, _ in order])
 
@@ -260,6 +265,42 @@ normal = (normal / np.maximum(1e-12, np.linalg.norm(normal, axis=1, keepdims=Tru
 
 uv = np.array([uv_of[kind][j] for kind, _, j in order])
 weight = np.array([weight_of[kind][i] for kind, i, _ in order])
+
+# ---- Joints that only players need. A bend in one step pinches the skin and a twist in one step wrings it like a sweet
+# wrapper, so joints in between each take a part: half the bend at the elbow, knee and hip, and the roll of the arm in stages.
+BENDS = {'olecranon': ('shoulder', 'elbow'), 'patella': ('thigh', 'knee'), 'seat': ('hips', 'thigh')}
+EXTRA = [name + end for end in 'LR' for name in ('humerus', 'olecranon', 'twist', 'cuff', 'seat', 'patella')]
+JOINTS = BONES + EXTRA
+for end in 'LR':
+    for name, source in dict(humerus='shoulder', olecranon='elbow', twist='elbow', cuff='wrist', seat='thigh', patella='knee').items(): frame[name + end] = frame[source + end]
+
+
+def stages(weight):
+    weight = np.column_stack([weight, np.zeros((len(weight), len(EXTRA)))])
+    column = JOINTS.index
+    for end in 'LR':
+        near = (points[:, 0] > 0) == (end == 'L')
+        for middle, pair in BENDS.items():
+            one, two = (column(name if name == 'hips' else name + end) for name in pair)
+            both = np.where(near, weight[:, one] + weight[:, two], 0)
+            t = weight[:, two] / np.maximum(both, 1e-9)
+            for name, part in ((one, 1 - 2 * t), (two, 2 * t - 1)): weight[near, name] = (both * np.clip(part, 0, 1))[near]
+            weight[:, column(middle + end)] = both * (1 - np.abs(2 * t - 1))
+        def along(a, b):
+            line = frame[b + end] - frame[a + end]
+            return ((points - frame[a + end]) @ line) / (line @ line)
+        # The top of the arm swings without turning. The turn comes in towards the elbow, and the forearm's towards the wrist.
+        still = weight[:, column('shoulder' + end)] * np.clip(1 - (along('shoulder', 'elbow') - .22) / .5, 0, 1)
+        weight[:, column('humerus' + end)] = still
+        weight[:, column('shoulder' + end)] -= still
+        roll, fore = np.clip((along('elbow', 'wrist') - .04) / .84, 0, 1), weight[:, column('elbow' + end)].copy()
+        weight[:, column('elbow' + end)] = fore * np.clip(1 - 2 * roll, 0, 1)
+        weight[:, column('twist' + end)] = fore * (1 - np.abs(2 * roll - 1))
+        weight[:, column('cuff' + end)] = fore * np.clip(2 * roll - 1, 0, 1)
+    return weight
+
+
+plain_weight, weight = weight, stages(weight)
 top = np.argsort(-weight, axis=1)[:, :4]
 share = np.take_along_axis(weight, top, 1)
 share = np.round(share / share.sum(1, keepdims=True) * 255).astype(int)
@@ -413,6 +454,8 @@ def hanging(frame):
 
 
 turned = hanging(frame)
+for end in 'LR':
+    for name, source in dict(humerus='shoulder', olecranon='elbow', twist='elbow', cuff='elbow', seat='thigh', patella='knee').items(): turned[name + end] = turned[source + end]
 
 # The way each palm faces and the axis its fingers close around, seen from the resting hand.
 grip = {}
@@ -497,6 +540,23 @@ for name, recipe in people.items():
     girths.append(girth((whole - [0, ground, 0]) * scale))
     drapes.append(drape((whole - [0, ground, 0]) * scale))
     if name != 'base': moves[name] = shaped - points
+# How far the muscles stand out from the smooth body under them.
+moves['defined'] = points - posed({}, 0)[2]
+
+# ---- What a tape measure and a scale would say, so that the game can fit the figure to a player's own numbers. In metres and
+# litres. `sole` is the thickness of the trainer under the foot, `hand` runs from the wrist to the middle fingertip.
+triangles = np.array([(face[0][0], face[i][0], face[i + 1][0]) for face in GROUPS['body'] for i in range(1, len(face) - 1)])
+
+
+def litres(recipe):
+    a, b, c = (shape(**recipe)[triangles[:, i]] * scale for i in range(3))
+    return round(float(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() / 6 * 1000), 3)
+
+
+own = lambda *names: np.isin(plain_weight.argmax(1), [BONES.index(name) for name in names]) & (np.array([kind for kind, _, _ in order]) == 'skin')
+stretched = np.linalg.norm(frame['fingersL'] - frame['wristL']) + np.linalg.norm(frame['tipsL'] - frame['fingersL']) + (-(points[own('tipsL')] - frame['tipsL']) @ turned['tipsL'][:, 1]).max()
+measure = {'crown': round(float(points[own('head'), 1].max()), 5), 'sole': round(float((shape()[body, 1].min() - floor) * scale), 5), 'hand': round(float(stretched), 5),
+    'litres': {name: litres(recipe) for name, recipe in people.items() if not name.startswith('face')}}
 
 OUT.mkdir(parents=True, exist_ok=True)
 blocks, table, at = [], {}, 0
@@ -526,8 +586,8 @@ store('girth', np.round(np.array(girths) / STEP), 'int16', scale=STEP)
 (OUT / 'athlete.bin').write_bytes(b''.join(blocks))
 rounded = lambda values: [round(float(n), 5) for n in np.asarray(values).ravel()]
 (OUT / 'athlete.json').write_text(json.dumps({'note': 'Made by scripts/build_athlete.py from MakeHuman assets released under CC0 1.0.', 'parts': [*kinds, 'sock'], 'room': ROOM, 'plain': [(PLAIN[0] + 8) / SIZE, 1 - (PLAIN[1] + 8) / SIZE],
-    'palm': {end: rounded(grip[end]) for end in 'LR'}, 'drape': {'armpit': ARMPIT, 'step': .01, 'columns': len(COLUMNS), 'climb': CLIMB}, 'girth': {'from': .6, 'step': .025, 'rows': len(GIRTH_ROWS), 'turns': GIRTH_TURNS, 'builds': [name for name in people if not name.startswith('face')]},
-    'bones': [{'name': name, 'at': rounded(frame[name]), 'turn': rounded(turned[name])} for name in BONES], 'arrays': table}, separators=(',', ':')) + '\n')
+    'palm': {end: rounded(grip[end]) for end in 'LR'}, 'drape': {'armpit': ARMPIT, 'step': .01, 'columns': len(COLUMNS), 'climb': CLIMB}, 'measure': measure, 'girth': {'from': .6, 'step': .025, 'rows': len(GIRTH_ROWS), 'turns': GIRTH_TURNS, 'builds': [name for name in people if not name.startswith('face')]},
+    'bones': [{'name': name, 'at': rounded(frame[name]), 'turn': rounded(turned[name])} for name in JOINTS], 'arrays': table}, separators=(',', ':')) + '\n')
 Image.fromarray(np.uint8(np.round(mask * 255))).save(OUT / 'athlete-hair.webp', quality=90, method=6)
 for name in ('dark', 'light'): finish(detail[name]).save(OUT / f'athlete-{name}.webp', quality=88, method=6)
 

@@ -8,11 +8,11 @@ after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { playScene, setupScene, tipScene } = await load('courtMotion');
 const { courtSpots } = await load('courtSkills');
-const { planStage, stageAt, toFloor, stature, bounce, rimHeight, ballRadius } = await load('courtStage');
+const { planStage, stageAt, toFloor, averageBuild, bounce, rimHeight, ballRadius } = await load('courtStage');
 
 const base = { period:0, homeScore:3, awayScore:0, index:2, home:['a','b','c','d','e'], away:['p','q','r','s','t'] };
 const shot = { side:'home', kind:'make', playerId:'b', points:3, handlerId:'a', defenderId:'t', assistId:'a', zone:'above', spot:'threeLeftWing' };
-const heights = new Map([...'abcde'].map(id => ['home' + id, 1.98]).concat([...'pqrst'].map(id => ['away' + id, 2.02])));
+const builds = new Map([...'abcde'].map(id => ['home' + id, { stature: 1.98, reach: 2.51, jump: .74 }]).concat([...'pqrst'].map(id => ['away' + id, { stature: 2.02, reach: 2.57, jump: .8 }])));
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const seconds = 2.1;
 
@@ -30,7 +30,7 @@ const actions = [
 ].map(action => JSON.parse(JSON.stringify(action)));
 const plays = actions.flatMap(action => [0, 3].map(period => {
   const scene = playScene({ ...base, period, action }, 2);
-  return { name: [action.kind, action.spot, action.finish, period].join(' '), action, scene, from: setupScene(scene), plan: planStage(setupScene(scene), scene, heights) };
+  return { name: [action.kind, action.spot, action.finish, period].join(' '), action, scene, from: setupScene(scene), plan: planStage(setupScene(scene), scene, builds) };
 }));
 
 test('all ten players start and finish exactly where the recorded play puts them, and stay in the hall throughout', () => {
@@ -86,7 +86,7 @@ test('a shot that will drop and one that will not look the same until the ball i
   for (const { id, zone } of courtSpots) for (const finish of zone === 'rim' ? finishes : [undefined]) {
     const [make, miss] = ['make','miss'].map(kind => {
       const scene = playScene({ ...base, action:{ ...shot, kind, zone, spot:id, finish, points: kind === 'make' ? 2 : undefined } }, 2);
-      return planStage(setupScene(scene), scene, heights);
+      return planStage(setupScene(scene), scene, builds);
     });
     assert.equal(make.cues.launch, miss.cues.launch);
     assert.equal(make.cues.arrival, miss.cues.arrival);
@@ -112,7 +112,7 @@ test('a recorded dunk puts the ball over the ring by hand; a lay-up and a jumper
     assert.ok(shooter.lift > .3, name);
     if (plan.finish === 'dunk') {
       assert.ok(top.ball[1] > rimHeight && flat < .1, name);
-      assert.ok(shooter.lift + shooter.stature * 1.2 > rimHeight, name);
+      assert.ok(shooter.lift + builds.get('homeb').reach > rimHeight + .1, name);
     } else assert.ok(flat > .45 && stageAt(plan, (launch + arrival) / 2, seconds).ball[1] > rimHeight, name);
     // It is through the net on time, and on the floor soon afterwards.
     assert.ok(near(stageAt(plan, arrival, seconds).ball, plan.hoop) < .1, name);
@@ -131,21 +131,27 @@ test('a dunker makes room, and a guard is never standing inside the shooter', ()
 });
 
 test('the opening tip and a handover between plays keep the ball and faces where they were', () => {
-  const tip = planStage(tipScene(base), tipScene(base), heights);
+  const tip = planStage(tipScene(base), tipScene(base), builds);
   assert.equal(stageAt(tip, 1).ball[1], 1.45);
   const [first, second] = plays, end = stageAt(first.plan, 1, seconds, .8);
-  const next = planStage(first.scene, second.scene, heights, { ball:end.ball, headings:new Map(end.actors.map(a => [a.side + a.id, a.heading])) });
+  const next = planStage(first.scene, second.scene, builds, { ball:end.ball, headings:new Map(end.actors.map(a => [a.side + a.id, a.heading])) });
   const start = stageAt(next, 0, seconds);
   assert.ok(near(start.ball, end.ball) < .001);
   start.actors.forEach(actor => assert.ok(Math.abs(actor.heading - end.actors.find(a => a.id === actor.id).heading) < .25));
 });
 
-test('heights suit the position and never change, and a dropped ball comes to rest', () => {
-  for (const id of ['x1','x2','x3','x4']) {
-    assert.equal(stature(id, 'C'), stature(id, 'C'));
-    assert.ok(stature(id, 'C') > stature(id, 'PG'));
-    assert.ok(stature(id, 'PG') > 1.75 && stature(id, 'C') < 2.2);
+test('longer arms release the ball higher and stronger legs jump higher, but no body changes when anything happens', () => {
+  const play = plays.find(({ action }) => action.kind === 'make' && action.zone === 'above'), of = build => planStage(play.from, play.scene, new Map([['homeb', build]]));
+  const [plain, long, spring] = [averageBuild, { ...averageBuild, reach: averageBuild.reach + .12 }, { ...averageBuild, jump: averageBuild.jump + .2 }].map(of);
+  const release = plan => stageAt(plan, plan.cues.launch - .0001, seconds).ball[1];
+  assert.ok(release(long) > release(plain) + .08 && release(spring) > release(plain) + .02);
+  for (const plan of [long, spring]) {
+    assert.deepEqual(plan.cues, plain.cues);
+    assert.deepEqual(stageAt(plan, 1, seconds, 2).ball, stageAt(plain, 1, seconds, 2).ball);
   }
+});
+
+test('a dropped ball comes to rest', () => {
   assert.equal(bounce(3, 0, 60), ballRadius);
   for (let i = 0; i < 400; i++) assert.ok(bounce(3, 1, i * .02) >= ballRadius);
 });
