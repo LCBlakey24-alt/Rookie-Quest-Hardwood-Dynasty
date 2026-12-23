@@ -181,7 +181,7 @@
 
 /* The review and the live front office share the canvas shown during creation. */
 .gm-setup-page[data-club-offer-open] {
-  width: 100%; min-height: 100dvh; background: var(--club-canvas);
+  width: 100%; min-height: 100dvh; min-height: round(down, 100dvh, 1px); background: var(--club-canvas);
   padding-inline: max(.7rem, calc((100% - 90rem) / 2));
 }
 .career-market-tools .club-custom-setup.club-branded[open] {

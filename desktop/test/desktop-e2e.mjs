@@ -107,12 +107,32 @@ await app.close();
 // 3. Cold relaunch: Continue opens the same career, still fullscreen.
 ({ app, page } = await launch());
 assert.equal(await isFullScreen(app), true, 'display mode was remembered');
+// A returning player sees the whole title menu, Quit included, without scrolling.
+const menuFits = () => page.evaluate(() => {
+  // Try to scroll: at a fractional interface scale the reported heights round differently.
+  scrollTo(0, 9999);
+  const over = scrollY;
+  scrollTo(0, 0);
+  return {
+    over, size: innerWidth + 'x' + innerHeight,
+    cut: [...document.querySelectorAll('.gm-title-menu button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.id),
+  };
+});
+await page.locator('#hd-title-quit').waitFor();
+let menu = await menuFits();
+assert.ok(menu.over < 1 && !menu.cut.length, 'title menu fits full screen: ' + JSON.stringify(menu));
 // Native key events: Playwright's simulated keys never reach the shell's shortcut handler.
 const pressNative = (keyCode, modifiers = []) => app.evaluate(({ BrowserWindow }, [code, mods]) =>
   BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers: mods }), [keyCode, modifiers]);
 await pressNative('F11');
 await page.waitForTimeout(800);
 assert.equal(await isFullScreen(app), false, 'F11 toggles display mode');
+for (const [width, height] of [[1280, 720], [1280, 800], [1600, 900]]) {
+  await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]);
+  await page.waitForTimeout(400);
+  menu = await menuFits();
+  assert.ok(menu.over < 1 && !menu.cut.length, `title menu fits a ${width}x${height} window: ` + JSON.stringify(menu));
+}
 await pressNative('Return', ['alt']);
 await page.waitForTimeout(800);
 assert.equal(await isFullScreen(app), true, 'Alt+Enter toggles display mode');

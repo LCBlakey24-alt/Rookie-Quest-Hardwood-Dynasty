@@ -263,12 +263,14 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
                 <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
               </button>
-              <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>
-                <Trophy aria-hidden="true" size={18} />Achievements<ChevronRight aria-hidden="true" size={20} />
-              </button>
-              {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
-                <LogOut aria-hidden="true" size={18} />Quit to Desktop
-              </button>}
+              <div className="hd-menu-pair">
+                <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>
+                  <Trophy aria-hidden="true" size={18} />Achievements<ChevronRight aria-hidden="true" size={20} />
+                </button>
+                {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
+                  <LogOut aria-hidden="true" size={18} />Quit to Desktop
+                </button>}
+              </div>
             </section>
           </div>
 
