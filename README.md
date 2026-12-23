@@ -18,6 +18,8 @@ The specification distinguishes the default branch, development candidates and t
 
 [Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
 
+[Watching and coaching a match live, in 3D or on the 2D court, in the review build](docs/LIVE_COACHING.md)
+
 [Planning next season’s payroll and testing rival recruitment](docs/OFFSEASON_PAYROLL.md)
 
 [Player personalities, dressing-room conversations and negotiated renewals](docs/DRESSING_ROOM.md)
