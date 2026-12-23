@@ -25,6 +25,8 @@ import { fixtureKits, type KitPair } from './game/fixtureUniforms';
 import { venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
 import { ArenaOperationsPanel } from './components/ArenaOperationsPanel';
+import { heldSpots, offersFor, requestLine, type Market as SponsorMarket } from './game/sponsorDeals';
+import { PartnerDealsContext, type PartnerDeals } from './components/partnerDeals';
 import { openingArena, closeArenaNight, arenaCapacity, events as arenaEvents } from './game/arenaOperations';
 import type { ReactNode } from 'react';
 import { FixtureBriefing } from './components/FixtureBriefing';
@@ -823,6 +825,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const lastRegularDay = scheduledRoundDay(leagueName,currentSeason,totalRounds)!;
   const arenaDay = calendar.days[0]?.date ?? (nextFixture ? boardFixtureDate : undefined) ?? lastRegularDay;
   const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
+  const sponsorMarket: SponsorMarket = { seed: rngSeed, season: currentSeason, clubId: selectedTeam.id, competition: leagueName, reputation: selectedTeam.reputation,
+    seats: arenaCapacity(selectedTeam, leagueName, arena.levels.seating, arena.site.extraSeats), played: phoneClock.clubGamesPlayed, total: clubGameCount };
+  // The same sold places stay the same object, so a court on screen is not rebuilt after every game.
+  const soldPlaces = JSON.stringify(Object.fromEntries(Object.entries(careerHistory.arenas ?? {}).map(([id, { partners }]) => [id, heldSpots(partners, currentSeason)])));
+  const partnerDeals = useMemo<PartnerDeals>(() => {
+    const clubs: PartnerDeals['clubs'] = JSON.parse(soldPlaces);
+    return { clubs, replays: clubs[selectedTeam.id]?.replays };
+  }, [soldPlaces, selectedTeam.id]);
   const userGameResult = [...results].reverse().find((result) => result.homeTeamId === selectedTeam.id || result.awayTeamId === selectedTeam.id) ?? null;
   const boardConfidence = employment ? Math.max(0,Math.min(100,employment.confidence +
     (employment.outOfWork ? 0 : boardRelationshipEffect(activeDirectorOffice)))) : calculateBoardConfidence({
@@ -1375,7 +1385,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     if (preparedRoutine && day !== undefined && side === 'home' && !match.neutralVenue) {
       const previous = venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(),match.home.team,leagueName,day);
       const next = closeArenaNight(previous, { id: fixtureId, homeTeamId: result.homeTeamId, neutralVenue: match.neutralVenue },
-        currentSeason, match.home.team, leagueName, rngSeed, gate?.attendance);
+        currentSeason, match.home.team, leagueName, rngSeed, gate?.attendance, result.winnerTeamId === selectedTeam.id);
       if (next !== previous) {
         state = { ...state, arenas: { ...state.arenas, [selectedTeam.id]: next } };
         result.arenaNight = next.last;
@@ -1876,7 +1886,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     ? <><p className="muted">{pendingMatch.gate && 'Attendance ' + pendingMatch.gate.attendance.toLocaleString() + ' / '}{arenaCapacity(selectedTeam, leagueName, arena.levels.seating,arena.site.extraSeats).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p><ArenaInterior levels={arena.levels}/></> : null;
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
-    return <main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
+    return <PartnerDealsContext.Provider value={partnerDeals}><main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
       <div className="live-match-workspace">
       <ClubCalendar calendar={calendar} compact />
       <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
@@ -1890,7 +1900,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         sound={presentation.sound} onSound={sound => setPresentation(current => ({ ...current, sound }))} />
       </div>
       <ControllerPromptBar primary="Play / Pause" />
-    </main>;
+    </main></PartnerDealsContext.Provider>;
   }
 
   if (pendingMatch) {
@@ -1980,6 +1990,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
   return (
     <CurrencyContext.Provider value={currency.code}>
+    <PartnerDealsContext.Provider value={partnerDeals}>
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2262,6 +2273,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             latestConditionReport={latestConditionReport}
             latestDevelopmentReport={latestDevelopmentReport}
             latestResult={latestResult}
+            sponsorRequests={offersFor(arena.partners, sponsorMarket).map(offer => ({ id: offer.id, line: requestLine(offer) }))}
             nextAwayTeam={nextAwayTeam}
             nextHomeTeam={nextHomeTeam}
             selectedTeam={selectedTeam}
@@ -2434,7 +2446,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             }} />}>
           <ArenaOperationsPanel key={selectedTeam.id} team={selectedTeam} league={leagueName} arena={arena} season={currentSeason} today={arenaDay} confidence={boardConfidence}
             fixture={nextArenaFixture} opponent={nextArenaFixture && getTeam(nextArenaFixture.awayTeamId, effectiveTeams).name}
-            locked={isSimulating || Boolean(pendingMatch)} update={change => {
+            market={sponsorMarket} locked={isSimulating || Boolean(pendingMatch)} update={change => {
               if (simulationLock.current || pendingMatch) return;
               setCareerHistory(h => {
                 const previous = venueAt(h.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
@@ -2662,6 +2674,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         <ContinueDock action={continueAction} />
       </section>
     </main>
+    </PartnerDealsContext.Provider>
     </CurrencyContext.Provider>
   );
 }

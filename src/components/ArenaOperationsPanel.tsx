@@ -1,6 +1,7 @@
 import { useCurrency } from './useCurrency';
 import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
+import { PartnersPanel } from './PartnersPanel';
 import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
@@ -8,18 +9,19 @@ import { clubArena } from '../data/clubCulture';
 import type { Team, Fixture } from '../types/basketball';
 import { arenaCapacity, bookArenaNight, concessionRate, events, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
   type Arena, type ArenaEvent, type Facility } from '../game/arenaOperations';
+import type { Market } from '../game/sponsorDeals';
 import '../styles/arena-operations.css';
 
 const art = (name: string) => import.meta.env.BASE_URL + 'art/arena-interior/' + name + '.webp';
 const incomeLabels = { cameras: 'broadcast rights', court: 'floor sponsorship', baskets: 'stanchion sponsorship', lighting: 'energy savings' };
 
-export function ArenaOperationsPanel({ team, league, arena, season, fixture, opponent, locked, today, confidence, update }: {
+export function ArenaOperationsPanel({ team, league, arena, season, fixture, opponent, locked, today, confidence, market, update }: {
   team: Team; league: LeagueKey; arena: Arena & { site: VenueSite }; today: number; confidence: number; season: number; fixture?: Fixture; opponent?: string; locked: boolean;
-  update: (change: (arena: Arena) => Arena) => void;
+  market: Market; update: (change: (arena: Arena) => Arena) => void;
 }) {
   const [key, setKey] = useState<Facility>('concessions');
   const [tier, setTier] = useState(Math.min(10, arena.levels.concessions + 1));
-  const [tab, setTab] = useState<'facilities' | 'events' | 'development' | 'tour'>('facilities');
+  const [tab, setTab] = useState<'facilities' | 'sponsors' | 'events' | 'development' | 'tour'>('facilities');
   const { exact: money } = useCurrency(league);
   const venue = venueClasses[arena.site.grade];
   const required = venueClasses.find(v => v.cap >= tier)!;
@@ -33,12 +35,13 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
   return <section className="venue-office" aria-labelledby="venue-heading">
     <header style={venueArt(arena.site.grade)} data-venue-grade={arena.site.grade}><div><p>{clubArena(team)} · {league}</p><h2 id="venue-heading">Arena operations</h2><span>{venue.name} · Upgrade cap: level {venue.cap}</span></div>
       <dl><div><dt>Arena fund</dt><dd>{money(arena.balance)}</dd></div><div><dt>Capacity</dt><dd>{arenaCapacity(team,league,arena.levels.seating,arena.site.extraSeats).toLocaleString()}</dd></div></dl></header>
-    <div className="venue-tabs">{(['facilities','events','development','tour'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'tour' ? 'Club tour' : t === 'development' ? 'Arena development' : t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
+    <div className="venue-tabs">{(['facilities','sponsors','events','development','tour'] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'sponsors' ? 'Sponsors' : t === 'tour' ? 'Club tour' : t === 'development' ? 'Arena development' : t === 'events' ? 'Event nights' : 'Permanent facilities'}</button>)}</div>
     {tab === 'tour' ? <section className="venue-tour" aria-label="Club tour">
       <figure><img src={venueImage(arena.site.grade)} alt=""/><figcaption>{venue.name} · {team.name}</figcaption></figure>
       {([['office', 'Front office'], ['training', 'Training centre'], ['locker', 'Locker room']] as const).map(([room, title]) =>
         <figure key={room}><img src={roomImage(arena.site.grade, room)} alt=""/><figcaption>{title}</figcaption></figure>)}
-    </section> : tab === 'facilities' ? <div className="venue-shop">
+    </section> : tab === 'sponsors' ? <PartnersPanel team={team} market={market} book={arena.partners} balance={arena.balance} locked={locked} money={money} update={update}/>
+    : tab === 'facilities' ? <div className="venue-shop">
       <nav aria-label="Arena sections">{facilityKeys.map(k => <button key={k} aria-pressed={k === key} onClick={() => {
         setKey(k); setTier(Math.min(10, arena.levels[k]+1));
       }}>{facilities[k].name}<small>LV {arena.levels[k]}</small></button>)}</nav>
@@ -63,7 +66,7 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
       <ol>{arena.eventHistory!.slice().reverse().map(r => <li key={r.season + '/' + r.fixtureId}>
         Season {r.season} · {events[r.event!].name} · {money(r.returns)} sales · {money(r.returns-events[r.event!].cost)} profit
       </li>)}</ol></details>}
-    {last && <footer aria-label="Last arena night"><strong>Last arena night</strong> · {last.attendance.toLocaleString()} fans · {money(last.operations)} facility income
+    {last && <footer aria-label="Last arena night"><strong>Last arena night</strong> · {last.attendance.toLocaleString()} fans · {money(last.operations)} facility income{last.partners ? ` · ${money(last.partners)} from sponsors` : ''}
       {last.event && <> · {events[last.event].name} · {money(last.returns)} sales · {money(last.returns-events[last.event].cost)} event profit</>}</footer>}
   </section>;
 }

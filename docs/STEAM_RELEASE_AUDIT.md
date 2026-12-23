@@ -61,7 +61,7 @@ Only the items that are partly done or not done. Numbers are line numbers in `ST
 
 **10. Staff.** Not done: staff input into match previews (334); staff wages in the club's projected costs (335; staff use a separate allowance). Partly: only two duties can be assigned (316); contract advice does not depend on staff skill (333).
 
-**11. Board and finance.** Partly: transfer budget is a forecast, not spendable (346); revenue has no playoff effect (356); no cash prize money (357); sponsorship is visual only (358).
+**11. Board and finance.** Partly: transfer budget is a forecast, not spendable (346); revenue has no playoff effect (356); no cash prize money (357); sponsorship was visual only at the time of this audit (358); the candidate has since gained paid sponsor deals.
 
 **12. Inbox.** Not done: offseason reminders (381), rivalry news (382). Partly: staff reports go to the phone, not the inbox (378); player concerns only after camps (379); scouting reports are not in the inbox (385); no archive action, and pin/snooze live in preferences rather than the save (386).
 

@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Crosshair, Radio } from 'lucide-react';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { clubStrip } from '../game/clubVisuals';
@@ -18,6 +18,7 @@ import { cameraPreference, closeCameras, courtCamera, courtCameras, courtReactio
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { PlayerPortrait } from './PlayerPortrait';
 import { canDraw3D, chosenDimension, type CourtView } from './courtDimension';
+import { useHeld } from './partnerDeals';
 import '../styles/tactical-court.css';
 
 // The 3D court is a separate download, fetched only when someone is about to watch it.
@@ -157,6 +158,8 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
 
 export function TacticalCourt(props: Props) {
   const { home, away, frames, position, kits, lines, box, quiet, paused, replay, controls, onSelect, view: [dimension,setDimension] } = props;
+  const soldHome = useHeld(home.id), soldAway = useHeld(away.id);
+  const held = useMemo(() => ({ home: soldHome, away: soldAway }), [soldHome, soldAway]);
   const [closeUp,setCloseUp] = useState(false);
   const [camera,setCamera] = useState<CourtCamera>(() => courtCamera(readLocalPreference(cameraPreference)));
   const uid = useId();
@@ -288,7 +291,7 @@ export function TacticalCourt(props: Props) {
                   <stop offset="1" stopColor="#000" stopOpacity=".33"/>
                 </linearGradient>
               </defs>
-              <CourtFloor home={home} neutral={props.neutral} competition={competition} />
+              <CourtFloor home={home} neutral={props.neutral} competition={competition} held={held.home} />
               <g ref={layer}>
                 {pending && cut && <g data-outgoing="" pointerEvents="none" opacity="0" aria-hidden="true">
                   {markers(last,true)}
@@ -311,7 +314,7 @@ export function TacticalCourt(props: Props) {
         </div>
       </div>
       {solid && <FlatOnError key={props.home.id + props.away.id} onError={() => goFlat('error')}><Suspense fallback={null}>
-        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, competition }}
+        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, competition, held }}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
           progress={progress} camera={camera} follow={closeUp} colours={colours}

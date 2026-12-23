@@ -1,10 +1,9 @@
 import { memo, useId } from 'react';
 import { arenaLettering } from '../data/clubCulture';
 import { leagueForClub, type Competition } from '../data/competitions';
-import { partnersAt } from '../data/sponsors';
 import { clubCrestImage } from '../game/clubCrests';
 import { blend, clubTheme } from '../game/clubTheme';
-import { partnersOnWood } from '../game/kitPlacement';
+import { courtPartners, partnersOnWood, type Held } from '../game/kitPlacement';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import type { Team } from '../types/basketball';
 
@@ -30,9 +29,9 @@ function parquet() {
 }
 const boards = parquet();
 
-type Props = { home: Team; neutral?: boolean; competition?: Competition };
+type Props = { home: Team; neutral?: boolean; competition?: Competition; held?: Held };
 
-export const CourtFloor = memo(function CourtFloor({ home, neutral, competition = leagueForClub(home.id) }: Props) {
+export const CourtFloor = memo(function CourtFloor({ home, neutral, competition = leagueForClub(home.id), held }: Props) {
   const id = useId();
   const theme = clubTheme(home);
   const ink = neutral ? '#0a1730' : blend(theme.secondary, '#081424', .76);
@@ -44,10 +43,10 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral, competition 
   const name = home.name.toUpperCase();
   // The ground's name and its partners face the main camera. The rules say whether a partner may go on the wood.
   const arena = neutral ? '' : arenaLettering(home, competition);
-  const [first, second, third, fourth] = partnersAt(neutral ? competition : home.id, competition, neutral ? undefined : home.kit?.sponsor);
-  const signs: [partner: typeof first, x: number, y: number, width: number][] = partnersOnWood(competition)
-    ? [[first, 377, 273, 104], [first, 623, 273, 104], [second, 650, 59, 124], [third, 350, 487, 124]]
-    : [[first, 430, 13, 84], [second, 570, 13, 84], [third, 430, 533, 84], [fourth, 570, 533, 84]];
+  const { centre, corners, apron } = courtPartners(home, competition, neutral, held);
+  const signs: [partner: typeof centre[number], x: number, y: number, width: number][] = partnersOnWood(competition)
+    ? [[centre[0], 377, 273, 104], [centre[1], 623, 273, 104], [corners[0], 650, 59, 124], [corners[1], 350, 487, 124]]
+    : [[apron[0], 430, 13, 84], [apron[1], 570, 13, 84], [apron[2], 430, 533, 84], [apron[3], 570, 533, 84]];
   const arc = 'M36 56H151A226 226 0 0 1 151 490H36';
   return <g data-floor="" aria-hidden="true" pointerEvents="none">
     <defs>

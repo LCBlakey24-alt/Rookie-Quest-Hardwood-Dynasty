@@ -15,10 +15,17 @@ import { savedCourtGame } from './savedCourtGame';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { TacticalCourt, type CourtGame } from './TacticalCourt';
+import { sponsorFor } from '../data/sponsors';
+import { useReplayPartner } from './partnerDeals';
+import { ReplayPartnerCard } from './ReplayPartner';
+import '../styles/partners.css';
 
 type Props = { game: CourtGame; instant?: boolean; coverage?: Coverage; onOpen?: () => void; reduced?: boolean;
   /** The court someone is already watching. A replay opened anywhere else keeps its own. */
   view?: CourtView };
+
+/** How long a replay's own sponsor is shown before the play starts. */
+const openingTime = 2200;
 
 export function ReplayButton({ game, instant, coverage, onOpen, reduced, view }: Props) {
   const [open,setOpen] = useState(false);
@@ -71,6 +78,14 @@ export function Replay({ game, instant, reduced, coverage, close, reel, view }: 
   const [iteration,setIteration] = useState(0);
   const [moving,setMoving] = useState(!quiet);
   const pending = !quiet && moving;
+  // A company that bought the replays opens each one. The play waits for it, and a press moves on.
+  const bringer = useReplayPartner();
+  const [opening,setOpening] = useState(Boolean(bringer) && !quiet);
+  useEffect(() => {
+    if (!opening) return;
+    const timer = window.setTimeout(() => setOpening(false), openingTime);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
   const playing = state === 'playing';
   const [rate,setRate] = useState(1);
   const current = choices.indexOf(position);
@@ -93,18 +108,20 @@ export function Replay({ game, instant, reduced, coverage, close, reel, view }: 
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, [reduced]);
-  usePlayClock([iteration,position,pending].join('/'), playing, pending ? duration : (quiet ? 1900 : flows ? 0 : 700)/rate, () => {
+  usePlayClock([iteration,position,pending].join('/'), playing && !opening, pending ? duration : (quiet ? 1900 : flows ? 0 : 700)/rate, () => {
     if (pending) setMoving(false);
     else if (next === undefined) setState('ended');
     else { setPosition(next); setMoving(!quiet); }
   }, clock);
   function seek(index: number) {
+    setOpening(false);
     setState('stopped');
     setMoving(false);
     setPosition(index);
     setIteration(i => i + 1);
   }
   function toggle() {
+    setOpening(false);
     if (state === 'ended') setPosition(choices[0]);
     if (state === 'stopped' || state === 'ended') {
       setMoving(!quiet);
@@ -121,10 +138,12 @@ export function Replay({ game, instant, reduced, coverage, close, reel, view }: 
       <b><Film size={19} aria-hidden="true"/> {shot ? 'Shot film' : instant ? 'Instant replay' : 'Match replay'}</b>
       {shot ? <strong className="shot-film-stamp">{shooter?.playerName ?? game[shot.side].shortName} · {livePeriodLabel(frames[position].period,rules)} · {time ?? 'Clock unavailable'}</strong>
         : <span>{game.home.name} · {game.away.name}</span>}
+      {bringer && <span className="replay-partner-line">Brought to you by <img src={sponsorFor('', bringer).artwork} alt={sponsorFor('', bringer).name} width="98" height="25" /></span>}
       <button onClick={() => dialog.current?.close()}><X size={16} aria-hidden="true"/>{instant ? 'Back to match' : 'Close replay'}</button>
     </header>
     <div className="court-panel">
-      <TacticalCourt {...game} replay iteration={iteration} position={position} previous={prior ?? -1} pending={pending} duration={duration} clock={clock} view={shown} quiet={quiet} paused={!playing} />
+      <TacticalCourt {...game} replay iteration={iteration} position={position} previous={prior ?? -1} pending={pending} duration={duration} clock={clock} view={shown} quiet={quiet} paused={!playing || opening} />
+      {opening && bringer && <button type="button" className="replay-opening" aria-label={`This replay is brought to you by ${sponsorFor('', bringer).name}. Start the replay`} onClick={() => setOpening(false)}><ReplayPartnerCard sponsor={bringer} /></button>}
       <div className="court-transport">
         <label>
           <span>Play {current+1} of {choices.length}</span>

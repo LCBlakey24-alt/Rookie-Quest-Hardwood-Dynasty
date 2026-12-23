@@ -355,7 +355,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 - [ ] Staff wage budget separate from player wage budget.
 - [ ] Revenue changes based on standings/playoffs.
 - [ ] Prize money.
-- [ ] Sponsorship.
+- [x] Sponsorship. In the candidate: companies ask for a place, and pay a signing fee, a sum for each home game and sometimes a win bonus into the arena fund.
 - [ ] Attendance.
 - [ ] Arena size.
 - [ ] Board objectives refresh each season.

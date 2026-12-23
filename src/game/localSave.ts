@@ -2,6 +2,7 @@ import { normaliseLastReputation, normaliseReputations } from './clubReputation'
 import { currentClubIdentity } from './legacyClubIdentity';
 import { normaliseRecordingArchive, restoreSeasonResults } from './replayArchive';
 import { validArena } from './arenaOperations';
+import { normalisePartners } from './sponsorDeals';
 import { packBrowserSave, unpackBrowserSave } from './savePacking';
 import { gameStorage } from './gameStorage';
 import { restorePendingMatch, type PendingMatch } from './managedMatch';
@@ -321,7 +322,8 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (history.clubReputation !== undefined) history.clubReputation = normaliseReputations(history.clubReputation);
   if (history.lastReputation !== undefined) history.lastReputation = normaliseLastReputation(history.lastReputation);
   if (history.arenas) {
-    history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena)));
+    history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena))
+      .map(([id,arena]) => [id, arena.partners ? { ...arena, partners: normalisePartners(arena.partners) } : arena]));
   }
 
   return {

@@ -28,7 +28,7 @@ The score and commentary reveal the outcome after the action finishes. A short d
 
 ## Watch a replay
 
-**Instant replay** pauses the match. It opens on the last few revealed plays, or on the most recent play in reduced motion. Seek with the timeline, step through individual plays, filter by highlights, period or scoring plays, and switch between half, normal and double speed. On a controller, press A to edit the timeline, use the D-pad to move, then press A to confirm or B to undo. Closing the replay leaves the match paused. Completed highlight reels include the closing score.
+**Instant replay** pauses the match. It opens on the last few revealed plays, or on the most recent play in reduced motion. Seek with the timeline, step through individual plays, filter by highlights, period or scoring plays, and switch between half, normal and double speed. On a controller, press A to edit the timeline, use the D-pad to move, then press A to confirm or B to undo. Closing the replay leaves the match paused. Completed highlight reels include the closing score. If a company has bought the club's replays, its card opens each one.
 
 The engine resolves a minute at a time. Playback speed and replay controls never advance the simulation themselves. A reload restores the last committed minute, including its full commentary, score, lineup, tactics and random state.
 

@@ -6,8 +6,8 @@ import { Crowd, skinTones, type CrowdModel, type Figure, type Spectator } from '
 
 /** The pictures a hall is dressed with. */
 export type HallPrints = { ribbon: THREE.Texture; table: THREE.Texture; screen: THREE.Texture; banner: THREE.Texture; wall: THREE.Texture;
-  /** One panel for each partner. */
-  signs: THREE.Texture[] };
+  /** One panel for each partner seen in that place. */
+  signs: Record<'baskets' | 'banners', THREE.Texture[]> };
 export type HallColours = { body: string; motif: string; trim: string; away: string; awayTrim: string };
 const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), turned = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const random = (seed: number) => { let n = seed; return () => { n = Math.imul(n ^ n >>> 15, 1 | n); n ^= n + Math.imul(n ^ n >>> 7, 61 | n); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
@@ -129,10 +129,11 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
       shiny.push(end);
     }
   }
-  const signs = prints.signs.map(map => own(new THREE.MeshStandardMaterial({ map, roughness: .75 }))), panel = own(new THREE.PlaneGeometry(1, .25));
-  const sign = (n: number, wide: number, x: number, y: number, z: number, turn: number, parent: THREE.Object3D) => {
-    if (!signs.length) return;
-    const mesh = new THREE.Mesh(panel, signs[n % signs.length]);
+  const print = (maps: THREE.Texture[]) => maps.map(map => own(new THREE.MeshStandardMaterial({ map, roughness: .75 })));
+  const signs = { baskets: print(prints.signs.baskets), banners: print(prints.signs.banners) }, panel = own(new THREE.PlaneGeometry(1, .25));
+  const sign = (at: 'baskets' | 'banners', n: number, wide: number, x: number, y: number, z: number, turn: number, parent: THREE.Object3D) => {
+    if (!signs[at].length) return;
+    const mesh = new THREE.Mesh(panel, signs[at][n % signs[at].length]);
     mesh.scale.setScalar(wide);
     mesh.position.set(x, y, z);
     mesh.rotation.y = turn;
@@ -156,7 +157,7 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     box(long, tall, .3, own(new THREE.MeshStandardMaterial({ map: print, color: '#a4a8a6', roughness: .95 })), 0, tall / 2, 0, wall);
     const stripe = 1.75 + rows * rise;
     box(long, .8, .34, band, 0, stripe, .02, wall);
-    for (let i = Math.floor(long / 6.2), n = 0; n < i; n++) sign(n, 2.6, (n - (i - 1) / 2) * 6.2, stripe, .2, 0, wall);
+    for (let i = Math.floor(long / 6.2), n = 0; n < i; n++) sign('banners', n, 2.6, (n - (i - 1) / 2) * 6.2, stripe, .2, 0, wall);
     // High windows with a club banner after every second one.
     const bays = Math.floor(long / 3.1);
     for (let i = 0; i < bays; i++) {
@@ -204,7 +205,7 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
       turn.position.set(0, 9.4 - 1.64 * s, -3);
       turn.rotation.y = side * Math.PI / 2;
       overhead.add(turn);
-      for (const n of [0, 1]) sign(n, 2.1 * s, (n - .5) * 2.12 * s, 0, 2.12 * s, 0, turn);
+      for (const n of [0, 1]) sign('banners', n, 2.1 * s, (n - .5) * 2.12 * s, 0, 2.12 * s, 0, turn);
     }
   }
 
@@ -241,8 +242,8 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     const foot = box(2, .5, 1, pad, 3.7, -2.8, 0, hoop);
     for (const part of [ring, arm, foot]) part.castShadow = true;
     // The padding faces the court and both sides.
-    for (const side of [1, -1]) sign(0, 1.8, 3.7, -2.8, side * .505, side > 0 ? 0 : Math.PI, hoop);
-    sign(0, .92, 2.695, -2.8, 0, -Math.PI / 2, hoop);
+    for (const side of [1, -1]) sign('baskets', 0, 1.8, 3.7, -2.8, side * .505, side > 0 ? 0 : Math.PI, hoop);
+    sign('baskets', 0, .92, 2.695, -2.8, 0, -Math.PI / 2, hoop);
     group.add(hoop);
     shiny.push(hoop);
   }

@@ -1,6 +1,8 @@
 import { UniformImage } from './UniformImage';
 import type { LeagueKey } from '../data/competitions';
-import { kitPartner } from '../game/kitPlacement';
+import { kitPartners } from '../game/kitPlacement';
+import { kitPlaces } from './kitPlaces';
+import { useHeld } from './partnerDeals';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import { clubCrestImage } from '../game/clubCrests';
 import { clubTypeface } from '../game/clubTheme';
@@ -62,7 +64,7 @@ export function ClubKits({
   const [expanded, setExpanded] = useState<KitSide>('home');
   const dialog = useRef<HTMLDialogElement>(null);
   const front = view === 'front';
-  const sponsor = kitPartner(team, league), placement = sponsor?.placement;
+  const partners = kitPartners(team, league, useHeld(team.id));
   const emblem = shirtEmblem(team);
   const number =
     player?.number ?? (member && 'id' in member ? team.kit?.squadNumbers?.[member.id] : undefined) ?? '24';
@@ -115,12 +117,6 @@ export function ClubKits({
             fontWeight: face.weight,
             letterSpacing: face.tracking,
           };
-          const partner =
-            placement === 'badge'
-              ? { x: 77, y: 108, w: 21, h: 17 }
-              : placement === 'leg'
-                ? { x: 153, y: 539, w: 64, h: 16 }
-                : { x: 102, y: 266, w: 76, h: 19 };
           return (
             <figure
               key={side}
@@ -184,21 +180,19 @@ export function ClubKits({
                       d={makerMark}
                     />
                   )}
-                  {front && sponsor && (
+                  {front && partners.map(({ placement, artwork }) => (
                     <svg
+                      key={placement}
                       data-layer="sponsor"
                       data-placement={placement}
-                      x={partner.x}
-                      y={partner.y}
-                      width={partner.w}
-                      height={partner.h}
+                      {...kitPlaces[placement]}
                       viewBox={placement === 'badge' ? '0 0 48 49' : '0 0 196 49'}
                       overflow="hidden"
                     >
                       {k.text === '#030405' && <rect width={placement === 'badge' ? 48 : 196} height="49" rx="4" fill="#121923" opacity=".88" />}
-                      <image href={sponsor.artwork} width="196" height="49" />
+                      <image href={artwork} width="196" height="49" />
                     </svg>
-                  )}
+                  ))}
                   <text
                     className="kit-lettering kit-wordmark"
                     data-layer="wordmark"

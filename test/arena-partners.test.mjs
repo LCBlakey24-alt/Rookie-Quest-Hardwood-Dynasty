@@ -12,7 +12,7 @@ const { allStockClubs, competitionAt, leagueForClub, leagueKeys } = await load('
 const { collegeTeams } = await load('data/collegeTeams.ts');
 const { arenaLettering, clubArena } = await load('data/clubCulture.ts');
 const { partnersAt, sponsorFor, sponsors } = await load('data/sponsors.ts');
-const { kitPartner, partnersOnWood, sponsorPlacement } = await load('game/kitPlacement.ts');
+const { kitPartners, partnersOnWood, sponsorPlacement } = await load('game/kitPlacement.ts');
 const { COLLEGE_RULES, NABL_RULES } = await load('game/competitionRules.ts');
 const { CourtFloor } = await load('components/CourtFloor.tsx');
 const { ClubKits } = await load('components/ClubKits.tsx');
@@ -52,12 +52,12 @@ test('partners around a court are always four different ones, led by the club, i
 test('the rules of the competition decide what a shirt may carry', () => {
   const club = allStockClubs[0];
   assert.deepEqual(Object.keys(sponsorPlacement).sort(), [...leagueKeys, 'college'].sort());
-  assert.equal(kitPartner(club).placement, 'front');
-  assert.equal(kitPartner(club, 'NABL').placement, 'badge');
-  assert.equal(kitPartner(club, 'JPL').placement, 'leg');
-  assert.equal(kitPartner(club, 'college'), undefined);
-  assert.equal(kitPartner({ ...club, kit: { ...club.kit, sponsor: 'none' } }), undefined);
-  assert.equal(kitPartner({ ...club, kit: { ...club.kit, sponsor: 'overtime' } }).name, 'Overtime Cable');
+  assert.equal(kitPartners(club)[0].placement, 'front');
+  assert.equal(kitPartners(club, 'NABL')[0].placement, 'badge');
+  assert.equal(kitPartners(club, 'JPL')[0].placement, 'leg');
+  assert.deepEqual(kitPartners(club, 'college'), []);
+  assert.deepEqual(kitPartners({ ...club, kit: { ...club.kit, sponsor: 'none' } }), []);
+  assert.equal(kitPartners({ ...club, kit: { ...club.kit, sponsor: 'overtime' } })[0].name, 'Overtime Cable');
   // The kit studio draws exactly what the rule says.
   for (const league of leagueKeys) assert.equal(renderToStaticMarkup(createElement(ClubKits, { team: club, league })).split(`data-placement="${sponsorPlacement[league]}"`).length - 1, 3, league);
 });

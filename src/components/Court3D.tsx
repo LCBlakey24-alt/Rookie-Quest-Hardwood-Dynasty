@@ -157,7 +157,7 @@ export default function Court3D(props: Props) {
     };
     // A new hall is built only when the fixture itself changes. Everything else arrives through `live`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match.home.id, match.away.id, match.kits.home, match.kits.away, match.neutral, match.grade]);
+  }, [match.home.id, match.away.id, match.kits.home, match.kits.away, match.neutral, match.grade, match.held]);
 
   return <div className="court-3d" ref={host} role="img" aria-label={props.label}>
     <span ref={tag} hidden aria-hidden="true" style={{ borderColor: props.focus && props.colours[props.focus.side].body }}>{props.focus?.name}</span>

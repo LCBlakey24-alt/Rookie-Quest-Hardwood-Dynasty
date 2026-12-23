@@ -26,6 +26,8 @@ type InboxScreenProps = {
   nextAwayTeam: Team | null;
   nextHomeTeam: Team | null;
   selectedTeam: Team;
+  /** Companies asking for a place now, each in one line. */
+  sponsorRequests?: { id: string; line: string }[];
   standings: Standing[];
   userStanding: Standing | undefined;
   onNavigate: (view: 'Dashboard' | 'Tactics' | 'Development' | 'Board & Finance' | 'Contracts' | 'Results') => void;
@@ -42,6 +44,7 @@ export function InboxScreen({
   nextAwayTeam,
   nextHomeTeam,
   selectedTeam,
+  sponsorRequests,
   standings,
   userStanding,
   onNavigate,
@@ -57,9 +60,10 @@ export function InboxScreen({
     nextAwayTeam,
     nextHomeTeam,
     selectedTeam,
+    sponsorRequests,
     standings,
     userStanding,
-  }), [boardConfidence, currentRound, focusMode, latestConditionReport, latestDevelopmentReport, latestResult, nextAwayTeam, nextHomeTeam, selectedTeam, standings, userStanding]);
+  }), [boardConfidence, currentRound, focusMode, latestConditionReport, latestDevelopmentReport, latestResult, nextAwayTeam, nextHomeTeam, selectedTeam, sponsorRequests, standings, userStanding]);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [snoozedIds, setSnoozedIds] = useState<string[]>([]);
@@ -210,6 +214,7 @@ function createInboxMessages({
   nextAwayTeam,
   nextHomeTeam,
   selectedTeam,
+  sponsorRequests = [],
   standings,
   userStanding,
 }: CreateInboxInput): InboxMessage[] {
@@ -315,6 +320,17 @@ function createInboxMessages({
     priority: boardConfidence < 55 ? 'High' : 'Normal',
     dueRound: boardConfidence < 55 ? currentRound + 1 : undefined,
   });
+
+  if (sponsorRequests.length) {
+    messages.push({
+      id: `sponsors-${sponsorRequests.map(({ id }) => id).join('/')}`,
+      type: 'Board',
+      title: sponsorRequests.length === 1 ? 'A company wants to sponsor the club' : `${sponsorRequests.length} companies want to sponsor the club`,
+      body: `${sponsorRequests.map(({ line }) => line).join(' ')} Answer them under Sponsors in Arena operations.`,
+      tag: 'Sponsors',
+      priority: 'Normal',
+    });
+  }
 
   if (nextHomeTeam && nextAwayTeam) {
     messages.push({

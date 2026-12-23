@@ -3,7 +3,7 @@ import type { Weave } from './body';
 import { clubTypeface } from '../game/clubTheme';
 import { clubCrestImage } from '../game/clubCrests';
 import { clubStrip, type KitSide } from '../game/clubVisuals';
-import { kitPartner } from '../game/kitPlacement';
+import { kitPartners, type Held, type KitSpot } from '../game/kitPlacement';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import type { Competition } from '../data/competitions';
 import { uniformSource } from '../components/uniformArt';
@@ -52,17 +52,17 @@ function fitted(pen: CanvasRenderingContext2D, text: string, x: number, y: numbe
   pen.restore();
 }
 
-type Patch = { art: CanvasImageSource; at: 'crest' | 'front' | 'badge' | 'leg' };
+type Patch = { art: CanvasImageSource; at: 'crest' | KitSpot };
 export type KitSheet = { front: CanvasImageSource; back: CanvasImageSource; strip: ReturnType<typeof clubStrip>; face: Lettering; patches: Patch[] };
-export async function kitSheet(team: Team, side: KitSide, competition?: Competition): Promise<KitSheet> {
-  const strip = clubStrip(team, side), partner = kitPartner(team, competition);
+export async function kitSheet(team: Team, side: KitSide, competition?: Competition, held?: Held): Promise<KitSheet> {
+  const strip = clubStrip(team, side);
   const crest = resolveClubCrest(team.id, team, team.miniLogoUrl ?? team.logoUrl, 'small') ?? clubCrestImage(team, 'small');
-  const patches = [picture(crest).then((art): Patch => ({ art, at: 'crest' })), partner && picture(partner.artwork).then((art): Patch => ({ art, at: partner.placement }))];
+  const patches = [picture(crest).then((art): Patch => ({ art, at: 'crest' })), ...kitPartners(team, competition, held).map(({ artwork, placement }) => picture(artwork).then((art): Patch => ({ art, at: placement })))];
   const [front, back, face, ...sewn] = await Promise.all([uniformSource(team, side, 'front').then(picture), uniformSource(team, side, 'back').then(picture), lettering(team, strip.font),
-    ...patches.map(patch => patch?.catch(() => undefined))]);
+    ...patches.map(patch => patch.catch(() => undefined))]);
   return { front: finished(front, true), back: finished(back, false), strip, face, patches: sewn.filter(patch => patch !== undefined) };
 }
-/** The club's crest on chest and shorts, and its partner where the competition allows one. */
+/** The club's crest on chest and shorts, and its partners where the competition allows them. */
 function badge(pen: CanvasRenderingContext2D, { art, at }: Patch, light: boolean) {
   if (at === 'crest') { pen.drawImage(art, 165 * s, 79 * s, 18 * s, 18 * s); pen.drawImage(art, 51 * s, 535 * s, 26 * s, 26 * s); return; }
   const [x, y, wide] = { front: [82, 205, 116], badge: [97, 79, 18], leg: [153, 538, 68] }[at], whole = at === 'badge' ? wide * 4 : wide, tall = whole / 4;

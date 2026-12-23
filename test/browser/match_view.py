@@ -86,10 +86,11 @@ with sync_playwright() as pw:
     # Play on: the play ends once, in the time that was left, and its line arrives once.
     left = held['duration'] - held['time']
     before = page.locator('.live-feed li').count()
+    # The page notes the press itself, because a busy machine can be slow to tell this script about it.
+    page.evaluate("addEventListener('click', () => { window.pressedAt = performance.now(); }, { capture: true, once: true })")
     button('Resume Play').click()
-    started = page.evaluate('performance.now()')
     page.wait_for_function("document.querySelectorAll('.live-feed li').length > " + str(before))
-    taken = page.evaluate('performance.now()') - started
+    taken = page.evaluate('performance.now() - window.pressedAt')
     assert taken > left * .75, f'{left:.0f} ms were left, and the play ended after {taken:.0f} ms'
     speed.select_option('Fast')
     coverage.select_option('highlights')
