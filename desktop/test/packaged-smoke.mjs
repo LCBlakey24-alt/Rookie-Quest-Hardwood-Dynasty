@@ -80,6 +80,9 @@ assert.equal(info.packaged, true, 'this is the packaged build');
 assert.equal(info.platform, process.platform);
 assert.equal(info.savesPath, path.join(dataDir, 'Saves'));
 assert.match(info.version, /^\d+\.\d+\.\d+/);
+// The licences of everything inside travel with it: the game's own list, readable in Settings, and Electron's beside the program.
+assert.match(await page.evaluate(() => fetch('app://hardwood/legal/open-source-licences.txt').then(file => file.text())), /react-dom \d[\s\S]*interface-fonts\/OFL-Inter\.txt/);
+for (const file of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) assert.ok(fs.existsSync(path.join(path.dirname(executable), file)), file);
 assert.equal(await page.evaluate(() => location.origin + location.pathname), 'app://hardwood/index.html');
 const shell = await app.evaluate(({ app: electronApp, BrowserWindow, Menu }) => {
   const win = BrowserWindow.getAllWindows()[0];

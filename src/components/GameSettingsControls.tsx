@@ -30,6 +30,24 @@ function Choices<T extends string>({ title, value, choices, change, label }: {
   </fieldset>;
 }
 
+/** The licences of the software and fonts in the game. The file also ships as plain text beside the game. */
+function LicenceNotices() {
+  const [notices, setNotices] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  function open(isOpen: boolean) {
+    if (!isOpen || notices) return;
+    setFailed(false);
+    fetch(`${import.meta.env.BASE_URL}legal/open-source-licences.txt`)
+      .then(response => response.ok ? response.text() : Promise.reject(new Error(String(response.status))))
+      .then(setNotices, () => setFailed(true));
+  }
+  return <details className="hd-options-instructions" onToggle={event => open(event.currentTarget.open)}>
+    <summary>Open-source licences</summary>
+    {notices ? <pre className="hd-options-licences" tabIndex={0} aria-label="Open-source licences">{notices}</pre>
+      : <p role="status">{failed ? 'The licence file could not be read. Close and reopen this section to try again.' : 'Opening…'}</p>}
+  </details>;
+}
+
 export function GameSettingsControls(props: GameSettingsProps) {
   const { presentation, onPresentation } = props;
   const desktop = desktopBridge();
@@ -168,6 +186,7 @@ export function GameSettingsControls(props: GameSettingsProps) {
       <p>Keyboard shortcuts: Q and E open the previous and next page. Space jumps to the day's main action when nothing else is selected, and plays or pauses a live match. Arrow keys move between controls and Escape goes back. Shortcuts are off while you type in a field.</p>
       <p>In the front office, use the left shoulder button to focus the navigation menu and the right shoulder button to reach the actions on the current screen. The triggers open the previous or next page, the top face button jumps to the day's main action (Advance One Day or Go to match day), the Menu button opens Settings, and the right stick scrolls long pages. Button prompts appear at the bottom of the screen while a controller is in use.</p>
     </details>
+    <LicenceNotices />
     <button type="button" className="hd-options-reset" onClick={reset}>Restore default preferences</button>
   </div>;
 }
