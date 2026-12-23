@@ -12,17 +12,17 @@ Everything here is a draft for the owner to approve. Nothing has been uploaded a
 | vertical-capsule-748x896.png | Vertical capsule |
 | library-capsule-600x900.png | Library capsule. Use this one, not the plainer one in `packaging/brand/`. |
 | page-background-1438x810.png | Page background (optional) |
-| screenshot-1 to screenshot-8 | Screenshots, in this order |
+| screenshot-1 to screenshot-10 | Screenshots, in this order |
 
 The library hero, library logo and icons are in [`packaging/brand`](../../brand/README.md). The achievement icons are listed in [ACHIEVEMENTS.md](../ACHIEVEMENTS.md).
 
 - The capsules are the approved wordmark, unchanged, over the game's own title picture. `node scripts/steam_store_art.mjs` makes them again.
-- The screenshots are the real game at 1920 × 1080 in its normal layout, taken on 23 December 2026 from played careers with nothing drawn over them. Take them again if those screens change.
+- The screenshots are the real game at 1920 × 1080 in its normal layout, taken on 23 December 2026 from played careers with nothing drawn over them. Take them again if those screens change. The first two show the 3D court, the last one the flat tactical court.
 - London Lionsgate is left out of the pictures and the trailer on purpose. It shares its name with a film company, and that is still an owner decision.
 
 ## Trailer
 
-`hardwood-champions-trailer-1080p.mp4` is not kept in the repository because of its size. It was sent to the owner on 23 December 2026: 61 seconds, 1920 × 1080, 30 frames a second, H.264 with stereo AAC. Apart from four title cards and the closing logo, every shot is a recording of the real game. The music is the game's title track and the effects are the ones the game played.
+`hardwood-champions-trailer-1080p.mp4` is not kept in the repository because of its size. It was sent to the owner on 23 December 2026: 61 seconds, 1920 × 1080, 30 frames a second, H.264 with stereo AAC. Apart from four title cards and the closing logo, every shot is a recording of the real game. The music is the game's title track and the effects are the ones the game played. It was recorded before the 3D court existed, so its match shots show the flat court. Record those shots again on a computer with a graphics card before publishing.
 
 ## Short description
 
@@ -43,14 +43,14 @@ Steam allows 300 characters.
 > Everyone in the dressing room wants something. Promise minutes, offer support or set a challenge, and live with the result. A broken promise can end in a transfer request.
 >
 > **Coach every game**
-> Watch each game unfold on a tactical court. Pause at any time to change the line-up, the pace, the defence or the set play. Short of time? Jump to half-time or play the whole game in one click.
+> Watch each game unfold in 3D from the sideline, courtside or under the basket, or switch to a flat tactical court. Pause at any time to change the line-up, the pace, the defence or the set play. Short of time? Jump to half-time or play the whole game in one click.
 >
 > **Run the club**
 > Set the training week, hire staff, work within the wage budget, improve your arena and keep the board on your side. Lose their trust and you may be looking for another job.
 >
 > **Features**
 > - 17 leagues and 290 clubs, every one playable, each with its own colours, crest and uniforms
-> - Live coaching with instant replays, shot maps and full match reports
+> - Live 3D matches with five cameras, instant replays, shot maps and full match reports
 > - A transfer market with rival bids, agents, loans and deadlines
 > - Player personalities, promises and partnerships
 > - Careers that run for season after season, with awards, records and club history
@@ -69,7 +69,7 @@ Steam allows 300 characters.
 
 ## System requirements (not measured)
 
-These are a starting point, not test results. The game has not been measured on a low-end computer. Check them on real hardware before publishing.
+These are a starting point, not test results. The game has not been measured on a low-end computer. Check them on real hardware before publishing. The 3D court asks the most of the graphics card, and nobody has timed it on a real one. A computer that cannot run it gets the flat court, which plays the same match.
 
 | | Minimum | Recommended |
 | --- | --- | --- |
@@ -83,4 +83,4 @@ Tick Windows only. Linux and macOS versions have not been checked on real comput
 
 ## Suggested tags
 
-Basketball, Sports, Management, Simulation, Strategy, Singleplayer, Choices Matter, 2D, Casual, Replay Value
+Basketball, Sports, Management, Simulation, Strategy, Singleplayer, Choices Matter, 3D, Casual, Replay Value
