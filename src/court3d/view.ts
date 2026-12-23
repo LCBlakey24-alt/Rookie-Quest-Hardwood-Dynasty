@@ -6,9 +6,10 @@ import { clubStrip, type KitSide } from '../game/clubVisuals';
 import { blend, clubTheme } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
 import { buildHall, type Hall } from './arena';
-import { Athlete } from './body';
+import { athleteModel, type Model } from './athleteModel';
+import { Athlete, type Weave } from './body';
 import { playerLook, squadNumber } from './looks';
-import { boardTexture, floorTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet } from './textures';
+import { boardTexture, floorTexture, hairTexture, kitSheet, lettering, ScoreFace, shirtTexture, type KitSheet } from './textures';
 
 export type CameraName = ReturnType<typeof courtCamera>;
 export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; floor: SVGSVGElement };
@@ -27,7 +28,8 @@ export class CourtView {
   private readonly score = new ScoreFace();
   private readonly people = new Map<string, Athlete>();
   private readonly owned: { dispose: () => void }[] = [];
-  private readonly skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62 });
+  private model?: Model;
+  private paints?: { skin: Record<'dark' | 'light', THREE.Material>; hair: Record<Weave, THREE.Material> };
   private hall?: Hall;
   private match?: MatchLook;
   private sheets?: Record<Side, KitSheet>;
@@ -53,7 +55,7 @@ export class CourtView {
     this.key.shadow.mapSize.set(2048, 2048);
     Object.assign(this.key.shadow.camera, { left: -17, right: 17, top: 11, bottom: -11, near: 4, far: 36 });
     this.key.shadow.bias = -.0004;
-    this.key.shadow.normalBias = .02;
+    this.key.shadow.normalBias = .045;
     const fill = new THREE.DirectionalLight('#cfe0ff', .7);
     fill.position.set(-9, 12, 14);
     this.scene.add(this.key, fill);
@@ -64,17 +66,32 @@ export class CourtView {
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.visible = false;
     this.scene.add(this.ball, this.marker);
-    this.owned.push(this.skin, this.score.texture, this.renderer);
+    this.owned.push(this.score.texture, this.renderer);
   }
 
   private own<T extends { dispose: () => void }>(item: T) { this.owned.push(item); return item; }
 
   /** Dress the hall and both squads. Resolves when everything needed for a first picture has loaded. */
   async dress(match: MatchLook) {
-    const [home, away, face] = await Promise.all([kitSheet(match.home, match.kits.home), kitSheet(match.away, match.kits.away), lettering(match.home)]);
+    const [home, away, face, model] = await Promise.all([kitSheet(match.home, match.kits.home), kitSheet(match.away, match.kits.away), lettering(match.home), athleteModel()]);
     const wide = Math.min(4096, this.renderer.capabilities.maxTextureSize);
     const floor = await floorTexture(match.floor, match.neutral ? '' : match.home.name, face, wide);
-    if (this.gone) { floor.dispose(); return false; }
+    if (this.gone) { [floor, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
+    this.model = model;
+    const hair = this.own(model.skins.hair);
+    const skin = (map: THREE.Texture) => {
+      const material = this.own(new THREE.MeshStandardMaterial({ map: this.own(map), vertexColors: true, roughness: .55 }));
+      // Hairlines, brows, beards and the second colour of the trainers: painted where the hair picture says, in this player's own colour.
+      material.onBeforeCompile = shader => {
+        shader.uniforms.hairMap = { value: hair };
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 fuzz;\nvarying vec4 vFuzz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFuzz = fuzz;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D hairMap;\nvarying vec4 vFuzz;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\nfloat grown = texture2D(hairMap, vMapUv).r;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vFuzz.rgb * mix(.45, 1.12, smoothstep(.55, 1., grown)), min(1., grown * 1.6) * vFuzz.a);');
+      };
+      return material;
+    };
+    const locks = (weave: Weave) => this.own(new THREE.MeshStandardMaterial({ map: this.own(hairTexture(weave)), vertexColors: true, alphaTest: .3, alphaToCoverage: true, roughness: .85 }));
+    this.paints = { skin: { dark: skin(model.skins.dark), light: skin(model.skins.light) }, hair: { strands: locks('strands'), curls: locks('curls'), rows: locks('rows') } };
     this.match = match;
     this.sheets = { home, away };
     const theme = clubTheme(match.home), strip = clubStrip(match.home, 'home'), other = away.strip;
@@ -103,10 +120,10 @@ export class CourtView {
   private athlete(side: Side, id: string, name: string) {
     const key = side + id;
     let athlete = this.people.get(key);
-    if (!athlete && this.match && this.sheets) {
+    if (!athlete && this.match && this.sheets && this.model && this.paints) {
       const team = this.match[side], player = team.roster.find(row => row.id === id) ?? { id };
       const shirt = this.own(shirtTexture(this.sheets[side], name.trim().split(/\s+/u).at(-1) ?? '', squadNumber(team, id)));
-      athlete = new Athlete(playerLook(player, team, this.match.kits[side]), shirt, { body: this.skin,
+      athlete = new Athlete(this.model, playerLook(player, team, this.match.kits[side]), shirt, { ...this.paints,
         cloth: map => new THREE.MeshStandardMaterial({ map, alphaTest: .4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .8 }) });
       this.people.set(key, athlete);
       this.owned.push(athlete);

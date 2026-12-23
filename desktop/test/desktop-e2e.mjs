@@ -18,9 +18,9 @@ const careersDir = path.join(dataDir, 'Saves', 'careers');
 const extraArgs = (process.env.ELECTRON_EXTRA_ARGS ?? '').split(' ').filter(Boolean);
 const pageErrors = [];
 
-async function launch(env = {}, dir = dataDir) {
+async function launch(env = {}, dir = dataDir, switches = []) {
   const app = await _electron.launch({
-    args: [desktopDir, ...extraArgs], executablePath: require('electron'),
+    args: [desktopDir, ...extraArgs, ...switches], executablePath: require('electron'),
     env: { ...process.env, HARDWOOD_DATA_DIR: dir, ...env },
   });
   const page = await app.firstWindow();
@@ -316,6 +316,24 @@ await app.close();
 fs.rmSync(scaleDir, { recursive: true, force: true, maxRetries: 5 });
 const scaleNote = `interface scale (Auto ${Math.round(grown.applied * 100)}% at ${grown.size.width}x${grown.size.height}, chosen ${Math.round(largest * 100)}%)`;
 
+// 10. The 3D court and its player model open from the installed files, with no web server behind them.
+//     Test machines have no graphics card, so Chromium is asked to draw in software.
+const courtDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-court-'));
+({ app, page } = await launch({}, courtDir, ['--enable-unsafe-swiftshader']));
+await page.getByRole('button', { name: 'New GM Career' }).click();
+await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
+await page.getByRole('button', { name: 'Accept job', exact: true }).click();
+await page.getByRole('button', { name: 'Coach Live', exact: true }).click();
+await page.locator('.court-stage').waitFor();
+const solid = page.locator('.court-stage').getByRole('button', { name: '3D court', exact: true });
+await solid.waitFor();
+// A computer with a real graphics card may have opened it already.
+if (await solid.getAttribute('aria-pressed') !== 'true') await solid.click();
+await page.locator('.court-stage[data-dimension="3d"] .court-3d canvas').waitFor({ timeout: 90000 });
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-3d-court.png') });
+await app.close();
+fs.rmSync(courtDir, { recursive: true, force: true, maxRetries: 5 });
+
 // The program's earlier name: its careers and settings come across once, and its folder is left alone.
 const renameBase = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-rename-'));
 const earlierDir = path.join(renameBase, 'Hardwood Dynasty');
@@ -359,4 +377,4 @@ fs.rmSync(steamDir, { recursive: true, force: true, maxRetries: 5 });
 assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
   + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
-  + `window restart, ${scaleNote}, careers brought across from the earlier program name, ${soundNote}, achievements exchanged with a stand-in for Steam passed. Data folder: ${dataDir}`);
+  + `window restart, ${scaleNote}, 3D court from installed files, careers brought across from the earlier program name, ${soundNote}, achievements exchanged with a stand-in for Steam passed. Data folder: ${dataDir}`);

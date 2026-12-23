@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import type { Weave } from './body';
 import { clubTypeface } from '../game/clubTheme';
-import { clubStrip, hasRoundCollar, type KitSide } from '../game/clubVisuals';
+import { clubStrip, type KitSide } from '../game/clubVisuals';
 import { uniformSource } from '../components/uniformArt';
 import type { Team } from '../types/basketball';
 
@@ -51,22 +52,90 @@ export type KitSheet = { front: CanvasImageSource; back: CanvasImageSource; stri
 export async function kitSheet(team: Team, side: KitSide): Promise<KitSheet> {
   const strip = clubStrip(team, side);
   const [front, back, face] = await Promise.all([uniformSource(team, side, 'front').then(picture), uniformSource(team, side, 'back').then(picture), lettering(team, strip.font)]);
-  return { front, back, strip, face };
+  return { front: straighten(front), back: straighten(back), strip, face };
 }
 
 const w = 420, h = 960, s = 1.5;
+// Where the piping runs down each side of the kit pictures, measured on the one cloth every design is printed on.
+const strap: [number, number][] = [[14, 87], [50, 85], [80, 80], [95, 77], [110, 73], [125, 66], [138, 62.5]];
+const piping: [number, number][][] = [
+  [...strap, [185, 65], [245, 64.5], [334, 62]],
+  [[372, 70], [384, 68], [408, 61.5], [444, 52.5], [480, 47], [516, 42.5], [552, 40], [616, 39.5]],
+];
+/** Up close, everything printed down the sides of these kits is ragged. Smooth it along the way it runs, which leaves folds and lettering alone. */
+function straighten(image: HTMLImageElement) {
+  const pen = canvas(w, h), reach = 26, inner = 8 * s, outer = 58 * s;
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(image, 0, 0, w, h);
+  const sheet = pen.getImageData(0, 0, w, h), from = sheet.data.slice();
+  for (const [line, last] of [[piping[0], 296], [piping[1], 570]] as const) {
+    const first = Math.ceil(line[0][0] * s), stop = Math.floor(last * s);
+    const path = Array.from({ length: stop - first + 1 }, (_, i) => {
+      const row = (i + first) / s, next = Math.max(1, line.findIndex(([y]) => y >= row)), [y0, x0] = line[next - 1], [y1, x1] = line[next];
+      return (x0 + (x1 - x0) * (row - y0) / (y1 - y0)) * s;
+    });
+    for (const flip of [false, true]) for (let y = first; y <= stop; y++) {
+      const here = Math.min(reach, y - first, stop - y);
+      for (let d = -inner; d < outer; d++) {
+        const x = Math.round(path[y - first] - d), sum = [0, 0, 0, 0];
+        if (x < 0) break;
+        let count = 0;
+        for (let k = -here; k <= here; k += 2, count++) {
+          const across = Math.round(path[y - first + k] - d);
+          if (across < 0) continue;
+          const at = ((y + k) * w + (flip ? w - 1 - across : across)) * 4, alpha = from[at + 3];
+          for (let c = 0; c < 3; c++) sum[c] += from[at + c] * alpha;
+          sum[3] += alpha;
+        }
+        const at = (y * w + (flip ? w - 1 - x : x)) * 4, mix = Math.min(1, (d + inner) / (5 * s));
+        if (sum[3]) for (let c = 0; c < 3; c++) sheet.data[at + c] = from[at + c] * (1 - mix) + sum[c] / sum[3] * mix;
+        sheet.data[at + 3] = from[at + 3] * (1 - mix) + sum[3] / count * mix;
+      }
+    }
+  }
+  pen.putImageData(sheet, 0, 0);
+  return pen.canvas;
+}
+/** Then sew a clean line over the piping itself, on the cloth only. */
+function sew(pen: CanvasRenderingContext2D, left: number, colour: string, back: boolean) {
+  pen.save();
+  pen.globalCompositeOperation = 'source-atop';
+  pen.translate(left, 0);
+  pen.scale(s, s);
+  pen.strokeStyle = colour;
+  pen.lineJoin = 'round';
+  for (const [n, line] of piping.entries()) for (const flip of [false, true]) {
+    pen.lineWidth = n ? 5.5 : 7;
+    pen.beginPath();
+    line.forEach(([y, x], i) => {
+      const at = flip ? 279 - x : x, [before, was] = line[i - 1] ?? [y, x];
+      if (!i) pen.moveTo(at, y);
+      else pen.quadraticCurveTo(flip ? 279 - was : was, before, ((flip ? 279 - was : was) + at) / 2, (before + y) / 2);
+      if (i === line.length - 1) pen.lineTo(at, y);
+    });
+    pen.stroke();
+  }
+  // Every club's kit has the same round neck: a ring at the front, a shallow band at the back.
+  pen.lineWidth = 6.5;
+  pen.beginPath();
+  if (back) { pen.lineWidth = 9; pen.moveTo(88, 12); pen.lineTo(98, 13.5); pen.quadraticCurveTo(140, 25, 182, 13.5); pen.lineTo(192, 12); } else pen.arc(140, 15, 61, 0, Math.PI);
+  pen.stroke();
+  pen.restore();
+}
 /** One player's shirt and shorts: the club's own kit picture, front and back, with this player's name and number on it. */
 export function shirtTexture({ front, back, strip, face }: KitSheet, name: string, number: string) {
   const pen = canvas(w * 2, h);
+  pen.imageSmoothingQuality = 'high';
   pen.drawImage(front, 0, 0, w, h);
+  sew(pen, 0, strip.trim, false);
   // The picture shows the inside of the collar. On a body that is where the neck comes out.
   pen.globalCompositeOperation = 'destination-out';
   pen.beginPath();
-  if (hasRoundCollar(strip.pattern)) pen.ellipse(140 * s, 8 * s, 40 * s, 52 * s, 0, 0, Math.PI * 2);
-  else { pen.moveTo(99 * s, 0); pen.quadraticCurveTo(104 * s, 40 * s, 140 * s, 64 * s); pen.quadraticCurveTo(176 * s, 40 * s, 181 * s, 0); pen.closePath(); }
+  pen.ellipse(140 * s, 8 * s, 42 * s, 61 * s, 0, 0, Math.PI * 2);
   pen.fill();
   pen.globalCompositeOperation = 'source-over';
   pen.drawImage(back, w, 0, w, h);
+  sew(pen, w, strip.trim, true);
   const line = strip.outline;
   fitted(pen, strip.wordmark.toUpperCase(), 140 * s, 128 * s, 34 * s, 128 * s, face, strip.number, line);
   fitted(pen, number, 140 * s, 205 * s, 78 * s, 104 * s, face, strip.number, line);
@@ -113,6 +182,38 @@ export function boardTexture(words: string[], face: Lettering, body: string, ink
   const cell = width / words.length;
   words.forEach((word, i) => fitted(pen, word.toUpperCase(), cell * (i + .5), height * .72, height * .62, cell * .82, face, ink));
   return asTexture(pen.canvas);
+}
+
+/** A tile of hair. The brighter a dot, the further out the strand through it still grows. */
+export function hairTexture(weave: Weave) {
+  // Not a canvas: that forgets the colour of see-through dots, which would edge every strand in black.
+  const size = 256, dots = new Uint8Array(size * size * 4), height = new Float32Array(size * size);
+  let seed = 11;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const wrap = (n: number) => Math.abs(((n % size) + size * 1.5) % size - size / 2);
+  if (weave === 'rows') for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const row = Math.abs(((x / size * 7) % 1) - .5) * 2, plait = Math.sin((y / size * 14 + (((x / size * 7) % 1) > .5 ? .5 : 0)) * Math.PI * 2) * .13;
+    height[y * size + x] = Math.max(0, 1 - row * 1.25 + plait);
+  } else {
+    const count = weave === 'curls' ? 190 : 900, reach = weave === 'curls' ? 15 : 8;
+    for (let n = 0; n < count; n++) {
+      const cx = random() * size, cy = random() * size, tall = .5 + random() * .5, r = reach * (.7 + random() * .6), box = Math.ceil(r);
+      for (let dy = -box; dy <= box; dy++) for (let dx = -box; dx <= box; dx++) {
+        const px = (Math.floor(cx) + dx + size) % size, py = (Math.floor(cy) + dy + size) % size, away = Math.hypot(wrap(px - cx) * (weave === 'curls' ? 1 : 2.4), wrap(py - cy)) / r;
+        // A curl is a coil: high round its rim with a dip in the middle.
+        const lift = weave === 'curls' ? tall * Math.max(0, 1 - Math.abs(away - .5) * 1.9) : tall * Math.max(0, 1 - away);
+        if (away < 1 && lift > height[py * size + px]) height[py * size + px] = lift;
+      }
+    }
+  }
+  height.forEach((h, i) => {
+    const light = weave === 'strands' ? 175 + h * 80 : 150 + h * 105;
+    dots.set([light, light, light, Math.round(h * 255)], i * 4);
+  });
+  const texture = new THREE.DataTexture(dots, size, size, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.UVMapping, THREE.RepeatWrapping, THREE.RepeatWrapping, THREE.LinearFilter, THREE.LinearMipmapLinearFilter, 4, THREE.SRGBColorSpace);
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** The hanging scoreboard. It is only ever told the score the page has already shown. */
