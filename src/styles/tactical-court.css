@@ -21,7 +21,7 @@
   --court-gold:#ffd192;
 }
 .court-stage {
-  display:grid; grid-template-columns:minmax(0,2.55fr) minmax(18rem,1fr);
+  display:grid; grid-template-columns:minmax(0,min(71.8%,var(--court-width,100%))) minmax(18rem,1fr);
   background:radial-gradient(ellipse at 90% 0%,#263c50,transparent 50%),#0a121b;
 }
 .court-visual { min-width:0; display:flex; flex-direction:column; background:#07111d; }

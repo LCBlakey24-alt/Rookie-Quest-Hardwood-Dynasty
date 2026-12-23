@@ -21,3 +21,6 @@
   .achievement-list li { grid-template-columns: auto minmax(0, 1fr); }
   .achievement-list small { grid-column: 2; }
 }
+/* The day's main button keeps its place: the note sits above it, not on it. */
+html:has(.gm-continue-dock) .achievement-notice { bottom: 7.75rem; }
+html:has(.controller-input .gm-continue-dock) .achievement-notice { bottom: 11.25rem; }

@@ -3,7 +3,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: .7rem;
-  max-width: 86rem;
+  /* The widest court that still fits this screen's height under the score and controls. The page is as wide as that needs. */
+  --match-room: 100dvh;
+  --court-width: calc((var(--match-room) - 18rem) * 1.64);
+  max-width: max(86rem, var(--court-width) / .718 + 3.5rem);
   min-width: 0;
   margin: 0 auto;
   padding: clamp(8px, 1.6vw, 24px);
@@ -414,6 +417,8 @@
 .live-match-workspace { display: contents; }
 body.controller-input main.live-coaching-page {
   display: grid;
+  --match-room: calc(100dvh - 3.6rem);
+  padding-top: .4rem;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   box-sizing: border-box;
@@ -435,4 +440,13 @@ body.controller-input .live-match-workspace {
 body.controller-input .live-coaching-page > .hd-prompt-bar {
   position: static;
   justify-self: end;
+}
+
+/* The half-time page's roomy button rows are not for the match controls. */
+body.density-tv main.live-coaching-page .live-clock-controls .option-row { margin: 0; }
+/* The TV layout's larger text on a small screen, such as a Steam Deck: the court comes before the benches and labels. */
+@media (min-width: 701px) and (max-height: 860px) {
+  body.density-tv main.live-coaching-page { --court-width: calc((var(--match-room) - 16.5rem) * 1.83); }
+  body.density-tv .live-coaching-page :is(.court-benches, .coaching-hint:has(> span), .court-bug[data-replay="false"]) { display: none; }
+  body.density-tv .live-coaching-page .court-hud :is(button, select) { min-height: 2.2rem; }
 }
