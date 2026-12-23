@@ -20,11 +20,11 @@ type Props = {
 };
 
 /** How loudly each end of the hall is celebrating. Nothing stirs until the ball is through the net or the stop is made. */
-function cheer(plan: StagePlan, t: number, seconds: number, after: number): [number, number] {
+function cheer(plan: StagePlan, t: number, after: number): [number, number] {
   const stop = plan.kind === 'block' || plan.kind === 'steal';
   const { attack } = plan.scene;
   if (!attack || (!plan.scored && !stop)) return [0, 0];
-  const gone = (t - (stop ? plan.cues.settled : plan.cues.arrival)) * seconds + after;
+  const gone = plan.clock.at(t) - (stop ? plan.when.settled : plan.when.arrival) + after;
   const level = gone <= 0 ? 0 : Math.min(1, gone / .3) * Math.max(0, 1 - Math.max(0, gone - 1.8) / 1.6) * (stop ? .7 : 1);
   return (attack === 'home') !== stop ? [level, 0] : [0, level];
 }
@@ -69,12 +69,12 @@ export default function Court3D(props: Props) {
     function draw(dt: number) {
       const p = live.current;
       if (!view || !plan) return;
-      const seconds = p.duration / 1000, t = p.pending ? p.progress() : 1;
-      stage = stageAt(plan, t, seconds, after);
+      const t = p.pending ? p.progress() : 1;
+      stage = stageAt(plan, t, after);
       view.scoreline(p.board, [p.colours.home.body, p.colours.away.body]);
       const { focus } = p;
       view.render(stage, { camera: p.camera, follow: p.follow }, time, dt, { name: p.nameOf, focus: focus?.key,
-        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, seconds, after) });
+        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after) });
       const star = focus && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
       if (label) {
         const [x, y] = star ? view.project([star.x, star.stature + star.lift + .3, star.z]) : [-1, -1];

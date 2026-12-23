@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Foot } from '../game/courtFeet';
 import type { Actor, Vec } from '../game/courtStage';
 import { parentBone, stemOf, type Bone, type End, type Model } from './athleteModel';
 import { Cloth, type NetShape } from './cloth';
@@ -251,9 +252,9 @@ function figure(model: Model, look: Look, build: Physique['build'], carry: Carry
   return { geometry, shaped };
 }
 
-const down = new THREE.Vector3(0, -1, 0), upright = new THREE.Vector3(0, 1, 0);
+const down = new THREE.Vector3(0, -1, 0), upright = new THREE.Vector3(0, 1, 0), sideways = new THREE.Vector3(1, 0, 0);
 const v = () => new THREE.Vector3();
-const scratch = { target: v(), to: v(), pole: v(), elbow: v(), fore: v(), joint: v(), side: v(), ball: v(), idle: v(), aim: v(), upper: v(), lower: v(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), e: new THREE.Euler() };
+const scratch = { target: v(), to: v(), pole: v(), elbow: v(), fore: v(), joint: v(), side: v(), ball: v(), idle: v(), aim: v(), upper: v(), lower: v(), knee: v(), thigh: v(), across: v(), ankle: { L: v(), R: v() }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), e: new THREE.Euler() };
 const turn = (x: number, y = 0, z = 0) => scratch.q.setFromEuler(scratch.e.set(x, y, z, 'YXZ'));
 
 export class Athlete {
@@ -321,63 +322,56 @@ export class Athlete {
 
   /** Stand the player where the stage says, in the pose it describes. `time` only drives breathing. */
   pose(actor: Actor, time: number) {
-    const { bone, length } = this, scale = actor.stature / 2;
-    const run = Math.min(1, actor.speed / 6.4), moving = Math.min(1, actor.speed / 1.1);
-    const phase = actor.gait * Math.PI * 2, ahead = Math.cos(actor.travel), aside = Math.sin(actor.travel);
-    const crouch = actor.crouch, air = Math.min(1, actor.lift / .2);
+    const { bone, length } = this, scale = actor.stature / 2, { feet: { left, right }, crouch, tilt } = actor;
+    const run = clamp((actor.speed - 1.2) / 4.8, 0, 1), moving = clamp(actor.speed / 1.1, 0, 1);
     this.root.position.set(actor.x, 0, actor.z);
     this.root.rotation.y = actor.heading;
     this.root.scale.setScalar(scale);
 
-    let height = 0;
-    for (const [end, s, shift] of [['L', 1, 0], ['R', -1, Math.PI]] as const) {
-      const p = phase + shift;
-      const swing = moving * (.2 + .62 * run) * Math.sin(p) * ahead * (1 - air);
-      const bend = moving * (.16 + 1.25 * run) * Math.max(0, Math.cos(p + .25)) ** 1.4 * (1 - air) + .1 * run;
-      const slide = moving * aside * (.1 + .16 * run) * Math.sin(p) * s * (1 - air);
-      const hip = swing + crouch * .82 + moving * run * .12 + air * (end === 'R' ? .22 + actor.drive * 1.05 : .06);
-      const knee = bend + crouch * 1.42 + .06 + air * (end === 'R' ? .5 + actor.drive * 1.1 : .24) + Math.abs(slide) * .3;
-      const out = .045 + crouch * .2 + slide;
-      bone[`thigh${end}`].quaternion.copy(turn(-hip, crouch * .16 * s, out * s));
-      bone[`knee${end}`].quaternion.copy(turn(knee));
-      this.halfway(`seat${end}`, `thigh${end}`);
-      this.halfway(`patella${end}`, `knee${end}`);
-      // Keep the sole level under load, and let the toe trail behind a lifted leg or a jump.
-      const trail = Math.max(0, bend - .3) * .5 + air * .55;
-      // Behind the body the heel rises first and the foot rolls onto its toes.
-      const roll = Math.max(0, -hip - .1) * .9 * (1 - air);
-      bone[`ankle${end}`].quaternion.copy(turn(hip - knee + trail + roll));
-      bone[`toe${end}`].quaternion.copy(turn(-roll * .8 + air * .2));
-      height = Math.max(height, (length.thigh * Math.cos(hip) + length.shin * Math.cos(hip - knee)) * Math.cos(out) + length.ankle + roll * .12);
+    const ankle = { L: this.ankle('L', left, actor), R: this.ankle('R', right, actor) };
+    /** How far the left foot is ahead of the right one: hips and shoulders turn against each other as it changes. */
+    const split = clamp(ankle.L.z - ankle.R.z, -1.1, 1.1);
+    const under = (load: number, z: number) => load * (1 - Math.min(1, (z / .44) ** 2)), onLeft = under(left.load, ankle.L.z), onRight = under(right.load, ankle.R.z);
+    const idle = (1 - moving) * Math.min(left.load, right.load), breath = Math.sin(time * 1.7 + actor.stature * 40) * .006 * (1 - run), shift = Math.sin(time * .5 + actor.stature * 90) * .016 * idle;
+    const swivel = -split * .2 * moving, drop = (onLeft - onRight) * .05 * moving;
+    bone.hips.quaternion.copy(turn(actor.lean * .42 + crouch * .14, swivel, drop - tilt * .55 - shift));
+    // Hips ride as high as the knees allow, sink over a bent leg, and rise between the steps of a run.
+    const fold = .1 + crouch * 1.42 + run * .36, hips = bone.hips.position;
+    hips.set(tilt * .3 + (onLeft - onRight) * .022 * moving + shift, (length.thigh + length.shin) * Math.cos(fold / 2) + length.ankle + actor.lift / scale + breath + run * .03 * (1 - 2 * Math.max(onLeft, onRight)), -crouch * .1);
+    // Nobody can stand on a foot their leg does not reach.
+    let low = 0;
+    for (const [end, foot] of [['L', left], ['R', right]] as const) {
+      const joint = scratch.joint.copy(this.rest[`thigh${end}`]).applyQuaternion(bone.hips.quaternion), far = Math.hypot(hips.x + joint.x - ankle[end].x, hips.z + joint.z - ankle[end].z);
+      const reach = (length.thigh + length.shin) * .994;
+      low = Math.max(low, foot.load * (hips.y + joint.y - ankle[end].y - Math.sqrt(Math.max(.05, reach * reach - far * far))));
     }
-    const breath = Math.sin(time * 1.7 + actor.gait) * .006 * (1 - run);
-    bone.hips.position.set(0, height + actor.lift / scale + breath, -crouch * .1);
-    const sway = Math.sin(phase) * moving * (1 - air);
-    bone.hips.quaternion.copy(turn(actor.lean * .45 + crouch * .12, -sway * .12 * run * ahead, sway * .03));
-    bone.spine.quaternion.copy(turn(actor.lean * .35 + crouch * .22, sway * .1 * run, 0));
-    bone.chest.quaternion.copy(turn(actor.lean * .2 + crouch * .12 - air * .06 + breath * 2, sway * .16 * run, 0));
+    hips.y -= low;
+    for (const [end, foot, s] of [['L', left, 1], ['R', right, -1]] as const) this.stride(end, foot, foot.yaw - actor.heading, crouch, s);
+    bone.spine.quaternion.copy(turn(actor.lean * .36 + crouch * .22, -swivel * .75, -tilt * .25 - drop * .6 + shift * .7));
+    bone.chest.quaternion.copy(turn(actor.lean * .22 + crouch * .12 - Math.min(1, actor.lift / .2) * .06 + breath * 2, -swivel * .95, -tilt * .15 - drop * .4));
 
     // Eyes on the ball, within the reach of a neck.
     const yaw = Math.atan2(actor.look[0] - actor.x, actor.look[2] - actor.z) - actor.heading;
     const far = Math.hypot(actor.look[0] - actor.x, actor.look[2] - actor.z);
     const seen = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(yaw), Math.cos(yaw)))) * (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 2.4 ? .3 : 1);
-    const tilt = Math.max(-.55, Math.min(.5, Math.atan2(actor.look[1] - actor.stature * .93 - actor.lift, Math.max(.6, far))));
+    const nod = Math.max(-.55, Math.min(.5, Math.atan2(actor.look[1] - actor.stature * .93 - actor.lift, Math.max(.6, far))));
     const forward = actor.lean + crouch * .46;
-    bone.neck.quaternion.copy(turn(-forward * .4 - tilt * .4, seen * .4));
-    bone.head.quaternion.copy(turn(-forward * .45 - tilt * .6, seen * .6));
+    bone.neck.quaternion.copy(turn(-forward * .4 - nod * .4, seen * .4, tilt * .35));
+    bone.head.quaternion.copy(turn(-forward * .45 - nod * .6, seen * .6, tilt * .35));
 
     // Hanging arms pull the collarbones down a little.
     for (const [end, s] of [['L', 1], ['R', -1]] as const) bone[`clavicle${end}`].quaternion.copy(turn(0, 0, -s * .1));
     this.root.updateMatrixWorld(true);
-    for (const [end, s, shift, reach] of [['L', 1, Math.PI, actor.reach.left], ['R', -1, 0, actor.reach.right]] as const) {
-      const swing = Math.sin(phase + shift) * moving * (.16 + .75 * run) * (ahead < -.3 ? -.6 : 1), { upper, lower } = scratch;
+    for (const [end, s, reach] of [['L', 1, actor.reach.left], ['R', -1, actor.reach.right]] as const) {
+      // Each arm goes with the opposite leg.
+      const swing = -split * s * moving * (.3 + .55 * run), { upper, lower } = scratch;
       // Where an idle arm hangs and swings, as the way its two halves point.
       const hang = turn(-swing - .08 + forward * .5, 0, s * (.24 + crouch * .12)), fold = .28 + 1.15 * run * moving + Math.max(0, swing) * .4;
       upper.copy(down).applyQuaternion(hang);
       lower.set(0, -Math.cos(fold), Math.sin(fold)).applyQuaternion(hang);
       const weight = reach ? actor.reach.weight : 0;
       for (const name of ['twist', 'cuff', 'wrist'] as const) bone[`${name}${end}`].quaternion.identity();
-      if (weight > .001) this.stretch(end, reach!, actor.look, s, weight);
+      if (weight > .001) this.stretch(end, reach!, actor.look, s, weight, actor.snap * (end === 'R' ? 1 : .35));
       else this.fold(end);
       // A resting hand hangs half closed; one on the ball opens around it.
       const close = lerp(.38 + run * .35, .16, weight);
@@ -393,6 +387,37 @@ export class Athlete {
     if (dt === undefined) this.cloth.rest();
     else this.cloth.step(this.skeleton.boneMatrices!, dt, this.root.rotation.y);
     this.drift.needsUpdate = true;
+  }
+
+  /** Where an ankle has to be, on the figure, for the foot to rest where the stage says. A rising heel turns about the ball of the foot. */
+  private ankle(end: End, { x, z, up, yaw, pitch }: Foot, actor: Actor) {
+    const { ankle: { [end]: to }, q } = scratch, scale = actor.stature / 2, dx = (x - actor.x) / scale, dz = (z - actor.z) / scale;
+    const across = Math.cos(actor.heading), ahead = Math.sin(actor.heading), toe = this.rest[`toe${end}`], face = q.setFromAxisAngle(upright, yaw - actor.heading);
+    to.set(toe.x, toe.y, toe.z).applyQuaternion(face).add(scratch.side.set(dx * across - dz * ahead, this.length.ankle + up / scale, dx * ahead + dz * across));
+    return to.sub(scratch.side.copy(toe).applyQuaternion(face.multiply(scratch.r.setFromAxisAngle(sideways, Math.max(0, pitch)))));
+  }
+
+  /** Bend a hip and a knee until the ankle is where it has to be, with the knee over the foot, and set the foot down. */
+  private stride(end: End, { up, pitch }: Foot, yaw: number, crouch: number, side: number) {
+    const { ankle: { [end]: to }, joint, knee, thigh, across, m, q, r } = scratch, { bone, length } = this, { thigh: a, shin: b } = length, hips = bone.hips;
+    joint.copy(this.rest[`thigh${end}`]).applyQuaternion(hips.quaternion).add(hips.position);
+    const line = across.copy(to).sub(joint), far = clamp(line.length(), .3, a + b - .002);
+    line.normalize();
+    const open = yaw * .5 + side * (.04 + crouch * .2);
+    knee.set(Math.sin(open), 0, Math.cos(open)).addScaledVector(line, -Math.sin(open) * line.x - Math.cos(open) * line.z).normalize();
+    const along = clamp((a * a + far * far - b * b) / (2 * a * far), -1, 1);
+    thigh.copy(line).multiplyScalar(-along).addScaledVector(knee, -Math.sqrt(1 - along * along));
+    knee.addScaledVector(thigh, -knee.dot(thigh)).normalize();
+    m.makeBasis(across.crossVectors(thigh, knee), thigh, knee);
+    const world = q.setFromRotationMatrix(m), bend = Math.PI - Math.acos(clamp((a * a + b * b - far * far) / (2 * a * b), -1, 1));
+    bone[`thigh${end}`].quaternion.copy(r.copy(hips.quaternion).invert().multiply(world));
+    bone[`knee${end}`].quaternion.setFromAxisAngle(sideways, bend);
+    this.halfway(`seat${end}`, `thigh${end}`);
+    this.halfway(`patella${end}`, `knee${end}`);
+    const shin = r.copy(world).multiply(bone[`knee${end}`].quaternion).invert();
+    bone[`ankle${end}`].quaternion.copy(shin).multiply(turn(pitch, yaw));
+    // The toes stay flat while the heel comes up.
+    bone[`toe${end}`].quaternion.setFromAxisAngle(sideways, -Math.max(0, pitch) * clamp(1 - up / .08, 0, 1) * .9);
   }
 
   /** Give a joint half the bend of the one it sits on, so the skin turns the corner in two easy steps. */
@@ -418,7 +443,7 @@ export class Athlete {
   }
 
   /** Two-bone reach: put the palm on a point in the hall, facing the ball, with the elbow falling naturally. */
-  private stretch(end: End, point: Vec, ball: Vec, side: number, weight: number) {
+  private stretch(end: End, point: Vec, ball: Vec, side: number, weight: number, snap: number) {
     const { target, to, pole, elbow: bend, fore, joint, upper, lower, q } = scratch, { bone, rest, length } = this;
     const clavicle = bone[`clavicle${end}`], elbow = bone[`elbow${end}`], wrist = bone[`wrist${end}`];
     bone.chest.worldToLocal(target.set(...point));
@@ -454,7 +479,8 @@ export class Athlete {
       bone[`twist${end}`].quaternion.setFromAxisAngle(upright, roll * .5);
       bone[`cuff${end}`].quaternion.setFromAxisAngle(upright, roll);
       const tip = clamp(Math.atan2(-face.y, Math.hypot(face.x, face.z)), -.9, .7) * weight;
-      wrist.quaternion.setFromAxisAngle(this.flex[end], tip * .8);
+      // A shooter's hand waves the ball goodbye.
+      wrist.quaternion.setFromAxisAngle(this.flex[end], lerp(tip * .8, 1.05, snap));
     }
   }
 }

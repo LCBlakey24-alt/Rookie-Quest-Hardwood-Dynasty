@@ -1,19 +1,20 @@
 import { playerSignature } from './courtBroadcast';
-import { attackOf, ballPath, carrier, jumpPath, marker, orient, playerPath, reboundCatch, releaseAt, rim, shooter, shot,
+import { naturalClock, type NaturalClock } from './courtClock';
+import { footAt, planFeet, type Fall, type Feet, type Leap, type Walk } from './courtFeet';
+import { attackOf, ballPath, carrier, marker, orient, playerPath, reboundCatch, releaseAt, rim, shooter, shot,
   type BallPhase, type Point, type Scene, type Side, type Token } from './courtMotion';
 
 // The recorded play, staged in three dimensions. Every position on the floor, every cue and every outcome comes from
 // courtMotion, so the 3D court, the flat court and a replay always agree. This file adds only what a flat court cannot
-// show: heights, the way a player faces, the stride and where the hands go. It never reads a rating or a result.
+// show: heights, the way a player faces, every footstep and where the hands go. It never reads a rating or a result.
+// Bodies obey the play's natural clock, in seconds, so a jump or a stride is as quick as a real one whatever the run was.
 
 export type Vec = [number, number, number];
 /** The floor is 928 units long in court space and 28 metres long here. */
 export const metre = 28 / 928;
 export const rimHeight = 3.05;
 export const ballRadius = .12;
-const samples = 96;
-/** Speeds are judged at one pace, so a play has the same body language at every playback speed. */
-const nominalSeconds = 2.1;
+const samples = 168;
 const gravity = 9.8;
 
 export const toFloor = ([x, y]: Point, height = 0): Vec => [(x - 500) * metre, height, (y - 273) * metre];
@@ -31,39 +32,49 @@ export type Build = { stature: number; reach: number; jump: number };
 export const averageBuild: Build = { stature: 1.99, reach: 2.53, jump: .72 };
 
 type Role = 'shooter' | 'passer' | 'guard' | 'rebounder' | 'stopper' | 'other';
+type Line = Float32Array;
 type Track = {
   id: string; side: Side; role: Role; attacking: boolean; stature: number; palm: number; seed: number;
-  x: Float32Array; z: Float32Array; heading: Float32Array; speed: Float32Array; travel: Float32Array; gait: Float32Array;
-  apex: number; leap: number;
+  /** Everything a body does, at even steps through the play's natural seconds. */
+  x: Line; z: Line; heading: Line; speed: Line; travel: Line; lean: Line; tilt: Line;
+  /** The top of a jump and how high it goes; when both feet are off the floor is the time gravity gives it. */
+  apex: number; leap: number; air?: Leap;
+  walk: Walk; feet: [Fall[], Fall[]];
 };
 type Cues = { collect: number; feed: number; caught: number; launch: number; arrival: number; settled: number };
 export type StagePlan = {
-  tracks: Track[]; cues: Cues; ball: ReturnType<typeof ballPath>; start: Vec; scene: Scene; hoop: Vec; floorBall: Vec;
+  /** The cues as points of the play from 0 to 1, and the same ones in natural seconds. */
+  tracks: Track[]; cues: Cues; when: Cues; clock: NaturalClock; ball: ReturnType<typeof ballPath>; start: Vec; scene: Scene; hoop: Vec; floorBall: Vec;
   kind?: NonNullable<Scene['action']>['kind']; scored: boolean; missed: boolean; reach: number; celebrates: boolean;
   /** A shot at the rim is laid in or dunked, as the match recorded it. Everything else is a jump shot. */
-  finish?: 'layup' | 'dunk'; bothHands: boolean;
+  finish?: 'layup' | 'dunk'; bothHands: boolean; bounces: number;
+  before?: ReadonlyMap<string, Actor>;
 };
 export type Reach = { left?: Vec; right?: Vec; weight: number };
 export type Actor = {
   id: string; side: Side; x: number; z: number; lift: number; heading: number;
-  /** Metres a second at the nominal pace, the direction of travel relative to the way the player faces, and the stride. */
-  speed: number; travel: number; gait: number;
-  /** The knee that lifts a player into a lay-up, 0 to 1. */
-  drive: number;
+  /** Metres a second, and the direction of travel relative to the way the player faces. */
+  speed: number; travel: number;
+  feet: Feet;
   /** 0 standing tall to 1 in a deep defensive stance. */
-  crouch: number; lean: number; look: Vec; reach: Reach; stature: number;
+  crouch: number;
+  /** How far the body tips forward, and to its own left, as it speeds up, slows down and turns. */
+  lean: number; tilt: number;
+  /** The wrist of a shooter after the release, 0 to 1. */
+  snap: number;
+  look: Vec; reach: Reach; stature: number;
 };
 export type Stage = { actors: Actor[]; ball: Vec; spin: number; net: number; held?: string };
 
 /** The last picture on screen, so consecutive plays join without a jump. */
-export type Handover = { ball: Vec; headings: ReadonlyMap<string, number> };
+export type Handover = { ball: Vec; actors: readonly Actor[] };
 
-const at = (values: Float32Array, t: number) => {
-  const p = clamp(t, 0, 1) * samples, i = Math.min(samples - 1, Math.floor(p));
+const at = (values: Line, share: number) => {
+  const p = clamp(share, 0, 1) * samples, i = Math.min(samples - 1, Math.floor(p));
   return lerp(values[i], values[i + 1], p - i);
 };
-const angleAt = (values: Float32Array, t: number) => {
-  const p = clamp(t, 0, 1) * samples, i = Math.min(samples - 1, Math.floor(p));
+const angleAt = (values: Line, share: number) => {
+  const p = clamp(share, 0, 1) * samples, i = Math.min(samples - 1, Math.floor(p));
   return values[i] + wrap(values[i + 1] - values[i]) * (p - i);
 };
 
@@ -78,6 +89,17 @@ function routePoint(route: { at: Point; offset: number }[], t: number): Point {
     + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)) as Point;
 }
 
+/** Each value becomes the average of its neighbours, so that a change of pace takes a moment. */
+function soften(values: Line, span: number) {
+  const from = values.slice(), last = values.length - 1;
+  for (let i = 0; i <= last; i++) {
+    let sum = 0;
+    for (let k = -span; k <= span; k++) sum += from[clamp(i + k, 0, last)];
+    values[i] = sum / (span * 2 + 1);
+  }
+  return values;
+}
+
 function flatBall(path: ReturnType<typeof ballPath>, fallback: Point, t: number): Point {
   if (!path.length) return fallback;
   const next = path.findIndex(step => step.offset >= t);
@@ -87,20 +109,21 @@ function flatBall(path: ReturnType<typeof ballPath>, fallback: Point, t: number)
   return [lerp(a.at[0], b.at[0], p), lerp(a.at[1], b.at[1], p)];
 }
 
+/** Seconds between leaving the floor and coming back to it. */
+const hang = (leap: number) => 2 * Math.sqrt(2 * leap / gravity);
+
 export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Build>, handover?: Handover): StagePlan {
   const a = to.action;
   const right = !!to.right;
   const attack = a ? attackOf(a) : to.attack;
   const hoop = toFloor(orient(rim, right), rimHeight);
-  const ball = ballPath(from, to);
+  const ball = ballPath(from, to), clock = naturalClock(from, to), { seconds } = clock;
   const until = (phase: BallPhase) => ball.filter(step => step.phase === phase).at(-1)?.offset;
   const live = !!a && a.kind !== 'substitution';
-  const launch = live ? a.kind === 'rebound' ? reboundCatch : releaseAt(from, to) : 1;
-  const caught = until('pass') ?? launch - .105;
-  const feed = until('dribble') ?? caught;
-  const collect = until('feed') ?? 0;
+  const launch = clock.at(live ? a.kind === 'rebound' ? reboundCatch : releaseAt(from, to) : 1);
+  const collect = clock.at(until('feed') ?? 0);
   const aimed = !!a && (shot(a) || a.kind === 'freeThrows');
-  const landing = until('shot') ?? until('swat') ?? until('strip') ?? until('board') ?? until('spill') ?? launch;
+  const landing = clock.at(until('shot') ?? until('swat') ?? until('strip') ?? until('board') ?? until('spill') ?? releaseAt(from, to));
   const finisher = aimed ? to.tokens.find(t => t.side === attack && t.id === shooter(a)) : undefined;
   const spot = finisher && toFloor(finisher.at);
   const reach = spot ? Math.hypot(spot[0] - hoop[0], spot[2] - hoop[2]) : 0;
@@ -108,35 +131,40 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const bothHands = finish === 'dunk' && a?.finish === 'standingDunk';
   // A lay-up does not hang in the air as long as a three. The flight never depends on whether the shot drops, or a quick
   // eye could call a miss before it reached the ring.
-  const arrival = a?.kind === 'block' ? landing : finish === 'dunk' ? launch + .02 : aimed ? Math.min(.9, launch + clamp(.09 + reach * .03, .13, .3)) : landing;
+  const arrival = a?.kind === 'block' ? launch + .14 : finish === 'dunk' ? launch + .05
+    : aimed ? Math.min(clock.at(.94), launch + clamp(.3 + reach * .125, .42, 1.22)) : Math.max(landing, launch);
+  // A shot is caught, or the dribble picked up, a moment before it goes. A pass crosses the floor as quickly as a real one.
+  const caught = Math.max(collect, launch - (finish ? .66 : a?.kind === 'freeThrows' ? 1 : .62));
+  const passerId = live && a.kind !== 'rebound' ? carrier(a) : undefined, targetId = live && a.kind !== 'rebound' ? shooter(a) : undefined;
 
+  const line = () => new Float32Array(samples + 1), tick = seconds / samples, share = (s: number) => s / seconds;
   const tracks = to.tokens.map((token: Token): Track => {
     const route = a ? playerPath(token, from, to) : undefined;
     const attacking = token.side === attack;
     const role: Role = !live ? 'other'
       : a.kind === 'rebound' ? token.id === a.playerId && token.side === a.side ? 'rebounder' : 'other'
       : (a.kind === 'steal' || a.kind === 'block') && !attacking && token.id === a.playerId ? 'stopper'
-      : attacking && token.id === shooter(a) ? 'shooter'
-      : attacking && token.id === carrier(a) ? 'passer'
+      : attacking && token.id === targetId ? 'shooter'
+      : attacking && token.id === passerId ? 'passer'
       : !attacking && token.id === marker(a) ? 'guard' : 'other';
-    const jump = a ? jumpPath(token, from, to) : [];
-    const { stature, reach: fingertips, jump: spring } = builds.get(token.side + token.id) ?? averageBuild;
-    const track: Track = {
-      id: token.id, side: token.side, role, attacking, stature, palm: fingertips - .1,
-      seed: playerSignature(token.id).cadence,
-      x: new Float32Array(samples + 1), z: new Float32Array(samples + 1), heading: new Float32Array(samples + 1),
-      speed: new Float32Array(samples + 1), travel: new Float32Array(samples + 1), gait: new Float32Array(samples + 1),
-      apex: jump[4]?.offset ?? 0,
-      leap: role === 'rebounder' ? clamp(spring * .8, .42, .72) : role !== 'shooter' ? clamp(.18 + spring * .33, .32, .55) : finish === 'layup' ? clamp(spring * .76, .42, .7) : clamp(.2 + spring * .27, .32, .48),
-    };
+    const { stature, reach: fingertips, jump: spring } = builds.get(token.side + token.id) ?? averageBuild, palm = fingertips - .1;
+    const leaps = role === 'rebounder' || (live && shot(a) && (role === 'shooter' || (!attacking && token.id === marker(a))));
     // A dunker goes exactly as high as it takes to put the ball over the ring.
-    if (role === 'shooter' && finish === 'dunk') track.leap = clamp(rimHeight + .16 - track.palm, .34, Math.max(.5, spring + .06));
+    const leap = !leaps ? 0 : role === 'rebounder' ? clamp(spring * .8, .42, .72) : role !== 'shooter' ? clamp(.18 + spring * .33, .32, .55)
+      : finish === 'layup' ? clamp(spring * .76, .42, .7) : finish === 'dunk' ? clamp(rimHeight + .16 - palm, .34, Math.max(.5, spring + .06)) : clamp(.2 + spring * .27, .32, .48);
+    const apex = role === 'rebounder' || role === 'shooter' ? launch : launch + .14;
+    const track: Track = {
+      id: token.id, side: token.side, role, attacking, stature, palm, seed: playerSignature(token.id).cadence,
+      x: line(), z: line(), heading: line(), speed: line(), travel: line(), lean: line(), tilt: line(), apex, leap,
+      air: leap ? { up: apex - hang(leap) / 2, down: apex + hang(leap) / 2, single: false } : undefined,
+      walk: undefined!, feet: undefined!,
+    };
     for (let i = 0; i <= samples; i++) {
-      const [x, , z] = toFloor(route ? routePoint(route, i / samples) : token.at);
+      const [x, , z] = toFloor(route ? routePoint(route, clock.of(i * tick)) : token.at);
       track.x[i] = x; track.z[i] = z;
       if (role === 'shooter' && finish && reach) {
-        // The last step carries the player to the ring and back to where the play leaves them.
-        const near = Math.max(0, reach - (finish === 'dunk' ? .5 : .95)) / reach * window4(i / samples, launch - .15, launch - .005, launch + .07, launch + .27);
+        // The last steps carry the player to the ring and back to where the play leaves them.
+        const near = Math.max(0, reach - (finish === 'dunk' ? .5 : .95)) / reach * window4(i * tick, launch - .72, launch - .02, launch + .3, Math.max(launch + .8, seconds - .1));
         track.x[i] += (hoop[0] - spot![0]) * near; track.z[i] += (hoop[2] - spot![2]) * near;
       }
     }
@@ -147,77 +175,100 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   // Nobody runs through the player finishing at the ring. They give up just enough floor to make room.
   if (target && finish) for (const track of tracks) if (track !== target) for (let i = 1; i < samples; i++) {
     const dx = track.x[i] - target.x[i], dz = track.z[i] - target.z[i], far = Math.hypot(dx, dz) || .01;
-    const push = Math.max(0, .62 - far) * window4(i / samples, launch - .2, launch - .1, launch + .2, launch + .34);
+    const push = Math.max(0, .66 - far) * window4(i * tick, launch - .75, launch - .3, launch + .6, Math.max(launch + .8, seconds - .1));
     track.x[i] += dx / far * push; track.z[i] += dz / far * push;
   }
-  const step = nominalSeconds / samples;
+  const thrown = passer && target ? Math.hypot(at(passer.x, share(caught)) - at(target.x, share(caught)), at(passer.z, share(caught)) - at(target.z, share(caught))) / 11 + .12 : 0;
+  const feed = Math.max(Math.min(collect + .1, caught), caught - thrown);
+  const before = handover && new Map(handover.actors.map(actor => [actor.side + actor.id, actor]));
   for (const track of tracks) {
-    let heading = handover?.headings.get(track.side + track.id);
-    let gait = track.seed * 6;
+    const prior = before?.get(track.side + track.id);
+    const vx = line(), vz = line();
     for (let i = 0; i <= samples; i++) {
-      const t = i / samples, lo = Math.max(0, i - 2), hi = Math.min(samples, i + 2);
-      const vx = (track.x[hi] - track.x[lo]) / ((hi - lo) * step), vz = (track.z[hi] - track.z[lo]) / ((hi - lo) * step);
-      const speed = Math.hypot(vx, vz);
+      const lo = Math.max(0, i - 1), hi = Math.min(samples, i + 1);
+      vx[i] = (track.x[hi] - track.x[lo]) / ((hi - lo) * tick); vz[i] = (track.z[hi] - track.z[lo]) / ((hi - lo) * tick);
+    }
+    const span = Math.max(1, Math.round(.06 / tick));
+    soften(vx, span); soften(vz, span);
+    let heading = prior?.heading, spin = 0;
+    for (let i = 0; i <= samples; i++) {
+      const s = i * tick, speed = Math.hypot(vx[i], vz[i]);
       // Where the eyes and chest want to be: the ball, the man, or the basket once a shot is on its way.
-      const loose = toFloor(flatBall(ball, to.ball, t));
-      let focus: Vec = !live || t < launch ? loose : aimed ? hoop : loose;
-      if (track.role === 'shooter') focus = t < feed && passer ? loose : hoop;
-      else if (track.role === 'passer') focus = target && t > feed - .1 && t < launch ? [at(target.x, t), 0, at(target.z, t)] : t < launch ? hoop : focus;
-      else if (track.role === 'guard' && target && t < launch) focus = [at(target.x, t), 0, at(target.z, t)];
+      const loose = toFloor(flatBall(ball, to.ball, clock.of(s)));
+      let focus: Vec = !live || s < launch ? loose : aimed ? hoop : loose;
+      if (track.role === 'shooter') focus = s < feed && passer ? loose : hoop;
+      else if (track.role === 'passer') focus = target && s > feed - .35 && s < launch ? [target.x[i], 0, target.z[i]] : s < launch ? hoop : focus;
+      else if (track.role === 'guard' && target && s < launch) focus = [target.x[i], 0, target.z[i]];
       else if (!live) focus = [0, 0, track.z[i] * .4];
       const fx = focus[0] - track.x[i], fz = focus[2] - track.z[i], far = Math.hypot(fx, fz) || 1;
       // A defender slides and keeps watching. Everyone turns their hips to run once the distance demands it.
-      const run = track.role === 'shooter' && finish && t > launch - .16 ? 0 : track.attacking ? ease(speed, 1.4, 3.2) : ease(speed, 2.8, 4.6);
-      let wx = fx / far * (1 - run) + (speed ? vx / speed : 0) * run, wz = fz / far * (1 - run) + (speed ? vz / speed : 0) * run;
+      const run = track.role === 'shooter' && finish && s > launch - .56 ? 0 : track.attacking ? ease(speed, 1.6, 3.2) : ease(speed, 2.6, 4.2);
+      let wx = fx / far * (1 - run) + (speed ? vx[i] / speed : 0) * run, wz = fz / far * (1 - run) + (speed ? vz[i] / speed : 0) * run;
       if (Math.hypot(wx, wz) < .05) { wx = fx; wz = fz; }
       const wanted = Math.atan2(wx, wz);
-      heading = heading === undefined ? wanted : heading + clamp(wrap(wanted - heading), -10 * step, 10 * step);
+      if (heading === undefined) heading = wanted;
+      // Shoulders take a moment to start turning and a moment to stop.
+      else for (let k = 0; k < 4; k++) {
+        spin = clamp(spin + (wrap(wanted - heading) * 90 - spin * 17) * tick / 4, -8, 8);
+        heading += spin * tick / 4;
+      }
       track.heading[i] = heading;
       track.speed[i] = speed;
-      track.travel[i] = speed > .15 ? wrap(Math.atan2(vx, vz) - heading) : i ? track.travel[i - 1] : 0;
-      // Longer strides at speed, so the legs quicken a little rather than blur.
-      if (i) gait += Math.hypot(track.x[i] - track.x[i - 1], track.z[i] - track.z[i - 1]) / clamp(.95 + speed * .33, 1, 4.4);
-      track.gait[i] = gait;
+      track.travel[i] = speed > .15 ? wrap(Math.atan2(vx[i], vz[i]) - heading) : i ? track.travel[i - 1] : 0;
+      const lo = Math.max(0, i - 2), hi = Math.min(samples, i + 2), ax = (vx[hi] - vx[lo]) / ((hi - lo) * tick), az = (vz[hi] - vz[lo]) / ((hi - lo) * tick);
+      const pace = vx[i] * Math.sin(heading) + vz[i] * Math.cos(heading);
+      track.lean[i] = clamp(pace * .024 + (ax * Math.sin(heading) + az * Math.cos(heading)) * .032, -.14, .34);
+      track.tilt[i] = clamp((ax * Math.cos(heading) - az * Math.sin(heading)) * .03, -.2, .2);
     }
+    soften(track.lean, span * 2); soften(track.tilt, span * 2);
+    // Off one foot into a lay-up or off a run, off both from standing.
+    if (track.air) track.air.single = track.role === 'shooter' ? !!finish && !bothHands : at(track.speed, share(track.air.up)) > 2.2;
+    const { stature } = track, guarding = live && !track.attacking && a.kind !== 'freeThrows';
+    track.walk = {
+      seconds, stature, leap: track.air, start: prior?.feet, first: track.seed > .5 ? 1 : 0,
+      at: s => { const p = share(s); return { x: at(track.x, p), z: at(track.z, p), heading: angleAt(track.heading, p), speed: at(track.speed, p), travel: angleAt(track.travel, p) }; },
+      wide: s => { const speed = at(track.speed, share(s)); return (.115 - .06 * ease(speed, 1, 5) + (guarding ? .13 : .035) * (1 - ease(speed, 2.6, 5))) * stature / 2; },
+    };
+    track.feet = planFeet(track.walk);
   }
   const scored = !!a && (a.kind === 'make' || (a.kind === 'freeThrows' && !!a.points));
+  const when = { collect, feed, caught, launch, arrival, settled: clock.at(until('secure') ?? 0) || arrival };
   return {
-    tracks, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball),
+    tracks, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before,
     missed: !!a && (a.kind === 'miss' || (a.kind === 'freeThrows' && !a.points)),
-    cues: { collect, feed, caught, launch, arrival, settled: until('secure') ?? landing },
+    cues: Object.fromEntries(Object.entries(when).map(([cue, s]) => [cue, clock.of(s)])) as Cues,
     start: handover?.ball ?? toFloor(from.ball, a?.kind === 'rebound' ? 2.1 : .95),
     celebrates: a?.kind === 'make' && (a.points === 3 || !!finish), finish, bothHands,
+    bounces: Math.max(1, Math.round((feed - collect) * 1.75)),
   };
 }
 
 const forward = (heading: number): [number, number] => [Math.sin(heading), Math.cos(heading)];
-/** A point beside a player: metres ahead, metres to the player's right, and height above the floor. */
-function beside(track: Track, t: number, ahead: number, across: number, height: number): Vec {
-  const [fx, fz] = forward(angleAt(track.heading, t));
-  return [at(track.x, t) + fx * ahead - fz * across, height, at(track.z, t) + fz * ahead + fx * across];
+/** A point beside a player: metres ahead, metres to the player's right, and height above the floor. `s` is always in natural seconds. */
+function beside(track: Track, s: number, ahead: number, across: number, height: number): Vec {
+  const { x, z, heading } = track.walk.at(s), [fx, fz] = forward(heading);
+  return [x + fx * ahead - fz * across, height, z + fz * ahead + fx * across];
 }
-function liftOf(track: Track, t: number) {
-  if (!track.apex) return 0;
-  const p = (t - track.apex) / .125;
-  return Math.abs(p) < 1 ? track.leap * (1 - p * p) : 0;
+function liftOf({ air, apex, leap }: Track, s: number) {
+  return air && s > air.up && s < air.down ? Math.max(0, leap - gravity / 2 * (s - apex) ** 2) : 0;
 }
-const chest = (track: Track, t: number, ahead = .3): Vec => beside(track, t, ahead, 0, track.stature * .66 + liftOf(track, t));
-const overhead = (track: Track, t: number): Vec => beside(track, t, .2, .06, track.palm * .93 + liftOf(track, t));
+const chest = (track: Track, s: number, ahead = .3): Vec => beside(track, s, ahead, 0, track.stature * .66 + liftOf(track, s));
+const overhead = (track: Track, s: number): Vec => beside(track, s, .2, .06, track.palm * .93 + liftOf(track, s));
 /** The ball in the shooter's hands on the way up: over the head for a jump shot, off one hand for a lay-up, cocked back and over the ring for a dunk. */
-function raised(plan: StagePlan, track: Track, t: number): Vec {
-  const { cues, finish, hoop } = plan;
-  if (finish === 'layup') return beside(track, t, .34, .12, track.palm * .955 + liftOf(track, t));
-  if (finish !== 'dunk') return overhead(track, t);
-  const cocked = beside(track, t, -.02, plan.bothHands ? 0 : .2, track.palm * .96 + liftOf(track, t));
+function raised(plan: StagePlan, track: Track, s: number): Vec {
+  const { when, finish, hoop } = plan;
+  if (finish === 'layup') return beside(track, s, .34, .12, track.palm * .955 + liftOf(track, s));
+  if (finish !== 'dunk') return overhead(track, s);
+  const cocked = beside(track, s, -.02, plan.bothHands ? 0 : .2, track.palm * .96 + liftOf(track, s));
   const [x, z] = hoopSide(plan, track, .06);
-  return mixVec(cocked, [x, hoop[1] + .2, z], ease(t, cues.launch - .055, cues.launch));
+  return mixVec(cocked, [x, hoop[1] + .2, z], ease(s, when.launch - .17, when.launch));
 }
 /** The point on the shooter's side of the ring, this far from its middle. */
 function hoopSide(plan: StagePlan, track: Track, out: number): [number, number] {
-  const dx = at(track.x, plan.cues.launch) - plan.hoop[0], dz = at(track.z, plan.cues.launch) - plan.hoop[2], far = Math.hypot(dx, dz) || 1;
+  const { x, z } = track.walk.at(plan.when.launch), dx = x - plan.hoop[0], dz = z - plan.hoop[2], far = Math.hypot(dx, dz) || 1;
   return [plan.hoop[0] + dx / far * out, plan.hoop[2] + dz / far * out];
 }
-const hip = (track: Track, t: number): Vec => beside(track, t, .34, .34, track.stature * .47);
+const hip = (track: Track, s: number): Vec => beside(track, s, .34, .34, track.stature * .47);
 
 /** Height of a ball dropped from `height` with an upward speed, bouncing a little lower each time. */
 export function bounce(height: number, rise: number, seconds: number) {
@@ -236,53 +287,56 @@ export function bounce(height: number, rise: number, seconds: number) {
 const keeper = (plan: StagePlan) => plan.kind === 'rebound' ? 'rebounder' : plan.kind === 'steal' || plan.kind === 'block' ? 'stopper'
   : plan.kind === 'foul' ? 'shooter' : undefined;
 
-function ballAt(plan: StagePlan, t: number, seconds: number, after: number): { at: Vec; held?: Track; dribble?: number } {
-  const { cues, tracks, hoop, kind, floorBall } = plan;
+type Ball = { at: Vec; held?: Track; dribble?: number; /** Since when, in seconds. */ since?: number };
+function ballAt(plan: StagePlan, s: number, after: number): Ball {
+  const { when, tracks, hoop, kind, floorBall, clock } = plan;
   const by = (role: Role) => tracks.find(track => track.role === role);
   if (!plan.ball.length) {
     // Before the tip and through a substitution the ball rests where it was left.
-    const y = kind ? Math.min(plan.start[1], bounce(plan.start[1], 0, t * seconds + after)) : 1.45;
+    const y = kind ? Math.min(plan.start[1], bounce(plan.start[1], 0, s + after)) : 1.45;
     return { at: [floorBall[0], y, floorBall[2]] };
   }
   const receiver = by('shooter'), handler = by('passer') ?? receiver, held = by(keeper(plan) ?? 'other');
   if (kind === 'rebound') {
     const board = by('rebounder');
     if (!board) return { at: floorBall };
-    if (t < cues.launch) {
-      const p = t / cues.launch, y = lerp(plan.start[1], overhead(board, cues.launch)[1], p) + 1.5 * p * (1 - p);
-      const catchAt = overhead(board, cues.launch);
+    if (s < when.launch) {
+      const p = s / when.launch, catchAt = overhead(board, when.launch), y = lerp(plan.start[1], catchAt[1], p) + 4 * Math.min(1.3, gravity * when.launch ** 2 / 8) * p * (1 - p);
       return { at: [lerp(plan.start[0], catchAt[0], p), y, lerp(plan.start[2], catchAt[2], p)] };
     }
-    return { at: mixVec(overhead(board, t), chest(board, t, .24), ease(t, cues.launch + .04, .95)), held: board };
+    return { at: mixVec(overhead(board, s), chest(board, s, .24), ease(s, when.launch + .1, when.launch + .5)), held: board, since: when.launch };
   }
-  if (handler && t < cues.collect) {
-    const p = t / cues.collect;
-    const at = mixVec(plan.start, hip(handler, t), p);
-    at[1] += .5 * p * (1 - p);
+  if (handler && s < when.collect) {
+    const p = s / when.collect;
+    const at = mixVec(plan.start, hip(handler, s), p);
+    at[1] += Math.min(1.1, gravity * when.collect ** 2 / 2) * p * (1 - p);
     return { at };
   }
-  if (handler && t < cues.feed) {
-    const at = hip(handler, t);
-    const next = plan.ball.findIndex(step => step.offset >= t), b = plan.ball[next], a = plan.ball[next - 1] ?? b;
-    const drop = -lerp(a.height, b.height, (t - a.offset) / (b.offset - a.offset || 1)) / 16;
+  if (handler && s < when.feed) {
+    const at = hip(handler, s);
+    // Pushed down, off the floor, and back up into the hand.
+    const beat = (s - when.collect) / (when.feed - when.collect) * plan.bounces % 1;
+    const drop = beat < .46 ? (beat / .46) ** 1.7 : ((1 - beat) / .54) ** 1.7;
     at[1] = lerp(at[1], ballRadius, clamp(drop, 0, 1));
     // The dribble is picked up with both hands before a pass or a shot.
-    const gather = ease(t, cues.feed - (kind === 'freeThrows' ? .1 : .06), cues.feed);
-    return { at: mixVec(at, chest(handler, t, handler === receiver ? .28 : .5), gather), held: handler, dribble: 1 - gather };
+    const gather = ease(s, when.feed - Math.min(.2, (when.feed - when.collect) / plan.bounces * .4), when.feed);
+    return { at: mixVec(at, chest(handler, s, handler === receiver ? .28 : .5), gather), held: handler, dribble: 1 - gather, since: when.collect };
   }
-  if (handler && receiver && handler !== receiver && t < cues.caught) {
-    const p = (t - cues.feed) / (cues.caught - cues.feed);
-    const at = mixVec(chest(handler, cues.feed, .5), chest(receiver, cues.caught, .38), p);
-    at[1] += 1.1 * p * (1 - p);
+  if (handler && receiver && handler !== receiver && s < when.caught) {
+    const p = (s - when.feed) / (when.caught - when.feed);
+    const at = mixVec(chest(handler, when.feed, .5), chest(receiver, when.caught, .38), p);
+    at[1] += gravity / 2 * (when.caught - when.feed) ** 2 * p * (1 - p);
     return { at };
   }
-  if (receiver && t < cues.launch) {
+  if (receiver && s < when.launch) {
     const shooting = plan.reach > 0;
-    const p = clamp((t - cues.caught) / (cues.launch - cues.caught), 0, 1);
-    const from = chest(receiver, t, handler === receiver ? .28 : lerp(.38, .28, p));
-    return { at: shooting ? mixVec(from, raised(plan, receiver, t), ease(p, .3, .96)) : from, held: receiver };
+    const p = clamp((s - when.caught) / (when.launch - when.caught || 1), 0, 1);
+    const from = chest(receiver, s, handler === receiver ? .28 : lerp(.38, .28, p));
+    // The ball dips with the knees before it goes up.
+    if (shooting && !plan.finish) from[1] -= .16 * Math.sin(Math.PI * clamp(p / .55, 0, 1));
+    return { at: shooting ? mixVec(from, raised(plan, receiver, s), ease(p, .34, .96)) : from, held: receiver, since: handler === receiver ? when.collect : when.caught };
   }
-  const release = receiver ? raised(plan, receiver, cues.launch) : plan.start;
+  const release = receiver ? raised(plan, receiver, when.launch) : plan.start;
   if (kind === 'make' || kind === 'miss' || kind === 'freeThrows') {
     const iron: Vec = [...hoop];
     if (plan.missed) {
@@ -291,16 +345,16 @@ function ballAt(plan: StagePlan, t: number, seconds: number, after: number): { a
       iron[0] += dx / far * .2; iron[2] += dz / far * .2;
     }
     iron[1] += plan.missed ? .13 : .06;
-    if (t < cues.arrival) {
-      const p = (t - cues.launch) / (cues.arrival - cues.launch);
+    if (s < when.arrival) {
+      const flight = when.arrival - when.launch, p = (s - when.launch) / flight;
       const at = mixVec(release, iron, p);
-      if (plan.finish !== 'dunk') at[1] += 4 * clamp(.24 + plan.reach * .17, .4, 1.55) * p * (1 - p);
+      if (plan.finish !== 'dunk') at[1] += Math.max(.32, gravity / 2 * flight * flight) * p * (1 - p);
       return { at };
     }
-    const gone = (t - cues.arrival) * seconds + after;
+    const gone = s - when.arrival + after;
     if (plan.missed) {
-      const p = clamp((t - cues.arrival) / (1 - cues.arrival), 0, 1) * .6 + clamp(after, 0, 1.6) * .4;
-      return { at: [lerp(iron[0], floorBall[0], p), bounce(iron[1], 2.3, gone), lerp(iron[2], floorBall[2], p)] };
+      const p = clamp((s - when.arrival) / (clock.seconds - when.arrival || 1), 0, 1) * .6 + clamp(after, 0, 1.6) * .4;
+      return { at: [lerp(iron[0], floorBall[0], p), bounce(iron[1], 3.4, gone), lerp(iron[2], floorBall[2], p)] };
     }
     // The net takes the pace off the ball before it drops.
     const through = Math.min(gone, .16), free = Math.max(0, gone - .16), inward = -Math.sign(hoop[0]);
@@ -308,19 +362,19 @@ function ballAt(plan: StagePlan, t: number, seconds: number, after: number): { a
     return { at: [hoop[0] + inward * Math.min(free, 1.7) * .34, y, hoop[2] + Math.min(free, 1.7) * .16] };
   }
   if (kind === 'block' && held) {
-    const p = clamp((t - cues.launch) / (cues.arrival - cues.launch), 0, 1);
-    if (p < 1) return { at: mixVec(release, overhead(held, t), p) };
-    return { at: mixVec(overhead(held, t), chest(held, t, .24), ease(t, cues.arrival + .03, cues.arrival + .2)), held };
+    const p = clamp((s - when.launch) / (when.arrival - when.launch), 0, 1);
+    if (p < 1) return { at: mixVec(release, overhead(held, s), p) };
+    return { at: mixVec(overhead(held, s), chest(held, s, .24), ease(s, when.arrival + .1, when.arrival + .55)), held, since: when.arrival };
   }
   if (kind === 'turnover') {
-    const from = receiver ? chest(receiver, cues.launch, .28) : plan.start;
-    const p = clamp((t - cues.launch) / (.95 - cues.launch), 0, 1);
-    return { at: [lerp(from[0], floorBall[0], p), bounce(from[1], .6, (t - cues.launch) * seconds + after), lerp(from[2], floorBall[2], p)] };
+    const from = receiver ? chest(receiver, when.launch, .28) : plan.start;
+    const p = clamp((s - when.launch) / (clock.at(.95) - when.launch), 0, 1);
+    return { at: [lerp(from[0], floorBall[0], p), bounce(from[1], .6, s - when.launch + after), lerp(from[2], floorBall[2], p)] };
   }
   if (held) {
-    const from = receiver ? chest(receiver, cues.launch, .28) : plan.start;
-    const p = clamp((t - cues.launch) / (cues.arrival - cues.launch || 1), 0, 1);
-    return { at: mixVec(kind === 'foul' ? chest(held, t, .28) : from, chest(held, t, kind === 'foul' ? .28 : .24), ease(p)), held: p >= 1 || kind === 'foul' ? held : undefined };
+    const from = receiver ? chest(receiver, when.launch, .28) : plan.start;
+    const p = clamp((s - when.launch) / (when.arrival - when.launch || 1), 0, 1);
+    return { at: mixVec(kind === 'foul' ? chest(held, s, .28) : from, chest(held, s, kind === 'foul' ? .28 : .24), ease(p)), held: p >= 1 || kind === 'foul' ? held : undefined, since: kind === 'foul' ? 0 : when.arrival };
   }
   return { at: floorBall };
 }
@@ -330,12 +384,12 @@ const offset = (p: Vec, heading: number, ahead: number, across: number, up: numb
   return [p[0] + fx * ahead - fz * across, p[1] + up, p[2] + fz * ahead + fx * across];
 };
 
-function handsOf(plan: StagePlan, track: Track, t: number, after: number, ball: ReturnType<typeof ballAt>, lift: number): Reach {
-  const { cues, kind } = plan;
-  const heading = angleAt(track.heading, t), tall = track.stature;
-  const local = (ahead: number, across: number, height: number): Vec => beside(track, t, ahead, across, height * tall + lift);
+function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: Ball, lift: number): Reach {
+  const { when, kind } = plan;
+  const now = track.walk.at(s), { heading } = now, tall = track.stature;
+  const local = (ahead: number, across: number, height: number): Vec => beside(track, s, ahead, across, height * tall + lift);
   /** The same, for a raised hand: the height is a share of how high this player's palm goes. */
-  const high = (ahead: number, across: number, height: number): Vec => beside(track, t, ahead, across, height * track.palm + lift);
+  const high = (ahead: number, across: number, height: number): Vec => beside(track, s, ahead, across, height * track.palm + lift);
   const both = (point: Vec, weight = 1): Reach => ({ left: offset(point, heading, -.02, -.12, -.02), right: offset(point, heading, -.02, .12, -.02), weight });
   if (ball.held === track) {
     if (ball.dribble) {
@@ -343,61 +397,61 @@ function handsOf(plan: StagePlan, track: Track, t: number, after: number, ball: 
       return { right: mixVec(right!, offset(ball.at, heading, -.02, .02, Math.max(.13, tall * .42 - ball.at[1])), w), left: mixVec(left!, local(.3, -.3, .56), w), weight: 1 };
     }
     // A finish at the rim leaves both hands on the ball only until the last step.
-    const single = track.role === 'shooter' && plan.finish && !plan.bothHands ? ease(t, cues.launch - .085, cues.launch - .04) : 0;
+    const single = track.role === 'shooter' && plan.finish && !plan.bothHands ? ease(s, when.launch - .3, when.launch - .13) : 0;
     if (single) return { right: offset(ball.at, heading, -.03, .02, plan.finish === 'dunk' ? .02 : -.11), left: mixVec(offset(ball.at, heading, -.02, -.12, -.02), local(.3, -.36, .86), single), weight: 1 };
     return both(ball.at);
   }
-  if (t < cues.collect && track === (plan.tracks.find(row => row.role === 'passer') ?? plan.tracks.find(row => row.role === 'shooter'))) {
-    return { right: offset(ball.at, heading, -.02, .02, .13), left: local(.3, -.3, .56), weight: ease(t, 0, cues.collect * .7) };
+  if (s < when.collect && track === (plan.tracks.find(row => row.role === 'passer') ?? plan.tracks.find(row => row.role === 'shooter'))) {
+    return { right: offset(ball.at, heading, -.02, .02, .13), left: local(.3, -.3, .56), weight: ease(s, Math.max(0, when.collect - .6), when.collect - .1) };
   }
-  if (track.role === 'shooter' && plan.reach > 0 && t >= cues.launch) {
+  if (track.role === 'shooter' && plan.reach > 0 && s >= when.launch) {
     // Hold the follow-through, then let the arms fall; a star turn waits until the play is over.
-    const hold = 1 - ease(t, cues.launch + .2, cues.launch + .32);
+    const hold = 1 - ease(s, when.launch + .62, when.launch + 1.05);
     if (hold > 0 && plan.finish === 'dunk') {
       // The hands come down with the ball, on to the ring and off it.
-      const [x, z] = hoopSide(plan, track, .24), ring: Vec = [x, plan.hoop[1] + .03, z], w = 1 - ease(t, cues.launch + .05, cues.launch + .15);
+      const [x, z] = hoopSide(plan, track, .24), ring: Vec = [x, plan.hoop[1] + .03, z], w = 1 - ease(s, when.launch + .14, when.launch + .42);
       if (w > 0) return plan.bothHands ? both(ring, w) : { right: ring, left: local(.3, -.36, .8), weight: w };
     } else if (hold > 0) return { right: high(.3, .1, .965), left: plan.finish ? local(.3, -.36, .8) : local(.24, -.16, 1.02), weight: hold };
   }
-  if (track.role === 'shooter' && !plan.reach && t >= cues.launch && t < cues.launch + .12) {
+  if (track.role === 'shooter' && !plan.reach && s >= when.launch && s < when.launch + .4) {
     // Hands left empty by a steal or a fumble grasp for a moment before they drop.
-    return both(chest(track, t, .28), 1 - ease(t, cues.launch + .03, cues.launch + .12));
+    return both(chest(track, s, .28), 1 - ease(s, when.launch + .1, when.launch + .4));
   }
-  if (track.role === 'shooter' && t > cues.feed - .06 && t < cues.caught) return both(chest(track, t, .42), ease(t, cues.feed - .06, cues.feed + .02));
-  if (track.role === 'passer' && t >= cues.feed) {
-    const w = 1 - ease(t, cues.feed + .05, cues.feed + .16);
-    if (w > 0) return both(chest(track, t, .62), w);
+  if (track.role === 'shooter' && s > when.feed - .22 && s < when.caught) return both(chest(track, s, .42), ease(s, when.feed - .22, when.feed + .06));
+  if (track.role === 'passer' && s >= when.feed) {
+    const w = 1 - ease(s, when.feed + .16, when.feed + .5);
+    if (w > 0) return both(chest(track, s, .62), w);
   }
-  if (track.role === 'rebounder' && t < cues.launch) return both(mixVec(high(.18, 0, .985), ball.at, ease(t, cues.launch - .1, cues.launch)), ease(t, cues.launch - .24, cues.launch - .06));
+  if (track.role === 'rebounder' && s < when.launch) return both(mixVec(high(.18, 0, .985), ball.at, ease(s, when.launch - .18, when.launch)), ease(s, when.launch - .5, when.launch - .12));
   if ((track.role === 'guard' || (track.role === 'stopper' && kind === 'block')) && plan.reach > 0) {
-    const up = window4(t, cues.launch - .12, cues.launch - .01, cues.launch + .1, cues.launch + .22);
-    if (up > .02) return { right: kind === 'block' && t > cues.launch - .02 ? ball.at : high(.34, .1, 1.02), left: local(.25, -.42, .8), weight: up };
+    const up = window4(s, when.launch - .32, when.launch + .02, when.launch + .38, when.launch + .75);
+    if (up > .02) return { right: kind === 'block' && s > when.launch - .06 ? ball.at : high(.34, .1, 1.02), left: local(.25, -.42, .8), weight: up };
   }
   if (track.role === 'stopper' && kind === 'steal') {
-    const w = window4(t, cues.launch - .12, cues.launch, 1, 1.1);
+    const w = window4(s, when.launch - .4, when.launch, plan.clock.seconds, plan.clock.seconds + .3);
     if (w > .02) return { right: ball.at, left: local(.35, -.35, .58), weight: w };
   }
   if (after > 0 && plan.celebrates && track.role === 'shooter') {
     const { gesture, mirror } = playerSignature(track.id);
-    const w = window4(after, .05, .35, 1.7, 2.2), s = mirror ? -1 : 1;
+    const w = window4(after, .05, .35, 1.7, 2.2), hand = mirror ? -1 : 1;
     const pose: Record<typeof gesture, [Vec, Vec]> = {
-      salute: [local(.18, .14 * s, .97), local(.1, -.34 * s, .5)], pump: [local(.3, .24 * s, .82), local(.1, -.3 * s, .52)],
-      point: [high(.4, .2 * s, .985), local(.1, -.3 * s, .5)], flex: [local(.12, .42, .98), local(.12, -.42, .98)],
+      salute: [local(.18, .14 * hand, .97), local(.1, -.34 * hand, .5)], pump: [local(.3, .24 * hand, .82), local(.1, -.3 * hand, .52)],
+      point: [high(.4, .2 * hand, .985), local(.1, -.3 * hand, .5)], flex: [local(.12, .42, .98), local(.12, -.42, .98)],
       spread: [local(.1, .85, .86), local(.1, -.85, .86)], double: [high(.1, .3, 1.02), high(.1, -.3, 1.02)],
     };
     const [right, left] = pose[gesture];
-    return s > 0 ? { right, left, weight: w } : { right: left, left: right, weight: w };
+    return hand > 0 ? { right, left, weight: w } : { right: left, left: right, weight: w };
   }
-  const calm = 1 - ease(at(track.speed, t), 2.6, 4.4);
+  const calm = 1 - ease(now.speed, 2.6, 4.4);
   const freeThrow = kind === 'freeThrows';
   if (!track.attacking && plan.scene.attack && kind && kind !== 'substitution' && calm > .02 && !(after > .5)) {
-    // Active hands: one shading the ball, one in the lane.
-    const sway = Math.sin((t * 2 + track.seed) * Math.PI * 2) * .05, low = freeThrow ? .42 : .6;
+    // Active hands: one shading the ball, one in the lane. They drop once the shot is up.
+    const sway = Math.sin(s * 3.4 + track.seed * 6) * .035, low = freeThrow ? .42 : .6, busy = kind === 'rebound' ? .55 : 1 - .6 * ease(s, when.launch + .3, when.launch + 1);
     const wide = freeThrow ? .3 : track.role === 'guard' ? .5 : .56;
-    return { right: local(.36, wide, low + .06 + sway), left: local(.36, -wide, low - .03 - sway), weight: calm * (freeThrow ? .5 : track.role === 'guard' ? .95 : .75) * (1 - ease(after, 0, .5)) };
+    return { right: local(.36, wide, low + .06 + sway), left: local(.36, -wide, low - .03 - sway), weight: calm * busy * (freeThrow ? .5 : track.role === 'guard' ? .95 : .7) * (1 - ease(after, 0, .5)) };
   }
-  if (track.attacking && kind && calm > .02 && t < cues.launch && !freeThrow) {
-    return { right: local(.34, .2, .6), left: local(.34, -.2, .6), weight: calm * .7 };
+  if (track.attacking && kind && calm > .02 && s < when.launch && !freeThrow) {
+    return { right: local(.34, .2, .6), left: local(.34, -.2, .6), weight: calm * .7 * (1 - ease(s, when.launch - .3, when.launch)) };
   }
   return { weight: 0 };
 }
@@ -412,35 +466,43 @@ function flowing(poses: Reach[]): Reach {
   };
   return { left: mean('left'), right: mean('right'), weight: total / poses.length };
 }
-const around = [-.024, -.012, 0, .012, .024];
+const around = [-.06, -.03, 0, .03, .06];
 
 /** The whole picture at a moment: `t` runs 0 to 1 through the play, `after` counts real seconds once it is over. */
-export function stageAt(plan: StagePlan, t: number, seconds = nominalSeconds, after = 0): Stage {
-  t = clamp(t, 0, 1);
-  const { cues } = plan;
-  const ball = ballAt(plan, t, seconds, after);
+export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
+  const { when, clock } = plan, s = clock.at(clamp(t, 0, 1));
+  const ball = ballAt(plan, s, after);
   const live = !!plan.kind && plan.kind !== 'substitution';
-  const moments = around.map(shift => clamp(t + shift, 0, 1)).map(moment => ({ moment, ball: ballAt(plan, moment, seconds, after) }));
+  const moments = around.map(shift => clamp(s + shift, 0, clock.seconds)).map(moment => ({ moment, ball: ballAt(plan, moment, after) }));
+  /** How much of the last play's pose is still left. */
+  const left = plan.before ? 1 - ease(s, 0, .28) : 0;
   const actors = plan.tracks.map((track): Actor => {
-    const lift = liftOf(track, t), speed = at(track.speed, t) * (1 - ease(after, 0, .25));
-    const dip = track.apex ? window4(t, track.apex - .22, track.apex - .14, track.apex - .12, track.apex - .03)
-      + .6 * window4(t, track.apex + .11, track.apex + .14, track.apex + .15, track.apex + .24) : 0;
-    const set = plan.kind === 'freeThrows' && track.role === 'shooter' ? window4(t, cues.feed - .02, cues.launch - .1, cues.launch - .06, cues.launch) * .5 : 0;
-    const stance = !live || plan.kind === 'freeThrows' ? .1 : track.attacking ? .22 : .62;
-    const crouch = clamp(Math.max(dip * .8, set, stance * (1 - ease(speed, 3.4, 6)) * (lift ? 0 : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
-    const x = at(track.x, t), z = at(track.z, t);
+    const { x, z, heading, speed: pace, travel } = track.walk.at(s), { air, stature } = track;
+    const lift = liftOf(track, s), speed = pace * (1 - ease(after, 0, .25)), prior = left ? plan.before!.get(track.side + track.id) : undefined;
+    // Down before a jump, straight by the time the feet leave the floor, and soft knees on the way back.
+    const dip = air ? (air.single ? .45 : .82) * window4(s, air.up - .4, air.up - .13, air.up - .11, air.up + .03) + .5 * window4(s, air.down - .02, air.down + .09, air.down + .12, air.down + .5) : 0;
+    const set = plan.kind === 'freeThrows' && track.role === 'shooter' ? window4(s, when.launch - .75, when.launch - .32, when.launch - .28, when.launch) * .5 : 0;
+    const dribbling = ball.held === track && ball.dribble ? .16 : 0;
+    const stance = !live || plan.kind === 'freeThrows' ? .08 : track.attacking ? .16 + .1 * track.seed + dribbling : (track.role === 'guard' || track.role === 'stopper' ? .62 : .42) + .12 * track.seed;
+    const settled = live && !track.attacking ? 1 - .55 * ease(s, when.launch + .3, when.launch + 1.1) : 1;
+    const crouch = clamp(Math.max(dip, set, stance * settled * (1 - ease(speed, 3.2, 5.6)) * (lift ? 0 : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
+    const drive = track.role === 'shooter' && plan.finish ? (plan.bothHands ? .25 : 1) * window4(s, when.launch - .42, when.launch - .16, when.launch + .12, when.launch + .34) : 0;
+    const p = s / clock.seconds, blend = (then: number | undefined, value: number) => then === undefined ? value : lerp(value, then, left);
+    const held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : ball.at;
+    const reach = flowing(moments.map(({ moment, ball: then }) => handsOf(plan, track, moment, after, then, liftOf(track, moment))));
     return {
-      id: track.id, side: track.side, x, z, lift, heading: angleAt(track.heading, t), speed, travel: angleAt(track.travel, t), gait: at(track.gait, t),
-      drive: track.role === 'shooter' && plan.finish ? (plan.bothHands ? .35 : 1) * window4(t, cues.launch - .12, cues.launch - .05, cues.launch + .05, cues.launch + .13) : 0,
-      crouch, lean: clamp(speed * .035, 0, .3), stature: track.stature,
-      look: ball.held === track ? plan.hoop : ball.at, 
-      reach: flowing(moments.map(({ moment, ball: then }) => handsOf(plan, track, moment, after, then, liftOf(track, moment)))),
+      id: track.id, side: track.side, x, z, lift, heading, speed, travel,
+      feet: { left: footAt(track.walk, track.feet[0], 0, s, lift, drive), right: footAt(track.walk, track.feet[1], 1, s, lift, drive) },
+      crouch: blend(prior?.crouch, crouch), lean: blend(prior?.lean, at(track.lean, p)), tilt: blend(prior?.tilt, at(track.tilt, p)), stature,
+      snap: track.role === 'shooter' && plan.reach && plan.finish !== 'dunk' ? window4(s, when.launch - .03, when.launch + .09, when.launch + .6, when.launch + .95) : 0,
+      look: prior ? mixVec(look, prior.look, left) : look,
+      reach: prior ? flowing([{ ...reach, weight: reach.weight * (1 - left) * 2 }, { ...prior.reach, weight: prior.reach.weight * left * 2 }]) : reach,
     };
   });
-  const gone = live && (plan.scored || plan.missed) ? (t - cues.arrival) * seconds + after : -1;
+  const gone = live && (plan.scored || plan.missed) ? s - when.arrival + after : -1;
   return {
     actors, ball: ball.at, held: ball.held && ball.held.side + ball.held.id,
-    spin: (ball.held && !ball.dribble ? 0 : t * seconds * 9 + Math.min(after, 1.6) * 5),
+    spin: ball.held && !ball.dribble ? 0 : s * 9 + Math.min(after, 1.6) * 5,
     // The net snaps as the ball goes through and settles. A miss only rattles it.
     net: gone < 0 ? 0 : (plan.scored ? 1 : .25) * Math.exp(-gone * 3.2) * Math.cos(Math.max(0, gone - .08) * 17) * Math.min(1, gone / .08),
   };

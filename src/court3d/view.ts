@@ -117,7 +117,7 @@ export class CourtView {
       const { height, reach, jump } = this.measured(side, id);
       return [side + id, { stature: height / 100, reach: reach / 100, jump }];
     }));
-    const handover: Handover | undefined = previous && { ball: previous.ball, headings: new Map(previous.actors.map(actor => [actor.side + actor.id, actor.heading])) };
+    const handover: Handover | undefined = previous && { ball: previous.ball, actors: previous.actors };
     return planStage(from, to, builds, handover);
   }
 
