@@ -5,6 +5,7 @@ import { clubStrip } from '../game/clubVisuals';
 import { reportPlayer } from '../game/matchPresentation';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
+import type { Fittings } from '../game/arenaFittings';
 import type { NaturalClock } from '../game/courtClock';
 import { competitionAt } from '../data/competitions';
 import { followed, type Fixture } from '../game/officials';
@@ -34,7 +35,7 @@ class FlatOnError extends Component<{ children: ReactNode; onError: () => void }
 }
 
 export type CourtGame = {
-  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number;
+  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: Fittings;
   lines: readonly string[]; frames: readonly CourtFrame[];
   box?: PlayerBoxScore[];
 };
@@ -334,11 +335,11 @@ export function TacticalCourt(props: Props) {
         </div>
       </div>
       {solid && <FlatOnError key={props.home.id + props.away.id} onError={() => goFlat('error')}><Suspense fallback={null}>
-        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, competition, held, crew }} moment={moment}
+        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, fittings: props.fittings, competition, held, crew }} moment={moment}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
-          progress={progress} camera={camera} follow={closeUp} colours={colours}
-          board={{ home: home.shortName, away: away.shortName, homeScore: frame && score('home'), awayScore: frame && score('away'), period: frame ? livePeriodLabel(frame.period,props.rules) : '' }}
+          progress={progress} clock={props.clock} camera={camera} follow={closeUp} colours={colours}
+          board={{ home: home.shortName, away: away.shortName, homeScore: frame && score('home'), awayScore: frame && score('away'), period: frame ? livePeriodLabel(frame.period,props.rules) : '', minute: lines[frame?.index ?? -1]?.split(' · ')[1]?.match(/^[0-9]+:[0-9]{2}$/)?.[0] }}
           focus={focusSide && focusId ? { key: focusSide+focusId, name: nameOf(focusId,focusSide).trim().split(/\s+/).at(-1)!, side: focusSide } : undefined}
           nameOf={nameOf} subSide={props.subSide} onSelect={onSelect} onReady={() => setDrawn(true)} onFail={goFlat}/>
       </Suspense></FlatOnError>}

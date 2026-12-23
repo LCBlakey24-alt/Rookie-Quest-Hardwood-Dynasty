@@ -328,25 +328,49 @@ export function hairTexture(weave: Weave) {
   return texture;
 }
 
-/** The hanging scoreboard. It is only ever told the score the page has already shown. */
+/** The hanging scoreboard. It is only ever told the score and the time the page has already shown. */
 export class ScoreFace {
-  private readonly pen = canvas(512, 288);
+  private readonly pen = canvas(768, 432);
   readonly texture = asTexture(this.pen.canvas);
   private last = '';
-  draw(board: { home: string; away: string; homeScore?: number; awayScore?: number; period: string }, colours: [string, string]) {
+  draw(board: { home: string; away: string; homeScore?: number; awayScore?: number; period: string; time?: string }, colours: [string, string]) {
     const key = JSON.stringify([board, colours]);
     if (key === this.last) return;
     this.last = key;
     const { pen } = this, face = { family: '"Barlow Condensed", sans-serif', weight: 800 };
     pen.fillStyle = '#060b13';
-    pen.fillRect(0, 0, 512, 288);
-    pen.fillStyle = colours[0]; pen.fillRect(0, 0, 256, 14);
-    pen.fillStyle = colours[1]; pen.fillRect(256, 0, 256, 14);
-    for (const [x, name, score] of [[128, board.home, board.homeScore], [384, board.away, board.awayScore]] as const) {
-      fitted(pen, name, x, 82, 58, 200, face, '#dfe9f3');
-      fitted(pen, String(score ?? '–'), x, 208, 134, 210, face, '#ffd192');
+    pen.fillRect(0, 0, 768, 432);
+    for (const [x, name, score, colour] of [[0, board.home, board.homeScore, colours[0]], [488, board.away, board.awayScore, colours[1]]] as const) {
+      const wash = pen.createLinearGradient(0, 0, 0, 432);
+      wash.addColorStop(0, colour); wash.addColorStop(1, '#0a111b');
+      pen.fillStyle = wash;
+      pen.fillRect(x, 0, 280, 432);
+      pen.fillStyle = 'rgba(4,8,14,.5)';
+      pen.fillRect(x, 116, 280, 230);
+      fitted(pen, name, x + 140, 82, 66, 244, face, '#ffffff');
+      fitted(pen, String(score ?? '–'), x + 140, 306, 206, 256, face, '#fff3d6');
     }
-    fitted(pen, board.period, 256, 268, 46, 300, face, '#8fb0cc');
+    fitted(pen, board.period, 384, 118, 78, 180, face, '#9cc1df');
+    fitted(pen, board.time ?? '', 384, 262, 104, 196, face, '#ffc247');
+    this.texture.needsUpdate = true;
+  }
+}
+/** The clock above each board: time left in yellow, time to shoot in red. */
+export class ClockFace {
+  private readonly pen = canvas(256, 200);
+  readonly texture = asTexture(this.pen.canvas);
+  private last = '';
+  draw(time: string, shot?: number) {
+    const key = time + '/' + shot;
+    if (key === this.last) return;
+    this.last = key;
+    const { pen } = this, face = { family: '"Barlow Condensed", sans-serif', weight: 800 };
+    pen.fillStyle = '#070a0f';
+    pen.fillRect(0, 0, 256, 200);
+    pen.strokeStyle = '#1e2731'; pen.lineWidth = 6;
+    pen.strokeRect(3, 3, 250, 194);
+    fitted(pen, time, 128, 64, 66, 220, face, '#ffc71f');
+    fitted(pen, shot === undefined ? '' : String(shot), 128, 182, 132, 220, face, '#ff2a2a');
     this.texture.needsUpdate = true;
   }
 }

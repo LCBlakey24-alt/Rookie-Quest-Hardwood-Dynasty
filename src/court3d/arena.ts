@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { rimHeight } from '../game/courtStage';
+import type { Fittings } from '../game/arenaFittings';
+import type { Code } from '../game/officialSignals';
+import { Stand } from './basket';
 import { Crowd, skinTones, type CrowdModel, type Figure, type Spectator } from './crowd';
 
 // The hall around the court. It grows with the club's arena grade, from a sports hall with one low stand to a bowl.
 
 /** The pictures a hall is dressed with. */
-export type HallPrints = { ribbon: THREE.Texture; table: THREE.Texture; screen: THREE.Texture; banner: THREE.Texture; wall: THREE.Texture;
+export type HallPrints = { ribbon: THREE.Texture; table: THREE.Texture; screen: THREE.Texture; clock: THREE.Texture; banner: THREE.Texture; wall: THREE.Texture;
   /** One panel for each partner seen in that place. */
   signs: Record<'baskets' | 'banners', THREE.Texture[]> };
 export type HallColours = { body: string; motif: string; trim: string; away: string; awayTrim: string };
@@ -14,7 +16,7 @@ const random = (seed: number) => { let n = seed; return () => { n = Math.imul(n 
 
 const everyday = ['#2c3440', '#56606d', '#8a8f96', '#e8e4da', '#3b4f6b', '#6b3b3b', '#38543f', '#1c2027', '#b8a68a', '#7a4b2c'];
 
-export type Hall = { group: THREE.Group; crowds: Crowd[]; nets: THREE.Object3D[];
+export type Hall = { group: THREE.Group; crowds: Crowd[]; baskets: Stand[];
   /** Whatever hangs above the court, which would block a view from overhead. */
   overhead: THREE.Group;
   /** The roof, which the high cameras would otherwise be above. */
@@ -22,7 +24,7 @@ export type Hall = { group: THREE.Group; crowds: Crowd[]; nets: THREE.Object3D[]
   /** What a polished floor would show: hoops, boards, lit screens and lamps. */
   shiny: THREE.Object3D[]; dispose: () => void };
 
-export function buildHall(grade: number, colours: HallColours, prints: HallPrints, crowd: CrowdModel, full: boolean): Hall {
+export function buildHall(grade: number, fittings: Fittings, code: Code, colours: HallColours, prints: HallPrints, crowd: CrowdModel, full: boolean): Hall {
   const group = new THREE.Group(), shiny: THREE.Object3D[] = [];
   const owned: { dispose: () => void }[] = [];
   const own = <T extends { dispose: () => void }>(item: T) => { owned.push(item); return item; };
@@ -209,43 +211,11 @@ export function buildHall(grade: number, colours: HallColours, prints: HallPrint
     }
   }
 
-  const nets: THREE.Object3D[] = [];
-  const orange = solid('#e8511c', .45, { metalness: .3 }), pad = solid(colours.body, .7), steel = solid('#2a333d', .5, { metalness: .5 });
-  const glass = own(new THREE.MeshStandardMaterial({ color: '#dff0ff', roughness: .08, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false }));
-  const white = own(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .5 }));
-  const cord = own(new THREE.LineBasicMaterial({ color: '#f7f7f2', transparent: true, opacity: .92 }));
-  const strands: number[] = [];
-  const knot = (ring: number, i: number) => {
-    const a = (i + ring * .5) / 12 * Math.PI * 2, r = [.226, .19, .158, .138, .13][ring];
-    return [Math.cos(a) * r, -ring * .105, Math.sin(a) * r];
-  };
-  for (let ring = 0; ring < 4; ring++) for (let i = 0; i < 12; i++) strands.push(...knot(ring, i), ...knot(ring + 1, i), ...knot(ring, i), ...knot(ring + 1, i - 1));
-  const netGeometry = own(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(strands, 3)));
-  for (const s of [1, -1]) {
-    const hoop = new THREE.Group();
-    hoop.position.set(s * 12.431, rimHeight, 0);
-    if (s < 0) hoop.rotation.y = Math.PI;
-    const ring = new THREE.Mesh(own(new THREE.TorusGeometry(.229, .015, 8, 28)), orange);
-    ring.rotation.x = Math.PI / 2;
-    const net = new THREE.LineSegments(netGeometry, cord);
-    hoop.add(ring, net);
-    nets.push(net);
-    box(.16, .05, .14, orange, .3, -.01, 0, hoop);
-    const board = box(.03, 1.07, 1.83, glass, .4, .37, 0, hoop);
-    board.renderOrder = 2;
-    for (const [y, z, dy, dz] of [[.905, 0, .045, 1.83], [-.165, 0, .045, 1.83], [.37, .9, 1.07, .045], [.37, -.9, 1.07, .045],
-      [.45, 0, .035, .61], [.02, 0, .035, .61], [.235, .29, .45, .035], [.235, -.29, .45, .035]]) box(.036, dy, dz, white, .4, y, z, hoop);
-    box(.05, .1, 1.86, pad, .4, -.23, 0, hoop);
-    const arm = box(2.5, .16, .16, steel, 1.65, .15, 0, hoop);
-    arm.rotation.z = -.16;
-    box(.34, 3.1, .34, pad, 3, -1.5, 0, hoop);
-    const foot = box(2, .5, 1, pad, 3.7, -2.8, 0, hoop);
-    for (const part of [ring, arm, foot]) part.castShadow = true;
-    // The padding faces the court and both sides.
-    for (const side of [1, -1]) sign('baskets', 0, 1.8, 3.7, -2.8, side * .505, side > 0 ? 0 : Math.PI, hoop);
-    sign('baskets', 0, .92, 2.695, -2.8, 0, -Math.PI / 2, hoop);
-    group.add(hoop);
-    shiny.push(hoop);
-  }
-  return { group, crowds, nets, overhead, ceiling, shiny, dispose: () => owned.forEach(item => item.dispose()) };
+  const baskets = ([1, -1] as const).map(end => {
+    const stand = own(new Stand(end, fittings.baskets, code, { pad: colours.body, trim: colours.trim }, { signs: signs.baskets, clock: prints.clock }));
+    group.add(stand.group);
+    shiny.push(stand.group);
+    return stand;
+  });
+  return { group, crowds, baskets, overhead, ceiling, shiny, dispose: () => owned.forEach(item => item.dispose()) };
 }

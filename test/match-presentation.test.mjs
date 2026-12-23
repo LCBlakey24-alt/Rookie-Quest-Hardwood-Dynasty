@@ -47,6 +47,9 @@ test('archived stock and custom kits survive edits and JSON without saving dupli
   const pair = { home: 'home', away: 'away' };
   const receipt = copy(matchPresentation(home, edited, pair, 0));
   assert.equal(receipt.grade, 0);
+  assert.equal('fittings' in receipt, false, 'a rival hall has no levels to record');
+  const fitted = copy(matchPresentation(home, edited, pair, 0, { concessions: 8, seating: 2, cameras: 3, court: 5, baskets: 4, lighting: 1 }));
+  assert.deepEqual(fitted.fittings, { baskets: 4, lighting: 1, seating: 2, cameras: 3 });
   assert.doesNotMatch(JSON.stringify(receipt), /roster|squadNumbers|logoUrl/);
   const later = { ...home, kit: { pattern: 'plain', away: '#112233' } };
   assert.deepEqual(uniformFabric(reportClub(later, receipt, 'home'), 'home'), uniformFabric(home, 'home'));

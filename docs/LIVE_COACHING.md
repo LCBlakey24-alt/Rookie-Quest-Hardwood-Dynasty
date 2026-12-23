@@ -44,6 +44,18 @@ A short label beside the referee says the same in words. Referees only answer wh
 
 The rules live in `src/game/officials.ts` (who stands where and when) and `src/game/officialSignals.ts` (the hands), with tests in `test/officials.test.mjs`. Sources: the [FIBA 2026 rules](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-0.pdf), the [NCAA 2024–25 men's rules](https://nbcsports.brightspotcdn.com/15/c2/e15320424538aa0c375182350c65/ncaa-2024-25-mens-rules.pdf), the [NBA 2023–24 rules](https://ak-static.cms.nba.com/wp-content/uploads/sites/4/2023/10/2023-24-NBA-Season-Official-Playing-Rules.pdf) and [three-person mechanics](https://bendigobasketball.com.au/wp-content/uploads/2019/12/3-person-officiating-basic-mechanics.pdf). Not every league's own handbook was available: for Korea, Japan, China, Australia and Germany the crew of three follows general reports on professional basketball.
 
+### Baskets and clocks
+
+The baskets in the 3D match are the ones your club has bought. The ten **Baskets** levels in the arena office run from a painted board on a padded post to a wheeled championship system with a four-sided clock and lights round the glass. Sponsors who paid for the baskets are on the padding.
+
+Sizes follow the [FIBA 2026 equipment rules](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf): the board, the target behind the ring, a ring 45 to 46 cm across inside, and a net of twelve loops hanging 40 to 45 cm. College and NABL boards are 6 ft by 3 ft 6 in.
+
+The net is made of cord that can only pull. A clean shot opens it and makes the bottom flick. The ring stays exactly where it is for every shot, miss and rebound. Only a dunker hanging on it tips it, by about twenty degrees until the player lets go, and then the stand settles within four seconds, as the rules ask.
+
+From basket level 5, a clock hangs above each board. It shows the match clock in a full match and the minute otherwise. The shot clock counts down only in a full match: 24 seconds and 14 after an offensive rebound, or 30 and 20 in college. The game records each trip's length, not the shot clock itself, so the display is worked out from that and goes dark when it cannot be known.
+
+The rules live in `src/game/arenaFittings.ts` (what a hall shows), `src/game/hallClock.ts` (the clocks) and `src/court3d/net.ts` (the net), with tests in `test/court-basket.test.mjs`.
+
 The score and commentary reveal the outcome after the action finishes. A short dissolve leads into the next attack when the footage skips ahead or players would otherwise run through each other. The simulation records the players involved, their lineups, the score and the shot spot or zone when available. Movement, ball flight and off-ball spacing illustrate those events. The game does not measure exact trajectories or player locations. A free-throw trip has a single illustration with the actual number made and attempted in the commentary.
 
 ## Make a substitution

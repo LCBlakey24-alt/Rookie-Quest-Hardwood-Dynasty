@@ -13,6 +13,6 @@ export function savedCourtGame(result: SimulatedGameResult, teams: readonly Team
   if (!home || !away) return;
   return {
     frames, lines, home:reportClub(home,game.presentation,'home'), away:reportClub(away,game.presentation,'away'),
-    kits:game.kits, neutral:game.neutralVenue, grade:game.presentation?.grade, rules:game.competitionRulesId, box:[...(game.homeBoxScore ?? []), ...(game.awayBoxScore ?? [])],
+    kits:game.kits, neutral:game.neutralVenue, grade:game.presentation?.grade, fittings:game.presentation?.fittings, rules:game.competitionRulesId, box:[...(game.homeBoxScore ?? []), ...(game.awayBoxScore ?? [])],
   };
 }

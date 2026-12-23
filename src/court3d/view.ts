@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ballRadius, metre, planStage, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
+import { ballRadius, metre, planStage, rimHeight, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
 import type { Scene, Side } from '../game/courtMotion';
 import type { CourtCamera } from '../game/courtBroadcast';
 import { clubStrip, hash, type KitSide } from '../game/clubVisuals';
@@ -16,10 +16,12 @@ import { clothMaterials, knit, pores, skinMaterial, suitMaterial } from './surfa
 import { arenaLettering } from '../data/clubCulture';
 import { leagueForClub, type Competition } from '../data/competitions';
 import { courtPartners, type Held } from '../game/kitPlacement';
+import { fittingsOf, type Fittings } from '../game/arenaFittings';
+import type { HallClock } from '../game/hallClock';
 import { crewFor, type Fixture, type Official } from '../game/officials';
-import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ScoreFace, shirtTexture, signTexture, type KitSheet, wallTexture } from './textures';
+import { bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ClockFace, ScoreFace, shirtTexture, signTexture, type KitSheet, wallTexture } from './textures';
 
-export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
+export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; /** What the hall is fitted with, if the match recorded it. */ fittings?: Fittings; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
 export type Shot = { camera: CourtCamera; follow: boolean };
 
@@ -33,6 +35,7 @@ export class CourtView {
   private readonly ball: THREE.Mesh;
   private readonly marker: THREE.Mesh;
   private readonly score = new ScoreFace();
+  private readonly clock = new ClockFace();
   private readonly polish = new Polish();
   private readonly people = new Map<string, Athlete>();
   private readonly sizes = new Map<string, ReturnType<typeof measurementsOf>>();
@@ -83,7 +86,7 @@ export class CourtView {
     this.marker.visible = false;
     this.scene.add(this.ball, this.marker);
     reflects(this.ball);
-    this.owned.push(this.score.texture, this.polish, this.renderer);
+    this.owned.push(this.score.texture, this.clock.texture, this.polish, this.renderer);
   }
 
   private own<T extends { dispose: () => void }>(item: T) { this.owned.push(item); return item; }
@@ -120,8 +123,9 @@ export class CourtView {
     const printed = (at: 'baskets' | 'banners') => [...new Set(art(at))].map(one => this.own(signTexture(one, strip.trim)));
     const signs = { baskets: printed('baskets'), banners: printed('banners') };
     const banner = this.own(bannerTexture(match.home.shortName, match.neutral ? plain : face, body, ink, strip.trim, strip.motif));
-    this.hall = buildHall(match.neutral ? 3 : match.grade ?? 1, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
-      { ribbon, table, screen: this.score.texture, banner, signs, wall: this.own(wallTexture()) }, crowd, true);
+    const grade = match.neutral ? 3 : match.grade ?? 1;
+    this.hall = buildHall(grade, fittingsOf(grade, match.neutral ? undefined : match.fittings), code, { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
+      { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()) }, crowd, true);
     this.owned.push(this.hall);
     const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 }))));
     boards.rotation.x = -Math.PI / 2;
@@ -196,11 +200,16 @@ export class CourtView {
     return true;
   }
 
-  scoreline(board: Scoreline, colours: [string, string]) { this.score.draw(board, colours); }
+  /** What the scoreboard and the clocks above the baskets say. */
+  scoreline(board: Scoreline, colours: [string, string], clock?: HallClock) {
+    this.score.draw({ ...board, time: clock?.time }, colours);
+    this.clock.draw(clock?.time ?? '', clock?.shot);
+    this.hall?.baskets.forEach(basket => basket.signal({ end: clock?.over ?? false, shot: clock?.shot === 0 }));
+  }
   /** The next frame should cut to the action, as a director does, rather than swing across the hall. */
   cut() { this.settled = false; }
 
-  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; crew: readonly Official[] }) {
+  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; crew: readonly Official[]; /** The play ends in a dunk, the one time anybody may pull on the ring. */ dunk: boolean }) {
     const present = new Set<string>();
     this.marker.visible = false;
     for (const actor of stage.actors) {
@@ -221,16 +230,25 @@ export class CourtView {
     for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.reach && { right: official.reach, weight: 1 } }, time);
     this.ball.position.set(...stage.ball);
     this.ball.rotation.set(stage.spin, stage.spin * .13, .3);
-    for (const [i, net] of (this.hall?.nets ?? []).entries()) {
-      const near = (i ? -1 : 1) * stage.ball[0] > 0;
-      net.scale.set(1 + (near ? Math.abs(stage.net) * .16 : 0), 1 - (near ? stage.net * .3 : 0), 1 + (near ? Math.abs(stage.net) * .16 : 0));
-    }
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
     this.direct(stage.ball, shot, dt);
+    this.swing(stage, dt, extra.dunk);
     // Nobody is drawn right in front of the lens.
     for (const { root } of this.crew) root.visible = Math.hypot(root.position.x - this.camera.position.x, root.position.z - this.camera.position.z) > 1.7;
     this.polish.draw(this.renderer, this.scene, this.camera, shot.camera !== 'tactical');
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The nets answer the ball. The ring itself stays where it is unless a dunker hangs on it. */
+  private swing({ actors, ball }: Stage, dt: number, dunk: boolean) {
+    const pixel = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / this.renderer.domElement.height;
+    this.hall?.baskets.forEach((basket, i) => {
+      let pull = 0;
+      if (dunk) for (const { reach, lift } of actors) if (lift > .1) for (const hand of [reach.left, reach.right]) {
+        if (hand && Math.abs(Math.hypot(hand[0] - (i ? -12.431 : 12.431), hand[2]) - .24) < .06 && Math.abs(hand[1] - rimHeight) < .1) pull = Math.max(pull, reach.weight);
+      }
+      basket.update(dt, ball, pull, ballRadius, this.camera.position, pixel);
+    });
   }
 
   private direct([x, y, z]: Vec, { camera, follow }: Shot, dt: number) {

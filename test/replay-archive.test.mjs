@@ -53,6 +53,8 @@ test('a version 12 latest replay survives a second live game, export/import and 
   assert.deepEqual(loaded.results[1], regular);
   assert.deepEqual(readRecording(loaded.results[0]).liveReplay, legacy.liveReplay);
   assert.deepEqual(savedCourtGame(loaded.results[0], teams), savedCourtGame(legacy, teams));
+  const hall = { baskets: 6, lighting: 3, seating: 4, cameras: 2 }, shown = savedCourtGame({ ...legacy, presentation: { version: 1, grade: 1, fittings: hall } }, teams);
+  assert.deepEqual([shown.grade, shown.fittings], [1, hall], 'a replay is played in the hall as it was that night');
   assert.deepEqual(loaded.results[0].homeBoxScore, legacy.homeBoxScore);
 });
 

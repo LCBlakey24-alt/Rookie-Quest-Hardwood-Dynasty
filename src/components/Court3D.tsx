@@ -3,8 +3,11 @@ import { CourtView, type MatchLook } from '../court3d/view';
 import { stageAt, type Stage, type StagePlan } from '../game/courtStage';
 import type { CourtCamera } from '../game/courtBroadcast';
 import type { Scene, Side } from '../game/courtMotion';
+import type { NaturalClock } from '../game/courtClock';
+import { hallClock } from '../game/hallClock';
 import { callText } from '../game/officialSignals';
-import { officialsAt, planCrew, type CrewPlan, type Moment, type Official } from '../game/officials';
+import { attackOf } from '../game/courtMotion';
+import { crewFor, officialsAt, planCrew, type CrewPlan, type Moment, type Official } from '../game/officials';
 
 type Props = {
   match: Omit<MatchLook, 'floor'>; floor: () => SVGSVGElement | null; label: string;
@@ -16,7 +19,10 @@ type Props = {
   /** How far the flat court's own animation has run, so both courts always show the same moment. */
   progress: () => number;
   camera: CourtCamera; follow: boolean; colours: Record<Side, { body: string; trim: string }>;
-  board: Parameters<CourtView['scoreline']>[0]; focus?: { key: string; name: string; side: Side };
+  /** How a play in real time spends its seconds. Without it the play runs evenly. */
+  clock?: NaturalClock;
+  /** The names, the score so far and, when no clock runs, the minute. */
+  board: Parameters<CourtView['scoreline']>[0] & { minute?: string }; focus?: { key: string; name: string; side: Side };
   nameOf: (id: string, side: Side) => string; subSide?: Side; onSelect?: (id: string, side: Side) => void;
   onReady: () => void;
   /** The picture could not be drawn, or this computer cannot keep up with it. */
@@ -47,7 +53,7 @@ export default function Court3D(props: Props) {
     const box = host.current!, canvas = document.createElement('canvas');
     let view: CourtView | undefined, raf = 0, over = false, dressed = false;
     let play = '', plan: StagePlan | undefined, stage: Stage | undefined, crew: CrewPlan | undefined, officials: Official[] | undefined, after = 0, time = 0, last = 0, framing = '';
-    let slow = 0, frames = 0;
+    let slow = 0, frames = 0, again = false;
     const fail = (why: 'error' | 'slow') => { if (!over) live.current.onFail(why); };
     const lost = (event: Event) => { event.preventDefault(); fail('error'); };
     canvas.addEventListener('webglcontextlost', lost);
@@ -77,10 +83,13 @@ export default function Court3D(props: Props) {
       stage = stageAt(plan, t, after);
       // The referees keep the pace the play ran at while everyone else waits for the next one.
       officials = officialsAt(crew, plan.clock.at(t) + after * Math.min(6, Math.max(.5, plan.clock.seconds * 1000 / p.duration)));
-      view.scoreline(p.board, [p.colours.home.body, p.colours.away.body]);
+      const beat = p.moment.frames[p.moment.position]?.beat, share = (at: number) => p.clock ? p.clock.at(at) / p.clock.seconds : at;
+      const { minute, ...board } = p.board;
+      view.scoreline(board, [p.colours.home.body, p.colours.away.body],
+        hallClock(p.quiet ? undefined : beat, crewFor(p.match.crew.rules).code, share(t), share(plan.clock.of(plan.when.arrival)), again, minute));
       const { focus } = p;
       view.render(stage, { camera: p.camera, follow: p.follow }, time, dt, { name: p.nameOf, focus: focus?.key,
-        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials });
+        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials, dunk: plan.finish === 'dunk' });
       const star = focus && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
       if (label) {
         const [x, y] = star ? view.project([star.x, star.stature + star.lift + .3, star.z]) : [-1, -1];
@@ -126,6 +135,9 @@ export default function Court3D(props: Props) {
         plan = view.plan(p.from, p.to, fresh ? undefined : stage);
         crew = planCrew(p.match.crew, p.moment, plan.when, fresh ? undefined : officials);
         after = 0;
+        // After an offensive rebound the shot clock starts again from less.
+        const [last, now] = [p.moment.previous, p.moment.position].map(i => p.moment.frames[i]?.action);
+        again = last?.kind === 'rebound' && !!last.offensive && !!now && attackOf(last) === attackOf(now);
         if (fresh) view.cut();
       }
       const shot = p.camera + p.follow;
@@ -173,7 +185,7 @@ export default function Court3D(props: Props) {
     };
     // A new hall is built only when the fixture itself changes. Everything else arrives through `live`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match.home.id, match.away.id, match.kits.home, match.kits.away, match.neutral, match.grade, match.held]);
+  }, [match.home.id, match.away.id, match.kits.home, match.kits.away, match.neutral, match.grade, match.held, match.fittings]);
 
   return <div className="court-3d" ref={host} role="img" aria-label={props.label}>
     <span ref={tag} hidden aria-hidden="true" style={{ borderColor: props.focus && props.colours[props.focus.side].body }}>{props.focus?.name}</span>

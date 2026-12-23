@@ -22,7 +22,7 @@ export function LiveCourt({ match, live, onFive, visibleCount, paused, locked, q
   const [slot,setSlot] = useState(-1);
   // Never expose an unfinished shot to the replay, its timeline or commentary.
   const game = {
-    home:match.home.team, away:match.away.team, kits:match.kits, neutral:match.neutralVenue, grade:match.presentation?.grade,
+    home:match.home.team, away:match.away.team, kits:match.kits, neutral:match.neutralVenue, grade:match.presentation?.grade, fittings:match.presentation?.fittings,
     rules:live.rules, frames:frames.filter(frame => frame.index < visibleCount), lines:told.slice(0,visibleCount),
   };
   if (locked && slot !== -1) setSlot(-1);
