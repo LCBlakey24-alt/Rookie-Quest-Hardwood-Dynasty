@@ -494,8 +494,8 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
   if (!known) for (const screen of agenda.screens) screens.push({ who: screen.who, user: screen.user, from: begin + screen.from, until: begin + screen.until });
   if (known) {
     if (breaking && opening) {
-      // Join the break at the point where it passes the ball.
-      const row = known.bodies[agenda.first], x = bodies[agenda.first].x, most = agenda.read * .85;
+      // Join the break at the point where it passes the ball, always before anything has come of it.
+      const row = known.bodies[agenda.first], x = bodies[agenda.first].x, most = Math.min(agenda.read, agenda.stop ?? Infinity, known.launch - known.begin) * .85;
       let skip = 0;
       while (skip < most && position(row, known.begin + skip)[0] < x - 8) skip += tick;
       if (budget !== undefined) wait(budget + skip - now);

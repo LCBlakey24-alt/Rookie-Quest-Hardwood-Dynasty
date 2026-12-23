@@ -236,6 +236,24 @@ test('the script says what every player is doing, from the first second to the l
   for (const what of ['run', 'onBall', 'deny', 'help', 'closeOut', 'zone', 'guard', 'boxOut']) assert.ok(seen.has('defence ' + what), what);
 });
 
+test('a break that comes to nothing is drawn from wherever the last play left everybody', () => {
+  // Straight after a steal whoever brings the ball up may already be a long way down the floor.
+  const lost = [['turnover', 'home', 'a'], ['steal', 'away', 'p'], ['foul', 'away', 'p']], plays = Object.keys(courtPlans).filter(id => !courtPlans[id].against && id !== 'putback');
+  let drawn = 0;
+  for (const id of plays) for (const kind of ['steal', 'make']) {
+    const [option] = every.filter(row => row.id === id), mine = recorded(id, option.option, option.spot, option.zone), away = { ...mine.play, five: guards, guards: five };
+    const before = scene(kind === 'make' ? { ...mine, kind, points: 2, side: 'away', playerId: guards[five.indexOf(mine.playerId)], assistId: undefined, defenderId: five[guards.indexOf(mine.defenderId)], play: away }
+      : { kind, side: 'home', playerId: 'a', secondaryId: 'p', defence: 'Man-to-Man', play: { ...away, option: undefined } });
+    for (const name of ['fastBreak', 'pressBreak']) for (let lead = 0; lead < 5; lead++) {
+      const [end, side, who] = lost[drawn % 3], order = [...five.slice(lead), ...five.slice(0, lead)];
+      const script = drawnScript(before, scene({ kind: end, side, playerId: who, ...(side === 'away' && { secondaryId: order[0] }), defence: 'Press', play: { id: name, five: order, guards, when: 'early' } }));
+      assert.ok(script && script.seconds > 1 && script.seconds < 12 && script.launch < script.seconds, `${name} ${end} after ${id} ${kind}: ${script?.seconds}`);
+      drawn++;
+    }
+  }
+  assert.ok(drawn >= 200, `${drawn} breaks drawn`);
+});
+
 test('a play the court cannot draw, or an old recording, falls back to the routes it always had', () => {
   const action = recorded('highPickAndRoll', 0, 'rimLeft', 'rim'), { play, ...plain } = action, old = playScene({ ...base, action: plain }, 2);
   for (const broken of [{ ...play, option: 40 }, { ...play, five: [...'abcdz'] }, { ...play, guards: ['p'] }, { ...play, id: 'fourCorners' }]) {
