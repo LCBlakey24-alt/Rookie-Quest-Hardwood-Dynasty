@@ -5,7 +5,7 @@ import { desktopBridge } from '../game/gameStorage';
 // One place plays everything the game makes audible. The files come from scripts/make_audio.py. Any of this can be
 // missing or refused (no sound card, a blocked page, a damaged file): the game then plays on in silence.
 
-export type MenuSound = 'ui-press' | 'ui-page' | 'ui-confirm' | 'ui-back';
+export type MenuSound = 'ui-press' | 'ui-page' | 'ui-confirm' | 'ui-back' | 'ui-award';
 export type MusicScene = 'menu' | 'office' | 'none';
 type Channel = 'effects' | 'crowd';
 
@@ -72,7 +72,7 @@ function start(name: MenuSound | MatchSound, channel: Channel, volume: number, d
   const audio = output();
   if (!audio || !channels) return;
   const due = audio.currentTime + delay;
-  const pitch = name === 'buzzer' || name === 'whistle' ? 1 : pitches[played++ % pitches.length];
+  const pitch = name === 'buzzer' || name === 'whistle' || name === 'ui-award' ? 1 : pitches[played++ % pitches.length];
   void load(audio, name).then(buffer => {
     // The first use has to fetch its file. A sound that would now be late is worse than none.
     if (!buffer || audio.currentTime > due + .35) return;

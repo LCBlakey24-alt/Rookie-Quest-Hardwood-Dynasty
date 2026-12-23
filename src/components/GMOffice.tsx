@@ -10,6 +10,7 @@ import type { Team } from '../types/basketball';
 import type { SeasonChampionRecord } from '../types/careerSave';
 import { LeagueMark } from './LeagueIdentity';
 import { useCurrency } from './useCurrency';
+import { AchievementList } from './Achievements';
 import '../styles/gm-office.css';
 
 type Destination = 'Inbox' | 'Roster' | 'Schedule' | 'Tactics' | 'Board & Finance' | 'Results' | 'Playoffs';
@@ -82,6 +83,7 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
         <p>Before this career · {team.championships}</p>
         {wins.length ? <div className="office-awards">{wins.map(year => <figure key={year}><CrystalAward />
           <figcaption>Season {year}</figcaption></figure>)}</div> : <p>No league title yet for this club during this career.</p>}
+        <AchievementList heading="h3" />
       </> : last ? <>
         <p className="eyebrow">Latest final</p>
         <h3>{homeName} {last.homeScore} – {last.awayScore} {awayName}</h3>

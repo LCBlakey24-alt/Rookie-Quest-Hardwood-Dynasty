@@ -11,6 +11,8 @@ import type { Position, Team } from '../types/basketball';
 import { HeadshotGallery } from './HeadshotGallery';
 import { bankAppearance, originalHeadshots } from '../game/careerPortraits';
 import { SoloJournal } from './SoloJournal';
+import { soloAchievements } from '../game/achievements';
+import { awardAchievements } from '../game/achievementStore';
 import { SoloForm } from './SoloForm';
 import { SoloDevelopment } from './SoloDevelopment';
 import { SoloOffseason, SoloCareerHistory, SoloGameLog } from './SoloOffseason';
@@ -73,6 +75,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
     }
   }, [career]);
   const activeId = career?.id;
+  useEffect(() => { if (career) awardAchievements(soloAchievements(career)); }, [career]);
   function persist(next: SoloCareer) {
     try {
       saveSoloCareer(next, career);

@@ -76,6 +76,8 @@ import { GMPhone } from './components/GMPhone';
 import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { applyPresentation, readPresentation } from './game/presentationPreferences';
 import { applySound, setMusicScene } from './audio/sound';
+import { careerAchievements } from './game/achievements';
+import { awardAchievements } from './game/achievementStore';
 import { GMDashboardSettings } from './components/GMDashboardSettings';
 import { StatsTable } from './components/StatsTable';
 import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed } from './sidebarToggle';
@@ -552,6 +554,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }, [employment, hasCareer]);
   const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select';
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
+  // Read-only: achievements are worked out from the career and kept outside it.
+  const championId = champion?.standing.teamId;
+  useEffect(() => {
+    if (careerOpen) awardAchievements(careerAchievements({ clubId: selectedTeamId, season: currentSeason, history: careerHistory, results, playoffResults, championId }));
+  }, [careerOpen, selectedTeamId, currentSeason, careerHistory, results, playoffResults, championId]);
   // Show the pending checkpoint in the same frame as the decision it records.
   useLayoutEffect(() => {
     if (!careerOpen) return;

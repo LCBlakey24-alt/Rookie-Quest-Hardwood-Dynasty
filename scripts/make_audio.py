@@ -75,6 +75,15 @@ def two_notes(first, second, gap, seconds):
     return out
 
 
+def award():
+    out = np.zeros(int(1.5 * RATE))
+    for i, note in enumerate((67, 72, 76, 79)):
+        sound = bell(note, .9 if i == 3 else .5, 1.1) * (1 if i == 3 else .7)
+        start = int(i * .085 * RATE)
+        out[start:start + sound.size] += sound
+    return hall(np.stack([out, out], 1), 1.0, .22, bright=7000)
+
+
 def swish():
     t = clock(.42)
     noise = rng(11).standard_normal(t.size)
@@ -505,6 +514,7 @@ SOUNDS = {
     'ui-page': (lambda: tick(300, 460, .07), None, -17, 3),
     'ui-confirm': (lambda: two_notes(76, 81, .07, .26), None, -16, 3),
     'ui-back': (lambda: two_notes(76, 71, .06, .2), None, -18, 3),
+    'ui-award': (award, None, -11, 4),
     'swish': (swish, None, -8, 4),
     'rim': (rim, None, -9, 4),
     'block': (block, None, -8, 4),

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
+import { UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -9,11 +9,12 @@ import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
 import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
+import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
 
 const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
 
-export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo';
+export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements';
 declare const __HARDWOOD_BUILD__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
@@ -261,6 +262,9 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
                 <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
               </button>
+              <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>
+                <Trophy aria-hidden="true" size={18} />Achievements<ChevronRight aria-hidden="true" size={20} />
+              </button>
               {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
                 <LogOut aria-hidden="true" size={18} />Quit to Desktop
               </button>}
@@ -370,6 +374,12 @@ export function LandingScreen(props: LandingProps) {
           <section className="gm-menu-pane" aria-labelledby="menu-settings-heading">
             <h2 ref={(node) => { focus.current = node; }} tabIndex={-1} id="menu-settings-heading">Settings</h2>
             <GameSettingsControls {...props} />
+            <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
+          </section>
+        )}
+        {page === 'achievements' && (
+          <section className="gm-menu-pane" aria-labelledby="achievements-heading">
+            <div ref={(node) => { focus.current = node?.querySelector('h2') ?? null; }}><AchievementList id="achievements-heading" /></div>
             <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
           </section>
         )}
