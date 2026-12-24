@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { directorTake } from '../src/game/courtDirector.ts';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+
+const vite = await createServer({ configFile: false, appType: 'custom',
+  optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
+after(() => vite.close());
+const { directorTake } = await vite.ssrLoadModule('/src/game/courtDirector.ts');
 
 const play = { running: true, replay: false, position: 3, kind: 'make', rim: true, gone: 0, launch: 9, seconds: 12, star: 'home1' };
 const from = (gallery, seconds, step = .05) => {
