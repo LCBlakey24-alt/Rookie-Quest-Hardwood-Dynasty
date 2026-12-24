@@ -124,7 +124,7 @@ export class CourtView {
     this.hall = buildHall({ grade, fittings: fittingsOf(grade, match.neutral ? undefined : match.fittings), code, ring: boardsAllRound(competition), crowd, colours: { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
       prints: { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()), apron: this.own(apronTexture(blend(match.neutral ? '#1b2c46' : strip.body, '#10161e', .5))) } });
     this.owned.push(this.hall);
-    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), color: '#d2cdc6', roughness: .6, envMapIntensity: .3 }))));
+    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), color: '#d8d0c8', roughness: .6, envMapIntensity: .3 }))));
     boards.rotation.x = -Math.PI / 2;
     boards.receiveShadow = true;
     this.ball = this.own(new MatchBall(ballFor(competition)));

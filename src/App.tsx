@@ -1873,7 +1873,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   if (employment?.outOfWork) {
-    return <CurrencyContext.Provider value={currency.code}><EmploymentJobCentre board={employment} formerClub={selectedTeam.name} nextSeason={currentSeason}
+    return <CurrencyContext.Provider value={currency.code}><EmploymentJobCentre board={employment} teams={effectiveTeams} formerClub={selectedTeam.name} nextSeason={currentSeason}
       league={competitions[leagueName].title}
       vacancies={boardJobCandidates(employment, effectiveTeams).map(vacancy => {
         const club = effectiveTeams.find(team => team.id === vacancy.clubId);

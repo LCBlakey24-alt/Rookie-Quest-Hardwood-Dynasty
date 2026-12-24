@@ -154,3 +154,13 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
   :root[data-text-size] .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   :root[data-text-size] .dashboard-grid .panel-header { flex-wrap: wrap; }
 }
+
+/* The settings page on the title menu has the width for two columns. The dialog in the front office does not. */
+@media (min-width: 64rem) {
+  .hd-title-subpage .gm-menu-pane:has(> .hd-options) { width: min(100%, 84rem); max-width: none; }
+  .hd-title-subpage .gm-menu-pane > .hd-options { display: block; columns: 2; column-gap: 2.75rem; }
+  .hd-title-subpage .gm-menu-pane > .hd-options > .hd-options-section { break-inside: avoid; }
+  /* Accessibility always starts the second column, so opening a help section never moves the others about. */
+  .hd-title-subpage .gm-menu-pane > .hd-options > .hd-options-section:nth-of-type(4) { break-before: column; }
+}
+.gm-menu-pane .hd-options :is(.hd-options-row, .hd-options-check) { font-weight: 500; }

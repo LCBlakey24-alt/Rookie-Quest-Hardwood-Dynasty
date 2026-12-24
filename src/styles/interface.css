@@ -124,8 +124,8 @@
   .gm-career-view[data-office] .panel > ul:not([class]) > li { padding: .5rem 0; border-bottom-color: var(--ui-line); }
   .gm-career-view[data-office] .panel > ul:not([class]) > li:last-child { border-bottom: 0; }
 
-  .gm-career-view .meter-track { height: .4rem; border-radius: 99px; background: rgb(150 172 198 / .16); }
-  .gm-career-view .meter-fill { border-radius: 99px; background: var(--club-accent) !important; }
+  :is(.gm-career-view, .gm-job-centre) .meter-track { height: .4rem; border-radius: 99px; background: rgb(150 172 198 / .16); }
+  :is(.gm-career-view, .gm-job-centre) .meter-fill { border-radius: 99px; background: var(--club-accent) !important; }
   .gm-career-view :is(.role-pill, .position-pill:not(:has(select))) { padding: .2rem .5rem; border: 0; border-radius: var(--ui-radius); background: var(--ui-5) !important; color: var(--ui-10); font-size: .76rem; font-weight: 680; }
 
   /* --- Player page ----------------------------------------------------------------------------- */

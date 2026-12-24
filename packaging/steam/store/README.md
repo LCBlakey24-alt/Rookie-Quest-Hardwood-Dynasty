@@ -50,7 +50,7 @@ Steam allows 300 characters.
 >
 > **Features**
 > - 17 leagues and 290 clubs, every one playable, each with its own colours, crest and uniforms
-> - Live matches in 3D or 2D, in full or as highlights, with five cameras, instant replays, shot maps and match reports
+> - Live matches in 3D or 2D, in full or as highlights, with six cameras, instant replays, shot maps and match reports
 > - Players and their basketball IQ decide how each play is run, with each league's own court lines and referee signals
 > - A transfer market with rival bids, agents, loans and deadlines
 > - Player personalities, promises and partnerships

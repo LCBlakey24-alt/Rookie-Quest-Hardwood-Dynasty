@@ -7,6 +7,7 @@ import { buildCourtside } from './courtside';
 import { Crowd, type CrowdModel } from './crowd';
 import { hallKit, Workshop, type HallColours, type HallPrints, type Own } from './parts';
 import { spill } from './light';
+import { varnished } from './polish';
 import { buildRig } from './rig';
 import { buildSeating } from './stands';
 
@@ -38,6 +39,7 @@ export function buildHall({ grade, fittings, code, ring, colours, prints, crowd 
   // The boards carry on past the lines, painted in the club's colour.
   const boards = own(prints.apron.clone());
   const apron = own(new THREE.MeshStandardMaterial({ map: boards, color: '#d6d2cc', roughness: .62, envMapIntensity: .3 })), shape = new THREE.Shape([[-17.2, -9.9], [17.2, -9.9], [17.2, 9.9], [-17.2, 9.9]].map(([x, y]) => new THREE.Vector2(x, y)));
+  apron.onBeforeCompile = varnished;
   shape.holes.push(new THREE.Path([[-13.99, -7.63], [13.99, -7.63], [13.99, 7.63], [-13.99, 7.63]].map(([x, y]) => new THREE.Vector2(x, y))));
   const around = new THREE.Mesh(own(new THREE.ShapeGeometry(shape)), apron);
   around.rotation.x = -Math.PI / 2;

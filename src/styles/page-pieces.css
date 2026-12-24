@@ -1,11 +1,11 @@
 /* Pieces the front-office pages share: bars, player cards, and the layouts built from them. */
 
 /* --- Bars --------------------------------------------------------------------------------------- */
-.gm-career-view .meter-track { position: relative; display: block; min-width: 3rem; overflow: visible; }
-.gm-career-view .meter-track > .meter-fill { display: block; height: 100%; margin: 0; }
-.gm-career-view .meter-track[data-tone="good"] > .meter-fill { background: var(--hd-success) !important; }
-.gm-career-view .meter-track[data-tone="poor"] > .meter-fill { background: var(--hd-injury, #f87171) !important; }
-.gm-career-view .meter-track[data-tone="quiet"] > .meter-fill { background: var(--ui-8) !important; }
+:is(.gm-career-view, .gm-job-centre) .meter-track { position: relative; display: block; min-width: 3rem; overflow: visible; }
+:is(.gm-career-view, .gm-job-centre) .meter-track > .meter-fill { display: block; height: 100%; margin: 0; }
+:is(.gm-career-view, .gm-job-centre) .meter-track[data-tone="good"] > .meter-fill { background: var(--hd-success) !important; }
+:is(.gm-career-view, .gm-job-centre) .meter-track[data-tone="poor"] > .meter-fill { background: var(--hd-injury, #f87171) !important; }
+:is(.gm-career-view, .gm-job-centre) .meter-track[data-tone="quiet"] > .meter-fill { background: var(--ui-8) !important; }
 .meter-mark { position: absolute; inset-block: -.22rem; width: 2px; margin-inline-start: -1px; background: var(--ui-11); }
 .meter-figure { display: grid; grid-template-columns: 3.2em minmax(4rem, 1fr); align-items: center; }
 .rating-figure { font-family: var(--ui-display); font-size: 1.35rem; font-weight: 800; }
@@ -242,3 +242,25 @@
 .draft-board small { color: var(--ui-9); font-size: .8rem; }
 .draft-board > li > span > small { display: block; margin-block-start: .1rem; }
 .gm-career-view .page-tabs { justify-content: flex-start; margin-block: .8rem; }
+
+/* --- GM job centre ------------------------------------------------------------------------------ */
+.gm-job.gm-job-centre { width: min(100%, 84rem); gap: 1.2rem; }
+.gm-job-centre > header h1 { margin: .2rem 0 .6rem; font-family: var(--ui-display); font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 800; line-height: 1; text-transform: uppercase; }
+.gm-job-centre > header p:not(.eyebrow) { max-width: 46rem; margin: 0 0 .3rem; color: var(--ui-10); }
+.gm-job-centre .panel { margin: 0; padding: 1rem 1.15rem; border: 0; border-radius: var(--ui-radius); background: var(--ui-3) !important; }
+.gm-job-centre .gm-job-grid { gap: .75rem; }
+.gm-job-centre .gm-job-card { display: flex; flex-direction: column; gap: .8rem; box-shadow: inset 0 3px var(--club-accent, var(--ui-6)); }
+.gm-job-centre .gm-job-card > header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem; }
+.gm-job-centre .gm-job-card h2 { font-family: var(--ui-display); font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.gm-job-centre .gm-job-card header p { margin-block-start: .25rem; color: var(--ui-9); font-size: .9rem; }
+.gm-job-centre .gm-job-card ul { flex: 1; padding: 0; list-style: none; }
+.gm-job-centre .gm-job-card li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--ui-line); color: var(--ui-10); }
+.gm-job-centre .gm-job-card li:last-child { border-bottom: 0; }
+.gm-job-centre .gm-job-card li strong { color: var(--ui-11); font-variant-numeric: tabular-nums; }
+.gm-job-centre .gm-job-card > button { align-self: start; }
+.gm-job-centre .gm-job-card[data-answer="Declined"] { box-shadow: inset 0 3px var(--ui-6); }
+.gm-job-centre .gm-job-card[data-answer="Declined"] > header { opacity: .6; }
+.gm-employment-page > .gm-setup-bar { width: min(100%, 84rem); margin-inline: auto; }
+.gm-job-centre .assistant-notes { gap: 0; }
+.gm-job-centre .assistant-note { padding: .6rem 0; border: 0; border-bottom: 1px solid var(--ui-line); background: none; }
+.gm-job-centre .assistant-note:last-child { border-bottom: 0; }

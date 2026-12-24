@@ -7,6 +7,11 @@ import * as THREE from 'three';
 const shiny = 1;
 export const reflects = (...items: THREE.Object3D[]) => items.forEach(item => item.traverse(part => part.layers.enable(shiny)));
 
+/** Varnish shines where a lamp is mirrored in it, not evenly all over: an even shine is a haze that turns black paint grey. */
+export function varnished(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= .22;\nreflectedLight.indirectSpecular *= .4;');
+}
+
 export class Polish {
   on = true;
   private readonly target = new THREE.WebGLRenderTarget(1024, 560, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -20,6 +25,7 @@ export class Polish {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 onto;\nvarying vec4 vMirror;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = onto * modelMatrix * vec4(transformed, 1.);');
+      varnished(shader);
       // The other lamps would wash the shadows out. On the real thing they stay clear, so the boards take less light there.
       shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
         .replace('#include <opaque_fragment>', 'outgoingLight *= mix(.68, 1., getShadowMask());\n#include <opaque_fragment>').replace('#include <common>', '#include <common>\nuniform sampler2D mirror;\nuniform float gloss;\nvarying vec4 vMirror;')
