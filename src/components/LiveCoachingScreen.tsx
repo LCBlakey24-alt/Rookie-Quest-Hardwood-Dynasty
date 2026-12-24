@@ -219,9 +219,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           minute={time.total} atBreak={atBreak} finished={time.finished} home={displayed.home} away={displayed.away} grouped={quiet}
           neutral={match.neutralVenue} grade={match.presentation?.grade} sound={sound} onSound={onSound} />
         {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
-          ? <span>Pause to make substitutions or change tactics.</span>
-          : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>
-            <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
+          ? <span>Pause for substitutions. Tactics can change while playing.</span>
+          : <a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>}
+          <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></nav>}
       </div>
     </div>
     {waiting && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
@@ -310,8 +310,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           <p role="status" className="muted" key={`${row.playerId}-${row.cause}-${row.cap}`}>{row.cause}: {row.playerName} played {row.minutes} minutes on a {row.cap}-minute limit.</p>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
-      <fieldset className="panel" disabled={watching || time.finished}>
+      <fieldset className="panel" disabled={time.finished}>
         <legend id="live-tactics" tabIndex={-1}>Tactics for the next minute</legend>
+        {watching && <p role="status">Changes take effect at the next simulated minute; plays already underway remain unchanged.</p>}
         {live.adjustment && <p className="muted" role="status" aria-label="Plan familiarity">
           {adjustment.attack || adjustment.defence
             ? `Adjusting: ${[adjustment.attack ? `offence ${adjustment.attack} min` : '', adjustment.defence ? `defence ${adjustment.defence} min` : ''].filter(Boolean).join(' · ')}. Execution takes a temporary hit.`
@@ -333,7 +334,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           <option value="">No set play</option>
           {setPlays.map((name) => <option key={name}>{name}</option>)}
         </select><span className="muted">{play ? playNotes[play].fit : coach ? `${coach.name} favours ${coach.preferredPlay}.` : 'Use your standard offence.'}</span></label>}
-        {match.playbookEnabled && play && !watching && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
+        {match.playbookEnabled && play && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
           {pair ? `Pair on court next minute: ${pair.handler.name} → ${pair.receiver.name}.`
             : `No matching pair in this five. Look for ${playNotes[play].fit}.`}
         </p>}

@@ -24,7 +24,7 @@ export function MatchView({ dimension, onDimension, coverage, onCoverage, speed,
     <h2 id="match-view-title">How do you want to watch?</h2>
     <div role="group" aria-label="View">
       <Choice icon={<Box aria-hidden="true" />} title="3D match" chosen={dimension === '3d'} disabled={!able} pick={() => onDimension('3d')}>
-        {!able ? 'This computer cannot draw it.' : canDraw3D(true) ? 'Watch the players from the stands.' : 'Watch the players from the stands. It may be slow on this computer.'}
+        {!able ? 'WebGL 2 is unavailable in this browser. Use the 2D view, or check your browser graphics settings.' : canDraw3D(true) ? 'Watch the players from the stands.' : 'Watch the players from the stands. It may be slow on this computer.'}
       </Choice>
       <Choice icon={<LayoutPanelTop aria-hidden="true" />} title="2D court" chosen={dimension === 'flat'} pick={() => onDimension('flat')}>
         Read each play from above, like a tactics board.

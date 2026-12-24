@@ -334,6 +334,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [nablProgress, setNablProgress] = useState<string | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
   const [pendingMatch, setPendingMatch] = useState<PendingMatch | null>(initialSave?.pendingMatch ?? null);
+  const livePendingRef=useRef(pendingMatch);
+  useLayoutEffect(()=>{livePendingRef.current=pendingMatch},[pendingMatch]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavToggle = useRef<HTMLButtonElement>(null);
@@ -1500,10 +1502,17 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handleLiveTick() {
-    if (!pendingMatch?.live) return;
+    const current=livePendingRef.current;
+    if (!current?.live) return;
     runSimAction(() => {
-      const live = tickLiveCoaching(pendingMatch.match, pendingMatch.live!, simulationRng);
-      if (live !== pendingMatch.live) setPendingMatch({ ...pendingMatch, live });
+      const live = tickLiveCoaching(current.match, current.live!, simulationRng);
+      if (live !== current.live) {
+        const next={...current,live};
+        // Update synchronously outside React's updater (the simulation consumes RNG).
+        // Live control events therefore never roll back a completed minute.
+        livePendingRef.current=next;
+        setPendingMatch(next);
+      }
     });
   }
 
@@ -1911,7 +1920,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
         onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
-        onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
+        onTactics={(tactics) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || liveTime(current.live).finished) return;
+          const next={...current,live:{...current.live,tactics}};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
         exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'}
         sound={presentation.sound} onSound={sound => setPresentation(current => ({ ...current, sound }))} />
       </div>
