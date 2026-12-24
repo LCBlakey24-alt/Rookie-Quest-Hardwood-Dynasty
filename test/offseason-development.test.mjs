@@ -76,14 +76,15 @@ test('Coach Live consumes the trained rating against Press', () => {
   const after = foundation(improved);
   assert.equal(before.away.tactics.defensiveStyle, 'Press');
   let affected = 0;
-  for (let key = 1; key <= 150; key++) {
-    // A whole quarter per seed: engine 6 softened per-roll rating swings and in
-    // engine 7 the ball is not always in this player's hands, so a shorter
-    // window is too small to reliably catch the trained hand.
+  for (let key = 1; key <= 75; key++) {
+    // A whole half per seed: engine 6 softened per-roll rating swings, in
+    // engine 7 the ball is not always in this player's hands and from engine 8
+    // a reserve waits several minutes for a turn, so a shorter window is too
+    // small to reliably catch the trained hand.
     const step = (m) => {
       const rng = createSeededRng(key);
       let live = startLiveCoaching(m, 'home');
-      for (let i = 0; i < 10; i++) live = tickLiveCoaching(m, live, rng);
+      for (let i = 0; i < 20; i++) live = tickLiveCoaching(m, live, rng);
       return live;
     };
     if (JSON.stringify(step(before)) !== JSON.stringify(step(after))) affected++;

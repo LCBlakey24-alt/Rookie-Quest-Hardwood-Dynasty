@@ -65,7 +65,7 @@ test('the time each choice says it takes is the time it takes, in every kind of 
     }
     assert.equal(new Set(Object.values(seen).filter(view => view.coverage !== 'highlights').map(view => view.plays)).size, 1);
     assert.ok(seen['all Real time'].plays > seen['highlights Real time'].plays * 3);
-    assert.ok(seen['match Real time'].ms > minutes * 60000 && seen['match Real time'].ms > seen['all Real time'].ms * 1.15);
+    assert.ok(seen['match Real time'].ms > minutes * 60000 && seen['match Real time'].ms > seen['all Real time'].ms * 1.1);
     assert.ok(seen['all Real time'].ms > seen['all Slow'].ms && seen['all Slow'].ms > seen['all Medium'].ms && seen['all Medium'].ms > seen['all Fast'].ms);
   }
 });

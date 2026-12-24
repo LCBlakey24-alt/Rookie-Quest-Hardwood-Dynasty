@@ -660,3 +660,26 @@ League averages are meant to stay where they were. Six hundred games a league on
 Assists are shared more widely than before, because the pass that makes the shot now comes from whoever the action says.
 
 Basketball IQ is worth a modest edge. The same 500 BSBL games were played three times with only one side's IQ moved. Unchanged, that side won 49% of them. With 12 points less it won 41%, by a margin about 3 points a game worse, and turned the ball over 14.1 times instead of 13.3. With 12 more it won 54%, about 2 points a game better, with 12.4 turnovers. One win rate from 500 games can be out by about 4 points either way, so read these as a direction and a rough size.
+
+---
+
+# Possession engine 8: players stay on for a stint
+
+*December 2026*
+
+The automatic rotation used to put on whichever five were furthest behind their planned minutes, every minute. The totals came out right, but about three players a side changed each minute, and a starter's usual spell on the floor was a minute and a half.
+
+From engine 8 a coach looks at the bench at the start of a period and every second minute after it. Somebody comes off only when a teammate on the bench is at least two minutes further behind their share. Foul-outs, workload caps and the manager's own changes still take effect at once. Engines 3 to 7 are unchanged, and a match that was already under way finishes on the engine it started with. `src/game/liveCoaching.ts` keeps who is on the floor in `onCourt`, which is saved with a match in progress and checked when it loads.
+
+Five hundred matches on the same seeds, half under BSBL rules and half under NABL rules:
+
+| | Engine 7 | Engine 8 |
+| --- | --- | --- |
+| Average stint | 1.5 minutes | 6.0 minutes |
+| Average distance from planned minutes | 0.9 | 1.3 |
+| Most minutes in a team | 31.1 | 30.3 |
+| Points per team | 119.8 | 119.5 |
+| Home wins | 299 | 281 |
+| Average strain of the players on court | 3.0 | 5.0 |
+
+Longer stints mean players on the floor are a little more tired, so resting somebody is now a real choice.

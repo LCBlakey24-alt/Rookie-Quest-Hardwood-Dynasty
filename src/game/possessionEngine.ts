@@ -107,10 +107,10 @@ function selectZone(shooter: Active, court: Court, rng: Rng, play?: SetPlay): Sh
   return weighted(shotZones, (zone) => base[zone] * playZoneWeight(play, zone), rng);
 }
 
-export type PossessionEngineVersion = 3 | 4 | 5 | 6 | 7;
-export const LATEST_POSSESSION_ENGINE: PossessionEngineVersion = 7;
+export type PossessionEngineVersion = 3 | 4 | 5 | 6 | 7 | 8;
+export const LATEST_POSSESSION_ENGINE: PossessionEngineVersion = 8;
 /** The versions a saved match may name. Anything else is an older fixture that finishes by its own rules. */
-export const isPossessionEngine = (version: unknown): version is PossessionEngineVersion => [3, 4, 5, 6, 7].includes(version as number);
+export const isPossessionEngine = (version: unknown): version is PossessionEngineVersion => [3, 4, 5, 6, 7, 8].includes(version as number);
 
 // Version 6 reads the scoreboard. A side protecting a big lead manages the
 // game: it takes fewer risks, rests its intensity and gives a little back,

@@ -47,6 +47,8 @@ export type LiveCoaching = {
   personalFouls?: LivePersonalFouls;
   adjustment?: PlanAdjustment;
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
+  /** Who finished the last minute on the floor. Engine 8 keeps them on for a stint. Matches begun before it lack this. */
+  onCourt?: Record<End, string[]>;
 };
 
 const blank = (): LiveQuarter => ({ homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [], minutes: 0 });
@@ -124,13 +126,20 @@ export function eligibleLivePlayers(match: MatchAtBreak, live: LiveCoaching) {
   return own.team.roster.filter((p) => ids.has(p.id));
 }
 
+/** From engine 8 nobody is taken off until somebody on the bench is this many minutes further behind their share than they
+ * are, and a coach looks at the bench at the start of a period and every second minute after it. Before it the five furthest
+ * behind played each minute, which changed about three of them every minute. */
+const stintMargin = 2;
+
 function liveRotationOrder(match: MatchAtBreak, live: LiveCoaching, end: End) {
   const side = match[end];
   const ids = new Set((side.workload === undefined ? permitted(side) : side.team.roster).map((p) => p.id));
   const played = liveMinutesPlayed(live, end);
   const { total } = liveTime(live);
+  const staying = (match.engineVersion ?? 0) >= 8 ? live.onCourt?.[end] : undefined, settled = live.periods.at(-1)!.minutes % 2 === 1;
   const priority = (entry: Side['rotation'][number]) =>
-    (entry.minutes / (regulationPeriods(live.rules) * quarterLength(live.rules))) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0);
+    (entry.minutes / (regulationPeriods(live.rules) * quarterLength(live.rules))) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0)
+    + (staying?.includes(entry.playerId) ? settled ? 1000 : stintMargin : 0);
   return side.rotation.filter(({ playerId }) => ids.has(playerId) && playerFoulCount(live.personalFouls, end, playerId) < foulOutAt(live))
     .sort((a, b) => priority(b) - priority(a)).map((p) => p.playerId);
 }
@@ -342,7 +351,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const manualFive = automatic ? null : proposedManual;
   if (automatic && !silent) events.push({line: `${mark} · Workload cap: automatic rotation takes over for the next minute.`});
   const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
-  return { ...state, manualFive, ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
+  return { ...state, manualFive, ...((match.engineVersion ?? 0) >= 8 ? { onCourt: { home: personal?.finalFive.home ?? homeFive, away: personal?.finalFive.away ?? awayFive } } : {}), ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
     ...(silent ? {} : {
       ...(plays && { court: recordMinute(state.court, { period: index, home: homeFive, away: awayFive, fromHome: time.home, fromAway: time.away, plays }) }),
       lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)],
@@ -399,6 +408,10 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
       && (event.points === undefined || ([0, 1, 2, 3].includes(event.points) && !!event.side))))) return false;
   if (live.strain !== undefined && (!match.onCourtFatigue ||
     !(['home','away'] as const).every((side) => validCourtStrain(live.strain?.[side], new Set(match[side].team.roster.map((p) => p.id)))))) return false;
+  if (live.onCourt !== undefined && !(['home','away'] as const).every((side) => {
+    const five = live.onCourt?.[side], roster = new Set(match[side].team.roster.map((p) => p.id));
+    return Array.isArray(five) && five.length <= 5 && new Set(five).size === five.length && five.every((id) => roster.has(id));
+  })) return false;
   if (live.adjustment !== undefined && (!live.adjustment ||
     ![live.adjustment.attack, live.adjustment.defence].every((n) => Number.isInteger(n) && n >= 0 && n <= maxAdjustment))) return false;
   const regulation = regulationPeriods(live.rules) * quarterLength(live.rules);

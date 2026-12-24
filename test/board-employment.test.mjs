@@ -81,7 +81,7 @@ function completeCareer(){
  // Include one complete box score so the former club's player archive is exercised after a job change.
  const home=regularResults.find(game=>game.homeTeamId===managed.id);
  const played=simulateGame(managed,teams.find(club=>club.id===home.awayTeamId),
-   {rng:createSeededRng(0),competitionRulesId:competitions.BSBL.id});
+   {rng:createSeededRng(2),competitionRulesId:competitions.BSBL.id});
  assert.equal(played.winnerTeamId,home.awayTeamId);
  Object.assign(home,played);
  const standings=calculateStandings(teams,regularResults,{drawSeed:'813:1'});
