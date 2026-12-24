@@ -478,14 +478,14 @@ export function enableControllerFocus() {
     hideHints();
     if (event.defaultPrevented || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey ||
       !(event.target instanceof HTMLElement)) return;
-    // The club search is a single-line field in a spatial menu. Up/down leave it;
+    // Search fields are single-line fields in spatial menus. Up/down leave them;
     // left/right still edit text until the caret reaches the relevant edge.
-    // Escape leaves this field without discarding the search or the career setup.
-    if (!event.isComposing && event.target instanceof HTMLInputElement &&
-        event.target.matches('.club-finder .club-search input[type=search]')) {
+    if (!event.isComposing && event.target instanceof HTMLInputElement && event.target.type === 'search') {
       const search = event.target;
-      if (event.key === 'Escape') {
-        search.closest('.club-finder')?.querySelector<HTMLButtonElement>('.shortlist-switch')?.focus();
+      const clubFinder = search.closest('.club-finder');
+      // Escape leaves club search without discarding its query or career setup.
+      if (event.key === 'Escape' && clubFinder) {
+        clubFinder.querySelector<HTMLButtonElement>('.shortlist-switch')?.focus();
         event.preventDefault();
         return;
       }
@@ -495,7 +495,22 @@ export function enableControllerFocus() {
       if (event.key.startsWith('Arrow') && directions.includes(dir) &&
           (dir === 'up' || dir === 'down' || atEdge)) {
         event.preventDefault();
+        // Go to the first actual result rather than jumping into the adjacent league list.
+        if (dir === 'down' && clubFinder) {
+          const result = clubFinder.closest('.team-select-screen')?.querySelector<HTMLElement>('[data-club-offer]:not(:disabled)');
+          const target = result && usable(result) ? result : clubFinder.querySelector<HTMLElement>('.shortlist-switch');
+          if (target) { target.focus(); return; }
+        }
         moveFocus(dir);
+        // Empty result lists can leave no control geometrically below the search.
+        // In that case take the next (or previous) usable control in this area.
+        if (document.activeElement === search && (dir === 'up' || dir === 'down')) {
+          const area = currentDialog() ?? search.closest('.content-area, .team-select-screen') ?? document;
+          const items = Array.from(area.querySelectorAll<HTMLElement>(focusable))
+            .filter(control => usable(control) && !control.hasAttribute('data-dpad-skip'));
+          const index = items.indexOf(search);
+          if (index >= 0 && items.length > 1) items[(index + (dir === 'down' ? 1 : -1) + items.length) % items.length]?.focus();
+        }
         return;
       }
     }
