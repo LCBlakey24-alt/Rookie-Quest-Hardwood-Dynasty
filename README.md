@@ -16,7 +16,7 @@ The specification distinguishes the default branch, development candidates and t
 
 [Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
 
-[Console layout design and screen-by-screen acceptance](docs/CONSOLE_LAYOUT.md)
+[Console layout design and screen-by-screen acceptance](docs/CONSOLE_LAYOUT.md) · [Single-screen desktop and console roadmap](docs/SINGLE_SCREEN_DESKTOP_CONSOLE.md)
 
 [Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
 

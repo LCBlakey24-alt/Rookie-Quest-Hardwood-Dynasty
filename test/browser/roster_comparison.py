@@ -62,6 +62,7 @@ def audit_roster(browser, layout):
     trigger.click()
     button('Open tactics').click()
     button('Bench · Archie Voss').click()
+    page.get_by_role('button',name='Manual minutes',exact=True).click()
     expected = page.get_by_label('Archie Voss expected minutes').input_value()
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)
     page.reload()

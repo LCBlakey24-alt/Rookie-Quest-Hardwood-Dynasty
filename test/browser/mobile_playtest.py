@@ -39,6 +39,7 @@ with sync_playwright() as pw:
         page.get_by_role('button', name='Career menu', exact=True).tap()
         expect(nav).to_be_visible()
         page.get_by_role('button', name='Tactics', exact=True).tap()
+        page.get_by_role('button', name='Manual minutes', exact=True).tap()
         expect(nav).not_to_be_visible()
         expect(page.get_by_text('Bench Rotation', exact=True)).to_be_visible()
         minutes = page.get_by_role('spinbutton', name='Dante Vale expected minutes')
