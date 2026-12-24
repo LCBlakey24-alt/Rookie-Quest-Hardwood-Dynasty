@@ -431,10 +431,11 @@ test('same-overall specialists and creators create different match outcomes in t
 
 test('shot zones, turnover chances, points, assists and live rebounds reconcile for the whole match', () => {
   const zones = ['rim','paint','mid','corner','above'];
+  let offTheLine = 0, thrown = 0;
   for (let i = 0; i < 80; i++) {
     const result = simulateGame(teams[i % teams.length], teams[(i + 5) % teams.length], { rng: createSeededRng(Math.imul(i + 7, 2654435761) >>> 0) });
     const allRows = [...result.homeBoxScore, ...result.awayBoxScore];
-    let misses = 0;
+    let misses = 0, throws = 0;
     for (const side of ['home','away']) {
       const rows = result[side + 'BoxScore'];
       assert.equal(total(rows,'points'), result[side + 'Score']);
@@ -444,6 +445,7 @@ test('shot zones, turnover chances, points, assists and live rebounds reconcile 
         assert.ok(s.turnovers <= s.used && s.oreb <= p.rebounds);
         let points = s.ft[0];
         assert.ok(s.ft[0] <= s.ft[1]);
+        throws += s.ft[1] - s.ft[0];
         for (const zone of zones) {
           const [made, attempted] = s.zones[zone];
           assert.ok(made >= 0 && made <= attempted);
@@ -455,8 +457,12 @@ test('shot zones, turnover chances, points, assists and live rebounds reconcile 
       }
       assert.ok(total(rows,'assists') <= fieldGoals);
     }
-    assert.equal(total(allRows,'rebounds'), misses);
+    // Every missed shot is rebounded, and so is a missed free throw when it was the last of its set.
+    const extra = total(allRows,'rebounds') - misses;
+    assert.ok(extra >= 0 && extra <= throws, `${extra} rebounds from ${throws} missed free throws`);
+    offTheLine += extra; thrown += throws;
   }
+  assert.ok(offTheLine > thrown * .4 && offTheLine < thrown * .9, `${offTheLine} of ${thrown}`);
 });
 
 
