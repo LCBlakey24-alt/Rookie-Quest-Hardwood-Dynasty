@@ -43,6 +43,7 @@ import './styles/week-bar.css';
 import './styles/page-pieces.css';
 import './styles/interface.css';
 import './styles/console-preview.css';
+import './styles/mobile-landscape.css';
 
 
 const removeControllerFocus = enableControllerFocus();
