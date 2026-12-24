@@ -2385,7 +2385,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
         {activeView === 'Free Agents' && <FreeAgentsScreen key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
-          market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive}
+          market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive} approvedWageLimit={replacementWageLimit(careerHistory,selectedTeam)}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
           publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
@@ -2506,7 +2506,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onSave={(plan) => setCareerHistory((history) => saveFanConsultation(history, plan, currentSeason))} />
         </>}
         {activeView === 'Staff' && (<>
-          <StaffScreen key={selectedTeam.id} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
+          <StaffScreen key={selectedTeam.id} history={careerHistory} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}

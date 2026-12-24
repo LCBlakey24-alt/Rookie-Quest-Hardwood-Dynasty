@@ -1,3 +1,5 @@
+import { StaffDirectory } from './StaffDirectory';
+import type { CareerHistory } from '../types/careerSave';
 import { useCurrency } from './useCurrency';
 import { StaffOutfitCollection } from './StaffGarment';
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
@@ -28,11 +30,13 @@ type StaffScreenProps = {
   currentSeason: number;
   blocked?: boolean;
   employedElsewhere?: ReadonlySet<string>;
+  history: CareerHistory;
 };
 
-export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, currentSeason, blocked }: StaffScreenProps) {
+export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, currentSeason, blocked, history }: StaffScreenProps) {
   const { exact: money } = useCurrency();
   const [recruiting, setRecruiting] = useState(false);
+  const [directory,setDirectory]=useState(false);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
   const staffCandidates = candidatesForDepartment(routine.department);
@@ -55,9 +59,11 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
     && !routine.department?.renewals?.[member.id]);
 
   const staffNavigation = <nav className="staff-market-nav" aria-label="Staff pages">
-    <button type="button" className={recruiting ? 'option-button' : 'option-button active'} aria-pressed={!recruiting} onClick={() => setRecruiting(false)}>Club Staff</button>
-    <button type="button" className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting} onClick={() => setRecruiting(true)}>Staff Recruitment</button>
+    <button type="button" className={recruiting ? 'option-button' : 'option-button active'} aria-pressed={!recruiting&&!directory} onClick={() => {setRecruiting(false);setDirectory(false)}}>Club Staff</button>
+    <button type="button" className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting&&!directory} onClick={() => {setRecruiting(true);setDirectory(false)}}>Staff Recruitment</button>
+    <button type="button" className={directory?"option-button active":"option-button"} aria-pressed={directory} onClick={()=>{setDirectory(true);setRecruiting(false)}}>All Staff</button>
   </nav>;
+  if(directory)return <section className="staff-screen">{staffNavigation}<StaffDirectory team={team} department={routine.department} history={history} season={season} onRecruit={()=>{setDirectory(false);setRecruiting(true)}}/></section>;
 
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}
@@ -145,13 +151,14 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
                 disabled={blocked} onClick={()=>{setRenewId(member.id);}}>Renew {member.name}</button>}
               {hire && (releaseId === member.id ? <>
                 <p className="muted">Release this hire? Practice or lineup duties return to the starter staff. Recurring match reviews stop if this person writes them. {renewal && "Their signed renewal will also be cancelled."}</p>
-                <button className="secondary-action" onClick={() => {
+                <button className="secondary-action" disabled={blocked} onClick={() => {
+                  if(blocked)return;
                   onChange((current) => ({ ...current, department: releaseStaff(current.department, member.id),
                     ...(current.reportLeadId === member.id ? { reportLeadId: undefined } : {}) }));
                   setReleaseId(null);
                 }}>Confirm release {member.name}</button>
                 <button className="secondary-action" onClick={() => setReleaseId(null)}>Cancel release</button>
-              </> : <button className="secondary-action" onClick={() => setReleaseId(member.id)}>Release {member.name}</button>)}
+              </> : <button className="secondary-action" disabled={blocked} onClick={() => setReleaseId(member.id)}>Release {member.name}</button>)}
             </StaffCard>;
           })}
         </div>

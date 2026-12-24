@@ -1,3 +1,5 @@
+import { canSubmitFreeAgentOffer } from '../game/freeAgents';
+import { defaultNegotiatedTerms } from '../game/contractNegotiation';
 import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useCurrency } from './useCurrency';
 import { transferAgent } from '../game/transferAgents';
@@ -25,16 +27,19 @@ type FreeAgentsScreenProps = {
   decisions: MarketDecision[];
   matchInProgress: boolean;
   nextSeason?: number;
+  approvedWageLimit?: number;
 };
 
-export function FreeAgentsScreen({ children, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ children, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers, approvedWageLimit }: FreeAgentsScreenProps) {
   const { compact: formatMoney } = useCurrency();
   const [query, setQuery] = useState(initialQuery ?? '');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
+  const [affordableOnly,setAffordableOnly]=useState(false);
   const shortlist = shortlistIds(recruitment.history);
   const availableFreeAgents = filterRecruitmentMarket(market, query, position)
     .filter((entry) => !shortlistedOnly || shortlist.includes(entry.player.id))
+    .filter(entry=>!affordableOnly||canSubmitFreeAgentOffer(entry.player,team,Boolean(nextSeason),{lastWage:entry.departure?.annualWage,replacementWageLimit:approvedWageLimit,negotiatedTerms:defaultNegotiatedTerms(entry,team)}).approved)
     .sort((a, b) => a.player.name.localeCompare(b.player.name, 'en-GB') || a.player.id.localeCompare(b.player.id));
   const publicStats = useMemo(() => publicRecruitmentIndex(history, new Set(market.map(({ player }) => player.id)), publicGames),
     [history, market, publicGames]);
@@ -81,6 +86,7 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
             {['All', 'PG', 'SG', 'SF', 'PF', 'C'].map((value) => <option key={value}>{value}</option>)}
           </select></label>
           <label><input type="checkbox" checked={shortlistedOnly} onChange={(event) => setShortlistedOnly(event.target.checked)} /> Shortlisted only</label>
+          <label><input type="checkbox" checked={affordableOnly} onChange={e=>setAffordableOnly(e.target.checked)}/> Can afford and register (opening terms)</label>
           <small role="status">{availableFreeAgents.length} shown</small>
         </div>
         {matchInProgress && <p className="muted">Finish the match before making a contract offer.</p>}
