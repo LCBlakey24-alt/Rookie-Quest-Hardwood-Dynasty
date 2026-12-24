@@ -43,14 +43,15 @@ Steam allows 300 characters.
 > Everyone in the dressing room wants something. Promise minutes, offer support or set a challenge, and live with the result. A broken promise can end in a transfer request.
 >
 > **Coach every game**
-> Watch each game unfold in 3D from the sideline, courtside or under the basket, or switch to a flat tactical court. Pause at any time to change the line-up, the pace, the defence or the set play. Short of time? Jump to half-time or play the whole game in one click.
+> Watch the full match in 3D from the sideline, courtside or under the basket, or just the highlights. Your team runs real plays, and a flat tactical court shows how they work. Pause at any time to change the line-up, the pace, the defence or the set play. Short of time? Jump to half-time or play the whole game in one click.
 >
 > **Run the club**
 > Set the training week, hire staff, work within the wage budget, improve your arena and keep the board on your side. Lose their trust and you may be looking for another job.
 >
 > **Features**
 > - 17 leagues and 290 clubs, every one playable, each with its own colours, crest and uniforms
-> - Live 3D matches with five cameras, instant replays, shot maps and full match reports
+> - Live matches in 3D or 2D, in full or as highlights, with five cameras, instant replays, shot maps and match reports
+> - Players and their basketball IQ decide how each play is run, with each league's own court lines and referee signals
 > - A transfer market with rival bids, agents, loans and deadlines
 > - Player personalities, promises and partnerships
 > - Careers that run for season after season, with awards, records and club history
