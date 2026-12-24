@@ -79,7 +79,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
       </div>
       {!selection && <EmptyPlayerCard>Choose a player from the list to set a wage, a length and a promise of minutes.</EmptyPlayerCard>}
       {selection && <>
-        {chosen && <PlayerCard player={chosen} facts={[['Agent', transferAgent({ id: chosen.id }).name], ['Style', chosen.archetype]]} />}
+        {chosen && <PlayerCard player={chosen} facts={[['Agent', transferAgent({ id: chosen.id }).name]]} />}
         <div className="option-row contract-term-inputs">
           <WageInput key={selection.id} label="Annual salary" minimum={1000} maximum={1000000} step={1000}
             value={selection.terms.annualWage} onChange={annualWage => patch({ annualWage })} />
@@ -106,7 +106,7 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
       {market.length ? <ul className="person-list">{market.map(({ player }) => <li key={player.id}>
         <button type="button" aria-pressed={selection?.id === player.id} disabled={lock} onClick={() => choosePlayer(player.id)}>
           <PlayerPortrait player={player} compact decorative />
-          <span><strong>{player.name}</strong><small>{player.position} · Age {player.age} · {player.archetype}</small></span>
+          <span><strong>{player.name}</strong><small>{player.position} · Age {player.age}</small></span>
         </button>
       </li>)}</ul> : <p className="muted">Nobody is available right now.</p>}
     </article>

@@ -123,28 +123,44 @@
   .gm-career-view .meter-fill { border-radius: 99px; background: var(--club-accent) !important; }
   .gm-career-view :is(.role-pill, .position-pill:not(:has(select))) { padding: .2rem .5rem; border: 0; border-radius: var(--ui-radius); background: var(--ui-5) !important; color: var(--ui-10); font-size: .76rem; font-weight: 680; }
 
+  /* --- Player page ----------------------------------------------------------------------------- */
+  .gm-profile { --gm-teal: var(--club-accent); --gm-orange: var(--club-accent); --gm-ink: var(--ui-4); gap: .75rem; padding: 0; border: 0; background: none; }
+  .gm-profile .gm-profile-kicker { color: var(--club-accent); font-size: .74rem; letter-spacing: .09em; }
+  .gm-profile .gm-profile-hero { padding: 1.2rem 1.6rem 1.2rem 1.2rem; border: 0; border-block-end: 3px solid var(--club-accent); border-radius: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--club-accent) 26%, var(--ui-3)), var(--ui-3) 58%); }
+  .gm-profile .gm-profile-identity { gap: 1.3rem; }
+  .gm-profile .gm-profile-hero h2 { font-family: var(--ui-display); font-size: clamp(2.3rem, 4vw, 3.9rem); font-weight: 800; letter-spacing: .005em; line-height: .95; text-transform: uppercase; }
+  .gm-profile .gm-profile-ratings > div { min-width: 5.6rem; border: 0; border-radius: var(--ui-radius); background: rgb(8 11 16 / .5); }
+  .gm-profile .gm-profile-ratings strong { font-family: var(--ui-display); font-size: 2.3rem; line-height: 1.05; }
+  .gm-profile .gm-profile-switcher { gap: 0; padding: 0; border-block-end: 1px solid var(--ui-line-strong); }
+  .gm-profile > .gm-profile-switcher .gm-profile-button { min-height: 2.9rem; padding-inline: 1.15rem; border: 0; border-radius: 0; background: none; color: var(--ui-9); }
+  .gm-profile > .gm-profile-switcher .gm-profile-button:hover { color: var(--ui-11); background: var(--ui-3); }
+  .gm-profile > .gm-profile-switcher .gm-profile-button[aria-pressed="true"] { color: var(--ui-11); background: var(--ui-3); box-shadow: inset 0 -3px var(--club-accent); }
+  .gm-profile .gm-profile-metrics > div { border: 0; border-radius: var(--ui-radius); background: var(--ui-4); }
+
   /* --- Controls ------------------------------------------------------------------------------- */
-  .gm-career-view :is(.primary-action, .secondary-action, .option-button) { border-radius: var(--ui-radius); font-weight: 660; letter-spacing: 0; transition: background-color .14s, border-color .14s, color .14s, filter .14s; }
-  .gm-career-view .primary-action { font-weight: 740; }
-  .gm-career-view .primary-action:not(:disabled):hover { filter: brightness(1.08); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) :is(.primary-action, .secondary-action, .option-button) { border-radius: var(--ui-radius); font-weight: 660; letter-spacing: 0; transition: background-color .14s, border-color .14s, color .14s, filter .14s; }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) .primary-action { font-weight: 740; }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) .primary-action:not(:disabled):hover { filter: brightness(1.08); }
   .club-branded .gm-career-view .primary-action:not(.danger-action):disabled { border-color: var(--ui-line) !important; background: var(--ui-4) !important; color: var(--ui-8) !important; opacity: 1 !important; filter: none; }
-  .gm-career-view :is(.secondary-action, .option-button):not(:disabled) { border-color: var(--ui-line-strong) !important; background: var(--ui-4) !important; color: var(--ui-11); }
-  .gm-career-view :is(.secondary-action, .option-button):not(:disabled):hover { border-color: var(--ui-7) !important; background: var(--ui-5) !important; }
-  .gm-career-view .option-button:not(:disabled):is(.active, [aria-pressed=true]) {
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) :is(.secondary-action, .option-button):not(:disabled) { border-color: var(--ui-line-strong) !important; background: var(--ui-4) !important; color: var(--ui-11); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) :is(.secondary-action, .option-button):not(:disabled):hover { border-color: var(--ui-7) !important; background: var(--ui-5) !important; }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) .option-button:not(:disabled):is(.active, [aria-pressed=true]) {
     border-color: var(--club-accent) !important; background: color-mix(in srgb, var(--club-accent) 14%, var(--ui-3)) !important; color: var(--club-accent) !important;
   }
-  .gm-career-view :is(.secondary-action, .option-button):disabled { border: 1px solid var(--ui-line) !important; background: none !important; color: var(--ui-8); }
-  .gm-career-view select, .gm-career-view input:is([type=text], [type=search], [type=number], :not([type])) { border-color: var(--ui-line-strong); border-radius: var(--ui-radius); background-color: var(--ui-2); }
-  .gm-career-view :is(select, input):hover { border-color: var(--ui-7); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) :is(.secondary-action, .option-button):disabled { border: 1px solid var(--ui-line) !important; background: none !important; color: var(--ui-8); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) select, :is(.gm-career-view, .halftime-screen, .gm-setup-page) input:is([type=text], [type=search], [type=number], :not([type])) { border-color: var(--ui-line-strong); border-radius: var(--ui-radius); background-color: var(--ui-2); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) :is(select, input):hover { border-color: var(--ui-7); }
+  .gm-setup-page .club-offer-link:not(:disabled) { border: 0 !important; background: none !important; color: var(--club-accent, var(--ui-11)); }
+  .gm-setup-page .club-offer-link:not(:disabled):hover { background: var(--ui-4) !important; }
 
   /* Folded sections all open the same way: a chevron that turns. */
-  .gm-career-view details > summary:not(:has(svg)) { list-style: none; }
-  .gm-career-view details > summary:not(:has(svg))::-webkit-details-marker { display: none; }
-  .gm-career-view details > summary:not(:has(svg))::before {
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) details > summary:not(:has(svg)) { list-style: none; }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) details > summary:not(:has(svg))::-webkit-details-marker { display: none; }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) details > summary:not(:has(svg))::before {
     content: ""; display: inline-block; width: .42em; height: .42em; margin-inline: .15em .7em; border: solid var(--ui-8); border-width: 0 2px 2px 0; transform: translateY(-.12em) rotate(-45deg); transition: transform .16s;
   }
-  .gm-career-view details[open] > summary:not(:has(svg))::before { transform: translateY(-.2em) rotate(45deg); }
-  .gm-career-view details > summary:hover { color: var(--ui-11); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) details[open] > summary:not(:has(svg))::before { transform: translateY(-.2em) rotate(45deg); }
+  :is(.gm-career-view, .halftime-screen, .gm-setup-page) details > summary:hover { color: var(--ui-11); }
 }
 }
 .gm-game-signature { opacity: .55; }

@@ -169,7 +169,7 @@ test('matchday, board and job-centre panels outside the BSBL show the league’s
 
   const board = startBoardEmployment(club, 1, clubGames('FPL', club.id).length);
   const panel = renderIn('FPL', createElement(BoardEmploymentPanel, { board, clubName: club.name }));
-  assert.match(panel, /Player wages: €[\d,]+ \/ €[\d,]+ per year/);
+  assert.match(panel.replace(/<\/?b>/g, ''), /Player wages: €[\d,]+ \/ €[\d,]+ per year/);
   assert.match(panel, /annual player wage ceiling €[\d,]+/);
   assert.doesNotMatch(panel, /£| FU/);
 

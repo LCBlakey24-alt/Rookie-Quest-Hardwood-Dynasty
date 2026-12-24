@@ -1,0 +1,46 @@
+/* Half-time: the score across the top, the one decision under it, then the numbers behind the score. */
+.half-time-page.halftime-screen { box-sizing: border-box; max-width: 92rem; margin: 0 auto; padding: 1rem clamp(.75rem, 2vw, 2rem) 3rem; box-shadow: 0 0 0 100vmax var(--club-canvas, var(--ui-0)); clip-path: inset(0 -100vmax); }
+.half-time-bar { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem; margin-block-end: .9rem; }
+.half-time-bar > .gm-calendar { flex: 1 1 24rem; margin: 0; }
+.half-time-bar > button { width: auto; margin: 0; }
+.half-time { display: grid; gap: .9rem; }
+.half-masthead {
+  padding: clamp(1rem, 2.4vw, 1.9rem); border-block-end: 3px solid var(--club-accent);
+  background: linear-gradient(90deg, #080b10f2 8%, #080b1094 62%, #080b1040), var(--venue-image, url('/art/nabl-arena.webp')) center 38% / cover;
+}
+.half-masthead h1 { margin: .1rem 0 .3rem; font-family: var(--ui-display); font-size: clamp(2.4rem, 4.4vw, 4rem); font-weight: 800; line-height: .95; text-transform: uppercase; }
+.half-masthead .muted { margin: 0 0 .5rem; color: var(--ui-10); }
+.half-masthead > details { width: fit-content; max-width: 100%; }
+.half-time .broadcast-board { margin: -.9rem 0 0; }
+.half-time h2 { margin: 0 0 .8rem; font-size: 1.12rem; }
+.half-decision .interval-read { margin: 0 0 1rem; padding-inline-start: .8rem; border-inline-start: 3px solid var(--club-accent); }
+.half-decision .interval-read > strong { color: var(--club-accent); }
+.half-paces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; margin-block-end: .9rem; }
+.half-pace { display: grid; grid-template-rows: auto 1fr auto; gap: .35rem; padding: .9rem 1rem 1rem; border: 1px solid transparent; border-radius: var(--ui-radius); background: var(--ui-4); }
+.half-pace[data-current] { border-color: var(--club-accent); background: color-mix(in srgb, var(--club-accent) 11%, var(--ui-4)); }
+.half-pace h3 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; font-size: 1.05rem; }
+.half-pace p { margin: 0 0 .5rem; color: var(--ui-9); }
+.half-time-page .half-pace > .secondary-action:not(:disabled) { background: var(--ui-5) !important; }
+.half-time-page .half-pace > button { width: 100%; min-height: 2.9rem; margin: 0; }
+.half-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: .9rem; }
+.half-sides { display: flex; justify-content: space-between; color: var(--ui-8); font-size: .78rem; font-weight: 750; letter-spacing: .08em; }
+.half-numbers { display: grid; gap: .7rem; margin: .4rem 0 0; }
+.half-compared { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "home label away" "share share share"; align-items: baseline; gap: .3rem .8rem; }
+.half-compared > dt { grid-area: label; color: var(--ui-9); font-size: .88rem; }
+.half-compared > dd { grid-area: home; margin: 0; color: var(--ui-9); font-weight: 600; font-variant-numeric: tabular-nums; }
+.half-compared > dd + dd { grid-area: away; text-align: end; }
+.half-compared[data-ahead="home"] > dt + dd, .half-compared[data-ahead="away"] > dd + dd { color: var(--ui-11); font-weight: 780; }
+.half-share { grid-area: share; display: grid; gap: 3px; height: .36rem; }
+.half-share > i { min-width: 0; background: var(--half-home); }
+.half-share > i + i { background: var(--half-away); }
+.half-compared[data-ahead="away"] .half-share > i:first-child, .half-compared[data-ahead="home"] .half-share > i:last-child { opacity: .42; }
+.half-leader-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.6rem; }
+.half-leaders > h3 { margin: 0; padding-block-end: .5rem; border-block-end: 2px solid var(--club-accent); font-size: .92rem; }
+.half-leaders ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.half-leaders li { display: grid; grid-template-columns: 2.9rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding-block: .55rem; border-block-end: 1px solid var(--ui-line); }
+.half-leaders li:last-child { border: 0; }
+.half-leaders .player-portrait { width: 100%; height: auto; aspect-ratio: 5 / 6; border: 0; border-radius: 3px; }
+.half-leaders li > span { display: grid; gap: .1rem; min-width: 0; }
+.half-leaders small { color: var(--ui-8); font-size: .78rem; font-weight: 600; }
+.half-leaders b { font-family: var(--ui-display); font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .half-time .broadcast-board { margin-block-start: -.9rem; } }

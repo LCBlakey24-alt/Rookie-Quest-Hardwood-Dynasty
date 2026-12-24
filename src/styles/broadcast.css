@@ -47,7 +47,7 @@
 @media(max-width:540px) {
   .opening-five ol { grid-template-columns:repeat(auto-fit,minmax(min(6rem,100%),1fr)); gap:.35rem; }
 }
-.live-coaching-page .broadcast-desk button[aria-pressed="true"] { outline:2px solid var(--club-accent); }
+.live-coaching-page .broadcast-desk button[aria-pressed="true"] { border-color:var(--club-accent) !important; }
 .result-scorecard details.result-uniforms { margin:.5rem 1rem; }
 .result-scorecard .gm-game-shot-chart { --gm-ink:var(--ui-2); --gm-border:var(--ui-7); --gm-text:var(--ui-11); --gm-teal:#6becd9; }
 .result-scorecard .gm-game-shot-chart button { justify-self:start; width:auto; }

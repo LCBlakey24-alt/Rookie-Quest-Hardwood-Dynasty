@@ -54,7 +54,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
     <section className="gm-job club-branded club-offer" aria-label="Club offer" data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
       <header className="offer-masthead" style={venueArt(startingGrade(team, league))}>
         <div className="offer-club-lockup">
-          <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={88} decorative />
+          <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={136} decorative />
           <div>
             <p className="offer-competition"><LeagueMark league={league} size={24} />{league} · GM job offer</p>
             <h1 ref={title} tabIndex={-1} className="club-identity-title"><ClubWordmark team={team} /></h1>
@@ -99,9 +99,9 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
             <h2>Squad in focus</h2>
             <ul className="offer-players">
               {featuredPlayers.map(player => <li key={player.id}>
-                <PlayerPortrait player={player} team={team} decorative compact />
-                <div><strong>{player.name}</strong><span>{player.position} · {player.age} years old{prospect?.id === player.id && ' · Development watch'}</span></div>
-                <div className="offer-rating"><b>{player.overall} <small>OVR</small></b>{prospect?.id === player.id && <span>Projected potential: {player.potential}</span>}</div>
+                <PlayerPortrait player={player} team={team} decorative />
+                <div><strong>{player.name}</strong><span>{player.position} · {player.age} years old</span>{prospect?.id === player.id && <span>Development watch · Projected potential: {player.potential}</span>}</div>
+                <div className="offer-rating"><b>{player.overall} <small>OVR</small></b></div>
               </li>)}
             </ul>
             <details className="offer-disclosure" onToggle={event => setSquadOpen(event.currentTarget.open)}>

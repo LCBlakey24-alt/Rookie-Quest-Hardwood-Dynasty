@@ -1,7 +1,7 @@
 /* The choice of 2D or 3D, and full game or highlights, before tip-off. */
 .match-view {
   display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:.6rem 1.2rem; margin:0;
-  padding:.85rem 1rem; color:var(--ui-11); background:var(--ui-3); border:1px solid var(--ui-6); border-radius:.4rem;
+  padding:.85rem 1rem; color:var(--ui-11); background:var(--ui-3); border:0; border-radius:var(--ui-radius);
 }
 .match-view h2, .match-view p { grid-column:1 / -1; margin:0; }
 .match-view h2 { font:800 1.45rem/1.1 "Barlow Condensed",sans-serif; }
@@ -11,11 +11,13 @@
 .match-view button {
   flex:1 1 9.2rem; min-width:0;
   display:flex; align-items:center; gap:.7rem; width:100%; min-height:max(44px,4rem); margin:0; padding:.6rem .8rem;
-  text-align:left; color:var(--ui-11); background:var(--ui-4); border:2px solid var(--ui-7); border-radius:.35rem; cursor:pointer;
+  text-align:left; color:var(--ui-11); background:var(--ui-4); border:2px solid transparent; border-radius:var(--ui-radius); cursor:pointer;
   font:inherit; white-space:normal;
 }
-.match-view button:hover:not(:disabled) { border-color:#ffcf81; }
-.match-view button[aria-pressed=true] { background:#ffcd8a; border-color:#ffcd8a; color:var(--ui-2); }
+.match-view button:hover:not(:disabled) { border-color:var(--ui-7); background:var(--ui-5); }
+.match-view button[aria-pressed=true] { background:color-mix(in srgb,var(--club-accent) 15%,var(--ui-4)); border-color:var(--club-accent); }
+.match-view button[aria-pressed=true] svg { color:var(--club-accent); }
+.match-view small { color:var(--ui-9); }
 .match-view button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
 .match-view button:disabled { opacity:.6; cursor:not-allowed; }
 .match-view svg { width:1.5rem; height:1.5rem; flex:none; }

@@ -20,6 +20,15 @@
   border: 1px solid var(--ui-6) !important;
 }
 .live-match-workspace > :not(.gm-calendar, button) { grid-column: 1 / -1; }
+/* At home the crowd and the look inside the arena share the top row, so the court starts higher up the screen. */
+@media (min-width: 901px) {
+  .live-coaching-page.content-area:has(.arena-interior),
+  body.controller-input .live-coaching-page .live-match-workspace:has(.arena-interior) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .live-match-workspace:has(.arena-interior) > .muted { grid-column: auto; align-self: center; order: 1; }
+  .live-match-workspace > .arena-interior:not([open]) { grid-column: auto; align-self: stretch; order: 1; display: grid; align-content: center; }
+  .live-match-workspace:has(.arena-interior) > button { order: 2; }
+  .live-match-workspace > :is(.arena-interior[open], .live-coaching) { order: 3; }
+}
 .live-coaching-page .panel.live-coaching {
   display: grid;
   gap: .9rem;

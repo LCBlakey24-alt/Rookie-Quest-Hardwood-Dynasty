@@ -71,7 +71,7 @@
 .gm-continue svg { flex: none; }
 .gm-continue:not(:disabled):hover { filter: brightness(1.08); }
 .gm-continue-detail {
-  position: absolute; z-index: 1; inset: auto 2.6rem .5rem 1.15rem; margin: 0; overflow: hidden; pointer-events: none;
+  position: absolute; z-index: 1; inset: auto .7rem .5rem 1.15rem; margin: 0; overflow: hidden; pointer-events: none;
   color: var(--club-ink); font-size: .76rem; font-weight: 640; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap;
 }
 .gm-continue-detail:has(+ :disabled) { color: var(--ui-8); }

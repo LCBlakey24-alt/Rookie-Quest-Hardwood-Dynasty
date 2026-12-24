@@ -10,7 +10,6 @@ import { holdTalk, roomState, settleRoom, type TalkAction } from './game/dressin
 import { applyRenewal, type RenewalAction } from './game/renewalTalks';
 import { Globe2, ArrowLeftRight, MessagesSquare, Armchair, FastForward, Play, Timer } from 'lucide-react';
 import { GMOffice } from './components/GMOffice';
-import { intervalRead } from './game/broadcast';
 import { seriesHistory } from './game/clubStory';
 import { takeQuestion } from './game/postgamePress';
 import { ClubRecordBook } from './components/ClubRecordBook';
@@ -133,6 +132,7 @@ import { TacticsScreen } from './components/TacticsScreen';
 import { TeamSelectScreen } from './components/TeamSelectScreen';
 import { TeamLogo } from './components/TeamLogo';
 import { ClubMark } from './components/ClubMark';
+import { HalfTimeScreen } from './components/HalfTimeScreen';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
 import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, showOpeningNames, type LeagueKey } from './data/competitions';
 import { getNablClub } from './data/nabl';
@@ -1905,37 +1905,21 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   if (pendingMatch) {
-    const { home, away, firstHalf } = pendingMatch.match;
+    const { home, away } = pendingMatch.match;
     const mySide = home.team.id === selectedTeam.id ? home : away;
-    const leader = (rows: typeof firstHalf.homeBoxScore) => [...rows].sort((a, b) => b.points - a.points)[0];
-    const homeLeader = leader(firstHalf.homeBoxScore);
-    const awayLeader = leader(firstHalf.awayBoxScore);
     return (
-      <main className="content-area halftime-screen club-branded" style={{ ...clubThemeProperties(selectedTeam), maxWidth: '48rem', margin: '1rem auto', padding: '1rem' }}>
+      <main className="content-area halftime-screen half-time-page club-branded" style={{ ...clubThemeProperties(selectedTeam),
+        ...(pendingMatch.match.neutralVenue ? {} : venueArt(pendingMatch.match.presentation?.grade)) }}>
         <ControllerPromptBar />
-        <ClubCalendar calendar={calendar} compact />
-        <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
-        {saveStatus}
-        <article className="panel" aria-labelledby="half-time-heading">
-          <p className="eyebrow">{pendingMatch.playoff ? isPlayInGame(pendingMatch) ? 'Play-In' : 'Playoffs' : 'Regular season'}{pendingMatch.match.neutralVenue && ' · Neutral court'}</p>
-          <h1 id="half-time-heading">Half-time</h1>
-          {arenaLine}
-          <MatchScoreboard label="Half-time score"
-            home={{ team: home.team, score: firstHalf.homeScore, detail: homeLeader && `${homeLeader.playerName} leads · ${homeLeader.points} pts` }}
-            away={{ team: away.team, score: firstHalf.awayScore, detail: awayLeader && `${awayLeader.playerName} leads · ${awayLeader.points} pts` }}>
-            <span>Interval</span><strong>HT</strong>
-          </MatchScoreboard>
-          <p className="interval-read"><strong>Coach’s read · </strong>{intervalRead(firstHalf.homeScore, firstHalf.awayScore, mySide === home)}</p>
-          <p><strong>Current pace:</strong> {mySide.tactics.pace}. A change applies to the rest of this game only.</p>
-          <p className="muted">Faster pace tends to raise scoring for both teams. Slower pace reduces it. Your first-half stats and regular tactics won’t change.</p>
-          <div className="option-row">
-            <button ref={halftimeActionRef} className="primary-action" data-controller-primary disabled={isSimulating} onClick={() => handleFinishPending()}>Keep Plan</button>
-            {tacticOptions.pace.filter((pace) => pace !== mySide.tactics.pace).map((pace) => (
-              <button key={pace} className="secondary-action" disabled={isSimulating} onClick={() => handleFinishPending(pace)}>Switch to {pace}</button>
-            ))}
-          </div>
+        <div className="half-time-bar">
+          <ClubCalendar calendar={calendar} compact />
+          <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
           <button className="secondary-action" onClick={() => handleExportSave()}>Export Save</button>
-        </article>
+        </div>
+        {saveStatus}
+        <HalfTimeScreen match={pendingMatch.match} clubId={selectedTeam.id} pace={mySide.tactics.pace} venue={arenaLine} busy={isSimulating}
+          stage={(pendingMatch.playoff ? isPlayInGame(pendingMatch) ? 'Play-In' : 'Playoffs' : 'Regular season') + (pendingMatch.match.neutralVenue ? ' · Neutral court' : '')}
+          actionRef={halftimeActionRef} onPlay={pace => handleFinishPending(pace)} />
       </main>
     );
   }
