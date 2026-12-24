@@ -25,6 +25,12 @@ export function canDraw3D(well: boolean) {
   return able;
 }
 
+// A failed graphics probe is cached only until the player explicitly retries.
+export function retry3DCheck() {
+  answers.clear();
+  return canDraw3D(false);
+}
+
 /** The player's own choice, or undefined when they have never made one. */
 export function chosenDimension(): Dimension | undefined {
   const saved = readLocalPreference(preference);

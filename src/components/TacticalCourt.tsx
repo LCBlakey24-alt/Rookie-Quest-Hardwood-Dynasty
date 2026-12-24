@@ -23,7 +23,7 @@ import { CourtBenches } from './CourtBenches';
 import { cameraPreference, closeCameras, courtCamera, courtCameras, courtReaction, flatCamera, type CourtCamera } from '../game/courtBroadcast';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { PlayerPortrait } from './PlayerPortrait';
-import { canDraw3D, chosenDimension, type CourtView } from './courtDimension';
+import { canDraw3D, chosenDimension, retry3DCheck, type CourtView } from './courtDimension';
 import { useHeld } from './partnerDeals';
 import '../styles/tactical-court.css';
 
@@ -301,6 +301,7 @@ export function TacticalCourt(props: Props) {
               if (dimension !== value) setDimension(value,true);
             }}>{label}</button>)}
         </div>}
+        {!canDraw3D(false)&&<button type="button" className="court-retry" onClick={()=>{if(retry3DCheck()){setNotice('3D graphics are available.');setDimension('3d',true)}else setNotice('WebGL 2 is still unavailable; the 2D court remains playable.')}}>Retry 3D</button>}
       </div>
       <div className="court-view">
       {/* The flat court stays in place under the 3D one. It keeps the time for both and is ready if 3D ever stops. */}

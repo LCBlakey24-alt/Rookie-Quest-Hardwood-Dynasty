@@ -1,3 +1,4 @@
+import { canDraw3D } from './courtDimension';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { CourtView, type MatchLook } from '../court3d/view';
 import { hangs, stageAt, type Stage, type StagePlan } from '../game/courtStage';
@@ -180,7 +181,7 @@ export default function Court3D(props: Props) {
     const wake = () => update();
     async function open() {
       try {
-        view = new CourtView(canvas);
+        view = new CourtView(canvas, !canDraw3D(true));
         const floor = live.current.floor();
         if (!floor) throw Error('No floor');
         if (!await view.dress({ ...live.current.match, floor }) || over) return;
