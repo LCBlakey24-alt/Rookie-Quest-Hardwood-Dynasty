@@ -1,11 +1,12 @@
 import { playerSignature } from './courtBroadcast';
 import { naturalClock, type NaturalClock } from './courtClock';
 import { footAt, planFeet, type Fall, type Feet, type Leap, type Walk } from './courtFeet';
-import { attackOf, ballPath, carrier, marker, orient, playerPath, reboundCatch, releaseAt, rim, shooter, shot,
+import { atLine, attackOf, ballPath, carrier, lineLayout, marker, orient, playerPath, reboundCatch, releaseAt, rim, serveSpot, shooter, shot,
   type BallPhase, type Point, type Scene, type Side, type Token } from './courtMotion';
 import { handleFor, moment, partyFor, shotFor, stopFor, techniques, type Hand, type Handle, type Party, type Shot, type StopStyle, type Technique } from './courtMoves';
 import type { PassStyle } from './courtActions';
 import { chanceOf, drawnScript, reaching, scriptPoint, type Deed, type Script } from './courtScript';
+import { throwsMade } from './courtTape';
 
 // The recorded play, staged in three dimensions. Every position on the floor, every cue and every outcome comes from
 // courtMotion, so the 3D court, the flat court and a replay always agree. This file adds only what a flat court cannot
@@ -61,6 +62,9 @@ export type StagePlan = {
   script?: Script; holders: ReadonlyMap<string, Track>;
   /** The script's touches, and the hands each dribble is in. */
   touches: Script['touches']; handles: (Handle | undefined)[];
+  /** A trip to the line: when each throw's turn starts, where the referee holds the ball between two of them, and the play
+   * as it would be if each earlier throw were the last. */
+  line?: { starts: number[]; serve: Vec; earlier: StagePlan[] };
 };
 export type Reach = { left?: Vec; right?: Vec; weight: number; /** Elbows tucked in (-1) or out wide (1). */ flare?: number; /** Fingers closed round something, 0 to 1. */ grip?: number };
 export type Actor = {
@@ -159,12 +163,14 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   // A lay-up does not hang in the air as long as a three. The flight never depends on whether the shot drops, or a quick
   // eye could call a miss before it reached the ring.
   const arrival = a?.kind === 'block' ? launch + .14 : finish === 'dunk' ? launch + .05
-    : aimed ? Math.min(clock.at(.94), launch + clamp(.3 + reach * .125, .42, 1.22)) : script ? script.arrival : Math.max(landing, launch);
+    : aimed ? Math.min(a?.kind === 'freeThrows' ? seconds - .5 : clock.at(.94), launch + clamp(.3 + reach * .125, .42, 1.22)) : script ? script.arrival : Math.max(landing, launch);
   // A shot is caught, or the dribble picked up, a moment before it goes. A pass crosses the floor as quickly as a real one.
   // Nobody picks up a dribble that is about to be taken off them.
   const touches = (script?.touches ?? []).map((touch, i, all) => a?.kind === 'steal' && i === all.length - 1 && touch.bounce && launch - touch.bounce[1] < .3 ? { ...touch, bounce: [touch.bounce[0], launch + 1] as [number, number] } : touch);
   const last = touches.at(-1), pass = last && script!.throws.find(row => row.to === last.id && Math.abs(row.until - last.from) < .06);
-  const caught = last ? Math.max(last.from, launch - (aimed ? .66 : last.bounce && last.bounce[1] > launch ? 0 : .2)) : Math.max(collect, launch - (finish ? .66 : a?.kind === 'freeThrows' ? 1 : .62));
+  // At the line the ball is in the shooter's hands from the moment they get there, and every throw is the same routine.
+  const turns = a?.kind === 'freeThrows' ? lineLayout(a.attempts).starts.map(start => clock.at(start)) : undefined;
+  const caught = last ? Math.max(last.from, launch - (aimed ? .66 : last.bounce && last.bounce[1] > launch ? 0 : .2)) : turns ? Math.max(collect + .1, turns[0]) : Math.max(collect, launch - (finish ? .66 : .62));
   const passerId = script ? pass?.by : live && a.kind !== 'rebound' ? carrier(a) : undefined, targetId = last ? last.id : live && a.kind !== 'rebound' ? shooter(a) : undefined;
 
   const line = () => new Float32Array(samples + 1), tick = seconds / samples, share = (s: number) => s / seconds;
@@ -320,16 +326,42 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   });
   const stopper = tracks.find(track => track.role === 'stopper'), stop = a && stopper && stopFor(a, { kept: !to.board, dribbled: !!last?.bounce && last.bounce[1] > launch,
     gap: target ? Math.hypot(at(target.x, share(launch)) - at(stopper.x, share(launch)), at(target.z, share(launch)) - at(stopper.z, share(launch))) : 0 });
-  const scored = !!a && (a.kind === 'make' || (a.kind === 'freeThrows' && !!a.points));
+  // At the line the last throw is the one the play ends on.
+  const throws = a?.kind === 'freeThrows' ? throwsMade(a) : undefined, good = throws?.at(-1) ?? !!a?.points;
+  const scored = !!a && (a.kind === 'make' || (a.kind === 'freeThrows' && good));
   const when = { collect, feed, caught, launch, arrival, settled: clock.at(until('secure') ?? 0) || arrival };
-  return {
+  const plan: StagePlan = {
     tracks, script, holders, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before,
-    missed: !!a && (a.kind === 'miss' || (a.kind === 'freeThrows' && !a.points)),
+    missed: !!a && (a.kind === 'miss' || (a.kind === 'freeThrows' && !good)),
     cues: Object.fromEntries(Object.entries(when).map(([cue, s]) => [cue, clock.of(s)])) as Cues,
     start: handover?.ball ?? toFloor(from.ball, a?.kind === 'rebound' ? 2.1 : .95),
     celebrates: a?.kind === 'make' && (a.points === 3 || !!finish), finish, shot: shot3, stop, touches, handles,
     bounces: Math.max(1, Math.round((feed - collect) * 1.75)),
   };
+  if (turns && throws) {
+    plan.line = { starts: turns, serve: toFloor(serveSpot(!!to.right), 1.22), earlier: [] };
+    plan.line.earlier = throws.slice(0, -1).map(went => ({ ...plan, line: { ...plan.line!, starts: turns.slice(-1) }, scored: went, missed: !went }));
+  }
+  return plan;
+}
+
+/** An earlier throw of a trip to the line is the last one over again with its own ending: the same routine, the same shot,
+ * and then the referee has the ball (`took` to `gave`, in seconds of the turn `u`) and bounces it back. `s` is the moment
+ * of the last throw's turn that the shooter is at. */
+function earlier(plan: StagePlan, s: number) {
+  const { line, when, clock } = plan;
+  if (!line || line.starts.length < 2 || s < line.starts[0] || s >= line.starts.at(-1)!) return;
+  const last = line.starts.at(-1)!, k = Math.min(line.starts.length - 2, Math.floor((s - line.starts[0]) / atLine.turn)), u = s - line.starts[k];
+  const took = when.arrival - last + atLine.take;
+  return { then: line.earlier[k], u, took, gave: took + atLine.hold, s: u >= atLine.caught ? last : Math.min(last + u, clock.seconds - .02) };
+}
+
+/** When the referee under the basket has the ball in a trip to the line, in seconds of the play. */
+export function served(plan: StagePlan) {
+  const { line, when } = plan;
+  if (!line) return [];
+  const took = when.arrival - line.starts.at(-1)! + atLine.take;
+  return line.starts.slice(0, -1).map(start => ({ from: start + took, to: start + took + atLine.hold }));
 }
 
 /** Whoever has the ball looks at the ring until there is somebody to throw it to. A screener squares up to the player being
@@ -480,6 +512,18 @@ function playedBall(plan: StagePlan, script: Script, s: number): Ball {
 function ballAt(plan: StagePlan, s: number, after: number): Ball {
   const { when, tracks, hoop, kind, floorBall, clock } = plan;
   const by = (role: Role) => tracks.find(track => track.role === role);
+  const again = earlier(plan, s);
+  if (again) {
+    const { then, u, took, gave } = again, last = plan.line!.starts.at(-1)!, { serve } = plan.line!;
+    if (u >= atLine.caught) return ballAt(then, last, 0);
+    if (u < took - .3) return ballAt(then, last + u, 0);
+    // Out of the net or off the ring into the referee's hands, and back to the shooter off one bounce.
+    if (u < took) return { at: mixVec(ballAt(then, last + u, 0).at, serve, ease(u, took - .3, took)) };
+    if (u < gave) return { at: serve };
+    const to = ballAt(then, last, 0).at, p = (u - gave) / (atLine.caught - gave), at = mixVec(serve, to, p), floor = .58;
+    at[1] = p < floor ? lerp(serve[1], ballRadius, (p / floor) ** 1.3) : lerp(to[1], ballRadius, ((1 - p) / (1 - floor)) ** 2);
+    return { at };
+  }
   if (!plan.ball.length) {
     // Before the tip and through a substitution the ball rests where it was left.
     const y = kind ? Math.min(plan.start[1], bounce(plan.start[1], 0, s + after)) : 1.45;
@@ -513,6 +557,13 @@ function ballAt(plan: StagePlan, s: number, after: number): Ball {
     const at = mixVec(chest(handler, when.feed, .5), chest(receiver, when.caught, .38), p);
     at[1] += gravity / 2 * (when.caught - when.feed) ** 2 * p * (1 - p);
     return { at };
+  }
+  if (plan.line && receiver && s >= plan.line.starts.at(-1)! && s < when.launch) {
+    // At the line: a breath, two bounces, and the ball comes up.
+    const start = plan.line.starts.at(-1)!, u = s - start, begin = .14, until = begin + .88, first = Math.max(start + until, when.launch - .5);
+    const w = window4(u, begin, begin + .1, until - .1, until), { at, bounce: way } = dribbled(receiver, s, clamp((u - begin) / (until - begin), 0, .999) * 2);
+    const low = w ? mixVec(chest(receiver, s, .28), at, w) : chest(receiver, s, .28);
+    return { at: plan.shot ? mixVec(low, raised(plan, receiver, s), ease(s, first, Math.min(first + .24, when.launch - .02))) : low, held: receiver, since: start, ...(w && { dribble: w, bounce: way }) };
   }
   if (receiver && s < when.launch) {
     const p = clamp((s - when.caught) / (when.launch - when.caught || 1), 0, 1), first = Math.max(when.caught, when.launch - .64);
@@ -803,13 +854,16 @@ const around = [-.06, -.03, 0, .03, .06];
 
 /** The whole picture at a moment: `t` runs 0 to 1 through the play, `after` counts real seconds once it is over. */
 export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
-  const { when, clock } = plan, s = clock.at(clamp(t, 0, 1));
-  const ball = ballAt(plan, s, after);
+  const { when, clock } = plan, now = clock.at(clamp(t, 0, 1));
+  const ball = ballAt(plan, now, after);
   const live = !!plan.kind && plan.kind !== 'substitution';
-  const moments = around.map(shift => clamp(s + shift, 0, clock.seconds)).map(moment => ({ moment, ball: ballAt(plan, moment, after) }));
+  const moments = around.map(shift => clamp(now + shift, 0, clock.seconds)).map(moment => ({ moment, ball: ballAt(plan, moment, after) }));
   /** How much of the last play's pose is still left. */
-  const left = plan.before ? 1 - ease(s, 0, .28) : 0;
-  const actors = plan.tracks.map((track): Actor => {
+  const left = plan.before ? 1 - ease(now, 0, .28) : 0;
+  // Through the earlier throws of a trip to the line, the shooter is doing what they will do for the last one.
+  const again = earlier(plan, now), every = plan;
+  const actors = every.tracks.map((track): Actor => {
+    const mine = again && track.role === 'shooter' ? again : undefined, s = mine ? mine.s : now, plan = mine ? mine.then : every;
     const { x, z, heading, speed: pace, travel } = track.walk.at(s), { air, stature } = track;
     const lift = liftOf(track, s), speed = pace * (1 - ease(after, 0, .25)), prior = left ? plan.before!.get(track.side + track.id) : undefined;
     // Down before a jump, straight by the time the feet leave the floor, and soft knees on the way back.
@@ -832,7 +886,13 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
     const feet = (foot: 0 | 1) => footAt(track.walk, track.feet[foot], foot, s, lift, air?.single ? foot === (air.foot ?? 0) ? 0 : drive : drive * .7, .2 * fall + .3 * swinging * Math.cos(u * 4.4));
     const p = s / clock.seconds, blend = (then: number | undefined, value: number) => then === undefined ? value : lerp(value, then, left);
     const held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : wait.glance ? mixVec(ball.at, [x * .5, 1.5, -10], wait.glance) : ball.at;
-    const reach = flowing(moments.map(({ moment, ball: then }) => handsOf(plan, track, moment, after, then, liftOf(track, moment))));
+    const hands = flowing(moments.map(({ moment, ball: then }) => {
+      const turn = mine && earlier(every, moment), at = turn ? turn.s : moment;
+      return handsOf(turn ? turn.then : every, track, at, after, then, liftOf(track, at));
+    }));
+    // Both hands go out for the ball as it comes back.
+    const asking = mine && mine.u < atLine.caught ? ease(mine.u, mine.gave + .12, atLine.caught - .08) : 0;
+    const reach = asking ? flowing([{ ...hands, weight: hands.weight * (1 - asking) * 2 }, { left: offset(ball.at, heading, -.02, -.12, -.02), right: offset(ball.at, heading, -.02, .12, -.02), weight: asking * 2 }]) : hands;
     return {
       id: track.id, side: track.side, x, z, lift, heading, speed, travel,
       feet: { left: feet(0), right: feet(1) }, twist, hand: shooting ? shot!.hand : track.hand,
@@ -842,11 +902,11 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
       reach: prior ? flowing([{ ...reach, weight: reach.weight * (1 - left) * 2 }, { ...prior.reach, weight: prior.reach.weight * left * 2 }]) : reach,
     };
   });
-  const gone = live && (plan.scored || plan.missed) ? s - when.arrival + after : -1;
+  const shown = again ? again.then : plan, gone = live && (shown.scored || shown.missed) ? (again ? again.s : now) - when.arrival + after : -1;
   return {
     actors, ball: ball.at, held: ball.held && ball.held.side + ball.held.id,
-    spin: ball.held && !ball.dribble ? 0 : s * 9 + Math.min(after, 1.6) * 5,
+    spin: ball.held && !ball.dribble ? 0 : now * 9 + Math.min(after, 1.6) * 5,
     // The net snaps as the ball goes through and settles. A miss only rattles it.
-    net: gone < 0 ? 0 : (plan.scored ? 1 : .25) * Math.exp(-gone * 3.2) * Math.cos(Math.max(0, gone - .08) * 17) * Math.min(1, gone / .08),
+    net: gone < 0 ? 0 : (shown.scored ? 1 : .25) * Math.exp(-gone * 3.2) * Math.cos(Math.max(0, gone - .08) * 17) * Math.min(1, gone / .08),
   };
 }

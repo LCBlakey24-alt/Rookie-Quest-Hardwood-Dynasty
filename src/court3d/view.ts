@@ -227,7 +227,7 @@ export class CourtView {
     }
     for (const [key, athlete] of this.people) if (!present.has(key)) athlete.root.visible = false;
     this.dressCrew(extra.crew);
-    for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.reach && { right: official.reach, weight: 1 } }, time);
+    for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.hold ? { ...official.hold, grip: .5 } : official.reach && { right: official.reach, weight: 1 } }, time);
     this.shade.update([...stage.actors, ...extra.crew.map(one => ({ ...one, lift: 0 }))]);
     this.ball?.move(stage.ball, stage.spin);
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);

@@ -10,6 +10,8 @@ Choose **Every play** to see every recorded play, one after another, without the
 
 Choose **Full match** to watch it as it would be played. The clock runs, both sides go up and down the floor, and misses, rebounds, turnovers and free throws all take their time. A ten-minute quarter takes about ten minutes of clock, plus the stoppages. The scoreboard and the commentary show the running time, with tenths in the last ten seconds of a period. Until the ball leaves a hand, the court says only which side has it, not who will shoot or from where.
 
+A trip to the line shows every throw. Each one has its own routine, goes in or stays out as the match recorded it, and makes its own sound as it reaches the ring. The score changes when the trip is over. A match recorded before the order of the throws was kept shows the makes first.
+
 Switching coverage keeps the current play and takes effect on the next one. The browser remembers your preference. Skipped possessions still count towards the score and stats. You can follow the full commentary below the court or tick **Key plays only** to filter that list separately.
 
 ## Choose a court and a camera
@@ -46,7 +48,7 @@ Their signals follow the rule book of the league, down to which fingers show a t
 | Three-point shot | One arm up with three fingers, then both arms if it goes in |
 | Two-point basket | Two fingers flagged from the wrist (international rules only) |
 | Foul | Fist up, how many shots, then to the table: the player's number, the kind of contact and the penalty |
-| Free throws | The Lead shows how many are left, and under international rules the Centre does too |
+| Free throws | Before every throw the Lead shows how many are left, and under international rules the Centre does too. Between two throws the Lead takes the ball under the board and bounces it back to the shooter |
 | Turnover | Open palm, then the direction of play |
 | Substitution | Crossed arms under international rules, then the wave on |
 | Restart after a whistle | The chop that starts the clock |

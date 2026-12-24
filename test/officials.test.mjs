@@ -137,6 +137,34 @@ test('a signal answers what the recording says and never comes before it', () =>
   assert.ok(told.freeThrows.has('throws') && told.make.has('three') && told.miss.has('attempt'));
 });
 
+test('between two free throws the Lead takes the ball under the board and bounces it back, and the count of throws left goes down', () => {
+  let trips = 0;
+  for (const match of matches) for (const { frame, move, plan } of match.plays) {
+    const { action } = frame;
+    if (action.kind !== 'freeThrows') continue;
+    assert.equal(plan.serves.length, action.attempts - 1);
+    if (action.attempts < 2) { assert.ok(officialsAt(plan, 1).every(one => !one.hold)); continue; }
+    trips++;
+    const [x, y, z] = toFloor(motion.serveSpot(move.scene.right !== false), 1.22), turns = motion.lineLayout(action.attempts).starts.map(start => clock.naturalClock(move.from, move.scene).at(start));
+    plan.serves.forEach(({ from, to }, k) => {
+      // Not under the ring while the ball is on its way, there with both hands on it while it is held, and gone again before the next throw.
+      for (const s of [from + .05, (from + to) / 2, to - .05]) {
+        const lead = officialsAt(plan, s).find(one => one.duty === 'lead');
+        assert.ok(Math.hypot(lead.x - x, lead.z - z) < .75, `the Lead is ${Math.hypot(lead.x - x, lead.z - z).toFixed(2)} m from the ball`);
+        assert.ok(lead.hold.weight > .9 && [lead.hold.left, lead.hold.right].every(palm => Math.hypot(palm[0] - x, palm[1] - y, palm[2] - z) < .14));
+      }
+      for (const s of [turns[k] + motion.atLine.routine, turns[k + 1] + motion.atLine.routine - .2]) {
+        const lead = officialsAt(plan, s).find(one => one.duty === 'lead');
+        assert.ok(!lead.hold && Math.abs(lead.x) > 13.9, `the Lead is off the floor for the throw (${lead.x.toFixed(2)})`);
+      }
+    });
+    const shown = plan.signals.filter(({ call }) => call.name === 'throws').map(({ call }) => call.count);
+    if (shown.length) assert.deepEqual(shown.slice(-(action.attempts)), Array.from({ length: action.attempts }, (_, i) => action.attempts - i).slice(-shown.length));
+    for (const signal of plan.signals) assert.ok(signal.to > signal.from && signal.to <= plan.seconds + 6, signal.call.name);
+  }
+  assert.ok(trips > 3, String(trips));
+});
+
 test('the same match is refereed the same way every time', () => {
   const [{ fixture, frames, plays }] = matches;
   for (const play of plays.slice(0, 12)) {

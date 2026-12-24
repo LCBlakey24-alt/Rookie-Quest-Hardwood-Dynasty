@@ -24,11 +24,21 @@ export type CourtAction = {
   finish?: RimFinish;
   points?: number;
   attempts?: number;
+  /** Which free throws of the trip went in, in the order they were taken. Trips recorded before this existed lack it. */
+  made?: boolean[];
   offensive?: boolean;
   /** The basketball play that led here: who ran it, what the defence showed and what was chosen. Matches recorded before
    * engine 7 lack it, and so does any trip with fewer than five on a side. */
   play?: RecordedPlay;
 };
+
+/** Each free throw of a trip: in or out. An older recording kept only the total, so there the makes are shown first, which
+ * is also the only order a one-and-one allows. */
+export function throwsMade(a: Pick<CourtAction, 'attempts' | 'points' | 'made'>): boolean[] {
+  const taken = a.attempts ?? 0, points = Math.min(taken, a.points ?? 0);
+  if (Array.isArray(a.made) && a.made.length === taken && a.made.every(shot => typeof shot === 'boolean') && a.made.filter(Boolean).length === points) return a.made;
+  return Array.from({ length: taken }, (_, i) => i < points);
+}
 
 type Lineups = { home: string[]; away: string[] };
 type Play = { index: number; action: CourtAction };

@@ -82,6 +82,28 @@ test('tape agrees with each revealed score, both fives, the box and silent simul
   for (const kind of ['make', 'miss', 'block']) assert.ok(finishes.has(kind), 'finish on a ' + kind);
 });
 
+test('a trip to the line records which throws went in, and an older recording shows its makes first', async () => {
+  const { throwsMade } = await mod('courtTape'), trips = [];
+  for (const [rules, seed] of [[BSBL_RULES, 29], [COLLEGE_RULES, 31], [NABL_RULES, 37]]) {
+    const match = tip(rules), rng = createSeededRng(seed);
+    let live = startLiveCoaching(match, 'home');
+    for (let minute = 0; minute < 100 && !liveTime(live).finished; minute++) live = tickLiveCoaching(match, live, rng);
+    trips.push(...restore(courtFrames(live.court, live.feed)).map(frame => frame.action).filter(action => action.kind === 'freeThrows'));
+  }
+  assert.ok(trips.length > 20, String(trips.length));
+  for (const trip of trips) {
+    assert.equal(trip.made.length, trip.attempts);
+    assert.equal(trip.made.filter(Boolean).length, trip.points);
+    assert.equal(throwsMade(trip), trip.made);
+  }
+  assert.ok(trips.some(trip => trip.made.length > 1 && !trip.made[0] && trip.made.at(-1)), 'a miss before a make is kept in that order');
+  assert.deepEqual(throwsMade({ attempts: 3, points: 1 }), [true, false, false]);
+  assert.deepEqual(throwsMade({ attempts: 2, points: 1, made: [false, true] }), [false, true]);
+  // A list that disagrees with the recorded totals is not believed.
+  for (const made of [[true, true], [true], 'yes', [1, 0]]) assert.deepEqual(throwsMade({ attempts: 2, points: 1, made }), [true, false]);
+  assert.deepEqual(throwsMade({}), []);
+});
+
 test('the fifth foul shows the defender until the replacement event and a later manual change takes effect once', () => {
   const match = tip(BSBL_RULES, 5);
   let live = startLiveCoaching(match, 'home');

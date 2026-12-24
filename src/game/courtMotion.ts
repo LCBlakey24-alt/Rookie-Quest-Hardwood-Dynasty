@@ -1,7 +1,7 @@
 import { playerSignature } from './courtBroadcast';
 import { linesFor, perMetre, type Lines } from './courtLines';
 import type { CourtSpotId } from './courtSkills';
-import type { CourtAction, CourtFrame } from './courtTape';
+import { throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
 import { drawnPlay, drawnScene, drawnScript, latestScript, reaching, scriptClock, scriptPoint, type Board, type Script } from './courtScript';
 import { usablePlay } from './courtActions';
@@ -251,11 +251,34 @@ export function setupScene(scene: Scene): Scene {
 }
 
 export const shotRelease = .57;
+/** A trip to the line, in seconds. Everybody walks to their place, and every throw has a turn: a couple of bounces and a
+ * breath (`routine`), the ball in the air (`flight`, the same whether or not it drops, so that nobody can tell early), and
+ * then either the play is over (`last`) or the referee under the basket has the ball (`take` after it gets there) for a
+ * moment (`hold`) and bounces it back so that the shooter has it again just before the next turn (`turn`). */
+export const atLine = { walk: 1.42, turn: 4.3, last: 2.95, routine: 1.52, flight: .86, take: .6, hold: .4, caught: 4.18 };
+
+/** The same trip as shares of its play. The last throw is the one every other cue of the play is about. */
+export function lineLayout(attempts: number | undefined) {
+  const n = clamp(Math.round(attempts ?? 1) || 1, 1, 3), turns = atLine.turn * (n - 1) + atLine.last, total = atLine.walk + turns, second = 1 / total;
+  const starts = Array.from({ length: n }, (_, k) => (atLine.walk + k * atLine.turn) * second);
+  return { n, turns, walk: atLine.walk * second, second, starts, launches: starts.map(start => start + atLine.routine * second) };
+}
+
+/** How far through its play each throw before the last reaches the ring. */
+export function throwsLand(a: CourtAction) {
+  const { launches, second } = lineLayout(a.attempts);
+  return launches.slice(0, -1).map(launch => launch + atLine.flight * second);
+}
+
+/** Where the referee under the basket stands with the ball between two throws: under the board, behind the ring. */
+export const serveSpot = (right: boolean): Point => orient([rim[0] + .6 * perMetre, rim[1]], right);
+
 // Give a fast break time to cross the centre line before the final pass.
 // All cues share the same normalised clock at every playback speed.
 export function releaseAt(from: Scene, to: Scene) {
   const script = drawnScript(from, to);
   if (script) return scriptClock(script).of(script.launch);
+  if (to.action?.kind === 'freeThrows') return lineLayout(to.action.attempts).launches.at(-1)!;
   return from.right !== undefined && from.right !== to.right && to.action && shot(to.action) ? .71 : shotRelease;
 }
 
@@ -321,9 +344,11 @@ function routesFor(from: Scene, to: Scene) {
     const contest = a && defending && token.id === marker(a);
     const board = a?.kind === 'rebound';
     const { cadence, mirror } = playerSignature(token.id);
-    const delay = finisher || handling ? 0 : contest ? .025 + .024*cadence : .014*(i%5) + .02*cadence;
+    // Nobody is still walking to their place when a free throw goes up.
+    const walk = a?.kind === 'freeThrows' ? lineLayout(a.attempts).walk : 0;
+    const delay = walk ? finisher ? 0 : walk * (.03*(i%5) + .06*cadence) : finisher || handling ? 0 : contest ? .025 + .024*cadence : .014*(i%5) + .02*cadence;
     const rebounder = board && token.id === a.playerId && token.side === a.side;
-    const finish = rebounder ? .71 : board ? .76 + .024*(i%5) : finisher ? release - .055
+    const finish = walk ? walk * (finisher ? .9 : .72 + .05*(i%5)) : rebounder ? .71 : board ? .76 + .024*(i%5) : finisher ? release - .055
       : contest ? release + .016 : (defending ? .79 : .83) + .033*(i%5);
     const sprint = clamp(run/460,0,1);
     const push = .35 + .09*cadence - .19*sprint;
@@ -532,6 +557,36 @@ export function ballPath(from: Scene, to: Scene): BallStep[] {
     land(reboundCatch,jump.rebound);
     return steps;
   }
+  if (a.kind === 'freeThrows') {
+    // Carried to the line, then every throw in turn. Between two of them the referee bounces the ball back to the shooter.
+    const { walk, second, starts, launches } = lineLayout(a.attempts), made = throwsMade(a), taker = shooter(a), spot = inHand(taker, walk);
+    const collect = clamp(distance(from.ball, inHand(taker, walk * .3)) / 1400, .2, .5) * walk;
+    arc('feed', inHand(taker, collect), collect, 8, 6);
+    const dribble = (begin: number, until: number, count: number) => {
+      for (let i = 1; i <= count * 8; i++) {
+        const offset = begin + (until - begin) * i / (count * 8);
+        // The bounce accelerates down, reverses at the floor and eases up.
+        steps.push({ at: inHand(taker, offset), offset, height: -16 * (1 - Math.abs(1 - (i % 8) / 4)) ** 2, phase: 'dribble' });
+      }
+    };
+    dribble(collect, starts[0], 1);
+    starts.forEach((start, k) => {
+      const launch = launches[k], good = made[k] ?? !!a.points, landing = launch + atLine.flight * second;
+      dribble(start + .14 * second, start + 1.02 * second, 2);
+      steps.push({ at: spot, offset: launch - .16 * second, height: 0, phase: 'gather' }, { at: spot, offset: launch, height: 0, phase: 'gather' });
+      arc('shot', hoop, landing, Math.min(68, 20 + distance(spot, hoop) * .23), 18);
+      if (k === starts.length - 1) {
+        if (!good) arc('carom', to.ball, Math.min(.985, landing + .5 * second), 11, 8);
+        return;
+      }
+      // Out of the net or off the ring into the referee's hands, and back to the line off one bounce.
+      const took = launch + (atLine.flight + atLine.take) * second, server = serveSpot(!!to.right);
+      arc('carom', server, took, good ? 0 : 9, 5);
+      steps.push({ at: server, offset: took + atLine.hold * second, height: 0, phase: 'carom' });
+      arc('pass', spot, start + atLine.caught * second, -15, 9);
+    });
+    return steps;
+  }
   const passer = carrier(a);
   const receiver = shooter(a);
   const launch = releaseAt(from,to);
@@ -552,7 +607,7 @@ export function ballPath(from: Scene, to: Scene): BallStep[] {
     const hand = inHand(passer,offset);
     // Push the ball ahead on a running dribble and ease it back into
     // the gather. A stationary player at the stripe stays planted.
-    const running = a.kind !== 'freeThrows' && a.kind !== 'foul';
+    const running = a.kind !== 'foul';
     const reach = running ? 11 * Math.sin((i%8)*Math.PI/8) : 0;
     steps.push({at:[hand[0]+(to.right ? reach : -reach),hand[1]],offset,height:-16*drop,phase:'dribble'});
   }
@@ -564,8 +619,8 @@ export function ballPath(from: Scene, to: Scene): BallStep[] {
     // A block is made near the release, before either jumper has landed.
     arc('swat',to.ball,launch+contestDelay,2,6,jump.contest);
     land(launch+contestDelay,jump.contest);
-  } else if (shot(a) || a.kind === 'freeThrows') {
-    const miss = a.kind === 'miss' || (a.kind === 'freeThrows' && !a.points);
+  } else if (shot(a)) {
+    const miss = a.kind === 'miss';
     const landing = miss ? (launch > shotRelease ? .885 : .82) : .94;
     arc('shot',hoop,landing,Math.min(68,20+distance(release,hoop)*.23),18);
     if (miss) arc('carom',to.ball,.98,11,8);

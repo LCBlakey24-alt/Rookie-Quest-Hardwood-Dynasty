@@ -4,6 +4,7 @@ import type { CourtFrame } from '../game/courtTape';
 import { groupedSounds, periodEndSounds, playSounds } from '../game/matchSound';
 import type { SoundPreferences } from '../game/presentationPreferences';
 import { playMatchSounds, preloadMatchSounds, startCrowd } from '../audio/sound';
+import { throwsHeard } from './throwsHeard';
 
 /** The sound of the live match, and its quick mute. It listens to what the screen has revealed, so it never runs ahead of the picture. */
 export function MatchAudio(props: {
@@ -21,7 +22,7 @@ export function MatchAudio(props: {
     if (visibleCount > before.visibleCount) {
       const fresh = (frame: CourtFrame) => frame.index >= before.visibleCount && frame.index < visibleCount;
       if (grouped) playMatchSounds(groupedSounds(frames.filter(fresh), neutral));
-      else if (shown && fresh(shown)) playMatchSounds(playSounds(shown, neutral));
+      else if (shown && fresh(shown)) playMatchSounds(playSounds(shown, neutral, throwsHeard(shown.index)));
     }
     if (atBreak && !before.atBreak && minute) playMatchSounds(periodEndSounds(finished, home, away, neutral));
   }, [visibleCount, minute, atBreak, grouped, frames, shown, finished, home, away, neutral]);

@@ -6,11 +6,11 @@ const vite = await createServer({ configFile: false, appType:'custom',
   optimizeDeps:{ noDiscovery:true, include:[] }, server:{ middlewareMode:true, watch:null, ws:false } });
 after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
-const { playScene, setupScene, tipScene } = await load('courtMotion');
+const { playScene, setupScene, tipScene, atLine, lineLayout, throwsLand, ballPath, serveSpot } = await load('courtMotion');
 const { courtSpots } = await load('courtSkills');
 const { naturalClock } = await load('courtClock');
 const { techniques } = await load('courtMoves');
-const { planStage, stageAt, toFloor, averageBuild, bounce, rimHeight, ballRadius } = await load('courtStage');
+const { planStage, stageAt, served, toFloor, averageBuild, bounce, rimHeight, ballRadius } = await load('courtStage');
 
 const base = { period:0, homeScore:3, awayScore:0, index:2, home:['a','b','c','d','e'], away:['p','q','r','s','t'] };
 const shot = { side:'home', kind:'make', playerId:'b', points:3, handlerId:'a', defenderId:'t', assistId:'a', zone:'above', spot:'threeLeftWing' };
@@ -124,7 +124,76 @@ test('a change of ends takes as long as real legs need, and the clock for it run
     for (const track of plan.tracks) for (const speed of track.speed) top = Math.max(top, speed);
     assert.ok(top > 4.5 && top < 8.8, `${name}: ${top.toFixed(1)} m/s`);
   }
-  for (const { plan, name } of plays) assert.ok(plan.clock.seconds > 1 && plan.clock.seconds < 6, `${name}: ${plan.clock.seconds}`);
+  for (const { plan, name, action } of plays) {
+    if (action.kind !== 'freeThrows') { assert.ok(plan.clock.seconds > 1 && plan.clock.seconds < 6, `${name}: ${plan.clock.seconds}`); continue; }
+    // A trip to the line is a walk to it and a turn for every throw.
+    const turns = atLine.turn * (action.attempts - 1) + atLine.last;
+    assert.ok(plan.clock.seconds >= atLine.walk + turns - 1e-9 && plan.clock.seconds <= 5.5 + turns, `${name}: ${plan.clock.seconds}`);
+  }
+});
+
+test('every throw of a trip to the line is taken, each with its own result, and the referee bounces the ball back between them', () => {
+  const orders = [[true], [false], [true, false], [false, true], [false, false], [true, true, false], [false, true, true], [true, false, true]];
+  for (const made of orders) for (const period of [0, 3]) {
+    const action = { kind: 'freeThrows', side: 'home', playerId: 'b', attempts: made.length, points: made.filter(Boolean).length, made };
+    const scene = playScene({ ...base, period, action }, 2), from = setupScene(scene), plan = planStage(from, scene, builds), name = `${made.join(' ')} in period ${period}`;
+    const { clock, when, hoop } = plan, { starts, launches } = lineLayout(made.length), lands = throwsLand(action), last = made.at(-1), ring = [hoop[0], rimHeight, hoop[2]];
+    assert.ok(Math.abs(clock.seconds - (atLine.walk + atLine.turn * (made.length - 1) + atLine.last)) < 1e-9, name);
+    // The last throw is the one the play ends on.
+    assert.deepEqual([plan.scored, plan.missed], [last, !last], name);
+    assert.ok(Math.abs(when.launch - clock.at(launches.at(-1))) < 1e-9 && when.arrival > when.launch + .7 && when.arrival < when.launch + 1.1, name);
+    assert.equal(lands.length, made.length - 1);
+    const at = s => stageAt(plan, clock.of(s)), shooter = stage => stage.actors.find(actor => actor.side === 'home' && actor.id === 'b');
+    const spot = shooter(at(clock.at(starts[0])));
+    made.forEach((good, k) => {
+      const start = clock.at(starts[k]), launch = clock.at(launches[k]), land = k < lands.length ? clock.at(lands[k]) : when.arrival;
+      // Everybody is in their place before the first routine, and nobody leaves it until the last ball is up.
+      for (const moment of [start, launch]) for (const actor of at(moment).actors) {
+        const [x, , z] = toFloor(scene.tokens.find(token => token.id === actor.id && token.side === actor.side).at);
+        assert.ok(Math.hypot(actor.x - x, actor.z - z) < .05 && actor.speed < .3, `${name}: ${actor.id} is standing for throw ${k + 1}`);
+      }
+      // In the shooter's hands for the routine, and never through the ring before it has been thrown.
+      assert.equal(at(launch - .3).held, 'homeb', name);
+      assert.equal(at(launch + .15).held, undefined, name);
+      let top = 0, near = Infinity, low = Infinity;
+      for (let s = launch; s <= land + .25; s += 1 / 120) {
+        const { ball } = at(s);
+        top = Math.max(top, ball[1]);
+        if (s > land - .1) { near = Math.min(near, Math.hypot(ball[0] - ring[0], ball[2] - ring[2])); low = Math.min(low, ball[1]); }
+      }
+      assert.ok(top > rimHeight + .5 && top < 5.2, `${name}: throw ${k + 1} peaks at ${top}`);
+      // A make drops through the ring. A miss comes off the iron and is never seen below it inside the ring.
+      if (good) assert.ok(near < .12 && low < rimHeight, `${name}: throw ${k + 1} goes in (${near.toFixed(2)})`);
+      const shake = Math.max(...[.1, .16, .22, .3].map(after => Math.abs(at(land + after).net)));
+      assert.ok(good ? shake > .3 : shake < .3, `${name}: net after throw ${k + 1} moved ${shake}`);
+    });
+    // Between two throws the ball is in the referee's hands under the board, and then back in the shooter's.
+    const windows = served(plan), [sx, , sz] = toFloor(serveSpot(!!scene.right));
+    assert.equal(windows.length, made.length - 1);
+    windows.forEach(({ from: took, to: gave }, k) => {
+      assert.ok(took > clock.at(lands[k]) && gave > took && gave < clock.at(starts[k + 1]), name);
+      for (const s of [took + .01, (took + gave) / 2, gave - .01]) {
+        const { ball, held } = at(s);
+        assert.ok(Math.hypot(ball[0] - sx, ball[2] - sz) < .01 && ball[1] > 1 && ball[1] < 1.5 && !held, `${name}: served from ${ball}`);
+      }
+      const back = at(clock.at(starts[k + 1]) - .05);
+      assert.equal(back.held, 'homeb', name);
+      assert.ok(Math.hypot(back.ball[0] - spot.x, back.ball[2] - spot.z) < .6, name);
+    });
+    // The ball never jumps, and stays in play all the way through.
+    let before = at(0).ball;
+    for (let s = 1 / 60; s <= clock.seconds; s += 1 / 60) {
+      const { ball } = at(s), speed = near(ball, before) * 60;
+      assert.ok(speed < 16, `${name}: the ball moves ${speed.toFixed(1)} m/s at ${s.toFixed(2)}`);
+      assert.ok(ball[1] >= ballRadius - .001, name);
+      before = ball;
+    }
+    // The flat court draws the same throws at the same moments.
+    const path = ballPath(from, scene), shots = path.filter((step, i) => step.phase === 'shot' && path[i + 1]?.phase !== 'shot');
+    assert.equal(shots.length, made.length, name);
+    assert.ok(path.every((step, i) => !i || step.offset >= path[i - 1].offset) && path.at(-1).offset <= 1, name);
+    shots.slice(0, -1).forEach((step, k) => assert.ok(Math.abs(step.offset - lands[k]) < 1e-9, name));
+  }
 });
 
 test('a jump is as long as gravity makes it, off both feet for a shot and off one for a lay-up', () => {

@@ -1,4 +1,4 @@
-import { playerPath, reboundCatch, releaseAt, shot, type Scene } from './courtMotion';
+import { atLine, lineLayout, playerPath, reboundCatch, releaseAt, shot, type Scene } from './courtMotion';
 import { drawnScript, scriptClock } from './courtScript';
 
 // How long a recorded play would really take. Routes and cues are planned on a clock that runs from 0 to 1, and the quick
@@ -24,7 +24,21 @@ export type NaturalClock = {
 function unhurried(scene: Scene) {
   const a = scene.action;
   if (!a || a.kind === 'substitution') return 1.6;
-  return a.kind === 'rebound' ? 1.2 : shot(a) ? 3.5 : a.kind === 'freeThrows' ? 4 : 3;
+  return a.kind === 'rebound' ? 1.2 : shot(a) ? 3.5 : 3;
+}
+
+/** A trip to the line. Nobody runs to their place for one, and every throw is given its own time. */
+function lineClock(from: Scene, to: Scene): NaturalClock {
+  const { walk, turns } = lineLayout(to.action!.attempts);
+  let far = 0;
+  for (const token of to.tokens) {
+    const was = from.tokens.find(t => t.side === token.side && t.id === token.id);
+    if (was) far = Math.max(far, Math.hypot(was.at[0] - token.at[0], was.at[1] - token.at[1]) * metre);
+  }
+  const stroll = Math.max(Math.min(5.5, Math.max(atLine.walk, far / 2.3)), (to.seconds ?? 0) - turns), seconds = stroll + turns;
+  const at = (t: number) => { const p = Math.max(0, Math.min(1, t)); return p < walk ? p / walk * stroll : stroll + (p - walk) / (1 - walk) * turns; };
+  const of = (gone: number) => gone <= 0 ? 0 : gone >= seconds ? 1 : gone < stroll ? gone / stroll * walk : walk + (gone - stroll) / turns * (1 - walk);
+  return { seconds, at, of, easing: bend(seconds, of) };
 }
 
 /** For an animation whose own line runs from 0 to 1. */
@@ -37,6 +51,7 @@ function clockFor(from: Scene, to: Scene): NaturalClock {
     const { of, at } = scriptClock(script), { seconds } = script;
     return { seconds, of, at: t => at(t), easing: bend(seconds, of) };
   }
+  if (to.action?.kind === 'freeThrows') return lineClock(from, to);
   // From the release on, there is always time for a long shot to rise, drop and come off the ring, and after a rebound for
   // the player who took it to come down.
   const base = unhurried(to), board = to.action?.kind === 'rebound', release = board ? reboundCatch : to.action && shot(to.action) ? releaseAt(from, to) : 1;

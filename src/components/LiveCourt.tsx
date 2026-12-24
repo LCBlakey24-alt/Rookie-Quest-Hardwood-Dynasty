@@ -9,6 +9,12 @@ import { CourtSubs } from './CourtSubs';
 import { ReplayButton } from './CourtReplay';
 import type { CourtView } from './courtDimension';
 import { TacticalCourt } from './TacticalCourt';
+import { throwSound } from '../game/matchSound';
+import { playMatchSounds } from '../audio/sound';
+import { noteThrow } from './throwsHeard';
+
+/** A free throw that is not the last of its trip is heard as its ball reaches the ring. */
+const heard = (made: boolean, index: number) => { playMatchSounds([throwSound(made)]); noteThrow(index); };
 
 export function LiveCourt({ match, live, onFive, visibleCount, paused, locked, quiet, duration, pause,
   frames, timed, told, position, previous, inFlight, coverage, onCoverage, view, clock, starters }: {
@@ -30,7 +36,7 @@ export function LiveCourt({ match, live, onFive, visibleCount, paused, locked, q
   return <section className="court-panel" aria-label="Tactical court">
     {noRecord ? <p className="court-unavailable">No court recording for these plays. The text feed is still available.</p> :
       <TacticalCourt {...game} subSide={live.sides} starters={starters} frames={timed.slice(0,position+1)} follows={followed(timed,position)}
-        position={position} previous={previous} pending={inFlight} paused={paused} quiet={quiet} duration={duration} clock={clock} view={view}
+        position={position} previous={previous} pending={inFlight} paused={paused} quiet={quiet} duration={duration} clock={clock} view={view} onThrow={heard}
         coverageControl={<select aria-label="Court coverage" value={coverage}
           onChange={e => onCoverage(courtCoverage(e.target.value))}>
           <option value="match">Full match</option><option value="all">Every play</option><option value="highlights">Highlights</option>

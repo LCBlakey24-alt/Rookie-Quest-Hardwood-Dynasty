@@ -1,4 +1,4 @@
-import type { CourtFrame } from './courtTape';
+import { throwsMade, type CourtFrame } from './courtTape';
 
 /** What a listener hears for something that has just been shown. Sound follows the picture; nothing here can change a match. */
 export type MatchSound = 'swish' | 'rim' | 'block' | 'whistle' | 'buzzer' | 'cheer' | 'groan';
@@ -12,7 +12,8 @@ function reaction(good: boolean, neutral: boolean, volume: number, delay = 0): S
   return good || neutral ? { sound: 'cheer', volume: neutral ? volume * .8 : volume, delay } : { sound: 'groan', volume: volume * .7, delay };
 }
 
-export function playSounds(frame: CourtFrame, neutral = false): SoundCue[] {
+/** `heard` is how many free throws of this play a court has already sounded, one by one, as it showed them. */
+export function playSounds(frame: CourtFrame, neutral = false, heard = 0): SoundCue[] {
   const { action } = frame;
   const home = action.side === 'home';
   const after = lead(frame);
@@ -26,14 +27,17 @@ export function playSounds(frame: CourtFrame, neutral = false): SoundCue[] {
     case 'turnover': return neutral ? [] : [reaction(!home, false, .28)];
     case 'foul': return [{ sound: 'whistle', volume: .8 }];
     case 'freeThrows': {
-      const made = action.points ?? 0;
-      const shots: SoundCue[] = Array.from({ length: made }, (_, i) => ({ sound: 'swish', volume: .8, delay: i * .34 }));
-      if (made < (action.attempts ?? made)) shots.push({ sound: 'rim', volume: .7, delay: made * .34 });
-      return made ? [...shots, reaction(home, neutral, .28 + swing, (made - 1) * .34 + .12)] : shots;
+      // A court that shows every throw has sounded the earlier ones already. What is left is heard now, in the order it was taken.
+      const made = throwsMade(action), left = made.length ? made.slice(Math.min(Math.max(0, heard), made.length - 1)) : [!!action.points];
+      const shots = left.map((good, i): SoundCue => ({ ...throwSound(good), delay: i * .34 }));
+      return left.some(Boolean) ? [...shots, reaction(home, neutral, .28 + swing, (shots.length - 1) * .34 + .12)] : shots;
     }
     default: return [];
   }
 }
+
+/** One free throw: through the net, or off the ring. */
+export const throwSound = (made: boolean): SoundCue => made ? { sound: 'swish', volume: .8 } : { sound: 'rim', volume: .7 };
 
 /** Several plays shown at once: one reaction to the balance of points, not a pile of noises. */
 export function groupedSounds(frames: CourtFrame[], neutral = false): SoundCue[] {

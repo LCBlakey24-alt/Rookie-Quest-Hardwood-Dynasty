@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { CourtView, type MatchLook } from '../court3d/view';
-import { hangs, stageAt, type Stage, type StagePlan } from '../game/courtStage';
+import { hangs, served, stageAt, type Stage, type StagePlan } from '../game/courtStage';
 import type { CourtCamera } from '../game/courtBroadcast';
 import { directorTake, type Take } from '../game/courtDirector';
 import type { Scene, Side } from '../game/courtMotion';
@@ -157,7 +157,7 @@ export default function Court3D(props: Props) {
         const fresh = !play || p.cut || !p.pending || p.quiet;
         play = p.play;
         plan = view.plan(p.from, p.to, fresh ? undefined : stage);
-        crew = planCrew(p.match.crew, p.moment, plan.when, fresh ? undefined : officials);
+        crew = planCrew(p.match.crew, p.moment, { ...plan.when, served: served(plan) }, fresh ? undefined : officials);
         after = 0;
         // After an offensive rebound the shot clock starts again from less.
         const [last, now] = [p.moment.previous, p.moment.position].map(i => p.moment.frames[i]?.action);

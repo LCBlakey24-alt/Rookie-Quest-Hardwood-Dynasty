@@ -26,11 +26,22 @@ test('the hall cheers its own side, groans at the visitors and applauds everyone
   assert.ok(loud(basket, 11, 10) > loud(basket, 30, 10), 'taking the lead is louder than adding to one');
 });
 
-test('free throws are heard one at a time, with the miss last', () => {
-  const cues = rules.playSounds(frame({ kind: 'freeThrows', points: 1, attempts: 2 }));
-  assert.deepEqual(names(cues), ['swish', 'rim', 'cheer']);
-  assert.ok(cues[1].delay > cues[0].delay);
-  assert.deepEqual(names(rules.playSounds(frame({ kind: 'freeThrows', points: 0, attempts: 2 }))), ['rim']);
+test('free throws are heard in the order they were taken, and never twice', () => {
+  const trip = (points, made, heard) => names(rules.playSounds(frame({ kind: 'freeThrows', points, attempts: made.length, made }), false, heard));
+  // With no court showing the throws one by one, the whole trip is heard when it is revealed.
+  const whole = rules.playSounds(frame({ kind: 'freeThrows', points: 1, attempts: 2, made: [false, true] }));
+  assert.deepEqual(names(whole), ['rim', 'swish', 'cheer']);
+  assert.ok(whole[1].delay > whole[0].delay && whole[2].delay > whole[1].delay);
+  assert.deepEqual(trip(0, [false, false]), ['rim', 'rim']);
+  // A court that showed the earlier throws leaves only the last one, and the hall answers a make it has just seen.
+  assert.deepEqual(trip(1, [true, false], 1), ['rim']);
+  assert.deepEqual(trip(1, [false, true], 1), ['swish', 'cheer']);
+  assert.deepEqual(trip(3, [true, true, true], 2), ['swish', 'cheer']);
+  assert.deepEqual(trip(3, [true, true, true], 1), ['swish', 'swish', 'cheer']);
+  assert.deepEqual(trip(2, [true, true], 9), ['swish', 'cheer'], 'the last throw is always heard at the end');
+  // A trip recorded before the order was kept shows its makes first.
+  assert.deepEqual(names(rules.playSounds(frame({ kind: 'freeThrows', points: 1, attempts: 2 }))), ['swish', 'rim', 'cheer']);
+  assert.deepEqual([rules.throwSound(true).sound, rules.throwSound(false).sound], ['swish', 'rim']);
 });
 
 test('every kind of play has sensible sounds and none changes the play', () => {

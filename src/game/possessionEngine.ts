@@ -275,16 +275,19 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
       const chance = freeThrowChance(taker.skills, version) - taker.wear * .0018;
       const before = taker.line.points;
       let taken = 0;
+      const made: boolean[] = [];
       for (let i = 0; i < attempts; i++) {
         taken++;
         taker.line.shooting.ft[1]++;
-        if (rng() < chance) { taker.line.shooting.ft[0]++; taker.line.points++; }
+        const good = rng() < chance;
+        made.push(good);
+        if (good) { taker.line.shooting.ft[0]++; taker.line.points++; }
         else if (oneAndOne && i === 0) break;
       }
       if (evidence) evidence.points = taker.line.points - before;
       const points = taker.line.points - before;
       observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${points}/${taken} free throws.`, { teamId: taker.line.teamId, points },
-        { kind: 'freeThrows', side: off.end, playerId: taker.line.playerId, attempts: taken, points });
+        { kind: 'freeThrows', side: off.end, playerId: taker.line.playerId, attempts: taken, points, made });
       trip.next = 'basket';
       return false;
     }

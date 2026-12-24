@@ -11,10 +11,10 @@ import { competitionAt } from '../data/competitions';
 import { followed, type Fixture } from '../game/officials';
 import { squadNumber } from '../court3d/looks';
 import { CourtCrew } from './CourtCrew';
-import { ballPath, framing, jumpPath, playerPath, releaseAt, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
+import { ballPath, framing, jumpPath, playerPath, releaseAt, throwsLand, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
 import { linesFor } from '../game/courtLines';
 import { lastPlay, playMeaning } from '../game/playMeaning';
-import type { CourtAction, CourtFrame } from '../game/courtTape';
+import { throwsMade, type CourtAction, type CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -48,6 +48,8 @@ type Props = CourtGame & {
   /** The play's own clock, when it runs at the speed people move. Without one it runs evenly. */
   clock?: NaturalClock;
   subSide?: Side; onSelect?: (id: string, side: Side) => void;
+  /** Told as each free throw before the last of a trip reaches the ring: did it go in, and which play it belongs to. */
+  onThrow?: (made: boolean, index: number) => void;
   /** The play after this one, where only a whole recording has it. The referees need it to know what a foul leads to. */
   follows?: CourtFrame;
 };
@@ -196,6 +198,20 @@ export function TacticalCourt(props: Props) {
   const moment = { frames, position, previous: props.previous, move, follows: props.follows ?? followed(frames,position) };
   const { layer, progress } = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
+  const { onThrow } = props, running = [position,props.iteration ?? 0,pending && !quiet].join('/'), index = frame?.index ?? -1;
+  useEffect(() => {
+    // A trip to the line is one play with a throw or three in it. Say when each of the earlier ones lands.
+    if (!onThrow || a?.kind !== 'freeThrows' || !running.endsWith('true')) return;
+    const lands = throwsLand(a), made = throwsMade(a);
+    let told = 0, next = 0;
+    const watch = () => {
+      const now = progress();
+      while (told < lands.length && now >= lands[told]) onThrow(made[told++],index);
+      if (told < lands.length) next = requestAnimationFrame(watch);
+    };
+    next = requestAnimationFrame(watch);
+    return () => cancelAnimationFrame(next);
+  }, [a,index,running,onThrow,progress]);
   // With the clock running a trip up the floor can take twenty seconds. Who will finish it, and where, stays quiet until they do.
   const playing = [position,props.iteration ?? 0].join('/');
   const [told,setTold] = useState('');

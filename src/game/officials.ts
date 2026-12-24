@@ -2,9 +2,9 @@ import { hash } from './clubVisuals';
 import { isCollegeRules, isNABLRules } from './competitionRules';
 import { naturalClock } from './courtClock';
 import { footAt, planFeet, type Fall, type Feet, type Walk } from './courtFeet';
-import { ballPath, playerPath, reboundCatch, releaseAt, shooter, shot, type BallPhase, type Point, type Side, type Transition } from './courtMotion';
+import { atLine, ballPath, lineLayout, playerPath, reboundCatch, releaseAt, serveSpot, shooter, shot, type BallPhase, type Point, type Side, type Transition } from './courtMotion';
 import { toFloor, type Vec } from './courtStage';
-import type { CourtAction, CourtFrame } from './courtTape';
+import { throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import { armsFor, numberSteps, type Arm, type Call, type Code, type Contact } from './officialSignals';
 
 // The three referees of a match: who they are, where they stand and run, and what they signal and when. Every league in the
@@ -49,16 +49,19 @@ export type HeldArms = { left?: Held; right?: Held };
 export type Official = {
   who: number; duty: Duty; title: string; x: number; z: number; heading: number; speed: number; travel: number; feet: Feet; lean: number; tilt: number;
   look: Vec; stature: number; arms: HeldArms; reach?: Vec; signal?: Signal;
+  /** Both hands on a ball here, as far as `weight` says. */
+  hold?: { left: Vec; right: Vec; weight: number };
 };
 type Line = Float32Array;
 type Track = { x: Line; z: Line; heading: Line; speed: Line; travel: Line; lean: Line; tilt: Line; stature: number; walk: Walk; feet: [Fall[], Fall[]] };
-export type CrewPlan = { crew: Crew; seconds: number; tracks: Track[]; shifts: { at: number; posting: Posting }[]; signals: Signal[]; balls: { x: Line; z: Line }; report?: Report; start?: readonly Official[]; toss: boolean };
+export type CrewPlan = { crew: Crew; seconds: number; tracks: Track[]; shifts: { at: number; posting: Posting }[]; signals: Signal[]; balls: { x: Line; z: Line }; report?: Report; start?: readonly Official[]; toss: boolean; /** When the Lead has the ball between two free throws, and where. */ serves: Serve[]; serve?: Vec };
 type Report = { who: number; from: number; to: number };
 
 export type Fixture = { seed: string; rules?: unknown; number: (side: Side, id: string) => string };
 export type Moment = { frames: readonly CourtFrame[]; position: number; previous: number; move: Transition; /** The next play that is not a substitution. */ follows?: CourtFrame };
-/** When the ball leaves the hand, and when it reaches the ring or whoever stops it. */
-export type Timing = { launch: number; arrival: number };
+type Serve = { from: number; to: number };
+/** When the ball leaves the hand, and when it reaches the ring or whoever stops it. Between two free throws the Lead has it. */
+export type Timing = { launch: number; arrival: number; served?: Serve[] };
 
 const tick = 1 / 30;
 /** Referees go on moving while everyone else waits for the next play. */
@@ -148,7 +151,10 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
     }
   }
   let report: Report | undefined;
-  const throwing = a?.kind === 'freeThrows';
+  const throwing = a?.kind === 'freeThrows', turns = throwing ? lineLayout(a.attempts).starts.map(start => clock.at(start)) : [];
+  // Between two throws the Lead steps under the board, takes the ball and bounces it back.
+  const serves = timing?.served ?? turns.slice(0, -1).map(start => { const from = start + atLine.routine + atLine.flight + atLine.take; return { from, to: from + atLine.hold }; });
+  const serve = serves.length ? toFloor(serveSpot(to.right !== false), 1.22) : undefined;
   const target = a && to.tokens.find(token => token.side === to.attack && token.id === shooter(a))?.at, contested = target && toFloor(target);
   if (!a) call(0, { name: 'ball' }, 0, Infinity);
   else if (shot(a)) {
@@ -185,11 +191,15 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
     const attempts = a.attempts ?? 2, last = before?.action.kind === 'foul' ? before.action : undefined;
     // How many a bonus is worth is only known once the first has gone in, so nobody shows a number for one.
     const known = code !== 'college' || (last ? !!last.zone : attempts !== 1) ? last?.zone ? last.zone === 'corner' || last.zone === 'above' ? 3 : 2 : attempts : 0;
-    if (known) {
-      call(holder('lead'), { name: 'throws', count: known }, .2, Math.min(1.5, launch - .5));
-      if (code === 'world') call(holder('centre'), { name: 'passive', count: known }, .3, launch - .12);
-    }
-    if (a.points === attempts) shift(arrival + .3, changeEnds(posting));
+    // Before every throw the Lead shows how many are left, and in the world game the Centre holds the same number up until it is taken.
+    turns.forEach((start, k) => {
+      const left = Math.max(known, attempts) - k, final = k === turns.length - 1, goes = final ? launch : start + atLine.routine;
+      if (left < 1 || (!known && !k)) return;
+      if (k) call(holder('lead'), { name: 'throws', count: left }, serves[k - 1].to + .3, start + .75);
+      else call(holder('lead'), { name: 'throws', count: left }, .2, Math.min(1.5, goes - .5));
+      if (code === 'world') call(holder('centre'), { name: 'passive', count: left }, k ? start - .25 : .3, goes - .12);
+    });
+    if (throwsMade(a).at(-1)) shift(arrival + .3, changeEnds(posting));
   } else if (a.kind === 'substitution') {
     const who = [holder('trail'), holder('centre')].find(one => sideOf(posting, one) < 0) ?? holder('trail');
     if (code === 'world') call(who, { name: 'substitution' }, .1, .85);
@@ -212,6 +222,7 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
     for (let i = 0; i < count; i++) {
       const s = i * tick, now = postingAt(s - reaction[who]), duty = now.duties[who], seen = ballAt(s - .2), reporting = report?.who === who && s >= report.from && s < report.to;
       let [px, pz] = a ? post(duty, now, seen, throwing) : [x, z];
+      if (serve && duty === 'lead' && s < serves.at(-1)!.to + .2) [px, pz] = serves.some(({ from, to }) => s > from - 1 && s < to + .2) ? [serve[0] + .4 * now.end, .1 * now.strong] : [14.25 * now.end, 1.5 * now.strong];
       if (reporting) {
         // Close enough to be seen by the table, never all the way to it.
         if (!desk) { const wx = x * .72 - x, wz = -5.6 - z, far = Math.hypot(wx, wz) || 1, go = Math.min(far, 4.6); desk = [x + wx / far * go, z + wz / far * go]; }
@@ -261,20 +272,28 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
     track.feet = planFeet(track.walk);
     tracks.push(track);
   }
-  const plan: CrewPlan = { crew, seconds, tracks, shifts, signals, balls, report, start: opening, toss: !a };
+  const plan: CrewPlan = { crew, seconds, tracks, shifts, signals, balls, report, start: opening, toss: !a, serves, serve };
   if (frame) closes.set(frame.action, { posting, places: officialsAt(plan, seconds + Math.min(tail, frame.beat?.whistle ?? .9)) });
   return plan;
 }
 
 /** The crew at a moment. `s` runs from 0 and on past the end of the play. */
 export function officialsAt(plan: CrewPlan, s: number): Official[] {
-  const { crew, tracks, shifts, signals, balls, report, start, toss } = plan;
+  const { crew, tracks, shifts, signals, balls, report, start, toss, serves, serve } = plan;
   let k = shifts.length - 1;
   while (k && shifts[k].at > s) k--;
+  const serving = serve && serves.find(({ from, to }) => s > from - .32 && s < to + .3);
   return tracks.map((track, who) => {
     const body = track.walk.at(s), own = signals.filter(signal => signal.who === who && s > signal.from && s < signal.to + .28), ahead: Vec = [Math.cos(body.heading), 0, Math.sin(body.heading)];
     const parts = own.map(({ call, from, to }) => ({ arms: armsFor(call, crew.code, s - from, ahead), weight: ease(s, from, from + .24) * (1 - ease(s, to, to + .28)) }));
     const left = start ? 1 - ease(s, 0, .3) : 0, desk = !!report && report.who === who && s >= report.from && s < report.to;
+    let hold: Official['hold'];
+    if (serving && shifts[k].posting.duties[who] === 'lead') {
+      // Hands up to meet the ball, both on it while it is held, and a push after it as it goes.
+      const fx = Math.sin(body.heading), fz = Math.cos(body.heading), push = ease(s, serving.to - .08, serving.to + .2), [x, y, z] = serve;
+      const palm = (side: number): Vec => [x + fx * .3 * push - fz * .12 * side, y - .16 * push, z + fz * .3 * push + fx * .12 * side];
+      hold = { left: palm(-1), right: palm(1), weight: ease(s, serving.from - .32, serving.from - .04) * (1 - ease(s, serving.to + .06, serving.to + .3)) };
+    }
     const blend = (hand: 'left' | 'right'): Held | undefined => {
       const seen: { arm: Arm; weight: number }[] = parts.flatMap(({ arms, weight }) => arms[hand] && weight > .001 ? [{ arm: arms[hand], weight }] : []), then = left > .001 ? start?.[who].arms[hand] : undefined;
       if (then) seen.push({ arm: then, weight: then.weight * left });
@@ -289,7 +308,7 @@ export function officialsAt(plan: CrewPlan, s: number): Official[] {
       who, duty: shifts[k].posting.duties[who], title: crew.titles[who], ...body, lean: at(track.lean, s), tilt: at(track.tilt, s), stature: track.stature,
       feet: { left: footAt(track.walk, track.feet[0], 0, s, 0), right: footAt(track.walk, track.feet[1], 1, s, 0) },
       look: toss && !who ? [0, 1.7, -4] : desk ? [0, 1.2, -9.4] : [at(balls.x, s), 1.3, at(balls.z, s)], arms: { left: blend('left'), right: blend('right') },
-      reach: toss && !who ? [0, 1.32, 0] : undefined, signal: own.filter(signal => s < signal.to).at(-1),
+      reach: toss && !who ? [0, 1.32, 0] : undefined, signal: own.filter(signal => s < signal.to).at(-1), hold,
     };
   });
 }
