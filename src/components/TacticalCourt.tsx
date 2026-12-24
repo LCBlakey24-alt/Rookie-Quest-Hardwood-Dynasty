@@ -14,6 +14,7 @@ import { CourtCrew } from './CourtCrew';
 import { ballPath, framing, jumpPath, playerPath, releaseAt, throwsLand, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
 import { linesFor } from '../game/courtLines';
 import { lastPlay, playMeaning } from '../game/playMeaning';
+import { gameSoFar } from '../game/courtSummary';
 import { throwsMade, type CourtAction, type CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -198,6 +199,9 @@ export function TacticalCourt(props: Props) {
   const moment = { frames, position, previous: props.previous, move, follows: props.follows ?? followed(frames,position) };
   const { layer, progress } = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
+  // The match so far counts only what has been shown: never the play that is still running.
+  const revealed = replay ? [] : frames.slice(0,pending ? position : position+1).filter(one => one.index < lines.length);
+  const soFar = revealed.length ? gameSoFar(revealed) : undefined;
   const { onThrow } = props, running = [position,props.iteration ?? 0,pending && !quiet].join('/'), index = frame?.index ?? -1;
   useEffect(() => {
     // A trip to the line is one play with a throw or three in it. Say when each of the earlier ones lands.
@@ -416,6 +420,21 @@ export function TacticalCourt(props: Props) {
         </div>}
         {recap && <p className="court-now">{early && scene.attack ? <><b>{props[scene.attack].shortName}</b> in possession</> : pending || !a ? 'Loose ball' : <><b>{playLabel(a)}</b> {nameOf(a.playerId,a.side)}</>}</p>}
       </div>
+      {soFar && <table className="court-sofar">
+        <caption>{soFar.run ? <><b>{props[soFar.run.side].shortName}</b> on a {soFar.run.points}–0 run</> : 'Match so far'}</caption>
+        <thead><tr><td />{teams.map(side => <th key={side} scope="col">{props[side].shortName}</th>)}</tr></thead>
+        <tbody>
+          {([['Field goals','goals'],['Threes','threes'],['Free throws','throws']] as const).map(([label,key]) =>
+            <tr key={key}><th scope="row">{label}</th>{teams.map(side => <td key={side}>{soFar[side][key].join('/')}</td>)}</tr>)}
+          {([['Rebounds','rebounds'],['Turnovers','turnovers']] as const).map(([label,key]) =>
+            <tr key={key}><th scope="row">{label}</th>{teams.map(side => <td key={side}>{soFar[side][key]}</td>)}</tr>)}
+          <tr><th scope="row">Fouls · {livePeriodLabel(soFar.period,props.rules)}</th>{teams.map(side => <td key={side}>{soFar[side].fouls}</td>)}</tr>
+          <tr><th scope="row">Top scorer</th>{teams.map(side => {
+            const top = soFar[side].top;
+            return <td key={side}>{top ? <>{nameOf(top.id,side).trim().split(/\s+/).at(-1)} <b>{top.points}</b></> : '–'}</td>;
+          })}</tr>
+        </tbody>
+      </table>}
       {controls}
       <small className="court-disclosure">Recorded plays · Illustrated movement</small>
     </div>

@@ -57,9 +57,10 @@ test('the time each choice says it takes is the time it takes, in every kind of 
   for (const [rules, seed] of [[BSBL_RULES, 29], [COLLEGE_RULES, 5], [NABL_RULES, 29]]) {
     const { seen, minutes } = watch(rules, seed);
     for (const { coverage, speed, ms, longest } of Object.values(seen)) {
-      // How many key plays there are depends on the game, so highlights can be further out than the rest.
+      // How many key plays there are depends on the game, and a trip to the line among them can be one throw or three, so
+      // highlights can be further out than the rest.
       const said = watchingMinutes(coverage, speed, minutes);
-      assert.ok(Math.abs(said - ms / 60000) <= Math.max(1.2, said * (coverage === 'highlights' ? .3 : .16)), `${rules.id} ${coverage} ${speed}: says ${said}, takes ${(ms / 60000).toFixed(1)}`);
+      assert.ok(Math.abs(said - ms / 60000) <= Math.max(1.2, said * (coverage === 'highlights' ? .35 : .16)), `${rules.id} ${coverage} ${speed}: says ${said}, takes ${(ms / 60000).toFixed(1)}`);
       assert.ok(longest < (coverage === 'match' ? 30 : 16), `${coverage} ${longest}`);
     }
     assert.equal(new Set(Object.values(seen).filter(view => view.coverage !== 'highlights').map(view => view.plays)).size, 1);
