@@ -19,7 +19,7 @@ const nabl = competitions.NABL.teams[0];
 
 test('empty or untracked career does not manufacture off-screen news or playable leagues', () => {
   const news = worldNews({ history: {}, team: bristol, season: 1, league: 'BSBL' });
-  assert.deepEqual(news, { scoreboard: [], movements: [], marketLeads: [], collegeLeads: [] });
+  assert.deepEqual(news, { scoreboard: [], movements: [], marketLeads: [], collegeLeads: [], stories: [] });
   assert.match(renderToStaticMarkup(createElement(GMWorldNews, { news })), /No international reports or recorded scouting leads yet/);
 });
 

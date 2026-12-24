@@ -1,3 +1,4 @@
+import { WorldPlayerDirectory, PlayerNameLink } from './WorldPlayerDirectory';
 import { DealLog } from './TransferLedger';
 import { useEffect, useRef, useState } from 'react';
 import { marketFocus } from './marketFocus';
@@ -33,9 +34,9 @@ type Props = {
   onAction: (action: TransferAction) => Pick<TradeContext, 'team' | 'history'> | null;
   onSwaps: () => void; onTactics: () => void;
 };
-type Route = 'Recruit players' | 'Scouting' | 'Shortlist' | 'Your players' | 'Loans & deals';
+type Route = 'Recruit players' | 'Player directory' | 'Scouting' | 'Shortlist' | 'Your players' | 'Loans & deals';
 type MarketProps = { desk: TransferDesk; onAction: (action: TransferAction) => void };
-const tabs = [['Recruit players', Search], ['Scouting', Globe2], ['Shortlist', Bookmark], ['Your players', Handshake], ['Loans & deals', ScrollText]] as const;
+const tabs = [['Recruit players', Search], ['Player directory', Globe2], ['Scouting', Globe2], ['Shortlist', Bookmark], ['Your players', Handshake], ['Loans & deals', ScrollText]] as const;
 const label = (kind: TransferKind) => kind === 'loan' ? 'Loan' : 'Transfer';
 const games = (n: number) => n + (n === 1 ? ' game' : ' games');
 
@@ -119,6 +120,7 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
     </div>}
     {tab === 'Recruit players' && <TransferSearch publicGames={publicGames} desk={desk} onAction={send} targetId={target}
       onShortlist={player => recruitmentFor([{ player }]).onShortlist(player.id)}/>}
+    {tab === 'Player directory' && <WorldPlayerDirectory/>}
     {tab === 'Scouting' && regional && <RegionalScouting team={team} history={history} world={desk.world}
       department={regional.department} season={clock.season} today={regional.today} busy={context.busy}
       onBook={regional.onBook} onPlayer={id=>{setTarget(id);setTab('Recruit players');}}/>}
@@ -263,7 +265,7 @@ function Counteroffer({ desk, bid, player, onAction, cancel }: MarketProps & { b
   const roleChange = minutes === bid.minutes ? 'Same minutes' : '+' + (minutes - bid.minutes) + ' min/game';
   return <div className="market-confirm" data-controller-step>
     <div className="market-revision">
-      <strong>{player.name}</strong>
+      <strong><PlayerNameLink id={player.id} name={player.name}/></strong>
       <span aria-live="polite" aria-atomic="true">{ready ? feeChange + ' · ' + roleChange
         : fee === bid.fee && minutes === bid.minutes ? 'No change' : 'Check terms'}</span>
     </div>

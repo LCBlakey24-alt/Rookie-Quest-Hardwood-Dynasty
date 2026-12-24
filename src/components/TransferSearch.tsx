@@ -1,3 +1,4 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock3, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { competitions, leagueGroups, type LeagueKey } from '../data/competitions';
@@ -235,7 +236,7 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
       <div className="ts-photo"><PlayerPortrait player={player} team={club} cutout /></div>
       <div>
         <small>{player.position} · Age {player.age} · {knowledge.role ?? 'Role not yet scouted'}</small>
-        <h3 className="club-identity-title">{player.name}</h3>
+        <h3 className="club-identity-title"><PlayerNameLink id={player.id} name={player.name}/></h3>
         <p><TeamLogo teamName={club.name} teamId={club.id} club={club} size={31} decorative /> {club.name} · {league}</p>
       </div>
     </div>
@@ -248,7 +249,7 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
       <strong>{knowledge.level === 'unknown' ? 'Not scouted' : knowledge.level === 'star' ? 'Widely known player' : knowledge.level === 'known' ? 'Public profile' : 'Scouted player'}</strong>
       {knowledge.overall ? <p>Estimated overall {knowledge.overall.low}–{knowledge.overall.high}{knowledge.author ? ` · ${knowledge.author}` : ' · public estimate'}</p> : <p>Overall, potential and detailed attributes unknown. Scouting is needed to establish ability.</p>}
       {knowledge.level !== 'unknown' && <PublicRecruitmentStats name={player.name} lines={stats}/>}
-      {knowledge.reports.map(report => <p key={report.focus}>{report.focus} · {report.author}: {report.bands.map(b=>`${b.skill} ${b.low}–${b.high}`).join(' · ')}</p>)}
+      {knowledge.reports.slice(0,6).map((report,index) => <p key={report.focus+index}>{report.focus} · {report.author}: {report.bands.map(b=>`${b.skill} ${b.low}–${b.high}`).join(' · ')}</p>)}
       <small>Private ability and potential are estimates, not exact ratings. Public box scores use actual recorded games.</small>
     </section>
     <div className="ts-deal">

@@ -1,3 +1,4 @@
+import { startingClubForecast } from '../game/startingClubForecast';
 import { CurrencyContext, useCurrency } from './useCurrency';
 import { currencyFor } from '../game/currency';
 import { KitThumbnail } from './UniformImage';
@@ -358,6 +359,7 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
           const profile = getTeamProfile(team.id);
           const culture = clubCulture(team.id);
           const budget = openingClubBudget(team, rules);
+          const forecast=startingClubForecast(league,team.id);
           const { exact } = currencyFor(choice, league);
 
           return (
@@ -382,6 +384,9 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
                 {shortlistOnly && <div><dt>Annual player budget</dt><dd>{exact(budget.limit)}</dd></div>}
                 <div><dt>Reputation</dt><dd>{team.reputation}</dd></div>
                 <div><dt>Titles</dt><dd>{team.championships}</dd></div>
+                <div><dt>League reputation</dt><dd>{forecast.leagueReputation ?? "—"}/100</dd></div>
+                <div><dt>Predicted finish</dt><dd>{forecast.rank ? forecast.rank + " / " + forecast.total : "—"}</dd></div>
+                <div><dt>Previous W–L</dt><dd>Not recorded</dd></div>
               </dl>
               <details className="club-background">
                 <summary>Club background</summary>

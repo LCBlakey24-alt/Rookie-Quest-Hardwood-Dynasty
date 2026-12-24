@@ -36,6 +36,7 @@ def exercise(browser, club, league, size, density, side, text_size=100):
     assert strips['Home'] != strips['Away'], strips
     button(page, 'Accept job').click()
     nav(page, 'Tactics')
+    page.get_by_role('button',name='Manual minutes',exact=True).click()
     rotation = page.locator('.rotation-manager-table')
     rows = rotation.locator('.roster-row:not(.roster-row-header)')
     expect(rows.first).to_be_visible()

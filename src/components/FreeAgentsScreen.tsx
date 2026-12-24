@@ -1,5 +1,5 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useCurrency } from './useCurrency';
-import { PlayerPortraitName } from './PlayerPortrait';
 import { transferAgent } from '../game/transferAgents';
 import { recruitmentRules } from '../data/recruitmentRules';
 import type { LeagueKey } from '../data/competitions';
@@ -90,7 +90,7 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
             const shortlisted = shortlist.includes(player.id);
             return <div className="box-score-row" key={player.id}>
               <div className="free-agent-info">
-                <PlayerPortraitName player={player} />
+                <PlayerNameLink id={player.id} name={player.name}/>
                 <span>Age {player.age} · {player.position} · Unsigned · Agent {transferAgent(player).name}</span>
                 {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
                 <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />

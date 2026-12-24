@@ -18,7 +18,7 @@ export type StaffDepartment = { openingClubV1?: string; hires: string[]; trainin
   contracts?: Record<string,StaffEmploymentContract>; renewals?: Record<string,StaffEmploymentContract>; offer?: StaffNegotiation };
 type Policy = 'attack' | 'defence' | 'recovery' | 'youth';
 type Brief = {
-  department: 'Coaching' | 'Scouting' | 'Performance' | 'Front office';
+  department: 'Coaching' | 'Scouting' | 'Performance' | 'Front office' | 'Media';
   description: string;
   duties: StaffDuty[];
   policy?: Policy;
@@ -82,6 +82,8 @@ const marketProfiles: Record<Exclude<StaffMember['role'], 'General Manager'>, { 
   'International Scout': { brief: { department: 'Scouting', description: 'Writes named reports for eligible targets in the recruitment pool.', duties: [] }, primary: (r) => ({ scouting: r, evaluation: r - 4 }) },
   'Data Analyst': { brief: { department: 'Front office', description: 'Reports available shooting-zone strengths without changing lineups or tactics.', duties: [] }, primary: (r) => ({ analytics: r, evaluation: r - 5 }) },
   'Contracts Specialist': { brief: { department: 'Front office', description: 'Flags expiring player deals. The GM still makes the final contract decisions.', duties: [] }, primary: (r) => ({ negotiation: r, evaluation: r - 8 }) },
+  'Media Officer': { brief: { department: 'Media', description: 'Produces official club social posts and accurate match updates.', duties: [] }, primary: r => ({ evaluation:r, negotiation:r-4, analytics:r-2 }) },
+  'Communications Director': { brief: { department: 'Media', description: 'Leads club communications and improves the quality of public statements.', duties: [] }, primary: r => ({ evaluation:r, negotiation:r, analytics:r-5 }) },
 };
 
 // Keep v1 generation order append-only so a saved staff ID keeps its original profile.
@@ -143,6 +145,8 @@ const tasksForRole: Record<HiringRole,StaffTask[]> = {
   'International Scout':['Scouting Reports','Free Agent Shortlist'],
   'Data Analyst':['Opponent Preview','Player Evaluation'],
   'Contracts Specialist':['Contract Recommendations'],
+  'Media Officer':['Media Relations'],
+  'Communications Director':['Media Relations'],
 };
 
 function hiredProfile(candidate:Candidate, contract?:StaffEmploymentContract):Candidate {
@@ -214,7 +218,8 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
     const rating = Math.max(teaching, spottingTalent);
     return rating < 72 ? [] : [make(`staff-alumni-${player.id}`, player.name, scout, rating, player.age, player.id, player.appearance)];
   });
-  const usedNames = new Set([...baseMarket, ...(department?.pipeline ?? []), ...fresh, ...alumni].map(member => member.name));
+  const isMedia=(member:Candidate)=>member.role==='Media Officer'||member.role==='Communications Director';
+  const usedNames = new Set([...baseMarket, ...(department?.pipeline ?? []), ...fresh, ...alumni].filter(member=>!isMedia(member)).map(member => member.name));
   const newName = () => {
     for (let i = 0; i < 100; i++) {
       const name = generatedPersonName(rng);
@@ -224,8 +229,9 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
   };
   // Six additional hires per season rotate through every specialist profession
   // across two intakes. All uniforms and likenesses remain locally generated.
+  const legacyRoles=hiringRoles.filter(role=>role!=='Media Officer'&&role!=='Communications Director');
   const specialists: PipelineCandidate[] = Array.from({ length: 6 }, (_, slot) => {
-    const role = hiringRoles[((season - 1) * 6 + slot) % hiringRoles.length];
+    const role = legacyRoles[((season - 1) * 6 + slot) % legacyRoles.length];
     const profile = marketProfiles[role];
     const rating = 65 + Math.floor(rng() * 20);
     const specialist = candidate(`staff-intake-${season}-${slot + 2}`, newName(), role,
@@ -234,6 +240,14 @@ export function advanceStaffPipeline(department: StaffDepartment | undefined, re
       profile.primary(rating), profile.brief);
     return { ...specialist, age: 27 + Math.floor(rng() * 26), arrived: season };
   });
+  // Append media hires without changing the original six specialist IDs or role cycle.
+  for(const member of [...baseMarket,...(department?.pipeline??[])].filter(isMedia))usedNames.add(member.name);
+  for(const [index,role] of (['Media Officer','Communications Director'] as const).entries()){
+    const profile=marketProfiles[role],rating=65+Math.floor(rng()*20);
+    specialists.push({...candidate(`staff-intake-${season}-${8+index}`,newName(),role,
+      13000+Math.max(0,rating-65)*400,'Data Driven',profile.primary(rating),profile.brief),
+      age:27+Math.floor(rng()*26),arrived:season});
+  }
   const expiring = expireStaffContracts(department, season);
   department = expiring.department;
   const previous = (department?.pipeline ?? []).map(member => ({ ...member, age: member.age + 1 }));

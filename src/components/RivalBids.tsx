@@ -1,3 +1,4 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useState } from 'react';
 import { ArrowRight, Bookmark, BookmarkCheck, ChevronDown, Clock3 } from 'lucide-react';
 import type { LeagueKey } from '../data/competitions';
@@ -44,7 +45,7 @@ export function RivalBids({ desk, onShortlist, onApproach }: Props) {
         return <article key={player.id} aria-label={'Bid for ' + player.name}>
           <div className="ts-race-person">
             <TeamLogo club={seller.club} teamId={seller.club.id} teamName={seller.club.name} size={42} decorative/>
-            <div><h4>{player.name}</h4><small>{player.position} · {seller.club.name} · {seller.league}</small></div>
+            <div><h4><PlayerNameLink id={player.id} name={player.name}/></h4><small>{player.position} · {seller.club.name} · {seller.league}</small></div>
             <button type="button" aria-label={(listed ? 'Remove rival target ' : 'Shortlist rival target ') + player.name}
               aria-pressed={listed} disabled={full} title={listed ? 'Remove from shortlist' : full ? 'Shortlist full' : 'Shortlist player'}
               onClick={() => onShortlist(player)}>

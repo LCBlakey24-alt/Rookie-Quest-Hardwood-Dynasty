@@ -1,3 +1,4 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { isPlayInGame } from '../game/competitionRules';
 import { mvpRace } from '../game/leagueLeaders';
 import { getChampion, type PlayoffSeed } from '../game/playoffs';
@@ -63,7 +64,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
           {race.length > 0 && <article className="panel season-summary-panel" aria-label="Most valuable player race">
             <div className="panel-header"><div><p className="eyebrow">Season awards</p><h3>MVP race</h3></div><span className="chip">Decided at season end</span></div>
             <ol className="award-race">{race.map((line) => <li key={line.playerId}>
-              <strong>{line.name}<small>{line.teamName}</small></strong>
+              <strong><PlayerNameLink id={line.playerId} name={line.name}/><small>{line.teamName}</small></strong>
               {([['PTS', line.points], ['REB', line.rebounds], ['AST', line.assists]] as const).map(([label, total]) =>
                 <span key={label}><b>{(total / line.games).toFixed(1)}</b><small>{label}</small></span>)}
             </li>)}</ol>

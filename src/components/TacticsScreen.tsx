@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { LineupCourt } from './LineupCourt';
 import { PlayerPortrait } from './PlayerPortrait';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { findPlayPair, playbookCall, playNotes, type CoachPlayProfile } from '../game/playbook';
@@ -12,7 +14,7 @@ import {
   updateRotationMinutes,
   updateRotationStarter,
 } from '../game/rotation';
-import type { Player, RotationPlan, Team } from '../types/basketball';
+import type { RotationPlan, Team } from '../types/basketball';
 
 type TacticsScreenProps = {
   team: Team;
@@ -53,8 +55,7 @@ const tacticalGroups = [
 
 export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, onTacticsChange, playCoach }: TacticsScreenProps) {
   const rotation = normaliseRotation(team, rotationPlan);
-  const starters = getSortedRotationPlayers(team, rotation).filter((player) => getRotationEntry(rotation, player.id)?.isStarter);
-  const rotationPlayers = getSortedRotationPlayers(team, rotation).filter((player) => !getRotationEntry(rotation, player.id)?.isStarter);
+  const [tab,setTab]=useState<'Lineup'|'Manual minutes'|'Instructions'>('Lineup');
   const warnings = getRotationWarnings(team, rotation);
   const maxMinutes = regulationRotationMinutes(team);
   const targetTeamMinutes = maxMinutes * STARTER_COUNT;
@@ -80,7 +81,9 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         <span className="chip">{team.playStyle}</span>
       </div>
 
-      <article className="panel tactics-panel">
+      <nav className="tactics-view-tabs" aria-label="Tactics tabs">{(['Lineup','Manual minutes','Instructions'] as const).map(name=><button type="button" className={tab===name?'option-button active':'option-button'} key={name} aria-pressed={tab===name} onClick={()=>setTab(name)}>{name}</button>)}</nav>
+      {tab==='Lineup'&&<LineupCourt team={team} rotation={rotation} onChange={onRotationChange}/>}
+      {tab==='Manual minutes'&&<article className="panel tactics-panel">
         <div className="panel-header">
           <div>
             <p className="eyebrow">Rotation Manager</p>
@@ -141,9 +144,9 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
             );
           })}
         </div>
-      </article>
+      </article>}
 
-      <article className="panel tactics-panel" aria-label="Set-play plan">
+      {tab==='Instructions'&&<><article className="panel tactics-panel" aria-label="Set-play plan">
         <div className="panel-header">
           <div>
             <p className="eyebrow">Offensive Playbook</p>
@@ -167,39 +170,6 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
           : 'No healthy handler-and-receiver fit in the planned rotation. The set still influences shot choices, but there is no matching combination shown.'}
           {playCoach?.preferredPlay === play && pair ? ' Coach and player styles match for the intended shot.' : ''}</p>}
       </article>
-
-      <section className="tactics-grid">
-        <article className="panel tactics-panel court-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Starting Five</p>
-              <h3>On-court unit</h3>
-            </div>
-            <span className="chip">{starters.length}/{STARTER_COUNT} starters</span>
-          </div>
-
-          <div className="court-layout">
-            {starters.map((player) => (
-              <PlayerTile player={player} rotation={rotation} key={player.id} />
-            ))}
-          </div>
-        </article>
-
-        <article className="panel tactics-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Bench Rotation</p>
-              <h3>Second unit</h3>
-            </div>
-            <span className="chip">{rotationPlayers.filter((player) => (getRotationEntry(rotation, player.id)?.minutes ?? 0) > 0).length} active bench</span>
-          </div>
-          <div className="rotation-list">
-            {rotationPlayers.map((player) => (
-              <RotationRow player={player} rotation={rotation} key={player.id} />
-            ))}
-          </div>
-        </article>
-      </section>
 
       <section className="tactics-grid tactics-grid-wide">
         <article className="panel tactics-panel">
@@ -250,49 +220,8 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
           </div>
         </article>
 
-      </section>
+      </section></>}
     </section>
-  );
-}
-
-type PlayerTileProps = {
-  player: Player;
-  rotation: RotationPlan;
-};
-
-function PlayerTile({ player, rotation }: PlayerTileProps) {
-  const entry = getRotationEntry(rotation, player.id);
-
-  return (
-    <div className="player-tile">
-      <span className="position-pill">{player.position}</span>
-      <strong>{player.name}</strong>
-      <span>{player.archetype}</span>
-      <div className="tile-rating-row">
-        <small>OVR {player.overall}</small>
-        <small>{entry?.minutes ?? 0} MIN</small>
-      </div>
-    </div>
-  );
-}
-
-type RotationRowProps = {
-  player: Player;
-  rotation: RotationPlan;
-};
-
-function RotationRow({ player, rotation }: RotationRowProps) {
-  const entry = getRotationEntry(rotation, player.id);
-
-  return (
-    <div className="rotation-row">
-      <div>
-        <strong>{player.name}</strong>
-        <span>{player.position} · {player.archetype}</span>
-      </div>
-      <span className={`role-pill role-${player.role.toLowerCase()}`}>{player.role}</span>
-      <strong>{entry?.minutes ?? 0} MIN</strong>
-    </div>
   );
 }
 

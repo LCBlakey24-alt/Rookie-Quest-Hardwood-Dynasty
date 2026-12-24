@@ -6,7 +6,7 @@ import type { Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { campPersonality, type CampResult } from './developmentCamps';
 import { mediaTip, visibleMediaCase } from './gmMedia';
-import { staffDealsEnding, type StaffDepartment } from './staffDepartment';
+import { departmentMembers, staffDealsEnding, type StaffDepartment } from './staffDepartment';
 import { formatMoney } from './contracts';
 import { calendarModeFor } from './competitionRules';
 import { clockLabel, type CalendarMode } from './managerRoutine';
@@ -26,7 +26,12 @@ export function replyState(reply: ReplyRecord, clock: GMClock) {
   return advanced ? 'arrived' : 'waiting';
 }
 export const followUpId = (id: string) => `${id}-follow-up`;
+export const contactTopics = { checkin: 'Check in', praise: 'Offer encouragement', standards: 'Discuss expectations' } as const;
+export type ContactTopic = keyof typeof contactTopics;
+export type OutboundContact = { id:string; clubId:string; personId:string; name:string; role:string; topic:ContactTopic; sentAt:GMClock; text:string; reply:string };
 export type GMCommunications = {
+  welcome?: { clubId:string; season:number; targetWins?:number; wageBudget?:number; staff:{id:string;name:string;role:string}[] };
+  outbound?: OutboundContact[];
   room?: RoomState;
   press?: { version: 1; notes: PressNote[] };
   read?: string[];
@@ -36,7 +41,7 @@ export type GMCommunications = {
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
   meetingLink?: string; transferLink?: string; agentOffer?: number; quiet?: boolean;
-  interviewTrust?: number;
+  interviewTrust?: number; outboundText?:string; awaitingOutbound?:boolean;
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
@@ -66,11 +71,54 @@ function campText(report: CampResult, team: Team, mode: CalendarMode): GMMessage
     } };
 }
 
+export function recordAppointmentWelcome(history:CareerHistory,team:Team,season:number,department?:StaffDepartment):CareerHistory {
+  const existing=history.gmCommunications?.welcome;
+  if(existing?.clubId===team.id&&existing.season===season)return history;
+  const staff=departmentMembers(department).filter(s=>['Assistant Coach','Head Scout','Physio','Development Coach'].includes(s.role)).slice(0,4).map(s=>({id:s.id,name:s.name,role:s.role}));
+  const board=history.boardEmployment;
+  return {...history,gmCommunications:{...history.gmCommunications,welcome:{clubId:team.id,season,targetWins:board?.targetWins,wageBudget:board?.wageBudget,staff}}};
+}
+export function startGMContact(history:CareerHistory,team:Team,department:StaffDepartment|undefined,clock:GMClock,personId:string,topic:ContactTopic){
+  if(!Object.hasOwn(contactTopics,topic))return null;
+  const player=team.roster.find(p=>p.id===personId),staff=departmentMembers(department).find(s=>s.id===personId);
+  if(!player&&!staff)return null;
+  const comm=history.gmCommunications??{},records=Array.isArray(comm.outbound)?comm.outbound:[];
+  if(records.some(r=>r.clubId===team.id&&r.personId===personId&&r.sentAt.season===clock.season&&r.sentAt.clubGamesPlayed===clock.clubGamesPlayed))return null;
+  const trust=comm.trust?.[personId]??60;
+  const support=topic==='praise';
+  const low=player?player.morale<45:trust<45;
+  const text=topic==='checkin'?'How are things going? Anything you want to raise?':support?'I appreciate your work. Keep it up.':'We need to maintain high standards. Let me know what support you need.';
+  const reply=low?(topic==='standards'?'I understand, but I have concerns we need to talk through in person.':'Thanks for reaching out. Things have been difficult lately.'):
+    player?(support?'Thanks, coach. That means a lot.':topic==='standards'?'Understood. I will keep working on it.':'Doing okay, thanks. I will let you know if anything changes.'):
+    support?'Thank you. The department appreciates the feedback.':topic==='standards'?'Understood. I will review our work and keep you informed.':'All good here. I will let you know if the department needs anything.';
+  const change=topic==='checkin'?1:support?2:low?-1:1;
+  const record:OutboundContact={id:`gm-out:${team.id}:${clock.season}:${clock.clubGamesPlayed}:${personId}`,clubId:team.id,personId,name:(player??staff)!.name,role:player?.position??staff!.role,topic,sentAt:clock,text,reply};
+  const nextTrust=Math.max(0,Math.min(100,trust+change));
+  const morale=player?Math.max(1,Math.min(99,player.morale+(support?1:topic==='standards'&&low?-1:0))):undefined;
+  return {history:{...history,gmCommunications:{...comm,outbound:[record,...records].slice(0,120),trust:{...comm.trust,[personId]:nextTrust},read:[...new Set([...(comm.read??[]),record.id+':sent'])]}},team:morale===undefined?team:{...team,roster:team.roster.map(p=>p.id===personId?{...p,morale}:p)}};
+}
+export function gmContactAvailable(history:CareerHistory,teamId:string,clock:GMClock,personId:string){
+  return !(history.gmCommunications?.outbound??[]).some(r=>r.clubId===teamId&&r.personId===personId&&r.sentAt.season===clock.season&&r.sentAt.clubGamesPlayed===clock.clubGamesPlayed);
+}
+
 export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}, money = formatMoney) {
   // Dated as this career's calendar dates things: by weekday in Britain, by prep slot elsewhere.
   const mode = calendarModeFor(history.competitionRulesId);
   const item = visibleMediaCase(history, clock);
   const out: GMMessage[] = item ? [mediaTip(item, mode)] : [];
+  const welcome=history.gmCommunications?.welcome;
+  if(welcome?.clubId===team.id){
+    const date=clockLabel({season:welcome.season,day:0,clubGamesPlayed:0},mode);
+    out.push({id:`welcome:${team.id}:${welcome.season}`,channel:'Email',sender:`${team.name} Board`,date,subject:`Welcome to ${team.name}`,body:`Welcome to the club. We look forward to working with you.${welcome.targetWins===undefined?'':` Our target is ${welcome.targetWins} league wins.`}${welcome.wageBudget===undefined?'':` The annual player wage ceiling is ${money(welcome.wageBudget)}.`} Please review the squad and staff responsibilities before your first game.`,quiet:true});
+    for(const member of welcome.staff)out.push({id:`welcome:${team.id}:${welcome.season}:${member.id}`,channel:'Texts',sender:member.name,playerId:member.id,date,subject:'Welcome to the club',body:`Welcome aboard. I'm your ${member.role.toLowerCase()}. Let me know how you'd like us to work together.`,quiet:true});
+  }
+  const outgoing=history.gmCommunications?.outbound??[];
+  for(const record of outgoing){
+    if(record.clubId!==team.id)continue;
+    const arrived=replyState({choice:'support',playerId:record.personId,trustChange:0,moraleChange:0,followUp:{sentAt:record.sentAt,body:record.reply}},clock)==='arrived';
+    out.unshift({id:record.id+(arrived?':reply':':sent'),channel:'Texts',sender:record.name,playerId:record.personId,date:clockLabel(record.sentAt,mode),subject:contactTopics[record.topic],body:arrived?record.reply:'Waiting for reply',outboundText:record.text,awaitingOutbound:!arrived,quiet:!arrived});
+  }
+
   const correspondence = tradeEmail(history, clock);
   if (correspondence) out.unshift(correspondence);
   const contract = contractEmail(history, team, clock, money);

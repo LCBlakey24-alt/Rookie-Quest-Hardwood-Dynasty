@@ -1,3 +1,4 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { PlayerPortrait } from './PlayerPortrait';
 import { StatsTable } from './StatsTable';
 import type { PlayerBoxScore } from '../game/simulateGame';
@@ -32,7 +33,7 @@ function PlayerStatTable({ rows, label, team }: { rows: PlayerBoxScore[]; label:
     {rows.map(player => <tr key={player.playerId}>
       <th scope="row"><span className="person-cell">
         {face(player.playerId) && <PlayerPortrait player={face(player.playerId)!} team={team} compact decorative />}
-        <span>{player.playerName}{typeof player.isStarter === 'boolean' && <small>{player.isStarter ? 'Starter' : 'Bench'}</small>}</span>
+        <span><PlayerNameLink id={player.playerId} name={player.playerName}/>{typeof player.isStarter === 'boolean' && <small>{player.isStarter ? 'Starter' : 'Bench'}</small>}</span>
       </span></th>
       <td>{player.minutes ?? '—'}</td><td><strong>{player.points}</strong></td>
       <td>{player.rebounds}</td><td>{player.assists}</td><td>{player.personalFouls ?? '—'}</td>

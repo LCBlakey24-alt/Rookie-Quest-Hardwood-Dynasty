@@ -14,6 +14,7 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 type ScheduleScreenProps = {
   fixtureArenaInfo: (fixture: Fixture) => {
     series?: ReturnType<import('../game/clubStory').ClubBook['against']>;
+    rematch?: import('../game/rematchAdvice').RematchAdvice; onReviewRematch?:()=>void;
     kits?: import('../game/fixtureUniforms').KitPair; onKits?:(pair: import('../game/fixtureUniforms').KitPair)=>void; capacity?: number; onArena?: () => void };
   currentRound: number;
   fixtures: Fixture[];
