@@ -10,7 +10,7 @@ import type { Team } from '../types/basketball';
 import { StaffOfferPanel } from './StaffOfferPanel';
 import '../styles/staff-market.css';
 
-const departments = ['Coaching', 'Scouting', 'Performance', 'Front office'] as const;
+const departments = ['Coaching', 'Scouting', 'Performance', 'Front office', 'Media'] as const;
 const skillOptions = Object.entries(staffRatingLabels) as [StaffSkill, string][];
 const skillLabel = (key: StaffSkill, label: string) => key === 'scouting' ? 'Scouting ability' : label;
 

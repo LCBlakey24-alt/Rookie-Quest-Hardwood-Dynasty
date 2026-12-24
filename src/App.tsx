@@ -1,4 +1,8 @@
+import { clubConfidence } from './game/clubConfidence';
+import { WorldPlayerProvider } from './components/WorldPlayerDirectory';
+import { rematchAdvice } from './game/rematchAdvice';
 import type { RecruitmentControls } from './components/RecruitmentCompare';
+import { applyRivalryChemistry, rivalryPostgame, resolveRivalry, settleWorldSocial } from './game/worldSocial';
 import type { Nation } from './types/basketball';
 import { TransferMarket } from './components/TransferMarket';
 import { TransferDecisions } from './components/TransferDecisions';
@@ -77,7 +81,7 @@ import { FanConsultationPanel } from './components/GMFanFeed';
 import { ticketOptions, recordFanMove, saveFanConsultation } from './game/fanFeed';
 import { openCampMediaCase, resolveMediaCase, verifyMediaCase } from './game/gmMedia';
 import { GMPhone } from './components/GMPhone';
-import { gmMessages, readGMMessage, replyToGMMessage } from './game/gmCommunications';
+import { gmMessages, recordAppointmentWelcome, startGMContact, readGMMessage, replyToGMMessage } from './game/gmCommunications';
 import { applyPresentation, readPresentation } from './game/presentationPreferences';
 import { applySound, setMusicScene } from './audio/sound';
 import { setActiveKeys } from './game/keyBindings';
@@ -500,6 +504,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const other = home.id === selectedTeam.id ? away : away.id === selectedTeam.id ? home : undefined;
     const selection = {
       series: other && clubBook.against(other),
+      rematch: other && rematchAdvice({team:selectedTeam,opponent:other,season:currentSeason,games:[...results,...playoffResults],archive:careerHistory.resultArchive,department:routine.department}),
+      onReviewRematch: other ? ()=>setActiveView('Tactics') : undefined,
       kits:fixtureKits(home,away,currentSeason,fixture.id,careerHistory.fixtureUniforms),
       onKits:(pair:KitPair) => setCareerHistory(history => ({...history, fixtureUniforms:{
         ...pair, season:currentSeason,fixtureId:fixture.id,homeId:home.id,awayId:away.id}}))
@@ -1073,9 +1079,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1, openingNames: 2 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
-      careerHistory: openingBoardHistory(establishMarketBaseline({
+      careerHistory: recordAppointmentWelcome(openingBoardHistory(establishMarketBaseline({
         ...createEmptyCareerHistory(), talentSeed: seed, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
-        competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),
+        competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),team,1,openingRoutine.department),
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
@@ -1343,7 +1349,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       : rival(fixture.homeTeamId);
     const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
       : rival(fixture.awayTeamId);
-    const match = startMatch(home.team, away.team, {
+    const match = startMatch(applyRivalryChemistry(home.team, state.marketHistory), applyRivalryChemistry(away.team, state.marketHistory), {
         homeTactics: homeIsUser ? tactics : defaultTactics,
         awayTactics: awayIsUser ? tactics : defaultTactics,
         homeRotation: home.rotation,
@@ -1385,6 +1391,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const side = match.home.team.id === selectedTeam.id ? 'home' : 'away';
     const result = liveResult ?? finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
     if (liveResult && match.presentation) result.presentation = match.presentation;
+    const social = settleWorldSocial(state.marketHistory, result, currentSeason, fixtureId, rngSeed, {home:match.home.team,away:match.away.team,managedId:selectedTeam.id,staff:departmentMembers(preparedRoutine?.department ?? state.routine.department)});
+    const newSocial = social !== state.marketHistory;
+    if (newSocial) state = { ...state, marketHistory: social };
     const day = fixtureDays.get(fixtureId);
     if (day !== undefined) {
       let workload = state.rivalWorkload;
@@ -1432,6 +1441,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const settledRoom = recordedMinutes ? settleRoom(team, development.team, state.communications, currentSeason,
       clubGames, fixtureId, recordedMinutes, (result.homeScore > result.awayScore) === (side === 'home'))
       : { team: development.team, communications: state.communications };
+    if (newSocial) settledRoom.team = rivalryPostgame(settledRoom.team, state.marketHistory, result);
     // Keep the same market clock for quick, live, halftime and batched fixtures.
     // A completed rival bid must change the lineups used by the rest of this batch.
     const fixture = clubFixtures[clubGames - 1];
@@ -1553,11 +1563,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       const directorChanged = state.directorOffice && state.directorOffice!==previous.boardDirectors?.[selectedTeam.id];
       const governorChanged = state.governorOffice && state.governorOffice!==previous.nablGovernors?.[selectedTeam.id];
       return (!directorChanged && !governorChanged && previous.gmCommunications === state.communications
+      && previous.worldSocial === state.marketHistory.worldSocial
       && previous.transferMarket === state.marketHistory.transferMarket
       && previous.rivalWorkload === state.rivalWorkload
       && previous.arenas === state.arenas && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
-      : { ...previous, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
+      : { ...previous, worldSocial: state.marketHistory.worldSocial, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
         clubTradeOffer: state.marketHistory.clubTradeOffer,
         freeAgentMarket: state.marketHistory.freeAgentMarket, replacementWageLimit: state.marketHistory.replacementWageLimit,
         gmCommunications: state.communications, arenas: state.arenas, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
@@ -1733,7 +1744,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const team = lockRosterContracts(club);
     const returningDepartment = formerClubDepartment(careerHistory, team.id, currentSeason)
       ?? (careerHistory.formerManagedClubs?.[team.id] ? undefined : openingDepartment(team.id));
-    setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment, routine.department));
+    setCareerHistory(recordAppointmentWelcome(transferClubOffice(careerHistory, selectedTeam, team, appointment, routine.department),team,currentSeason,returningDepartment));
     setSelectedTeamId(team.id);
     setSelectedTeamState(team);
     setRotationPlan(createDefaultRotation(team));
@@ -2006,6 +2017,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   return (
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
+    <WorldPlayerProvider context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2082,6 +2094,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               setActiveView('Free Agents');
             }}
             onOpenCollege={isNabl ? () => setActiveView('College Basketball') : undefined}
+            onResolveRivalry={(a,b,method)=>setCareerHistory(previous=>resolveRivalry(previous, selectedTeam, a,b,method,
+              Math.max(0,...departmentMembers(routine.department).filter(s=>s.role==='Assistant Coach'||s.role==='Development Coach').map(s=>s.evaluation)),currentSeason,phoneClock.clubGamesPlayed))}
             onOpenTrade={() => setActiveView('Trade Centre')}
             tradeConversation={tradeThread} onTradeAction={handleTradeAction}
             onOpenContract={() => setActiveView('Contract Offers')}
@@ -2089,6 +2103,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onOpenInbox={() => setActiveView('Inbox')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
+            onContact={(id,topic)=>{
+              const next=startGMContact(careerHistory, selectedTeam, routine.department,phoneClock,id,topic);
+              if(next){setCareerHistory(next.history);setSelectedTeamState(next.team);}
+            }}
             onRead={(ids) => setCareerHistory((history) => ids.reduce(readGMMessage, history))}
             onReply={(message, choice) => {
               const next = replyToGMMessage(careerHistory, selectedTeam, message, choice, phoneClock);
@@ -2102,6 +2120,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {saveStatus}
         <div className="gm-career-view" data-office={!['Dashboard', 'Results', 'Playoffs'].includes(activeView) || undefined} ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
         {activeView === 'GM Office' && <GMOffice team={selectedTeam} clubs={effectiveTeams} league={leagueName} season={currentSeason}
+          confidence={clubConfidence(selectedTeam,careerHistory,currentSeason,[...results,...playoffResults],boardConfidence)}
           grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} championId={champion?.standing.teamId}
           last={latestResult} next={opponent ?? (nextPlayoffFixture ? getTeam(nextPlayoffFixture.homeTeamId === selectedTeam.id
             ? nextPlayoffFixture.awayTeamId : nextPlayoffFixture.homeTeamId, effectiveTeams) : undefined)}
@@ -2693,6 +2712,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         </div>
       </section>
     </main>
+    </WorldPlayerProvider>
     </PartnerDealsContext.Provider>
     </CurrencyContext.Provider>
   );

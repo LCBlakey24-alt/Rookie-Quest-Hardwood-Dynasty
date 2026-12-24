@@ -52,6 +52,7 @@ with sync_playwright() as pw:
     click('Meet Ruben Scott')
     click('Promise 8 MPG')
     click('Open Tactics')
+    page.get_by_role('button',name='Manual minutes',exact=True).click()
     minutes = page.get_by_label('Ruben Scott expected minutes')
     minutes.fill('0')
     advance()
@@ -89,6 +90,7 @@ with sync_playwright() as pw:
     expect(review).to_contain_text('Transfer request')
     click('Promise 8 MPG')
     click('Open Tactics')
+    page.get_by_role('button',name='Manual minutes',exact=True).click()
     minutes.fill('24')
     for _ in range(6):
         advance()

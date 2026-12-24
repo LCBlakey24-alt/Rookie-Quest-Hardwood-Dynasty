@@ -3,7 +3,7 @@
 :is(.rotation-manager-minutes, .rotation-manager-fatigue) { display: contents; }
 :is(.rotation-manager-minutes, .rotation-manager-fatigue) > span { display: none; }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (orientation: landscape) and (pointer: coarse) and (max-width: 1000px) and (max-height: 540px) {
   body { min-width: 0; min-height: 100dvh; min-height: round(down, 100dvh, 1px); overflow-y: auto; }
   .app-shell, .app-shell.sidebar-is-collapsed { grid-template-columns: minmax(0, 1fr); }
   .content-area, .gm-title-frame, .gm-job, .gm-job-card { min-width: 0; }

@@ -37,7 +37,7 @@ test('founding candidates have stable ages and retire naturally by year 40', () 
   assert.equal(staffCandidates.find(row => row.id === initial.id).age, undefined);
 });
 
-test('all twelve specialist roles replenish, and sixty seasons do not inflate the staff market', () => {
+test('all fourteen specialist roles replenish, and sixty seasons do not inflate the staff market', () => {
   let department;
   for (let year = 2; year <= 60; year++) {
     department = advanceStaffPipeline(department, [], year, 417).department;
@@ -62,8 +62,8 @@ test('the original two rookies in an intake retain deterministic IDs and likenes
   const original = cohort().pipeline.slice(0, 2);
   assert.deepEqual(original.map(row => row.id), ['staff-intake-43-0', 'staff-intake-43-1']);
   const additions = cohort().pipeline.slice(2);
-  assert.equal(additions.length, 6);
-  assert.equal(new Set(additions.map(row => row.role)).size, 6);
+  assert.equal(additions.length, 8);
+  assert.equal(new Set(additions.map(row => row.role)).size, 8);
   assert.ok(additions.every(row => row.age >= 27 && row.age <= 52));
 });
 

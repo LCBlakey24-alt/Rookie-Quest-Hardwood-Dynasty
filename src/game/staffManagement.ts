@@ -13,7 +13,9 @@ export type StaffRole =
   | 'Shooting Coach'
   | 'International Scout'
   | 'Recruitment Scout'
-  | 'Contracts Specialist';
+  | 'Contracts Specialist'
+  | 'Media Officer'
+  | 'Communications Director';
 
 export type StaffTask =
   | 'Rotation Advice'
@@ -23,7 +25,8 @@ export type StaffTask =
   | 'Injury Management'
   | 'Contract Recommendations'
   | 'Free Agent Shortlist'
-  | 'Opponent Preview';
+  | 'Opponent Preview'
+  | 'Media Relations';
 
 export type StaffMember = {
   portrait?: number;
@@ -183,6 +186,7 @@ export function getStaffTaskQuality(member: StaffMember, task: StaffTask) {
   if (task === 'Injury Management') return weightedScore(member.medical, member.evaluation, member.development);
   if (task === 'Contract Recommendations') return weightedScore(member.negotiation, member.evaluation, member.analytics);
   if (task === 'Free Agent Shortlist') return weightedScore(member.scouting, member.negotiation, member.evaluation);
+  if (task === 'Media Relations') return weightedScore(member.evaluation, member.negotiation, member.analytics);
   if (task === 'Opponent Preview') return weightedScore(member.tacticalKnowledge, member.analytics, member.scouting);
   return member.evaluation;
 }
@@ -235,6 +239,7 @@ function createTaskRecommendations(task: StaffTask, staff: StaffMember | null, t
   if (task === 'Training Plans') return [`${recommendationPrefix} ${prospects} player${prospects === 1 ? '' : 's'} could benefit from development minutes.`];
   if (task === 'Contract Recommendations') return [`${recommendationPrefix} ${expiring} contract${expiring === 1 ? '' : 's'} need review before offseason.`];
   if (task === 'Free Agent Shortlist') return [`${recommendationPrefix} compare market options against wage budget before signing.`];
+  if (task === 'Media Relations') return [`${recommendationPrefix} Prepare accurate club announcements and factual match updates.`];
   if (task === 'Opponent Preview') return [`${recommendationPrefix} review pace, defensive style and rotation before simulating.`];
   return [`${recommendationPrefix} review this area before advancing the season.`];
 }

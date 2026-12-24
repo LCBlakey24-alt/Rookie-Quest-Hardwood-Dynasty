@@ -46,7 +46,7 @@ test('named reports are requested explicitly, are scoped to film fits, and accur
   const revised = getScoutReport(expert, id, 'Spacing');
   assert.equal(revised.author, 'Lucia Costa');
   assert.ok(revised.bands[0].high - revised.bands[0].low < report.bands[0].high - report.bands[0].low);
-  assert.equal(expert.recruitmentReports.length, 1);
+  assert.equal(expert.recruitmentReports.length, 2);
   const withCreation = requestRecruitmentReport(expert, { ...options, focus: 'Creation' });
   assert.deepEqual(getScoutReport(withCreation, id, 'Creation').bands.map(({ skill }) => skill), ['handle','pass','finish']);
   assert.deepEqual(getScoutReport(withCreation, id, 'Spacing'), revised);

@@ -1,0 +1,26 @@
+import os
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=["--no-sandbox"])
+    p=b.new_page(viewport={"width":1280,"height":720},reduced_motion="reduce");p.set_default_timeout(30000)
+    errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
+    p.goto(os.getenv("GAME_URL","http://127.0.0.1:4173"),wait_until="domcontentloaded")
+    button=lambda n:p.get_by_role("button",name=n,exact=True)
+    button("New GM Career").click();button("View club offer: Bristol Breakers").click();button("Accept job").click()
+    p.get_by_role("navigation",name="Main navigation").get_by_role("button",name="Transfer market",exact=True).click()
+    button("Player directory").click()
+    directory=p.get_by_role("region",name="World player directory")
+    expect(directory).to_be_visible()
+    directory.get_by_role("searchbox",name="Search player").fill("Dante Vale")
+    button("Dante Vale").click()
+    profile=p.get_by_role("dialog",name="Player profile")
+    expect(profile).to_be_visible();expect(profile.get_by_text("Dante Vale",exact=True)).to_be_visible()
+    expect(profile.locator(".world-skill-grid")).not_to_contain_text("Unknown")
+    button("Back to previous screen").click();expect(button("Dante Vale")).to_be_focused()
+    directory.get_by_role("searchbox",name="Search player").fill("")
+    directory.get_by_role("combobox",name="Country").select_option("United States")
+    directory.locator(".world-player-link").first.click()
+    expect(profile).to_be_visible();expect(profile.locator(".world-skill-grid")).to_contain_text("Unknown")
+    assert not errors,errors
+    print("Global player directory, name search, country filter, own full attributes, external fog and focus return passed.")
+    b.close()

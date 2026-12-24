@@ -16,7 +16,7 @@ The specification distinguishes the default branch, development candidates and t
 
 [Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
 
-[Console layout design and screen-by-screen acceptance](docs/CONSOLE_LAYOUT.md)
+[Console layout design and screen-by-screen acceptance](docs/CONSOLE_LAYOUT.md) · [Single-screen desktop and console roadmap](docs/SINGLE_SCREEN_DESKTOP_CONSOLE.md)
 
 [Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
 
@@ -25,6 +25,8 @@ The specification distinguishes the default branch, development candidates and t
 [Planning next season’s payroll and testing rival recruitment](docs/OFFSEASON_PAYROLL.md)
 
 [Player personalities, dressing-room conversations and negotiated renewals](docs/DRESSING_ROOM.md)
+
+[Living world news, player relationships, proactive texts and disciplinary board](docs/WORLD_SOCIAL_AND_DISCIPLINE.md)
 
 [International transfers, agents, season loans and competing bids in the review build](docs/TRANSFER_MARKET.md)
 

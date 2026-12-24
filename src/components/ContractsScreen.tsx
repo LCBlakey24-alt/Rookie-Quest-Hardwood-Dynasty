@@ -1,3 +1,4 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { PlayerPortrait } from './PlayerPortrait';
 import { transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
@@ -198,7 +199,7 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
     <div className="box-score-row contract-row">
       <PlayerPortrait player={player} team={team} compact decorative />
       <div className="contract-row-info">
-        <strong>{player.name}</strong>
+        <strong><PlayerNameLink id={player.id} name={player.name}/></strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
         {retiring && <span>Retiring at the end of this season.</span>}
         {!retiring && player.nextSeasonContract && <span>Agreed for next season: {formatMoney(player.nextSeasonContract.annualWage)} / {player.nextSeasonContract.yearsRemaining} {player.nextSeasonContract.yearsRemaining === 1 ? 'year' : 'years'}</span>}
