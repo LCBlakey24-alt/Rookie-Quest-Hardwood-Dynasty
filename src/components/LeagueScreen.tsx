@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { LeagueEdition } from '../data/leagueEdition';
 import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
 import { BSBL_RULES } from '../game/competitionRules';
@@ -21,6 +22,7 @@ type LeagueScreenProps = {
   totalGames: number;
   userTeamId: string;
   usesBSBLRules?: boolean;
+  edition?: LeagueEdition;
   rollover?: CareerHistory['rivalRollover'];
   children?: ReactNode;
 };
@@ -32,10 +34,10 @@ const zoneHelper: Record<TableZone, string> = {
 };
 
 /** One League page for every competition: heading, rules, summary cards, then the same table for each conference or division. */
-export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups, teams, totalGames, userTeamId, rollover, usesBSBLRules, children }: LeagueScreenProps) {
+export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups, teams, totalGames, userTeamId, rollover, usesBSBLRules, edition, children }: LeagueScreenProps) {
   const logoSources = new Map(teams.map((team) => [team.id, team.miniLogoUrl ?? team.logoUrl]));
   const tables = groups ?? [{ rows: standings }];
-  const zones = new Map(tables.flatMap((group) => group.rows.map((row, index) => [row.teamId, tableZone(league, group.rows, index, standings)] as const)));
+  const zones = new Map(tables.flatMap((group) => group.rows.map((row, index) => [row.teamId, tableZone(league, group.rows, index, standings, edition)] as const)));
   const userGroup = tables.find((group) => group.rows.some((row) => row.teamId === userTeamId)) ?? tables[0];
   const userStanding = userGroup.rows.find((standing) => standing.teamId === userTeamId);
   const userRank = userStanding ? userGroup.rows.indexOf(userStanding) + 1 : 0;
@@ -61,7 +63,7 @@ export function LeagueScreen({ league, focusMode, gamesPlayed, standings, groups
 
       <details className="panel" aria-label="Competition rules">
         <summary>Competition rules</summary>
-        {competitionRules(league, standings.length, usesBSBLRules).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
+        {competitionRules(league, standings.length, usesBSBLRules, edition).map(({ label, text }) => <p key={label}><strong>{label}:</strong> {text}</p>)}
         <p><strong>Trade Centre</strong> · One-for-one player swaps with clubs in this league through Round {transferDeadline(competitions[league].id)}.
           International purchases and loans follow the same deadline in Transfer market.</p>
         {league === 'BSBL' && usesBSBLRules && !final && <p className="muted">The table is provisional until all regular-season games are played.</p>}
@@ -192,7 +194,7 @@ const nationalQualifying: Record<string, string> = {
 };
 
 /** The rule lines behind each league's table, in the same order for every league. */
-function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: boolean): { label: string; text: string }[] {
+function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: boolean, edition?: LeagueEdition): { label: string; text: string }[] {
   if (league === 'BSBL') return [
     { label: 'On court', text: `${BSBL_RULES.regulationQuarters} × ${BSBL_RULES.quarterMinutes}-minute quarters. ${usesBSBLRules
       ? `A tied game plays as many ${BSBL_RULES.overtimeMinutes}-minute overtimes as needed.` : 'This season keeps its original overtime simulation.'}` },
@@ -216,7 +218,7 @@ function competitionRules(league: LeagueKey, clubs: number, usesBSBLRules?: bool
       { label: 'Not included', text: continental ? 'Standalone competition; domestic qualification isn’t linked yet.' : 'Domestic cups, third-tier movement and real registration approvals are not modelled.' },
     ];
   }
-  const profile = formatForNationalKey(league as NationalKey);
+  const profile = formatForNationalKey(league as NationalKey, edition);
   return [
     { label: 'On court', text: `${clubs} clubs · ${profile.games} games per club · 4 × 10-minute quarters · Five personal fouls.` },
     { label: 'Playoffs', text: `${nationalQualifying[profile.entry]} Series lengths from first round to final: ${profile.lengths.map((n) => `best of ${n}`).join(', ')}.` },

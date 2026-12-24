@@ -16,6 +16,7 @@ type InboxMessage = {
 };
 
 type InboxScreenProps = {
+  careerSeed: number;
   transferDecisions?: ReactNode;
   boardConfidence: number;
   currentRound: number;
@@ -34,6 +35,7 @@ type InboxScreenProps = {
 };
 
 export function InboxScreen({
+  careerSeed,
   transferDecisions,
   boardConfidence,
   currentRound,
@@ -49,7 +51,8 @@ export function InboxScreen({
   userStanding,
   onNavigate,
 }: InboxScreenProps) {
-  const inboxStorageKey = `hoop-dynasty-inbox-state:${selectedTeam.id}`;
+  // Kept for this career only. Another career at the same club has its own inbox.
+  const inboxStorageKey = `hoop-dynasty-inbox-state:${careerSeed}:${selectedTeam.id}`;
   const messages = useMemo(() => createInboxMessages({
     boardConfidence,
     currentRound,
@@ -202,7 +205,7 @@ export function InboxScreen({
   );
 }
 
-type CreateInboxInput = Omit<InboxScreenProps, 'onNavigate'>;
+type CreateInboxInput = Omit<InboxScreenProps, 'careerSeed' | 'onNavigate'>;
 
 function createInboxMessages({
   boardConfidence,

@@ -9,11 +9,10 @@ import { settleClubBudget } from './clubBudgets';
 import { applyRivalRosters } from './rivalMarket';
 import { settleIberianPyramid } from './iberianPyramid';
 import { iberianPromotion } from './iberianPromotion';
-import { allStockClubs, competitions, leagueForClub } from '../data/competitions';
-import { scheduledRoundDay } from './fixtureCalendar';
+import { allStockClubs, competitions } from '../data/competitions';
+import { leagueEdition } from '../data/leagueEdition';
 import { returningTeam } from './loanReturns';
 import { rivalAppearances } from './rivalPlanning';
-import { rivalInjuryForStaff, type RivalWorkloads } from './rivalWorkload';
 import { draftComplete } from './nablDraft';
 import { availableRookieRights, finishDraftYear, placeRivalRookies, rosterWithRookies } from './nablDraftRoster';
 import { MIN_ROSTER_SIZE } from './contracts';
@@ -61,7 +60,6 @@ type SeasonFinish = {
 function settleLoans({ team, history, season, regularResults, playoffResults }: SeasonFinish) {
   const borrowed = team.roster.filter(p => p.loan);
   const rivalRosters = { ...history.rivalRosters };
-  const injuries: NonNullable<RivalWorkloads['injuries']> = {};
   const developed = new Map<string, Player>();
   const fixtures = [...regularResults, ...playoffResults];
   const appearances = team.loanedOut?.length ? rivalAppearances(fixtures) : undefined;
@@ -91,25 +89,16 @@ function settleLoans({ team, history, season, regularResults, playoffResults }: 
       const progressed = training?.player ?? appearances.develop(base, original);
       reports.set(player.id, { games: 0, minutes: 0, points: 0, ...reports.get(player.id),
         ...(training && { sessions: training.sessions }), development: earnedDevelopment(original, progressed) });
-      const injury = rivalInjuryForStaff(history.rivalWorkload, season, base.id, player.id);
-      developed.set(player.id, { ...progressed, injury });
+      developed.set(player.id, progressed);
     }
     const restored = returningTeam({ ...base, roster }, history, team);
-    rivalRosters[base.id] = restored.roster.map(player => {
-      if (!player.injury || !incoming.some(p => p.id === player.id)) return player;
-      // AI availability comes from a dated workload record. A static injury
-      // on the player would otherwise never recover in a rival's rotation.
-      const opener = scheduledRoundDay(leagueForClub(base.id), season + 1, 1);
-      if (!opener) return player;
-      injuries[player.id] = { clubId: base.id, lastDay: opener - 1, injury: player.injury };
-      return { ...player, injury: null };
-    });
+    // Availability at a rival comes from its dated workload record, never from the player. Everyone is fit after the summer.
+    rivalRosters[base.id] = restored.roster.map(player => player.injury ? { ...player, injury: null } : player);
   }
   const managed = returningTeam(team);
   return {
     managed: { ...managed, roster: managed.roster.map(p => developed.get(p.id) ?? p) },
     rivalRosters, reports,
-    workload: Object.keys(injuries).length ? { season: season + 1, clubs: {}, injuries } : undefined,
   };
 }
 
@@ -120,7 +109,7 @@ export function startNextSeason(input: SeasonFinish) {
   const nationalKey = nationalKeyForRules(rules);
   const iberianTier = isIB2Rules(rules) ? 'IB2' : rules === IBL_RULES.id ? 'IBL' : undefined;
   const post = isNABLRules(rules) ? nablPostseason(nablTables(standings, regularResults), playoffResults, regularResults)
-    : iberianTier === 'IB2' ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
+    : iberianTier === 'IB2' ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults, leagueEdition(history, season)) : null;
   const champion = post ? post.champion : getChampion(standings, playoffResults);
   const final = post ? null : createFinalMatchup(standings, playoffResults);
   const runnerUp = post ? post.runnerUp : final && (final.homeSeed.standing.teamId === champion?.standing.teamId ? final.awaySeed : final.homeSeed);
@@ -204,9 +193,10 @@ export function startNextSeason(input: SeasonFinish) {
     season: season + 1,
     history: { ...storeReputations(pruneRoom(withPublicStats, returning, season + 1), judged, reputations, team.id),
       ...(book && { transferMarket: book }),
-      rivalWorkload: loans?.workload,
+      rivalWorkload: undefined,
       ...(moved ? { iberianPyramid: moved.membership,
         iberianLastMovement: { season, moves: moved.moves, companionLeague: moved.companionLeague, companionStandings: moved.companionStandings } } : {}),
+      formatsFrom: history.formatsFrom ?? season + 1,
       competitionRulesId: nextRules },
     leagueMovement,
     team: ours ? { ...returning, openingReputation: openingReputation(team), reputation: ours.after } : returning,

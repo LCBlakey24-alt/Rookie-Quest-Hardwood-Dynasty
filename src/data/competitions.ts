@@ -2,6 +2,7 @@ import { BSBL_RULES, ECL_RULES, IB2_RULES, IBL_RULES, isCollegeRules, NABL_RULES
 import { iblTeams, eclTeams } from './europe';
 import { ib2Teams } from './iberianSecond';
 import { createSeasonFixtures, seasonFixtures } from './fixtures';
+import type { LeagueEdition } from './leagueEdition';
 import { createNablSchedule, nablTeams } from './nabl';
 import { teams as britishTeams } from './teams';
 
@@ -55,28 +56,29 @@ export const competitionAt = (home: string, rules?: CompetitionRulesId): Competi
 
 const iberianStockIds: ReadonlySet<string> = new Set([...iblTeams, ...ib2Teams].map((team) => team.id));
 
-export function fixturesForLeague(key: LeagueKey, season: number, priorTable?: readonly string[], membership?: readonly string[]) {
+export function fixturesForLeague(key: LeagueKey, season: number, priorTable?: readonly string[], membership?: readonly string[], edition: LeagueEdition = 2) {
   if (key === 'NABL') return createNablSchedule(season);
-  if (key === 'BSBL') return seasonFixtures;
+  if (key === 'BSBL' && (edition === 1 || season === 1)) return seasonFixtures;
   const iberian = key === 'IBL' || key === 'IB2';
   if (iberian && membership && (membership.length !== IB2_RULES.clubCount
     || new Set(membership).size !== membership.length || membership.some((id) => !iberianStockIds.has(id)))) return [];
   const ids = iberian && membership ? [...membership] : competitions[key].teams.map((team) => team.id);
-  if (key !== 'IBL' && key !== 'IB2' && key !== 'ECL') return nationalSchedule(key, season, ids, priorTable);
+  if (key !== 'BSBL' && key !== 'IBL' && key !== 'IB2' && key !== 'ECL') return nationalSchedule(key, season, ids, priorTable, edition);
   const offset = ((season - 1) % (ids.length - 1));
   const ordered = [ids[0], ...ids.slice(1 + offset), ...ids.slice(1, 1 + offset)];
-  const prefix = `${key.toLowerCase()}-s${season}-`;
-  const games = createSeasonFixtures(ordered, prefix);
+  // Britain's fixtures have never carried a season in their names, and older saves rely on that.
+  const games = createSeasonFixtures(ordered, key === 'BSBL' ? '' : `${key.toLowerCase()}-s${season}-`);
   if (key !== 'IB2') return games;
   // Reference season uses an asymmetric second half. A separate permutation of
   // return legs keeps each pairing home/away without reusing first-half dates.
   const half = ids.length - 1;
   const returnOffset = (5 + offset) % half;
   // Don't start the return legs with the last round's pairings or the opening round.
-  const shift = returnOffset === 0 || returnOffset === 7 ? returnOffset + 1 : returnOffset;
+  // Keeping the first half's order means no club has a long run of home or away games.
+  const [step, shift] = edition === 2 ? [1, 2 + offset % 5] : [7, returnOffset === 0 || returnOffset === 7 ? returnOffset + 1 : returnOffset];
   return games.map((g) => {
     if (g.round <= half) return g;
-    const round = half + 1 + ((g.round - half - 1) * 7 + shift) % half;
+    const round = half + 1 + ((g.round - half - 1) * step + shift) % half;
     return { ...g, round, id: g.id.replace(`round-${g.round}-`, `round-${round}-`) };
   }).sort((a,b) => a.round - b.round);
 }

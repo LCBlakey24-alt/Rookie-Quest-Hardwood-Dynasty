@@ -79,6 +79,18 @@ export function closeArenaNight(arena: Arena, fixture: HomeFixture, season: numb
     last, eventHistory: event ? [...(arena.eventHistory ?? []), last].slice(-30) : arena.eventHistory };
 }
 
+/** Read an arena from a save. If one part of the record is damaged, only that part goes back to its opening state. */
+export function readArena(saved: Arena): Arena {
+  if (validArena(saved)) return saved;
+  const fresh = openingArena();
+  if (!saved || typeof saved !== 'object') return fresh;
+  let arena = fresh;
+  const keep = (part: Partial<Arena>) => { const next = { ...arena, ...part }; if (validArena(next)) arena = next; };
+  for (const key of facilityKeys) keep({ levels: { ...arena.levels, [key]: saved.levels?.[key] } });
+  for (const key of Object.keys(saved) as (keyof Arena)[]) if (key !== 'levels') keep({ [key]: saved[key] });
+  return arena;
+}
+
 export function validArena(arena: Arena) {
   const amount = (n: number) => Number.isSafeInteger(n) && n >= 0;
   const validFixture = (r: {season: number; fixtureId: string}) => r && amount(r.season) && r.season > 0 && typeof r.fixtureId === 'string';

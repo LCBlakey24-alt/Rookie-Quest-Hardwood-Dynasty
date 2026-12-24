@@ -1,5 +1,6 @@
 import { formatForNationalKey, type NationalKey, type SeriesLength } from '../data/nationalFormats';
 import { nationalClubLists, nationalDivision } from '../data/nationalClubs';
+import type { LeagueEdition } from '../data/leagueEdition';
 import type { Fixture, Standing } from '../types/basketball';
 import type { SeriesPostseason, SeriesRow } from './europePostseason';
 import type { PlayoffSeed } from './playoffs';
@@ -15,8 +16,8 @@ export function nationalPlayoffField(key: NationalKey, standings: Standing[]) {
   return [...direct, ...standings.filter((row) => !direct.includes(row)).slice(0,2)];
 }
 
-export function nationalPostseason(key: NationalKey, standings: Standing[], results: SimulatedGameResult[]): SeriesPostseason {
-  const format = formatForNationalKey(key), tag = key.toLowerCase();
+export function nationalPostseason(key: NationalKey, standings: Standing[], results: SimulatedGameResult[], edition: LeagueEdition = 2): SeriesPostseason {
+  const format = formatForNationalKey(key, edition), tag = key.toLowerCase();
   const next: Fixture[] = [], series: SeriesRow[] = [];
   let round = 'Awaiting final standings', currentRound=1;
   const pending = () => ({next, round, series, champion:null, runnerUp:null});
@@ -29,6 +30,8 @@ export function nationalPostseason(key: NationalKey, standings: Standing[], resu
     series.push(entry);
     const hosts = bestOf===7 ? [true,true,false,false,true,false,true]
       : format.venues==='japan' && bestOf===3 ? [true,true,true]
+      // Brazil opens at the higher seed, spends two games at the lower seed's hall, then goes back.
+      : key==='BPL' && edition===2 ? [true,false,false,true,true]
       : bestOf===5 && format.venues!=='alternating' ? [true,true,false,false,true]
       : [true,false,true,false,true];
     for(let i=0;i<bestOf;i++) {

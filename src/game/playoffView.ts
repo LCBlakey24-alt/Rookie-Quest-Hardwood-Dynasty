@@ -3,6 +3,7 @@ import { createFinalMatchup, createQuarterFinalMatchups, createSemiFinalMatchups
 import type { SimulatedGameResult } from './simulateGame';
 import type { Fixture, Standing } from '../types/basketball';
 import type { LeagueKey } from '../data/competitions';
+import type { LeagueEdition } from '../data/leagueEdition';
 import { formatForNationalKey, nationalKeys, type NationalKey } from '../data/nationalFormats';
 import { tableZone, type TableGroup } from './leagueTable';
 
@@ -52,14 +53,14 @@ export function bsblPlayoffView(standings: Standing[], results: SimulatedGameRes
 
 const playIn = ['Play-In · Opening games', 'Play-In · Final seed'];
 /** Every stage of a league's postseason in order, so stages not drawn yet can show as locked, as the BSBL's do. */
-export function plannedStages(league: LeagueKey): string[] {
+export function plannedStages(league: LeagueKey, edition?: LeagueEdition): string[] {
   if (league === 'BSBL') return ['Quarter-Finals', 'Semi-Finals', 'Final'];
   if (league === 'NABL') return [...playIn, 'First Round', 'Conference Semifinals', 'Conference Finals', 'NABL Finals'];
   if (league === 'IBL') return ['Quarterfinals', 'Semifinals', 'IBL Finals'];
   if (league === 'ECL') return [...playIn, 'Quarterfinals', 'Final Four · Semifinals', 'Final Four · Championship'];
   if (league === 'IB2') return ['Promotion · Quarterfinals', 'Promotion Final Four · Semifinals', 'Promotion Final Four · Final'];
   if (!(nationalKeys as readonly string[]).includes(league)) return [];
-  const entry = formatForNationalKey(league as NationalKey).entry;
+  const entry = formatForNationalKey(league as NationalKey, edition).entry;
   const finals = `${league} Finals`;
   return {
     'six-plus-four': [...playIn, 'Quarterfinals', 'Semifinals', finals],
@@ -73,9 +74,9 @@ export function plannedStages(league: LeagueKey): string[] {
 }
 
 /** Clubs the final table sends to the postseason, seeded by their place in their table. Promoted clubs are not in it. */
-export function tableQualifiers(league: LeagueKey, groups: TableGroup[], standings: Standing[]): PlayoffSeed[] {
+export function tableQualifiers(league: LeagueKey, groups: TableGroup[], standings: Standing[], edition?: LeagueEdition): PlayoffSeed[] {
   return groups.flatMap((group) => group.rows.flatMap((standing, index) => {
-    const zone = tableZone(league, group.rows, index, standings);
+    const zone = tableZone(league, group.rows, index, standings, edition);
     return zone === 'Playoffs' || zone === 'Play-In' || zone === 'Promotion playoffs' ? [{ seed: index + 1, standing }] : [];
   }));
 }

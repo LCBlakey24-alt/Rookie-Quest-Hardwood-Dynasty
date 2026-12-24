@@ -1,4 +1,5 @@
 import { nationalHasPlayIn, nationalKeyForRules, nationalKeys, type NationalRulesId } from '../data/nationalFormats';
+import type { LeagueEdition } from '../data/leagueEdition';
 
 // Two play-in dates and four seven-game series can occupy 30 batches.
 // One final pass must be able to observe the champion without playing another game.
@@ -27,9 +28,9 @@ export const isIB2Rules = (id: unknown): id is typeof IB2_RULES.id => id === IB2
 export const usesIdentifiedFixtures = (id: unknown) => isNABLRules(id) || isEuropeRules(id) || isIB2Rules(id) || nationalKeyForRules(id) !== undefined;
 /** Only Britain plays to a weekly rhythm. Every other league's calendar counts prep slots to each game. */
 export const calendarModeFor = (id: unknown): 'weekly' | 'fixture' => usesIdentifiedFixtures(id) ? 'fixture' : 'weekly';
-export const hasPlayIn = (id: unknown) => {
+export const hasPlayIn = (id: unknown, edition?: LeagueEdition) => {
   const key = nationalKeyForRules(id);
-  return isNABLRules(id) || id === ECL_RULES.id || (key !== undefined && nationalHasPlayIn(key));
+  return isNABLRules(id) || id === ECL_RULES.id || (key !== undefined && nationalHasPlayIn(key, edition));
 };
 const fixturePrefixes = new Set(['nabl', 'ibl', 'ib2', 'ecl', ...nationalKeys.map((key) => key.toLowerCase())]);
 export const isVersionedFixture = (id?: string) => fixturePrefixes.has(id?.split('-')[0] ?? '');

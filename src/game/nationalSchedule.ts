@@ -1,5 +1,6 @@
 import { createSeasonFixtures } from '../data/fixtures';
 import { formatForNationalKey, type NationalKey } from '../data/nationalFormats';
+import type { LeagueEdition } from '../data/leagueEdition';
 import type { Fixture } from '../types/basketball';
 
 type Pair = [string, string];
@@ -31,7 +32,28 @@ function cyclicHome(group: string[]) {
   return games;
 }
 
-export function nationalSchedule(key: NationalKey, season: number, base: string[], lastStandings?: readonly string[]): Fixture[] {
+/** Each division plays itself three times: home and away, then once more with the hosts shared out. A club sits out one
+ *  round of each pass. Between them come the games against the other division, 13 rounds and then 11 return legs, with
+ *  every club at home in one and away in the next. The two opponents met only once change each season. */
+function japanRounds(east: string[], west: string[], year: number) {
+  const inside = (group: string[]) => {
+    const rounds: Pair[][] = Array.from({ length: 26 }, () => []);
+    for (const f of createSeasonFixtures([...group, 'bye'])) {
+      if (f.homeTeamId !== 'bye' && f.awayTeamId !== 'bye') rounds[f.round - 1].push([f.homeTeamId, f.awayTeamId]);
+    }
+    const third = rounds.slice(0, 13).map(games => games.map(([h, a]): Pair =>
+      (group.indexOf(a) - group.indexOf(h) + 13) % 13 <= 6 ? [h, a] : [a, h]));
+    return [...rounds, ...third];
+  };
+  const [e, w] = [inside(east), inside(west)];
+  const between = Array.from({ length: 24 }, (_, i) => east.map((club, slot): Pair => {
+    const offset = i % 13, other = west[(slot + offset + year) % 13];
+    return (offset % 2 === 0) === (i < 13) ? [club, other] : [other, club];
+  }));
+  return e.flatMap((games, i) => [[...games, ...w[i]], ...between.slice(Math.floor(i * 24 / 39), Math.floor((i + 1) * 24 / 39))]);
+}
+
+export function nationalSchedule(key: NationalKey, season: number, base: string[], lastStandings?: readonly string[], edition: LeagueEdition = 2): Fixture[] {
   const rule = formatForNationalKey(key);
   const shift = (season-1) % base.length;
   const ids = [...base.slice(shift), ...base.slice(0,shift)];
@@ -47,10 +69,15 @@ export function nationalSchedule(key: NationalKey, season: number, base: string[
     }
   } else if (rule.schedule === 'oceania') {
     extra = cyclicHome(ids);
-    for (let i=0;i<ids.length;i++) for(let d=1;d<=3;d++) extra.push([ids[i],ids[(i+d)%ids.length]]);
+    // The rivals met four times are hosted twice each way.
+    for (let i=0;i<ids.length;i++) for(let d=1;d<=3;d++) {
+      const rival = ids[(i+d)%ids.length];
+      extra.push(edition === 1 ? [ids[i],rival] : [rival,ids[i]]);
+    }
   } else if (rule.schedule === 'japan') {
     const rotated = (group: string[]) => [...group.slice(shift%13), ...group.slice(0,shift%13)];
     const east = rotated(base.slice(0,13)), west = rotated(base.slice(13));
+    if (edition === 2) return numbered(key, season, japanRounds(east, west, season - 1));
     const domestic: Pair[] = [];
     for (const group of [east,west]) {
       for (const h of group) for (const a of group) if (a!==h) domestic.push([h,a]);
@@ -67,7 +94,9 @@ export function nationalSchedule(key: NationalKey, season: number, base: string[
   const bonus = placeRounds(extra);
   const groups = rounds.flatMap((round,i) => [round, ...bonus.slice(
     Math.floor(i*bonus.length/rounds.length), Math.floor((i+1)*bonus.length/rounds.length))]);
-  return groups.flatMap((games,i) => games.map(([homeTeamId,awayTeamId],j) => ({
-    id:`${key.toLowerCase()}-s${season}-r${i+1}-g${j+1}`, round:i+1, homeTeamId, awayTeamId,
-  })));
+  return numbered(key, season, groups);
 }
+
+const numbered = (key: NationalKey, season: number, rounds: Pair[][]) => rounds.flatMap((games,i) => games.map(([homeTeamId,awayTeamId],j) => ({
+  id:`${key.toLowerCase()}-s${season}-r${i+1}-g${j+1}`, round:i+1, homeTeamId, awayTeamId,
+})));

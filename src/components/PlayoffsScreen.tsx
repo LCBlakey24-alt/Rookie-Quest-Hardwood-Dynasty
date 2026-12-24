@@ -1,4 +1,5 @@
 import type { LeagueKey } from '../data/competitions';
+import type { LeagueEdition } from '../data/leagueEdition';
 import { tableZone, type TableGroup, type TableZone } from '../game/leagueTable';
 import type { PlayoffSeed } from '../game/playoffs';
 import type { BracketStage, BracketTie, PlayoffView } from '../game/playoffView';
@@ -8,6 +9,7 @@ import { ClubMark } from './ClubMark';
 
 type PlayoffsScreenProps = {
   league: LeagueKey;
+  edition?: LeagueEdition;
   /** The regular season is over and the bracket exists. */
   ready: boolean;
   gamesPlayed: number;
@@ -33,10 +35,10 @@ const zoneLabel: Record<TableZone, string> = {
 };
 
 /** One Playoffs page for every league: the race before the bracket exists, then the bracket stage by stage. */
-export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standings, groups, view, userTeamId, teams, intro, simulateLabel,
+export function PlayoffsScreen({ league, edition, ready, gamesPlayed, totalGames, standings, groups, view, userTeamId, teams, intro, simulateLabel,
   onSimulate, onPlayMyGame, onCoachLive }: PlayoffsScreenProps) {
   if (!ready || !view.stages.some((stage) => stage.ties.length)) {
-    return <PlayoffRace league={league} gamesPlayed={gamesPlayed} totalGames={totalGames} standings={standings} groups={groups} userTeamId={userTeamId} teams={teams} />;
+    return <PlayoffRace league={league} edition={edition} gamesPlayed={gamesPlayed} totalGames={totalGames} standings={standings} groups={groups} userTeamId={userTeamId} teams={teams} />;
   }
   const { champion, seeds, stages, next, eliminated } = view;
   const topSeed = seeds[0];
@@ -87,11 +89,11 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
 }
 
 /** Before the bracket exists: who is in the playoff places right now. Nobody is ranked before a game is played. */
-function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userTeamId, teams }: {
-  league: LeagueKey; gamesPlayed: number; totalGames: number; standings: Standing[]; groups: TableGroup[]; userTeamId: string; teams?: Team[];
+function PlayoffRace({ league, edition, gamesPlayed, totalGames, standings, groups, userTeamId, teams }: {
+  league: LeagueKey; edition?: LeagueEdition; gamesPlayed: number; totalGames: number; standings: Standing[]; groups: TableGroup[]; userTeamId: string; teams?: Team[];
 }) {
   const group = groups.find((g) => g.rows.some((row) => row.teamId === userTeamId)) ?? groups[0];
-  const zones = group.rows.map((_, index) => tableZone(league, group.rows, index, standings));
+  const zones = group.rows.map((_, index) => tableZone(league, group.rows, index, standings, edition));
   const places = (zone: TableZone) => zones.filter((row) => row === zone).length;
   const qualifying = zones.filter(qualifies).length;
   const each = groups.length > 1 ? ' in each table' : '';

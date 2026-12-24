@@ -102,6 +102,10 @@ export function collegeOverview(teams:CollegeTeam[],schedule:CollegeFixture[],ga
   const labels:Record<number,string>={64:'Round of 64',32:'Round of 32',16:'Regional semifinals',8:'Regional finals',4:'National semifinals',2:'National final'};
   while(size>1){
     const next:CollegeFixture[]=[], advance:string[]=[];
+    // Regions 1–4 are led by the best four seeds, and the best meets the fourth in the last four, not the second.
+    // A semifinal already played under the old order stands.
+    const semifinal=size===4&&['col-nat-4-0','col-nat-4-1'].map(id=>seen.get(id));
+    if(semifinal&&!semifinal.some((g,i)=>g&&g.home===remaining[i*2]&&g.away===remaining[i*2+1]))remaining=[0,3,1,2].map(i=>remaining[i]);
     for(let i=0;i<size;i+=2){
       const winner=stage(next,`col-nat-${size}-${i/2}`,remaining[i],remaining[i+1],'national',7-Math.log2(size),labels[size]);
       if(winner)advance.push(winner);

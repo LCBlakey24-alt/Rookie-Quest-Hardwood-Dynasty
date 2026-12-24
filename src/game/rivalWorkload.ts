@@ -44,6 +44,25 @@ export function rivalInjuryForStaff(record: RivalWorkloads | undefined, season: 
   return recoverCase(entry, asOf);
 }
 
+/** When the GM changes clubs, injuries change books: the squad left behind recovers by the calendar like any rival,
+ *  and the new squad's private cases become the GM's own to look after. */
+export function handOverInjuries(record: RivalWorkloads | undefined, season: number, day: number, former: Team, next: Team) {
+  const ledger = record?.season === season ? record : undefined, injuries = { ...ledger?.injuries };
+  const joined = next.roster.map(player => {
+    const entry = own(injuries, player.id), injury = entry ? recoverCase(entry, Math.max(day, entry.lastDay)) : player.injury ?? null;
+    delete injuries[player.id];
+    return injury === (player.injury ?? null) ? player : { ...player, injury };
+  });
+  const left = former.roster.map(player => {
+    if (!player.injury) return player;
+    injuries[player.id] = { clubId: former.id, lastDay: day, injury: player.injury };
+    return { ...player, injury: null };
+  });
+  const { injuries: _before, ...rest } = ledger ?? { season, clubs: {} };
+  return { former: { ...former, roster: left }, next: { ...next, roster: joined },
+    record: Object.keys(injuries).length ? { ...rest, injuries } : ledger ? rest : undefined };
+}
+
 function injuryRoll(season: number, day: number, teamId: string, playerId: string) {
   let hash = 2166136261;
   for (const ch of `${season}:${day}:${teamId}:${playerId}:injury`) {
@@ -51,6 +70,12 @@ function injuryRoll(season: number, day: number, teamId: string, playerId: strin
   }
   hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
   return ((hash ^ (hash >>> 16)) >>> 0) / 0x100000000;
+}
+
+/** Title games have no date in the league calendar, so they follow the clubs' last game with three clear days between. */
+export function titleGameDay(record: RivalWorkloads | undefined, season: number, clubIds: string[], lastLeagueDay: number) {
+  const clubs = record?.season === season ? record.clubs : undefined;
+  return Math.max(lastLeagueDay, ...clubIds.map(id => own(clubs, id)?.lastDay ?? 0)) + 4;
 }
 
 /** Only touch the temporary match roster: the market and the save's stock rosters stay independent. */

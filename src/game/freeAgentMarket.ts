@@ -25,7 +25,8 @@ export function availableMarket(history: CareerHistory, team: Team, activeClubs:
     ...team.roster.map((player) => player.id),
     ...(Array.isArray(team.loanedOut) ? team.loanedOut.flatMap(p => p?.id ?? []) : []),
     ...activeClubs.filter((club) => club.id !== team.id).flatMap((club) => club.roster.map((player) => player.id)),
-    ...Object.values(history.rivalRosters ?? {}).flatMap((roster) => Array.isArray(roster) ? roster.flatMap((player) => player?.id ?? []) : []),
+    // A career that changed clubs may still hold the squad the new club had that day. The managed roster above is the true one.
+    ...Object.entries(history.rivalRosters ?? {}).flatMap(([id, roster]) => id !== team.id && Array.isArray(roster) ? roster.flatMap((player) => player?.id ?? []) : []),
     ...(Array.isArray(history.rivalSignings) ? history.rivalSignings.flatMap((deal) => deal?.player?.id ?? []) : []),
   ]);
   return saved.filter((entry) => {
@@ -35,7 +36,7 @@ export function availableMarket(history: CareerHistory, team: Team, activeClubs:
       !Number.isFinite(player.form) || !Number.isFinite(player.morale) || seen.has(player.id)) return false;
     // New unsigned prospects cannot bypass the NABL draft. Existing pros who
     // were released/expired and established opening veterans need no migration.
-    if (nabl && player.age < 19) return false;
+    if (nabl && player.age < 19 && !entry.departure) return false;
     if (nabl && !entry.departure && (/^(intake-|col-|nabl-overseas-)/.test(player.id) || entry.intakeSeason)
       && !Number.isInteger(entry.draftClearanceSeason)) return false;
     seen.add(player.id);

@@ -1,3 +1,5 @@
+import type { LeagueEdition } from './leagueEdition';
+
 export type SeriesLength = 3 | 5 | 7;
 type Entry = {
   title: string; region: string; zone: string; season: string; games: number;
@@ -19,7 +21,8 @@ export const nationalFormats = {
   LPL: { title: 'Lithuanian Premier League', region: 'Lithuania', zone: 'Europe', season: '2026–27', games: 36,
     entry: 'eight', schedule: 'four', lengths: [3,5,5], sources: ['https://lkl.lt/straipsniai/8966/paaiskejo-lkl-kuria-remia-betsson-naujojo-sezono-tvarkarastis'] },
   HBL: { title: 'Hellenic Basketball League', region: 'Greece', zone: 'Europe', season: '2026–27 clubs / prior title format', games: 26,
-    entry: 'six-plus-four', lengths: [3,3,5], sources: ['https://temp.esake.gr/el/C24931EC','https://www.esake.gr/el/1C7A5E02'] },
+    entry: 'eight', lengths: [3,3,5], sources: ['https://temp.esake.gr/el/C24931EC','https://www.esake.gr/el/1C7A5E02',
+      'https://www.eurohoops.net/el/heba-el/1866424/stoiximan-gbl-telos-ta-play-in-ke-ta-playout-tzampol-stis-4-oktovriou/'] },
   BPL: { title: 'Brazilian Premier League', region: 'Brazil', zone: 'Americas', season: '2026–27', games: 34,
     entry: 'top-sixteen', lengths: [5,5,5,5], sources: ['https://lnb.com.br/noticias/lnb-define-participantes-e-formato-da-temporada-2026-27-do-nbb-caixa/','https://lnb.com.br/noticias/nbb-caixa-2026-27-e-lancado-na-gavea-com-promessa-de-temporada-de-alto-nivel/'] },
   APL: { title: 'Argentine Premier League', region: 'Argentina', zone: 'Americas', season: '2026–27', games: 34,
@@ -43,8 +46,10 @@ export type NationalRulesId = `${Lowercase<NationalKey>}-world-v1`;
 export const nationalKeys = Object.keys(nationalFormats) as NationalKey[];
 export const nationalRulesId = (key: NationalKey) => `${key.toLowerCase()}-world-v1` as NationalRulesId;
 export const nationalKeyForRules = (id: unknown) => nationalKeys.find((key) => nationalRulesId(key) === id);
-export const formatForNationalKey = (key: NationalKey): Entry => nationalFormats[key];
-export const nationalHasPlayIn = (key: NationalKey) => ['six-plus-four', 'oceania'].includes(nationalFormats[key].entry);
-export const nationalCut = (key: NationalKey) => ({
+/** Greece has since dropped its Play-In. A season begun under edition 1 still finishes with it. */
+export const formatForNationalKey = (key: NationalKey, edition: LeagueEdition = 2): Entry =>
+  key === 'HBL' && edition === 1 ? { ...nationalFormats.HBL, entry: 'six-plus-four' } : nationalFormats[key];
+export const nationalHasPlayIn = (key: NationalKey, edition?: LeagueEdition) => ['six-plus-four', 'oceania'].includes(formatForNationalKey(key, edition).entry);
+export const nationalCut = (key: NationalKey, edition?: LeagueEdition) => ({
   'six-plus-four': 10, 'top-six': 6, 'oceania': 6, 'top-twelve': 12, 'top-sixteen': 16, 'japan': 8, 'eight': 8,
-}[nationalFormats[key].entry]);
+}[formatForNationalKey(key, edition).entry]);

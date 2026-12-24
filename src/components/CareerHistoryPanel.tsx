@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { managedClubForSeason } from '../game/careerRollover';
 import { leagueForRules } from '../data/competitions';
+import { NABL_RULES } from '../game/competitionRules';
 import { SeasonStatLine } from './SeasonStatLine';
 import type { ArchivedGame, CareerHistory } from '../types/careerSave';
 
@@ -29,7 +30,7 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
           <ArchivedSeason key={champion.seasonNumber}
             summary={<>Season {champion.seasonNumber} · {club && <>{club.teamName} · </>}
               {games?.competitionRulesId && <>{leagueForRules(games.competitionRulesId)} · </>}
-              {club && <>{club.wins}–{club.losses}, placed {position + 1} · </>}{champion.championTeamName} won the title</>}>
+              {club && <>{club.wins}–{club.losses}, placed {position + 1}{games?.competitionRulesId === NABL_RULES.id && ` of ${table.length} overall`} · </>}{champion.championTeamName} won the title</>}>
             {history.retiredPlayers?.filter(({ season }) => season === champion.seasonNumber).map((entry) => <p key={entry.playerId}>
               <strong>{entry.name}</strong> retired at {entry.age}.{entry.staffRole ? ` Entered the staff market as a ${entry.staffRole}.` : ''}
             </p>)}

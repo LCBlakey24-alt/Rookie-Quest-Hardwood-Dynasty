@@ -24,12 +24,15 @@ export type SoloMatchup = Pick<Player, 'id' | 'name' | 'position' | 'age'> & { p
 type SoloGame = { fixtureId: string; drill: SoloDrill; role: OffensiveRole; homeScore: number; awayScore: number; matchup?: SoloMatchup;
   minutes: number; points: number; rebounds: number; assists: number; levelReached?: number };
 type SoloWorkout = { skill: Skill; fixtureId?: string };
-export type SoloSeason = { league: LeagueKey; clubId: string; games: SoloGame[]; workouts?: SoloWorkout[] };
+export type SoloSeason = { league: LeagueKey; clubId: string; games: SoloGame[]; workouts?: SoloWorkout[];
+  /** Which schedule the season is played to. Seasons begun before the corrected ones have none. */
+  edition?: 2 };
 export type SoloCareer = { version: 1; id: string; seed: number; name: string; league: LeagueKey; clubId: string;
   /** Only new rookies opt in. An absent version keeps the original ratings and purchase prices. */
   progression?: 2;
   /** The rosters use the replacements in data/openingNames. Absent on rookies created before them. */
   openingNames?: 2;
+  edition?: 2;
   tracked?: SoloTarget;
   position: Position; number: string; face: number; games: SoloGame[]; history?: SoloSeason[]; workouts?: SoloWorkout[]; upgrades?: Partial<Record<Skill, number>>;
   halftime?: { fixtureId: string; drill: SoloDrill; role: OffensiveRole; match: MatchAtBreak } };
@@ -38,8 +41,8 @@ export function soloSeasonNumber(career: SoloCareer) {
   return (career.history?.length ?? 0) + 1;
 }
 
-export function seasonClubFixtures(club: Pick<SoloSeason, 'league' | 'clubId'>, season: number) {
-  return fixturesForLeague(club.league, season).filter(g => g.homeTeamId === club.clubId || g.awayTeamId === club.clubId);
+export function seasonClubFixtures(club: Pick<SoloSeason, 'league' | 'clubId' | 'edition'>, season: number) {
+  return fixturesForLeague(club.league, season, undefined, undefined, club.edition ?? 1).filter(g => g.homeTeamId === club.clubId || g.awayTeamId === club.clubId);
 }
 
 export function soloFixtures(career: SoloCareer) {
@@ -190,8 +193,8 @@ export function soloOffers(career: SoloCareer): SoloOffer[] {
 export function signSoloOffer(career: SoloCareer, clubId: string): SoloCareer {
   const offer = soloOffers(career).find(o => o.team.id === clubId);
   if (!offer) return career;
-  const completed = { league: career.league, clubId: career.clubId, games: career.games, ...(career.workouts?.length ? { workouts: career.workouts } : {}) };
-  return { ...career, history: [...(career.history ?? []), completed], clubId: offer.team.id, league: offer.league, games: [], workouts: undefined };
+  const completed = { league: career.league, clubId: career.clubId, games: career.games, ...(career.edition ? { edition: career.edition } : {}), ...(career.workouts?.length ? { workouts: career.workouts } : {}) };
+  return { ...career, history: [...(career.history ?? []), completed], clubId: offer.team.id, league: offer.league, edition: 2, games: [], workouts: undefined };
 }
 
 function fixtureSeed(career: SoloCareer, fixtureId: string) {
@@ -263,6 +266,7 @@ export function readSoloCareers() {
         || !Number.isInteger(c.face) || c.face < 0 || c.face >= headshotCount || !Array.isArray(c.games)) continue;
       if (c.progression !== undefined && c.progression !== 2) continue;
       if (c.openingNames !== undefined && c.openingNames !== 2) continue;
+      if (c.edition !== undefined && c.edition !== 2) continue;
       if (c.history !== undefined && !Array.isArray(c.history)) continue;
       const validSeason = (entry: SoloSeason, year: number, complete: boolean) => {
         if (!Object.hasOwn(competitions, entry.league) || !competitions[entry.league].teams.some(t => t.id === entry.clubId)

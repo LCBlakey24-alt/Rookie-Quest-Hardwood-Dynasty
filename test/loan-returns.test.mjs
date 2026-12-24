@@ -96,7 +96,7 @@ test('a loan moves the registration and this year’s wages, preserving both par
   assert.equal(team.roster.find(p => p.id === incoming.id).contract.promisedMinutes, 18);
 });
 
-test('loan returns use actual borrower minutes, preserve injuries and age both players once across a reload', () => {
+test('loan returns use actual borrower minutes, come back fit after the summer and age both players once across a reload', () => {
   const state = loans();
   const injury = { type: 'Heavy knock', severity: 'Knock', gamesRemaining: 1 };
   const managed = state.team.roster.find(p => p.id === incoming.id);
@@ -132,8 +132,10 @@ test('loan returns use actual borrower minutes, preserve injuries and age both p
   assert.equal(report.development, developmentAfterGame(out, 22).progressGain);
   assert.equal(report.sessions, undefined);
   assert.equal(abroad.developmentProgress, 56);
-  assert.deepEqual(returned.injury, injury);
-  assert.deepEqual(rivalInjuryForStaff(saved.history.rivalWorkload, 2, lender.id, incoming.id), injury);
+  // Both were hurt when the season ended. Both are fit when the next one starts.
+  assert.equal(returned.injury ?? null, null);
+  assert.equal(abroad.injury ?? null, null);
+  assert.equal(rivalInjuryForStaff(saved.history.rivalWorkload, 2, lender.id, incoming.id), null);
   for (const [player, original] of [[returned, out], [abroad, incoming]]) {
     assert.equal(player.loan, undefined);
     assert.equal(player.age, original.age + 1);

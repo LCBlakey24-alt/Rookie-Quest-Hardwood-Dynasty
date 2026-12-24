@@ -50,8 +50,9 @@ operations → Sponsors.** The rules are in `src/game/sponsorDeals.ts`.
   seconds. Any press skips it. With reduced motion only the line beside the
   title shows.
 - Money goes into the arena fund. Each home game settles once with the arena
-  night, including quick and batch simulation. Ending a deal early costs six
-  home games' pay, and the place stays empty until the next companies call.
+  night, including quick and batch simulation. Ending a deal early costs
+  the signing fee back, or six home games' pay if that is more, and the place
+  stays empty until the next companies call.
 - Older careers need no change. Unsold places keep their local partners.
 - Not done: rival clubs do not sign deals, a company does not judge results or
   crowds, and an arena's name cannot be sold.

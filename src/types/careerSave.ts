@@ -110,6 +110,8 @@ export type CareerHistory = {
   workloadPlans?: { season: number; limits: Record<string, import('../game/fixtureWorkload').FixtureWorkload>; recovery: string[] };
   rivalWorkload?: import('../game/rivalWorkload').RivalWorkloads;
   competitionRulesId?: CompetitionRulesId;
+  /** The first season played to the corrected schedules and formats (data/leagueEdition). Older careers gain it at their next new season. */
+  formatsFrom?: number;
   collegeBasketball?: CollegeSeason;
   nablDraft?: NABLDraftState;
   nablCouncil?: CouncilDecision[];
@@ -189,6 +191,7 @@ export type CareerSave = {
 
 export function createEmptyCareerHistory(): CareerHistory {
   return {
+    formatsFrom: 1,
     champions: [],
     standingsArchive: [],
     resultArchive: [],

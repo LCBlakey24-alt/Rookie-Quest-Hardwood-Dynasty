@@ -15,15 +15,15 @@ From **New GM Career**, pick a competition by region. Club brands, players and h
 | Italy | IPL | 16 | 30 | Top eight; best of 5/5/5 |
 | Türkiye | TSL | 16 | 30 | Top eight; best of 3/5/5 |
 | Lithuania | LPL | 10 | 36 | Four round robins; best of 3/5/5 |
-| Greece | HBL | 14 | 26 | 7–10 Play-In; best of 3/3/5 title path, based on prior postseason model |
-| Brazil | BPL | 18 | 34 | Top sixteen; best-of-five series |
+| Greece | HBL | 14 | 26 | Top eight; best of 3/3/5 (Greece ended its Play-In; careers under way keep it until their next season) |
+| Brazil | BPL | 18 | 34 | Top sixteen; best-of-five series, hosted 1–2–2 |
 | Argentina | APL | 18 | 34 | Top four bypass the first round; best of 5/5/5/7 |
 | Australia & New Zealand | OPS | 10 | 33 | Top two bypass a 3–6 Play-In; best-of-three semis and best-of-five finals |
 | South Korea | KPL | 10 | 54 | Top two bypass the first round; best of 5/5/7 |
 | China | CPL | 20 | 46 | Four scheduling pools; top four bypass the first round; best of 3/5/5/7 |
 | Japan | JPL | 26 | 60 | Top three per division plus two wildcards; best of 3/3/5 |
 
-Schedules are generated, not copied calendar dates. Oceania's extra rivalry games are balanced procedurally; China's initial pools are fictional, then based on prior standings. Japan's season includes East/West divisions; the higher seed hosts every quarterfinal and semifinal game, with a 2–2–1 final. Early browsing tables can be provisional; results, including repeated meetings, retain competition-qualified IDs.
+Schedules are generated, not copied calendar dates. Oceania's extra rivalry games are balanced procedurally; Rivals who meet four times host twice each. China's initial pools are fictional, then based on prior standings. Japan's season includes East/West divisions; the higher seed hosts every quarterfinal and semifinal game, with a 2–2–1 final. A season under way keeps the fixtures it began with; corrected schedules and formats start with the next one (`src/data/leagueEdition.ts`). Where some rivals meet more often than others, level clubs are compared per game. Early browsing tables can be provisional; results, including repeated meetings, retain competition-qualified IDs.
 
 ## Not yet implemented
 

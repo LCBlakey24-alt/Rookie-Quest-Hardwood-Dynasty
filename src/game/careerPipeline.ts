@@ -25,6 +25,7 @@ export function playerRetiresThisOffseason(player: Player) {
   return player.age >= lateCareerAge;
 }
 
+/** A summer later. The longest injury in the game is four matches, so everyone is fit again by the new season. */
 export function ageCareerPlayer(player: Player): Player {
   const age = player.age + 1;
   const decline = age >= 33 ? (age >= 37 ? 2 : 1) : 0;
@@ -37,7 +38,7 @@ export function ageCareerPlayer(player: Player): Player {
     }
     skills = rated;
   }
-  return { ...player, age, overall, potential: decline ? Math.max(overall, player.potential - decline) : player.potential,
+  return { ...player, ...(player.injury ? { injury: null } : {}), age, overall, potential: decline ? Math.max(overall, player.potential - decline) : player.potential,
     ...(skills ? { skills } : {}) };
 }
 

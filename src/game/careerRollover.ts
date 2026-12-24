@@ -89,7 +89,7 @@ export function archiveCompletedSeason(input: {
   const selectedStanding = input.standings.find((standing) => standing.teamId === input.selectedTeamId);
   const regularSeasonWins = selectedStanding?.wins ?? 0;
   const regularSeasonLosses = selectedStanding?.losses ?? 0;
-  const playInEnabled = hasPlayIn(input.history.competitionRulesId);
+  const playInEnabled = hasPlayIn(input.history.competitionRulesId) || input.playoffResults.some(isPlayInGame);
   const playIn = playInEnabled ? input.playoffResults.filter(isPlayInGame) : [];
   const playoffs = playInEnabled ? input.playoffResults.filter((game) => !isPlayInGame(game)) : input.playoffResults;
   const playInWins = playIn.filter((game) => game.winnerTeamId === input.selectedTeamId).length;
@@ -192,7 +192,7 @@ export function recordPublicFreeAgentBoxScores(
   if (!ids.size) return history;
   const archive = history.resultArchive.find((entry) => entry.seasonNumber === season);
   if (!archive) return history;
-  const hasPlayInRows = hasPlayIn(archive.competitionRulesId);
+  const hasPlayInRows = hasPlayIn(archive.competitionRulesId) || postseason.some(isPlayInGame);
   const playIn = hasPlayInRows ? postseason.filter(isPlayInGame) : [];
   const playoffs = hasPlayInRows ? postseason.filter((game) => !isPlayInGame(game)) : postseason;
   function uniqueStints(games: SimulatedGameResult[], phase: 'league' | 'playoffs' | 'playIn') {

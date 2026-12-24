@@ -93,6 +93,7 @@ export function tradePreview(context: TradeContext, terms: TradeTerms) {
     return fail('A player who moved through the transfer market must wait until next season.');
   if ([incoming.id, outgoing.id].some(id => swappedThisSeason(history, clock.season, id)))
     return fail('A player who already swapped clubs must wait until next season.');
+  if (outgoing.injury) return fail('Wait for medical clearance before offering this player.');
   if (outgoing.loan || incoming.loan) return fail('A player on loan must return to their parent club before a swap.');
   if (outgoing.nextSeasonContract || incoming.nextSeasonContract) return fail('A player with an agreed future contract cannot be traded.');
   if (![getPlayerContract(outgoing, team), getPlayerContract(incoming, rivalBase)]

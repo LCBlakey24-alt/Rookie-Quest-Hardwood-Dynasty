@@ -32,6 +32,8 @@ export function formerClubHireIds(history: CareerHistory, managedClubId: string,
 export function transferClubOffice(history: CareerHistory, former: Team, next: Team, employment: BoardEmployment,
   formerDepartment?: StaffDepartment): CareerHistory {
   const { roster: formerRoster, ...formerIdentity } = former;
+  // The new club's squad is the managed roster from now on. A second copy here would keep every player it releases off the market.
+  const { [next.id]: _managed, ...others } = history.rivalRosters ?? {};
   const signed = new Set(next.roster.map(({ id }) => id));
   const departedStaff = normaliseDepartment(formerDepartment && { ...formerDepartment,offer:undefined });
   const formerClubStaff = { ...history.formerClubStaff };
@@ -43,7 +45,7 @@ export function transferClubOffice(history: CareerHistory, former: Team, next: T
     boardEmployment: employment,
     ...(Object.keys(formerClubStaff).length || history.formerClubStaff ? { formerClubStaff } : {}),
     formerManagedClubs: { ...history.formerManagedClubs, [former.id]: formerIdentity },
-    rivalRosters: { ...history.rivalRosters, [former.id]: formerRoster, [next.id]: next.roster },
+    rivalRosters: { ...others, [former.id]: formerRoster },
     rivalSignings: history.rivalSignings?.filter(({ teamId, player }) => teamId !== next.id || !signed.has(player.id)),
     britishAcademy: undefined, firstWeek: undefined,
     medicalFund: undefined, developmentFund: undefined, offseasonCamp: undefined,

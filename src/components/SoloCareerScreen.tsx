@@ -147,7 +147,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
           e.preventDefault();
           if (!name.trim() || !/^\d{1,2}$/.test(number)) return;
           const seed = generateSeed();
-          persist({ version: 1, progression: 2, openingNames: 2, id: Date.now().toString(36) + '-' + seed.toString(36), seed, name: name.trim(),
+          persist({ version: 1, progression: 2, openingNames: 2, edition: 2, id: Date.now().toString(36) + '-' + seed.toString(36), seed, name: name.trim(),
             number, face, position, league, clubId, games: [] });
         }}>
           {slots.length > 0 && <h2>Create a rookie</h2>}

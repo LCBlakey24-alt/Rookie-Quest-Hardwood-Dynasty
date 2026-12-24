@@ -1,4 +1,5 @@
 import { returningTeam } from './loanReturns';
+import { regulationRotationMinutes } from './rotation';
 import { getPlayerContract, getTeamAnnualWages, MIN_ROSTER_SIZE, nextSeasonDeal } from './contracts';
 import type { Player, Team } from '../types/basketball';
 
@@ -69,6 +70,11 @@ export function canSubmitFreeAgentOffer(player: Player, team: Team, offseason = 
 
   if (rules.negotiatedTerms && !validContractTerms(rules.negotiatedTerms)) {
     return { approved: false, reason: 'Offer requires a valid salary, term and playing-time promise', ...figures };
+  }
+  if (rules.negotiatedTerms) {
+    const promised = team.roster.reduce<number>((sum, { contract: deal }) => sum + (deal?.promisedMinutes ?? 0), rules.negotiatedTerms.promisedMinutes);
+    const available = regulationRotationMinutes(team) * 5;
+    if (promised > available) return { approved: false, reason: `Your contracts would promise ${promised} minutes a game. A team has ${available}`, ...figures };
   }
   if (player.loan || team.loanedOut?.some(candidate => candidate.id === player.id)) {
     return { approved: false, reason: 'Player is under a loan agreement', ...figures };

@@ -132,7 +132,8 @@ export function askForMore<T extends Funded>(club: T, market: Market, id: string
   return answered(club, market, id, roll < improves ? 'improved' : roll < .82 ? 'firm' : 'walked');
 }
 
-export const exitFee = (deal: SponsorDeal) => deal.perGame * 6;
+/** The signing fee goes back, or six games' pay if that is more. So signing and leaving never earns anything. */
+export const exitFee = (deal: SponsorDeal) => Math.max(deal.signing, deal.perGame * 6);
 
 /** Ending a deal early costs a fee, and frees the place for the next round of offers. */
 export function endDeal<T extends Funded>(club: T, market: Market, id: string): T {

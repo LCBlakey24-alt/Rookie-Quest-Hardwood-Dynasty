@@ -88,7 +88,7 @@ import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
 import { buildClubCalendar } from './game/clubCalendar';
 import { clubFixtureTurnarounds, fixtureDate, restBetweenFixtures, scheduledRoundDay } from './game/fixtureCalendar';
-import { prepareRival, recordRivalWorkload, rivalInjuryForStaff } from './game/rivalWorkload';
+import { handOverInjuries, prepareRival, recordRivalWorkload, rivalInjuryForStaff, titleGameDay } from './game/rivalWorkload';
 import { clubThemeProperties, normalizeClubBrand } from './game/clubTheme';
 import { getSeasonObjective } from './game/clubOffer';
 import { ClubOfferScreen } from './components/ClubOfferScreen';
@@ -137,6 +137,7 @@ import { ClubMark } from './components/ClubMark';
 import { HalfTimeScreen } from './components/HalfTimeScreen';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
 import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, showOpeningNames, type LeagueKey } from './data/competitions';
+import { leagueEdition } from './data/leagueEdition';
 import { getNablClub } from './data/nabl';
 import { europePostseason } from './game/europePostseason';
 import { nationalKeyForRules, nationalCut } from './data/nationalFormats';
@@ -319,7 +320,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [saveWarning, setSaveWarning] = useState<{ message: string; unsaved: boolean } | null>(null);
   // A named checkpoint can still be in the renderer's queue on Alt+F4.
   useEffect(() => {
-    if (!desktopBridge()) return;
     const guard = (event: BeforeUnloadEvent) => {
       if (pendingSaveCount.current > 0) event.preventDefault();
     };
@@ -422,7 +422,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const currency = currencyFor(presentation.currency, leagueName);
   const isNabl = leagueName === 'NABL';
   const nationalKey = nationalKeyForRules(rules);
-  const playInEnabled = hasPlayIn(rules);
+  const edition = leagueEdition(careerHistory, currentSeason);
+  const playInEnabled = hasPlayIn(rules, edition);
   const modernFixtures = usesIdentifiedFixtures(rules);
   const iberianTier = leagueName === 'IBL' || leagueName === 'IB2' ? leagueName : undefined;
   const iberianPyramid = useMemo(() => iberianMembership(careerHistory.iberianPyramid, currentSeason), [careerHistory.iberianPyramid, currentSeason]);
@@ -431,8 +432,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const teams = useMemo(() => leagueMembership ? leagueMembership.map(id => getTeam(id, iberianClubs))
     : competitions[leagueName].teams, [leagueName, leagueMembership, iberianClubs]);
   const previousStandings = leagueName === 'CPL' ? careerHistory.standingsArchive.find((row) => row.seasonNumber === currentSeason - 1)?.standings : undefined;
-  const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId), leagueMembership),
-    [leagueName, currentSeason, previousStandings, leagueMembership]);
+  const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId), leagueMembership, edition),
+    [leagueName, currentSeason, previousStandings, leagueMembership, edition]);
   const fixtureDays = useMemo(() => new Map(seasonFixtures.map(({ id, round }) =>
     [id, scheduledRoundDay(leagueName, currentSeason, round)])), [seasonFixtures, leagueName, currentSeason]);
   const totalRounds = seasonFixtures.at(-1)!.round;
@@ -488,7 +489,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const clubBook = useMemo(() => seriesHistory(careerHistory, currentSeason, selectedTeam, competitionClubs, results, playoffResults),
     [careerHistory, currentSeason, selectedTeam, competitionClubs, results, playoffResults]);
   const usesBSBLRules = isBSBLRules(careerHistory.competitionRulesId);
-  const finalTable = usesBSBLRules || isEuropeRules(rules) || isIB2Rules(rules) || nationalKey ? { drawSeed: `${rngSeed}:${currentSeason}` } : undefined;
+  const finalTable = usesBSBLRules || isEuropeRules(rules) || isIB2Rules(rules) || nationalKey ? { drawSeed: `${rngSeed}:${currentSeason}`, byRate: edition === 2 } : undefined;
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
@@ -510,7 +511,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return { ...selection, grade: venue.site.grade, capacity: arenaCapacity(home, leagueName, venue.levels.seating, venue.site.extraSeats),
       onArena: home.id === selectedTeam.id ? () => setActiveView('Board & Finance') : undefined };
   }
-  const playoffView = () => post ? seriesPlayoffView(post, plannedStages(leagueName), tableQualifiers(leagueName, leagueTableGroups(leagueName, standings, conferenceTables), standings))
+  const playoffView = () => post ? seriesPlayoffView(post, plannedStages(leagueName, edition), tableQualifiers(leagueName, leagueTableGroups(leagueName, standings, conferenceTables), standings, edition))
     : bsblPlayoffView(standings, playoffResults);
   /** The same sum the rollover makes, shown before the season is closed. */
   function reputationForecast() {
@@ -542,7 +543,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const currentRoundFixtures = seasonFixtures.filter((fixture) => fixture.round === currentRound);
   const conferenceTables = isNabl ? nablTables(standings, results) : null;
   const post = conferenceTables ? nablPostseason(conferenceTables, playoffResults, results)
-    : isIB2Rules(rules) ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults) : null;
+    : isIB2Rules(rules) ? iberianPromotion(standings, playoffResults) : isEuropeRules(rules) ? europePostseason(rules, standings, playoffResults) : nationalKey ? nationalPostseason(nationalKey, standings, playoffResults, edition) : null;
   const pendingPlayoffs = post?.next ?? nextPlayoffStage(standings, playoffResults);
   const userInNextPlayoffGame = outstanding.length === 0
     && pendingPlayoffs.some(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id));
@@ -935,7 +936,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   useEffect(() => {
     if (!simNotice) return;
-    const timer = window.setTimeout(() => setSimNotice(null), 900);
+    // Long enough to read: about 15 characters a second, and never under four seconds.
+    const timer = window.setTimeout(() => setSimNotice(null), Math.min(12000, Math.max(4000, simNotice.length * 65)));
     return () => window.clearTimeout(timer);
   }, [results, playoffResults, simNotice]);
 
@@ -1002,6 +1004,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setTalkTarget(undefined);
     setMarketLink(undefined);
     setTradePrefill(undefined);
+    setTrainingMonth(undefined);
+    setTrainingSelectedDate(undefined);
+    setWorkloadFixtureFocus(undefined);
+    setContractTargetId(undefined);
     setSelectedTeamId(save.selectedTeamId);
     setSelectedTeamState(team);
     setRotationPlan(normaliseRotation(team, save.rotationPlan ?? createDefaultRotation(team)));
@@ -1296,7 +1302,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function createBatchState(settleMarket = true) {
-    const history = settleMarket ? clearUnansweredBids(careerHistory, selectedTeam, teams, currentSeason) : careerHistory;
+    const history = settleMarket ? clearUnansweredBids(careerHistory, selectedTeam, competitionClubs, currentSeason) : careerHistory;
     if (history !== careerHistory) setCareerHistory(history);
     return {
       marketHistory: history,
@@ -1309,7 +1315,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       governorOffice: storedGovernor,
       trainingLog: detailedTrainingLog,
       managedTeam: selectedTeam, routine, conditionReport: latestConditionReport, developmentReport: latestDevelopmentReport,
-      clubs: applyRivalRosters(mergeTeamState(teams, selectedTeam), history, currentSeason, selectedTeam.id),
+      clubs: applyRivalRosters(mergeTeamState(competitionClubs, selectedTeam), history, currentSeason, selectedTeam.id),
     };
   }
 
@@ -1326,8 +1332,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const day = fixtureDays.get(fixture.id);
+    const played = day ?? titleGameDay(state.rivalWorkload, currentSeason, [fixture.homeTeamId, fixture.awayTeamId], lastRegularDay);
     const rival = (id: string) => prepareRival(squadForRound(getTeam(id, state.clubs), state.marketHistory,
-      currentSeason, day === undefined ? undefined : fixture.round), state.rivalWorkload, currentSeason, day, { injuries: true });
+      currentSeason, day === undefined ? undefined : fixture.round), state.rivalWorkload, currentSeason, played, { injuries: true });
     const home = homeIsUser && prepared ? { team: prepared.team, rotation: lineup }
       : rival(fixture.homeTeamId);
     const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
@@ -1375,13 +1382,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const result = liveResult ?? finishMatch(match, simulationRng, pace ? { side, pace } : undefined);
     if (liveResult && match.presentation) result.presentation = match.presentation;
     const day = fixtureDays.get(fixtureId);
-    if (day !== undefined) {
+    {
+      const played = day ?? titleGameDay(state.rivalWorkload, currentSeason, [match.home.team.id, match.away.team.id], lastRegularDay);
       let workload = state.rivalWorkload;
       if (match.home.team.id !== selectedTeam.id && result.homeBoxScore?.length) {
-        workload = recordRivalWorkload(workload, currentSeason, day, match.home.team, result.homeBoxScore, { injuries: true, roster: getTeam(match.home.team.id, state.clubs).roster });
+        workload = recordRivalWorkload(workload, currentSeason, played, match.home.team, result.homeBoxScore, { injuries: true, roster: getTeam(match.home.team.id, state.clubs).roster });
       }
       if (match.away.team.id !== selectedTeam.id && result.awayBoxScore?.length) {
-        workload = recordRivalWorkload(workload, currentSeason, day, match.away.team, result.awayBoxScore, { injuries: true, roster: getTeam(match.away.team.id, state.clubs).roster });
+        workload = recordRivalWorkload(workload, currentSeason, played, match.away.team, result.awayBoxScore, { injuries: true, roster: getTeam(match.away.team.id, state.clubs).roster });
       }
       state = { ...state, rivalWorkload: workload };
     }
@@ -1591,7 +1599,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         const tables = isNabl ? nablTables(table, regular) : null;
         for (let i = 0; i < MAX_POSTSEASON_PASSES; i++) {
           const stage = tables ? nablPostseason(tables, postseason, regular).next
-            : isIB2Rules(rules) ? iberianPromotion(table, postseason).next : isEuropeRules(rules) ? europePostseason(rules, table, postseason).next : nationalKey ? nationalPostseason(nationalKey, table, postseason).next : [];
+            : isIB2Rules(rules) ? iberianPromotion(table, postseason).next : isEuropeRules(rules) ? europePostseason(rules, table, postseason).next : nationalKey ? nationalPostseason(nationalKey, table, postseason, edition).next : [];
           if (!stage.length) break;
           if (i === MAX_POSTSEASON_PASSES - 1) throw new Error('Postseason still in progress. Check the bracket before continuing.');
           await yieldFrame();
@@ -1716,10 +1724,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const { games, budget } = appointmentOffer(club);
     const appointment = acceptBoardJob(employment, effectiveTeams, id, currentSeason, games, budget.backedCeiling);
     if (appointment === employment) return;
-    const team = lockRosterContracts(club);
+    const lastPlayed = Math.max(0, ...results.map(game => fixtureDays.get(game.fixtureId ?? '') ?? 0));
+    const move = handOverInjuries(careerHistory.rivalWorkload, currentSeason, lastPlayed, selectedTeam, lockRosterContracts(club));
+    const team = move.next;
     const returningDepartment = formerClubDepartment(careerHistory, team.id, currentSeason)
       ?? (careerHistory.formerManagedClubs?.[team.id] ? undefined : openingDepartment(team.id));
-    setCareerHistory(transferClubOffice(careerHistory, selectedTeam, team, appointment, routine.department));
+    setCareerHistory(transferClubOffice({ ...careerHistory, rivalWorkload: move.record }, move.former, team, appointment, routine.department));
     setSelectedTeamId(team.id);
     setSelectedTeamState(team);
     setRotationPlan(createDefaultRotation(team));
@@ -2255,7 +2265,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             selectedTeam={selectedTeam}
             tiredCount={tiredCount}
             injuredCount={injuredCount}
-            standings={standings}
+            table={goalStandings}
+            tableName={conferenceTables ? `${getNablClub(selectedTeam.id)?.conference ?? 'East'} Conference` : undefined}
             managerTasks={managerTasks}
             seasonObjective={seasonObjective}
             objectiveProgress={objectiveProgress}
@@ -2265,6 +2276,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
         {activeView === 'Inbox' && (
           <InboxScreen
+            careerSeed={rngSeed}
             transferDecisions={<TransferDecisions context={tradeContext} book={transfers} onReview={id => {
               const read = messages.filter(message => id ? message.transferLink === id : message.agentOffer).map(message => message.id);
               setCareerHistory(previous => read.reduce(readGMMessage, previous));
@@ -2569,6 +2581,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             focusMode={focusMode}
             rollover={careerHistory.rivalRollover}
             usesBSBLRules={usesBSBLRules}
+            edition={edition}
           >
             {iberianTier && <IberianPyramidPanel membership={iberianPyramid} currentTier={iberianTier}
               managedId={selectedTeam.id} clubs={mergeTeamState(iberianClubs, selectedTeam)} latest={careerHistory.iberianLastMovement} />}
@@ -2581,6 +2594,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'League' && <LeagueGovernancePanel key={leagueName} league={leagueName} />}
         {activeView === 'Playoffs' && <PlayoffsScreen
             league={leagueName}
+            edition={edition}
             ready={outstanding.length === 0}
             gamesPlayed={results.length}
             totalGames={seasonFixtures.length}
@@ -2670,7 +2684,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               totalGames={seasonFixtures.length}
               userTeamId={selectedTeam.id}
               titles={{ archived: careerHistory.champions, season: currentSeason }}
-              bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey) : playInEnabled ? 10 : 8, field: leagueName === 'IB2' ? goalStandings.slice(1,9) : nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
+              bracket={post ? { league: leagueName, cutoff: nationalKey ? nationalCut(nationalKey, edition) : playInEnabled ? 10 : 8, field: leagueName === 'IB2' ? goalStandings.slice(1,9) : nationalKey === 'JPL' ? nationalPlayoffField(nationalKey, goalStandings) : undefined, playIn: playInEnabled, champion: post.champion, qualified: post.series.some((series) => !series.label.startsWith('Play-In') && [series.home, series.away].some((seed) => seed.standing.teamId === selectedTeam.id)) } : undefined}
             />
           </>
         )}
@@ -2815,7 +2829,9 @@ type DashboardViewProps = {
   selectedTeam: Team;
   tiredCount: number;
   injuredCount: number;
-  standings: ReturnType<typeof calculateStandings>;
+  /** The table the club competes in: its conference in North America, the whole league everywhere else. */
+  table: ReturnType<typeof calculateStandings>;
+  tableName?: string;
   managerTasks: ManagerTask[];
   seasonObjective: { title: string; targetRank: number; summary: string };
   objectiveProgress: number;
@@ -2832,13 +2848,14 @@ function DashboardView({
   selectedTeam,
   tiredCount,
   injuredCount,
-  standings,
+  table,
+  tableName,
   managerTasks,
   seasonObjective,
   objectiveProgress,
   userStanding,
 }: DashboardViewProps) {
-  const position = standings.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
+  const position = table.findIndex((standing) => standing.teamId === selectedTeam.id) + 1;
   const squad = selectedTeam.roster.length;
   const available = selectedTeam.roster.filter((player) => !player.injury).length;
   const record = `${userStanding?.wins ?? 0}–${userStanding?.losses ?? 0}`;
@@ -2846,7 +2863,7 @@ function DashboardView({
   return (
     <section className="dashboard-grid gm-dashboard">
       <article className="panel stat-panel">
-        <p className="eyebrow">League position</p>
+        <p className="eyebrow">{tableName ? `${tableName} position` : 'League position'}</p>
         <strong>{position && userStanding?.played ? getOrdinalPosition(position) : 'Unranked'}</strong>
         <span className="muted">{userStanding?.played ? `${record} after ${userStanding.played} game${userStanding.played === 1 ? '' : 's'}` : results.length ? `${record} · Live standings` : 'Awaiting first game'}</span>
       </article>
@@ -2898,9 +2915,9 @@ function DashboardView({
         openResults={() => navigate('Results')} />}
 
       <article className="panel wide-panel gm-dashboard-standings league-table-panel" data-solo={latestResult ? undefined : 'true'}>
-        <h2>League standings</h2>
-        <StatsTable label="League standings" columns={['Rank', 'Team', 'P', 'W', 'L', 'PCT', '+/-']}>
-          {standings.map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
+        <h2>{tableName ? `${tableName} standings` : 'League standings'}</h2>
+        <StatsTable label={tableName ? `${tableName} standings` : 'League standings'} columns={['Rank', 'Team', 'P', 'W', 'L', 'PCT', '+/-']}>
+          {table.map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
             <td>{team.played ? index + 1 : '—'}</td><th scope="row"><span className="club-cell"><ClubMark standing={team} teams={teams} size={22} />{team.teamName}</span></th>
             <td>{team.played}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
             <td>{team.pointDifference > 0 ? `+${team.pointDifference}` : team.pointDifference}</td>

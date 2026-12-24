@@ -43,7 +43,8 @@ export function applyRivalRosters(clubs: Team[], history: CareerHistory, season:
 }
 
 export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team, history: CareerHistory, season: number): RivalBid | undefined {
-  if (!entry.departure) return undefined;
+  // No club signs a player who cannot pass its medical.
+  if (!entry.departure || entry.player.injury) return undefined;
   // Draft registrations consume wages and places, not the club's market bid.
   const occupied = new Set(activeDeals(history, season).filter(deal => {
     if (deal.source) return deal.source === 'market';
