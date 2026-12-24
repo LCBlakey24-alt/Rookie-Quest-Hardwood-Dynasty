@@ -1,6 +1,6 @@
 # Rookie Quest profile and cross-platform career saves
 
-Requested by Lewis 24 December: start a Hardwood Champions career on mobile or laptop and continue the same career on another device, eventually Steam/console. This is cross-progression for a single-player career, not online multiplayer.
+Requested by Lewis 24 December: start a Hardwood Champions career on mobile or laptop and continue the same career on another device, eventually Steam/console. This is cross-progression for a single-player career, not online multiplayer. The separate [online shared leagues roadmap](ONLINE_SHARED_LEAGUES.md) uses the same eventual identity but server-authoritative world state.
 
 ## Current baseline
 

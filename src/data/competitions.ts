@@ -9,6 +9,7 @@ import { nationalKeys, nationalFormats, nationalRulesId, type NationalKey } from
 import { nationalClubLists } from './nationalClubs';
 import { nationalSchedule } from '../game/nationalSchedule';
 import { openingNames } from './openingNames';
+import { balancedOpeningRoster } from '../game/openingTalent';
 import type { Player, Team } from '../types/basketball';
 
 const baseCompetitions = {
@@ -31,11 +32,12 @@ export const leagueGroups = ['Europe','Americas','Asia','Oceania'].map((zone) =>
 export const allStockClubs = leagueKeys.flatMap((key) => competitions[key].teams);
 
 const firstNames = new Map<string, string>();
-const openingRosters = allStockClubs.filter((club) => club.roster.some((player) => Object.hasOwn(openingNames, player.id))).map((club) => {
+const openingRosters = leagueKeys.flatMap(league => competitions[league].teams.map((club) => {
   const first = club.roster;
   for (const player of first) firstNames.set(player.id, player.name);
-  return { club, first, current: first.map((player) => Object.hasOwn(openingNames, player.id) ? { ...player, name: openingNames[player.id] } : player) };
-});
+  const current = first.map((player) => Object.hasOwn(openingNames, player.id) ? { ...player, name: openingNames[player.id] } : player);
+  return { club, first, current, balanced: balancedOpeningRoster(current,league) };
+}));
 /** The name an opening-roster player had before data/openingNames replaced it, or the only name they have had. */
 export const firstOpeningName = (player: Pick<Player, 'id' | 'name'>) => firstNames.get(player.id) ?? player.name;
 /**
@@ -43,8 +45,8 @@ export const firstOpeningName = (player: Pick<Player, 'id' | 'name'>) => firstNa
  * results, news and transfers already use them. Call it whenever a different career, or a new one, is about to be read.
  * It swaps whole rosters and never edits a player, so a squad a career already holds is untouched.
  */
-export function showOpeningNames(revision: 2 | undefined) {
-  for (const { club, first, current } of openingRosters) club.roster = revision === 2 ? current : first;
+export function showOpeningNames(revision: 2 | undefined, talentBalance?: 1) {
+  for (const { club, first, current, balanced } of openingRosters) club.roster = talentBalance===1 && revision===2 ? balanced : revision === 2 ? current : first;
 }
 showOpeningNames(2);
 export const leagueForRules = (id?: CompetitionRulesId): LeagueKey => leagueKeys.find((key) => competitions[key].id === id) ?? 'BSBL';
