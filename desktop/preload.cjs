@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('hardwoodDesktop', {
     },
   },
   achievements: { sync: (all, earned) => ipcRenderer.invoke('hd:achievements:sync', all, earned) },
+  openStorePage: () => ipcRenderer.invoke('hd:app:open-store'),
   openSavesFolder: () => ipcRenderer.invoke('hd:app:open-saves'),
   reportProblem: (kind, text) => ipcRenderer.invoke('hd:app:report-problem', String(kind), String(text)),
   quit: () => ipcRenderer.send('hd:app:quit'),

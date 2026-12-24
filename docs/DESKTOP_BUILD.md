@@ -130,6 +130,7 @@ npm run dev            # builds the web game, then opens it in Electron (windowe
 npm run pack:win       # release/win-unpacked/Hardwood Champions.exe (a Steam depot is this folder)
 npm run pack:win:details   # the same, run on Windows: also writes the icon, name and version into the .exe
 npm run pack:linux     # release/linux-unpacked/hardwood-champions
+npm run pack:win:demo  # the demo edition, in release-demo/ (pack:linux:demo for Linux). See STEAM_SETUP.md, section 8
 npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
 npm run test:packaged  # starts the packaged game for this platform and plays a disposable career
 SOAK_SEASONS=25 npm run test:soak   # plays many seasons through the game's screens and records save size, timings and memory

@@ -11,6 +11,8 @@ import type { Team } from '../types/basketball';
 import { GameSettingsControls, LicenceNotices, type GameSettingsProps } from './GameSettingsControls';
 import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
+import { demoGames, isDemo } from '../game/edition';
+import { WishlistButton } from './DemoReport';
 
 const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
 
@@ -86,7 +88,7 @@ export function LandingScreen(props: LandingProps) {
   const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
   const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
-  const feedbackTemplate = `Hardwood Champions ${desktopBridge() ? '' : 'browser '}playtest\nBuild: ${__HARDWOOD_VERSION__} ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\n${desktopBridge() ? 'PC' : 'Browser and device'} (optional):\n`;
+  const feedbackTemplate = `Hardwood Champions ${desktopBridge() ? '' : 'browser '}playtest\nBuild: ${__HARDWOOD_VERSION__}${isDemo ? ' demo' : ''} ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\n${desktopBridge() ? 'PC' : 'Browser and device'} (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
   const [intro, setIntro] = useState(() => props.initialPage === 'title' && props.presentation.playIntro
@@ -218,7 +220,7 @@ export function LandingScreen(props: LandingProps) {
       </div>}
       <div className="gm-title-frame" inert={intro} style={props.current ? clubThemeProperties(props.current.team) : undefined}>
         <header className="hd-studio-bar"><StudioSignature />
-          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Champions'}</span></div>
+          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">{isDemo ? 'Demo' : page === 'title' ? 'Career modes' : 'Hardwood Champions'}</span></div>
         </header>
         {page === 'title' ? <div className="hd-launch-layout">
           <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
@@ -260,9 +262,9 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-settings" className="gm-menu-button" onClick={() => navigate('settings')}>
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
               </button>
-              <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
+              {!isDemo && <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
                 <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
-              </button>
+              </button>}
               <div className="hd-menu-pair">
                 <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>
                   <Trophy aria-hidden="true" size={18} />Achievements<ChevronRight aria-hidden="true" size={20} />
@@ -271,6 +273,10 @@ export function LandingScreen(props: LandingProps) {
                   <LogOut aria-hidden="true" size={18} />Quit to Desktop
                 </button>}
               </div>
+              {isDemo && <div className="demo-title-note">
+                <p><strong>Demo.</strong> Your first {demoGames} games in charge of any club. Your career carries on in the full game.</p>
+                <WishlistButton />
+              </div>}
             </section>
           </div>
 
@@ -392,7 +398,7 @@ export function LandingScreen(props: LandingProps) {
             <h2 ref={(node) => { focus.current = node; }} id="credits-heading" tabIndex={-1}>Credits</h2>
             <dl>
               <div><dt>A game by</dt><dd>Rookie Quest Games</dd></div>
-              <div><dt>Version</dt><dd>{__HARDWOOD_VERSION__} <small>({__HARDWOOD_BUILD__})</small></dd></div>
+              <div><dt>Version</dt><dd>{__HARDWOOD_VERSION__}{isDemo && ' demo'} <small>({__HARDWOOD_BUILD__})</small></dd></div>
               <div><dt>Sound and music</dt><dd>Made for this game</dd></div>
               <div><dt>3D players</dt><dd>Based on free models from the MakeHuman project</dd></div>
               <div><dt>Built with</dt><dd>{desktopBridge() ? 'React, three.js, Lucide and Electron' : 'React, three.js and Lucide'}</dd></div>

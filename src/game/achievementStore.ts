@@ -1,4 +1,5 @@
 import { achievements, type AchievementId } from './achievements';
+import { isDemo } from './edition';
 import { desktopBridge, gameStorage } from './gameStorage';
 
 // Achievements belong to the player, not to one career: they are kept beside the display settings, outlast deleted
@@ -45,6 +46,8 @@ export function awardAchievements(ids: readonly AchievementId[], now = new Date(
 
 /** On Steam, unlocks what was earned here and quietly brings in what the player earned on another computer. */
 export async function matchSteamAchievements() {
+  // The demo is a separate Steam app with no achievements. What is earned in it stays on file, and the full game unlocks it at its first start.
+  if (isDemo) return;
   const held = await desktopBridge()?.achievements?.sync(achievements.map(({ id }) => id), achievements.filter(({ id }) => earnedAchievements()[id]).map(({ id }) => id))
     .catch(() => null);
   if (held?.length) record(achievements.filter(({ id }) => held.includes(id)).map(({ id }) => id), new Date());

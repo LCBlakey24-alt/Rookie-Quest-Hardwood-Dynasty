@@ -59,3 +59,16 @@ When Steam starts the game on Windows, the Steam library switches the game to a 
 ## 7. Store page
 
 The pictures, trailer and text are in [`packaging/steam/store`](../packaging/steam/store/README.md).
+
+## 8. The demo
+
+The demo is a build of its own, not a setting, so it cannot be switched into the full game. `npm run build:demo` makes it. It lets a player take any club in any league, with every office page open, and play the club's first **eight games**, live or quick. It then shows how the start went, what the full game adds and a wishlist button. Nothing after the eighth game can be played. Solo career is left out.
+
+1. In Steamworks, open the full game's page and add a demo to it. The demo gets an App ID and depots of its own. Put them under `demo` in [`desktop/steam.json`](../desktop/steam.json). The wishlist button uses the full game's `appId`. Until that is set, the button is replaced by a line of text.
+2. Package and upload it with `npm run pack:win:demo` in `desktop/`, then `node scripts/steam_build.mjs --demo` (add `--upload` for the real thing). The script refuses a package that holds the other edition.
+3. Cloud: both editions use the same save folder, so a career started in the demo is there when the full game is installed on the same computer. For it to follow the player to another computer, set the demo's Cloud page to share the full game's cloud storage.
+4. Leave achievements off for the demo. What a player earns in it is kept on the computer, and the full game unlocks it at its first start.
+
+Tested in a browser with both builds: the limit, a reload, a match left half way, the career carried into the full game and back ([`test/browser/demo_edition.py`](../test/browser/demo_edition.py)). **Not tested:** anything with a real App ID.
+
+Dates to plan around, read in December 2026 and worth checking again: there is no February 2027 Next Fest. The next one runs **14–21 June 2027**. Registration closes on **25 April 2027**, and the store page and demo must be in review by **10 May**. A game can join only one Next Fest. Valve's pages: [June 2027 Next Fest](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027), [Demos](https://partner.steamgames.com/doc/store/application/demos), [Coming Soon pages](https://partner.steamgames.com/doc/store/coming_soon).

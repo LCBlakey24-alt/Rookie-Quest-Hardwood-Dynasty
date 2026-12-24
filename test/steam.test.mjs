@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 import { appBuild, folderProblems, prepare } from '../scripts/steam_build.mjs';
 
 const require = createRequire(import.meta.url);
-const { connectSteam } = require('../desktop/steam.cjs');
+const { connectSteam, steamApp } = require('../desktop/steam.cjs');
 const vite = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true, watch: null, ws: false }, logLevel: 'error' });
 const folders = [];
 const folder = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-steam-')); folders.push(dir); return dir; };
@@ -115,6 +115,37 @@ test('the upload script needs its IDs, a whole package and a clean commit, and r
   }
   // Windows paths are escaped the way Valve's format needs.
   assert.match(appBuild({ appId: 1, depots: [], release: 'C:\\game', description: 'a "b"' }), /"ContentRoot" "C:\\\\game"/);
+});
+
+test('the demo is an app of its own, and neither package can be uploaded as the other', () => {
+  const ids = { appId: 1000, depots: { windows: 1001 }, demo: { appId: 2000, depots: { windows: 2001 } } };
+  assert.deepEqual([steamApp(ids, 'full'), steamApp(ids, 'demo'), steamApp({ appId: 1000 }, 'demo'), steamApp({}, 'full')], [1000, 2000, 0, 0]);
+  const root = folder(), exe = 'win-unpacked/Hardwood Champions.exe', web = 'win-unpacked/resources/web/';
+  const write = (name, text = '') => { fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); fs.writeFileSync(path.join(root, name), text); };
+  write('desktop/package.json', '{"version":"0.1.0"}'); write('desktop/steam.json', JSON.stringify(ids));
+  for (const [release, edition] of [['release', 'full'], ['release-demo', 'demo']]) {
+    write(`desktop/${release}/${exe}`); write(`desktop/${release}/${web}index.html`); write(`desktop/${release}/${web}edition.json`, JSON.stringify({ edition }));
+  }
+  assert.match(prepare({ root }).script, /"AppID" "1000"/);
+  const demo = prepare({ root, demo: true });
+  assert.match(demo.script, /"AppID" "2000"/); assert.match(demo.script, /"2001"/);
+  write(`desktop/release-demo/${web}edition.json`, '{"edition":"full"}');
+  assert.match(prepare({ root, demo: true }).problems.join(), /holds the full edition, not the demo one/);
+  write(`desktop/release/${web}edition.json`, '{"edition":"demo"}');
+  assert.match(prepare({ root }).problems.join(), /holds the demo edition, not the full one/);
+  // As committed, neither has its IDs.
+  const committed = JSON.parse(fs.readFileSync(new URL('../desktop/steam.json', import.meta.url), 'utf8'));
+  assert.deepEqual([committed.demo.appId, committed.appId], [0, 0]);
+});
+
+test('the store page opens in the overlay only for a game Steam started, so the browser can take over otherwise', () => {
+  const opened = [], library = { init: () => ({ achievement: {}, overlay: { activateToStore: (...at) => opened.push(at) } }), electronEnableSteamOverlay() {} };
+  assert.equal(connectSteam({ appId: 5, env: launched, load: () => library }).openStore(1000), true);
+  assert.deepEqual(opened, [[1000, 0]]);
+  assert.equal(connectSteam({ appId: 5, env: {}, load: () => library }).openStore(1000), false);
+  assert.equal(connectSteam({ appId: 0, env: launched }).openStore(1000), false);
+  assert.equal(connectSteam({ appId: 5, env: launched, load: () => fakeSteam() }).openStore(1000), false);
+  assert.equal(connectSteam({ appId: 5, env: launched, load: () => library }).openStore(0), false);
 });
 
 test('the Steamworks table and pictures match the game’s own list', async () => {

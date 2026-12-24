@@ -44,6 +44,8 @@ export type DesktopBridge = {
   /** Unlocks what was earned here on Steam and returns everything the account has, or null without Steam. */
   achievements?: { sync(all: string[], earned: string[]): Promise<string[] | null> };
   openSavesFolder(): Promise<string>;
+  /** The full game's Steam page, for the demo. In the Steam overlay when Steam started the demo, otherwise in the browser. */
+  openStorePage?(): Promise<boolean>;
   /** Appends to Logs/problems.log beside the saves. Missing in shells older than the log. */
   reportProblem?(kind: string, text: string): Promise<{ ok: boolean; file?: string; message?: string }>;
   quit(): void;

@@ -8,11 +8,14 @@
   "main": "main.cjs",
   "scripts": {
     "web": "npm --prefix .. run build",
+    "web:demo": "npm --prefix .. run build:demo",
     "start": "electron .",
     "dev": "npm run web && electron .",
     "pack:win": "npm run web && electron-builder --win dir",
     "pack:win:details": "npm run web && electron-builder --win dir -c.win.signAndEditExecutable=true",
     "pack:linux": "npm run web && electron-builder --linux dir",
+    "pack:win:demo": "npm run web:demo && electron-builder --win dir -c.directories.output=release-demo",
+    "pack:linux:demo": "npm run web:demo && electron-builder --linux dir -c.directories.output=release-demo",
     "test:e2e": "node test/desktop-e2e.mjs",
     "test:packaged": "node test/packaged-smoke.mjs",
     "test:soak": "node test/soak.mjs"

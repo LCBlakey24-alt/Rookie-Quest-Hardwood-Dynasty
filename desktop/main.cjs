@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const { adoptEarlierFolder } = require('./earlierFolder.cjs');
 const { createFileStore } = require('./fileStore.cjs');
 const { createProblemLog } = require('./problemLog.cjs');
-const { connectSteam } = require('./steam.cjs');
+const { connectSteam, steamApp } = require('./steam.cjs');
 const { normalise, scaleState } = require('./uiScale.cjs');
 
 const ORIGIN = 'app://hardwood';
@@ -58,7 +58,12 @@ function bigScreen() {
 function steamOptions() {
   // Tests stand in for Steam. A packaged game only ever uses its own App ID and library.
   const stand = !app.isPackaged && process.env.HARDWOOD_STEAM_LIBRARY;
-  return stand ? { appId: 1, load: () => require(path.resolve(stand)) } : { appId: require('./steam.json').appId };
+  return stand ? { appId: 1, load: () => require(path.resolve(stand)) } : { appId: steamApp(require('./steam.json'), edition()) };
+}
+
+// The web build says which edition it is. A build from before editions existed is the full game.
+function edition() {
+  try { return JSON.parse(fs.readFileSync(path.join(webRoot, 'edition.json'), 'utf8')).edition === 'demo' ? 'demo' : 'full'; } catch { return 'full'; }
 }
 
 function windowStateFile() {
@@ -166,6 +171,12 @@ function registerIpc() {
   ipcMain.handle('hd:app:open-saves', async event => {
     if (!fromGame(event)) return 'Refused.';
     return shell.openPath(store.savesDir);
+  });
+  ipcMain.handle('hd:app:open-store', event => {
+    const { appId } = require('./steam.json');
+    if (!fromGame(event) || !appId) return false;
+    if (!steam.openStore(appId)) void shell.openExternal(`https://store.steampowered.com/app/${appId}/`);
+    return true;
   });
   // A fault that repeats every frame must not turn the log into the problem.
   let reports = 0;

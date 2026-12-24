@@ -150,6 +150,8 @@ import { leagueTableGroups } from './game/leagueTable';
 import { calculateStandings } from './game/calculateStandings';
 import { calculateBoardConfidence, describeBoardMood } from './game/boardConfidence';
 import { nextContinueStep } from './game/continueStep';
+import { demoBatch, demoGames, demoProgress, isDemo } from './game/edition';
+import { DemoReport } from './components/DemoReport';
 import { ContinueDock, type ContinueAction } from './components/ContinueDock';
 import { acceptBoardJob, applyBoardJob, boardJobCandidates, normaliseBoardEmployment, reviewBoardEmployment, startBoardEmployment } from './game/boardEmployment';
 import { formerClubDepartment, formerClubHireIds, previewClubAppointment, transferClubOffice } from './game/clubAppointment';
@@ -490,6 +492,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
+  // Only the demo edition stops a career. Every function that moves one forward asks this first.
+  const demo = isDemo ? demoProgress(currentSeason, selectedTeamId, results) : null;
 
   function fixtureArenaInfo(fixture: Fixture) {
     const home = getTeam(fixture.homeTeamId, effectiveTeams);
@@ -1279,7 +1283,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handleAdvanceDay(action: MeetingAction = 'Advance', agenda?: MeetingAgenda) {
-    if (simulationLock.current || pendingMatch || !preparationDue || routine.day>=MATCH_DAY) return;
+    if (simulationLock.current || pendingMatch || !preparationDue || routine.day>=MATCH_DAY || demo?.over) return;
     const changed = nextFixture && resolveDirectorMeeting(activeDirectorOffice, { season:currentSeason,fixtureId:nextFixture.id,
       day:routine.day },action,meetingEvidence,agenda);
     if (action!=='Advance' && !changed) return;
@@ -1465,7 +1469,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   function handlePlayToHalftime(playoff = false, live = false) {
     const fixtures = playoff ? pendingPlayoffs : outstanding;
     const index = fixtures.findIndex(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id));
-    if (index < 0 || pendingMatch || (playoff && outstanding.length > 0)) return;
+    if (index < 0 || pendingMatch || demo?.over || (playoff && outstanding.length > 0)) return;
     runSimAction(() => {
       const { batchResults, state } = simulateFixturesBatch(fixtures.slice(0, index), createBatchState());
       const fixture = fixtures[index];
@@ -1611,7 +1615,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   async function advanceCollege(finish: boolean) {
-    if (!isNabl || !collegeSchedule.length || simulationLock.current || pendingMatch) return;
+    if (!isNabl || !collegeSchedule.length || simulationLock.current || pendingMatch || demo?.over) return;
     simulationLock.current = true;
     setIsSimulating(true);
     setCollegeNotice(null);
@@ -1640,8 +1644,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     }
   }
 
-  function playRegular(fixtures: Fixture[], notice: string) {
+  function playRegular(wanted: Fixture[], done: string) {
+    const fixtures = demo ? demoBatch(wanted, selectedTeam.id, demo.left) : wanted;
     if (fixtures.length === 0) return;
+    const notice = fixtures.length < wanted.length ? 'Fixture results are ready.' : done;
     if (modernFixtures && fixtures.length > 24) { void advanceSeriesSeason(fixtures, false, notice); return; }
     runSimAction(() => {
       const batch = simulateFixturesBatch(fixtures, createBatchState());
@@ -1666,6 +1672,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   function handleSimulateSeasonEnd() {
     if (champion) return;
+    if (demo) { playRegular(outstanding, 'Regular season complete.'); return; }
     if (modernFixtures) { void advanceSeriesSeason(outstanding, true, `${leagueName} season complete.`); return; }
     runSimAction(() => {
       const regular = simulateFixturesBatch(outstanding, createBatchState());
@@ -1736,7 +1743,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handleStartNextSeason() {
-    if (!champion || pendingMatch) return;
+    if (!champion || pendingMatch || demo) return;
     const finalTraining = offseasonBlock && offseasonWork(offseasonBlock.end);
     const next = startNextSeason({
       season: currentSeason, history: finalTraining?.history ?? careerHistory, team: finalTraining?.team ?? selectedTeam, routine, standings,
@@ -1797,7 +1804,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handleSimulatePlayoffStage() {
-    if (outstanding.length > 0) return;
+    if (outstanding.length > 0 || demo) return;
     const stage = pendingPlayoffs;
     if (!stage.length) return;
     runSimAction(() => {
@@ -1959,7 +1966,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const continueKind = nextContinueStep({
     outOfWork: Boolean(employment?.outOfWork), matchPending: Boolean(pendingMatch),
     hasFixture: Boolean(nextFixture), hasPlayoffFixture: Boolean(nextPlayoffFixture), matchDay: routine.day >= MATCH_DAY,
-    meetingDue: boardMeetingDue || briefingDue, regularGamesLeft: outstanding.length, championDecided: Boolean(champion), view: activeView,
+    meetingDue: boardMeetingDue || briefingDue, regularGamesLeft: outstanding.length, championDecided: Boolean(champion), demoOver: demo?.over, view: activeView,
   });
   const tomorrow = calendar.days[1];
   const continueAction: ContinueAction | null = continueKind === 'advance' ? {
@@ -1968,6 +1975,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   } : continueKind === 'meeting' ? (briefingDue
     ? { label: 'Go to governor briefing', detail: `Briefing due now · ${governorFor(selectedTeam.id).name}`, onPress: goToMeeting }
     : { label: 'Go to board meeting', detail: `Meeting due now · ${nextBoardMeeting ? directorFor(selectedTeam.id, nextBoardMeeting.role).name : 'Board'}`, onPress: goToMeeting })
+    : continueKind === 'demo-report' ? { label: 'See your demo report', detail: 'The demo is complete', onPress: goToMatchDay }
     : continueKind === 'match-day' ? { label: 'Go to match day', detail: `Match day · ${calendar.days[0]?.label ?? 'Next fixture'}`, onPress: goToMatchDay }
     : continueKind === 'playoff-game' ? { label: 'Go to playoff game', detail: 'Playoff game day', onPress: () => setActiveView('Playoffs') }
     : continueKind === 'finish-league' ? { label: 'Finish league games', detail: 'Your games are done. Play out the other fixtures.', disabled: isSimulating, onPress: handleSimulateRestOfSeason }
@@ -2096,8 +2104,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
           </details>
         )}
-        {activeView === 'Dashboard' && (
-          <MatchDayPanel
+        {activeView === 'Dashboard' && (demo?.over && !pendingMatch
+          ? <DemoReport team={selectedTeam} results={results} standings={standings} season={currentSeason} confidence={boardConfidence} review={employment && !employment.outOfWork ? employment.review : undefined}
+            next={nextFixture && opponent ? `${opponent.name} ${nextFixture.neutralVenue ? 'on neutral ground' : nextFixture.homeTeamId === selectedTeam.id ? 'at home' : 'away'}` : undefined}
+            onLeague={() => setActiveView('League')} onResults={() => setActiveView('Results')} onNewCareer={() => openMainMenu()} />
+          : <MatchDayPanel
+            demoGame={demo ? `Demo · game ${demo.played + 1} of ${demoGames}` : undefined}
             currentRound={currentRound}
             remainingRegularGames={outstanding.length}
             championName={champion?.standing.teamName ?? null}
@@ -2676,6 +2688,8 @@ function mergeTeamState(teamList: Team[], managedTeam: Team) {
 }
 
 type MatchDayPanelProps = {
+  /** Only in the demo: how far through it the career is. */
+  demoGame?: string;
   currentRound: number;
   remainingRegularGames: number;
   championName: string | null;
@@ -2720,11 +2734,11 @@ function MatchDayPanel({
   handleSimulateCurrentRound, handleSimulateNextFixture, handlePlayToHalftime, handleLiveCoaching, handleSimulateRestOfSeason,
   handleSimulateToKeyEvent, isSimulating, nextAwayTeam, nextFixture, nextHomeTeam, nextMatchupLabel,
   nextMatchupOdds, opponentName, opponentTurnaround, briefing, pairing, openTactics, tactics, simKeyEvent, simNotice, setSimKeyEvent, nextGameLabel,
-  leagueName, hasRivalBids, openFreeAgents,
+  leagueName, hasRivalBids, openFreeAgents, demoGame,
 }: MatchDayPanelProps) {
   return (
     <article id="match-day" className="panel match-day-panel" aria-labelledby="match-day-label" tabIndex={-1}>
-      <p id="match-day-label" className="eyebrow">{nextFixture ? nextGameLabel : "Games"}</p>
+      <p id="match-day-label" className="eyebrow">{nextFixture ? nextGameLabel : "Games"}{demoGame && <span className="demo-chip">{demoGame}</span>}</p>
       {simNotice && <p className="match-day-notice" role="status">{simNotice}</p>}
       {nextFixture && nextHomeTeam && nextAwayTeam ? (
         <>
@@ -2751,16 +2765,16 @@ function MatchDayPanel({
             </details>
             <details className="match-day-shortcuts">
               <summary>Simulation shortcuts</summary>
-              <div className="option-row">
+              {!demoGame && <div className="option-row">
                 <label>Simulate to <select aria-label="Select simulation target" value={simKeyEvent} onChange={(event) => setSimKeyEvent(event.target.value as SimKeyEvent)}>
                   {(['Next My Game', 'Playoffs Start', 'Season End'] as const).map((option) => <option key={option}>{option}</option>)}
                 </select></label>
                 <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateToKeyEvent}>Simulate To Key Event</button>
-              </div>
-              <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>
+              </div>}
+              {!demoGame && <p className="muted">{SIM_KEY_EVENT_HINTS[simKeyEvent]}</p>}
               <div className="option-row">
                 <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateCurrentRound}>Simulate Round {currentRound}</button>
-                <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>Finish Regular Season</button>
+                <button className="secondary-action" disabled={isSimulating} onClick={handleSimulateRestOfSeason}>{demoGame ? 'Play Out the Demo' : 'Finish Regular Season'}</button>
               </div>
               {nextMatchupOdds && <p className="muted">{nextMatchupLabel ? `${nextMatchupLabel} · ` : ''}{nextMatchupOdds} · Rotation estimate, not calibrated to the match engine.</p>}
             </details>

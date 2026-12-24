@@ -42,6 +42,7 @@ import './styles/crash-screen.css';
 import './styles/week-bar.css';
 import './styles/page-pieces.css';
 import './styles/interface.css';
+import './styles/demo.css';
 
 
 const removeControllerFocus = enableControllerFocus();

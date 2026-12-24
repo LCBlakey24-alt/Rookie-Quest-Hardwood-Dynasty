@@ -8,7 +8,7 @@ const ACHIEVEMENT = /^[A-Z][A-Z0-9_]{1,63}$/;
 function connectSteam({ appId, load = () => require('steamworks.js'), env = process.env, platform = process.platform }) {
   // Steam sets these for a game it starts. Started any other way, a missing Steam is normal and not worth a note.
   const launched = Boolean(env.SteamClientLaunch || env.SteamAppId || env.SteamGameId);
-  const off = problem => ({ connected: false, problem: launched ? problem : undefined, sync: () => null });
+  const off = problem => ({ connected: false, problem: launched ? problem : undefined, sync: () => null, openStore: () => false });
   if (!Number.isSafeInteger(appId) || appId <= 0) return off();
   let client;
   try {
@@ -29,7 +29,17 @@ function connectSteam({ appId, load = () => require('steamworks.js'), env = proc
         return all.filter(id => client.achievement.isActivated(id));
       } catch { return null; }
     },
+    /** Opens a game's store page in the overlay. False when there is no overlay to show it, so the browser can. */
+    openStore(id) {
+      if (!launched || !Number.isSafeInteger(id) || id <= 0) return false;
+      try { client.overlay.activateToStore(id, 0); return true; } catch { return false; }
+    },
   };
 }
 
-module.exports = { connectSteam };
+/** The Steam app a build belongs to. A demo has an App ID of its own and shares nothing with the full game but its saves. */
+function steamApp(config, edition) {
+  return (edition === 'demo' ? config.demo?.appId : config.appId) ?? 0;
+}
+
+module.exports = { connectSteam, steamApp };

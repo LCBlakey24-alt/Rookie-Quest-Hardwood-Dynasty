@@ -29,6 +29,16 @@ test('after your games, Continue leads through the rest of the season without re
   assert.equal(nextContinueStep({ ...done, regularGamesLeft: 0, championDecided: true, view: 'Summary' }), null);
 });
 
+test('when the demo is over, Continue leads to its report and nothing moves the career on', () => {
+  for (const state of [base, { ...base, matchDay: true }, { ...base, meetingDue: true }, { ...base, hasFixture: false }]) {
+    assert.equal(nextContinueStep({ ...state, demoOver: true }), 'demo-report');
+    assert.equal(nextContinueStep({ ...state, demoOver: true, view: 'Dashboard' }), null);
+    assert.equal(nextContinueStep({ ...state, demoOver: false }), nextContinueStep(state));
+  }
+  // The last demo game is finished first if it is still being played.
+  assert.equal(nextContinueStep({ ...base, demoOver: true, matchPending: true }), null);
+});
+
 test('a match in progress or a dismissed GM leaves the main action to that screen', () => {
   assert.equal(nextContinueStep({ ...base, matchPending: true }), null);
   assert.equal(nextContinueStep({ ...base, outOfWork: true }), null);

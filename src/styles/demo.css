@@ -1,0 +1,27 @@
+/* The demo edition only: its chip on match day, its report, and the wishlist button. */
+.demo-chip { display: inline-block; margin-inline-start: .7em; padding: .12em .55em; border-radius: 3px; background: var(--ui-4); color: var(--ui-11); letter-spacing: .04em; }
+.demo-report { display: grid; gap: 1rem; padding: clamp(1rem, 2vw, 1.6rem); }
+.demo-report > :is(p, h2, h3) { margin: 0; }
+.demo-report h2 { max-width: none; font-size: clamp(1.6rem, 2.6vw, 2.3rem); line-height: 1.08; }
+.demo-report-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; margin: 0; }
+.demo-report-facts > div { padding: .75rem .9rem; border-radius: var(--ui-radius); background: var(--ui-3); }
+.demo-report-facts dt { color: var(--ui-9); font-size: .8rem; }
+.demo-report-facts dd { margin: .15rem 0 0; color: var(--ui-11); font-size: 1.5rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.demo-report-facts dd small { display: block; margin-block-start: .1rem; color: var(--ui-9); font-size: .85rem; font-weight: 500; }
+.demo-report-full h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.demo-report-full ul { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.demo-report-full li { display: grid; grid-template-columns: 1.1rem 1fr; gap: .55rem; align-items: start; max-width: 70ch; color: var(--ui-11); }
+.demo-report-full li svg { width: 1.05rem; height: 1.05rem; margin-block-start: .2em; color: var(--club-accent); }
+.demo-wishlist { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+.demo-wishlist a { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; }
+.demo-wishlist-note { margin: 0; font-size: .92rem; }
+.demo-title-note { display: grid; gap: .45rem; margin-block-start: .7rem; padding: .7rem .85rem; border-inline-start: 3px solid #f97316; background: rgb(10 14 20 / .55); font-size: .92rem; line-height: 1.4; }
+.demo-title-note p { margin: 0; }
+/* The dashboard styles its own panels strongly, so the report's look is set at the same strength. */
+.gm-career-view .demo-report h2#demo-report-heading { margin: 0; font-family: var(--club-heading-font, "Barlow Condensed", sans-serif); font-size: clamp(1.8rem, 3vw, 2.6rem); line-height: 1.05; }
+.gm-career-view .demo-report > p { margin: 0; }
+.gm-career-view .demo-report .demo-report-facts > div { background: var(--ui-4); }
+.gm-career-view .demo-report .option-row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: .6rem; }
+.gm-career-view .demo-report .option-row > button { display: inline-flex; align-items: center; gap: .45rem; }
+.gm-career-view .demo-report .option-row svg { width: 1.05rem; height: 1.05rem; }
+.gm-career-view .demo-report .demo-wishlist a { width: auto; }

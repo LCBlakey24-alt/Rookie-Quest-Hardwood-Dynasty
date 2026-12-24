@@ -623,7 +623,8 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 - [ ] Steam screenshots integration.
 - [ ] Steam Deck verification pass.
 - [ ] Steam Playtest before launch.
-- [ ] Demo for Steam Next Fest.
+- [x] Demo edition built and tested in a browser ([how it works](STEAM_SETUP.md#8-the-demo)).
+- [ ] Demo on Steam, then Next Fest (next one 14–21 June 2027, registration closes 25 April 2027).
 
 ## 22. Steam Store Page Assets
 
