@@ -30,7 +30,7 @@ The specification distinguishes the default branch, development candidates and t
 
 [International transfers, agents, season loans and competing bids in the review build](docs/TRANSFER_MARKET.md)
 
-[Worldwide talent balance](docs/WORLD_TALENT_BALANCE.md) · [Private online shared leagues roadmap](docs/ONLINE_SHARED_LEAGUES.md) · [Cross-platform career saves](docs/CROSS_PLATFORM_CAREERS.md)
+[Worldwide talent balance](docs/WORLD_TALENT_BALANCE.md) · [League recruitment and ambition](docs/LEAGUE_RECRUITMENT_AMBITIONS.md) · [Skippable career guide](docs/CAREER_GUIDE.md) · [Private online shared leagues roadmap](docs/ONLINE_SHARED_LEAGUES.md) · [Cross-platform career saves](docs/CROSS_PLATFORM_CAREERS.md)
 
 ## Vision
 

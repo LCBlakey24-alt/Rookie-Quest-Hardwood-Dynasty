@@ -3,6 +3,7 @@ import type { FreeAgentEntry } from '../types/careerSave';
 import { appearedInBoxScore } from './boxScoreAppearance';
 import { careerRng } from './careerPipeline';
 import { createFreeAgentContract, getFreeAgentInterest } from './freeAgents';
+import { freeAgentCareerTerms } from './freeAgentAmbition';
 import { developmentAfterGame } from './playerDevelopment';
 import { createDefaultRotation } from './rotation';
 import type { SimulatedGameResult } from './simulateGame';
@@ -109,10 +110,14 @@ const priceCount = 5;
 export function wageReserve(plan: RivalPlan, market: FreeAgentEntry[]) {
   const team = { ...plan.club, roster: [...plan.core, ...plan.committed] };
   const prices = new Map(positions.map(pos => [pos, [] as Price[]]));
-  for (const { player, departure } of market) {
+  for (const entry of market) {
+    const {player,departure}=entry;
     const list = prices.get(player.position);
     if (!list || departure?.clubId === team.id || getFreeAgentInterest(player, team) === 'Unlikely') continue;
-    const wage = createFreeAgentContract(player, team, departure?.annualWage).annualWage;
+    const baseWage=createFreeAgentContract(player,team,departure?.annualWage).annualWage;
+    const ambition=freeAgentCareerTerms(entry,team,18,baseWage);
+    if(ambition.refusal)continue;
+    const wage=baseWage+ambition.premium;
     if (wage > 0) list.push({ id: player.id, wage });
   }
   for (const list of prices.values()) {
@@ -197,7 +202,10 @@ function quoteMarket(plan: RivalPlan, market: FreeAgentEntry[], scout: ReturnTyp
     const list = quotes.get(player.position);
     if (!list || departure?.clubId === team.id || (plan.eligibleMarket && !plan.eligibleMarket.has(player.id))
       || getFreeAgentInterest(player, team) === 'Unlikely') continue;
-    const wage = createFreeAgentContract(player, team, departure?.annualWage).annualWage;
+    const baseWage=createFreeAgentContract(player,team,departure?.annualWage).annualWage;
+    const ambition=freeAgentCareerTerms(entry,team,18,baseWage);
+    if(ambition.refusal)continue;
+    const wage=baseWage+ambition.premium;
     if (wage > 0) list.push({ id: player.id, entry, wage, production: scout.production(departure?.clubId, player.id),
       opinion: careerRng('fit:' + seed + ':' + team.id + ':' + player.id)() * 4 });
   }
@@ -231,8 +239,10 @@ function propose(plan: RivalPlan, quotes: Map<Position, Quote[]>, signed: Set<st
     const need = count === 0 ? 32 : count === 1 ? 14 : 0;
     let fullCost = 0, minimumCost = 0;
     for (let i = 0; i < list.length; i++) {
-      const { entry: { player }, wage, production, opinion } = list[i];
+      const { entry,entry:{player}, wage, production, opinion } = list[i];
       if (wage > limit) break;
+      const ambition=freeAgentCareerTerms(entry,club,count===0?28:count===1?18:8,wage);
+      if(ambition.refusal||ambition.warning)continue;
       // Beyond the cheapest five, every quote leaves the same alternatives.
       if (i <= priceCount) {
         fullCost = reserve(remaining, player);
@@ -256,11 +266,11 @@ function propose(plan: RivalPlan, quotes: Map<Position, Quote[]>, signed: Set<st
     }
   }
   if (!best) return;
-  const { player, departure } = best.entry;
+  const { player } = best.entry;
   const count = depth(plan, player.position);
   const minutes = count === 0 ? 28 : count === 1 ? 18 : 8;
   const appeal = minutes + club.reputation * .06 + Math.log2(best.wage / 50000) * 4;
-  const contract = createFreeAgentContract(player, club, departure?.annualWage);
+  const contract = createFreeAgentContract(player, club, best.wage);
   return { plan, player: { ...player, contract }, appeal, score: bestScore };
 }
 

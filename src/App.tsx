@@ -1,3 +1,5 @@
+import { CareerGuide } from './components/CareerGuide';
+import { guidePreference, setGuidePreference } from './game/careerGuide';
 import { clubConfidence } from './game/clubConfidence';
 import { WorldPlayerProvider } from './components/WorldPlayerDirectory';
 import { rematchAdvice } from './game/rematchAdvice';
@@ -297,6 +299,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [contractTargetId, setContractTargetId] = useState<string>();
   const [recruitmentLead, setRecruitmentLead] = useState<{ name: string; visit: number }>();
   const [activeView, setActiveView] = useState<ActiveView>('Landing');
+  const [guideOffered, setGuideOffered] = useState(() => guidePreference() === 'pending');
   const titleFromSetup = useRef(false);
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
@@ -1090,6 +1093,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     };
     try {
       await loadFromMenu(fresh, name);
+      if (guidePreference() === null) { setGuidePreference('pending'); setGuideOffered(true); }
     } catch (error) {
       setSetupError(namedSaveError(error));
     } finally {
@@ -2032,6 +2036,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           <GMDashboardSettings presentation={presentation} onPresentation={setPresentation} display={displayDensity} focus={focusMode} motion={motionMode}
             onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode}
             save={{ savedAt, onExport: () => handleExportSave(), onLoad: () => openMainMenu('load') }} />
+          <CareerGuide screen={activeView} isNabl={isNabl} offered={guideOffered} onDismiss={() => {
+            setGuidePreference('dismissed'); setGuideOffered(false);
+          }} onNavigate={screen => {
+            closeMobileNav(); setRecruitmentLead(undefined);
+            if (screen === 'Dressing room') setTalkTarget(undefined);
+            if (screen === 'Transfer market') setMarketLink(undefined);
+            setActiveView(screen);
+          }}/>
           <button className="sidebar-collapse-toggle" type="button" aria-controls="gm-sidebar-nav" aria-expanded={!sidebarCollapsed}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
               const next = !sidebarCollapsed;

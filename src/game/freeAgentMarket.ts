@@ -9,7 +9,9 @@ import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import { getPlayerContract, getTeamAnnualWages, releasePlayer } from './contracts';
 import { signOffseasonFreeAgent } from './contractOffseason';
-import { signFreeAgent, type ContractTerms } from './freeAgents';
+import { leagueForRules } from '../data/competitions';
+import { freeAgentCareerTerms } from './freeAgentAmbition';
+import { signFreeAgent, createFreeAgentContract, type ContractTerms } from './freeAgents';
 
 export function openingFreeAgentMarket(portraits: CareerPortraits): FreeAgentEntry[] {
   return freeAgents.map(player => ({ player: { ...player, appearance: makeCareerAppearance(player.id, portraits) } }));
@@ -93,6 +95,10 @@ export function signFromMarket(team: Team, history: CareerHistory, playerId: str
   const entry = pool.find(({ player }) => player.id === playerId);
   if (!entry) return null;
   const limit = replacementWageLimit(history, team);
+  const oldConfirmed=negotiatedTerms&&history.contractOffer?.playerId===playerId&&history.contractOffer.reply.kind==='accept'&&!history.contractOffer.leagueAware;
+  const wage=negotiatedTerms?.annualWage??createFreeAgentContract(entry.player,team,entry.departure?.annualWage).annualWage;
+  const ambition=freeAgentCareerTerms(entry,team,negotiatedTerms?.promisedMinutes??plannedMinutes??18,wage,leagueForRules(history.competitionRulesId));
+  if(!oldConfirmed&&(ambition.refusal||ambition.warning))return null;
   const rules = { replacementWageLimit: limit, lastWage: entry.departure?.annualWage, negotiatedTerms };
   const candidate = plannedMinutes === undefined ? entry.player : { ...entry.player, plannedMinutes };
   const next = offseason ? signOffseasonFreeAgent(team, candidate, rules) : signFreeAgent(team, candidate, false, rules);

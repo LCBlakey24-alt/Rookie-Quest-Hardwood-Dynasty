@@ -49,6 +49,21 @@ export function showOpeningNames(revision: 2 | undefined, talentBalance?: 1) {
   for (const { club, first, current, balanced } of openingRosters) club.roster = talentBalance===1 && revision===2 ? balanced : revision === 2 ? current : first;
 }
 showOpeningNames(2);
+
+/** A server captures its own opening data instead of swapping the single-player
+ * roster globals. A full clone (including nested appearance/skills/kit fields)
+ * keeps same-ID worlds and callers isolated. No module-global mutation. */
+export type OpeningWorldRecipe = 'legacy' | 'balanced-v1';
+const worldOpeningTemplates = openingRosters.map(({club,first,balanced})=>({
+  league:leagueKeys.find(key=>competitions[key].teams.some(team=>team.id===club.id))!,
+  metadata:{...club,roster:[] as Player[]},legacy:first,balanced,
+}));
+export function openingWorldClubSnapshot(recipe: OpeningWorldRecipe, leagues: readonly LeagueKey[]): {league:LeagueKey;club:Team}[] {
+  if (recipe !== 'legacy' && recipe !== 'balanced-v1') throw new Error('Unknown opening recipe');
+  const selected = new Set(leagues);
+  if (!selected.size || [...selected].some(league => !leagueKeys.includes(league))) throw new Error('Unknown opening league');
+  return worldOpeningTemplates.flatMap(({league,metadata,legacy,balanced})=>selected.has(league) ? [{league,club:structuredClone({...metadata,roster:recipe==='legacy'?legacy:balanced})}] : []);
+}
 export const leagueForRules = (id?: CompetitionRulesId): LeagueKey => leagueKeys.find((key) => competitions[key].id === id) ?? 'BSBL';
 export const leagueForClub = (id: string): LeagueKey => leagueKeys.find((key) => competitions[key].teams.some((club) => club.id === id)) ?? 'BSBL';
 export type Competition = LeagueKey | 'college';

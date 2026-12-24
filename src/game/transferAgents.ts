@@ -3,6 +3,8 @@ import type { FreeAgentEntry } from '../types/careerSave';
 import { careerRng, playerRetiresThisOffseason } from './careerPipeline';
 import { getPlayerContract } from './contracts';
 import { playerPersonality, roleTarget } from './dressingRoom';
+import { leagueMinutesPremium,leagueMoveObjection,leaguePreferenceBonus,type LeagueMove } from './leaguePrestige';
+import type { LeagueKey } from '../data/competitions';
 
 export type TransferKind = 'permanent' | 'loan';
 type Terms = { fee: number; minutes: number };
@@ -94,11 +96,11 @@ function fitsStyle(player: Player, buyer: Team) {
 }
 
 /** Salary and contract length travel with the player. A higher fee cannot buy their consent. */
-export function transferDemand(player: Player, seller: Team, buyer: Team, kind: TransferKind, requested = false): Terms {
+export function transferDemand(player: Player, seller: Team, buyer: Team, kind: TransferKind, requested = false, move?: LeagueMove): Terms {
   const agent = representative(player);
   const loan = kind === 'loan';
   const ambition = agent.priority === 'winning' ? Math.round((seller.reputation - buyer.reputation) / 5) : 0;
-  const target = roleTarget(player) + agent[kind] + ambition + (loan && player.age <= 24 ? 3 : 0) - (requested ? 2 : 0);
+  const target = roleTarget(player) + agent[kind] + ambition + (loan && player.age <= 24 ? 3 : 0) - (requested ? 2 : 0) + (move?leagueMinutesPremium(player,seller,buyer,move,loan,requested):0);
   const floor = Math.max(player.contract?.promisedMinutes ?? 0, loan ? 12 : 8);
   return { fee: transferAsk(player, seller, kind, requested), minutes: Math.min(28, Math.max(floor, target)) };
 }
@@ -121,7 +123,7 @@ function objection(player: Player, seller: Team, buyer: Team, kind: TransferKind
 }
 
 export function transferResponse(player: Player, seller: Team, buyer: Team, kind: TransferKind,
-  fee: number, minutes: number, requested = false): TransferResponse {
+  fee: number, minutes: number, requested = false, move?: LeagueMove): TransferResponse {
   const decline = (reason: string): TransferResponse => ({ status: 'declined', fee, minutes, reason });
   if (!Number.isSafeInteger(fee) || fee < 1000 || fee > 1000000 || fee % 1000 !== 0 || !Number.isInteger(minutes)
     || minutes < 8 || minutes > 28 || (kind !== 'loan' && kind !== 'permanent')) {
@@ -129,7 +131,9 @@ export function transferResponse(player: Player, seller: Team, buyer: Team, kind
   }
   const reason = objection(player, seller, buyer, kind, requested);
   if (reason) return decline(reason);
-  const want = transferDemand(player, seller, buyer, kind, requested);
+  const want = transferDemand(player, seller, buyer, kind, requested, move);
+  const careerConcern=move&&leagueMoveObjection(player,seller,buyer,move,kind==='loan',requested,Math.max(minutes,want.minutes));
+  if(careerConcern)return decline(careerConcern);
   if (fee < want.fee * .55) return decline('The club has turned down the fee. We’re too far apart to discuss minutes.');
   if (fee < want.fee || minutes < want.minutes) {
     return { status: 'counter', fee: Math.max(fee, want.fee), minutes: Math.max(minutes, want.minutes),
@@ -142,30 +146,32 @@ export function transferResponse(player: Player, seller: Team, buyer: Team, kind
     : 'The fee is agreed and my client is happy with the role.' };
 }
 
-function priorities(player: Player, buyer: Team, kind: TransferKind, minutes: number) {
+function priorities(player: Player, buyer: Team, kind: TransferKind, minutes: number, league?:LeagueKey) {
   const { priority } = transferAgent(player);
   const role = minutes * (priority === 'minutes' ? 1.5 : priority === 'winning' ? .6 : 1);
   const ambition = (buyer.reputation - 70) * (priority === 'winning' ? .55 : .12);
   const stability = kind === 'loan' ? (priority === 'security' ? -5 : priority === 'loyalty' ? 4 : 0) : 0;
   const style = fitsStyle(player, buyer) ? 2 : 0;
-  return { score: role + ambition + stability + style, role, ambition, stability, style };
+  const prestige=league?leaguePreferenceBonus(player,league):0;
+  return { score: role + ambition + stability + style + prestige, role, ambition, stability, style, prestige };
 }
 
 /** Personal preference among eligible bids. Fees go to the selling club, never the player. */
-export function transferPreference(player: Player, buyer: Team, kind: TransferKind, minutes: number) {
-  return priorities(player, buyer, kind, minutes).score;
+export function transferPreference(player: Player, buyer: Team, kind: TransferKind, minutes: number,league?:LeagueKey) {
+  return priorities(player, buyer, kind, minutes,league).score;
 }
 
 // Explain the largest advantage over the next-best offer, using the very same
 // factors as the player's decision. Never expose private ratings or scores.
-type Destination = { club: Team; kind: TransferKind; minutes: number };
+type Destination = { club: Team; kind: TransferKind; minutes: number; league?:LeagueKey };
 export function preferenceReason(player: Player, best: Destination, next: Destination) {
-  const a = priorities(player, best.club, best.kind, best.minutes);
-  const b = priorities(player, next.club, next.kind, next.minutes);
+  const a = priorities(player, best.club, best.kind, best.minutes,best.league);
+  const b = priorities(player, next.club, next.kind, next.minutes,next.league);
   if (Math.abs(a.score - b.score) < 1e-8) return 'Joint favourite';
   const reasons: [number, string][] = [
     [a.role - b.role, 'More minutes'],
     [a.ambition - b.ambition, 'Club reputation'],
+    [a.prestige - b.prestige,'League reputation'],
     [a.style - b.style, 'Playing style'],
     [a.stability - b.stability, best.kind === 'loan' ? 'Return to parent club' : 'Permanent role'],
   ];
@@ -173,7 +179,7 @@ export function preferenceReason(player: Player, best: Destination, next: Destin
 }
 
 /** Rank rival approaches. The caller checks the actual wage bill, squad places and fee budget. */
-export function transferInterest(player: Player, seller: Team, buyer: Team, kind: TransferKind, requested = false) {
+export function transferInterest(player: Player, seller: Team, buyer: Team, kind: TransferKind, requested = false, move?:LeagueMove) {
   if (objection(player, seller, buyer, kind, requested)) return;
   const peers = buyer.roster.filter(p => p.position === player.position);
   const upgrade = peers.length ? player.overall - Math.min(...peers.map(p => p.overall)) : 12;
@@ -184,9 +190,10 @@ export function transferInterest(player: Player, seller: Team, buyer: Team, kind
   const score = 15 - peers.length * 5 + Math.max(-9, Math.min(12, upgrade))
     + upside + (fit ? 4 : 0) - cost + interest * 3;
   if (score <= 0 || (peers.length >= 3 && upgrade <= 0)) return;
-  const demand = transferDemand(player, seller, buyer, kind, requested);
+  const demand = transferDemand(player, seller, buyer, kind, requested, move);
   const fee = roundFee(demand.fee * (1 + Math.min(.18, score / 90)));
   const minutes = Math.min(28, demand.minutes + Math.round(interest * 4) + (peers.length < 2 ? 3 : 0));
+  if(move&&leagueMoveObjection(player,seller,buyer,move,kind==='loan',requested,minutes))return;
   return { score, fee, minutes };
 }
 

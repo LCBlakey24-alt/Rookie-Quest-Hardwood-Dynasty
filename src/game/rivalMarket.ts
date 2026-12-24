@@ -7,6 +7,7 @@ import { canSignFreeAgent, createFreeAgentContract, signFreeAgent } from './free
 import { availableMarket, signFromMarket } from './freeAgentMarket';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { projectOffseasonRoster } from './contractOffseason';
+import { freeAgentCareerTerms } from './freeAgentAmbition';
 
 export const BENCH_OFFER_MINUTES = 8;
 export const ROTATION_OFFER_MINUTES = 18;
@@ -42,7 +43,7 @@ export function applyRivalRosters(clubs: Team[], history: CareerHistory, season:
   });
 }
 
-export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team, history: CareerHistory, season: number): RivalBid | undefined {
+export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team, history: CareerHistory, season: number,leagueAware=true): RivalBid | undefined {
   if (!entry.departure) return undefined;
   // Draft registrations consume wages and places, not the club's market bid.
   const occupied = new Set(activeDeals(history, season).filter(deal => {
@@ -60,7 +61,10 @@ export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team,
     // One opening per rival in this first market pass. They pay from a bounded recruiting reserve.
     if (depth.length >= 3) return [];
     const minutes = depth.length < 2 ? 16 : 12;
-    const annualWage = createFreeAgentContract(entry.player, club, entry.departure?.annualWage).annualWage;
+    const baseWage = createFreeAgentContract(entry.player, club, entry.departure?.annualWage).annualWage;
+    const ambition=leagueAware?freeAgentCareerTerms(entry,club,minutes,baseWage):{premium:0,refusal:undefined};
+    if(ambition.refusal)return [];
+    const annualWage=baseWage+ambition.premium;
     const budgetBase = clubs.find(({ id }) => id === club.id) ?? club;
     const clubLimit = rivalWageBudget(budgetBase, history);
     const returning = returningTeam(club, history, managed);
