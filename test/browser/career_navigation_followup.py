@@ -44,6 +44,17 @@ with sync_playwright() as pw:
         assert field_input.evaluate('el => el.selectionStart') == 1
         field_input.press('ArrowDown')
         expect(field_input).not_to_be_focused()
+        assert field_input.evaluate('''el => {
+          const target = document.activeElement;
+          const panel = el.closest('.panel, .transfer-search');
+          if (!panel || !target || !panel.contains(target) || target === el ||
+              !target.matches('a[href], button, input, select, textarea, summary, [tabindex]') || target.matches(':disabled')) return false;
+          const rect = target.getBoundingClientRect();
+          const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          return rect.width > 0 && rect.height > 0 && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight &&
+            Boolean(hit && (hit === target || target.contains(hit)));
+        }'''), f'{label}: search exit should focus an uncovered control in its panel'
         expect(field_input).to_have_value('Test')
     assert not errors, errors
     browser.close()

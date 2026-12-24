@@ -7,7 +7,7 @@ import { playMenuSound } from '../audio/sound';
 import { keyLabel } from '../game/keyBindings';
 import { KeySettings } from './KeySettings';
 
-type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV';
+type Display = 'Normal' | 'Compact' | 'Ultra' | 'TV' | 'Console';
 type Focus = 'My Team' | 'League';
 type Motion = 'Standard' | 'Reduced';
 
@@ -122,8 +122,8 @@ export function GameSettingsControls(props: GameSettingsProps) {
   return <div className="hd-options">
     <section className="hd-options-section">
       <h3>Display</h3>
-      <Choices title="Interface layout" value={props.display} choices={['Normal', 'Compact', 'Ultra', 'TV']} change={props.onDisplay} label={name => name === "Ultra" ? "Extra compact" : name === "Normal" ? "Standard" : name} />
-      <p className="hd-options-help">Compact layouts show more rows. TV uses larger controls on wide screens.</p>
+      <Choices title="Interface layout" value={props.display} choices={['Normal', 'Compact', 'Ultra', 'TV', 'Console']} change={props.onDisplay} label={name => name === "Ultra" ? "Extra compact" : name === "Normal" ? "Standard" : name} />
+      <p className="hd-options-help">Compact layouts show more rows. TV uses larger controls. Console preview uses tighter spacing and paged club selection.</p>
       <label className="hd-options-row">Text size
         <select value={presentation.textSize} onChange={e => onPresentation({ ...presentation,
           textSize: Number(e.target.value) as PresentationPreferences['textSize'] })}>

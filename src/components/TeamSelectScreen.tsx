@@ -229,13 +229,31 @@ function LeagueSetup({ selectedTeamId, teams, leagueName, onCreateCustomTeam, re
 
 const pageSize = 18;
 
-export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: (key: LeagueKey) => void }) {
-  const { teams, leagueName, chooseLeague, onSelectTeam, returnFocusClubId, returnToCustom } = props;
+function consoleClubPageSize() {
+  if (typeof window === 'undefined') return 3;
+  const columns = window.innerWidth >= 981 ? 3 : window.innerWidth >= 601 ? 2 : 1;
+  return columns * (window.innerHeight >= 850 && columns > 1 ? 2 : 1);
+}
+
+export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: (key: LeagueKey) => void; consoleMode?: boolean }) {
+  const { teams, leagueName, chooseLeague, onSelectTeam, returnFocusClubId, returnToCustom, consoleMode } = props;
   const choice = useContext(CurrencyContext);
   const [query, setQuery] = useState('');
   const [shortlistOnly, setShortlistOnly] = useState(false);
   const [saved, setSaved] = useState(readClubShortlist);
   const [limit, setLimit] = useState(pageSize);
+  const [page, setPage] = useState(0);
+  const [consoleSize, setConsoleSize] = useState(consoleClubPageSize);
+  const leagueSelect = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!consoleMode) return;
+    const resize = () => setConsoleSize(consoleClubPageSize());
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [consoleMode]);
+  useLayoutEffect(() => {
+    if (consoleMode && !returnFocusClubId) leagueSelect.current?.focus({ preventScroll: true });
+  }, [consoleMode, returnFocusClubId]);
   const bookmarks = useRef<Record<string, HTMLButtonElement | null>>({});
   const search = useRef<HTMLInputElement>(null);
   const shortlistButton = useRef<HTMLButtonElement>(null);
@@ -244,15 +262,31 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
   const worldwide = inSearch || shortlistOnly;
   const matches = shortlistOnly ? startingClubDirectory.filter(({ team }) => saved.includes(team.id))
     : inSearch ? findStartingClubs(query) : teams.map(team => ({ team, league: leagueName }));
-  const visible = inSearch ? matches.slice(0, limit) : matches;
+  const pages = Math.max(1, Math.ceil(matches.length / consoleSize));
+  const currentPage = Math.min(page, pages - 1);
+  const visible = consoleMode ? matches.slice(currentPage * consoleSize, (currentPage + 1) * consoleSize)
+    : inSearch ? matches.slice(0, limit) : matches;
 
   useLayoutEffect(() => {
-    if (returnFocusClubId && !returnToCustom) clubButtons.current[returnFocusClubId]?.focus();
-  }, [returnFocusClubId, returnToCustom]);
+    if (!returnFocusClubId || returnToCustom) return;
+    const target = clubButtons.current[returnFocusClubId];
+    if (target) target.focus();
+    // The selected page may have changed after resizing the display while an offer was open.
+    else if (consoleMode) {
+      const index = matches.findIndex(({ team }) => team.id === returnFocusClubId);
+      if (index >= 0) {
+        setPage(Math.floor(index / consoleSize));
+        requestAnimationFrame(() => clubButtons.current[returnFocusClubId]?.focus());
+      }
+    }
+    // The return id represents a one-shot request, not every directory render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnFocusClubId, returnToCustom, consoleSize]);
 
   function changeQuery(value: string) {
     setQuery(value);
     setLimit(pageSize);
+    setPage(0);
     setShortlistOnly(false);
   }
   function toggleSaved(id: string) {
@@ -273,7 +307,13 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
   }
 
   return <>
-    <LeagueChooser selected={leagueName} worldwide={worldwide} choose={key => { changeQuery(''); chooseLeague(key); }} />
+    {consoleMode ? <div className="console-league-picker">
+      <label>Competition <select ref={leagueSelect} aria-label="Choose a league" value={leagueName}
+        onChange={event => { changeQuery(''); chooseLeague(event.target.value as LeagueKey); }}>
+        {leagueKeys.map(key => <option key={key} value={key}>{key} · {competitions[key].region}</option>)}
+      </select></label>
+    </div> : <LeagueChooser selected={leagueName} worldwide={worldwide} choose={key => { changeQuery(''); chooseLeague(key); }} />}
+
     <section className="team-select-screen">
       <div className="league-setup-contents" hidden={worldwide}>
         <LeagueSetup key={leagueName} {...props} />
@@ -294,11 +334,24 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
         {inSearch && <button className="club-search-clear" type="button" aria-label="Clear club search"
           onClick={() => { changeQuery(''); search.current?.focus(); }}><X size={18} aria-hidden="true" /></button>}
         <button ref={shortlistButton} type="button" className="shortlist-switch" aria-pressed={shortlistOnly}
-          onClick={() => setShortlistOnly(!shortlistOnly)}><Bookmark size={18} aria-hidden="true" /> Shortlist <b>{saved.length}</b></button>
+          onClick={() => { setShortlistOnly(!shortlistOnly); setPage(0); }}><Bookmark size={18} aria-hidden="true" /> Shortlist <b>{saved.length}</b></button>
       </div>
-      {worldwide && <p className="club-result-count" role="status">{shortlistOnly
+      {worldwide && !consoleMode && <p className="club-result-count" role="status">{shortlistOnly
         ? saved.length ? `${saved.length} shortlisted ${saved.length === 1 ? 'club' : 'clubs'}` : 'Your shortlist is empty. Bookmark a club to compare its job here.'
         : matches.length ? `Showing ${visible.length} of ${matches.length} matching ${matches.length === 1 ? 'club' : 'clubs'}` : 'No matching clubs. Try another club, city or league.'}</p>}
+      {consoleMode && <nav className="console-club-pages" aria-label="Club directory pages">
+        <button type="button" className="secondary-action" disabled={currentPage === 0} onClick={() => {
+          const first = matches[(currentPage - 1) * consoleSize];
+          setPage(currentPage - 1);
+          if (first) requestAnimationFrame(() => clubButtons.current[first.team.id]?.focus());
+        }}>Previous page</button>
+        <span role="status">{matches.length ? `${currentPage * consoleSize + 1}–${Math.min((currentPage + 1) * consoleSize, matches.length)} of ${matches.length} clubs · Page ${currentPage + 1} of ${pages}` : 'No matching clubs'}</span>
+        <button type="button" className="secondary-action" disabled={currentPage + 1 >= pages} onClick={() => {
+          const first = matches[(currentPage + 1) * consoleSize];
+          setPage(currentPage + 1);
+          if (first) requestAnimationFrame(() => clubButtons.current[first.team.id]?.focus());
+        }}>Next page</button>
+      </nav>}
       <section className="team-select-grid" aria-label="Starting clubs">
         {visible.map(({ team, league }) => {
           const rules = competitions[league].id;
@@ -354,7 +407,7 @@ export function TeamSelectScreen(props: TeamSelectScreenProps & { chooseLeague: 
           );
         })}
       </section>
-      {inSearch && visible.length < matches.length && <button className="secondary-action club-load-more" type="button"
+      {!consoleMode && inSearch && visible.length < matches.length && <button className="secondary-action club-load-more" type="button"
         onClick={showMoreClubs}>Show more clubs</button>}
     </section>
   </>;
