@@ -134,6 +134,7 @@ export type CareerHistory = {
   fanMoves?: FanMove[];
   recruitmentShortlist?: ShortlistEntry[];
   recruitmentReports?: ScoutReport[];
+  regionalScouting?: import('../game/regionalScouting').RegionalScoutMission[];
   contractOffer?: ContractOffer;
   clubTradeOffer?: ClubTradeOffer;
   pastTradeOffers?: ArchivedTradeOffer[]; // Replaced offers, read-only, newest last.

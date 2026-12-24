@@ -1,13 +1,13 @@
 import { DealLog } from './TransferLedger';
 import { useEffect, useRef, useState } from 'react';
 import { marketFocus } from './marketFocus';
-import { Bookmark, ArrowLeftRight, ArrowRight, CalendarDays, CheckCircle2, Clock3, Handshake, MessageSquareQuote, Search, ScrollText } from 'lucide-react';
+import { Globe2, Bookmark, ArrowLeftRight, ArrowRight, CalendarDays, CheckCircle2, Clock3, Handshake, MessageSquareQuote, Search, ScrollText } from 'lucide-react';
 import { competitions } from '../data/competitions';
 import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
 import { shortlistIds } from '../game/recruitment';
 import type { FreeAgentEntry } from '../types/careerSave';
-import type { Player } from '../types/basketball';
+import type { Player, Nation } from '../types/basketball';
 import { getPlayerContract } from '../game/contracts';
 import type { TradeContext } from '../game/clubTrades';
 import { transferRequested } from '../game/dressingRoom';
@@ -20,22 +20,26 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { TransferSearch } from './TransferSearch';
 import { useCurrency } from './useCurrency';
 import { WageInput } from './WageInput';
+import { RegionalScouting } from './RegionalScouting';
+import type { ScoutingWeeks } from '../game/regionalScouting';
+import type { StaffDepartment } from '../game/staffDepartment';
 import './transfer-market.css';
 
 type Props = {
   context: TradeContext; initialPlayer?: string;
   recruitmentFor: (entries: FreeAgentEntry[]) => RecruitmentControls;
   publicGames: PublicRecruitmentGames;
+  regional?: { department?: StaffDepartment; today: number; onBook: (country: Nation, scoutId: string, weeks: ScoutingWeeks) => void };
   onAction: (action: TransferAction) => Pick<TradeContext, 'team' | 'history'> | null;
   onSwaps: () => void; onTactics: () => void;
 };
-type Route = 'Recruit players' | 'Shortlist' | 'Your players' | 'Loans & deals';
+type Route = 'Recruit players' | 'Scouting' | 'Shortlist' | 'Your players' | 'Loans & deals';
 type MarketProps = { desk: TransferDesk; onAction: (action: TransferAction) => void };
-const tabs = [['Recruit players', Search], ['Shortlist', Bookmark], ['Your players', Handshake], ['Loans & deals', ScrollText]] as const;
+const tabs = [['Recruit players', Search], ['Scouting', Globe2], ['Shortlist', Bookmark], ['Your players', Handshake], ['Loans & deals', ScrollText]] as const;
 const label = (kind: TransferKind) => kind === 'loan' ? 'Loan' : 'Transfer';
 const games = (n: number) => n + (n === 1 ? ' game' : ' games');
 
-export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTactics, recruitmentFor, publicGames }: Props) {
+export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTactics, recruitmentFor, publicGames, regional }: Props) {
   const desk = transferDesk(context);
   const { team, clock, history } = context;
   const { exact } = useCurrency();
@@ -113,8 +117,11 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
       {notice.move && (notice.move.from === team.id || notice.move.to === team.id) &&
         <button type="button" onClick={onTactics}>Review rotation <ArrowRight size={16}/></button>}
     </div>}
-    {tab === 'Recruit players' && <TransferSearch desk={desk} onAction={send} targetId={target}
+    {tab === 'Recruit players' && <TransferSearch publicGames={publicGames} desk={desk} onAction={send} targetId={target}
       onShortlist={player => recruitmentFor([{ player }]).onShortlist(player.id)}/>}
+    {tab === 'Scouting' && regional && <RegionalScouting team={team} history={history} world={desk.world}
+      department={regional.department} season={clock.season} today={regional.today} busy={context.busy}
+      onBook={regional.onBook} onPlayer={id=>{setTarget(id);setTab('Recruit players');}}/>}
     {tab === 'Shortlist' && <Scouting desk={desk} recruitmentFor={recruitmentFor} publicGames={publicGames}
       onView={id => { setTarget(id); setTab('Recruit players'); }}/>}
     {tab === 'Your players' && <YourPlayers desk={desk} onAction={send} initialPlayer={initialPlayer} clear={() => setNotice(undefined)}/>}

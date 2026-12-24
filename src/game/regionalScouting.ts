@@ -1,0 +1,97 @@
+import type { CareerHistory } from '../types/careerSave';
+import type { Nation, Player, Position, Team } from '../types/basketball';
+import type { StaffDepartment } from './staffDepartment';
+import type { StaffMember } from './staffManagement';
+import { calculateStaffBudget } from './staffManagement';
+import { recruitmentScouts, scoutReportArrived, type ScoutReport } from './recruitment';
+import type { GMClock } from './gmCommunications';
+import type { TransferClub } from './transferWorld';
+
+export const continents = ['Europe', 'North America', 'South America', 'Asia', 'Oceania', 'Africa'] as const;
+export type ScoutContinent = typeof continents[number];
+export const scoutingWeeks = [1, 2, 4, 8] as const;
+export type ScoutingWeeks = typeof scoutingWeeks[number];
+const byContinent: Partial<Record<Nation, ScoutContinent>> = {
+  'United States':'North America', Canada:'North America', Brazil:'South America', Argentina:'South America',
+  China:'Asia', Japan:'Asia', 'South Korea':'Asia', Australia:'Oceania', 'New Zealand':'Oceania',
+};
+export const continentForNation = (nation: Nation): ScoutContinent => byContinent[nation] ?? 'Europe';
+export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string };
+export type RegionalScoutMission = {
+  id: string; clubId: string; season: number; scoutId: string; scout: string; country: Nation;
+  weeks: ScoutingWeeks; startDay: number; dueDay: number; wages: number; travel: number;
+  quality: number; findings?: RegionalFinding[]; completedDay?: number;
+};
+export function missionsFor(history: CareerHistory, clubId: string): RegionalScoutMission[] {
+  return (Array.isArray(history.regionalScouting) ? history.regionalScouting : [])
+    .filter(m => m?.clubId === clubId && typeof m.id === 'string' && Number.isSafeInteger(m.startDay) && Number.isSafeInteger(m.dueDay)
+      && m.dueDay > m.startDay && Number.isFinite(m.wages) && Number.isFinite(m.travel) && m.wages >= 0 && m.travel >= 0);
+}
+export function scoutingCountries(world: readonly TransferClub[], teamId: string): Nation[] {
+  return [...new Set(world.filter(entry => entry.club.id !== teamId).map(entry => entry.club.nation))].sort();
+}
+/** An earmarked scouting operations allowance: supplements, not existing base payroll. */
+export function scoutingAllowance(team: Team, history: CareerHistory, season: number) {
+  const limit = Math.round(calculateStaffBudget(team).annualBudget * .15 / 100) * 100;
+  const committed = missionsFor(history, team.id).filter(m => m.season === season).reduce((sum, m) => sum + m.wages + m.travel, 0);
+  return { limit, committed, remaining: Math.max(0, limit - committed) };
+}
+export function scoutTripCost(team: Team, scout: StaffMember, country: Nation, weeks: ScoutingWeeks) {
+  const wages = Math.ceil(scout.salary * .5 / 52 * weeks / 10) * 10;
+  const travel = team.nation === country ? 100 + 75 * weeks : continentForNation(team.nation) === continentForNation(country) ? 500 + 175 * weeks : 1300 + 300 * weeks;
+  return { wages, travel, total: wages + travel };
+}
+export function regionalScoutQuote(args: { team: Team; history: CareerHistory; department?: StaffDepartment; world: readonly TransferClub[]; country: Nation; scoutId: string; weeks: ScoutingWeeks; season: number; today: number; busy?: boolean }) {
+  const { team, history, department, world, country, scoutId, weeks, season, today, busy } = args;
+  const scout = recruitmentScouts(department).find(s => s.id === scoutId);
+  if (!scout || !scoutingWeeks.includes(weeks) || !scoutingCountries(world, team.id).includes(country) || !Number.isSafeInteger(today) || !Number.isSafeInteger(season) || season < 1) return { ok:false as const, reason:'Choose an available scout, a represented country and a valid duration.' };
+  const cost = scoutTripCost(team, scout, country, weeks);
+  const allowance = scoutingAllowance(team, history, season);
+  const dueDay = today + weeks * 7;
+  const occupied = missionsFor(history, team.id).some(m => m.scoutId === scoutId && m.completedDay === undefined);
+  const reason = busy ? 'Finish the current match before booking a scouting trip.' : occupied ? 'This scout is already on assignment.' : cost.total > allowance.remaining ? 'The trip exceeds the remaining scouting allowance.' : undefined;
+  return { ok:!reason, reason, scout, cost, allowance, dueDay };
+}
+export function launchRegionalScout(args: Parameters<typeof regionalScoutQuote>[0]): CareerHistory {
+  const q = regionalScoutQuote(args);
+  if (!q.ok || !('scout' in q) || !q.scout || !q.cost || !q.dueDay) return args.history;
+  const m: RegionalScoutMission = { id:`${args.team.id}:${args.today}:${q.scout.id}`, clubId:args.team.id, season:args.season,
+    scoutId:q.scout.id, scout:q.scout.name, country:args.country, weeks:args.weeks, startDay:args.today, dueDay:q.dueDay,
+    wages:q.cost.wages, travel:q.cost.travel, quality:Math.round((q.scout.scouting + q.scout.evaluation) / 2) };
+  return { ...args.history, regionalScouting:[...(args.history.regionalScouting ?? []),m] };
+}
+function noise(key: string, span: number) {
+  let n=0; for (const c of key) n=(Math.imul(n,31)+c.charCodeAt(0))>>>0;
+  return (n % (2*span+1))-span;
+}
+const ratingBand = (player: Player, width: number, key: string) => {
+  const drift = noise(key, Math.max(1,Math.floor(width / 3)));
+  const middle = player.overall + drift;
+  return { low:Math.max(25,Math.min(99,middle-width)), high:Math.max(25,Math.min(99,middle+width)) };
+};
+export function settleRegionalScouts(history: CareerHistory, clubId: string, today: number, world: readonly TransferClub[]): CareerHistory {
+  if (!Number.isSafeInteger(today) || !missionsFor(history,clubId).some(m=>m.completedDay===undefined && m.dueDay<=today)) return history;
+  const missions = (history.regionalScouting ?? []).map(m=>{
+    if (m.clubId!==clubId || m.completedDay!==undefined || m.dueDay>today) return m;
+    const radius=Math.max(2,Math.round((100-m.quality)/4)+5-Math.floor(m.weeks/2));
+    const players=world.filter(e=>e.club.nation===m.country && e.club.id!==clubId).flatMap(e=>e.club.roster.filter(p=>!p.loan && !p.nextSeasonContract).map(player=>({player,club:e.club})));
+    const scored=players.map(row=>({...row, rank:row.player.overall+noise(m.id+row.player.id,Math.max(3,15-Math.floor(m.quality/8)))}));
+    const findings: RegionalFinding[]=scored.sort((a,b)=>b.rank-a.rank||a.player.id.localeCompare(b.player.id)).slice(0,Math.min(12,m.weeks*3)).map(({player,club})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype}));
+    return {...m, findings, completedDay:today};
+  });
+  return {...history,regionalScouting:missions};
+}
+export type RecruitmentKnowledge = { level:'unknown'|'known'|'star'|'scouted'; overall?: {low:number;high:number}; role?:string; author?:string; reports: ScoutReport[] };
+/** Reputation is a public familiarity proxy, not a public copy of hidden player skills. */
+export function recruitmentKnowledge(player: Player, club: Team, managedClubId: string, history: CareerHistory, clock: GMClock): RecruitmentKnowledge {
+  const reports=(Array.isArray(history.recruitmentReports)?history.recruitmentReports:[]).filter(r=>r.playerId===player.id&&scoutReportArrived(r,clock));
+  const found=missionsFor(history,managedClubId).filter(m=>m.completedDay!==undefined).sort((a,b)=>(b.completedDay??0)-(a.completedDay??0)).find(m=>m.findings?.some(f=>f.playerId===player.id));
+  const finding=found?.findings?.find(f=>f.playerId===player.id);
+  if(finding)return {level:'scouted',overall:{low:finding.low,high:finding.high},role:finding.role,author:found?.scout,reports};
+  // Some top players are known worldwide; veteran starters at high-reputation clubs are also familiar.
+  const fame=player.overall + Math.max(0,club.reputation-75)*.18 + Math.min(4,Math.max(0,player.age-23)) + (player.role==='Starter'?2:0);
+  const level=fame>=88?'star':fame>=79?'known':'unknown';
+  const publicBand=level==='unknown'?undefined:ratingBand(player,level==='star'?3:8,`public:${player.id}`);
+  if (reports.length) return { level:'scouted',overall:publicBand,role:reports[0].background?.role,author:reports[0].author,reports };
+  return {level,overall:publicBand,role:level==='unknown'?undefined:player.archetype,reports};
+}

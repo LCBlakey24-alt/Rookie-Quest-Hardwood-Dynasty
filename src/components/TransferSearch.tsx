@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock3, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { competitions, leagueGroups, type LeagueKey } from '../data/competitions';
 import { clubThemeProperties } from '../game/clubTheme';
+import { recruitmentKnowledge } from '../game/regionalScouting';
+import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
+import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import { shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
 import { getPlayerContract } from '../game/contracts';
 import { timeLeft } from '../game/transferWindow';
@@ -19,7 +22,7 @@ import { marketFocus } from './marketFocus';
 import { useCurrency } from './useCurrency';
 import './transfer-search.css';
 
-type Props = { desk: TransferDesk; onAction: (action: TransferAction) => void };
+type Props = { desk: TransferDesk; onAction: (action: TransferAction) => void; publicGames?: PublicRecruitmentGames };
 type Shortlist = { onShortlist: (player: Player) => void };
 type Offer = NonNullable<TransferDesk['offer']>;
 type Target = { player: Player; club: Team; league: LeagueKey };
@@ -28,7 +31,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
 const labels = { accepted: 'Agreed in principle', declined: 'Declined', counter: 'Counteroffer', outbid: 'Outbid' };
 const defaultFilters = { query: '', league: '', position: '', budget: false, sort: 'Name' };
 
-export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props & Shortlist & { targetId?: string }) {
+export function TransferSearch({ desk, onAction, targetId, onShortlist, publicGames }: Props & Shortlist & { targetId?: string }) {
   const { world, context: { history, team }, offer, fund, wageRoom } = desk;
   const { compact } = useCurrency();
   const recruitment = useRef<HTMLDivElement>(null);
@@ -68,7 +71,7 @@ export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props 
     return <section className="transfer-search" aria-label="Current negotiation">
       {entry && player ? <div className="ts-layout">
         <BidSummary player={player} desk={desk} offer={offer} onAction={onAction} key={'terms-' + offer.id} />
-        <Approach onShortlist={onShortlist} key={offer.id} desk={desk} onAction={onAction} kind={offer.kind}
+        <Approach publicGames={publicGames} onShortlist={onShortlist} key={offer.id} desk={desk} onAction={onAction} kind={offer.kind}
           target={{ club: entry.club, league: entry.league, player }} />
       </div> : <div className="ts-empty">
         <p>This registration has changed. Close the offer to return to the market.</p>
@@ -151,7 +154,7 @@ export function TransferSearch({ desk, onAction, targetId, onShortlist }: Props 
             onClick={() => select(results[first + pageSize].player.id)}><ChevronRight size={19} /></button>
         </div>
       </aside>
-      <Approach onShortlist={onShortlist} key={target.player.id + kind} target={target} desk={desk} onAction={onAction} kind={kind} />
+      <Approach publicGames={publicGames} onShortlist={onShortlist} key={target.player.id + kind} target={target} desk={desk} onAction={onAction} kind={kind} />
     </div>}
   </section>;
 }
@@ -200,7 +203,7 @@ function BidSummary({ desk, offer, player, onAction }: Props & { offer: Offer; p
   </aside>;
 }
 
-function Approach({ desk, target, kind, onAction, onShortlist }: Props & Shortlist & { target: Target; kind: TransferKind }) {
+function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Props & Shortlist & { target: Target; kind: TransferKind }) {
   const { club, player, league } = target;
   const { offer, context, serial } = desk;
   const { exact } = useCurrency();
@@ -225,11 +228,13 @@ function Approach({ desk, target, kind, onAction, onShortlist }: Props & Shortli
       : annualWage > desk.wageRoom ? 'Free up ' + exact(annualWage - desk.wageRoom) + ' in annual wages before bidding.'
       : buyer ? buyerBlock(desk, buyer, player, annualWage, kind, { fee, minutes }) : 'This club is no longer registered.');
 
+  const knowledge = recruitmentKnowledge(player, club, context.team.id, context.history, context.clock);
+  const stats = knowledge.level === 'unknown' ? [] : publicRecruitmentIndex(context.history.resultArchive, new Set([player.id]), publicGames)[player.id] ?? [];
   return <article className="ts-profile" aria-label={'Approach ' + player.name}>
     <div className="ts-hero" style={clubThemeProperties(club)}>
       <div className="ts-photo"><PlayerPortrait player={player} team={club} cutout /></div>
       <div>
-        <small>{player.position} · Age {player.age} · {player.archetype}</small>
+        <small>{player.position} · Age {player.age} · {knowledge.role ?? 'Role not yet scouted'}</small>
         <h3 className="club-identity-title">{player.name}</h3>
         <p><TeamLogo teamName={club.name} teamId={club.id} club={club} size={31} decorative /> {club.name} · {league}</p>
       </div>
@@ -239,6 +244,13 @@ function Approach({ desk, target, kind, onAction, onShortlist }: Props & Shortli
       <div><dt>Annual wage</dt><dd>{exact(annualWage)}</dd></div>
       <div><dt>{loan ? 'Loan ends' : 'Contract left'}</dt><dd>{loan ? 'Season end' : yearsRemaining + (yearsRemaining === 1 ? ' year' : ' years')}</dd></div>
     </dl>
+    <section className="ts-knowledge" aria-label="Player knowledge">
+      <strong>{knowledge.level === 'unknown' ? 'Not scouted' : knowledge.level === 'star' ? 'Widely known player' : knowledge.level === 'known' ? 'Public profile' : 'Scouted player'}</strong>
+      {knowledge.overall ? <p>Estimated overall {knowledge.overall.low}–{knowledge.overall.high}{knowledge.author ? ` · ${knowledge.author}` : ' · public estimate'}</p> : <p>Overall, potential and detailed attributes unknown. Scouting is needed to establish ability.</p>}
+      {knowledge.level !== 'unknown' && <PublicRecruitmentStats name={player.name} lines={stats}/>}
+      {knowledge.reports.map(report => <p key={report.focus}>{report.focus} · {report.author}: {report.bands.map(b=>`${b.skill} ${b.low}–${b.high}`).join(' · ')}</p>)}
+      <small>Private ability and potential are estimates, not exact ratings. Public box scores use actual recorded games.</small>
+    </section>
     <div className="ts-deal">
       <div className="ts-agent">
         <div className="ts-rep">

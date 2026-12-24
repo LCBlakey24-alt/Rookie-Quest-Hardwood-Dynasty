@@ -1,0 +1,27 @@
+.regional-scouting { display:grid;gap:.75rem;min-width:0; }
+.regional-scouting-header { display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap; }
+.regional-scouting-header h2,.regional-scouting-header p { margin:.16rem 0; }
+.regional-scouting-header .eyebrow,.regional-book h3,.regional-map-tools { display:flex;align-items:center;gap:.4rem; }
+.regional-scouting-header dl,.regional-book dl { display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:0; }
+.regional-scouting-header dl { flex:1 1 28rem; }
+.regional-scouting :is(dt,small,.muted) { color:var(--ui-10); }
+.regional-scouting dd { margin:.15rem 0;font-weight:750;font-variant-numeric:tabular-nums; }
+.regional-scouting-layout { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:.75rem;align-items:start; }
+.regional-map-panel { border:1px solid var(--ui-6);background:var(--ui-2);padding:.65rem;min-width:0;display:grid;gap:.45rem; }
+.regional-continent-choices { display:flex;flex-wrap:wrap;gap:.3rem; }
+.regional-continent-choices button { width:auto!important;margin:0!important; }
+.regional-map { width:100%;height:clamp(13rem,32vh,24rem);background:#142233;border:1px solid var(--ui-6); }
+.regional-map-target { cursor:pointer; }.regional-map-target:hover { fill:#e8bd7e; }
+.regional-country-select,.regional-book { display:grid;gap:.55rem; }
+.regional-book label,.regional-country-select label { display:grid;gap:.3rem;min-width:0; }
+.regional-book select,.regional-country-select select { min-height:40px;width:100%;min-width:0;max-width:100%; }
+.regional-book h3,.regional-map-tools h3 { margin:0; }
+.regional-missions details { border-top:1px solid var(--ui-6);padding:.6rem 0; }
+.regional-missions summary { cursor:pointer;font-weight:650; }
+.regional-missions ul { list-style:none;padding:0;display:grid;gap:.4rem; }
+.regional-missions li { display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;border-bottom:1px solid var(--ui-6);padding:.35rem 0; }
+.regional-missions li div { display:grid;gap:.15rem; }
+.regional-missions li button { width:auto;margin:0; }
+.ts-knowledge { border:1px solid var(--ui-6);background:var(--ui-3);padding:.6rem;display:grid;gap:.35rem; }
+.ts-knowledge p,.ts-knowledge dl { margin:0; }
+@media(max-width:760px){.regional-scouting-layout {grid-template-columns:minmax(0,1fr)} }
