@@ -702,3 +702,36 @@ Fifteen hundred seeded matches in each set-up, half under BSBL rules and half un
 | Timeouts per match | 0 | 2.3 home, 2.6 away | 2.1 | 2.4 |
 
 So a side that uses its timeouts gains about a point a match over one that never does. Scoring and the spread of results did not change. A win rate from this many matches can be out by about two and a half points.
+
+---
+
+# Possession engine 9: more of the rule book
+
+*December 2026. Implemented and tested on this branch. Not yet verified in a release candidate or live.*
+
+A review of the match against the rule books found things that engine 8 and earlier left out. New matches use engine 9. Engines 3 to 8 give exactly the results they gave before, and a match that was already under way finishes on the engine it started with.
+
+- **Who has the ball.** The home side used to start every period and every minute. Now there is a jump ball, which the taller and springier side is more likely to win. Under international rules and in college the sides then take turns to start each period. In the NABL the side that lost the tip starts the second and third quarters and the winner the fourth. The NABL and college jump again for each overtime. The ball also stays with the right side from one minute to the next.
+- **Pace.** A minute holds four trips up the floor, both sides together. Two slow sides play three and two fast ones five. Earlier engines counted each side's trips apart, so a slow minute could only be two.
+- **Missed free throws.** When the last throw misses, the ball is live and somebody gets the rebound. The shooters get about one in nine back.
+- **A basket and a foul.** A shot can go in although the shooter was fouled. The basket counts and there is one free throw. It happens a little under twice a side in a match.
+- **Offensive fouls.** An attacker with the ball can run into a defender. The ball goes over, nobody shoots, and it is a personal foul. It counts as a team foul under international rules and in college, but not in the NABL. It happens a little over twice a side in a match.
+- **A throw-in after a foul** starts a new play instead of carrying on with the old one.
+- **Fouling out.** When the bench is empty, a player who was being rested or has reached their minutes limit comes on, so nobody plays with four while somebody could still play.
+- **Second overtimes.** The coach looks at the bench again before each overtime.
+
+Points and home wins are meant to stay where they were. Two fixed values hold them there: `CONTACT_SETTLE` takes back what the extra free throws and rebounds would add, and `HOME_EDGE` replaces the advantage the home side had from always starting. Per team and match, on the default tactics, engine 8 then engine 9:
+
+| | BSBL | NABL | College | FPL |
+| --- | --- | --- | --- | --- |
+| Matches | 700 / 1,100 | 500 / 800 | 500 / 900 | 700 / 1,100 |
+| Points | 108.4 / 109.3 | 135.1 / 135.0 | 108.5 / 108.5 | 110.5 / 110.8 |
+| Home wins | 57.7% / 55.3% | 54.6% / 51.0% | 55.2% / 57.6% | 54.1% / 58.6% |
+| Personal fouls | 11.0 / 13.8 | 12.9 / 16.2 | 11.0 / 13.4 | 10.8 / 13.4 |
+| Free throws taken | 14.0 / 13.7 | 17.0 / 16.1 | 14.5 / 13.8 | 13.8 / 13.2 |
+| Turnovers | 13.2 / 14.0 | 15.7 / 16.7 | 13.3 / 13.8 | 13.3 / 14.0 |
+| Rebounds | 48.9 / 50.9 | 57.5 / 59.4 | 49.5 / 52.2 | 48.1 / 50.4 |
+
+A home-win rate from this many matches can be out by three or four points either way, and the pairings differ between the two columns. Over all four leagues together it is 55.5% and 55.9%.
+
+The rules are in `src/game/possessionEngine.ts` and `src/game/liveCoaching.ts`, with tests in `test/match-rules-nine.test.mjs`.

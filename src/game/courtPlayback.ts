@@ -1,5 +1,5 @@
 import type { CompetitionRulesId } from './competitionRules';
-import { isPause, type CourtFrame } from './courtTape';
+import { heldUp, isPause, type CourtFrame } from './courtTape';
 import { isCourtHighlight } from './courtHighlights';
 import { matchRates, playbackSpeeds, type PlaybackSpeed } from './liveMatchSettings';
 
@@ -61,7 +61,7 @@ export function movementTime(frame: CourtFrame | undefined, coverage: Coverage, 
   if (frame?.action.kind === 'timeout') return Math.round(duration * 1.5);
   // A loose ball or a whistle is shorter than an entire trip down court.
   if (frame?.action.kind === 'rebound') return Math.round(duration * .53);
-  if (frame && isPause(frame.action) || frame?.action.kind === 'foul') return Math.round(duration * .72);
+  if (frame && isPause(frame.action) || frame && heldUp(frame.action)) return Math.round(duration * .72);
   return duration;
 }
 

@@ -1,4 +1,4 @@
-import { throwsMade, type CourtFrame } from './courtTape';
+import { foulOn, throwsMade, type CourtFrame } from './courtTape';
 
 // The match so far, counted from the plays a court has already shown. Nothing here looks at a play that is still to be
 // revealed, so it can sit beside a live court without giving anything away.
@@ -56,7 +56,8 @@ export function gameSoFar(frames: readonly CourtFrame[]): SoFar {
     } else if (a.kind === 'rebound') team.rebounds++;
     else if (a.kind === 'turnover') team.turnovers++;
     else if (a.kind === 'steal') game[other(a.side)].turnovers++;
-    else if (a.kind === 'foul' && when === period) team.fouls++;
+    const called = foulOn(a);
+    if (called?.team && when === period) game[called.side].fouls++;
   }
   return { ...game, period, ...(streak && streak.points >= 6 && { run: streak }) };
 }

@@ -1,7 +1,7 @@
 import { playerSignature } from './courtBroadcast';
 import { linesFor, perMetre, type Lines } from './courtLines';
 import type { CourtSpotId } from './courtSkills';
-import { endsInTheNet, isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
+import { endsInTheNet, heldUp, isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
 import { drawnPlay, drawnScene, drawnScript, latestScript, reaching, scriptClock, scriptPoint, type Board, type Script } from './courtScript';
 import { usablePlay } from './courtActions';
@@ -222,12 +222,12 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene, lin
   const ordered = tokens.map(t => ({...t,at:orient(t.at,right)}));
   // A foul stops the play in the attacker's hands. The recorded player
   // for the foul is the defender and must not receive the ball.
-  const focus = ordered.find(t => a.kind === 'foul' ? t.side === attack && t.id === actor
+  const focus = ordered.find(t => heldUp(a) ? t.side === attack && t.id === actor
     : t.side === a.side && t.id === a.playerId)?.at ?? orient(focal,right);
   const ball: Point = endsInTheNet(a) ? orient(rim,right)
     : a.kind === 'miss' || line ? orient([884,273 - sign*36],right)
-    : a.kind === 'turnover' ? orient(space([focal[0]+90, focal[1]+sign*58],tokens),right)
-    : atHand(focus, a.side !== attack && a.kind !== 'foul' ? !right : right);
+    : a.kind === 'turnover' && !heldUp(a) ? orient(space([focal[0]+90, focal[1]+sign*58],tokens),right)
+    : atHand(focus, a.side !== attack && !heldUp(a) ? !right : right);
   return { tokens: ordered, ball, attack, action:a, right };
 }
 
@@ -663,7 +663,7 @@ export function ballPath(from: Scene, to: Scene): BallStep[] {
     const hand = inHand(passer,offset);
     // Push the ball ahead on a running dribble and ease it back into
     // the gather. A stationary player at the stripe stays planted.
-    const running = a.kind !== 'foul';
+    const running = !heldUp(a);
     const reach = running ? 11 * Math.sin((i%8)*Math.PI/8) : 0;
     steps.push({at:[hand[0]+(to.right ? reach : -reach),hand[1]],offset,height:-16*drop,phase:'dribble'});
   }
@@ -680,7 +680,7 @@ export function ballPath(from: Scene, to: Scene): BallStep[] {
     const landing = miss ? (launch > shotRelease ? .885 : .82) : .94;
     arc('shot',hoop,landing,Math.min(68,20+distance(release,hoop)*.23),18);
     if (miss) arc('carom',to.ball,.98,11,8);
-  } else if (a.kind === 'turnover') {
+  } else if (a.kind === 'turnover' && !heldUp(a)) {
     arc('spill',mix(release,to.ball,.55),.74,10,7);
     arc('spill',mix(release,to.ball,.85),.86,4,5);
     arc('spill',to.ball,.95,1,4);
@@ -736,7 +736,7 @@ function drawnBall(script: Script, from: Scene, to: Scene): BallStep[] {
   } else if (shot(a)) {
     arc('shot', hoop, launch, arrival, Math.min(68, 14 + distance(release, hoop) * .23), 14);
     if (a.kind === 'miss') arc('carom', to.ball, arrival, seconds - .02, 13, 8);
-  } else if (a.kind === 'turnover') {
+  } else if (a.kind === 'turnover' && !heldUp(a)) {
     // Thrown away or kicked loose: it runs on over the line.
     arc('spill', mix(release, to.ball, .62), launch, launch + .45, 9, 6);
     arc('spill', to.ball, launch + .45, seconds - .15, 3, 6);

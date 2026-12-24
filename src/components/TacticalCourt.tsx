@@ -73,7 +73,8 @@ function flatPlace(scene: Scene, { side, at }: Token): Point {
 }
 
 function playLabel(a: CourtAction) {
-  if (a.kind === 'make') return a.points === 3 ? 'Three-pointer' : 'Two-pointer';
+  if (a.kind === 'make') return (a.points === 3 ? 'Three-pointer' : 'Two-pointer') + (a.whistle ? ' and a foul' : '');
+  if (a.kind === 'turnover' && a.whistle) return 'Offensive foul';
   if (a.kind === 'rebound') return a.offensive ? 'Offensive rebound' : 'Defensive rebound';
   return labels[a.kind];
 }

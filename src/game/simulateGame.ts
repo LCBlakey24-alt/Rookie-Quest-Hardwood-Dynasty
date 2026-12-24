@@ -105,6 +105,8 @@ export type MatchPeriod = {
   impact?: ImpactLedger;
   nextImpactLoss?: ImpactLoss;
   playbook?: PlaybookReport;
+  /** Whose ball it is when play goes on. Only a minute played on the shared clock says so. */
+  nextBall?: 'home' | 'away';
 };
 
 type MatchSide = {

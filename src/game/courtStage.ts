@@ -6,7 +6,7 @@ import { coachAt, pauseLayout, atLine, attackOf, ballPath, carrier, lineLayout, 
 import { handleFor, moment, partyFor, shotFor, stopFor, techniques, type Hand, type Handle, type Party, type Shot, type StopStyle, type Technique } from './courtMoves';
 import type { PassStyle } from './courtActions';
 import { chanceOf, drawnScript, reaching, scriptPoint, type Deed, type Script } from './courtScript';
-import { isPause, throwsMade } from './courtTape';
+import { foulOn, heldUp, isPause, throwsMade } from './courtTape';
 
 // The recorded play, staged in three dimensions. Every position on the floor, every cue and every outcome comes from
 // courtMotion, so the 3D court, the flat court and a replay always agree. This file adds only what a flat court cannot
@@ -337,7 +337,7 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const scored = !!a && (a.kind === 'make' || (a.kind === 'freeThrows' && good));
   const when = { collect, feed, caught, launch, arrival, settled: clock.at(until('secure') ?? 0) || arrival };
   const plan: StagePlan = {
-    tracks, script, holders, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before, coaches, gathered,
+    tracks, script, holders, ball, scene: to, hoop, kind: a && heldUp(a) ? 'foul' : a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before, coaches, gathered,
     missed: !!a && (a.kind === 'miss' || (a.kind === 'freeThrows' && !good)),
     cues: Object.fromEntries(Object.entries(when).map(([cue, s]) => [cue, clock.of(s)])) as Cues,
     start: handover?.ball ?? toFloor(from.ball, a?.kind === 'rebound' ? 2.1 : .95),
@@ -723,7 +723,8 @@ function waiting(plan: StagePlan, track: Track, s: number, over: number): { what
   if (after <= 0 || !action || !plan.kind || plan.kind === 'substitution' || plan.celebrates && track.role === 'shooter') return { what: 'easy', share: 0, glance: 0 };
   const roll = chanceOf(action, 61 + Math.floor(track.seed * 97)), begins = .9 + roll, glance = roll > .45 && !plan.coaches ? ease(after, begins, begins + .8) : 0;
   // The player who gave the foul away pleads for a moment; the others get their breath or talk with their hands.
-  if (plan.kind === 'foul' && track.role === 'stopper') return after < 2.3 ? { what: 'palms', share: window4(after, .3, .7, 1.8, 2.3), glance: 0 } : { what: 'hips', share: ease(after, 2.3, 2.9), glance: 0 };
+  const called = foulOn(action);
+  if (called && track.id === called.id && track.side === called.side) return after < 2.3 ? { what: 'palms', share: window4(after, .3, .7, 1.8, 2.3), glance: 0 } : { what: 'hips', share: ease(after, 2.3, 2.9), glance: 0 };
   if (plan.scored && track.attacking && roll < .5) return { what: 'clap', share: window4(after, .25, .55, 1.5, 1.9), glance: 0 };
   const what: Wait = roll < .3 ? 'hips' : roll < .45 ? 'knees' : roll < .55 ? 'brow' : 'easy';
   return { what, share: what === 'easy' ? 0 : what === 'brow' ? window4(after, begins, begins + .5, begins + 1.2, begins + 1.7) : ease(after, begins, begins + .7), glance };

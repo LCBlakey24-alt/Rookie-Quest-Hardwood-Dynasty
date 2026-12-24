@@ -3,8 +3,11 @@ import { normaliseWorkload, workloadLimit, type FixtureWorkload, type WorkloadEx
 import { newPersonalFouls, newTeamFouls, personalFoulLimit, playerFoulCount, teamFoulBucket, validPersonalFouls, validTeamFouls, type LivePersonalFouls, type LiveTeamFouls, type PersonalFoulWindow } from './liveTeamFouls';
 import { BSBL_RULES, NABL_RULES, isCollegeRules, regulationPeriods, isNABLRules, usesCompetitionClock, quarterLength, type CompetitionRulesId } from './competitionRules';
 import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
+import { detailedSkills } from './courtSkills';
+import { physicalProfile } from './physicalProfile';
 import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
+import { playerSkills } from './playerSkills';
 import { isPossessionEngine, playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
 import { breakStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
@@ -52,6 +55,8 @@ export type LiveCoaching = {
   onCourt?: Record<End, string[]>;
   /** Timeouts, and which way the game is running. Matches begun before engine 8 lack it and have neither. */
   timeouts?: TimeoutBook;
+  /** Who won the last jump ball and who has the ball next. Matches begun before engine 9 lack it, and there the home side always started. */
+  ball?: { tip: End; next: End };
 };
 
 const blank = (): LiveQuarter => ({ homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [], minutes: 0 });
@@ -172,7 +177,9 @@ function liveRotationOrder(match: MatchAtBreak, live: LiveCoaching, end: End) {
   const ids = new Set((side.workload === undefined ? permitted(side) : side.team.roster).map((p) => p.id));
   const played = liveMinutesPlayed(live, end);
   const { total } = liveTime(live);
-  const staying = (match.engineVersion ?? 0) >= 8 ? live.onCourt?.[end] : undefined, settled = live.periods.at(-1)!.minutes % 2 === 1 && !dueTimeouts(match, live).length;
+  const staying = (match.engineVersion ?? 0) >= 8 ? live.onCourt?.[end] : undefined, settled = live.periods.at(-1)!.minutes % 2 === 1 && !dueTimeouts(match, live).length
+    // A second overtime starts after five minutes of the first, which is an odd number and still a new period.
+    && !((match.engineVersion ?? 0) >= 9 && !liveTime(live).remaining);
   const priority = (entry: Side['rotation'][number]) =>
     (entry.minutes / (regulationPeriods(live.rules) * quarterLength(live.rules))) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0)
     + (staying?.includes(entry.playerId) ? settled ? 1000 : stintMargin : 0);
@@ -223,6 +230,28 @@ export function setLiveFive(match: MatchAtBreak, live: LiveCoaching, five: strin
 
 const paceWeight = { Slow: -5, Balanced: 0, Fast: 5 };
 
+const across = (end: End): End => end === 'home' ? 'away' : 'home';
+/** The taller, springier jumper is more likely to win a jump ball, never certain to. */
+function jumpBall(match: MatchAtBreak, fives: Record<End, string[]>, rng: () => number): End {
+  const reach = (end: End) => Math.max(0, ...match[end].team.roster.filter((p) => fives[end].includes(p.id)).map((p) => {
+    const body = physicalProfile(p, detailedSkills(p, playerSkills(p)));
+    return body.reach + body.standingJump * .5;
+  }));
+  return rng() < Math.max(.25, Math.min(.75, .5 + (reach('home') - reach('away')) * .015)) ? 'home' : 'away';
+}
+
+/** Who starts a period. The world game and each college half take turns after the opening tip. In North America's league the
+ * side that lost the tip has the second and third quarters, and the winner the fourth. There and in college an overtime has
+ * a jump ball of its own. */
+function periodStart(match: MatchAtBreak, live: LiveCoaching, index: number, fives: Record<End, string[]>, rng: () => number): { tip: End; next: End; jumped: boolean } {
+  const { rules, ball } = live, pro = isNABLRules(rules);
+  if (!index || !ball || ((pro || isCollegeRules(rules)) && index >= regulationPeriods(rules))) {
+    const tip = jumpBall(match, fives, rng);
+    return { tip, next: tip, jumped: true };
+  }
+  return { tip: ball.tip, next: (pro ? index === 3 : index % 2 === 0) ? ball.tip : across(ball.tip), jumped: false };
+}
+
 function addBox(match: MatchAtBreak, current: LiveQuarter, part: MatchPeriod) {
   const impact = mergeImpact(current.impact, part.impact);
   const playbook = mergePlaybookReports(current.playbook, part.playbook);
@@ -265,6 +294,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     const order = liveRotationOrder(match, state, end);
     return managedMinute(match, state, end, order)?.available ?? order;
   };
+  const reserve = (end: End) => managedMinute(match, state, end, liveRotationOrder(match, state, end))?.emergency ?? [];
   const manualApplied = state.manualFive !== null && state.manualFive === (state.sides === 'home' ? homeFive : awayFive);
   const due = dueTimeouts(match, state), talkFor = (end: End) => due.find(({ side }) => side === end)?.talk ?? state.timeouts?.talks[end]?.talk;
   // A run counts for nothing once everybody has stood at the bench.
@@ -346,9 +376,15 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
       events.push({ line: `${mark} · Coaching change: the team is adjusting to unfamiliar instructions.` });
     }
   }
+  const modern = (match.engineVersion ?? 0) >= 9, starting = !time.total || !time.remaining;
+  const ball = !modern ? undefined : starting || !state.ball ? periodStart(match, state, index, { home: homeFive, away: awayFive }, rng) : { ...state.ball, jumped: false };
+  if (ball?.jumped && !silent) events.push({ line: `${mark} · ${match[ball.tip].team.name} win the ${index ? 'jump ball' : 'tip-off'}.` });
   // One match-clock minute pulsed at a time. No future possession is rolled before this call.
-  const possessionsPerSide = 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
+  const possessionsPerSide = ball ? undefined : 2 + Number(rng() < (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20)
     - Number(rng() < -(paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 20);
+  // Counted in trips by either side, a slow minute can hold three instead of two very long ones.
+  const tempo = (paceWeight[home.tactics.pace] + paceWeight[away.tactics.pace]) / 10;
+  const trips = ball ? 4 + Number(rng() < tempo) - Number(rng() < -tempo) : undefined;
   const bucket = isCollegeRules(state.rules) ? Math.min(1,index) : teamFoulBucket(index);
   const beforeFouls = state.teamFouls;
   const foulWindow = beforeFouls && { home: beforeFouls.home[bucket], away: beforeFouls.away[bucket] };
@@ -362,10 +398,11 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     limit: foulOutAt(state),
     counts: { home: { ...state.personalFouls.home }, away: { ...state.personalFouls.away } },
     benchOrder: { home: benchOrder('home'), away: benchOrder('away') },
+    ...(modern ? { reserve: { home: reserve('home'), away: reserve('away') } } : {}),
     finalFive: { home: homeFive, away: awayFive },
   } : undefined;
   const part = playPossessionPeriod(home, away, rng, false, isPossessionEngine(match.engineVersion) && match.engineVersion >= 5 ? match.engineVersion : 4, match.collectShotQuality !== false, {
-    possessionsPerSide, neutralVenue: match.neutralVenue, fouls: foulWindow, personal, collegeFouls: isCollegeRules(state.rules),
+    possessionsPerSide, ...(ball ? { trips, first: ball.next, attackersCount: !isNABLRules(state.rules) } : {}), neutralVenue: match.neutralVenue, fouls: foulWindow, personal, collegeFouls: isCollegeRules(state.rules),
     gameScore: { home: time.home, away: time.away },
     penalty: penalty ? (side) => {
       const due = penalty.counts[side] >= (index < 4 ? 4 : 3) || (inLastTwo && penalty.late[side] >= 1);
@@ -419,6 +456,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   if (automatic && !silent) events.push({line: `${mark} · Workload cap: automatic rotation takes over for the next minute.`});
   const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
   return { ...state, manualFive, ...((match.engineVersion ?? 0) >= 8 ? { onCourt: { home: personal?.finalFive.home ?? homeFive, away: personal?.finalFive.away ?? awayFive } } : {}),
+    ...(ball ? { ball: { tip: ball.tip, next: part.nextBall ?? ball.next } } : {}),
     ...(state.timeouts ? { timeouts: afterMinute(state.timeouts, due, !time.remaining, time.total, part.homeScore - part.awayScore) } : {}), ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
     ...(silent ? {} : {
       ...(plays && { court: recordMinute(state.court, { period: index, home: homeFive, away: awayFive, fromHome: time.home, fromAway: time.away, plays }) }),
@@ -481,6 +519,7 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     return Array.isArray(five) && five.length <= 5 && new Set(five).size === five.length && five.every((id) => roster.has(id));
   })) return false;
   if (live.timeouts !== undefined && ((match.engineVersion ?? 0) < 8 || !validTimeouts(live.timeouts, liveTime(live).total))) return false;
+  if (live.ball !== undefined && ((match.engineVersion ?? 0) < 9 || !['home', 'away'].includes(live.ball?.tip) || !['home', 'away'].includes(live.ball?.next))) return false;
   if (live.adjustment !== undefined && (!live.adjustment ||
     ![live.adjustment.attack, live.adjustment.defence].every((n) => Number.isInteger(n) && n >= 0 && n <= maxAdjustment))) return false;
   const regulation = regulationPeriods(live.rules) * quarterLength(live.rules);

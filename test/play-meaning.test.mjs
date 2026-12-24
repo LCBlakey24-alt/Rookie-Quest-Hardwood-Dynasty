@@ -8,7 +8,7 @@ after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { lastPlay, playMeaning } = await load('playMeaning');
 const { courtPlans } = await load('courtActions');
-const { courtFrames } = await load('courtTape');
+const { courtFrames, foulOn } = await load('courtTape');
 const { startLiveCoaching, tickLiveCoaching } = await load('liveCoaching');
 const { startMatch } = await load('simulateGame');
 const { createSeededRng } = await load('rng');
@@ -118,7 +118,7 @@ test('over real matches it speaks now and then, in whole sentences, and never fr
     });
     assert.ok(said / frames.length > .05 && said / frames.length < .22, `${key}: ${said} of ${frames.length}`); assert.ok(calls > frames.length * .5);
     // The match's own foul count, which is what sends a player off.
-    const fouls = {}; for (const { action } of frames) if (action.kind === 'foul') fouls[action.side + action.playerId] = (fouls[action.side + action.playerId] ?? 0) + 1;
+    const fouls = {}; for (const { action } of frames) { const foul = foulOn(action); if (foul) fouls[foul.side + foul.id] = (fouls[foul.side + foul.id] ?? 0) + 1; }
     for (const side of ['home', 'away']) for (const [id, n] of Object.entries(live.personalFouls[side])) assert.equal(fouls[side + id] ?? 0, n, id);
   }
 });

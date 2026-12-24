@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const server = await createServer({ configFile: false, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 const load = path => server.ssrLoadModule('/src/' + path);
-const [officials, signals, { timedFrames }, { courtFrames }, motion, { toFloor }, live, sim, rng, { competitions }, rules, { defaultTactics }, clock, national] = await Promise.all(
+const [officials, signals, { timedFrames }, { courtFrames, foulOn }, motion, { toFloor }, live, sim, rng, { competitions }, rules, { defaultTactics }, clock, national] = await Promise.all(
   ['game/officials.ts', 'game/officialSignals.ts', 'game/matchClock.ts', 'game/courtTape.ts', 'game/courtMotion.ts', 'game/courtStage.ts', 'game/liveCoaching.ts', 'game/simulateGame.ts', 'game/rng.ts', 'data/competitions.ts', 'game/competitionRules.ts', 'game/tactics.ts', 'game/courtClock.ts', 'data/nationalFormats.ts'].map(load));
 const { armsFor, callText, fingers, numberSteps } = signals;
 const { crewFor, followed, officialsAt, planCrew, rotate, changeEnds, switchOut } = officials;
@@ -27,7 +27,7 @@ function watch(league, seed, minutes) {
   });
   return { fixture, frames, plays, half };
 }
-const matches = [watch('BSBL', 1, 10), watch('NABL', 2, 12)];
+const matches = [watch('BSBL', 4, 20), watch('NABL', 5, 14)];
 /** Every referee at every tenth of a second of a match, through each play and the wait after it. */
 function* moments({ plays }) {
   for (const play of plays) {
@@ -121,19 +121,28 @@ test('a signal answers what the recording says and never comes before it', () =>
       if (of('attempt')) assert.ok(of('attempt').from >= launch);
       for (const made of ['three', 'two']) if (of(made)) assert.ok(of(made).from > launch + (a.finish?.endsWith('Dunk') ? .05 : .3), 'counted before the ball got there');
     }
-    if (a.kind === 'foul') {
-      assert.ok(of('foul').from >= launch);
-      const steps = numberSteps(fixture.number(a.side, a.playerId), plan.crew.code), shown = plan.signals.filter(({ call }) => call.name === 'number');
+    const called = foulOn(a);
+    if (called) {
+      // A foul on a shot that goes in is only shown once it has.
+      assert.ok(of('foul').from >= launch + (a.kind !== 'make' ? 0 : a.finish?.endsWith('Dunk') ? .1 : .4));
+      if (a.kind === 'make') assert.deepEqual(plan.signals.filter(({ call }) => call.name === 'award').map(({ call }) => call.count), [1, 1]);
+      if (a.kind === 'turnover') {
+        assert.ok(!of('stop') && !of('award') && plan.signals.some(({ call }) => call.name === 'contact' && call.kind === 'charging'));
+        assert.ok(plan.signals.filter(({ call }) => call.name === 'direction').every(({ call }) => !call.kept && !!call.fist === (plan.crew.code === 'world')));
+        assert.ok(move.scene.tokens.some(({ id, at }) => id === a.playerId && Math.hypot(at[0] - move.scene.ball[0], at[1] - move.scene.ball[1]) < 40), 'the ball stays with the player who fouled');
+      }
+      const steps = numberSteps(fixture.number(called.side, called.id), plan.crew.code), shown = plan.signals.filter(({ call }) => call.name === 'number');
       assert.deepEqual(shown.map(({ call }) => call), steps);
       // Whistle, then the number, then what kind of contact, all by one person.
       assert.equal(new Set(plan.signals.filter(({ call }) => call.name !== 'chop').map(({ who }) => who)).size, 1);
-      assert.ok(of('foul').to <= shown[0].from && shown.at(-1).to <= of('contact').from);
+      assert.ok(of('foul').to <= shown[0].from && shown.at(-1).to <= plan.signals.findLast(({ call }) => call.name === 'contact').from);
       // The report fits into the time a full match gives a foul.
       assert.ok(Math.max(...plan.signals.map(({ to }) => to)) <= plan.seconds + frame.beat.whistle + .5);
     }
-    if (a.kind === 'turnover') assert.ok(of('stop').from >= launch && of('direction').from > of('stop').to);
+    if (a.kind === 'turnover' && !called) assert.ok(of('stop').from >= launch && of('direction').from > of('stop').to);
   }
   assert.deepEqual([...told.foul].filter(name => ['foul', 'number', 'contact'].includes(name)).sort(), ['contact', 'foul', 'number']);
+  assert.ok(told.make.has('award') && told.turnover.has('contact'), 'the sample has both of the rarer fouls');
   assert.ok(told.freeThrows.has('throws') && told.make.has('three') && told.miss.has('attempt'));
 });
 
@@ -188,6 +197,7 @@ test('fingers and numbers follow each rule book', () => {
 
 test('words name only what was recorded', () => {
   // The recording does not say what kind of contact a foul was, so the hands may mime one but no text claims it.
+  assert.equal(callText({ name: 'contact', kind: 'charging' }), 'Offensive foul');
   for (const kind of ['hands', 'blocking', 'pushing', 'holding', 'checking']) assert.equal(callText({ name: 'contact', kind }), undefined);
   assert.equal(callText({ name: 'number', right: 5, left: 4, value: '9' }), 'Foul: number 9');
   assert.equal(callText({ name: 'direction', toward: 1 }), 'Other way');
@@ -195,9 +205,9 @@ test('words name only what was recorded', () => {
 });
 
 test('every signal has a pose in every rule book', () => {
-  const calls = ['chop', 'stop', 'foul', 'attempt', 'three', 'two', 'spot', 'substitution', 'beckon', 'bonus'].map(name => ({ name }))
-    .concat(['award', 'throws', 'passive'].flatMap(name => [1, 2, 3].map(count => ({ name, count }))), ['hands', 'blocking', 'pushing', 'holding', 'checking'].map(kind => ({ name: 'contact', kind })),
-      [1, -1].map(toward => ({ name: 'direction', toward })), numberSteps('58', 'world'), numberSteps('13', 'college'));
+  const calls = ['chop', 'stop', 'foul', 'attempt', 'three', 'two', 'spot', 'substitution', 'beckon', 'bonus', 'counts'].map(name => ({ name }))
+    .concat(['award', 'throws', 'passive'].flatMap(name => [1, 2, 3].map(count => ({ name, count }))), ['hands', 'blocking', 'pushing', 'holding', 'checking', 'charging'].map(kind => ({ name: 'contact', kind })),
+      [1, -1].flatMap(toward => [{ name: 'direction', toward }, { name: 'direction', toward, fist: true }]), numberSteps('58', 'world'), numberSteps('13', 'college'));
   for (const code of ['world', 'college', 'pro']) for (const call of calls) for (const gone of [0, .3, .7, 1.2]) {
     const { left, right } = armsFor(call, code, gone, [1, 0, 0]);
     assert.ok(left || right, `${code} ${call.name}`);

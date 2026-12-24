@@ -10,7 +10,7 @@ export function newTeamFouls(): LiveTeamFouls {
 
 export const teamFoulBucket = (period: number) => Math.min(period, BSBL_RULES.regulationQuarters - 1);
 
-export function callDefensiveFoul(teamFoulsBefore: number, shot: 2 | 3 | null, inPenalty = teamFoulsBefore >= teamFoulLimit) {
+export function callDefensiveFoul(teamFoulsBefore: number, shot: 1 | 2 | 3 | null, inPenalty = teamFoulsBefore >= teamFoulLimit) {
   return {
     teamFouls: teamFoulsBefore + 1,
     penalty: shot !== null ? 'shooting' : inPenalty ? 'bonus' : 'throw-in',
@@ -30,6 +30,8 @@ export type PersonalFoulWindow = {
   counts: LivePersonalFouls;
   limit?: number;
   benchOrder: Record<End, string[]>;
+  /** Who may still come on when the bench is used up: players over their minutes cap or being rested. */
+  reserve?: Record<End, string[]>;
   finalFive: Record<End, string[]>;
 };
 
@@ -49,7 +51,7 @@ export function validPersonalFouls(fouls: LivePersonalFouls, players: Record<End
 }
 
 
-export function collegeBonus(teamFoulsBefore:number, shot:2|3|null) {
+export function collegeBonus(teamFoulsBefore:number, shot:1|2|3|null) {
   if(shot!==null)return { attempts:shot, oneAndOne:false };
   return { attempts: teamFoulsBefore>=6?2:0, oneAndOne:teamFoulsBefore>=6&&teamFoulsBefore<9 };
 }

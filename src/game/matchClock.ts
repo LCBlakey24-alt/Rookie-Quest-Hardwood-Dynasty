@@ -60,7 +60,7 @@ export function minuteClock(actions: readonly CourtAction[], salt = 0, start = 6
     const from = left;
     left = total ? Math.max(end, left - given[i] * minute / total) : left;
     return { from, to: i === actions.length - 1 && total ? end : left,
-      whistle: action.kind === 'foul' ? 5.2 : action.kind === 'turnover' ? 1.4 : action.kind === 'freeThrows' ? .8 : 0 };
+      whistle: action.kind === 'foul' || action.whistle ? 5.2 : action.kind === 'turnover' ? 1.4 : action.kind === 'freeThrows' ? .8 : 0 };
   });
 }
 

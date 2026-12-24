@@ -1,5 +1,5 @@
 import { courtPlan, parts, usablePlay, type Move, type Opening, type Part, type Pass, type PassStyle, type RecordedPlay } from './courtActions';
-import type { CourtAction } from './courtTape';
+import { heldUp, type CourtAction } from './courtTape';
 import { attackOf, marker, orient, rim, shot, shotSpots, type Point, type Scene, type Side, type Token } from './courtMotion';
 
 // Directs ten players and a ball through a recorded play, in real seconds. The match says which play ran, who had which job,
@@ -112,7 +112,7 @@ function agendaOf(action: CourtAction, play: RecordedPlay, board?: Board): Agend
   const release = Math.min(plan.read, ...plan.passes.filter(([by]) => by === 'lead').map(([, when]) => when)), wait = Math.max(0, 1.5 - release), stop = release + wait;
   const keep = <T extends { at: number }>(rows: T[]) => rows.map(row => ({ ...row, at: row.at + wait })).filter(row => row.at < stop);
   return { ...agenda, marker: undefined, stop, read: Infinity, moves: keep(agenda.moves), passes: [], screens: agenda.screens.map(row => ({ ...row, from: row.from + wait, until: row.until + wait })).filter(row => row.from < stop),
-    ...(action.kind === 'steal' && { thief: play.guards.indexOf(action.playerId) }), ...(action.kind === 'foul' && { fouler: play.guards.indexOf(action.playerId) }) };
+    ...(action.kind === 'steal' && { thief: play.guards.indexOf(action.playerId) }), ...(heldUp(action) && { fouler: play.guards.indexOf(marker(action)!) }) };
 }
 
 type Body = { x: number; y: number; vx: number; vy: number };
@@ -517,7 +517,7 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
   const time = () => now - begin;
   let swapped = false, arriving: { to: number; at: number } | undefined, shooterMove = false;
   const swap = agenda.play.look === 'switch' ? agenda.screens[0] : undefined;
-  const tail = (kind: string) => kind === 'steal' ? 1.15 : kind === 'turnover' ? 1.35 : kind === 'foul' ? .95 : 0;
+  const tail = (a: CourtAction) => heldUp(a) ? .95 : a.kind === 'steal' ? 1.15 : a.kind === 'turnover' ? 1.35 : 0;
   let quiet = 0;
   const releaseSoon = () => {
     if (agenda.stop !== undefined) { launch = begin + agenda.stop; return; }
@@ -568,10 +568,10 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
     });
     order(agenda.shooter, agenda.spot!, 'slide', undefined, true);
   } else {
-    end = launch + tail(action.kind);
+    end = launch + tail(action);
     const thief = agenda.thief === undefined ? undefined : agenda.thief + 5;
-    arrival = thief !== undefined ? launch + Math.max(.16, far(at(victim), at(thief)) / unit / 11) : action.kind === 'turnover' ? launch + .55 : launch;
-    for (let i = 0; i < 5; i++) order(i, action.kind === 'foul' ? mix(at(i), places[i], .3) : mix(at(i), [560, 273], thief === undefined ? .05 : .16), thief === undefined ? 'walk' : 'run');
+    arrival = thief !== undefined ? launch + Math.max(.16, far(at(victim), at(thief)) / unit / 11) : action.kind === 'turnover' && !heldUp(action) ? launch + .55 : launch;
+    for (let i = 0; i < 5; i++) order(i, heldUp(action) ? mix(at(i), places[i], .3) : mix(at(i), [560, 273], thief === undefined ? .05 : .16), thief === undefined ? 'walk' : 'run');
     order(victim, at(victim), 'slide');
   }
   const thief = agenda.thief;
@@ -629,12 +629,13 @@ function restingBall({ agenda, run }: Canon): Point {
     const angle = (chanceOf(action, 37) < .74 ? 1 : -1) * side * (.35 + chanceOf(action, 41) * .75);
     return [clamp(rim[0] - Math.cos(angle) * out, 700, 930), clamp(rim[1] + Math.sin(angle) * out, 120, 426)];
   }
-  if (action.kind === 'turnover') {
+  const held = heldUp(action);
+  if (action.kind === 'turnover' && !held) {
     const [x, y] = position(run.bodies[0], run.launch), side = y < 273 ? -1 : 1;
     return [clamp(x + 90 + chanceOf(action, 43) * 70, 90, 900), side < 0 ? 14 : 532];
   }
-  const holder = action.kind === 'foul' ? run.touches.at(-1)!.who : 5 + agenda.play.guards.indexOf(action.playerId);
-  return [bodies[holder][0] + (action.kind === 'foul' ? 24 : -24), bodies[holder][1] - 10];
+  const holder = held ? run.touches.at(-1)!.who : 5 + agenda.play.guards.indexOf(action.playerId);
+  return [bodies[holder][0] + (held ? 24 : -24), bodies[holder][1] - 10];
 }
 
 const breaks = (play: RecordedPlay) => play.id === 'fastBreak' || play.id === 'pressBreak';

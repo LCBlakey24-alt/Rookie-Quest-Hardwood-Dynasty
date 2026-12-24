@@ -50,12 +50,14 @@ Their signals follow the rule book of the league, down to which fingers show a t
 | Three-point shot | One arm up with three fingers, then both arms if it goes in |
 | Two-point basket | Two fingers flagged from the wrist (international rules only) |
 | Foul | Fist up, how many shots, then to the table: the player's number, the kind of contact and the penalty |
+| Basket and a foul | Fist up once the ball has dropped, the basket is counted, one free throw, then the report to the table |
+| Offensive foul | Fist up, then the league's own signal: a fist into the open palm under international rules, a hand behind the head in college, a punch forward in the NABL. Then the direction of play |
 | Free throws | Before every throw the Lead shows how many are left, and under international rules the Centre does too. Between two throws the Lead takes the ball under the board and bounces it back to the shooter |
 | Turnover | Open palm, then the direction of play |
 | Substitution | Crossed arms under international rules, then the wave on |
 | Restart after a whistle | The chop that starts the clock |
 
-A short label beside the referee says the same in words. Referees only answer what the recording already shows, and never signal before it happens. The recording does not say what kind of contact a foul was, so the crew mimes a likely one and no text names it. It does not say why the ball was turned over either, so there are no travel or double-dribble signals yet.
+A short label beside the referee says the same in words. Referees only answer what the recording already shows, and never signal before it happens. The recording does not say what kind of contact a foul was, so the crew mimes a likely one and no text names it. A turnover is either an offensive foul, which is recorded, or something the recording does not explain, so there are no travel or double-dribble signals yet.
 
 The rules live in `src/game/officials.ts` (who stands where and when) and `src/game/officialSignals.ts` (the hands), with tests in `test/officials.test.mjs`. Sources: the [FIBA 2026 rules](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-0.pdf), the [NCAA 2024–25 men's rules](https://nbcsports.brightspotcdn.com/15/c2/e15320424538aa0c375182350c65/ncaa-2024-25-mens-rules.pdf), the [NBA 2023–24 rules](https://ak-static.cms.nba.com/wp-content/uploads/sites/4/2023/10/2023-24-NBA-Season-Official-Playing-Rules.pdf) and [three-person mechanics](https://bendigobasketball.com.au/wp-content/uploads/2019/12/3-person-officiating-basic-mechanics.pdf). Not every league's own handbook was available: for Korea, Japan, China, Australia and Germany the crew of three follows general reports on professional basketball.
 

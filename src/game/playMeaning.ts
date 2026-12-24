@@ -1,6 +1,6 @@
 import { courtPlan, parts, playSummary, usablePlay, type Answer, type RecordedPlay } from './courtActions';
 import { isNABLRules, regulationPeriods, type CompetitionRulesId } from './competitionRules';
-import { isPause, type CourtAction, type CourtFrame } from './courtTape';
+import { foulOn, isPause, type CourtAction, type CourtFrame } from './courtTape';
 
 // What a finished play was, and why it counted, in a manager's words. It reads the recorded plays up to this one and nothing
 // after it, so it can never give a result away, and it adds no facts of its own. The hints name only things a manager can
@@ -26,7 +26,7 @@ const nth = (n: number) => ['', 'first', 'second', 'third', 'fourth', 'fifth', '
 
 function callOf(action: CourtAction, play: RecordedPlay, surname: (id: string) => string) {
   const { name, look, answer, choice } = playSummary(play), plan = courtPlan(play.id), option = play.option === undefined ? undefined : plan.options[play.option];
-  if (!option || !answer) return `${name}, ${action.kind === 'foul' ? 'stopped by a foul' : 'broken up before a shot'}.`;
+  if (!option || !answer) return `${name}, ${action.kind === 'foul' ? 'stopped by a foul' : action.whistle ? 'ended by an offensive foul' : 'broken up before a shot'}.`;
   const who = (part: typeof parts[number]) => surname(play.five[parts.indexOf(part)]), doer = who(passes.has(option.id) ? option.from ?? option.by : option.by), reader = who(plan.reader);
   // Without knowing what the defence showed there is nothing to say about the choice.
   const did = !look || play.seen === undefined ? `${look ? look[0].toUpperCase() + look.slice(1) + '. ' : ''}${doer} ${answer}`
@@ -77,12 +77,14 @@ function whyOf(rows: NonNullable<ReturnType<typeof history>>, { rules, club, nam
     if (a.kind === 'make' && made / plays.length >= .7) return `${name} has worked ${made} times out of ${plays.length} for ${us}.${a.defence ? advice(other(attack), `Your defence was ${a.defence}.`) : ''}`;
     if (a.kind !== 'make' && made / plays.length <= .2) return `${name} has given ${us} ${made ? 'one basket' : 'nothing'} from ${plays.length} shots.${called ? advice(attack, 'A different attacking focus calls other plays.') : ''}`;
   }
-  if (a.kind === 'foul') {
-    const fouls = actions.filter(x => x.kind === 'foul' && x.side === a.side && x.playerId === a.playerId).length, limit = isNABLRules(rules) ? 6 : 5, name = surname(a.playerId, a.side);
+  const whistled = foulOn(a);
+  if (whistled) {
+    const { side, id } = whistled, limit = isNABLRules(rules) ? 6 : 5, name = surname(id, side);
+    const fouls = actions.filter(x => { const one = foulOn(x); return one?.side === side && one.id === id; }).length;
     if (fouls >= limit) return `That is ${name}’s ${nth(fouls)} foul, which is the limit.`;
-    if (fouls === limit - 1) return `That is ${name}’s ${nth(fouls)} foul. One more is the limit.${advice(a.side, 'You may want to sit them.')}`;
-    if (fouls === 3 && period < regulationPeriods(rules) / 2) return `${name} has three fouls before half-time.${advice(a.side, 'You may want to sit them.')}`;
-    return;
+    if (fouls === limit - 1) return `That is ${name}’s ${nth(fouls)} foul. One more is the limit.${advice(side, 'You may want to sit them.')}`;
+    if (fouls === 3 && period < regulationPeriods(rules) / 2) return `${name} has three fouls before half-time.${advice(side, 'You may want to sit them.')}`;
+    if (a.kind === 'foul') return;
   }
   if (a.kind === 'block' || a.kind === 'steal') {
     const count = actions.filter(x => x.kind === a.kind && x.side === a.side && x.playerId === a.playerId).length;

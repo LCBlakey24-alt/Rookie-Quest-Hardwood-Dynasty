@@ -8,7 +8,9 @@ export type ImpactLoss = { side: End; playerId: string; kind: LossKind };
 // Compact and sparse: only players credited or charged appear. Player points and minutes are in the box score.
 type ImpactRow = [playerId: string, pointsFromAssists: number, replyPointsAfterTurnovers: number, replyPointsAfterMisses: number];
 export type ImpactLedger = { home: ImpactRow[]; away: ImpactRow[] };
-export type TripEvidence = { points: number; play?: PlayTrip; assister?: string; loss?: Omit<ImpactLoss, 'side'> };
+export type TripEvidence = { points: number; play?: PlayTrip; assister?: string;
+  /** What the assisted basket was worth, when the trip scored more than that. */
+  assisted?: number; loss?: Omit<ImpactLoss, 'side'> };
 
 const emptyLedger = (): ImpactLedger => ({ home: [], away: [] });
 
@@ -29,7 +31,7 @@ export function impactCollector(previous?: ImpactLoss) {
     ledger,
     get pending() { return pending; },
     record(side: End, trip: TripEvidence) {
-      if (trip.assister) accumulate(ledger, side, trip.assister, 1, trip.points);
+      if (trip.assister) accumulate(ledger, side, trip.assister, 1, trip.assisted ?? trip.points);
       if (pending && pending.side !== side) {
         accumulate(ledger, pending.side, pending.playerId, pending.kind === 'turnover' ? 2 : 3, trip.points);
       }

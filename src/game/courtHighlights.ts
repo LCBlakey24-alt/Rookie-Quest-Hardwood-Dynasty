@@ -6,7 +6,7 @@ export function isCourtHighlight(frame: CourtFrame, rules?: CompetitionRulesId):
   const { action, homeScore, awayScore, period } = frame;
   if (action.kind === 'timeout' || action.kind === 'block' || action.kind === 'steal' || (action.kind === 'substitution' && !action.routine)) return true;
   if (!action.points) return false;
-  if (action.kind === 'make' && (action.points === 3 || (action.zone === 'rim' && action.assistId))) return true;
+  if (action.kind === 'make' && (action.points === 3 || action.whistle || (action.zone === 'rim' && action.assistId))) return true;
 
   // The recording stores the score after the event. Use the scoring side's
   // margin to catch equalisers and go-ahead baskets, including free throws.

@@ -4,15 +4,15 @@
 
 /** Whose rule book a crew works from. */
 export type Code = 'world' | 'college' | 'pro';
-export type Contact = 'hands' | 'blocking' | 'pushing' | 'holding' | 'checking';
-export type Call = { name: 'ball' | 'chop' | 'stop' | 'foul' | 'attempt' | 'three' | 'two' | 'spot' | 'substitution' | 'beckon' | 'timeout' | 'bonus' }
+export type Contact = 'hands' | 'blocking' | 'pushing' | 'holding' | 'checking' | /** An attacker with the ball running into a defender. */ 'charging';
+export type Call = { name: 'ball' | 'chop' | 'stop' | 'foul' | 'attempt' | 'three' | 'two' | 'spot' | 'substitution' | 'beckon' | 'timeout' | 'bonus' | /** College only: the basket stands although a foul was called. */ 'counts' }
   /** The number of free throws: shown at once, to the table, by the Lead to the players and by the Centre. */
   | { name: 'award' | 'throws' | 'passive'; count: number }
   /** One step of a player's number. A hand turned round shows tens. */
   | { name: 'number'; right: number | 'fist'; left?: number; turned?: boolean; value: string }
   | { name: 'contact'; kind: Contact }
   /** Which way play goes next, +1 or -1 along the court. */
-  | { name: 'direction'; toward: 1 | -1; /** The side that had the ball keeps it. */ kept?: boolean };
+  | { name: 'direction'; toward: 1 | -1; /** The side that had the ball keeps it. */ kept?: boolean; /** The attackers' own foul: a closed fist, under the world's rules. */ fist?: boolean };
 
 type Vec = [number, number, number];
 /** How far each finger is folded, thumb first, 0 straight to 1 closed, and how far they are spread. */
@@ -57,12 +57,17 @@ export function armsFor(call: Call, code: Code, gone: number, ahead: Vec): Arms 
     // Two fingers dropped from the wrist, like a flag.
     case 'two': return right(arm([.88, -.3, .25], [.05, 1, .16], front, fingers(2, code), 1.25 * beat(gone, .5)));
     case 'direction': {
-      const way = ahead.map(n => n * call.toward) as Vec, point: Arm = { upper: [way[0], way[1] + .02, way[2]], lower: [way[0], way[1] + .05, way[2]], palm: floor, hand: pointing, wrist: 0 };
+      const way = ahead.map(n => n * call.toward) as Vec, point: Arm = { upper: [way[0], way[1] + .02, way[2]], lower: [way[0], way[1] + .05, way[2]], palm: floor, hand: call.fist ? fist : pointing, wrist: 0 };
       return way[0] > 0 ? { left: point } : { right: point };
     }
     case 'spot': return right(arm([.6, -.8, .2], [.5, -.85, .25], back, pointing));
     case 'award': return right(code === 'college' ? aside(fingers(call.count, code)) : arm([.62, .5, .25], [.45, .9, .15], front, fingers(call.count, code)));
     case 'bonus': return both(aside(pointing));
+    // The fist comes down from above the head and the hand hangs from the wrist.
+    case 'counts': {
+      const down = ease(gone, .25, .5);
+      return right(arm(mix([.2, 1, .1], [.5, .1, .85], down), mix([-.04, 1, .1], [-.05, -.3, 1], down), mix(front, floor, down), down < .5 ? fist : together, 1.1 * down));
+    }
     case 'number': {
       const palm = call.turned ? back : front, one = shoulder(call.right === 'fist' ? fist : fingers(call.right, code), palm);
       return call.left === undefined ? right(one) : pair(shoulder(fingers(call.left, code), palm), one);
@@ -81,6 +86,13 @@ export function armsFor(call: Call, code: Code, gone: number, ahead: Vec): Arms 
   }
   function contact(kind: Contact, time: number): Arms {
     switch (kind) {
+      case 'charging': {
+        // A hand behind the head in college, a punch in the professional game, a fist into the palm everywhere else.
+        if (code === 'college') return right(arm([.86, .4, -.16], [-.84, .28, -.5], front, together));
+        const punch = beat(time, .62);
+        if (code === 'pro') return right(arm(mix([.3, -.8, .2], [.06, .02, 1], punch), mix([-.05, .3, 1], [0, .02, 1], punch), floor, fist));
+        return pair(arm([.2, -.72, .58], [-.66, .26, .74], inward, together), arm(mix([.62, -.7, .1], [.26, -.72, .56], punch), mix([-.1, .32, .94], [-.8, .24, .62], punch), inward, fist));
+      }
       // Hands on hips.
       case 'blocking': return both(arm([.86, -.62, -.2], [-.72, -.62, .3], inward, show(.7, .7, .7, .7, .7, 0), -.5));
       case 'pushing': {
@@ -116,7 +128,7 @@ export function numberSteps(number: string, code: Code): Extract<Call, { name: '
 }
 
 const throws = ['', 'One free throw', 'Two free throws', 'Three free throws'];
-/** The call in words, for the flat court and for anyone who does not know the signals. The kind of contact is not in the recording, so it is never put into words. */
+/** The call in words, for the flat court and for anyone who does not know the signals. The kind of contact is not in the recording, so it is never put into words, unless it was the attacker's own foul. */
 export function callText(call: Call): string | undefined {
   switch (call.name) {
     case 'attempt': return 'Three-point attempt';
@@ -127,9 +139,11 @@ export function callText(call: Call): string | undefined {
     case 'number': return `Foul: number ${call.value}`;
     case 'award': case 'throws': case 'passive': return throws[call.count];
     case 'bonus': return 'Bonus free throw';
+    case 'counts': return 'The basket counts';
     case 'spot': return 'Throw-in';
     case 'direction': return call.kept ? 'Throw-in' : 'Other way';
     case 'substitution': case 'beckon': return 'Substitution';
+    case 'contact': return call.kind === 'charging' ? 'Offensive foul' : undefined;
     case 'timeout': return 'Timeout';
     case 'chop': return 'Clock on';
   }

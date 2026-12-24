@@ -27,6 +27,9 @@ export type CourtAction = {
   /** Which free throws of the trip went in, in the order they were taken. Trips recorded before this existed lack it. */
   made?: boolean[];
   offensive?: boolean;
+  /** A foul called on a play that has another name: the attacker's own on a turnover, or contact on a shot that still went
+   * in. `team` says whether it counts towards the team's fouls. Matches before engine 9 have neither. */
+  whistle?: { by: string; team: boolean };
   /** A change the bench makes as a matter of course, not one the manager asked for or a player fouling out. */
   routine?: true;
   /** The basketball play that led here: who ran it, what the defence showed and what was chosen. Matches recorded before
@@ -44,6 +47,15 @@ export function throwsMade(a: Pick<CourtAction, 'attempts' | 'points' | 'made'>)
   if (Array.isArray(a.made) && a.made.length === taken && a.made.every(shot => typeof shot === 'boolean') && a.made.filter(Boolean).length === points) return a.made;
   return Array.from({ length: taken }, (_, i) => i < points);
 }
+
+/** Who was called for a foul on this play, if anybody. */
+export function foulOn(a: CourtAction): { side: Side; id: string; team: boolean } | undefined {
+  if (a.kind === 'foul') return { side: a.side, id: a.playerId, team: true };
+  if (a.whistle) return { side: a.kind === 'make' ? a.side === 'home' ? 'away' : 'home' : a.side, id: a.whistle.by, team: a.whistle.team };
+}
+
+/** A foul stopped the play with the ball still in the attacker's hands, whichever side the foul was on. */
+export const heldUp = (a: CourtAction) => a.kind === 'foul' || (a.kind === 'turnover' && !!a.whistle);
 
 /** Whether the ball is dropping through the ring as the action ends. Points alone cannot say: a trip to the line may score
  * and still end with a miss. */
@@ -93,6 +105,8 @@ function validPlay(a: CourtAction, same: string[], other: string[]) {
   if (a.zone !== undefined && !shotZones.includes(a.zone)) return false;
   if (a.finish !== undefined && !(a.zone === 'rim' && Object.hasOwn(rimFinishLabels, a.finish))) return false;
   if (a.spot !== undefined && !courtSpots.some(s => s.id === a.spot && s.zone === a.zone)) return false;
+  if (a.whistle !== undefined && !(typeof a.whistle?.team === 'boolean' &&
+    (a.kind === 'make' ? other.includes(a.whistle.by) : a.kind === 'turnover' && a.whistle.by === a.playerId))) return false;
   if (a.kind === 'timeout') return same.includes(a.playerId) && a.secondaryId === undefined;
   if (a.kind === 'substitution') {
     // A manual change is already applied at the start of the minute.
@@ -145,7 +159,7 @@ export function courtFrames(tape: CourtTape | undefined, lines: readonly string[
         onCourt[side] = own.flatMap(id => id !== playerId ? [id] : secondaryId ? [secondaryId] : []);
       }
       const shot = frames.at(-1);
-      if (action.kind === 'rebound' && shot && shot.period === period && (shot.action.kind === 'miss' || shot.action.kind === 'block')) shot.board = { side, id: playerId };
+      if (action.kind === 'rebound' && shot && shot.period === period && (['miss', 'block', 'freeThrows'].includes(shot.action.kind))) shot.board = { side, id: playerId };
       scores[side] += action.points ?? 0;
       frames.push({ index, period, ...onCourt, homeScore: scores.home, awayScore: scores.away, action: withUsablePlay(action, own, onCourt[side === 'home' ? 'away' : 'home']) });
     }

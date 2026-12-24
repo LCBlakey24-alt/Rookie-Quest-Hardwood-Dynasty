@@ -32,7 +32,7 @@ test('real possessions use temporary fatigue: lower shot quality and more turnov
   const exhausted = {...rested, strain:Object.fromEntries(home.roster.map(p=>[p.id,65]))};
   const total = (side) => {
     let chances = 0, attempts = 0, turnovers = 0;
-    for(let seed=1;seed<=16;seed++) {
+    for(let seed=1;seed<=60;seed++) {
       const game = engine.playPossessionPeriod(side,defence,rng.createSeededRng(seed));
       for(const player of game.homeBoxScore) {
         for (const q of Object.values(player.shooting.quality ?? {})) { chances += q.expectedMakes; attempts += q.coveredAttempts; }

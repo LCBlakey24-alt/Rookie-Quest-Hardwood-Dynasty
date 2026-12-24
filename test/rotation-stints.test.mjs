@@ -37,7 +37,7 @@ const mean = values => values.reduce((total, value) => total + value, 0) / value
 test('from engine 8 the automatic rotation plays people in stints instead of changing the five every minute', () => {
   for (const [rules, seed] of [[BSBL_RULES, 5], [BSBL_RULES, 6], [NABL_RULES, 7]]) {
     const before = played(teams[2], teams[3], rules, seed, 7), now = played(teams[2], teams[3], rules, seed);
-    assert.equal(now.match.engineVersion, 8);
+    assert.ok(now.match.engineVersion >= 8);
     for (const end of ['home', 'away']) {
       assert.ok(mean(stints(before.minutes, end)) < 2.2, 'the older rule changed most of the five every minute');
       assert.ok(mean(stints(now.minutes, end)) > 4, `stints average ${mean(stints(now.minutes, end)).toFixed(1)} minutes`);
@@ -84,7 +84,7 @@ test('a saved match carries who is on the floor, continues the same way after a 
     assert.equal(validLiveCoaching({ ...straight, onCourt: { ...straight.onCourt, home } }, match, teams[0].id), false);
   }
   // A match begun before engine 8 has no such record and is still a good save.
-  const { onCourt: _onCourt, timeouts: _timeouts, ...older } = straight;
+  const { onCourt: _onCourt, timeouts: _timeouts, ball: _ball, ...older } = straight;
   assert.ok(validLiveCoaching(older, { ...match, engineVersion: 7 }, teams[0].id));
 });
 

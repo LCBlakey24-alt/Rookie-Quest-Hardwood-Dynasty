@@ -20,11 +20,11 @@ export function playSounds(frame: CourtFrame, neutral = false, heard = 0): Sound
   const swing = after >= 0 && after - (action.points ?? 0) <= 0 ? .2 : 0;
   switch (action.kind) {
     case 'make':
-      return [{ sound: 'swish', volume: 1 }, reaction(home, neutral, (action.points === 3 ? .75 : .45) + swing, .12)];
+      return [...(action.whistle ? [{ sound: 'whistle', volume: .8, delay: .1 } as const] : []), { sound: 'swish', volume: 1 }, reaction(home, neutral, (action.points === 3 ? .75 : .45) + swing, .12)];
     case 'miss': return [{ sound: 'rim', volume: .8 }];
     case 'block': return [{ sound: 'block', volume: 1 }, reaction(home, neutral, .6, .08)];
     case 'steal': return [reaction(home, neutral, .4)];
-    case 'turnover': return neutral ? [] : [reaction(!home, false, .28)];
+    case 'turnover': return action.whistle ? [{ sound: 'whistle', volume: .8 }, ...(neutral ? [] : [reaction(!home, false, .28, .2)])] : neutral ? [] : [reaction(!home, false, .28)];
     case 'foul': return [{ sound: 'whistle', volume: .8 }];
     case 'freeThrows': {
       // A court that shows every throw has sounded the earlier ones already. What is left is heard now, in the order it was taken.

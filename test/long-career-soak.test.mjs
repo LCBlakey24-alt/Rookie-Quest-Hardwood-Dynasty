@@ -183,7 +183,7 @@ test('budgeted British career: forty real rollovers, yearly match/salary data, d
       assert.equal(accepted.outOfWork,undefined);
       history=transferClubOffice({...history,boardEmployment:board},club,replacement,accepted);
       assert.deepEqual(history.rivalRosters[club.id].map(({id})=>id),club.roster.map(({id})=>id));
-      assert.deepEqual(history.rivalRosters[replacement.id],replacement.roster);
+      assert.equal(history.rivalRosters[replacement.id],undefined,'the club now managed is no rival');
       assert.equal(history.managerRecord.seasonsCompleted,year);
       club=replacement; board=accepted; routine=defaultRoutine;
     }

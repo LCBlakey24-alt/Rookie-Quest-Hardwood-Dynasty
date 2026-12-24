@@ -132,19 +132,19 @@ test('each recorded play names the ten on the floor, the shooter, the last passe
 
 test('watching a match never changes it, and older engines never run a play', () => {
   const [home, away] = [side(teams[0]), side(teams[1])];
-  for (const version of [5, 6, 7, 8]) {
+  for (const version of [5, 6, 7, 8, 9]) {
     const quiet = playPossessionPeriod(home, away, createSeededRng(4), false, version, true, { possessionsPerSide: 50, neutralVenue: true }, undefined, false, false, true, true, true);
     const { actions, result } = record(home, away, 50, 4, version);
     assert.deepEqual(result, quiet);
     assert.equal(actions.some(action => action.play), version >= 7);
   }
-  assert.ok([3, 4, 5, 6, 7, 8].every(isPossessionEngine) && ![2, 9, undefined, '7'].some(isPossessionEngine));
-  assert.equal(LATEST_POSSESSION_ENGINE, 8);
+  assert.ok([3, 4, 5, 6, 7, 8, 9].every(isPossessionEngine) && ![2, 10, undefined, '7'].some(isPossessionEngine));
+  assert.equal(LATEST_POSSESSION_ENGINE, 9);
 });
 
 test('a match half played on an older engine finishes on it', () => {
   const [home, away] = teams;
-  for (const version of [5, 6, 7, 8]) {
+  for (const version of [5, 6, 7, 8, 9]) {
     const match = startMatch(home, away, { tipOffOnly: true, competitionRulesId: 'BSBL', engineVersion: version, rng: createSeededRng(3) }), rng = createSeededRng(77);
     let live = startLiveCoaching(match, 'home');
     for (let i = 0; i < 6; i++) live = tickLiveCoaching(match, live, rng);
@@ -155,10 +155,12 @@ test('a match half played on an older engine finishes on it', () => {
     const plays = live.court.minutes.flatMap(minute => minute.plays).map(({ action }) => action), frames = courtFrames(live.court, live.feed);
     assert.equal(plays.some(action => action.play), version >= 7);
     assert.deepEqual(frames.map(({ action }) => action), plays, 'every recorded play passes its own check');
-    // Only engine 8 keeps a five on for a stint, and a match begun before it never starts to.
-    assert.equal(live.onCourt !== undefined, version === 8);
+    // Engine 8 and later keep a five on for a stint, and a match begun before it never starts to.
+    assert.equal(live.onCourt !== undefined, version >= 8);
+    assert.equal(live.ball !== undefined, version >= 9);
+    if (version < 9) assert.ok(!plays.some(action => action.whistle));
     const fives = live.court.minutes.map(minute => minute.home), changed = fives.slice(1).filter((five, i) => five.some(id => !fives[i].includes(id))).length;
-    assert.ok(version === 8 ? changed <= 5 : changed >= 8, `engine ${version} changed its five after ${changed} of 9 minutes`);
+    assert.ok(version >= 8 ? changed <= 5 : changed >= 8, `engine ${version} changed its five after ${changed} of 9 minutes`);
   }
 });
 

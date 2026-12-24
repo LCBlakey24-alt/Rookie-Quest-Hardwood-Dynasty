@@ -16,13 +16,14 @@ export function weakHandCampCandidate(player: Player) {
 
 export function campOptions(team: Team) {
   const projection = projectOffseasonRoster(team);
-  const incumbents = new Set(team.roster.filter((player) => player.contract?.annualWage !== 0).map(({ id }) => id));
+  // The camp opens the day after the last game, so nobody who ended the season hurt can take part.
+  const incumbents = new Set(team.roster.filter((player) => player.contract?.annualWage !== 0 && !player.injury).map(({ id }) => id));
   return projection.team.roster.filter((player) => incumbents.has(player.id))
     .map((player) => ({ player, ...weakHandCampCandidate(player) })).filter(({ gain }) => gain > 0);
 }
 
 export function completeOffseasonCamp(team: Team, returning: Team, selectedId: string | undefined, completedSeason: number): Team {
-  if (!selectedId || !team.roster.some((p) => p.id === selectedId && p.contract?.annualWage !== 0)) return returning;
+  if (!selectedId || !team.roster.some((p) => p.id === selectedId && p.contract?.annualWage !== 0 && !p.injury)) return returning;
   const player = returning.roster.find((p) => p.id === selectedId);
   if (!player || (player.lastHandCamp?.season ?? 0) >= completedSeason) return returning;
   const { hand, before, after, current, gain } = weakHandCampCandidate(player);

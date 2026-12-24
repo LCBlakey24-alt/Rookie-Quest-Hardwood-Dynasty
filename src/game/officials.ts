@@ -4,7 +4,7 @@ import { naturalClock } from './courtClock';
 import { footAt, planFeet, type Fall, type Feet, type Walk } from './courtFeet';
 import { atLine, ballPath, lineLayout, playerPath, reboundCatch, releaseAt, serveSpot, shooter, shot, type BallPhase, type Point, type Side, type Transition } from './courtMotion';
 import { toFloor, type Vec } from './courtStage';
-import { isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
+import { heldUp, isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import { armsFor, numberSteps, type Arm, type Call, type Code, type Contact } from './officialSignals';
 
 // The three referees of a match: who they are, where they stand and run, and what they signal and when. Every league in the
@@ -151,6 +151,22 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
     }
   }
   let report: Report | undefined;
+  /** What the contact may have been. The recording does not say. */
+  const likely = (id: string, shooting: boolean): Contact => {
+    const kinds: Contact[] = shooting ? ['hands', 'hands', 'blocking', 'pushing'] : ['checking', 'holding', 'blocking', 'pushing'];
+    return kinds[hash(`official-contact:${id}:${frame?.index ?? 0}`) % kinds.length];
+  };
+  /** To the scorer's table: the number, what kind of contact it was, and what comes of it. Gives back when it is over. */
+  const toTheTable = (who: number, side: 'home' | 'away', id: string, kind: Contact, closing: Call, begin: number) => {
+    const steps = numberSteps(fixture.number(side, id), code), each = steps.length > 1 ? .66 : .9;
+    let s = begin;
+    for (const step of steps) { call(who, step, s, s + each - (steps.length > 1 ? .04 : .05)); s += each; }
+    call(who, { name: 'contact', kind }, s, s + .9);
+    call(who, closing, s + .95, s + 1.75);
+    report = { who, from: begin - .7, to: s + 1.75 };
+    shift(begin - .5, switchOut(posting, who));
+    return s + 1.75;
+  };
   const throwing = a?.kind === 'freeThrows', turns = throwing ? lineLayout(a.attempts).starts.map(start => clock.at(start)) : [];
   // Between two throws the Lead steps under the board, takes the ball and bounces it back.
   const serves = timing?.served ?? turns.slice(0, -1).map(start => { const from = start + atLine.routine + atLine.flight + atLine.take; return { from, to: from + atLine.hold }; });
@@ -160,37 +176,52 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
   else if (shot(a)) {
     const three = a.points === 3 || a.zone === 'corner' || a.zone === 'above', who = (contested?.[2] ?? 0) * posting.strong >= 0 ? holder('trail') : holder('centre');
     if (three) call(who, { name: 'attempt' }, launch + .05, arrival + (a.kind === 'make' ? .18 : .05));
-    if (a.kind === 'make') {
+    if (a.kind === 'make' && a.whistle) {
+      // Fouled on the way up and it still went in: the basket stands and there is one throw to come. The whistle waits for the
+      // ball to drop. Any earlier and the fist would say that the shot was good.
+      const one: Call = { name: 'award', count: 1 }, whose = a.side === 'home' ? 'away' : 'home', landed = arrival + .75;
+      call(who, { name: 'foul' }, arrival + .08, landed);
+      const counts: Call | undefined = three ? { name: 'three' } : code === 'world' ? { name: 'two' } : code === 'college' ? { name: 'counts' } : undefined;
+      if (counts) call(who, counts, landed + .05, landed + .75);
+      call(who, one, landed + (counts ? .8 : .1), landed + 1.35);
+      toTheTable(who, whose, a.whistle.by, likely(a.whistle.by, true), one, landed + 1.85);
+    } else if (a.kind === 'make') {
       if (three) call(who, { name: 'three' }, arrival + .14, arrival + 1.5);
       else if (code === 'world') call(who, { name: 'two' }, arrival + .16, arrival + 1.2);
       shift(arrival + .3, changeEnds(posting));
     }
   } else if (a.kind === 'steal') shift(arrival + .2, changeEnds(posting));
   else if (a.kind === 'rebound' && !a.offensive) shift(launch + .2, changeEnds(posting));
-  else if (a.kind === 'turnover') {
+  else if (heldUp(a)) {
+    const who = nearest(contested ? [contested[0], contested[2]] : ballAt(launch));
+    call(who, { name: 'foul' }, launch + .1, launch + 1.05);
+    if (a.whistle) {
+      // The attacker's own foul: no throws, and the ball goes the other way.
+      const back: Call = { name: 'direction', toward: flip(posting.end), ...(code === 'world' && { fist: true }) };
+      if (code === 'world') call(who, back, launch + 1.1, launch + 1.85);
+      else { call(who, { name: 'contact', kind: 'charging' }, launch + 1.1, launch + 1.75); call(who, back, launch + 1.8, launch + 2.4); }
+      const done = toTheTable(who, a.side, a.whistle.by, 'charging', back, launch + 2.5);
+      shift(done, changeEnds(posting));
+    } else {
+      const shots = a.zone ? a.zone === 'corner' || a.zone === 'above' ? 3 : 2 : follows?.action.kind === 'freeThrows' ? 2 : 0;
+      // A college side in the bonus may have one shot and earn a second, which has a signal of its own.
+      const award: Call = !shots ? { name: 'spot' } : code === 'college' && !a.zone ? { name: 'bonus' } : { name: 'award', count: shots };
+      call(who, award, launch + 1.1, launch + 1.85);
+      toTheTable(who, a.side, a.playerId, likely(a.playerId, !!a.zone), shots ? award : { name: 'direction', toward: posting.end, kept: true }, launch + 2.5);
+    }
+  } else if (a.kind === 'turnover') {
     const who = nearest(toFloor(to.ball).filter((_, i) => i !== 1) as [number, number]);
     call(who, { name: 'stop' }, launch + .3, launch + 1.1);
     call(who, { name: 'direction', toward: flip(posting.end) }, launch + 1.15, launch + 2.1);
     shift(launch + 1.7, changeEnds(posting));
-  } else if (a.kind === 'foul') {
-    const who = nearest(contested ? [contested[0], contested[2]] : ballAt(launch));
-    const shots = a.zone ? a.zone === 'corner' || a.zone === 'above' ? 3 : 2 : follows?.action.kind === 'freeThrows' ? 2 : 0;
-    // A college side in the bonus may have one shot and earn a second, which has a signal of its own.
-    const award: Call = !shots ? { name: 'spot' } : code === 'college' && !a.zone ? { name: 'bonus' } : { name: 'award', count: shots };
-    call(who, { name: 'foul' }, launch + .1, launch + 1.05);
-    call(who, award, launch + 1.1, launch + 1.85);
-    // Then to the table: the number, what kind of contact it was, and what comes of it. The recording does not say what kind.
-    let s = launch + 2.5;
-    const steps = numberSteps(fixture.number(a.side, a.playerId), code), kinds: Contact[] = a.zone ? ['hands', 'hands', 'blocking', 'pushing'] : ['checking', 'holding', 'blocking', 'pushing'];
-    for (const step of steps) { call(who, step, s, s + (steps.length > 1 ? .62 : .85)); s += steps.length > 1 ? .66 : .9; }
-    call(who, { name: 'contact', kind: kinds[hash(`official-contact:${a.playerId}:${frame?.index ?? 0}`) % kinds.length] }, s, s + .9);
-    call(who, shots ? award : { name: 'direction', toward: posting.end, kept: true }, s + .95, s + 1.75);
-    report = { who, from: launch + 1.8, to: s + 1.75 };
-    shift(launch + 2, switchOut(posting, who));
   } else if (throwing) {
-    const attempts = a.attempts ?? 2, last = before?.action.kind === 'foul' ? before.action : undefined;
+    // A foul-out puts a substitution between the whistle and the line.
+    let k = previous;
+    while (frames[k]?.action.kind === 'substitution') k--;
+    const attempts = a.attempts ?? 2, last = frames[k]?.action;
     // How many a bonus is worth is only known once the first has gone in, so nobody shows a number for one.
-    const known = code !== 'college' || (last ? !!last.zone : attempts !== 1) ? last?.zone ? last.zone === 'corner' || last.zone === 'above' ? 3 : 2 : attempts : 0;
+    const one = last?.kind === 'make' && !!last.whistle, given = last?.kind === 'foul' ? last : undefined;
+    const known = one ? 1 : code !== 'college' || (given ? !!given.zone : attempts !== 1) ? given?.zone ? given.zone === 'corner' || given.zone === 'above' ? 3 : 2 : attempts : 0;
     // Before every throw the Lead shows how many are left, and in the world game the Centre holds the same number up until it is taken.
     turns.forEach((start, k) => {
       const left = Math.max(known, attempts) - k, final = k === turns.length - 1, goes = final ? launch : start + atLine.routine;
