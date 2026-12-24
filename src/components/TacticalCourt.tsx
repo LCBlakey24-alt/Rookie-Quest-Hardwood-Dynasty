@@ -200,18 +200,34 @@ export function TacticalCourt(props: Props) {
   const { layer, progress } = useMovement(frame,last,previous,scene,props,cut,flight);
   const a = frame?.action;
   // The match so far counts only what has been shown: never the play that is still running.
+  // The table goes beside the court only where the panel is tall enough for it and the longest description of a play. That is
+  // asked of the panel's own height, which the court sets, so that it does not come and go from one play to the next.
+  const studio = useRef<HTMLDivElement>(null), [roomy, setRoomy] = useState(false);
+  useEffect(() => {
+    const panel = studio.current;
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setRoomy(getComputedStyle(panel).display === 'flex' && panel.clientHeight >= 48.5 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const watching = new ResizeObserver(measure);
+    watching.observe(panel);
+    measure();
+    return () => watching.disconnect();
+  }, []);
   const revealed = replay ? [] : frames.slice(0,pending ? position : position+1).filter(one => one.index < lines.length);
   const soFar = revealed.length ? gameSoFar(revealed) : undefined;
+  const thrown = useRef({ play: '', count: 0 });
   const { onThrow } = props, running = [position,props.iteration ?? 0,pending && !quiet].join('/'), index = frame?.index ?? -1;
   useEffect(() => {
     // A trip to the line is one play with a throw or three in it. Say when each of the earlier ones lands.
     if (!onThrow || a?.kind !== 'freeThrows' || !running.endsWith('true')) return;
-    const lands = throwsLand(a), made = throwsMade(a);
-    let told = 0, next = 0;
+    // The count lives outside this effect: the plays are rebuilt whenever the match moves on behind the court, and a trip
+    // that is half over must not say its first throw twice.
+    const lands = throwsLand(a), made = throwsMade(a), said = thrown.current;
+    if (said.play !== running) { said.play = running; said.count = 0; }
+    let next = 0;
     const watch = () => {
       const now = progress();
-      while (told < lands.length && now >= lands[told]) onThrow(made[told++],index);
-      if (told < lands.length) next = requestAnimationFrame(watch);
+      while (said.count < lands.length && now >= lands[said.count]) onThrow(made[said.count++],index);
+      if (said.count < lands.length) next = requestAnimationFrame(watch);
     };
     next = requestAnimationFrame(watch);
     return () => cancelAnimationFrame(next);
@@ -385,7 +401,7 @@ export function TacticalCourt(props: Props) {
         </div>)}
       </div>
     </div>
-    <div className="court-studio">
+    <div className="court-studio" ref={studio}>
       <div className="court-feature" key={(recap?.frame ?? frame)?.index}>
         <div className="court-kicker">
           {frame ? <><span>{(between || recap) && 'Last play · '}{livePeriodLabel((recap?.frame ?? frame).period,props.rules)} · Play {(recap?.position ?? position)+1}</span>
@@ -420,7 +436,7 @@ export function TacticalCourt(props: Props) {
         </div>}
         {recap && <p className="court-now">{early && scene.attack ? <><b>{props[scene.attack].shortName}</b> in possession</> : pending || !a ? 'Loose ball' : <><b>{playLabel(a)}</b> {nameOf(a.playerId,a.side)}</>}</p>}
       </div>
-      {soFar && <table className="court-sofar">
+      {soFar && roomy && <div className="court-sofar-room"><table className="court-sofar">
         <caption>{soFar.run ? <><b>{props[soFar.run.side].shortName}</b> on a {soFar.run.points}–0 run</> : 'Match so far'}</caption>
         <thead><tr><td />{teams.map(side => <th key={side} scope="col">{props[side].shortName}</th>)}</tr></thead>
         <tbody>
@@ -434,7 +450,7 @@ export function TacticalCourt(props: Props) {
             return <td key={side}>{top ? <>{nameOf(top.id,side).trim().split(/\s+/).at(-1)} <b>{top.points}</b></> : '–'}</td>;
           })}</tr>
         </tbody>
-      </table>}
+      </table></div>}
       {controls}
       <small className="court-disclosure">Recorded plays · Illustrated movement</small>
     </div>

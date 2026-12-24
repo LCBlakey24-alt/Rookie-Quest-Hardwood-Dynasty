@@ -82,6 +82,15 @@
 .form-scores small { display: block; font-size: .76rem; color: var(--ui-9); }
 .form-scores svg { color: var(--club-accent); }
 .gm-dashboard-result > button { width: 100%; margin: 0; }
+.form-leaders { margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--ui-4); }
+.form-leaders h4 { margin: 0 0 .35rem; font-size: .76rem; letter-spacing: .09em; text-transform: uppercase; color: var(--ui-9); }
+.form-leaders ul { list-style: none; margin: 0; padding: 0; }
+.form-leaders li { display: flex; align-items: center; gap: .65rem; padding: .42rem 0; border-bottom: 1px solid var(--ui-3); }
+.form-leaders li:last-child { border-bottom: 0; }
+.form-leaders .player-portrait { flex: none; width: 2.6rem; height: auto; aspect-ratio: 5 / 6; border: 0; border-radius: 3px; }
+.form-leaders span { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.form-leaders small { display: block; font-size: .76rem; font-weight: 500; color: var(--ui-9); text-transform: capitalize; }
+.form-leaders strong { margin-inline-start: auto; font-size: 1.28rem; color: var(--ui-11); }
 @container (max-width: 20rem) {
   .form-scores button > img { display: none; }
 }

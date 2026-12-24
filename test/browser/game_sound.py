@@ -136,13 +136,30 @@ def play_by_play(browser):
     heard(page, 'whistle')
     page.wait_for_function('["swish.ogg", "rim.ogg"].every(name => heard.some(s => s.name === name))', timeout=60000)
     button(page, 'Pause and Coach').click()
-    # Every basket shown so far was heard once: scores and swishes agree, free throws one point at a time.
-    page.wait_for_timeout(1200)
-    feed = page.locator('.live-feed li').all_inner_texts()
-    points = sum(int(m.group(1)) for line in feed if (m := re.search(r'makes (\d)/\d free', line)))
-    baskets = sum(1 for line in feed if ' scores ' in line) + points
-    swishes = page.evaluate('heard.filter(s => s.name === "swish.ogg").length')
-    assert baskets and swishes == baskets, (swishes, baskets, feed)
+    # Every basket shown so far was heard once. A trip to the line is shown throw by throw, so each of its throws is heard as it
+    # reaches the ring, all but the last of them before the line that sums the trip up.
+    def tally():
+        page.wait_for_timeout(1200)
+        feed = page.locator('.live-feed li').all_inner_texts()
+        points = sum(int(m.group(1)) for line in feed if (m := re.search(r'makes (\d)/\d free', line)))
+        baskets = sum(1 for line in feed if ' scores ' in line) + points
+        for line in feed:
+            trip = re.search(r'(?:(\d)|two|one-and-one) free throws\.', line)
+            if trip or re.search(r'makes \d/\d free| scores | misses |rebound|turnover|steal|block', line):
+                break
+        seen = (int(trip.group(1)) if trip.group(1) else 2) - 1 if feed and trip else 0
+        return baskets, seen, page.evaluate('heard.filter(s => s.name === "swish.ogg").length'), feed
+    baskets, seen, swishes, feed = tally()
+    assert baskets <= swishes <= baskets + seen, (swishes, baskets, seen, feed)
+    # Between plays the two agree exactly, one point at a time for free throws.
+    for _ in range(15):
+        if baskets and not seen:
+            break
+        button(page, 'Resume Play').click()
+        page.wait_for_timeout(600)
+        button(page, 'Pause and Coach').click()
+        baskets, seen, swishes, feed = tally()
+    assert baskets and not seen and swishes == baskets, (swishes, baskets, seen, feed)
     assert not page.errors, page.errors
     page.close()
 

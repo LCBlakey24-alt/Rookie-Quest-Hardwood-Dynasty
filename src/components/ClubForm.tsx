@@ -3,6 +3,7 @@ import { clubForm } from '../game/clubForm';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { GameReportButton } from './GameReportButton';
+import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
 
 export function ClubForm({ team, teams, matches, openResults }: {
@@ -38,5 +39,18 @@ export function ClubForm({ team, teams, matches, openResults }: {
       })}
     </ol>
     <button className="secondary-action" onClick={openResults}>Review latest game</button>
+    {form.leaders.length > 0 && <div className="form-leaders">
+      <h4>{form.games.length === 1 ? 'Led the way' : 'Leading the way'}</h4>
+      <ul>
+        {form.leaders.map(({stat, playerId, playerName, value}) => {
+          const player = team.roster.find(p => p.id === playerId);
+          return <li key={stat}>
+            {player && <PlayerPortrait player={player} team={team} compact decorative />}
+            <span><small>{stat}{form.games.length > 1 && ' per game'}</small>{playerName}</span>
+            <strong>{value}</strong>
+          </li>;
+        })}
+      </ul>
+    </div>}
   </article>;
 }

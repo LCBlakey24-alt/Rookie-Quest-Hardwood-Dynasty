@@ -10,7 +10,7 @@ Choose **Every play** to see every recorded play, one after another, without the
 
 Choose **Full match** to watch it as it would be played. The clock runs, both sides go up and down the floor, and misses, rebounds, turnovers and free throws all take their time. A ten-minute quarter takes about ten minutes of clock, plus the stoppages. The scoreboard and the commentary show the running time, with tenths in the last ten seconds of a period. Until the ball leaves a hand, the court says only which side has it, not who will shoot or from where.
 
-Beside the court, **Match so far** counts field goals, threes, free throws, rebounds, turnovers, fouls in the period being played and each side's top scorer, and says when one side is on a run of six or more. It counts only plays the court has already shown, never the one still running.
+Beside the court, **Match so far** counts field goals, threes, free throws, rebounds, turnovers, fouls in the period being played and each side's top scorer, and says when one side is on a run of six or more. It counts only plays the court has already shown, never the one still running. The table appears where the panel beside the court is tall enough for it, and never makes the court smaller: at the largest text size on a 1080p screen, and on small windows, the panel keeps to the play and the controls.
 
 A trip to the line shows every throw. Each one has its own routine, goes in or stays out as the match recorded it, and makes its own sound as it reaches the ring. The score changes when the trip is over. A match recorded before the order of the throws was kept shows the makes first.
 

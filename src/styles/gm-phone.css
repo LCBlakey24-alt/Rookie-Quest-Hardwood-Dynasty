@@ -405,9 +405,10 @@
 @keyframes gm-badge-pop { from { transform: scale(.4); } to { transform: scale(1); } }
 @keyframes gm-toast-in { from { opacity: 0; transform: translateY(-.4rem); } to { opacity: 1; transform: none; } }
 
-/* A lock-screen style banner for what just arrived, pinned to the viewport so it shows wherever the GM has scrolled. */
+/* A lock-screen style banner for what just arrived, pinned to the viewport so it shows wherever the GM has scrolled. It drops
+   in at the top centre, clear of the record and the Phone, Email and Texts buttons in the corner of the header. */
 .gm-phone-toast {
-  position: fixed; top: max(.9rem, env(safe-area-inset-top)); right: max(.9rem, env(safe-area-inset-right)); z-index: 60; width: min(21rem, calc(100vw - 1.8rem));
+  position: fixed; top: max(.9rem, env(safe-area-inset-top)); inset-inline: 0; margin-inline: auto; z-index: 60; width: min(21rem, calc(100vw - 1.8rem));
   display: flex; align-items: stretch; border-radius: .9rem; overflow: hidden;
   background: #1a2737f2; border: 1px solid #ffffff26; box-shadow: 0 .8rem 2rem #000a; backdrop-filter: blur(8px);
 }
