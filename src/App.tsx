@@ -1,3 +1,4 @@
+import { rematchAdvice } from './game/rematchAdvice';
 import type { RecruitmentControls } from './components/RecruitmentCompare';
 import type { Nation } from './types/basketball';
 import { TransferMarket } from './components/TransferMarket';
@@ -498,6 +499,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const other = home.id === selectedTeam.id ? away : away.id === selectedTeam.id ? home : undefined;
     const selection = {
       series: other && clubBook.against(other),
+      rematch: other && rematchAdvice({team:selectedTeam,opponent:other,season:currentSeason,games:[...results,...playoffResults],archive:careerHistory.resultArchive,department:routine.department}),
+      onReviewRematch: other ? ()=>setActiveView('Tactics') : undefined,
       kits:fixtureKits(home,away,currentSeason,fixture.id,careerHistory.fixtureUniforms),
       onKits:(pair:KitPair) => setCareerHistory(history => ({...history, fixtureUniforms:{
         ...pair, season:currentSeason,fixtureId:fixture.id,homeId:home.id,awayId:away.id}}))
