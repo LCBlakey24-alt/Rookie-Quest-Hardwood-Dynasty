@@ -1,0 +1,50 @@
+"""Scroll the rookie creator and navigate search fields using a laptop keyboard."""
+import os
+from playwright.sync_api import expect, sync_playwright
+
+URL = os.getenv('GAME_URL', 'http://127.0.0.1:4173')
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
+    page = browser.new_page(viewport={'width': 1366, 'height': 768}, reduced_motion='reduce')
+    page.set_default_timeout(60000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(URL, wait_until='domcontentloaded')
+    button = lambda name: page.get_by_role('button', name=name, exact=True)
+    button('Solo Player Career').click()
+    expect(page.locator('.solo-screen')).to_be_visible()
+    page.mouse.move(700, 600)
+    page.mouse.wheel(0, 650)
+    page.wait_for_function('window.scrollY > 0')
+    page.get_by_role('textbox', name='Player name').fill('Test Rookie')
+    button('Back to main menu').click()
+    button('New GM Career').click()
+    search = page.get_by_role('searchbox', name='Search all clubs')
+    search.fill('orlando')
+    search.press('ArrowDown')
+    expect(button('View club offer: Orlando Comets')).to_be_focused()
+    search.fill('no-such-test-club')
+    search.press('ArrowDown')
+    expect(page.locator('.shortlist-switch')).to_be_focused()
+    search.fill('')
+    button('View club offer: Bristol Breakers').click()
+    button('Accept job').click()
+    nav = page.get_by_role('navigation', name='Main navigation')
+    for label, field in [('Inbox', 'Search inbox messages'), ('Free Agents', 'Search free agents'), ('Staff', 'Search staff'), ('Transfer market', 'Search players and clubs')]:
+        nav.get_by_role('button', name=label, exact=True).click()
+        if label == 'Staff':
+            button('Staff Recruitment').click()
+        elif label == 'Transfer market':
+            button('Recruit players').click()
+        field_input = page.get_by_role('searchbox', name=field)
+        field_input.fill('Test')
+        field_input.evaluate('el => el.setSelectionRange(2, 2)')
+        field_input.press('ArrowLeft')
+        expect(field_input).to_be_focused()
+        assert field_input.evaluate('el => el.selectionStart') == 1
+        field_input.press('ArrowDown')
+        expect(field_input).not_to_be_focused()
+        expect(field_input).to_have_value('Test')
+    assert not errors, errors
+    browser.close()
+    print('Solo scroll, club results, empty results and four GM searches passed.', flush=True)
