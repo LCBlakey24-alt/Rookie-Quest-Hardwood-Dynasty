@@ -1,3 +1,4 @@
+import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useState, type ReactNode } from 'react';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import type { PublicRecruitmentLine } from '../game/publicRecruitment';
@@ -62,7 +63,7 @@ export function RecruitmentCompare({ market, recruitment, publicStats, targetInf
             const pending = Boolean(saved && recruitment.clock && !scoutReportArrived(saved, recruitment.clock));
             const report = pending ? undefined : saved;
             return <section className="panel recruitment-target" key={player.id} aria-label={player.name}>
-              <h4>{player.name}</h4>
+              <h4><PlayerNameLink id={player.id} name={player.name}/></h4>
               {targetInfo?.(player.id)}
               <p className="muted">{player.position} · Age {player.age}</p>
               <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />

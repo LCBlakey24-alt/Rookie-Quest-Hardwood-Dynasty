@@ -16,6 +16,8 @@ export type ScoutReport = {
   playerId: string; focus: ScoutFocus; author: string; season: number; gamesPlayed: number;
   requestedAt?: GMClock;
   bands: { skill: Skill; low: number; high: number }[];
+  overallBand?: { low:number; high:number };
+  potentialBand?: { low:number; high:number };
   background?: { role: string; club?: string; confidence: 'tentative' | 'moderate' };
   health?: { note: string; confidence: 'tentative' | 'moderate' };
 };
@@ -75,26 +77,30 @@ export function requestRecruitmentReport(history: CareerHistory, args: {
   if (!player || !scout || !shortlistIds(history).includes(player.id) || !Object.hasOwn(scoutFocus, args.focus)) return history;
   const pending = getScoutReport(history, player.id, args.focus);
   if (pending && args.requestedAt && !scoutReportArrived(pending, args.requestedAt)) return history;
+  if(pending && !args.requestedAt && pending.season===args.season && pending.gamesPlayed===args.gamesPlayed && pending.author===scout.name) return history;
   const radius = Math.max(3, Math.round((100 - scout.scouting) / 3));
   const drift = Math.max(1, Math.round((95 - scout.evaluation) / 10));
   const bounds = (n: number) => Math.min(99, Math.max(25, n));
   const skills = playerSkills(player);
   const bands = scoutFocus[args.focus].map((skill) => {
-    const midpoint = skills[skill] + bias(`${player.id}:${scout.id}:${skill}`, drift);
+    const midpoint = skills[skill] + bias(`${player.id}:${scout.id}:${args.season}:${args.gamesPlayed}:${args.requestedAt?.day??0}:${skill}`, drift);
     return { skill, low: bounds(midpoint - radius), high: bounds(midpoint + radius) };
   });
+  const overallMid = player.overall + bias(`${player.id}:${scout.id}:${args.season}:${args.gamesPlayed}:overall`,drift);
+  const potentialMid = player.potential + bias(`${player.id}:${scout.id}:${args.season}:${args.gamesPlayed}:potential`,drift);
+  const overallBand = {low:bounds(overallMid-radius),high:bounds(overallMid+radius)};
+  const potentialBand = {low:bounds(potentialMid-radius-3),high:bounds(potentialMid+radius+3)};
   const confidence = scout.evaluation >= 75 ? 'moderate' : 'tentative';
   const availabilityCertainty = scout.scouting + bias(`${player.id}:${scout.id}:health`, 15);
   const healthNote = player.injury?.gamesRemaining && availabilityCertainty >= 57
     ? 'The scout flagged a possible current injury concern.'
     : availabilityCertainty >= 67 ? 'No current concern was reported to the scout.' : 'Current fitness could not be verified.';
   const report: ScoutReport = { playerId: player.id, focus: args.focus, author: scout.name,
-    season: args.season, gamesPlayed: args.gamesPlayed, bands,
+    season: args.season, gamesPlayed: args.gamesPlayed, bands, overallBand, potentialBand,
     ...(args.requestedAt ? { requestedAt: args.requestedAt } : {}),
     background: { role: scout.scouting + bias(`${player.id}:${scout.id}:role`, 9) >= 50 ? player.archetype : 'Role not established', ...(entry?.departure?.club ? { club: entry.departure.club } : {}), confidence },
     health: { note: healthNote, confidence },
   };
   const prior = Array.isArray(history.recruitmentReports) ? history.recruitmentReports : [];
-  return { ...history, recruitmentReports: [report, ...prior.filter((item) =>
-    item?.playerId !== player.id || item.focus !== args.focus)].slice(0, 24) };
+  return { ...history, recruitmentReports: [report, ...prior].slice(0, 192) };
 }

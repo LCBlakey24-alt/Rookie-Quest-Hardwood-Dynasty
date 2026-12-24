@@ -1,3 +1,4 @@
+import { WorldPlayerProvider } from './components/WorldPlayerDirectory';
 import type { RecruitmentControls } from './components/RecruitmentCompare';
 import type { Nation } from './types/basketball';
 import { TransferMarket } from './components/TransferMarket';
@@ -1991,6 +1992,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   return (
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
+    <WorldPlayerProvider context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2678,6 +2680,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         </div>
       </section>
     </main>
+    </WorldPlayerProvider>
     </PartnerDealsContext.Provider>
     </CurrencyContext.Provider>
   );
