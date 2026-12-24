@@ -346,9 +346,32 @@ console.log("Desktop check:", stage);
 const renameBase = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-rename-'));
 const earlierDir = path.join(renameBase, 'Hardwood Dynasty');
 const renamedDir = path.join(renameBase, 'Hardwood Champions');
-fs.cpSync(path.join(dataDir, 'Saves'), path.join(earlierDir, 'Saves'), { recursive: true });
+// Populate the disposable migration fixture with ordinary file copies, not the
+// recursive native cp operation (which can fail under newer Windows Node runners).
+function copyFixture(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    const source = path.join(from, entry.name), destination = path.join(to, entry.name);
+    if (entry.isDirectory()) copyFixture(source, destination);
+    else if (entry.isFile()) fs.copyFileSync(source, destination);
+    else throw new Error('Unexpected non-file in disposable migration fixture');
+  }
+}
+copyFixture(path.join(dataDir, 'Saves'), path.join(earlierDir, 'Saves'));
+console.log('Desktop check: migration fixture saves copied');
 fs.copyFileSync(path.join(dataDir, 'settings.json'), path.join(earlierDir, 'settings.json'));
-const listing = dir => fs.readdirSync(dir, { recursive: true }).sort().join();
+const listing = dir => {
+  const files = [];
+  function walk(base, relative = '') {
+    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+      const name = path.join(relative, entry.name);
+      files.push(name);
+      if (entry.isDirectory()) walk(path.join(base, entry.name), name);
+    }
+  }
+  walk(dir);
+  return files.sort().join();
+};
 const earlierBefore = listing(earlierDir);
 ({ app, page } = await launch({}, renamedDir));
 await page.getByRole('button', { name: 'Continue', exact: true }).waitFor();
@@ -390,7 +413,7 @@ console.log(`Desktop: new career file, checkpoint + previous copy, settings disp
   + `window restart, ${scaleNote}, 3D court from installed files, careers brought across from the earlier program name, ${soundNote}, achievements exchanged with a stand-in for Steam passed. Data folder: ${dataDir}`);
 
 } catch (error) {
-  console.error("Desktop test failed at", stage, error?.stack ?? error);
+  console.log("Desktop test failed at", stage, error?.stack ?? error);
   process.exitCode = 1;
   throw error;
 }
