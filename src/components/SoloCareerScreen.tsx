@@ -79,7 +79,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
   function persist(next: SoloCareer) {
     try {
       saveSoloCareer(next, career);
-      showOpeningNames(next.openingNames);
+      showOpeningNames(next.openingNames,next.talentBalance);
       setCareer(next); setEditingFace(undefined); setError('');
       return true;
     } catch (e) {
@@ -128,7 +128,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
       {!career && slots.length > 0 && <section className="solo-saves" aria-label="Saved player careers"><h2>Continue a player</h2>
         <div className="solo-slot-list">{slots.map(c => {
           const club = competitions[c.league].teams.find(t => t.id === c.clubId)!;
-          return <button key={c.id} style={clubThemeProperties(club)} onClick={() => { showOpeningNames(c.openingNames); setCareer(c); setRole(c.halftime?.role ?? 'Automatic'); setError(''); }}>
+          return <button key={c.id} style={clubThemeProperties(club)} onClick={() => { showOpeningNames(c.openingNames,c.talentBalance); setCareer(c); setRole(c.halftime?.role ?? 'Automatic'); setError(''); }}>
             <PlayerPortrait player={{ id:'solo-'+c.id, name:c.name, age:18 + soloSeasonNumber(c), appearance:c.face < originalHeadshots ? undefined : bankAppearance(c.face) }} team={club} compact decorative
               mediaFace={c.face < originalHeadshots ? c.face : undefined}/>
             <span><strong>{c.name}</strong><span>{club.name} · Season {soloSeasonNumber(c)} · {c.league} · {c.games.length} games</span></span>
@@ -147,7 +147,7 @@ export function SoloCareerScreen({ back }: { back: () => void }) {
           e.preventDefault();
           if (!name.trim() || !/^\d{1,2}$/.test(number)) return;
           const seed = generateSeed();
-          persist({ version: 1, progression: 2, openingNames: 2, id: Date.now().toString(36) + '-' + seed.toString(36), seed, name: name.trim(),
+          persist({ version: 1, progression: 2, openingNames: 2, talentBalance: 1, id: Date.now().toString(36) + '-' + seed.toString(36), seed, name: name.trim(),
             number, face, position, league, clubId, games: [] });
         }}>
           {slots.length > 0 && <h2>Create a rookie</h2>}

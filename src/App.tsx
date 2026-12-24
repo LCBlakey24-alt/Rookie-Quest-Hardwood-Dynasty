@@ -272,7 +272,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [startingSave] = useState(() => {
     const loaded = initialNamed?.save ?? loadLocalSeasonSave();
     const save = loaded && validCareerClub(loaded) ? resumePortraitCohort(loaded) : null;
-    if (save) showOpeningNames(save.careerHistory.portraitCohort?.openingNames);
+    if (save) showOpeningNames(save.careerHistory.portraitCohort?.openingNames, save.careerHistory.portraitCohort?.talentBalance);
     return save;
   });
   const initialSave = startingSave;
@@ -976,14 +976,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   // The club setup and solo careers may have changed which opening names are showing.
   function resumeCareer(history = careerHistory) {
     skipCareerWrite.current = true;
-    showOpeningNames(history.portraitCohort?.openingNames);
+    showOpeningNames(history.portraitCohort?.openingNames, history.portraitCohort?.talentBalance);
     setActiveView('Dashboard');
   }
 
   function beginClubSetup() {
     // No mutation to the active career until the GM confirms by taking a club.
     if (simulationLock.current) return;
-    showOpeningNames(2);
+    showOpeningNames(2,1);
     setSetupLeague(leagueName);
     setSetupError(null);
     setOfferTeam(null);
@@ -1009,7 +1009,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   function applyCareer(loaded: LocalSeasonSave, selection: CareerSelection | null, name: string | null) {
     const save = resumePortraitCohort(loaded);
-    showOpeningNames(save.careerHistory.portraitCohort?.openingNames);
+    showOpeningNames(save.careerHistory.portraitCohort?.openingNames, save.careerHistory.portraitCohort?.talentBalance);
     activeSlot.current = selection;
     setActiveCareerName(name);
     setLaunchNotice(null);
@@ -1076,7 +1076,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const seed = generateSeed() || 1;
     // New careers draw from the widened third-donor face bank. Resumed careers
     // keep the cohort they were saved with, so established faces never change.
-    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1, openingNames: 2 };
+    const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1, openingNames: 2, talentBalance: 1 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: recordAppointmentWelcome(openingBoardHistory(establishMarketBaseline({

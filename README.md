@@ -30,6 +30,8 @@ The specification distinguishes the default branch, development candidates and t
 
 [International transfers, agents, season loans and competing bids in the review build](docs/TRANSFER_MARKET.md)
 
+[Worldwide talent balance](docs/WORLD_TALENT_BALANCE.md) · [Private online shared leagues roadmap](docs/ONLINE_SHARED_LEAGUES.md) · [Cross-platform career saves](docs/CROSS_PLATFORM_CAREERS.md)
+
 ## Vision
 
 Hardwood Champions is a web-based basketball management game where players build a fictional franchise, manage rosters, set tactics, simulate seasons, develop talent, and eventually experience a dedicated player career mode.
