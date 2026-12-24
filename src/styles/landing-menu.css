@@ -319,6 +319,8 @@
 .gm-menu-actions { display: flex; flex-wrap: wrap; gap: .55rem; padding-block: .25rem; }
 .gm-menu-notice { margin: 0; font-weight: 700; }
 .gm-setup-page { width: min(96%, 90rem); margin: auto; padding: 1rem 0 2.2rem; }
+/* Club directories and job offers must remain reachable beyond the laptop viewport. */
+body:has(.gm-setup-page) { overflow-y: auto; }
 .gm-setup-bar { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .gm-setup-bar [role="alert"] { color: #ffadb4; }
 

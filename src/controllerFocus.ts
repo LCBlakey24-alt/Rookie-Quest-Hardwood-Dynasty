@@ -478,6 +478,27 @@ export function enableControllerFocus() {
     hideHints();
     if (event.defaultPrevented || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey ||
       !(event.target instanceof HTMLElement)) return;
+    // The club search is a single-line field in a spatial menu. Up/down leave it;
+    // left/right still edit text until the caret reaches the relevant edge.
+    // Escape leaves this field without discarding the search or the career setup.
+    if (!event.isComposing && event.target instanceof HTMLInputElement &&
+        event.target.matches('.club-finder .club-search input[type=search]')) {
+      const search = event.target;
+      if (event.key === 'Escape') {
+        search.closest('.club-finder')?.querySelector<HTMLButtonElement>('.shortlist-switch')?.focus();
+        event.preventDefault();
+        return;
+      }
+      const dir = event.key.slice(5).toLowerCase() as Direction;
+      const atEdge = search.selectionStart === search.selectionEnd &&
+        (dir === 'left' ? search.selectionStart === 0 : search.selectionEnd === search.value.length);
+      if (event.key.startsWith('Arrow') && directions.includes(dir) &&
+          (dir === 'up' || dir === 'down' || atEdge)) {
+        event.preventDefault();
+        moveFocus(dir);
+        return;
+      }
+    }
     if (event.key === 'Escape' && !event.repeat && !event.isComposing && !event.target.closest('select, [contenteditable]')) {
       if (back(false)) event.preventDefault();
       return;
