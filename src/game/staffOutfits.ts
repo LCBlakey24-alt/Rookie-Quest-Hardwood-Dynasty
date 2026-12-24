@@ -24,6 +24,8 @@ export const outfitForRole = {
   'Data Analyst': 'blazer',
   'Contracts Specialist': 'blazer',
   'General Manager': 'blazer',
+  'Media Officer': 'blazer',
+  'Communications Director': 'blazer',
 } as const satisfies Record<StaffRole, StaffOutfit>;
 
 export function staffFabric(outfit: StaffOutfit, team?: KitTeam) {

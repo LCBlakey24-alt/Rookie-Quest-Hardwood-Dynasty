@@ -1,3 +1,4 @@
+import { rivalryTradeObjection } from './worldSocial';
 import type { Player } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import type { GMMessage } from './gmCommunications';
@@ -117,7 +118,8 @@ export function approachBlock(d: TransferDesk, offer: Approach) {
   if (!seller || !p || !home || offer.expires <= d.context.clock.clubGamesPlayed) return 'The original offer has expired.';
   const invalid = registrationBlock(d, seller, home, p, offer.kind, offer);
   if (invalid) return invalid;
-  const reply = transferResponse(p, seller.club, home.club, offer.kind, offer.fee, offer.minutes);
+  const objection = rivalryTradeObjection(d.context.history,p.id,home.club);
+  const reply = objection ? { status:'declined' as const, fee:offer.fee, minutes:offer.minutes, reason:objection } : transferResponse(p, seller.club, home.club, offer.kind, offer.fee, offer.minutes);
   if (reply.status !== 'accepted' || beaten(d, p, offer, offer.rival)) return 'Terms have changed. Withdraw and approach the club again.';
 }
 
@@ -133,7 +135,8 @@ function submit(d: TransferDesk, action: Extract<TransferAction, {type: 'offer'}
   const race = book.races.find(r => r.playerId === playerId);
   if (race && (kind === 'loan' || race.sellerId !== clubId || race.expires <= d.context.clock.clubGamesPlayed)) return null;
   const expires = last?.expires ?? race?.expires ?? d.context.clock.clubGamesPlayed + 3;
-  const reply = transferResponse(p, seller.club, home.club, kind, fee, minutes);
+  const objection = rivalryTradeObjection(d.context.history,p.id,home.club);
+  const reply = objection ? { status:'declined' as const, fee, minutes, reason:objection } : transferResponse(p, seller.club, home.club, kind, fee, minutes);
   let rival = race?.rival;
   // Only a serious permanent offer alerts rivals. A withdrawal never resets their deadline.
   if (!rival && kind === 'permanent' && reply.status !== 'declined' &&

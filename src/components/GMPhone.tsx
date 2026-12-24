@@ -1,3 +1,4 @@
+import { contactTopics, gmContactAvailable, type ContactTopic } from '../game/gmCommunications';
 import { useCurrency } from './useCurrency';
 import { GMFanFeed } from './GMFanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -11,6 +12,7 @@ import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
 import { calendarModeFor } from '../game/competitionRules';
 import { worldNews } from '../game/worldNews';
+import { teamRivalries } from '../game/worldSocial';
 import { StaffPortrait, type StaffIdentity } from './StaffPortrait';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TradeConversationView } from './TradeConversationView';
@@ -47,7 +49,7 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, tradeConversation, onTradeAction }: {
+export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, tradeConversation, onTradeAction }: {
   homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
@@ -56,6 +58,8 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
   tradeConversation?: TradeConversation; onTradeAction?: (kind: TradeActionKind, offerNumber: number) => void;
   market?: readonly FreeAgentEntry[]; collegeSeed?: number; worldProgress?: number; onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
+  onResolveRivalry?: (a:string,b:string,method:'manager'|'staff') => void;
+  onContact?: (id:string,topic:ContactTopic)=>void;
   onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
   onRead: (ids: string[]) => void; onReply: (message: GMMessage, choice: Reply) => void;
 }) {
@@ -136,7 +140,7 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
     const state = reply ? replyState(reply, clock) : null;
     const unreadCount = items.reduce((n, message) => n + unreadIds(message).length, 0);
     const needsReply = items.some((m) => m.options && !m.archived && !replyFor(m));
-    const awaiting = items.some((m) => { const sent = replyFor(m); return sent && replyState(sent, clock) === 'waiting'; });
+    const awaiting = items.some((m) => { const sent = replyFor(m); return m.awaitingOutbound || (sent && replyState(sent, clock) === 'waiting'); });
     const preview = state === 'arrived' ? reply?.followUp?.body ?? latest.body
       : reply ? `You: ${reply.sentText ?? latest.options?.[reply.choice] ?? 'Reply sent'}` : latest.body;
     return { id, person: personFor(id), unreadCount, needsReply, awaiting, preview, stamp: shortStamp(latest.date) };
@@ -276,7 +280,8 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
             {newsPane === 'World news' ? <GMWorldNews news={worldNews({ history, team, league: leagueForRules(history.competitionRulesId),
               season: clock.season, eligibleMarket: market, collegeSeed, worldSeed: history.talentSeed ?? collegeSeed, worldProgress })}
               onOpenRecruitment={onOpenRecruitment && ((name) => { dialog.current?.close(); onOpenRecruitment(name); })}
-              onOpenCollege={onOpenCollege && (() => { dialog.current?.close(); onOpenCollege(); })} /> : newsPane === 'Fan feed'
+              onOpenCollege={onOpenCollege && (() => { dialog.current?.close(); onOpenCollege(); })}
+              disputes={teamRivalries(history,team)} onResolveRivalry={onResolveRivalry} /> : newsPane === 'Fan feed'
               ? <GMFanFeed history={history} games={games} teamId={team.id} season={clock.season} />
               : <GMNews item={media} available={Boolean(media && team.roster.some(({ id }) => id === media.playerId))} mode={calendarModeFor(history.competitionRulesId)}
                 onVerify={onVerifyMedia} onReply={onMediaReply} />}
@@ -358,8 +363,12 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
               <button type="button" className="gm-phone-icon-command gm-thread-info" onClick={() => openContact(currentPerson.id)}
                 aria-label={`View contact: ${currentPerson.name}`}><ContactRound size={15} aria-hidden="true" /></button>
             </div>
-            {thread.length === 0 && <p className="gm-phone-muted gm-thread-empty">No messages yet. You can reply when {currentPerson.name} contacts you.</p>}
+            {thread.length === 0 && <p className="gm-phone-muted gm-thread-empty">No messages yet. Start a conversation below.</p>}
+            {onContact&&people.some(p=>p.id===currentPerson.id)&&<div className="gm-reply-options" role="group" aria-label="Start conversation">
+              {(Object.keys(contactTopics) as ContactTopic[]).map(topic=><button type="button" key={topic} disabled={!gmContactAvailable(history,team.id,clock,currentPerson.id)} onClick={()=>{onContact(currentPerson.id,topic);requestAnimationFrame(()=>chatEnd.current?.scrollIntoView({block:'nearest'}));}}>{contactTopics[topic]}</button>)}
+            </div>}
             {thread.map((message, index) => {
+              if(message.outboundText)return <section key={message.id} className="gm-chat-group" aria-label={message.subject}><p className="gm-chat-date">{message.date}</p><p className="gm-chat-bubble outbound">{message.outboundText}</p>{message.awaitingOutbound?<p className="gm-chat-meta">Awaiting reply</p>:<p className="gm-chat-bubble inbound">{message.body}</p>}</section>;
               const reply = replyFor(message);
               const state = reply ? replyState(reply, clock) : null;
               const typingHere = typingId === message.id || typingId === followUpId(message.id);
@@ -494,7 +503,7 @@ function ContactCard({ person, team, heading, hasThread, back, onMessage, onTalk
       <button type="button" onClick={onMessage}><MessageSquareText size={17} aria-hidden="true" /><span>View conversation</span></button>
       {onTalk && <button type="button" onClick={onTalk}><Users size={17} aria-hidden="true" /><span>One-to-one</span></button>}
     </div>
-    {!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. You can reply when {person.name.split(' ')[0]} contacts you.</p>}
+    {!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. Open the conversation to send a message.</p>}
     <dl className="gm-contact-details">
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>

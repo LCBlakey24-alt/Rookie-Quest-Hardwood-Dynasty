@@ -876,7 +876,8 @@ test('all staff have the same visible rating keys; every role weights a valid su
   const keys = staffRatingGroups.flatMap(({ skills }) => Object.keys(skills)).sort();
   assert.equal(keys.length, 15);
   assert.equal(new Set(keys).size, keys.length);
-  assert.equal(staffRoles.length, 13);
+  assert.equal(staffRoles.length, 15);
+  assert.ok(staffRoles.includes('Media Officer')&&staffRoles.includes('Communications Director'));
   for (const role of staffRoles) {
     assert.equal(Object.values(staffRoleProfiles[role].weights).reduce((a, b) => a + b, 0), 100);
     assert.ok(Object.keys(staffRoleProfiles[role].weights).every((key) => keys.includes(key)));

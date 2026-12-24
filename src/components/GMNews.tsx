@@ -69,16 +69,24 @@ export function GMNews({ item, available, mode, onVerify, onReply }: {
   }
 }
 
-export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege }: {
+export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege, disputes, onResolveRivalry }: {
   news: WorldNews;
   onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
+  disputes?: import('../game/worldSocial').PlayerRivalry[];
+  onResolveRivalry?: (a:string,b:string,method:'manager'|'staff') => void;
 }) {
-  const { scoreboard, movements, marketLeads, collegeLeads, council, transfers } = news;
+  const { scoreboard, movements, marketLeads, collegeLeads, council, transfers, stories } = news;
   return <section aria-label="World news">
     <h3>World news</h3>
-    {!transfers?.length && !scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length && !council &&
+    {!stories?.length && !transfers?.length && !scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length && !council &&
       <p>No international reports or recorded scouting leads yet.</p>}
+    {disputes?.length ? <article className="gm-media-card" aria-label="Club relationship concerns"><h4>Club relationship concerns</h4>
+      {disputes.map(r=><div key={r.a+':'+r.b}><strong>{r.aName} · {r.bName}</strong><p>Tension {r.intensity}/5 · May affect team morale and transfer interest.</p>
+        {onResolveRivalry&&r.intensity>1&&<div className="gm-text-filters"><button type="button" onClick={()=>onResolveRivalry(r.a,r.b,'manager')}>Handle personally</button><button type="button" onClick={()=>onResolveRivalry(r.a,r.b,'staff')}>Delegate to coach</button></div>}</div>)}</article>:null}
+    {stories?.length ? <div className="gm-world-stories" aria-label="World stories and social posts">{stories.map(s=><article className="gm-media-card" key={s.id}>
+      <small>Season {s.season} · {s.kind==='rumour'?'Insider report · Unconfirmed':s.kind==='official'?'Official club social post':s.kind==='opinion'?'Analyst opinion':s.kind==='social'?'Player social post':s.kind==='inquiry'?'Unresolved league inquiry':s.kind==='performance'?'Recorded performance':'Club and league news'}</small>
+      <h4>{s.title}</h4><strong>{s.author}</strong><p>{s.body}</p>{s.reply&&<blockquote><strong>{s.reply.author} replied</strong><p>{s.reply.body}</p></blockquote>}</article>)}</div>:null}
     {council && <article className="gm-media-card" aria-label="Confirmed league decision">
       <h4>NABL lottery trial {council.passed ? 'approved' : 'rejected'}</h4>
       <p>Season {council.season} vote: {council.yes} for, {council.no} against. Season {council.effectiveSeason} will use {council.passed ? 'equal lottery weights' : 'standard weighted entries'}.</p>

@@ -35,6 +35,8 @@ with sync_playwright() as r:
     button(p, 'Advance One Day').click(); wait_save(p)
     data = p.evaluate(DECODE); save = data['save']
     player = save['selectedTeamState']['roster'][3]
+    # This fixture isolates the two historic camp messages; welcome mail is tested separately.
+    save['careerHistory'].get('gmCommunications', {}).pop('welcome', None)
     save['careerHistory']['campResults'] = [{'season': 0, 'playerId': player['id'], 'playerName': player['name'],
         'provider': 'Harbourside Shooting Clinic', 'fee': 4000, 'status': 'no-show', 'fatigue': 0, 'moraleChange': 0, 'changes': []}]
     p.evaluate(WRITE, [data['id'], save]); p.reload(); button(p, 'Continue').click(); wait_save(p)
