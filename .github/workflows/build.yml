@@ -124,6 +124,32 @@ jobs:
         working-directory: desktop
         run: npm ci
 
+      # The pinned Electron installer uses a native ZIP extractor on Windows.
+      # Install the same official, checksum-verified binary using Windows'
+      # built-in archive implementation before launching the existing E2E test.
+      - name: Prepare verified Windows Electron binary
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $electron = Join-Path $PWD 'node_modules/electron'
+          $version = (Get-Content (Join-Path $electron 'package.json') -Raw | ConvertFrom-Json).version
+          $arch = node -p 'process.arch'
+          $archive = "electron-v$version-win32-$arch.zip"
+          $checksums = Get-Content (Join-Path $electron 'checksums.json') -Raw | ConvertFrom-Json -AsHashtable
+          $expected = $checksums[$archive]
+          if (-not $expected) { throw "No bundled checksum for $archive" }
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          Invoke-WebRequest -Uri "https://github.com/electron/electron/releases/download/v$version/$archive" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash
+          if ($actual -ne $expected) { throw "Electron archive checksum mismatch" }
+          Expand-Archive -Path $zip -DestinationPath (Join-Path $electron 'dist') -Force
+          $installedVersion = (Get-Content (Join-Path $electron 'dist/version') -Raw).Trim().TrimStart('v')
+          if ($installedVersion -ne $version) { throw "Unexpected Electron version $installedVersion" }
+          if (-not (Test-Path (Join-Path $electron 'dist/electron.exe'))) { throw 'Electron executable missing' }
+          [IO.File]::WriteAllText((Join-Path $electron 'path.txt'), 'electron.exe')
+          node -e "console.log('Verified Electron:', require('electron'))"
+
       - name: Desktop save and display test
         working-directory: desktop
         run: node test/desktop-e2e.mjs
