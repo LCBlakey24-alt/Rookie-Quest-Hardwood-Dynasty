@@ -49,14 +49,14 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
       {currentProSeason>state.season&&<p className="muted">College Season {state.season} carried forward from your previous pro year. Finish it to open the current class.</p>}
       {previous&&<p className="muted">Season {previous.season} winner: {idMap.get(previous.championId)?.name??previous.championId}.</p>}
       {currentProSeason>state.season&&view.champion&&<button className="secondary-action" disabled={busy} onClick={startCurrent}>Archive and open college season {currentProSeason}</button>}
-      {view.champion?<p><strong>National champion: {idMap.get(view.champion)?.name}</strong></p>:<>
-        <button className="primary-action" disabled={busy||!view.next.length} onClick={()=>advance(false)}>Simulate next college round</button>{' '}
+      {view.champion?<p><strong>National champion: {idMap.get(view.champion)?.name}</strong></p>:<div className="page-actions">
+        <button className="primary-action" disabled={busy||!view.next.length} onClick={()=>advance(false)}>Simulate next college round</button>
         <button className="secondary-action" disabled={busy||!view.next.length} onClick={()=>advance(true)}>Simulate full college season</button>
-      </>}
+      </div>}
       {notice&&<p role="status">{notice}</p>}
     </article>
-    <div className="option-row" aria-label="College views" style={{marginBlock:'0.8rem'}}>
-      {sections.map(s=><button className="secondary-action" key={s} aria-pressed={section===s} onClick={()=>setSection(s)}>{s}</button>)}
+    <div className="option-row page-tabs" role="group" aria-label="College views">
+      {sections.map(s=><button className={section===s?'option-button active':'option-button'} key={s} aria-pressed={section===s} onClick={()=>setSection(s)}>{s}</button>)}
     </div>
     {section==='Scores & standings'&&<>
       <article className="panel">

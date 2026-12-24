@@ -127,8 +127,8 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
             </div>
           </div>
           <div className="assistant-notes">
-            <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${titleCount(userTeam)} titles since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
-            <SeasonNote title="Champion context" body={championTeam ? `${championTeam.shortName} now stand on ${titleCount(championTeam)} all-time titles.` : 'Champion data unavailable.'} />
+            <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${titleCount(userTeam)} league ${titleCount(userTeam) === 1 ? 'title' : 'titles'} since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
+            <SeasonNote title="Champion context" body={championTeam ? `${championTeam.name} now have ${titleCount(championTeam)} league ${titleCount(championTeam) === 1 ? 'title' : 'titles'}.` : 'Champion data unavailable.'} />
             <SeasonNote title="Club icons" body={userTeam?.historicPlayers.length ? userTeam.historicPlayers.join(' · ') : 'No club icons listed.'} />
           </div>
         </article>
@@ -166,14 +166,17 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
           </div>
           <span className="chip">{playoffResults.length} games</span>
         </div>
-        <div className="season-result-list">
-          {playoffResults.map((result) => (
-            <div className="season-result-row" key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`}>
-              <strong>{result.homeScore} - {result.awayScore}</strong>
-              <span>{isPlayInGame(result) ? 'Play-In · ' : ''}{result.summary}</span>
-            </div>
-          ))}
-        </div>
+        <ol className="result-tiles">
+          {playoffResults.map((result) => <li key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`} className="bracket-match" title={result.summary}>
+            {isPlayInGame(result) && <p><span>Play-In</span></p>}
+            {([[result.homeTeamId, result.homeScore], [result.awayTeamId, result.awayScore]] as const).map(([teamId, score]) => {
+              const name = teams.find((team) => team.id === teamId)?.name ?? teamId;
+              return <div key={teamId} className={`bracket-club${teamId === userTeamId ? ' user-team' : ''}`} data-lost={teamId !== result.winnerTeamId || undefined}>
+                <ClubMark standing={{ teamId, teamName: name }} teams={teams} size={26} /><strong>{name}</strong><b>{score}</b>
+              </div>;
+            })}
+          </li>)}
+        </ol>
       </article>
     </section>
   );

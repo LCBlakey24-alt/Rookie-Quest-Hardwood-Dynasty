@@ -27,7 +27,7 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam }:
       {details ? <>
         <div className="player-shot-table-wrap" role="region" aria-label="Scoring margin breakdown" tabIndex={0}>
           <table className="player-shot-table analysis-table">
-            <caption>Points by shot type with makes and attempts. Positive margins favour {team.shortName}.</caption>
+            <caption>Points, makes and attempts. A plus favours {team.shortName}.</caption>
             <thead><tr><th scope="col">Shot type</th><th scope="col">{team.shortName}</th><th scope="col">{opponent.shortName}</th><th scope="col">Margin</th></tr></thead>
             <tbody>{details.scoring.map((row) => (
               <tr key={row.label}><th scope="row">{row.label}</th>
@@ -36,7 +36,7 @@ export function MatchAnalysisPanel({ game, selectedTeamId, homeTeam, awayTeam }:
                 <td className={row.margin > 0 ? 'analysis-edge' : row.margin < 0 ? 'analysis-deficit' : undefined}>{signed(row.margin)}</td>
               </tr>
             ))}</tbody>
-            <tfoot><tr><th scope="row">Final margin</th><td colSpan={2}></td><td>{signed(report.margin)}</td></tr></tfoot>
+            <tfoot><tr><th scope="row">Final margin</th><td></td><td></td><td>{signed(report.margin)}</td></tr></tfoot>
           </table>
         </div>
         <div className="analysis-chances">

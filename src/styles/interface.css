@@ -95,7 +95,7 @@
   .club-cell { display: inline-flex; align-items: center; gap: .65rem; }
 
   /* --- Tables and lists ----------------------------------------------------------------------- */
-  .gm-career-view :is(.roster-row-header, .standings-table-header), .gm-career-view .nabl-table thead th {
+  .gm-career-view :is(.roster-row-header, .standings-table-header), .gm-career-view :is(.nabl-table, .player-shot-table, .player-rating-table) thead th {
     background: none !important; color: var(--ui-8); font-size: .74rem; font-weight: 700; letter-spacing: .055em; text-transform: uppercase;
   }
   .gm-career-view .nabl-table { width: 100%; }
@@ -104,6 +104,11 @@
   .gm-career-view .analysis-table thead th { padding: .45rem .7rem; border-bottom: 1px solid var(--ui-line-strong); background: none; color: var(--ui-8); font-size: .74rem; font-weight: 700; letter-spacing: .055em; text-align: start; text-transform: uppercase; }
   .gm-career-view .analysis-table tbody :is(th, td) { padding: .6rem .7rem; border: 0; border-bottom: 1px solid var(--ui-line); background: none; text-align: start; }
   .gm-career-view .analysis-table tbody tr:last-child > * { border-bottom: 0; }
+  .gm-career-view .analysis-table tfoot :is(th, td) { padding: .6rem .7rem; border: 0; border-top: 1px solid var(--ui-line-strong); text-align: start; }
+  .gm-career-view .analysis-table tfoot td:last-child { font-family: var(--ui-display); font-size: 1.3rem; }
+  .gm-career-view :is(.player-shot-table, .player-rating-table) :is(td, th) { border-bottom: 1px solid var(--ui-line); }
+  .gm-career-view :is(.player-shot-table, .player-rating-table) thead th { padding-block: .45rem; border-bottom-color: var(--ui-line-strong); }
+  .gm-career-view .player-shot-table:not(.analysis-table) tbody th { font-weight: 650; }
   .gm-career-view .nabl-table thead th { padding: .45rem .7rem; border-bottom: 1px solid var(--ui-line-strong); }
   .gm-career-view .nabl-table tbody :is(th, td) { padding: .58rem .7rem; border-bottom: 1px solid var(--ui-line); }
   .gm-career-view .nabl-table tbody tr:last-child > * { border-bottom: 0; }

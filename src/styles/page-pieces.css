@@ -124,7 +124,50 @@
 
 /* --- Playoffs and Summary ----------------------------------------------------------------------- */
 .gm-career-view .seed-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: .45rem; }
-.gm-career-view .playoff-matchup-card .seed-team { padding: .5rem .6rem; }
+/* The bracket reads left to right, each meeting beside the two it came from, with the champions at the end. */
+.bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 2.4rem; margin-block-start: 1.2rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ui-7) transparent; }
+.bracket:focus-visible { outline: 2px solid var(--club-accent); outline-offset: 3px; }
+.bracket-round { display: flex; flex-direction: column; min-width: 0; }
+.bracket-round > header { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; padding: 0 0 .5rem; border-bottom: 1px solid var(--ui-line-strong); }
+.bracket-round > header h3 { margin: 0; font-size: 1.05rem; }
+.bracket-round > header span { font-size: .8rem; white-space: nowrap; }
+.bracket-round > ol { flex: 1; display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
+.gm-career-view[data-office] .bracket-round > ol > li, .bracket-round > ol > li { position: relative; display: grid; align-items: center; min-width: 0; padding: .45rem 0; border: 0; }
+.bracket-waiting { margin: auto 0; padding: 1.4rem 1rem; border: 1px dashed var(--ui-line-strong); border-radius: var(--ui-radius); font-size: .88rem; text-align: center; }
+/* Lines only where each meeting really takes the winners of the two beside it. */
+.bracket-round[data-feeding] li::after, .bracket-round[data-fed] li::before, .bracket-round[data-last] li::after { content: ""; position: absolute; border: 0 solid var(--ui-7); pointer-events: none; }
+.bracket-round[data-feeding] li::after { inset-inline-start: 100%; width: 1.2rem; height: 50%; border-inline-end-width: 2px; }
+.bracket-round[data-feeding] li:nth-child(odd)::after { inset-block-start: 50%; border-block-start-width: 2px; }
+.bracket-round[data-feeding] li:nth-child(even)::after { inset-block-end: 50%; border-block-end-width: 2px; }
+.bracket-round[data-fed] li::before { inset-block-start: calc(50% - 1px); inset-inline-end: 100%; width: 1.2rem; border-block-start-width: 2px; }
+.bracket-round[data-last] li::after { inset-block-start: calc(50% - 1px); inset-inline-start: 100%; width: 2.4rem; border-block-start-width: 2px; }
+.bracket-match { min-width: 0; overflow: hidden; border-radius: var(--ui-radius); background: var(--ui-3); }
+.bracket-match > p { display: flex; justify-content: space-between; gap: .6rem; margin: 0; padding: .4rem .7rem .3rem; color: var(--ui-8); font-size: .76rem; font-weight: 620; }
+.bracket-club { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; min-height: 2.5rem; padding: .3rem .7rem; border-block-start: 1px solid var(--ui-line); }
+.bracket-club > small { width: 1.3em; color: var(--ui-8); font-size: .8rem; font-weight: 650; text-align: center; }
+.bracket-club > strong { color: var(--ui-11); font-size: .92rem; font-weight: 680; line-height: 1.2; }
+.bracket-club > b { font-family: var(--ui-display); font-size: 1.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.bracket-club[data-lost] > :is(strong, b) { color: var(--ui-8); font-weight: 560; }
+.bracket-club.user-team { background: color-mix(in srgb, var(--club-accent) 14%, var(--ui-3)); box-shadow: inset 3px 0 var(--club-accent); }
+.bracket-champion { align-self: center; display: grid; justify-items: center; gap: .3rem; padding: 1.8rem 1.2rem; border-block: 2px solid var(--hd-warning); background: linear-gradient(var(--ui-4), var(--ui-3)); text-align: center; }
+.bracket-champion > svg { width: 4rem; height: 4rem; color: var(--ui-7); stroke-width: 1.2; }
+.bracket-champion .eyebrow { margin: .5rem 0 0; }
+.bracket-champion > strong { font-family: var(--ui-display); font-size: 2rem; font-weight: 800; line-height: 1; text-transform: uppercase; }
+@media (max-width: 1000px) {
+  .bracket { grid-auto-flow: row; grid-auto-columns: auto; gap: 1.4rem; overflow: visible; }
+  .bracket-round li::before, .bracket-round li::after { display: none; }
+  .bracket-champion { align-self: auto; }
+}
+:root[data-text-size="200"] .bracket { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; }
+:root[data-text-size="200"] .bracket-round li::before, :root[data-text-size="200"] .bracket-round li::after { display: none; }
+.result-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.gm-career-view[data-office] .panel .result-tiles > li, .result-tiles > li { padding: 0; border: 0; background: var(--ui-4); }
+.result-tiles .bracket-club { grid-template-columns: auto minmax(0, 1fr) auto; }
+.result-tiles .bracket-club:first-child { border-block-start: 0; }
+.gm-career-view .season-summary-panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+/* A row of buttons that end a page or a panel. */
+.page-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem .2rem; }
+.gm-career-view .page-actions > button { inline-size: auto; min-inline-size: 12rem; margin: 0; }
 .gm-career-view .seed-team {
   display: grid; grid-template-columns: 1.9rem auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .6rem .8rem; border: 0; border-radius: var(--ui-radius); background: var(--ui-4);
 }
@@ -148,3 +191,54 @@
 .award-race small { display: block; color: var(--ui-9); font-size: .76rem; font-weight: 500; }
 .award-race span { text-align: end; }
 .award-race b { font-family: var(--ui-display); font-size: 1.25rem; font-weight: 800; line-height: 1; }
+
+/* --- Match report ------------------------------------------------------------------------------- */
+.report-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr)); gap: .75rem; align-items: stretch; }
+.gm-career-view .report-columns > :is(.panel, .result-report-section) { margin: 0; }
+.gm-career-view .match-result-screen .result-detail-panel > .option-row { justify-content: flex-start; }
+.gm-career-view .panel.offseason-development { padding: 1rem 1.15rem; }
+.report-columns > .result-report-section { display: grid; }
+.condition-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 0 2.4rem; margin: 0; padding: 0; list-style: none; }
+.gm-career-view[data-office] .panel .condition-list > li, .condition-list > li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) repeat(4, 3.6rem); align-items: center; gap: .6rem; padding: .45rem 0; border: 0; border-bottom: 1px solid var(--ui-line);
+}
+.condition-list .player-portrait { width: 2.3rem; height: auto; aspect-ratio: 5 / 6; border: 0; border-radius: 3px; }
+.condition-list > li > div:not(.stat-block) { grid-column: 2; }
+.condition-list > li > div:not(.stat-block) > :is(strong, span) { display: block; }
+.condition-list > li > div:not(.stat-block) > span { color: var(--ui-9); font-size: .82rem; }
+.condition-list > li[data-hurt] > div:not(.stat-block) > span { color: #fda4af; }
+.condition-list .stat-block { min-width: 0; padding: 0; border: 0; background: none; text-align: end; }
+.condition-list .stat-block strong { font-family: var(--ui-display); font-size: 1.3rem; font-weight: 800; line-height: 1; }
+.condition-list .stat-block span { display: block; color: var(--ui-8); font-size: .72rem; }
+@media (max-width: 700px) {
+  .gm-career-view[data-office] .panel .condition-list > li, .condition-list > li { grid-template-columns: auto minmax(0, 1fr) repeat(4, 2.7rem); gap: .4rem; }
+}
+.recap-list { margin: .4rem 0 0; padding: 0; list-style: none; counter-reset: line; }
+.gm-career-view[data-office] .panel .recap-list > li, .recap-list > li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .4rem; padding: .5rem 0; border: 0; border-bottom: 1px solid var(--ui-line); counter-increment: line; }
+.recap-list > li::before { content: counter(line); color: var(--ui-8); font-family: var(--ui-display); font-size: 1.1rem; font-weight: 800; }
+.recap-list > li:last-child { border-bottom: 0 !important; }
+.gm-career-view .offseason-development > legend { float: left; width: 100%; margin: 0 0 .5rem; padding: 0; color: var(--ui-11); font-size: 1.12rem; font-weight: 720; letter-spacing: 0; text-transform: none; }
+.gm-career-view .offseason-development > legend + * { clear: both; }
+
+/* --- Draft Room --------------------------------------------------------------------------------- */
+.draft-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: .75rem; align-items: start; }
+.gm-career-view .draft-columns > .panel { margin: 0; height: 100%; }
+.draft-night { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .draft-night { grid-template-columns: minmax(0, 1fr); } }
+.gm-career-view .draft-clock { display: flex; align-items: center; gap: 1.2rem; }
+.gm-career-view .draft-clock > div { flex: 1; min-width: 0; }
+.gm-career-view .draft-clock p { margin-block: 0 .5rem; }
+.gm-career-view .draft-clock p > strong { font-family: var(--ui-display); font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
+.gm-career-view .draft-clock-mine { background: color-mix(in srgb, var(--club-accent) 12%, var(--ui-3)) !important; box-shadow: inset 4px 0 var(--club-accent); }
+.draft-order { max-height: 74rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; counter-reset: pick; scrollbar-width: thin; }
+.gm-career-view[data-office] .panel .draft-order > li, .draft-order > li { display: grid; grid-template-columns: 1.8rem auto minmax(0, 1fr); align-items: center; gap: .6rem; padding: .4rem .5rem; border: 0; border-bottom: 1px solid var(--ui-line); counter-increment: pick; }
+.draft-order > li::before { content: counter(pick); color: var(--ui-8); font-family: var(--ui-display); font-size: 1.15rem; font-weight: 800; text-align: center; }
+.draft-order > li.user-team { background: color-mix(in srgb, var(--club-accent) 14%, var(--ui-3)); }
+.draft-order > li[aria-current] { box-shadow: inset 3px 0 var(--hd-warning); }
+.draft-board { margin: 0; padding: 0; list-style: none; }
+.gm-career-view[data-office] .panel .draft-board > li, .draft-board > li { display: grid; grid-template-columns: minmax(0, 1fr) auto 10rem; align-items: center; gap: .8rem; padding: .5rem 0; border: 0; border-bottom: 1px solid var(--ui-line); }
+.draft-board > li:last-child { border-bottom: 0 !important; }
+.draft-board b { font-family: var(--ui-display); font-size: 1.35rem; font-weight: 800; }
+.draft-board small { color: var(--ui-9); font-size: .8rem; }
+.draft-board > li > span > small { display: block; margin-block-start: .1rem; }
+.gm-career-view .page-tabs { justify-content: flex-start; margin-block: .8rem; }

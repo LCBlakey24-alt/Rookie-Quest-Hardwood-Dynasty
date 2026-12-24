@@ -1,3 +1,4 @@
+import { PlayerPortrait } from './PlayerPortrait';
 import { StatsTable } from './StatsTable';
 import type { PlayerBoxScore } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -19,18 +20,20 @@ export function TeamBoxScorePanel({ boxScore, team, partial }: TeamBoxScorePanel
       <header><h3>{team.name}</h3>
         <span>{partial ? 'Recorded performers' : `${totalPoints} PTS · ${totalRebounds} REB · ${totalAssists} AST`}</span>
       </header>
-      {sortedBoxScore.length > 0 ? <PlayerStatTable label={`${team.name} player box score`} rows={sortedBoxScore} /> : <p className="muted">This saved match has no recorded player totals.</p>}
+      {sortedBoxScore.length > 0 ? <PlayerStatTable label={`${team.name} player box score`} rows={sortedBoxScore} team={team} /> : <p className="muted">This saved match has no recorded player totals.</p>}
     </article>
   );
 }
 
-export function PlayerStatTable({ rows, label, showClub = false }: { rows: PlayerBoxScore[]; label: string; showClub?: boolean }) {
+function PlayerStatTable({ rows, label, team }: { rows: PlayerBoxScore[]; label: string; team: Team }) {
+  // Somebody who has since left the club has no face here, but keeps their row.
+  const face = (id: string) => team.roster.find((player) => player.id === id);
   return <StatsTable label={label} columns={['Player', 'MIN', 'PTS', 'REB', 'AST', 'PF']}>
     {rows.map(player => <tr key={player.playerId}>
-      <th scope="row">{player.playerName}
-        {showClub && <small>{player.teamName}</small>}
-        {typeof player.isStarter === 'boolean' && <small>{player.isStarter ? 'Starter' : 'Bench'}</small>}
-      </th>
+      <th scope="row"><span className="person-cell">
+        {face(player.playerId) && <PlayerPortrait player={face(player.playerId)!} team={team} compact decorative />}
+        <span>{player.playerName}{typeof player.isStarter === 'boolean' && <small>{player.isStarter ? 'Starter' : 'Bench'}</small>}</span>
+      </span></th>
       <td>{player.minutes ?? '—'}</td><td><strong>{player.points}</strong></td>
       <td>{player.rebounds}</td><td>{player.assists}</td><td>{player.personalFouls ?? '—'}</td>
     </tr>)}

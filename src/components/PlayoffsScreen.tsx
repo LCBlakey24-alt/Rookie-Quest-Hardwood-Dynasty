@@ -3,6 +3,7 @@ import { tableZone, type TableGroup, type TableZone } from '../game/leagueTable'
 import type { PlayoffSeed } from '../game/playoffs';
 import type { BracketStage, BracketTie, PlayoffView } from '../game/playoffView';
 import type { Standing, Team } from '../types/basketball';
+import { Trophy } from 'lucide-react';
 import { ClubMark } from './ClubMark';
 
 type PlayoffsScreenProps = {
@@ -60,43 +61,26 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
       <section className="playoff-summary-grid">
         <SummaryCard label="Top Seed" value={topSeed?.standing.shortName ?? '—'} helper={topSeed ? topSeed.standing.teamName : 'Awaiting bracket'} />
         <SummaryCard label="Your Status" value={userSeed ? `Seed ${userSeed.seed}` : 'Did not qualify'} helper={userState} />
+        <SummaryCard label="Matchups decided" value={`${decided}/${ties.length}`} helper={next ? `${next} next` : 'The postseason is complete'} />
         <SummaryCard label="Champion" value={champion?.standing.shortName ?? 'TBD'} helper={champion ? champion.standing.teamName : 'Final pending'} />
       </section>
 
-      <section className="result-grid">
-        <article className="panel playoff-panel">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Next Action</p>
-              <h3>Postseason control</h3>
-            </div>
-            <span className="chip">{next ? 'Ready' : 'Complete'}</span>
-          </div>
-          <div className="assistant-notes">
-            <PlayoffNote title="Bracket status" body={next ? `${next} next. ${decided} of ${ties.length} matchups decided so far.` : 'The postseason is complete and the champion has been crowned.'} />
-            <PlayoffNote title="User club" body={userSeed ? `Your club qualified as seed ${userSeed.seed}.` : 'Your club missed the postseason and can only watch the bracket unfold.'} />
-          </div>
-        </article>
-
-      </section>
-
-      {next && <div className="playoff-actions">
+      {next && <div className="page-actions">
         {onCoachLive && <button className="primary-action playoff-action" data-controller-primary onClick={onCoachLive}>Coach Playoff Game Live</button>}
         {onPlayMyGame && <button className="secondary-action playoff-action" onClick={onPlayMyGame}>Play My Playoff Game</button>}
         <button className={`${onCoachLive ? 'secondary-action' : 'primary-action'} playoff-action`} data-controller-primary={onCoachLive ? undefined : true}
           onClick={onSimulate}>{simulateLabel ?? `Simulate ${next}`}</button>
       </div>}
 
-      {champion && (
-        <article className="panel champion-panel">
-          <p className="eyebrow">{league} Champion</p>
-          <h3>{champion.standing.teamName}</h3>
-          <p className="muted">Seed {champion.seed} completed the postseason run and lifted the title.</p>
+      <section className="bracket" aria-label={`${league} bracket`} tabIndex={0}>
+        {stages.map((stage, index) => <BracketRound stage={stage} userTeamId={userTeamId} teams={teams} key={stage.title}
+          fed={index > 0 && feeds(stages[index - 1], stage)} feeding={index < stages.length - 1 && feeds(stage, stages[index + 1])} last={index === stages.length - 1 && stage.ties.length === 1} />)}
+        <article className={`bracket-champion${champion?.standing.teamId === userTeamId ? ' user-team' : ''}`}>
+          {champion ? <ClubMark standing={champion.standing} teams={teams} size={96} /> : <Trophy aria-hidden="true" />}
+          <p className="eyebrow">{league} champions</p>
+          <strong>{champion ? champion.standing.teamName : 'To be decided'}</strong>
+          {champion && <span className="muted">Seed {champion.seed}</span>}
         </article>
-      )}
-
-      <section className="playoff-stage-grid">
-        {stages.map((stage) => <PlayoffStage stage={stage} userTeamId={userTeamId} teams={teams} key={stage.title} />)}
       </section>
     </section>
   );
@@ -161,40 +145,39 @@ function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userT
   );
 }
 
-function PlayoffStage({ stage, userTeamId, teams }: { stage: BracketStage; userTeamId: string; teams?: Team[] }) {
+/** Whether each meeting takes the winners of the two beside each other in the round before, so lines between them tell the truth. */
+function feeds(before: BracketStage, after: BracketStage) {
+  return after.ties.length > 0 && before.ties.length === after.ties.length * 2 && after.ties.every((tie, index) => {
+    const winners = before.ties.slice(index * 2, index * 2 + 2).map((from) => from.winnerId);
+    return winners.includes(tie.home.standing.teamId) && winners.includes(tie.away.standing.teamId);
+  });
+}
+
+function BracketRound({ stage, userTeamId, teams, fed, feeding, last }: { stage: BracketStage; userTeamId: string; teams?: Team[]; fed: boolean; feeding: boolean; last: boolean }) {
   const decided = stage.ties.filter((tie) => tie.winnerId).length;
   return (
-    <article className="panel playoff-stage-panel">
-      <div className="panel-header">
-        <div>
-          <p className="eyebrow">Playoff Stage</p>
-          <h3>{stage.title}</h3>
-        </div>
-        <span className="chip">{stage.ties.length ? `${decided}/${stage.ties.length}` : 'Locked'}</span>
-      </div>
-      <div className="playoff-stage-list">
-        {stage.ties.length ? stage.ties.map((tie) => <PlayoffMatchupCard tie={tie} userTeamId={userTeamId} teams={teams} key={tie.id} />)
-          : <p className="muted">This stage unlocks after the previous round is complete.</p>}
-      </div>
+    <article className="bracket-round" data-fed={fed || undefined} data-feeding={feeding || undefined} data-last={last || undefined}>
+      <header>
+        <h3>{stage.title}</h3>
+        <span className="muted">{stage.ties.length ? `${decided}/${stage.ties.length} decided` : 'Not set yet'}</span>
+      </header>
+      {stage.ties.length ? <ol>{stage.ties.map((tie) => <li key={tie.id}><BracketMatch tie={tie} userTeamId={userTeamId} teams={teams} /></li>)}</ol>
+        : <p className="muted bracket-waiting">Set once the round before is complete.</p>}
     </article>
   );
 }
 
-function PlayoffMatchupCard({ tie, userTeamId, teams }: { tie: BracketTie; userTeamId: string; teams?: Team[] }) {
+function BracketMatch({ tie, userTeamId, teams }: { tie: BracketTie; userTeamId: string; teams?: Team[] }) {
   const notes = [tie.series && tie.bestOf ? `Best of ${tie.bestOf}` : '', tie.neutral ? 'Neutral court' : '', tie.nextHost ? `Next host: ${tie.nextHost}` : ''].filter(Boolean);
   const state = tie.winnerId ? 'Final' : tie.score ? 'In progress' : 'Pending';
   return (
-    <div className="playoff-matchup-card">
-      <div className="panel-header">
-        <div>
-          <p className="eyebrow">{notes.length ? notes.join(' · ') : tie.round}</p>
-          <strong>Seed {tie.home.seed} vs Seed {tie.away.seed}</strong>
-        </div>
-        <span className="chip">{state}</span>
-      </div>
-      <SeedTeam resultScore={tie.score?.[0]} seed={tie.home} userTeamId={userTeamId} teams={teams} winnerId={tie.winnerId} />
-      <div className="playoff-versus">VS</div>
-      <SeedTeam resultScore={tie.score?.[1]} seed={tie.away} userTeamId={userTeamId} teams={teams} winnerId={tie.winnerId} />
+    <div className="bracket-match">
+      <p><span>{notes.length ? notes.join(' · ') : `${tie.home.seed} v ${tie.away.seed}`}</span><span>{state}</span></p>
+      {[tie.home, tie.away].map((seed, side) => <div key={seed.standing.teamId} data-lost={tie.winnerId !== undefined && tie.winnerId !== seed.standing.teamId || undefined}
+        className={`bracket-club${seed.standing.teamId === userTeamId ? ' user-team' : ''}`}>
+        <small>{seed.seed}</small><ClubMark standing={seed.standing} teams={teams} size={26} /><strong>{seed.standing.teamName}</strong>
+        {tie.score && <b>{tie.score[side]}</b>}
+      </div>)}
     </div>
   );
 }
@@ -206,15 +189,6 @@ function SummaryCard({ label, value, helper }: { label: string; value: string; h
       <strong>{value}</strong>
       <span className="muted">{helper}</span>
     </article>
-  );
-}
-
-function PlayoffNote({ body, title }: { body: string; title: string }) {
-  return (
-    <div className="assistant-note">
-      <strong>{title}</strong>
-      <span>{body}</span>
-    </div>
   );
 }
 

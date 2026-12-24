@@ -658,6 +658,19 @@ function shootingHands(plan: StagePlan, track: Track, s: number, ball: Ball, lif
   return { ...pair(hand, mixVec(side(1), holds, ready), mixVec(side(-1), free, hands === 'one' ? ease(u, -.32, -.14) : ready)), weight: 1, flare: elbows * ready };
 }
 
+type Wait = 'hips' | 'knees' | 'palms' | 'clap' | 'brow' | 'easy';
+/** What somebody does with themselves once a play is over: `share` is how far they are into it, `glance` how far they have turned to the bench. */
+function waiting(plan: StagePlan, track: Track, after: number): { what: Wait; share: number; glance: number } {
+  const { action } = plan.scene;
+  if (after <= 0 || !action || !plan.kind || plan.kind === 'substitution' || plan.celebrates && track.role === 'shooter') return { what: 'easy', share: 0, glance: 0 };
+  const roll = chanceOf(action, 61 + Math.floor(track.seed * 97)), begins = .9 + roll, glance = roll > .45 ? ease(after, begins, begins + .8) : 0;
+  // The player who gave the foul away pleads for a moment; the others get their breath or talk with their hands.
+  if (plan.kind === 'foul' && track.role === 'stopper') return after < 2.3 ? { what: 'palms', share: window4(after, .3, .7, 1.8, 2.3), glance: 0 } : { what: 'hips', share: ease(after, 2.3, 2.9), glance: 0 };
+  if (plan.scored && track.attacking && roll < .5) return { what: 'clap', share: window4(after, .25, .55, 1.5, 1.9), glance: 0 };
+  const what: Wait = roll < .3 ? 'hips' : roll < .45 ? 'knees' : roll < .55 ? 'brow' : 'easy';
+  return { what, share: what === 'easy' ? 0 : what === 'brow' ? window4(after, begins, begins + .5, begins + 1.2, begins + 1.7) : ease(after, begins, begins + .7), glance };
+}
+
 function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: Ball, lift: number): Reach {
   const { when, kind, shot, stop } = plan, { hand } = track;
   const now = track.walk.at(s), { heading } = now, tall = track.stature;
@@ -743,6 +756,16 @@ function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: 
     const [strong, weak] = pose[party];
     return { ...pair(way as Hand, strong, weak), weight: window4(after, .05, .35, 1.7, 2.2) };
   }
+  const wait = waiting(plan, track, after);
+  if (wait.share > 0) {
+    const beat = Math.abs(Math.sin(after * 8 + track.seed * 5)), mirror = track.seed < .5 ? -1 : 1;
+    const pose: Record<Wait, [Vec, Vec, number]> = {
+      hips: [local(.05, .185, .585), local(.05, -.185, .585), 1], knees: [local(.34, .15, .335), local(.34, -.15, .335), .35], palms: [local(.34, .46, .64), local(.34, -.46, .64), .2],
+      clap: [local(.36, .035 + .13 * beat, .72), local(.36, -.035 - .13 * beat, .71), .5], brow: [local(.17, .05 * mirror, .925), local(.08, -.24 * mirror, .46), .6], easy: [local(.1, .3, .46), local(.1, -.3, .46), 0],
+    };
+    const [right, left, flare] = pose[wait.what];
+    return { ...(wait.what === 'brow' && mirror < 0 ? { right: left, left: right } : { right, left }), weight: wait.share, flare };
+  }
   const calm = 1 - ease(now.speed, 2.6, 4.4);
   if (track.jobs && calm > .02) {
     const { what, was, share } = doing(track, s), rest = calm * (1 - ease(after, 0, .5)), next = working(plan, track, what, s, ball), last = share < 1 ? working(plan, track, was, s, ball) : next;
@@ -797,7 +820,9 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
     const job = track.jobs && live ? doing(track, s) : undefined, low = job ? lerp(stances[job.was].low, stances[job.what].low, job.share) + (track.attacking ? 0 : .1 * (1 - ease(Math.hypot(ball.at[0] - x, ball.at[2] - z), 1.4, 3.2))) : track.role === 'guard' || track.role === 'stopper' ? .62 : .42;
     const stance = !live || plan.kind === 'freeThrows' ? .08 : track.attacking && !job ? .16 + .1 * track.seed + dribbling : low + (track.attacking ? dribbling * .7 : 0) + .1 * track.seed;
     const settled = live && !track.attacking ? 1 - .55 * ease(s, when.launch + .3, when.launch + 1.1) : 1;
-    const crouch = clamp(Math.max(dip, set, stance * settled * (1 - ease(speed, 3.2, 5.6)) * (air ? 1 - window4(s, air.up - .16, air.up, air.down, air.down + .16) : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
+    // Hands on knees folds the whole body. Hands on hips lets one side of it drop.
+    const wait = waiting(plan, track, after), bent = wait.what === 'knees' ? wait.share : 0, slack = (wait.what === 'hips' ? .05 : .025) * Math.max(wait.share, wait.glance) * (track.seed < .5 ? -1 : 1);
+    const crouch = clamp(Math.max(dip, set, .34 * bent, stance * settled * (1 - ease(speed, 3.2, 5.6)) * (air ? 1 - window4(s, air.up - .16, air.up, air.down, air.down + .16) : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
     const { shot } = plan, shooting = shot && track.role === 'shooter' ? techniques[shot.style] : undefined, u = s - when.launch;
     const drive = shooting ? shooting.knee * window4(u, -.42, -.16, .12, track.hang ? .5 : .34) : 0;
     // Bodies lean into a shot, turn for it and fall away from it. A dunker hanging on the ring swings under it.
@@ -806,12 +831,12 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
     const twist = shooting ? through * shot!.hand : ball.held === track && ball.bounce ? (.5 - ball.bounce.right) * .5 * ball.dribble! : track.role === 'stopper' && plan.stop === 'swat' ? track.hand * (.5 * window4(s, when.arrival - .06, when.arrival + .14, when.arrival + .3, when.arrival + .7) - .3 * window4(s, when.arrival - .4, when.arrival - .16, when.arrival - .1, when.arrival)) : 0;
     const feet = (foot: 0 | 1) => footAt(track.walk, track.feet[foot], foot, s, lift, air?.single ? foot === (air.foot ?? 0) ? 0 : drive : drive * .7, .2 * fall + .3 * swinging * Math.cos(u * 4.4));
     const p = s / clock.seconds, blend = (then: number | undefined, value: number) => then === undefined ? value : lerp(value, then, left);
-    const held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : ball.at;
+    const held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : wait.glance ? mixVec(ball.at, [x * .5, 1.5, -10], wait.glance) : ball.at;
     const reach = flowing(moments.map(({ moment, ball: then }) => handsOf(plan, track, moment, after, then, liftOf(track, moment))));
     return {
       id: track.id, side: track.side, x, z, lift, heading, speed, travel,
       feet: { left: feet(0), right: feet(1) }, twist, hand: shooting ? shot!.hand : track.hand,
-      crouch: blend(prior?.crouch, crouch), lean: blend(prior?.lean, at(track.lean, p) + bend - .16 * swinging), tilt: blend(prior?.tilt, at(track.tilt, p) + tip * (shot?.hand ?? 1)), stature,
+      crouch: blend(prior?.crouch, crouch), lean: blend(prior?.lean, at(track.lean, p) + bend - .16 * swinging + .74 * bent), tilt: blend(prior?.tilt, at(track.tilt, p) + tip * (shot?.hand ?? 1) + slack), stature,
       snap: track.role === 'shooter' && plan.reach && plan.finish !== 'dunk' ? window4(s, when.launch - .03, when.launch + .09, when.launch + .6, when.launch + .95) * (shot?.style === 'reverse' ? .4 : 1) : 0,
       look: prior ? mixVec(look, prior.look, left) : look,
       reach: prior ? flowing([{ ...reach, weight: reach.weight * (1 - left) * 2 }, { ...prior.reach, weight: prior.reach.weight * left * 2 }]) : reach,

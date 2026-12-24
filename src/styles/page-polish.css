@@ -73,9 +73,6 @@
 @keyframes saving-note-in { from { opacity: 0; } }
 
 /* Playoffs: the same page for every league. Actions sit in one row, and the stage grid fits three to six rounds. */
-.playoff-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: .2rem 1rem; }
-.playoff-actions .playoff-action { inline-size: auto; min-inline-size: 13rem; }
-.playoffs-screen .playoff-stage-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
 
 /* League: one table per conference or division, stacked, with the same columns everywhere. */
 .league-screen .league-table-panel + .league-table-panel { margin-top: 1rem; }

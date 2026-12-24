@@ -236,3 +236,21 @@ test('a dropped ball comes to rest', () => {
   assert.equal(bounce(3, 0, 60), ballRadius);
   for (let i = 0; i < 400; i++) assert.ok(bounce(3, 1, i * .02) >= ballRadius);
 });
+
+test('between plays people wait in their own way, without a step, a jerk or an impossible reach', () => {
+  const poses = new Set();
+  for (const { name, plan, action } of plays.filter(({ action }) => ['foul', 'turnover', 'make', 'miss'].includes(action.kind))) {
+    const moments = Array.from({ length: 101 }, (_, i) => stageAt(plan, 1, i * .05)), first = moments[0];
+    for (const [i, stage] of moments.entries()) for (const [n, actor] of stage.actors.entries()) {
+      const was = moments[Math.max(0, i - 1)].actors[n];
+      assert.ok(Math.hypot(actor.x - first.actors[n].x, actor.z - first.actors[n].z) < 1e-9, `${name}: ${actor.id} walked off`);
+      assert.ok(Math.abs(actor.lean - was.lean) < .12 && Math.abs(actor.crouch - was.crouch) < .12, `${name}: ${actor.id} jerked at ${i * .05}`);
+      if (i > 12 && actor.reach.weight > .9) for (const hand of ['left', 'right']) {
+        const [x, y, z] = actor.reach[hand];
+        assert.ok(Math.hypot(x - actor.x, y - actor.stature * .8, z - actor.z) < actor.stature * .62, `${name}: ${actor.id}'s ${hand} hand is out of reach`);
+      }
+    }
+    if (action.kind === 'foul') for (const { reach, lean } of moments[70].actors) poses.add([reach.weight.toFixed(1), (reach.left?.[1] ?? 0).toFixed(1), lean.toFixed(1)].join());
+  }
+  assert.ok(poses.size >= 4, `only ${poses.size} different postures at a foul`);
+});

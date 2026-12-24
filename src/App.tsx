@@ -2297,7 +2297,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Draft Room' && isNabl && <NablDraftScreen key={currentSeason} programs={collegePrograms} season={currentSeason}
           lotteryWeights={nablLotteryWeights(careerHistory, currentSeason)}
           proFinished={Boolean(champion)} collegeFinished={collegeDraftFinished} state={draftState} managedId={selectedTeam.id}
-          clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} reports={collegeState.reports}
+          clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} clubs={effectiveTeams} reports={collegeState.reports}
           archive={careerHistory.nablDraftArchive ?? []} rights={careerHistory.nablRookieRights ?? []}
           canClaim={selectedTeam.roster.length < NABL_ROSTER_LIMIT && returningTeam(selectedTeam).roster.length < NABL_ROSTER_LIMIT} busy={isSimulating} notice={draftNotice}
           onStart={() => {
@@ -2634,12 +2634,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               <p><strong>Next season:</strong> {projectedSquadSize} {projectedSquadSize === 1 ? 'player' : 'players'}{isNabl ? ' including signed draft selections where there is roster space' : ' in the projected opening squad'}.</p>
               {offseasonRoster.departing.length > 0 && <p><strong>Leaving without a renewal:</strong> {offseasonRoster.departing.map((player) => player.name).join(', ')}.</p>}
               {!boardFinal?.outOfWork && nextRosterShortage > 0 && <p role="status">Renew or sign {nextRosterShortage} more {nextRosterShortage === 1 ? 'player' : 'players'} to reach the {MIN_ROSTER_SIZE}-player minimum.</p>}
-              <button className="secondary-action" onClick={() => setActiveView('Training')}>Plan offseason training</button>
-              <button className="secondary-action" onClick={() => setActiveView('Contracts')}>Review Contracts</button>
-              <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Find Free Agents</button>
-              {isNabl&&<button className="secondary-action" onClick={()=>setActiveView('Draft Room')}>Open Draft Room</button>}
               {draftPending&&<p role="status">Finish the draft you started before opening the next season.</p>}
-              <button className="primary-action" disabled={isSimulating || (!boardFinal?.outOfWork && nextRosterShortage > 0) || draftPending} onClick={handleStartNextSeason}>{boardFinal?.outOfWork ? 'Archive season & open job centre' : `Start Season ${currentSeason + 1}`}</button>
+              <div className="page-actions">
+                <button className="secondary-action" onClick={() => setActiveView('Training')}>Plan offseason training</button>
+                <button className="secondary-action" onClick={() => setActiveView('Contracts')}>Review Contracts</button>
+                <button className="secondary-action" onClick={() => setActiveView('Free Agents')}>Find Free Agents</button>
+                {isNabl&&<button className="secondary-action" onClick={()=>setActiveView('Draft Room')}>Open Draft Room</button>}
+                <button className="primary-action" disabled={isSimulating || (!boardFinal?.outOfWork && nextRosterShortage > 0) || draftPending} onClick={handleStartNextSeason}>{boardFinal?.outOfWork ? 'Archive season & open job centre' : `Start Season ${currentSeason + 1}`}</button>
+              </div>
             </article>}
             <ClubRecordBook team={selectedTeam} teams={effectiveTeams} book={clubBook} history={careerHistory} />
             <CareerHistoryPanel history={careerHistory} teamId={selectedTeam.id} />
