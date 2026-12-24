@@ -2434,7 +2434,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           regional={{ department: routine.department, today: trainingToday, onBook: bookRegionalScout }}
           key={selectedTeam.id + '-' + (marketLink?.visit ?? 0)} initialPlayer={marketLink?.playerId}
           onSwaps={() => { setTradePrefill(undefined); setActiveView('Trade Centre'); }}
-          onTactics={() => setActiveView('Tactics')}
+          onTactics={() => setActiveView('Tactics')} onStaff={() => setActiveView('Staff')}
           onAction={action => {
             if (simulationLock.current) return null;
             const next = applyTransfer(tradeContext, action);

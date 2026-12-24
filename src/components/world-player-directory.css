@@ -18,3 +18,22 @@
   .density-console .team-select-card .club-job-facts dd { margin-top:.1rem; }
   .density-console .team-select-card .team-select-logo { width:42px;height:42px; }
 }
+/* A proper scouting profile with identity, recorded statistics and skill cards. */
+.world-player-profile {width:min(96vw,72rem);max-width:96vw;padding:clamp(.6rem,1.3vw,1rem);max-height:94dvh}
+.world-profile-card {display:grid;gap:.65rem}
+.world-profile-identity {display:flex;gap:1rem;align-items:center;border-bottom:1px solid #638099;padding:.45rem 0 .7rem}
+.world-profile-identity .player-portrait {width:clamp(56px,8vw,90px);height:auto;flex:none}
+.world-profile-identity h2 {font-size:clamp(1.5rem,3vw,2.4rem);margin:.1rem 0}
+.world-profile-identity p {margin:.1rem 0}
+.world-profile-facts {display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.35rem}
+.world-profile-facts span {background:#1d3045;padding:.3rem .55rem;border:1px solid #516c83;border-radius:4px}
+.world-profile-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:.6rem;align-items:start}
+.world-profile-columns>section {min-width:0;background:#0d1928;border:1px solid #40566b;border-radius:5px;padding:.65rem}
+.world-profile-columns h3 {margin:.2rem 0 .55rem;color:#ffd49b}
+.world-profile-statistics ul {padding-left:1rem;display:grid;gap:.5rem}
+.world-profile-statistics li {display:grid;gap:.2rem;padding:.4rem;border-bottom:1px solid #425b72}
+.world-profile-abilities .world-skill-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.world-profile-abilities .world-skill-grid>div {min-width:0;padding:.45rem;border:1px solid #435d75;border-radius:4px}
+.world-profile-abilities .world-skill-grid dt {font-size:.76rem;color:#c7d6e4;overflow-wrap:anywhere}
+.world-profile-abilities .world-skill-grid dd {font-size:.92rem;color:#fff;overflow-wrap:anywhere}
+@media (max-width:620px) and (orientation:portrait) {.world-profile-columns {grid-template-columns:1fr}.world-profile-abilities .world-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

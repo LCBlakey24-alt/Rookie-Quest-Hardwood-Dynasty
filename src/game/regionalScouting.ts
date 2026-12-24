@@ -6,6 +6,8 @@ import { calculateStaffBudget } from './staffManagement';
 import { recruitmentScouts, scoutReportArrived, type ScoutReport } from './recruitment';
 import type { GMClock } from './gmCommunications';
 import type { TransferClub } from './transferWorld';
+import { getPlayerContract, getTeamAnnualWages } from './contracts';
+import { transferAsk } from './transferAgents';
 
 export const continents = ['Europe', 'North America', 'South America', 'Asia', 'Oceania', 'Africa'] as const;
 export type ScoutContinent = typeof continents[number];
@@ -16,7 +18,7 @@ const byContinent: Partial<Record<Nation, ScoutContinent>> = {
   China:'Asia', Japan:'Asia', 'South Korea':'Asia', Australia:'Oceania', 'New Zealand':'Oceania',
 };
 export const continentForNation = (nation: Nation): ScoutContinent => byContinent[nation] ?? 'Europe';
-export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string };
+export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string; category?: string; annualWage?: number; estimatedFee?: number };
 export type RegionalScoutMission = {
   id: string; clubId: string; season: number; scoutId: string; scout: string; country: Nation;
   weeks: ScoutingWeeks; startDay: number; dueDay: number; wages: number; travel: number;
@@ -75,8 +77,37 @@ export function settleRegionalScouts(history: CareerHistory, clubId: string, tod
     if (m.clubId!==clubId || m.completedDay!==undefined || m.dueDay>today) return m;
     const radius=Math.max(2,Math.round((100-m.quality)/4)+5-Math.floor(m.weeks/2));
     const players=world.filter(e=>e.club.nation===m.country && e.club.id!==clubId).flatMap(e=>e.club.roster.filter(p=>!p.loan && !p.nextSeasonContract).map(player=>({player,club:e.club})));
-    const scored=players.map(row=>({...row, rank:row.player.overall+noise(m.id+row.player.id,Math.max(3,15-Math.floor(m.quality/8)))}));
-    const findings: RegionalFinding[]=scored.sort((a,b)=>b.rank-a.rank||a.player.id.localeCompare(b.player.id)).slice(0,Math.min(12,m.weeks*3)).map(({player,club})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype}));
+    const managed=world.find(entry=>entry.club.id===clubId)?.club;
+    const reference=managed ? Math.max(1000,getTeamAnnualWages(managed)/Math.max(1,managed.roster.length)) : 50000;
+    const scored=players.flatMap(row=>{
+      const deal=getPlayerContract(row.player,row.club);
+      if(deal.annualWage<=0||deal.yearsRemaining<1)return [];
+      const fee=transferAsk(row.player,row.club,'permanent');
+      const rank=row.player.overall+noise(m.id+row.player.id,Math.max(3,15-Math.floor(m.quality/8)));
+      const cost=deal.annualWage+fee, value=rank-19*Math.log2(1+cost/reference);
+      return [{...row,rank,value,wage:deal.annualWage,fee,cost}];
+    });
+    type Candidate=typeof scored[number];
+    const seen=new Set<string>(), selected:{row:Candidate;category:string}[]=[];
+    const cap=Math.min(12,m.weeks*3,scored.length);
+    function pick(category:string,filter:(r:Candidate)=>boolean,compare:(a:Candidate,b:Candidate)=>number){
+      if(selected.length>=cap)return;
+      const row=scored.filter(r=>!seen.has(r.player.id)&&filter(r)).sort((a,b)=>compare(a,b)||a.player.id.localeCompare(b.player.id))[0];
+      if(row){seen.add(row.player.id);selected.push({row,category});}
+    }
+    const byCost=(a:Candidate,b:Candidate)=>a.cost-b.cost||b.rank-a.rank;
+    const byValue=(a:Candidate,b:Candidate)=>b.value-a.value||byCost(a,b);
+    const byPotential=(a:Candidate,b:Candidate)=>(b.value+b.player.potential*.2)-(a.value+a.player.potential*.2);
+    // Even a short report includes an affordable/value route and different
+    // stages of a career, not only the highest overall-rated stars.
+    pick('Low-cost target',()=>true,byCost);
+    pick('Young prospect',r=>r.player.age<=22,byPotential);
+    pick('Experienced player',r=>r.player.age>=29,byValue);
+    pick('Prime-age rotation',r=>r.player.age>=23&&r.player.age<=28,byValue);
+    pick('Value target',()=>true,byValue);
+    pick('Standout',()=>true,(a,b)=>b.rank-a.rank);
+    while(selected.length<cap){const before=selected.length;pick('Value target',()=>true,byValue);if(selected.length===before)break;}
+    const findings: RegionalFinding[]=selected.map(({row:{player,club,wage,fee},category})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype,category,annualWage:wage,estimatedFee:fee}));
     return {...m, findings, completedDay:today};
   });
   return {...history,regionalScouting:missions};

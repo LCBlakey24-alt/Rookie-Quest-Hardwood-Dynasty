@@ -27,3 +27,17 @@ Apply the same match-broadcast design on landscape mobile, desktop, TV and conso
 - Coaching: offensive/defensive tactics, tempo, substitutions, permitted timeouts, and coaching authority. Manager can choose assistant coach control or manual decisions; show who is responsible and give a clear way to retake control. Timeouts and automatic changes must actually follow league rules and simulation state, not merely UI flags. Preserve existing manual tactics behaviour, pause constraints and save continuity.
 - Controls must work with touch, keyboard and controller; provide readable, accessible overlay backdrops and visible focus. Respect reduced motion, low graphics mode, and explicit 2D fallback. For portrait phones, support usable management and a rotate suggestion rather than locking unrelated content.
 - Ship in slices: first match-first court and existing panel navigation with 2D/3D continuity, then accurate live box-score and fatigue displays, then timeout/coach authority integration. Test actual match, controller, touch, orientation, overlay and period-break behaviour before merge.
+
+## Three match viewing modes (confirmed 19:43–19:44)
+
+Provide 3D Match, animated 2D Match and a simpler Shot Chart mode. 3D Lite is a quality setting for 3D, not a fourth gameplay mode. The chart plots only **revealed** field-goal actions from the same court recording, O for makes and X for misses (including blocks credited to the shooter rather than defender), with player initials/name, team identity and accessible text detail. Distinguish schematic recorded spots from exact tracking coordinates; do not invent coordinates for older unlocated shots. Free throws may be shown separately in statistics, not as field-goal markers. Filter by team, player and period when needed. Switching modes while playing must not change score, timing, tactics, substitutions or saved career.
+
+## Animation quality backlog (confirmed 19:44)
+
+Improve existing recorded-action-specific animation sequences and add missing coverage. Prioritise grounded realistic movement on low-power hardware; no simulation outcome changes just to make an animation look better.
+- Steals: distinguish interception, clean strip and tipped/loose-ball recovery. Show reaching hand, possession change and credible acceleration without clipping or teleport.
+- Blocks: defender rises and makes credible hand/ball contact at shot, ball deflects into the recorded next event, shooter lands, no extra points or phantom possession.
+- Loose/free ball: bounce or roll, players converge, reach without diving through one another, assigned recovery follows the engine. Rebound and fumble must match who recovered it.
+- Turnovers: bad pass, handling errors, offensive foul or violation where recorded; visual outcome follows evidence and referee signals. Do not invent fine-grained causes for old action records without the necessary metadata.
+- Injuries: visible incident and proportionate non-graphic reaction only when simulation records actual injury timing; show medical stoppage/substitution/assessment from genuine match state, not a random injury animation.
+- Dribbling, running, side steps, defensive slides, foot plants, weight shifts, hand/ball contact, landing, and transition blending. Reuse prior motion mechanics and tests; evaluate actual video captures from multiple cameras, all sides, older saves, different body heights, and Lite rendering.

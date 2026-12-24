@@ -1,9 +1,9 @@
 import { publicPhaseLabels, type PublicRecruitmentLine } from '../game/publicRecruitment';
 
-export function PublicRecruitmentStats({ name, lines }: { name: string; lines: PublicRecruitmentLine[] }) {
+export function PublicRecruitmentStats({ name, lines, expanded = false }: { name: string; lines: PublicRecruitmentLine[]; expanded?: boolean }) {
   if (!lines.length) return <p className="muted">No public game stats yet.</p>;
   const games = lines.reduce((total, row) => total + row.games, 0);
-  return <details>
+  return <details open={expanded||undefined}>
     <summary>{name} · Public box scores ({games} recorded)</summary>
     <ul>
       {lines.map((row) => <li key={`${row.season}:${row.phase}:${row.teamId}`}>
