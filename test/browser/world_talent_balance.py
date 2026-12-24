@@ -21,12 +21,12 @@ with sync_playwright() as pw:
  p.wait_for_function("""() => new Promise(resolve=>{const r=indexedDB.open('hardwood-dynasty-careers');r.onsuccess=()=>{const db=r.result,q=db.transaction('careers').objectStore('careers').getAll();q.onsuccess=()=>{db.close();const row=q.result.find(x=>x.name==='Legacy balance');resolve(!!row&&!!JSON.parse(row.latest).selectedTeamState)}}})""")
  legacy=saved('Legacy balance');assert legacy['careerHistory'].get('portraitCohort',{}).get('talentBalance') is None
  def rating(save):return {r['id']:r['overall'] for r in save['selectedTeamState']['roster']}
- original=rating(legacy);assert original['bristol-1']==78
+ original=rating(legacy);assert original['bristol-1']==78 and len(original)==10
  button('Main menu').click();button('New GM Career').click()
  button('View club offer: Bristol Breakers').click();p.get_by_label('Career name').fill('Balanced career');button('Accept job').click()
  expect(p.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_visible()
- new=saved('Balanced career');assert new['careerHistory']['portraitCohort']['talentBalance']==1
- balanced=rating(new);assert balanced!=original
+ new=saved('Balanced career');assert new['careerHistory']['portraitCohort']['talentBalance']==2
+ balanced=rating(new);assert balanced!=original and len(balanced)==12
  assert max(balanced.values())>=80 and min(balanced.values())<=65
  p.get_by_role('button',name='Quick Sim My Next Game',exact=True).click()
  button('Main menu').click();button('Load Game').click()
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
  expect(p.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_visible()
  assert rating(saved('Balanced career'))==after_game
  p.reload();button('Continue').click();expect(p.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_visible()
- assert saved('Balanced career')['careerHistory']['portraitCohort']['talentBalance']==1
+ assert saved('Balanced career')['careerHistory']['portraitCohort']['talentBalance']==2
  assert not errors,errors
  print('Old career ratings remain unchanged; new versioned ratings survive match, career switching and reload.')
  b.close()

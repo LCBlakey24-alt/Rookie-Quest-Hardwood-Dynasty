@@ -1,3 +1,4 @@
+import { ownerFinanceLetters, ownerLetterBody } from '../game/ownerFinance';
 import { transferFinances, transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import type { ReactNode } from 'react';
@@ -47,6 +48,7 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
   const budget = history && activeClubBudget(selectedTeam, history);
   const signingLimit = history && budget ? getSigningWageLimit(selectedTeam, replacementWageLimit(history, selectedTeam)) : undefined;
   const { exact, compact: displayMoney, code } = useCurrency();
+  const ownerReview = history && ownerFinanceLetters(history).filter(row => row.clubId === selectedTeam.id && row.season < season).at(-1);
   const finance = employment || signingLimit !== undefined ? { ...model, wageBudget: employment?.wageBudget ?? signingLimit ?? model.wageBudget } : model;
   const expectations = createBoardExpectations(selectedTeam, standings.length);
   const wageUsage = Math.round((finance.currentWages / finance.wageBudget) * 100);
@@ -75,6 +77,10 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <SummaryCard label="Projection" value={displayMoney(projectedProfit)} helper={projectedProfit >= 0 ? 'Projected profit' : 'Projected loss'} />
       </section>
 
+      {ownerReview && <details className="panel" aria-label="Annual owner review">
+        <summary>Annual owner review · Season {ownerReview.season}</summary>
+        {ownerLetterBody(ownerReview, exact).split('\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+      </details>}
       <div className="office-columns">
       {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} reputation={standingNote} />}
       {budget && signingLimit !== undefined && <article className="panel" aria-label="Player payroll budget">

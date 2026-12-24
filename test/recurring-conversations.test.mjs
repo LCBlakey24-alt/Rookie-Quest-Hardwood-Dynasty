@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import {test,after} from 'node:test';
+import {createServer} from 'vite';
+const vite=await createServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+after(()=>vite.close());
+const load=name=>vite.ssrLoadModule('/src/game/'+name+'.ts');
+const {recurringContacts,recurringMessages,replyToRecurring}=await load('recurringConversations');
+const {gmMessages,replyState}=await load('gmCommunications');
+const {defaultTactics}=await load('tactics');
+const {normaliseRotation}=await load('rotation');
+const {availableMarket}=await load('freeAgentMarket');
+const {getScoutReport,shortlistIds,scoutReportArrived}=await load('recruitment');
+const {playerPersonality}=await load('dressingRoom');
+const {teams}=await vite.ssrLoadModule('/src/data/teams.ts');
+const {createEmptyCareerHistory}=await vite.ssrLoadModule('/src/types/careerSave.ts');
+const initial=teams[0],baseTeam={...initial,roster:initial.roster.map((p,i)=>i===0?{...p,morale:45}:p)};
+const department={hires:['staff-nia-okafor','staff-lucia-costa'],lineup:'staff-nia-okafor'};
+const ctx=(count,history=createEmptyCareerHistory(),team=baseTeam,tactics=defaultTactics)=>({team,department,tactics,rotation:normaliseRotation(team),market:availableMarket(history,team),history,clock:{season:1,day:0,clubGamesPlayed:count}});
+function advance(c,won=false) {const next=recurringContacts(c,won);return {...c.history,gmCommunications:next};}
+test('one recurring text each four games, persisted and deduplicated; expiry prevents spam or old replies',()=>{
+  let history=createEmptyCareerHistory();
+  const original=ctx(3,history);assert.equal(recurringContacts(original,false),history.gmCommunications);
+  history=advance(ctx(4,history));const first=history.gmCommunications.recurring[0];
+  assert.equal(first.kind,'player');assert.equal(first.personId,baseTeam.roster[0].id);
+  assert.equal(recurringContacts(ctx(4,history),false),history.gmCommunications);
+  for(let n=5;n<8;n++)assert.equal(recurringContacts(ctx(n,history),false),history.gmCommunications);
+  const restored=JSON.parse(JSON.stringify(history));
+  assert.equal(recurringMessages(restored,baseTeam,ctx(4).clock,department)[0].id,first.id);
+  assert.ok(gmMessages(restored,baseTeam,ctx(4).clock,{department,due:false}).some(m=>m.id===first.id));
+  assert.equal(replyToRecurring(ctx(10,restored),first.id,'support'),null);
+  assert.ok(recurringMessages(restored,baseTeam,ctx(10).clock,department)[0].archived);
+  assert.equal(replyToRecurring({...ctx(4,restored),busy:true},first.id,'support'),null);
+});
+test('player replies affect real morale and trust according to personality, without granting a false role promise',()=>{
+  const history=advance(ctx(4)),id=history.gmCommunications.recurring[0].id;
+  const support=replyToRecurring(ctx(4,history),id,'support'),firm=replyToRecurring(ctx(4,history),id,'accountability');
+  const player=baseTeam.roster[0],close=['security','loyalty'].includes(playerPersonality(player).priority);
+  assert.equal(support.team.roster[0].morale-player.morale,close?2:1);
+  assert.equal(firm.team.roster[0].morale-player.morale,close?-1:2);
+  assert.equal(support.history.gmCommunications.replies[id].trustChange,close?2:1);
+  assert.equal(firm.history.gmCommunications.replies[id].trustChange,close?-2:2);
+  assert.equal(replyState(support.history.gmCommunications.replies[id],ctx(4).clock),'waiting');
+  assert.equal(replyState(support.history.gmCommunications.replies[id],ctx(5).clock),'arrived');
+  assert.equal(replyToRecurring(ctx(4,support.history,support.team),id,'support'),null);
+  assert.equal(support.history.gmCommunications.room?.players?.[player.id]?.pledge,undefined);
+});
+test('coach proposes a real available set and only acceptance updates future tactical plan',()=>{
+  const history=advance(ctx(8,advance(ctx(4)))),c=history.gmCommunications.recurring[0];
+  assert.equal(c.kind,'coach');assert.equal(c.personId,'staff-nia-okafor');
+  const accept=replyToRecurring(ctx(8,history),c.id,'support'),decline=replyToRecurring(ctx(8,history),c.id,'accountability');
+  assert.equal(accept.tactics.setPlay,c.play);assert.deepEqual(decline.tactics,defaultTactics);
+  assert.deepEqual(accept.team,baseTeam);
+  assert.equal(replyToRecurring({...ctx(8,history),department:{hires:[]}},c.id,'support'),null);
+});
+test('scout requests permission for a real market player; acceptance schedules normal report and shortlist; rejection does not',()=>{
+  const history=advance(ctx(12,advance(ctx(8,advance(ctx(4))))));
+  const c=history.gmCommunications.recurring[0];assert.equal(c.kind,'scout');
+  const input=ctx(12,history);
+  assert.ok(input.market.some(r=>r.player.id===c.targetId));
+  const accept=replyToRecurring(input,c.id,'support'),decline=replyToRecurring(input,c.id,'accountability');
+  assert.ok(shortlistIds(accept.history).includes(c.targetId));
+  const report=getScoutReport(accept.history,c.targetId,c.focus);assert.ok(report);
+  assert.equal(scoutReportArrived(report,input.clock),false);
+  assert.equal(scoutReportArrived(report,ctx(13).clock),true);
+  assert.equal(getScoutReport(decline.history,c.targetId,c.focus),undefined);
+  const lost=replyToRecurring({...input,market:[]},c.id,'support');
+  assert.equal(getScoutReport(lost.history,c.targetId,c.focus),undefined);
+  assert.match(lost.history.gmCommunications.replies[c.id].followUp.body,/haven’t started/);
+  assert.equal(replyToRecurring({...ctx(12,accept.history),team:accept.team},c.id,'support'),null);
+});
+
+test('real career export/import preserves contacts, replies and expiration clock',async()=>{
+  const {makeLocalSeasonSave,encodeLocalSeasonSave,decodeLocalSeasonSave}=await load('localSave');
+  const history=advance(ctx(4)),contact=history.gmCommunications.recurring[0];
+  const response=replyToRecurring(ctx(4,history),contact.id,'support');
+  const file=makeLocalSeasonSave([],defaultTactics,[],baseTeam.id,'Balanced',null,response.team,[],[],1,0,{currentSeason:1,careerPhase:'Regular Season',careerHistory:response.history});
+  const reopened=decodeLocalSeasonSave(encodeLocalSeasonSave(file));
+  assert.deepEqual(reopened.careerHistory.gmCommunications.recurring,history.gmCommunications.recurring);
+  assert.deepEqual(reopened.careerHistory.gmCommunications.replies[contact.id],response.history.gmCommunications.replies[contact.id]);
+  assert.equal(replyToRecurring(ctx(4,reopened.careerHistory,reopened.selectedTeamState),contact.id,'support'),null);
+  const archived=recurringMessages(reopened.careerHistory,reopened.selectedTeamState,ctx(10).clock,department)[0];
+  assert.equal(archived.archived,true);assert.equal(archived.quiet,true);
+});

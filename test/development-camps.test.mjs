@@ -85,3 +85,57 @@ test('an ineligible or unaffordable booking cannot spend money', () => {
   assert.ok(!campCandidates(club).some(({ id }) => id === guard.id));
   assert.equal(book(1, 'handle', guard.id, undefined, empty, club, projectOffseasonRoster(club).team).history, empty);
 });
+
+test('premium finishing specialist records actual pre-season assessment, charges once and seeds future training evidence only',()=>{
+ const history={...empty,peakForecastVersion:1};
+ assert.deepEqual(providerFocus('finishing'),['finish','paint','mid']);
+ const done=book(1,'finishing',guard.id,undefined,history);
+ const report=done.history.campResults[0];
+ assert.equal(report.fee,28000);assert.equal(done.history.developmentFund.balance,2000);
+ assert.equal(report.assessment.before.overall,guard.overall);
+ const newPlayer=done.team.roster.find(p=>p.id===guard.id);
+ assert.equal(report.assessment.after.overall,newPlayer.overall);
+ assert.equal(report.assessment.after.expectedPeak,newPlayer.potential);
+ assert.equal(report.assessment.after.fatigue,newPlayer.fatigue);
+ assert.equal(report.assessment.after.morale,newPlayer.morale);
+ assert.equal(newPlayer.peakForecast.observations,0);
+ assert.equal(book(1,'finishing',guard.id,undefined,done.history,retained,done.team).history,done.history);
+});
+
+if(process.env.HARDWOOD_PEAK_FIXTURE)test('write real peak-camp browser fixture',async()=>{
+ const {writeFileSync}=await import('node:fs');
+ const {makeLocalSeasonSave,encodeLocalSeasonSave}=await mod('localSave');
+ const {defaultTactics}=await mod('tactics');
+ const {defaultRoutine}=await mod('managerRoutine');
+ const history={...empty,competitionRulesId:'bsbl-fiba-2026-v1',peakForecastVersion:1};
+ const done=book(1,'finishing',guard.id,undefined,history);
+ const save=makeLocalSeasonSave([],defaultTactics,[],team.id,'Balanced',null,done.team,[],[],42,0,
+  {currentSeason:2,careerPhase:'Regular Season',careerHistory:done.history},defaultRoutine);
+ writeFileSync(process.env.HARDWOOD_PEAK_FIXTURE,encodeLocalSeasonSave(save));
+});
+
+test('versioned paid camps can rarely raise or lower overall by exactly one; legacy camps never do',()=>{
+ const fictional={...guard,id:'camp-test-risk-v1',age:22,overall:66,potential:86};
+ const club={...retained,roster:[...retained.roster,fictional]};
+ const projection={...returning,roster:[...returning.roster,fictional]};
+ let win,loss;
+ for(let seed=1;seed<=2000&&(!win||!loss);seed++){
+  const out=book(seed,'finishing',fictional.id,undefined,{...empty,peakForecastVersion:1},club,projection);
+  const result=out.history.campResults[0];
+  const value=out.team.roster.find(p=>p.id===fictional.id);
+  assert.ok(Math.abs(value.overall-fictional.overall)<=1);
+  assert.equal(result.assessment.after.overall,value.overall);
+  assert.equal(value.potential,fictional.potential);
+  if(result.status==='no-show')assert.equal(value.overall,fictional.overall);
+  if(value.overall>fictional.overall)win={seed,out};
+  if(value.overall<fictional.overall)loss={seed,out};
+ }
+ assert.ok(win&&loss);
+ assert.equal(win.out.history.campResults[0].assessment.outcome,'Exceptional camp');
+ assert.equal(loss.out.history.campResults[0].assessment.outcome,'Setback');
+ for(const {seed,out} of [win,loss]){
+  const legacy=book(seed,'finishing',fictional.id,undefined,empty,club,projection);
+  assert.equal(legacy.team.roster.find(p=>p.id===fictional.id).overall,fictional.overall);
+  assert.deepEqual(book(seed,'finishing',fictional.id,undefined,{...empty,peakForecastVersion:1},club,projection),out);
+ }
+});

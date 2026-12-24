@@ -78,3 +78,42 @@ test('regional coverage is saved at observation: four/eight/broad/full attribute
  assert.ok(original.every(f=>f.attributes.length===8));
  assert.equal(fullAttributeKeys.length,45);
 });
+
+test('targeted regional assignment snapshots filters, preserves cost and capacity and reports only matching actual registrations',()=>{
+ const brief={minAge:22,maxAge:30,primary:'SG',archetype:'Sharpshooter',maxAnnualWage:50_000_000,minHeight:180,maxHeight:220,minWeight:60,maxWeight:120,minWingspan:180,maxWingspan:250};
+ const quote=regionalScoutQuote({...args,brief});assert.equal(quote.ok,true);assert.deepEqual(quote.cost,regionalScoutQuote(args).cost);
+ const started=launchRegionalScout({...args,brief});
+ assert.notEqual(started,history);assert.deepEqual(missionsFor(started,team.id)[0].brief,brief);
+ brief.minAge=60;assert.equal(missionsFor(started,team.id)[0].brief.minAge,22);
+ assert.equal(missionsFor(started,team.id)[0].findings,undefined);
+ const restored=JSON.parse(JSON.stringify(started));assert.equal(settleRegionalScouts(restored,team.id,today+6,world),restored);
+ const settled=settleRegionalScouts(restored,team.id,today+7,world);
+ const report=missionsFor(settled,team.id)[0];assert.ok(report.findings.length>0);
+ for(const f of report.findings){
+  assert.ok(f.age>=22&&f.age<=30);assert.equal(f.position,'SG');assert.equal(f.role,'Sharpshooter');
+  assert.ok(f.annualWage<=50_000_000);assert.ok(f.briefEvidence.notes.some(n=>n.includes('Height:')));assert.ok(f.briefEvidence.notes.some(n=>n.includes('Wingspan:')));
+  assert.equal(f.attributes.length,4);assert.equal(f.physical,undefined);
+ }
+ assert.deepEqual(missionsFor(JSON.parse(JSON.stringify(settled)),team.id),missionsFor(settled,team.id));
+ assert.equal(settleRegionalScouts(settled,team.id,today+8,world),settled);
+});
+
+test('invalid range, hidden ability keys and contradictory positions rejected without booking; impossible brief stays empty',()=>{
+ for(const brief of [{minAge:40,maxAge:20},{primary:'SG',secondary:'SG'},{minHeight:Infinity},{minimumOverall:99},{maxAnnualWage:NaN}]){
+  assert.equal(regionalScoutQuote({...args,brief}).ok,false);assert.equal(launchRegionalScout({...args,brief}),history);
+ }
+ const started=launchRegionalScout({...args,brief:{minHeight:260}});
+ const done=settleRegionalScouts(started,team.id,today+7,world);
+ assert.deepEqual(missionsFor(done,team.id)[0].findings,[]);
+});
+
+test('short secondary scouting is an explicitly uncertain lead; longer observation can verify role without exact hidden rating',async()=>{
+ const {scoutBriefEvidence}=await vite.ssrLoadModule('/src/game/regionalScoutBrief.ts');
+ const player={...team.roster.find(p=>p.position==='SG'),positionFamiliarity:{PG:90,SF:50}};
+ const short=scoutBriefEvidence(player,20000,1,{secondary:'PG'});
+ assert.equal(short.status,'possible');assert.equal(short.secondary,undefined);
+ assert.equal(scoutBriefEvidence(player,20000,4,{secondary:'PG'}).status,'matches');
+ assert.equal(scoutBriefEvidence(player,20000,4,{secondary:'SF'}),null);
+ assert.equal(scoutBriefEvidence(player,20000,1,{secondary:'C'}),null);
+ assert.equal(scoutBriefEvidence(player,20000,4,{maxAnnualWage:10000}),null);
+});

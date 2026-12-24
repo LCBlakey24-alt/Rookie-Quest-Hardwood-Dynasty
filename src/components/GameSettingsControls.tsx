@@ -54,6 +54,10 @@ function SoundSettings({ sound, change }: { sound: SoundPreferences; change: (va
       </span>
     </label>)}
     <label className="hd-options-check">
+      <input type="checkbox" checked={sound.matchMusic !== false} disabled={!sound.on} onChange={event=>change({...sound,matchMusic:event.target.checked})}/>
+      <span>Background music during matches</span>
+    </label>
+    <label className="hd-options-check">
       <input type="checkbox" checked={sound.muteInBackground} onChange={event => change({ ...sound, muteInBackground: event.target.checked })}/>
       <span>Mute when another window is in front</span>
     </label>

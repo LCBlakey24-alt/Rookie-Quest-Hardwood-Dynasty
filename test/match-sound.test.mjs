@@ -72,6 +72,9 @@ test('sound settings survive a restart, and older or damaged settings fall back 
   assert.equal(preferences.readPresentation().brightness, 95);
   memory.set(key, JSON.stringify({ sound: { on: false, master: 30, music: 0, effects: 'loud', crowd: 900, muteInBackground: false } }));
   assert.deepEqual(preferences.readPresentation().sound,
-    { on: false, master: 30, music: 0, effects: preferences.defaultSound.effects, crowd: preferences.defaultSound.crowd, muteInBackground: false });
+    { on: false, master: 30, music: 0, effects: preferences.defaultSound.effects, crowd: preferences.defaultSound.crowd, muteInBackground: false, matchMusic: true });
+  memory.set(key, JSON.stringify({ sound: { matchMusic:false, music:65 } }));
+  assert.equal(preferences.readPresentation().sound.matchMusic,false);
+  assert.equal(preferences.readPresentation().sound.music,65);
   for (const sound of [null, 7, 'x', []]) { memory.set(key, JSON.stringify({ sound })); assert.deepEqual(preferences.readPresentation().sound, preferences.defaultSound); }
 });

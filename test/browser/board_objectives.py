@@ -1,0 +1,31 @@
+"""Verify real game UI and save continuity with synthetic nine-win career."""
+import os
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
+ p=b.new_page(viewport={'width':1280,'height':720},reduced_motion='reduce')
+ p.set_default_timeout(60000)
+ errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ p.goto(os.getenv('GAME_URL','http://127.0.0.1:4257'),wait_until='domcontentloaded')
+ btn=lambda name:p.get_by_role('button',name=name,exact=True)
+ btn('Load Game').click()
+ p.get_by_label('Import a save file').set_input_files(os.environ['HARDWOOD_BOARD_OBJECTIVE_FIXTURE'])
+ p.get_by_label('Career name').fill('Board objective QA')
+ btn('Import and continue').click()
+ btn('Board & Finance').click()
+ board=p.get_by_label('Board of directors',exact=True)
+ expect(board).to_contain_text('9 / 9')
+ expect(board).to_contain_text('Stretch ambition')
+ expect(board).to_contain_text('original 9-win brief is achieved')
+ btn('Inbox').click()
+ p.get_by_role('button',name='Email, 2 unread').click()
+ expect(p.get_by_text('Season objective milestone',exact=True)).to_be_visible()
+ expect(p.get_by_text('Quarter-season objective review',exact=True)).to_be_visible()
+ p.reload()
+ btn('Continue').click()
+ btn('Board & Finance').click()
+ expect(board).to_contain_text('9 / 9')
+ expect(board).to_contain_text('original 9-win brief is achieved')
+ assert not errors,errors
+ print('Real legacy board UI retains target, reveals stretch, milestone + checkpoint correspondence in Inbox and reload.',flush=True)
+ b.close()

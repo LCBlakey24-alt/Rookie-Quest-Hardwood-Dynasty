@@ -215,3 +215,17 @@ test('old stock careers refresh codes and badges without touching edits, rosters
     assert.equal(currentClubIdentity(renamed), renamed);
   }
 });
+
+test('each stock club theme has AA contrast on active controls and title Continue card', async () => {
+  const { clubTheme, contrast, blend } = await server.ssrLoadModule('/src/game/clubTheme.ts');
+  for (const club of allStockClubs) {
+    const t = clubTheme(club);
+    for (const surface of [t.ink, t.canvas, t.slate, t.heroPrimary, t.heroSecondary, t.supportingSurface, blend(t.ink, t.accent, .09), '#26313e']) {
+      assert.ok(contrast(t.accent, surface) >= 4.5, club.name + ' active text on ' + surface);
+    }
+    assert.ok(contrast('#0c141a', t.accent) >= 4.5, club.name + ' Continue label');
+    for (const surface of [t.heroPrimary, t.heroSecondary, t.canvas, t.slate]) {
+      assert.ok(contrast('#f3f5f7', surface) >= 4.5, club.name + ' light heading');
+    }
+  }
+});

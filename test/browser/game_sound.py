@@ -85,7 +85,7 @@ def journey(browser):
     button(page, 'Back to main menu').click()
     heard(page, 'ui-back')
 
-    # A career has its own music, and a match has none: the hall takes over.
+    # A career has its own music; a quieter existing track plays under the match crowd.
     for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
         button(page, name).click()
     heard(page, 'ui-confirm')
@@ -98,7 +98,8 @@ def journey(browser):
     heard(page, 'crowd')
     crowd = page.evaluate('heard.find(s => s.name === "crowd.ogg")')
     assert crowd['loop'] and abs(crowd['seconds'] - 14) < .01, crowd
-    page.wait_for_function('playing().length === 0')
+    page.wait_for_function('playing().length === 1 && ["music-tip-off.ogg","music-road-trip.ogg"].includes(playing()[0])')
+    page.wait_for_function('tracks.some(t => !t.paused && Math.abs(t.volume - .64 * .2025 * .4) < .001)')
     page.wait_for_function('loudness() > .002')
     for _ in range(80):
         if button(page, 'View Results').count():
@@ -121,6 +122,20 @@ def journey(browser):
     button(page, 'View Results').click()
     page.wait_for_function('playing().length === 1')
     assert not page.errors, page.errors
+    page.close()
+
+def match_music_optout(browser):
+    page=open_game(browser,reduced_motion='reduce')
+    button(page,'Settings').click()
+    page.get_by_role('checkbox',name='Background music during matches').uncheck()
+    button(page,'Back to main menu').click()
+    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','GM Office','Match preview','Coach Live'):
+        button(page,name).click()
+    heard(page,'crowd')
+    page.wait_for_function('playing().length === 0')
+    assert page.evaluate('JSON.parse(localStorage["hardwood-display-settings-v1"]).sound.matchMusic') is False
+    page.wait_for_function('loudness() > .002')
+    assert not page.errors,page.errors
     page.close()
 
 
@@ -170,7 +185,7 @@ def broken_files(browser):
 
 with sync_playwright() as pw:
     chrome = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
-    for part in (journey, play_by_play, broken_files):
+    for part in (journey, match_music_optout, play_by_play, broken_files):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             part(chrome)
     chrome.close()

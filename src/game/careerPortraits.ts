@@ -4,7 +4,7 @@ import { seededDrawKey } from './competitionRules';
 
 /** `namesFrom`: people arriving from this season on take their names from game/peopleNames, so none share one.
  *  `openingNames`: the opening rosters use the replacements in data/openingNames. Absent on careers begun before them. */
-export type CareerPortraits = { version: 1; seed: number; firstSeason: number; worldBankFrom?: number; faces?: 3; namesFrom?: number; openingNames?: 2; talentBalance?: 1 };
+export type CareerPortraits = { version: 1; seed: number; firstSeason: number; worldBankFrom?: number; faces?: 3; namesFrom?: number; openingNames?: 2; talentBalance?: 1|2 };
 export type StudioAppearance = Extract<PlayerAppearance, { version: 2 }>;
 const studioSize = 24;
 export const headshotCount = 1_000_000;

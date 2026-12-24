@@ -96,6 +96,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  difficulty?: import('../game/careerDifficulty').CareerDifficulty;
   worldSocial?: import('../game/worldSocial').WorldSocialState;
   transferMarket?: import('../game/transferRegistry').TransferBook;
   boardEmployment?: import('../game/boardEmployment').BoardEmployment;
@@ -131,6 +132,7 @@ export type CareerHistory = {
   matchdayTicket?: TicketSelection;
   arenas?: Record<string, import('../game/arenaOperations').Arena>;
   matchdayReceipts?: GateReceipt[];
+  ownerFinance?: import('../game/ownerFinance').OwnerFinanceLetter[];
   matchdayWageAward?: { clubId: string; amount: number };
   fanMoves?: FanMove[];
   recruitmentShortlist?: ShortlistEntry[];
@@ -149,6 +151,7 @@ export type CareerHistory = {
   portraitCohort?: CareerPortraits;
   prospectIntakeSeason?: number;
   talentSeed?: number;
+  peakForecastVersion?: 1;
   retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];
   marketDecisions?: MarketDecision[];
   freeAgentMarket?: FreeAgentEntry[];

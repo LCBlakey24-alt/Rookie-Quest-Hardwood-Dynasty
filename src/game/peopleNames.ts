@@ -1,4 +1,4 @@
-import { allStockClubs, competitions, firstOpeningName, leagueKeys, type LeagueKey } from '../data/competitions';
+import { allStockClubs, competitions, firstOpeningName, originalOpeningRoster, leagueKeys, type LeagueKey } from '../data/competitions';
 import { freeAgents } from '../data/freeAgents';
 import type { CareerPortraits } from './careerPortraits';
 import { seededDrawKey } from './competitionRules';
@@ -140,7 +140,7 @@ let built: Spaces | undefined;
 function nameParts(league: LeagueKey) {
   const first = new Set<string>(), rest = new Set<string>();
   // Always the first names: these lists are part of careers that began before some players were renamed.
-  for (const club of competitions[league].teams) for (const player of club.roster) {
+  for (const club of competitions[league].teams) for (const player of originalOpeningRoster(club.id)) {
     const full = firstOpeningName(player);
     // Stock rosters mark a repeated name with a trailing initial ("J."); it is not part of the name.
     const name = full.replace(/ [A-Z]\.$/, '');
@@ -161,7 +161,7 @@ const product = (first: readonly string[], rest: readonly string[]) =>
 function build(): Spaces {
   // Nothing new may match a stock player, an opening free agent, or anything the first generators can draw.
   const barred = new Set<string>([
-    ...allStockClubs.flatMap((club) => club.roster.map(firstOpeningName)),
+    ...allStockClubs.flatMap((club) => originalOpeningRoster(club.id).map(firstOpeningName)),
     ...freeAgents.map((player) => player.name),
     ...product(legacyGiven, legacyFamily),
     ...product(legacyCollegeGiven, legacyCollegeFamily),

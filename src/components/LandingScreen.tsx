@@ -11,7 +11,7 @@ import type { Team } from '../types/basketball';
 import { GameSettingsControls, LicenceNotices, type GameSettingsProps } from './GameSettingsControls';
 import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
-import { cloudEnabled } from '../game/cloudConfig';
+import { cloudEnabled, cloudReturnMode } from '../game/cloudConfig';
 
 const CloudCareers = lazy(async () => ({ default: (await import('./CloudCareers')).CloudCareers }));
 const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
@@ -74,7 +74,7 @@ function GameWordmark({ tagline = false }: { tagline?: boolean }) {
 }
 
 export function LandingScreen(props: LandingProps) {
-  const [page, setPage] = useState<TitlePage>(props.initialPage);
+  const [page, setPage] = useState<TitlePage>(()=>cloudReturnMode()?'load':props.initialPage);
   const [legacy] = useState(() => ({ current: readCareerSlot('current'), backup: readCareerSlot('backup') }));
   const [cards, setCards] = useState<CareerCard[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -91,7 +91,7 @@ export function LandingScreen(props: LandingProps) {
   const feedbackTemplate = `Hardwood Champions ${desktopBridge() ? '' : 'browser '}playtest\nBuild: ${__HARDWOOD_VERSION__} ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\n${desktopBridge() ? 'PC' : 'Browser and device'} (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
-  const [intro, setIntro] = useState(() => props.initialPage === 'title' && props.presentation.playIntro
+  const [intro, setIntro] = useState(() => props.initialPage === 'title' && !cloudReturnMode() && props.presentation.playIntro
     && props.motion !== 'Reduced' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !hasSeenIntro());
   useEffect(() => {
     introSeenOnPage = true;
@@ -231,7 +231,7 @@ export function LandingScreen(props: LandingProps) {
                   aria-label="Continue" aria-describedby="hd-career-club hd-career-summary">
                   <span className="hd-career-mark">
                     <TeamLogo club={props.current.team} teamId={props.current.team.id} teamName={props.current.team.name}
-                      logoSrc={props.current.team.miniLogoUrl ?? props.current.team.logoUrl} size={40} variant="mono" decorative />
+                      logoSrc={props.current.team.logoUrl ?? props.current.team.miniLogoUrl} size={48} variant="badge" decorative />
                   </span>
                   <span className="hd-career-detail">
                     <span className="hd-career-label">Continue</span>

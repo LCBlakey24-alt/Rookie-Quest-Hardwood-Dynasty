@@ -1,11 +1,14 @@
 import { clubArena } from '../data/clubCulture';
 import { arenaCapacity } from './arenaOperations';
-import { ticketOptions } from './fanFeed';
+import { leaguePrestige } from './leaguePrestige';
+import type { SimulatedGameResult } from './simulateGame';
 import type { LeagueKey } from '../data/competitions';
 import type { Fixture, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 
-export type TicketPrice = (typeof ticketOptions)[number];
+export type TicketPrice = number;
+export const minTicketPrice = 1;
+export const maxTicketPrice = 150;
 export type TicketSelection = { season: number; clubId: string; fixtureId: string; price: TicketPrice };
 export type GateReceipt = TicketSelection & { opponent: string; seats: number; attendance: number; costs: number; parkingShare: 0 | 50 | 100 };
 export const standardTicketPrice = 18;
@@ -19,10 +22,21 @@ const parkingTerms: Record<string, 0 | 50 | 100> = {
   'nottingham-outlaws': 100, 'london-lionsgate': 0, 'brighton-waves': 0,
 };
 export const parkingFee = 6;
-const rates = { 12: .975, 18: .8, 26: .49 } as const;
+// Interpolate between the three original prices; above £26 demand declines rather than
+// retaining a guaranteed audience at arbitrarily expensive ticket prices.
+export function ticketDemand(price: number) {
+  if (price <= 12) return .975 + (12 - price) * .006;
+  if (price <= 18) return .975 - (price - 12) * (.175 / 6);
+  if (price <= 26) return .8 - (price - 18) * (.31 / 8);
+  return .49 * Math.exp(-(price - 26) / 23);
+}
+export function recentGateForm(games: readonly SimulatedGameResult[], clubId: string) {
+  const recent = games.filter(game => game.homeTeamId === clubId || game.awayTeamId === clubId).slice(-5);
+  return recent.length ? recent.filter(game => game.winnerTeamId === clubId).length / recent.length : .5;
+}
 
 export function isTicketPrice(price: unknown): price is TicketPrice {
-  return ticketOptions.some(option => option === price);
+  return typeof price === 'number' && validInt(price, minTicketPrice, maxTicketPrice);
 }
 const validKey = (key: string) => typeof key === 'string' && key.length > 0 && key.length <= 160;
 const validInt = (value: number, min: number, max: number) => Number.isSafeInteger(value) && value >= min && value <= max;
@@ -50,12 +64,17 @@ export function confirmTicketPrice(history: CareerHistory, next: Fixture | undef
 
 /** Fictional demand and capacity: deterministic and independent of game simulation RNG. */
 export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1, extraSeats = 0,
-  league: LeagueKey = 'BSBL'): GateReceipt | undefined {
+  league: LeagueKey = 'BSBL', recentWinRate = .5): GateReceipt | undefined {
   if (fixture.neutralVenue || fixture.homeTeamId !== club.id || fixture.awayTeamId !== opponent.id || !isTicketPrice(price)) return undefined;
   const seats = arenaCapacity(club, league, seating, extraSeats);
   const homeInterest = Math.max(-.20, Math.min(.20, (club.reputation - 68) * .009));
   const awayInterest = Math.max(-.08, Math.min(.08, (opponent.reputation - 70) * .004));
-  const attendance = Math.round(seats * Math.min(1, Math.max(.12, rates[price] + homeInterest + awayInterest)));
+  const leagueInterest = (leaguePrestige[league] - leaguePrestige.BSBL) * .003;
+  const formInterest = Math.max(-.06, Math.min(.06, (recentWinRate - .5) * .12));
+  const demand = ticketDemand(price);
+  // High prices retain less absolute demand even for popular clubs.
+  const interest = (homeInterest + awayInterest + leagueInterest + formInterest) * (price > 26 ? demand / .49 : 1);
+  const attendance = Math.round(seats * Math.min(1, Math.max(price <= 26 ? .12 : 0, demand + interest)));
   return { season, fixtureId: fixture.id, clubId: club.id, price, opponent: opponent.name, seats, attendance,
     costs: 3_000 + Math.round(seats * 1.5), parkingShare: parkingTerms[club.id] ?? 50 };
 }

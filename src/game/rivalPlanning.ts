@@ -4,9 +4,10 @@ import { appearedInBoxScore } from './boxScoreAppearance';
 import { careerRng } from './careerPipeline';
 import { createFreeAgentContract, getFreeAgentInterest } from './freeAgents';
 import { freeAgentCareerTerms } from './freeAgentAmbition';
+import {reviewPeakForecast} from './peakForecast';
 import { developmentAfterGame } from './playerDevelopment';
 import { createDefaultRotation } from './rotation';
-import type { SimulatedGameResult } from './simulateGame';
+import type { SimulatedGameResult,PlayerBoxScore } from './simulateGame';
 
 export type RivalSeason = {
   standings: Standing[];
@@ -14,7 +15,7 @@ export type RivalSeason = {
   draft?: (club: Team) => Player[];
 };
 
-type RecordLine = { minutes: number[]; production: number };
+type RecordLine = { minutes: number[]; evidence:({fixtureId:string;line:PlayerBoxScore}|undefined)[]; production: number };
 export type Strategy = 'rebuild' | 'balance' | 'contend';
 
 export function recruitmentStrategy(row?: Standing): Strategy {
@@ -24,7 +25,7 @@ export function recruitmentStrategy(row?: Standing): Strategy {
 }
 
 /** Only final boxes count. A traded player may already have developed in the managed team. */
-export function rivalAppearances(games: SimulatedGameResult[]) {
+export function rivalAppearances(games: SimulatedGameResult[],forecastSeason?:number) {
   const lines = new Map<string, RecordLine>();
   const fixtures = new Set<string>();
   for (const game of games) {
@@ -37,8 +38,9 @@ export function rivalAppearances(games: SimulatedGameResult[]) {
           || ![row.minutes, row.points, row.assists, row.rebounds].every(n => Number.isFinite(n) && n >= 0)) continue;
         seen.add(row.playerId);
         const key = teamId + ':' + row.playerId;
-        const line = lines.get(key) ?? { minutes: [], production: 0 };
+        const line = lines.get(key) ?? { minutes: [], evidence:[], production: 0 };
         line.minutes.push(row.minutes);
+        line.evidence.push(game.fixtureId?{fixtureId:game.fixtureId,line:row}:undefined);
         line.production += row.points + row.assists * 1.5 + row.rebounds;
         lines.set(key, line);
       }
@@ -48,7 +50,9 @@ export function rivalAppearances(games: SimulatedGameResult[]) {
     develop(club: Team, player: Player) {
       const line = lines.get(club.id + ':' + player.id);
       let next = player;
-      for (const minutes of line?.minutes ?? []) {
+      for (const [index,minutes] of (line?.minutes??[]).entries()) {
+        const evidence=line?.evidence[index];
+        if(forecastSeason!==undefined&&evidence)next=reviewPeakForecast(next,{season:forecastSeason,...evidence});
         const { overallAfter, nextProgress } = developmentAfterGame(next, minutes);
         next = { ...next, overall: overallAfter, developmentProgress: nextProgress };
       }

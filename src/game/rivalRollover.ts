@@ -52,7 +52,7 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
   const rosterMap: NonNullable<CareerHistory['rivalRosters']> = {};
   const report = { season, retired: 0, renewed: 0, signings: 0, released: 0,
     marketSignings: 0, coverSignings: 0, developed: 0, rebuilding: 0, contending: 0 };
-  const scout = rivalAppearances(completed?.games ?? []);
+  const scout = rivalAppearances(completed?.games ?? [],history.peakForecastVersion===1?season-1:undefined);
   const plans: RivalPlan[] = [];
   const expiring = new Map<string, Player[]>();
   function advance(club: Team, player: Player): Player {

@@ -43,6 +43,13 @@ function CampReport({ report, fatigue }: { report: CampResult; fatigue: (value: 
     {report.status === 'no-show' ? <p>Did not attend. No skill gain. {report.fee > 0 && 'Fee not refunded.'}</p> :
       <ul>{report.changes.map(({ skill, label, before, after }) =>
         <li key={skill}>{label}: {before === after ? `${before} · no gain` : `${before} → ${after}`}</li>)}</ul>}
+    {report.assessment&&<details open><summary>Pre-season assessment · {report.assessment.outcome}</summary>
+      <dl className="world-skill-grid">
+        <div><dt>Overall</dt><dd>{report.assessment.before.overall} → {report.assessment.after.overall}</dd></div>
+        <div><dt>Expected Peak</dt><dd>{report.assessment.before.expectedPeak} → {report.assessment.after.expectedPeak}</dd></div>
+        <div><dt>Fatigue</dt><dd>{report.assessment.before.fatigue} → {report.assessment.after.fatigue}</dd></div>
+        <div><dt>Morale</dt><dd>{report.assessment.before.morale} → {report.assessment.after.morale}</dd></div>
+      </dl><p className="muted">This compares the same returning player immediately before and after camp, not a fabricated future performance forecast. Skill gains are shown above.</p></details>}
     <p>{fatigue(report.fatigue)} {report.moraleChange < 0 ? `Morale ${report.moraleChange}.` : 'No morale change.'}</p>
   </section>;
 }

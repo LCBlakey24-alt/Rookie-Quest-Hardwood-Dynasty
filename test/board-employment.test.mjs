@@ -425,3 +425,74 @@ if(process.env.HARDWOOD_WAGE_FIXTURE){
   {currentSeason:2,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
  writeFileSync(process.env.HARDWOOD_WAGE_FIXTURE,JSON.stringify(save));
 }
+
+test('a legacy nine-win brief remains frozen, early achievement is acknowledged and reviews continue through remaining games',async()=>{
+ const {boardObjectiveEmails}=await mod('game/boardEmployment');
+ const {objectivePlanFor}=await mod('game/boardEmployment');
+ const fresh=startBoardEmployment(base,1,22);
+ assert.equal(fresh.targetWins,11);
+ const legacy={...fresh,targetWins:9};
+ delete legacy.objectivePlan;
+ const early=reviewBoardEmployment(legacy,base,games(9,9));
+ assert.equal(early.targetWins,9);
+ const plan=objectivePlanFor(early);
+ assert.equal(plan.stretchWins,12);
+ assert.equal(plan.targetAcknowledged,true);
+ assert.ok(early.ledger.some(row=>row.kind==='Milestone'&&row.message.includes('original 9-win brief')));
+ const restored=normaliseBoardEmployment(JSON.parse(JSON.stringify(early)));
+ assert.deepEqual(restored,early);
+ const repeat=reviewBoardEmployment(restored,base,games(9,9));
+ assert.deepEqual(repeat,early);
+ const later=reviewBoardEmployment(repeat,base,games(17,12));
+ assert.equal(later.targetWins,9);
+ assert.equal(later.objectivePlan.reviewedQuarter,3);
+ assert.ok(later.ledger.some(row=>row.kind==='Checkpoint'&&row.game===17));
+ assert.equal(later.objectivePlan.stretchAcknowledged,true);
+ const emails=boardObjectiveEmails(later,base.name);
+ assert.equal(new Set(emails.map(e=>e.id)).size,emails.length);
+ assert.deepEqual(boardObjectiveEmails(normaliseBoardEmployment(JSON.parse(JSON.stringify(later))),base.name),emails);
+ const final=reviewBoardEmployment(later,base,games(22,12),true);
+ assert.equal(final.review,'Praised');
+ assert.equal(final.targetWins,9);
+ assert.match(final.ledger.at(-1).message,/Season review/);
+ assert.deepEqual(normaliseBoardEmployment(JSON.parse(JSON.stringify(final))),final);
+});
+test('new ambitious briefs remain credible, a lost stretch alone does not sack the manager, and strong seasons earn a tougher subsequent target',()=>{
+ const brief=startBoardEmployment(base,1,22);
+ const target=brief.targetWins,stretch=brief.objectivePlan.stretchWins;
+ assert.ok(stretch>target);
+ const onTarget=reviewBoardEmployment(brief,base,games(22,target),true);
+ assert.equal(onTarget.review,'Praised');assert.equal(onTarget.outOfWork,undefined);
+ const successful=reviewBoardEmployment(brief,base,games(22,20),true);
+ const next=startBoardEmployment(base,2,22,successful);
+ assert.ok(next.targetWins>target);assert.equal(next.objectivePlan.reviewedQuarter,0);
+ const poor=reviewBoardEmployment(brief,base,games(22,0),true);
+ assert.equal(poor.outOfWork,true);
+ assert.ok(poor.ledger.some(r=>r.kind==='Warning'));
+ assert.ok(poor.ledger.some(r=>r.kind==='Checkpoint'));
+ assert.ok(poor.ledger.some(r=>r.kind==='Dismissal'));
+ assert.deepEqual(normaliseBoardEmployment(JSON.parse(JSON.stringify(poor))),poor);
+});
+
+if(process.env.HARDWOOD_BOARD_OBJECTIVE_FIXTURE){
+ const {writeFileSync}=await import('node:fs');
+ const input=completeCareer();
+ const managed={...base};
+ const legacy={...startBoardEmployment(managed,1,22),targetWins:9};
+ delete legacy.objectivePlan;
+ legacy.ledger=[{game:0,kind:'Brief',message:'9 wins from 22 games; annual player wage ceiling.'}];
+ let wins=0;
+ const played=[];
+ for(const fixture of fixturesForLeague('BSBL',1)){
+  const ours=[fixture.homeTeamId,fixture.awayTeamId].includes(managed.id);
+  const winner=ours?managed.id:fixture.homeTeamId;
+  played.push({fixtureId:fixture.id,homeTeamId:fixture.homeTeamId,awayTeamId:fixture.awayTeamId,
+   winnerTeamId:winner,homeScore:winner===fixture.homeTeamId?87:78,awayScore:winner===fixture.awayTeamId?87:78,
+   topPerformers:[],matchupLabel:'Synthetic review fixture'});
+  if(ours&&++wins===9)break;
+ }
+ const history={...input.history,boardEmployment:legacy};
+ const save=makeLocalSeasonSave(played,defaultTactics,[],managed.id,'Balanced',null,managed,[],[],813,0,
+   {currentSeason:1,careerPhase:'Regular Season',careerHistory:history},defaultRoutine);
+ writeFileSync(process.env.HARDWOOD_BOARD_OBJECTIVE_FIXTURE,JSON.stringify(save));
+}

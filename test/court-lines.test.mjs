@@ -104,3 +104,13 @@ test('at a free throw everybody stands where that rule book puts them', () => {
     for (const foot of Object.values(feet)) assert.ok(away * (foot.x + Math.sin(foot.yaw) * .2) < 14 - lines.lane.long + .01, `${name}: the shooter is over the line at ${(away * (foot.x + Math.sin(foot.yaw) * .2)).toFixed(2)}`);
   }
 });
+
+test('fictional British sports and community halls paint transverse shared-court markings',()=>{
+  const floor=(competition,venueGrade,neutral=false)=>renderToStaticMarkup(createElement(CourtFloor,{home:competitions[competition].teams[0],competition,venueGrade,neutral}));
+  const shared=floor('BSBL',0);
+  assert.ok(shared.includes('data-shared-hall-markings=""'));
+  assert.ok(shared.includes(paintedLines(linesFor('BSBL')).arc+'Z'));
+  assert.ok(floor('BSBL',1).includes('data-shared-hall-markings=""'));
+  for(const markup of [floor('BSBL',2),floor('BSBL',undefined),floor('BSBL',0,true),floor('NABL',0)])
+    assert.ok(!markup.includes('data-shared-hall-markings'));
+});

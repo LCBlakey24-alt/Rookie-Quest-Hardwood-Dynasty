@@ -30,11 +30,12 @@ function parquet() {
 }
 const boards = parquet();
 
-type Props = { home: Team; neutral?: boolean; competition?: Competition; held?: Held };
+type Props = { home: Team; neutral?: boolean; competition?: Competition; held?: Held; venueGrade?:number };
 
-export const CourtFloor = memo(function CourtFloor({ home, neutral, competition = leagueForClub(home.id), held }: Props) {
+export const CourtFloor = memo(function CourtFloor({ home, neutral, competition = leagueForClub(home.id), held, venueGrade }: Props) {
   const id = useId();
   const theme = clubTheme(home);
+  const sharedHall = !neutral && competition==='BSBL' && (venueGrade===0 || venueGrade===1);
   const ink = neutral ? '#0a1730' : blend(theme.secondary, '#081424', .76);
   const paint = neutral ? '#304766' : blend(theme.primary, ink, .26);
   const trim = neutral ? '#fdb802' : theme.accent;
@@ -80,7 +81,7 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral, competition 
       </linearGradient>
       <g id={id + 'end'}>
         <path d={lines.inside} fill="#ffebbf" fillOpacity=".23"/>
-        <path d={lines.paint} fill={paint} fillOpacity=".88"/>
+        <path d={lines.paint} fill={paint} fillOpacity={sharedHall ? .28 : .88}/>
         <path d={lines.marks} fill="#fffcf1"/>
         <path d={lines.arc + lines.lane + lines.small + lines.ticks} fill="none" stroke="#fffcf1" strokeWidth="2"/>
         {lines.dashes && <path d={lines.dashes} fill="none" stroke="#fffcf1" strokeWidth="2" strokeDasharray={lines.dash}/>}
@@ -109,9 +110,18 @@ export const CourtFloor = memo(function CourtFloor({ home, neutral, competition 
 
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}maple)`}/>
     <rect x="36" y="26" width="928" height="494" fill={`url(#${id}grain)`}/>
+    {/* Three transverse badminton courts on a fictional shared sports hall floor.
+        Decorative only: official basketball lines, dimensions and shot logic are unchanged. */}
+    {sharedHall&&<g data-shared-hall-markings="" fill="none" stroke="#395e87" strokeWidth="1.5" opacity=".68">
+      {(venueGrade===0?[222,500,778]:[310,690]).map(x=><g key={x}>
+        <rect x={x-101} y="51" width="202" height="444"/>
+        <path d={`M${x-84} 51V495 M${x+84} 51V495 M${x-101} 76H${x+101} M${x-101} 470H${x+101} M${x-101} 207H${x+101} M${x-101} 339H${x+101} M${x} 51V207 M${x} 339V495`}/>
+      </g>)}
+    </g>}
+
     <use href={'#' + id + 'end'}/>
     <use href={'#' + id + 'end'} transform="translate(1000 0) scale(-1 1)"/>
-    <circle cx="500" cy="273" r={lines.circles[0]} fill={ink}/>
+    <circle cx="500" cy="273" r={lines.circles[0]} fill={sharedHall?'none':ink}/>
     <circle cx="500" cy="273" r={lines.circles[0] - 5} stroke={trim} fill="none" strokeWidth="2"/>
     <path d={lines.halfway} stroke="#fffaf0" strokeWidth="2"/>
     {lines.circles.map(r => <circle key={r} cx="500" cy="273" r={r} fill="none" stroke="#fffbf1" strokeWidth="2"/>)}

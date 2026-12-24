@@ -141,7 +141,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment}:{ro
       <section className="world-profile-abilities"><h3>Skills and abilities</h3>
       <p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' individual attributes covered by current reports.'}</p>
       <dl className="world-skill-grid"><div><dt>Overall</dt><dd>{own?player.overall:overall?displayBand(overall)+' · '+overall.confidence+'% estimate confidence':oldOverall?oldOverall.low+'–'+oldOverall.high+' (Season '+oldOverall.season+' · stale)':'Unknown'}</dd></div>
-      <div><dt>Potential</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div>
+      <div><dt>Expected Peak</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div>
       </dl>{grid(Object.entries(skillLabels) as [AttributeKey,string][])}
       {!own&&currentFindings.length>0&&coverage===0&&<p>Older regional report recorded only an overall estimate. Request new scouting to reveal individual skills.</p>}
       {!own&&coverage===0&&datedAttributeBands.length>0&&<p>Previous-season estimates are marked stale. Request an updated report for current knowledge.</p>}</section>
