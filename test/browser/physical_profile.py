@@ -35,7 +35,7 @@ with sync_playwright() as pw:
         profile=p.get_by_role('dialog',name='Player profile')
         expect(profile).to_be_visible()
         profile.locator('summary',has_text='Physical profile & athleticism').click()
-        panel=profile.locator('details.world-profile-measurements').filter(has=profile.locator('summary',has_text='Physical profile & athleticism'))
+        panel=profile.locator('summary',has_text='Physical profile & athleticism').locator('..')
         expect(panel).to_contain_text('Club measurements')
         expect(panel).not_to_contain_text('Unknown')
         assert profile.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
