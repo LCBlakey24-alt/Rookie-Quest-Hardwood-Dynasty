@@ -20,7 +20,9 @@ export class Polish {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 onto;\nvarying vec4 vMirror;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = onto * modelMatrix * vec4(transformed, 1.);');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mirror;\nuniform float gloss;\nvarying vec4 vMirror;')
+      // The other lamps would wash the shadows out. On the real thing they stay clear, so the boards take less light there.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
+        .replace('#include <opaque_fragment>', 'outgoingLight *= mix(.68, 1., getShadowMask());\n#include <opaque_fragment>').replace('#include <common>', '#include <common>\nuniform sampler2D mirror;\nuniform float gloss;\nvarying vec4 vMirror;')
         .replace('#include <opaque_fragment>', `
           if (gloss > 0.) {
             vec2 at = vMirror.xy / vMirror.w;

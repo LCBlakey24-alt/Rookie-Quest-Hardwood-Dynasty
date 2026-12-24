@@ -50,12 +50,14 @@ with sync_playwright() as pw:
     expect(stage.locator('.court-broadcast')).to_be_hidden()
     pictures = []
     chosen_camera = stage.get_by_label('Court camera')
-    for camera in ('broadcast', 'tactical', 'corner', 'courtside', 'basket'):
+    expect(chosen_camera).to_have_value('television')
+    for camera in ('television', 'broadcast', 'tactical', 'corner', 'courtside', 'basket'):
         chosen_camera.select_option(camera)
         page.wait_for_timeout(300)
         pictures.append(canvas.screenshot())
         assert shades(pictures[-1]) > 12, f'{camera} camera shows a blank court'
-    assert len(set(pictures)) == 5, 'Two cameras show the same picture'
+    # While the match waits the television camera holds its wide shot, which is the sideline view.
+    assert len(set(pictures[1:])) == 5, 'Two cameras show the same picture'
     # The two close cameras need 3D. The flat court shows its usual view, and 3D goes back to the one you chose.
     flat.click()
     expect(stage).to_have_attribute('data-dimension', 'flat')
@@ -175,4 +177,4 @@ with sync_playwright() as pw:
     expect(page.get_by_role('button', name='3D match')).to_be_disabled()
     expect(stage.locator('.court-broadcast')).to_be_visible()
     plain.close()
-    print('3D court: opens on request, five cameras, picking players, live play, replay, seeking, sizes, lost graphics, missing models, reduced motion and no 3D passed.')
+    print('3D court: opens on request, six cameras, picking players, live play, replay, seeking, sizes, lost graphics, missing models, reduced motion and no 3D passed.')

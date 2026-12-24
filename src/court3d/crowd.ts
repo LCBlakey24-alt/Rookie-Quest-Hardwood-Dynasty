@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { spill } from './light';
 import { modelFile, once, type Arrays } from './files';
 
 // Everyone who is not playing: men and women in ordinary clothes, sitting back or leaning in, who stand up when their
@@ -60,7 +61,7 @@ export class Crowd {
   readonly group = new THREE.Group();
   private readonly uniforms;
   private readonly owned: { dispose: () => void }[] = [];
-  constructor(model: CrowdModel, people: Spectator[], shade: number) {
+  constructor(model: CrowdModel, people: Spectator[], shade: number, low = 1) {
     this.uniforms = { time: { value: 0 }, joy: { value: new THREE.Vector2() }, hall: { value: shade }, hairs: { value: hairs.map(hex => new THREE.Color(hex)) }, legs: { value: legs.map(hex => new THREE.Color(hex)) } };
     const material = new THREE.MeshLambertMaterial();
     material.onBeforeCompile = shader => {
@@ -80,7 +81,7 @@ export class Crowd {
           transformed.x += sin(time * .8 + mood.x * 40.) * .012 * height + sin(beat * .5) * glad * .06 * height * (1. - busy);
           transformed.z += sin(time * .6 + mood.x * 25.) * .01 * height;`);
     };
-    this.owned.push(material);
+    this.owned.push(spill(material, low));
     const matrix = new THREE.Matrix4(), turned = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), size = new THREE.Vector3(), colour = new THREE.Color();
     const groups = new Map<string, { kind: `${Figure}:${Level}`; job: Habit; members: number[] }>(), drawings = new Map<string, THREE.BufferGeometry>();
     people.forEach((person, i) => {

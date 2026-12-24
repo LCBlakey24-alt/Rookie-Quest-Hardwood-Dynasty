@@ -73,7 +73,7 @@ with sync_playwright() as pw:
         player['points'] = 24
     restore('Extra time')
     expect(board).to_contain_text('2OT')
-    assert table.get_by_role('columnheader').all_inner_texts()[-3:] == ['OT1', 'OT2', 'Final']
+    assert table.get_by_role('columnheader').all_text_contents()[-3:] == ['OT1', 'OT2', 'Final']
     for player in game['homeBoxScore'][:2]:
         expect(page.locator('.result-scoring-leader').first).to_contain_text(player['playerName'])
 
@@ -98,7 +98,7 @@ with sync_playwright() as pw:
     for key in ('homeBoxScore', 'awayBoxScore'):
         game.pop(key)
     restore('Archived halftime record')
-    assert table.get_by_role('columnheader').all_inner_texts() == ['Club', 'H1', 'H2', 'OT', 'Final']
+    assert table.get_by_role('columnheader').all_text_contents() == ['Club', 'H1', 'H2', 'OT', 'Final']
     expect(page.get_by_role('heading', name='Leading scorers')).to_have_count(0)
     expect(page.get_by_text('Recorded performers', exact=True)).to_have_count(2)
     for key in ('firstHalf', 'secondHalf', 'overtime'):

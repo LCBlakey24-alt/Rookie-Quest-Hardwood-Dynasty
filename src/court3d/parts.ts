@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { spill } from './light';
 
 // A small workshop for hall equipment. Pieces are cut to size, put in place and then joined, so that a stand made of sixty
 // pieces costs the graphics card one drawing for each material.
@@ -22,13 +23,13 @@ export type Kit = { group: THREE.Group; own: Own; paint: (colour: string, roughn
   /** What a polished floor would show. */ shiny: THREE.Object3D[];
   /** The same thing in many places, for the price of one. `tint` gives each its own colour. */
   many: (shape: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], tint?: (i: number) => THREE.Color) => void };
-export function hallKit(own: Own, next: () => number): Kit {
+export function hallKit(own: Own, next: () => number, low = 1): Kit {
   const paints = new Map<string, THREE.MeshStandardMaterial>();
   const group = new THREE.Group();
   return { group, own, shop: new Workshop(), next, shiny: [],
     paint(colour, roughness = .8) {
       const key = colour + roughness;
-      if (!paints.has(key)) paints.set(key, own(new THREE.MeshStandardMaterial({ color: colour, roughness })));
+      if (!paints.has(key)) paints.set(key, own(spill(new THREE.MeshStandardMaterial({ color: colour, roughness, envMapIntensity: .5 }), low)));
       return paints.get(key)!;
     },
     many(shape, material, places, tint) {

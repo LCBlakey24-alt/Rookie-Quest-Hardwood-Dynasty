@@ -19,7 +19,7 @@
   .app-shell .sidebar { padding: .35rem .7rem; border-bottom: 1px solid var(--ui-6) !important; }
   .app-shell .sidebar:not(.mobile-nav-is-open) .sidebar-nav, .app-shell .sidebar-quick-help,
   .app-shell .sidebar-collapse-toggle { display: none; }
-  .app-shell .sidebar .gm-sidebar-controls { justify-content: space-between; margin: 0; min-width: 0; }
+  .app-shell .sidebar .gm-sidebar-controls { flex-wrap: wrap; justify-content: space-between; margin: 0; min-width: 0; }
   .app-shell .gm-sidebar-controls .gm-settings-trigger { flex: none; width: auto; }
   .gm-mobile-menu, .app-shell .gm-sidebar-controls .gm-settings-trigger {
     display: inline-flex; align-items: center; gap: .45rem; min-height: 44px;

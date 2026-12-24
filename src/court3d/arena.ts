@@ -6,6 +6,7 @@ import { Stand } from './basket';
 import { buildCourtside } from './courtside';
 import { Crowd, type CrowdModel } from './crowd';
 import { hallKit, Workshop, type HallColours, type HallPrints, type Own } from './parts';
+import { spill } from './light';
 import { buildRig } from './rig';
 import { buildSeating } from './stands';
 
@@ -28,7 +29,7 @@ type Look = { grade: number; fittings: Fittings; code: Code; /** Lit boards all 
 export function buildHall({ grade, fittings, code, ring, colours, prints, crowd }: Look): Hall {
   const owned: { dispose: () => void }[] = [], small = grade < 2;
   const own: Own = item => { owned.push(item); return item; };
-  const kit = hallKit(own, random(4021 + grade)), { group, paint, shop, shiny } = kit;
+  const low = small ? .5 : .3, kit = hallKit(own, random(4021 + grade), low), { group, paint, shop, shiny } = kit;
   const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(130, 110)), paint(small ? '#3d4650' : '#121922', .8));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.025;
@@ -36,7 +37,7 @@ export function buildHall({ grade, fittings, code, ring, colours, prints, crowd 
   group.add(ground);
   // The boards carry on past the lines, painted in the club's colour.
   const boards = own(prints.apron.clone());
-  const apron = own(new THREE.MeshStandardMaterial({ map: boards, roughness: .5 })), shape = new THREE.Shape([[-17.2, -9.9], [17.2, -9.9], [17.2, 9.9], [-17.2, 9.9]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const apron = own(new THREE.MeshStandardMaterial({ map: boards, color: '#d6d2cc', roughness: .62, envMapIntensity: .3 })), shape = new THREE.Shape([[-17.2, -9.9], [17.2, -9.9], [17.2, 9.9], [-17.2, 9.9]].map(([x, y]) => new THREE.Vector2(x, y)));
   shape.holes.push(new THREE.Path([[-13.99, -7.63], [13.99, -7.63], [13.99, 7.63], [-13.99, 7.63]].map(([x, y]) => new THREE.Vector2(x, y))));
   const around = new THREE.Mesh(own(new THREE.ShapeGeometry(shape)), apron);
   around.rotation.x = -Math.PI / 2;
@@ -73,7 +74,7 @@ export function buildHall({ grade, fittings, code, ring, colours, prints, crowd 
     const picture = own(prints.wall.clone());
     picture.wrapS = THREE.RepeatWrapping;
     picture.repeat.set(long / tall, 1);
-    kept.box(own(new THREE.MeshStandardMaterial({ map: picture, color: '#a4a8a6', roughness: .95 })), [long, tall, .3], [0, tall / 2, 0]);
+    kept.box(own(spill(new THREE.MeshStandardMaterial({ map: picture, color: '#a4a8a6', roughness: .95, envMapIntensity: .5 }), low)), [long, tall, .3], [0, tall / 2, 0]);
     const stripe = 1.8 + top;
     kept.box(paint(colours.body, .8), [long, .8, .34], [0, stripe, .02]);
     // The score, for anybody in the hall without a scoreboard above the court.
@@ -143,7 +144,7 @@ export function buildHall({ grade, fittings, code, ring, colours, prints, crowd 
     shiny.push(stand.group);
     return stand;
   });
-  const crowds = [own(new Crowd(crowd, seating.people, small ? .8 : .56)), own(new Crowd(crowd, courtside.people, 1))];
+  const crowds = [own(new Crowd(crowd, seating.people, small ? .92 : .8, low)), own(new Crowd(crowd, courtside.people, 1))];
   crowds.forEach(one => group.add(one.group));
   return { group, crowds, baskets, overhead: rig.group, ceiling, shiny,
     update(time, dt, ball) { courtside.update(time); rig.update(dt, ball); },

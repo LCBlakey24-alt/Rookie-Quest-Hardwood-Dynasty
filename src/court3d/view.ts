@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ballRadius, metre, planStage, rimHeight, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
 import type { Scene, Side } from '../game/courtMotion';
 import type { CourtCamera } from '../game/courtBroadcast';
+import type { Take } from '../game/courtDirector';
 import { clubStrip, hash, type KitSide } from '../game/clubVisuals';
 import { blend, clubTheme } from '../game/clubTheme';
 import type { Team } from '../types/basketball';
@@ -11,6 +12,8 @@ import { athleteModel, officialModel, type Model, type Officials } from './athle
 import { MatchBall } from './ball';
 import { Athlete, type Weave } from './body';
 import { crowdModel } from './crowd';
+import { FootShade } from './ground';
+import { HallLight } from './light';
 import { measurementsOf, officialLook, officialSize, playerLook, squadNumber } from './looks';
 import { Polish, reflects } from './polish';
 import { numbered, Referee } from './referee';
@@ -25,20 +28,21 @@ import { apronTexture, bannerTexture, boardTexture, floorTexture, hairTexture, k
 
 export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; /** What the hall is fitted with, if the match recorded it. */ fittings?: Partial<Fittings>; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
-export type Shot = { camera: CourtCamera; follow: boolean };
+export type Shot = { camera: CourtCamera; follow: boolean; /** What the television camera is on. */ take?: Take };
 
-const lens: Record<Exclude<CourtCamera, 'corner'>, { fov: number; follow: number }> = { broadcast: { fov: 25, follow: 18 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 40, follow: 27 }, basket: { fov: 58, follow: 40 } };
+const lens: Record<Exclude<CourtCamera, 'corner' | 'television'>, { fov: number; follow: number }> = { broadcast: { fov: 20.5, follow: 15 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 31, follow: 22 }, basket: { fov: 52, follow: 36 } };
 
 export class CourtView {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(30, 1000 / 546, .3, 130);
-  private readonly key: THREE.DirectionalLight;
+  private readonly light = new HallLight();
   private ball?: MatchBall;
   private readonly marker: THREE.Mesh;
   private readonly score = new ScoreFace();
   private readonly clock = new ClockFace();
   private readonly polish = new Polish();
+  private readonly shade = new FootShade();
   private readonly people = new Map<string, Athlete>();
   private readonly sizes = new Map<string, ReturnType<typeof measurementsOf>>();
   private readonly owned: { dispose: () => void }[] = [];
@@ -54,6 +58,9 @@ export class CourtView {
   private readonly aim = new THREE.Vector3(0, 1.2, 0);
   private readonly stand = new THREE.Vector3();
   private settled = false;
+  /** What the television camera was last on, and where it stood for a close shot. */
+  private showing = '';
+  private readonly spot = new THREE.Vector3();
   /** Which basket the camera under the basket is at. */
   private end = 1;
   private ratio: number;
@@ -68,24 +75,14 @@ export class CourtView {
     this.renderer.setPixelRatio(this.ratio);
     this.scene.background = new THREE.Color('#070b11');
     this.scene.fog = new THREE.Fog('#070b11', 38, 78);
-    this.scene.add(new THREE.HemisphereLight('#e8f1ff', '#7a4e2a', 1.25));
-    this.key = new THREE.DirectionalLight('#fff4e2', 2.6);
-    this.key.position.set(5, 21, 7);
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.key.shadow.camera, { left: -17, right: 17, top: 11, bottom: -11, near: 4, far: 36 });
-    this.key.shadow.bias = -.0004;
-    this.key.shadow.normalBias = .045;
-    const fill = new THREE.DirectionalLight('#cfe0ff', .7);
-    fill.position.set(-9, 12, 14);
-    this.scene.add(this.key, fill);
+    this.scene.add(this.light.group, this.shade.mesh);
     reflects(...this.scene.children);
 
     this.marker = new THREE.Mesh(this.own(new THREE.RingGeometry(.46, .56, 40)), this.own(new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .85, depthWrite: false })));
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.visible = false;
     this.scene.add(this.marker);
-    this.owned.push(this.score.texture, this.clock.texture, this.polish, this.renderer);
+    this.owned.push(this.score.texture, this.clock.texture, this.polish, this.light, this.shade, this.renderer);
   }
 
   private own<T extends { dispose: () => void }>(item: T) { this.owned.push(item); return item; }
@@ -123,10 +120,11 @@ export class CourtView {
     const signs = { baskets: printed('baskets'), banners: printed('banners') };
     const banner = this.own(bannerTexture(match.home.shortName, match.neutral ? plain : face, body, ink, strip.trim, strip.motif));
     const grade = match.neutral ? 3 : match.grade ?? 1;
+    this.light.furnish(this.renderer, this.scene, '#c98f55', blend(match.neutral ? '#1b2c46' : strip.body, '#39424e', .55), grade < 2);
     this.hall = buildHall({ grade, fittings: fittingsOf(grade, match.neutral ? undefined : match.fittings), code, ring: boardsAllRound(competition), crowd, colours: { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
       prints: { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()), apron: this.own(apronTexture(blend(match.neutral ? '#1b2c46' : strip.body, '#10161e', .5))) } });
     this.owned.push(this.hall);
-    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), roughness: .38, metalness: 0 }))));
+    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), color: '#d2cdc6', roughness: .6, envMapIntensity: .3 }))));
     boards.rotation.x = -Math.PI / 2;
     boards.receiveShadow = true;
     this.ball = this.own(new MatchBall(ballFor(competition)));
@@ -184,19 +182,20 @@ export class CourtView {
     this.renderer.setSize(Math.max(2, width), Math.max(2, height), false);
     this.camera.aspect = width / Math.max(1, height);
   }
-  /** The polish goes first, then the moving cloth, then pixels, then the finer shadow. Returns false once there is nothing left to give up. */
+  /** The polish goes first, then the moving cloth, then the finer light, then pixels, then the finer shadow. Returns false once there is nothing left to give up. */
   lighten() {
     if (this.polish.on) this.polish.on = false;
     else if (this.flowing) {
       this.flowing = false;
       this.people.forEach(athlete => athlete.sway());
-    } else if (this.ratio > .75) {
+    } else if (this.scene.environment) this.light.plain(this.scene);
+    else if (this.ratio > .75) {
       this.ratio = Math.max(.7, this.ratio * .75);
       this.renderer.setPixelRatio(this.ratio);
-    } else if (this.key.shadow.mapSize.x > 1024) {
-      this.key.shadow.mapSize.set(1024, 1024);
-      this.key.shadow.map?.dispose();
-      this.key.shadow.map = null;
+    } else if (this.light.key.shadow.mapSize.x > 1024) {
+      this.light.key.shadow.mapSize.set(1024, 1024);
+      this.light.key.shadow.map?.dispose();
+      this.light.key.shadow.map = null;
     } else return false;
     return true;
   }
@@ -229,14 +228,17 @@ export class CourtView {
     for (const [key, athlete] of this.people) if (!present.has(key)) athlete.root.visible = false;
     this.dressCrew(extra.crew);
     for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.reach && { right: official.reach, weight: 1 } }, time);
+    this.shade.update([...stage.actors, ...extra.crew.map(one => ({ ...one, lift: 0 }))]);
     this.ball?.move(stage.ball, stage.spin);
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
     this.hall?.update(time, dt, stage.ball);
-    this.direct(stage.ball, shot, dt);
+    const close = shot.take?.key ? stage.actors.find(actor => actor.side + actor.id === shot.take!.key) : undefined;
+    if (close) this.closeUp(close, shot.take!.view, stage, extra.crew); else this.direct(stage.ball, shot, dt);
     this.swing(stage, dt, extra.hangs);
     // Nobody is drawn right in front of the lens, and from a courtside seat the nearest official keeps out of the way of the play until there is a call to give.
     for (const { who, x, z, signal } of extra.crew) {
-      const { root } = this.crew[who] ?? {}; if (root) root.visible = Math.hypot(x - this.camera.position.x, z - this.camera.position.z) > (shot.camera === 'courtside' && !signal ? 5.4 : 1.7);
+      const { root } = this.crew[who] ?? {}, near = close ? Math.hypot(close.x - this.camera.position.x, close.z - this.camera.position.z) - .8 : shot.camera === 'courtside' && !signal ? 5.4 : 1.7;
+      if (root) root.visible = Math.hypot(x - this.camera.position.x, z - this.camera.position.z) > near;
     }
     this.polish.draw(this.renderer, this.scene, this.camera, shot.camera !== 'tactical');
     this.renderer.render(this.scene, this.camera);
@@ -254,7 +256,44 @@ export class CourtView {
     });
   }
 
-  private direct([x, y, z]: Vec, { camera, follow }: Shot, dt: number) {
+  /** One player, from far off through a long lens: from the side of the court, or from beside the basket they are shooting at. */
+  private closeUp(actor: Stage['actors'][number], view: Take['view'], { actors }: Stage, crew: readonly Official[]) {
+    const now = view + actor.side + actor.id, middle = actor.stature * (view === 'line' ? .8 : .7) + actor.lift;
+    if (this.showing !== now) {
+      this.showing = now;
+      // Stand where the player's face can be seen and nobody is in the way.
+      const way = actor.heading + (actor.speed > 1 ? actor.travel : 0), ahead = Math.sin(way) >= 0 ? 1 : -1, end = Math.sign(actor.x) || 1;
+      const spots = view === 'line' ? [[end * 15.4, 1.9, 2.7], [end * 15.4, 1.9, -2.7], [end * 14.9, 1.7, 5.2]] : [[actor.x + ahead * 9, 1.8, 11.4], [actor.x + ahead * 12, 2.2, 10.6], [actor.x + ahead * 6, 1.8, 11.6], [actor.x + ahead * 10, 3, 12.4]];
+      const others = [...actors.filter(other => other !== actor), ...crew].map(({ x, z }) => ({ x, z }));
+      const blocked = ([x, , z]: number[]) => {
+        const long = Math.hypot(actor.x - x, actor.z - z), dx = (actor.x - x) / long, dz = (actor.z - z) / long;
+        return others.reduce((sum, other) => { const along = (other.x - x) * dx + (other.z - z) * dz, off = Math.abs((other.x - x) * dz - (other.z - z) * dx); return sum + (along > 1 && along < long - .4 ? Math.max(0, 1.1 - off) : 0); }, 0);
+      };
+      this.spot.set(...spots.reduce((best, spot) => blocked(spot) < blocked(best) - .05 ? spot : best) as Vec);
+    }
+    this.settled = false;
+    this.aim.set(actor.x, middle, actor.z);
+    this.stand.copy(this.spot);
+    const far = this.aim.distanceTo(this.spot), tall = 2 * Math.atan((view === 'line' ? .78 : .88) / far);
+    if (this.hall) this.hall.overhead.visible = this.hall.ceiling.visible = true;
+    this.camera.fov = THREE.MathUtils.radToDeg(this.widened(tall));
+    this.point();
+  }
+
+  /** A narrow window keeps the same width of court in shot. */
+  private widened(tall: number) {
+    const widest = 1000 / 546;
+    return this.camera.aspect < widest ? 2 * Math.atan(Math.tan(tall / 2) * widest / this.camera.aspect) : tall;
+  }
+  private point() {
+    this.camera.position.copy(this.stand);
+    this.camera.lookAt(this.aim);
+    this.camera.updateProjectionMatrix();
+  }
+
+  private direct([x, y, z]: Vec, { camera: chosen, follow, take }: Shot, dt: number) {
+    const camera = chosen !== 'television' ? chosen : take?.view === 'courtside' || take?.view === 'basket' ? take.view : 'broadcast', now = chosen === 'television' ? camera : '';
+    if (this.showing !== now) { this.showing = now; this.settled = false; }
     const bound = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
     const want = new THREE.Vector3(), from = new THREE.Vector3();
     if (camera === 'tactical') {
@@ -265,16 +304,18 @@ export class CourtView {
       from.set(-17.4, 7.6, 14.2);
     } else if (camera === 'courtside') {
       // Someone kneeling by the near touchline.
-      want.set(bound(x, 12.5), follow ? Math.max(1.2, y * .8) : 1.25 + Math.max(0, y - 2) * .3, bound(z, 6) * (follow ? .8 : .4) - .8);
-      from.set(bound(x, 12) * .72, 1.5, 11.2);
+      want.set(bound(x, 12), follow ? Math.max(1.2, y * .8) : 1.2 + Math.max(0, y - 2) * .4, bound(z, 6) * (follow ? .8 : .4) - .8);
+      from.set(bound(x, 12) * .66, 2.1, 12.2);
     } else if (camera === 'basket') {
       // Beside the stanchion. It changes ends with the play, and a cut is clearer than a dash across the hall.
       if (x * this.end < (this.settled ? -2 : 0)) { this.end = -this.end; this.settled = false; }
       want.set(this.end * 9.4 + (bound(x, 13) - this.end * 9.4) * (follow ? .8 : .45), 1.5 + Math.max(0, y - 1.4) * (follow ? .7 : .45), bound(z, 6) * (follow ? .8 : .5));
       from.set(this.end * 15.1, 1.35, 3.3);
     } else {
-      want.set(bound(x, 13) * (follow ? .88 : .6), (follow ? 1.35 : 1.25) + Math.max(0, y - 3.2) * .12, bound(z, 6) * (follow ? .35 : .1) - .6);
-      from.set(bound(x, 13) * (follow ? .62 : .4), 8.4, 22.5);
+      // An operator frames the half of the court the ball is in, so that everybody in the play is in the picture.
+      const half = 8.3 * Math.tanh(x / 5.2);
+      want.set(follow ? bound(x, 13) * .9 : half, (follow ? 1.3 : .95) + Math.max(0, y - 3.2) * .15, follow ? bound(z, 6) * .5 - .3 : bound(z, 6) * .1 - .2);
+      from.set(want.x * (follow ? .62 : .46), 9, 22.6);
     }
     // From the corner one basket is twice as far away as the other, so that camera zooms with the play.
     const away = from.distanceTo(want), fov = camera !== 'corner' ? lens[camera][follow ? 'follow' : 'fov']
@@ -287,14 +328,10 @@ export class CourtView {
     const ease = this.settled ? 1 - Math.exp(-dt * 2.6) : 1;
     this.aim.lerp(want, ease);
     this.stand.lerp(from, ease);
-    // A narrow window keeps the same width of court in shot.
-    const tall = THREE.MathUtils.degToRad(fov), widest = 1000 / 546;
-    const angle = this.camera.aspect < widest ? 2 * Math.atan(Math.tan(tall / 2) * widest / this.camera.aspect) : tall;
-    this.camera.fov = this.settled ? THREE.MathUtils.lerp(this.camera.fov, THREE.MathUtils.radToDeg(angle), ease) : THREE.MathUtils.radToDeg(angle);
+    const angle = THREE.MathUtils.radToDeg(this.widened(THREE.MathUtils.degToRad(fov)));
+    this.camera.fov = this.settled ? THREE.MathUtils.lerp(this.camera.fov, angle, ease) : angle;
     this.settled = true;
-    this.camera.position.copy(this.stand);
-    this.camera.lookAt(this.aim);
-    this.camera.updateProjectionMatrix();
+    this.point();
   }
 
   /** Where a point in the hall falls on the picture, as fractions of its width and height. */

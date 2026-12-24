@@ -171,10 +171,17 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     else advance('playing');
   }, playClock);
 
-  function start() {
-    if (!time.total && desk.current && desk.current.getBoundingClientRect().top > 0) {
+  // Tip-off brings the score to the top. This waits for the choice of view to go, or the browser keeps the old place.
+  const waiting = time.total === 0 && !animating;
+  const waited = useRef(waiting);
+  useLayoutEffect(() => {
+    if (waited.current && !waiting && desk.current && desk.current.getBoundingClientRect().top > 0) {
       desk.current.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
+    waited.current = waiting;
+  }, [waiting]);
+
+  function start() {
     setPeriodView(-1);
     if (atBreak || !time.total) advance('playing');
     else setPlayback(warning ? 'minute' : 'playing');
@@ -217,7 +224,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
-    {time.total === 0 && !animating && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
+    {waiting && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
     <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}

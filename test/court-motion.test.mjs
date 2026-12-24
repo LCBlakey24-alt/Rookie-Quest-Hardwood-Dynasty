@@ -213,10 +213,11 @@ test('automatic changes in the five dissolve into a new setup and preserve the s
 const { courtCamera, courtReaction, flatCamera, playerSignature } = await load('courtBroadcast');
 
 test('camera choices are reversible and damaged preferences fall back to the sideline', () => {
-  for (const camera of ['tactical','broadcast','corner','courtside','basket']) assert.equal(courtCamera(camera),camera);
-  // The two close cameras exist only in 3D. The flat court shows its usual view instead.
-  assert.deepEqual(['tactical','broadcast','corner','courtside','basket'].map(flatCamera),['tactical','broadcast','corner','broadcast','broadcast']);
-  for (const unknown of [null,'','wrong','constructor']) assert.equal(courtCamera(unknown),'broadcast');
+  for (const camera of ['television','tactical','broadcast','corner','courtside','basket']) assert.equal(courtCamera(camera),camera);
+  // The television camera and the two close ones exist only in 3D. The flat court shows its usual view instead.
+  assert.deepEqual(['television','tactical','broadcast','corner','courtside','basket'].map(flatCamera),['broadcast','tactical','broadcast','corner','broadcast','broadcast']);
+  for (const unknown of [null,'','wrong','constructor']) assert.equal(courtCamera(unknown),'television');
+  assert.equal(flatCamera(courtCamera(null)),'broadcast');
 });
 
 test('the bench responds to the resolved play only, with repeatable individual signatures', () => {

@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { CourtView, type MatchLook } from '../court3d/view';
 import { hangs, stageAt, type Stage, type StagePlan } from '../game/courtStage';
 import type { CourtCamera } from '../game/courtBroadcast';
+import { directorTake, type Take } from '../game/courtDirector';
 import type { Scene, Side } from '../game/courtMotion';
 import type { NaturalClock } from '../game/courtClock';
 import { hallClock } from '../game/hallClock';
 import { callText } from '../game/officialSignals';
-import { attackOf } from '../game/courtMotion';
+import { attackOf, shooter } from '../game/courtMotion';
 import { crewFor, officialsAt, planCrew, type CrewPlan, type Moment, type Official } from '../game/officials';
 
 type Props = {
@@ -18,7 +19,7 @@ type Props = {
   play: string; pending: boolean; paused: boolean; quiet: boolean; duration: number;
   /** How far the flat court's own animation has run, so both courts always show the same moment. */
   progress: () => number;
-  camera: CourtCamera; follow: boolean; colours: Record<Side, { body: string; trim: string }>;
+  camera: CourtCamera; follow: boolean; /** This is a second look at something that has happened. */ replay: boolean; colours: Record<Side, { body: string; trim: string }>;
   /** How a play in real time spends its seconds. Without it the play runs evenly. */
   clock?: NaturalClock;
   /** The names, the score so far and, when no clock runs, the minute. */
@@ -41,7 +42,7 @@ function cheer(plan: StagePlan, t: number, after: number): [number, number] {
 
 export default function Court3D(props: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const tag = useRef<HTMLSpanElement>(null), call = useRef<HTMLSpanElement>(null);
+  const tag = useRef<HTMLSpanElement>(null), call = useRef<HTMLSpanElement>(null), caption = useRef<HTMLSpanElement>(null);
   const live = useRef(props);
   const sync = useRef<() => void>(undefined);
   useLayoutEffect(() => {
@@ -53,7 +54,7 @@ export default function Court3D(props: Props) {
     const box = host.current!, canvas = document.createElement('canvas');
     let view: CourtView | undefined, raf = 0, over = false, dressed = false;
     let play = '', plan: StagePlan | undefined, stage: Stage | undefined, crew: CrewPlan | undefined, officials: Official[] | undefined, after = 0, time = 0, last = 0, framing = '';
-    let slow = 0, frames = 0, again = false;
+    let slow = 0, frames = 0, again = false, complained = false;
     const fail = (why: 'error' | 'slow') => { if (!over) live.current.onFail(why); };
     const lost = (event: Event) => { event.preventDefault(); fail('error'); };
     canvas.addEventListener('webglcontextlost', lost);
@@ -76,6 +77,17 @@ export default function Court3D(props: Props) {
     canvas.addEventListener('click', pick);
     canvas.addEventListener('pointermove', hover);
 
+    /** What the television camera is on. Anyone who has stopped the match wants to see the whole court. */
+    function onAir(p: Props, plan: StagePlan, t: number): Take | undefined {
+      if (p.camera !== 'television') return;
+      if (!moving()) return { view: 'wide' };
+      const { frames, position, previous } = p.moment, action = frames[position]?.action, last = frames[previous]?.action, running = !!frames[position]?.beat;
+      const taker = action && shooter(action);
+      return directorTake({ running, replay: p.replay, position, kind: plan.kind, rim: !!plan.finish, gone: plan.clock.at(t), launch: plan.when.launch, seconds: plan.clock.seconds,
+        after: p.pending ? undefined : after, shooter: plan.kind === 'freeThrows' && taker ? attackOf(action) + taker : undefined, star: p.focus?.key,
+        basket: last?.kind === 'make' && previous === position - 1 ? { key: last.side + last.playerId, big: last.points === 3 || !!last.finish?.endsWith('Dunk') } : undefined });
+    }
+
     function draw(dt: number) {
       const p = live.current;
       if (!view || !plan || !crew) return;
@@ -88,9 +100,19 @@ export default function Court3D(props: Props) {
       view.scoreline(board, [p.colours.home.body, p.colours.away.body],
         hallClock(p.quiet ? undefined : beat, crewFor(p.match.crew.rules).code, share(t), share(plan.clock.of(plan.when.arrival)), again, minute));
       const { focus } = p;
-      view.render(stage, { camera: p.camera, follow: p.follow }, time, dt, { name: p.nameOf, focus: focus?.key,
+      const take = onAir(p, plan, t), seen = take?.key ? stage.actors.find(actor => actor.side + actor.id === take.key) : undefined;
+      view.render(stage, { camera: p.camera, follow: p.follow, take: take?.key && !seen ? { view: 'wide' } : take }, time, dt, { name: p.nameOf, focus: focus?.key,
         ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials, hangs: hangs(plan) });
-      const star = focus && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
+      // The name goes in a corner of a close shot, as it does on television, so the tag over the head steps aside.
+      const star = focus && !seen && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
+      if (caption.current) {
+        caption.current.hidden = !seen;
+        if (seen && caption.current.dataset.who !== take!.key) {
+          caption.current.dataset.who = take!.key;
+          caption.current.textContent = p.nameOf(seen.id, seen.side);
+          caption.current.style.borderColor = p.colours[seen.side].body;
+        }
+      }
       if (label) {
         const [x, y] = star ? view.project([star.x, star.stature + star.lift + .3, star.z]) : [-1, -1];
         label.hidden = !star || x < 0 || x > 1 || y < .02 || y > 1;
@@ -98,7 +120,7 @@ export default function Court3D(props: Props) {
         label.style.top = `${y * 100}%`;
       }
       // What a referee's hands are saying, for anyone who has not learned the signals.
-      const caller = officials.find(one => one.signal && callText(one.signal.call)), words = call.current;
+      const caller = seen ? undefined : officials.find(one => one.signal && callText(one.signal.call)), words = call.current;
       if (words) {
         const [x, y] = caller ? view.project([caller.x, caller.stature + .62, caller.z]) : [-1, -1];
         words.hidden = !caller || x < .02 || x > .98 || y < .03 || y > 1;
@@ -120,7 +142,9 @@ export default function Court3D(props: Props) {
       if (++frames > 20 && dt < .5) {
         slow = slow * .95 + dt * .05;
         if (frames > 70 && slow > .027) {
-          if (!view!.lighten() && slow > .085) { fail('slow'); return; }
+          // Whoever chose 3D keeps it however slow it is, so the picture has to go on after the complaint.
+          if (view!.lighten()) draw(0);
+          else if (slow > .085 && !complained) { complained = true; fail('slow'); }
           frames = 0; slow = 0;
         }
       }
@@ -190,5 +214,6 @@ export default function Court3D(props: Props) {
   return <div className="court-3d" ref={host} role="img" aria-label={props.label}>
     <span ref={tag} hidden aria-hidden="true" style={{ borderColor: props.focus && props.colours[props.focus.side].body }}>{props.focus?.name}</span>
     <span ref={call} hidden aria-hidden="true" className="court-call" />
+    <span ref={caption} hidden aria-hidden="true" className="court-caption" />
   </div>;
 }

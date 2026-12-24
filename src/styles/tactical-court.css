@@ -221,4 +221,8 @@ dialog.court-replay::backdrop { background:#02070dea; }
   color:#fff; background:#0a121bd9; border-left:.24rem solid; border-radius:.15rem;
 }
 .court-3d > .court-call { color:#111418; background:#f3f4f2e6; border-left-color:#111418; }
+.court-3d > .court-caption {
+  inset:auto auto 6.5% 4%; padding:.3rem 1.1rem .34rem .8rem; transform:none; border-left-width:.42rem;
+  font-size:clamp(1.05rem,2.6cqi,2rem); line-height:1; background:linear-gradient(90deg,#0a121bf2 70%,#0a121b00);
+}
 .court-notice { margin:0; padding:.4rem .85rem; color:#ffe1b4; background:#2a2114; font-size:.82rem; }

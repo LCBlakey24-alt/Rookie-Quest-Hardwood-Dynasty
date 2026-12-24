@@ -21,6 +21,8 @@ def verify_club(browser, club, squad_size):
         button(page, 'NABL · US & Canada').click()
     button(page, f'View club offer: {club}').click()
     button(page, 'Accept job').click()
+    # The offer shows three large faces. From here on every face is a small one until a profile opens.
+    portrait_requests.clear()
 
     pending = []
     mason_path = '**/art/portraits/compact/mason-reid.webp'

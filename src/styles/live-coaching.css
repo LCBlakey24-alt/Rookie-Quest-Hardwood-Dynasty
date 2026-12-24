@@ -22,7 +22,7 @@
 .live-match-workspace > :not(.gm-calendar, button) { grid-column: 1 / -1; }
 /* At home the crowd and the look inside the arena share the top row, so the court starts higher up the screen. */
 @media (min-width: 901px) {
-  .live-coaching-page.content-area:has(.arena-interior),
+  body:not(.controller-input) .live-coaching-page.content-area:has(.arena-interior),
   body.controller-input .live-coaching-page .live-match-workspace:has(.arena-interior) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
   .live-match-workspace:has(.arena-interior) > .muted { grid-column: auto; align-self: center; order: 1; }
   .live-match-workspace > .arena-interior:not([open]) { grid-column: auto; align-self: stretch; order: 1; display: grid; align-content: center; }

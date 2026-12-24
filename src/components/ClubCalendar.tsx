@@ -70,7 +70,9 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcu
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}
     {action}
-    {staffDeadline}
-    {note && <span className="gm-calendar-note">{note}</span>}
+    {(staffDeadline || note) && <div className="gm-calendar-notes">
+      {staffDeadline}
+      {note && <span className="gm-calendar-note">{note}</span>}
+    </div>}
   </section>;
 }

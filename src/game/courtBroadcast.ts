@@ -5,12 +5,12 @@ import type { CompetitionRulesId } from './competitionRules';
 
 export const cameraPreference = 'hardwood-court-camera';
 export const courtCameras = { tactical:'Overhead', broadcast:'Sideline', corner:'Corner' };
-/** Down among the players, where only the 3D court has anything to show. */
-export const closeCameras = { courtside:'Courtside', basket:'Under the basket' };
+/** Down among the players, where only the 3D court has anything to show. The first one cuts between them as a broadcast does. */
+export const closeCameras = { television:'TV broadcast', courtside:'Courtside', basket:'Under the basket' };
 export type CourtCamera = keyof typeof courtCameras | keyof typeof closeCameras;
 
 export function courtCamera(value: string | null): CourtCamera {
-  return value && (Object.hasOwn(courtCameras, value) || Object.hasOwn(closeCameras, value)) ? value as CourtCamera : 'broadcast';
+  return value && (Object.hasOwn(courtCameras, value) || Object.hasOwn(closeCameras, value)) ? value as CourtCamera : 'television';
 }
 /** The flat court shows the sideline to anyone who last watched 3D from close up. Their choice is kept for next time. */
 export const flatCamera = (camera: CourtCamera) => Object.hasOwn(closeCameras, camera) ? 'broadcast' : camera;

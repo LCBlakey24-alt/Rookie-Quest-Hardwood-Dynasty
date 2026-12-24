@@ -290,7 +290,7 @@ export function TacticalCourt(props: Props) {
           setCamera(value);
           writeLocalPreference(cameraPreference,value);
         }}>
-          {Object.entries(solid ? {...courtCameras,...closeCameras} : courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(solid ? {...closeCameras,...courtCameras} : courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Crosshair size={15} aria-hidden="true"/> Follow ball
@@ -350,7 +350,7 @@ export function TacticalCourt(props: Props) {
         <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, fittings: props.fittings, competition, held, crew }} moment={moment}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
-          progress={progress} clock={props.clock} camera={camera} follow={closeUp} colours={colours}
+          progress={progress} clock={props.clock} camera={camera} follow={closeUp} replay={!!replay} colours={colours}
           board={{ home: home.shortName, away: away.shortName, homeScore: frame && score('home'), awayScore: frame && score('away'), period: frame ? livePeriodLabel(frame.period,props.rules) : '', minute: lines[frame?.index ?? -1]?.split(' · ')[1]?.match(/^[0-9]+:[0-9]{2}$/)?.[0] }}
           focus={focusSide && focusId ? { key: focusSide+focusId, name: nameOf(focusId,focusSide).trim().split(/\s+/).at(-1)!, side: focusSide } : undefined}
           nameOf={nameOf} subSide={props.subSide} onSelect={onSelect} onReady={() => setDrawn(true)} onFail={goFlat}/>
