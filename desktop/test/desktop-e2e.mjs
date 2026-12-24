@@ -59,6 +59,8 @@ async function waitFor(check, message, timeout = 20000) {
 
 const isFullScreen = app => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
 
+let stage = "initial launch";
+try {
 // 1. New career saves to a file, not browser storage.
 let { app, page } = await launch();
 assert.equal(await page.locator('#hd-title-quit').textContent(), 'Quit to Desktop');
@@ -316,6 +318,8 @@ await app.close();
 fs.rmSync(scaleDir, { recursive: true, force: true, maxRetries: 5 });
 const scaleNote = `interface scale (Auto ${Math.round(grown.applied * 100)}% at ${grown.size.width}x${grown.size.height}, chosen ${Math.round(largest * 100)}%)`;
 
+stage = "3D court and installed player models";
+console.log("Desktop check:", stage);
 // 10. The 3D court and its player model open from the installed files, with no web server behind them.
 //     Test machines have no graphics card, so Chromium is asked to draw in software.
 const courtDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-court-'));
@@ -332,8 +336,12 @@ if (await solid.getAttribute('aria-pressed') !== 'true') await solid.click();
 await page.locator('.court-stage[data-dimension="3d"] .court-3d canvas').waitFor({ timeout: 90000 });
 if (shots) await page.screenshot({ path: path.join(shots, 'desktop-3d-court.png') });
 await app.close();
-fs.rmSync(courtDir, { recursive: true, force: true, maxRetries: 5 });
+stage = "3D court temporary profile cleanup";
+console.log("Desktop check:", stage);
+fs.rmSync(courtDir, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
 
+stage = "earlier name migration";
+console.log("Desktop check:", stage);
 // The program's earlier name: its careers and settings come across once, and its folder is left alone.
 const renameBase = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-rename-'));
 const earlierDir = path.join(renameBase, 'Hardwood Dynasty');
@@ -355,6 +363,8 @@ await app.close();
 assert.equal(listing(earlierDir), earlierBefore, 'the earlier folder is only read');
 fs.rmSync(renameBase, { recursive: true, force: true, maxRetries: 5 });
 
+stage = "Steam achievements";
+console.log("Desktop check:", stage);
 // Achievements reach Steam once, and what the account already had arrives without a fuss. A stand-in plays Steam.
 const steamDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-steam-'));
 const steamLibrary = path.join(steamDir, 'steam.cjs');
@@ -378,3 +388,9 @@ assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: '
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
   + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
   + `window restart, ${scaleNote}, 3D court from installed files, careers brought across from the earlier program name, ${soundNote}, achievements exchanged with a stand-in for Steam passed. Data folder: ${dataDir}`);
+
+} catch (error) {
+  console.error("Desktop test failed at", stage, error?.stack ?? error);
+  process.exitCode = 1;
+  throw error;
+}
