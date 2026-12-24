@@ -1198,10 +1198,14 @@ POSES = {
     'cheer': dict(spine=(-3, 0, 0), head=(-6, 0, 0), thigh=(-2, 0, 5), knee=(3, 0, 0), clavicle=(0, 0, 18), shoulder=(-142, 0, 24), elbow=(-44, 0, 0), fingers=(-10, 0, 0)),
 }
 # People at work round the court: coaches, stewards, camera operators and photographers. A limb can have a turn of its own.
+# A turn at the shoulder is made last and about the upright, so a twist of -60 carries an arm that was opened to the side round
+# to the front. A coach folds their arms or puts their hands on their hips, and brings their palms together to applaud.
 WORK = {
-    'stand': dict(spine=(2, 0, 0), thigh=(-2, 0, 6), knee=(4, 0, 0), shoulder=(4, -8, 7), elbow=(-16, 0, 0), wrist=(0, -20, 0), fingers=(-20, 0, 0)),
-    'clasp': dict(spine=(2, 0, 0), thigh=(-1, 0, 8), knee=(2, 0, 0), shoulder=(-16, 26, 10), elbow=(-46, 0, 0), wrist=(0, -30, 0), fingers=(-30, 0, 0)),
-    'call': dict(spine=(8, 0, 0), chest=(4, 0, 0), head=(-6, 0, 0), thigh=(-10, 0, 9), knee=(18, 0, 0), shoulder=(-46, 24, 10), elbow=(-74, 0, 0), wrist=(0, -40, 0), fingers=(-6, 0, 0)),
+    'stand': dict(spine=(2, 0, 0), head=(0, 8, 0), thighL=(-2, 0, 3), thighR=(3, 8, 6), kneeR=(7, 0, 0), shoulder=(2, -10, 4), elbow=(-14, 0, 0), wrist=(0, -20, 0), fingers=(-25, 0, 0)),
+    'clasp': dict(spine=(2, 0, 0), thigh=(-1, 0, 5), knee=(2, 0, 0), shoulder=(6, -78, 13), elbow=(-51, 0, 0), wrist=(0, -30, 0), fingers=(-30, 0, 0), tips=(-30, 0, 0)),
+    'fold': dict(spine=(-2, 0, 0), head=(-3, 0, 0), thighL=(-2, 0, 4), thighR=(2, 6, 6), kneeR=(5, 0, 0), shoulderL=(2, -66, 20), shoulderR=(3, -69, 20), elbowL=(-98, 0, 0), elbowR=(-90, 0, 0), fingers=(-20, 0, 0), tips=(-20, 0, 0)),
+    'hips': dict(spine=(3, 0, 0), head=(-4, 0, 0), thigh=(-1, 0, 7), knee=(2, 0, 0), shoulder=(36, -55, 7), elbow=(-75, 0, 0), wrist=(0, 0, -35), fingers=(-30, 0, 0), tips=(-30, 0, 0)),
+    'call': dict(spine=(5, 0, 0), chest=(3, 0, 0), head=(-5, 0, 0), thigh=(-4, 0, 6), knee=(8, 0, 0), shoulder=(-14, -41, 27), elbow=(-90, 0, 0), wrist=(-35, 0, 0), fingers=(-6, 0, 0)),
     'operate': dict(spine=(6, 0, 0), chest=(4, 0, 0), head=(4, 0, 0), thighL=(-14, 0, 6), thighR=(10, 0, 6), knee=(6, 0, 0), shoulder=(-40, 14, 10), elbow=(-62, 0, 0), wrist=(0, -40, 0), fingers=(-40, 0, 0)),
     'kneel': dict(spine=(10, 0, 0), chest=(6, 0, 0), head=(-6, 0, 0), thighL=(-92, 0, 12), kneeL=(94, 0, 0), thighR=(4, 0, 8), kneeR=(96, 0, 0), ankleR=(30, 0, 0), shoulder=(-58, 20, 12), elbow=(-104, 0, 0), wrist=(0, -50, 0), fingers=(-40, 0, 0)),
 }

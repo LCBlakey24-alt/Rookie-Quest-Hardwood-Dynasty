@@ -10,10 +10,10 @@ const figures = ['man', 'big', 'woman', 'girl'] as const;
 export type Figure = typeof figures[number];
 /** How much detail someone is worth: at work by the court, in the front rows, in the stands, or high up in them. */
 type Level = 'work' | 'near' | 'far' | 'deep';
-const watching = ['sit', 'lean', 'cheer'] as const, working = ['stand', 'clasp', 'call', 'operate', 'kneel'] as const;
+const watching = ['sit', 'lean', 'cheer'] as const, working = ['stand', 'clasp', 'fold', 'hips', 'call', 'operate', 'kneel'] as const;
 type Pose = typeof watching[number] | typeof working[number];
 /** What each kind of person does: usually, sometimes, and when their side scores. */
-const habits = { fan: ['sit', 'lean', 'cheer'], coach: ['clasp', 'stand', 'call'], steward: ['stand', 'clasp', 'stand'], camera: ['operate', 'operate', 'operate'], photo: ['kneel', 'kneel', 'kneel'] } as const satisfies Record<string, readonly [Pose, Pose, Pose]>;
+const habits = { fan: ['sit', 'lean', 'cheer'], coach: ['fold', 'hips', 'call'], steward: ['stand', 'clasp', 'stand'], camera: ['operate', 'operate', 'operate'], photo: ['kneel', 'kneel', 'kneel'] } as const satisfies Record<string, readonly [Pose, Pose, Pose]>;
 type Habit = keyof typeof habits;
 type Shape = Partial<Record<Pose, { at: Float32Array; normal: Float32Array }>> & { cloth: Uint8Array; index: Uint16Array };
 export type CrowdModel = Record<`${Figure}:${Level}`, Shape>;
@@ -49,12 +49,11 @@ uniform float time; uniform vec2 joy; uniform vec3 hairs[6]; uniform vec3 legs[5
 float glad, lazy, busy;
 `;
 const pose = `
-  // People at work clap and point. They do not jump about.
+  // People at work applaud. They do not jump about.
   busy = step(mood.w, -3.5);
   lazy = step(.6, fract(mood.x * 5.7));
   glad = mood.y > 1.5 ? 0. : mood.y > .5 ? joy.x : mood.y < -.5 ? joy.y : max(joy.x, joy.y) * step(.6, fract(mood.x * 9.1));
   glad *= smoothstep(0., .35, glad + fract(mood.x * 7.3) * .5 - .2) * max(busy, step(.2, fract(mood.x * 3.1)));
-  glad *= mix(1., .55 + .45 * sin(time * 8. + mood.x * 6.28), busy);
 `;
 
 export class Crowd {
@@ -78,6 +77,8 @@ export class Crowd {
           float beat = time * 6.5 + mood.x * 6.28;
           vec3 transformed = mix(mix(position, lean, lazy), cheer + vec3(0., abs(sin(beat)) * .09, .2) * (1. - busy), glad);
           float height = max(0., transformed.y - .5);
+          // Applause: palms that were brought together in front of the chest part and meet again, three times a second.
+          transformed.x += sign(cheer.x) * busy * glad * smoothstep(.17, .4, cheer.z) * step(1., cheer.y) * .085 * abs(sin(time * 9.5 + mood.x * 6.28));
           transformed.x += sin(time * .8 + mood.x * 40.) * .012 * height + sin(beat * .5) * glad * .06 * height * (1. - busy);
           transformed.z += sin(time * .6 + mood.x * 25.) * .01 * height;`);
     };

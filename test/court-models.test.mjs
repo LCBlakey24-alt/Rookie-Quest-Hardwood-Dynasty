@@ -104,12 +104,23 @@ test('every spectator can sit, lean in and stand up to cheer, and is light enoug
   }
   // People at work round the court: on their feet, or kneeling with a camera.
   for (const figure of figures) {
-    const points = header.arrays[figure + ':work:cloth'].count / 2;
-    for (const pose of ['stand', 'clasp', 'call', 'operate', 'kneel']) {
-      const { count, scale } = header.arrays[`${figure}:work:${pose}`], height = array(`${figure}:work:${pose}`).filter((_, i) => i % 3 === 1), top = Math.max(...height) * scale;
+    const cloth = array(figure + ':work:cloth'), points = cloth.length / 2, hands = {};
+    for (const pose of ['stand', 'clasp', 'fold', 'hips', 'call', 'operate', 'kneel']) {
+      const { count, scale } = header.arrays[`${figure}:work:${pose}`], at = array(`${figure}:work:${pose}`), height = at.filter((_, i) => i % 3 === 1), top = Math.max(...height) * scale;
       assert.equal(count, points * 3, `${figure} ${pose}`);
       assert.ok(Math.min(...height) === 0 && (pose === 'kneel' ? top < 1.45 : top > 1.5), `${figure} ${pose} ${top}`);
+      // Bare skin below the chin is a hand: how far out to the side, how high and how far in front the two of them reach.
+      if (pose === 'operate' || pose === 'kneel') continue;
+      const skin = [...Array(points).keys()].filter(i => cloth[i * 2] === 40 && at[i * 3 + 1] * scale < top - .42), reach = k => skin.map(i => at[i * 3 + k] * scale);
+      assert.ok(skin.length > 20, `${figure} ${pose} has hands`);
+      hands[pose] = { wide: Math.max(...reach(0).map(Math.abs)), low: Math.min(...reach(1)), high: Math.max(...reach(1)), front: Math.min(...reach(2)), tall: top };
     }
+    // A coach folds their arms, puts their hands on their hips and applauds. Nobody stands with their arms held out from their sides.
+    const { stand, clasp, fold, hips, call } = hands, say = JSON.stringify(hands);
+    for (const pose of [clasp, fold, call]) assert.ok(pose.wide < .25 && pose.front > .02, figure + say);
+    assert.ok(clasp.high < .6 * clasp.tall && fold.low > .6 * fold.tall && fold.high < .82 * fold.tall && call.low > .64 * call.tall && call.front > fold.front, figure + say);
+    assert.ok(hips.wide < .34 && hips.low > .48 * hips.tall && hips.high < .66 * hips.tall, figure + say);
+    assert.ok(stand.wide < .36 && stand.high < .58 * stand.tall, figure + say);
   }
 });
 

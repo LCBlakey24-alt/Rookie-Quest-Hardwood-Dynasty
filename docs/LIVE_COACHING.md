@@ -102,7 +102,7 @@ The 3D hall is the one your club owns. Its size follows the class of venue, and 
 
 On nights when your club sells tickets, the stands are as full as the gate was, and the match record keeps that figure for replays. Other matches use a usual crowd for the class of venue. Small halls show the live score on their walls and big ones on a screen above the court.
 
-Every substitute has a chair of their own. The head coach stands, the assistants sit nearest the scorer's table, and dark clubs wear lighter warm-up tops so that the bench can be seen.
+Every substitute has a chair of their own. The head coach stands with folded arms or hands on hips and applauds a basket by their own side, the assistants sit nearest the scorer's table, and dark clubs wear lighter warm-up tops so that the bench can be seen.
 
 In the British league, lit boards run right round the court and the benches sit behind them. Each panel holds one whole advert and the boards move on every eight seconds. This layout follows the owner's description of British matches; no published source for it was found. Other leagues keep their boards along the front of the stands, with the benches in the open.
 
