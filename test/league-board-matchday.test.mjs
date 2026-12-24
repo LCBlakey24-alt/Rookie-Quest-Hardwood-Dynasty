@@ -173,9 +173,13 @@ test('matchday, board and job-centre panels outside the BSBL show the league’s
   assert.match(panel, /annual player wage ceiling €[\d,]+/);
   assert.doesNotMatch(panel, /£| FU/);
 
+  const other = competitions.FPL.teams.find(({ id }) => id !== club.id);
   const centre = renderIn('FPL', createElement(EmploymentJobCentre, { board: { ...board, review: 'Dismissed', outOfWork: true },
-    vacancies: [], formerClub: club.name, nextSeason: 2, league: competitions.FPL.title,
+    vacancies: [{ clubId: other.id, teamName: other.name, description: 'Rebuild brief.' }], teams: competitions.FPL.teams,
+    formerClub: club.name, nextSeason: 2, league: competitions.FPL.title,
     onApply: () => {}, onAccept: () => {}, onMenu: () => {}, onExport: () => {} }));
   assert.match(centre, new RegExp(`Season 2 · ${competitions.FPL.title}`));
+  assert.match(centre, /gm-job-card[^>]*style="[^"]*--club-accent[^>]*><header>.*?<img[^>]*src="[^"]+"/s, 'a vacancy shows its club’s colours and crest');
+  assert.ok(centre.includes(`Apply to ${other.name}`));
   assert.doesNotMatch(centre, /British league|£| FU/);
 });

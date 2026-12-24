@@ -17,7 +17,7 @@ Everything here is a draft for the owner to approve. Nothing has been uploaded a
 The library hero, library logo and icons are in [`packaging/brand`](../../brand/README.md). The achievement icons are listed in [ACHIEVEMENTS.md](../ACHIEVEMENTS.md).
 
 - The capsules are the approved wordmark, unchanged, over the game's own title picture. `node scripts/steam_store_art.mjs` makes them again.
-- The screenshots are the real game at 1920 × 1080 in its normal layout, taken on 23 December 2026 from played careers with nothing drawn over them. Take them again if those screens change. The first two show the 3D court, the last one the flat tactical court.
+- The screenshots are the real game at 1920 × 1080 in its normal layout, taken on 24 December 2026 from played careers with nothing drawn over them. Take them again if those screens change. The first two show the 3D match, the last one the 2D court.
 - London Lionsgate is left out of the pictures and the trailer on purpose. It shares its name with a film company, and that is still an owner decision.
 
 ## Trailer
