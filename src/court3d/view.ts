@@ -66,12 +66,13 @@ export class CourtView {
   private ratio: number;
   private gone = false;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  constructor(canvas: HTMLCanvasElement, private readonly lowPower = false) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: lowPower ? 'default' : 'high-performance' });
+    if (lowPower) { this.polish.on=false; this.flowing=false; }
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lowPower;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.ratio = Math.min(2, window.devicePixelRatio || 1);
+    this.ratio = lowPower ? .75 : Math.min(2, window.devicePixelRatio || 1);
     this.renderer.setPixelRatio(this.ratio);
     this.scene.background = new THREE.Color('#070b11');
     this.scene.fog = new THREE.Fog('#070b11', 38, 78);
@@ -96,7 +97,7 @@ export class CourtView {
     const [home, away, face, model, officials, crowd, ...loaded] = await Promise.all([kitSheet(match.home, match.kits.home, competition, match.held?.home), kitSheet(match.away, match.kits.away, competition, match.held?.away), lettering(match.home), skins, skins.then(({ skins }) => officialModel(code, skins)), crowdModel(),
       ...artwork.map(partnerArt)]);
     const art = (at: keyof typeof shown) => shown[at].map(partner => loaded[artwork.indexOf(partner.artwork)]).filter(one => one !== undefined);
-    const wide = Math.min(4096, this.renderer.capabilities.maxTextureSize);
+    const wide = Math.min(this.lowPower ? 1024 : 4096, this.renderer.capabilities.maxTextureSize);
     const floor = await floorTexture(match.floor, face, wide);
     if (this.gone) { [floor, officials.shirt, officials.folds, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
     this.model = model;
@@ -120,11 +121,13 @@ export class CourtView {
     const signs = { baskets: printed('baskets'), banners: printed('banners') };
     const banner = this.own(bannerTexture(match.home.shortName, match.neutral ? plain : face, body, ink, strip.trim, strip.motif));
     const grade = match.neutral ? 3 : match.grade ?? 1;
-    this.light.furnish(this.renderer, this.scene, '#c98f55', blend(match.neutral ? '#1b2c46' : strip.body, '#39424e', .55), grade < 2);
+    if(this.lowPower) this.light.plain(this.scene);
+    else this.light.furnish(this.renderer, this.scene, '#c98f55', blend(match.neutral ? '#1b2c46' : strip.body, '#39424e', .55), grade < 2);
     this.hall = buildHall({ grade, fittings: fittingsOf(grade, match.neutral ? undefined : match.fittings), code, ring: boardsAllRound(competition), crowd, colours: { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
       prints: { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()), apron: this.own(apronTexture(blend(match.neutral ? '#1b2c46' : strip.body, '#10161e', .5))) } });
     this.owned.push(this.hall);
-    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)), this.polish.apply(this.own(new THREE.MeshStandardMaterial({ map: this.own(floor), color: '#d8d0c8', roughness: .6, envMapIntensity: .3 }))));
+    const boardMaterial=this.own(new THREE.MeshStandardMaterial({map:this.own(floor),color:'#d8d0c8',roughness:.6,envMapIntensity:.3}));
+    const boards = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1000 * metre, 546 * metre)),this.lowPower ? boardMaterial : this.polish.apply(boardMaterial));
     boards.rotation.x = -Math.PI / 2;
     boards.receiveShadow = true;
     this.ball = this.own(new MatchBall(ballFor(competition)));
@@ -230,7 +233,7 @@ export class CourtView {
     for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.reach && { right: official.reach, weight: 1 } }, time);
     this.shade.update([...stage.actors, ...extra.crew.map(one => ({ ...one, lift: 0 }))]);
     this.ball?.move(stage.ball, stage.spin);
-    for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
+    if(!this.lowPower) for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
     this.hall?.update(time, dt, stage.ball);
     const close = shot.take?.key ? stage.actors.find(actor => actor.side + actor.id === shot.take!.key) : undefined;
     if (close) this.closeUp(close, shot.take!.view, stage, extra.crew); else this.direct(stage.ball, shot, dt);
