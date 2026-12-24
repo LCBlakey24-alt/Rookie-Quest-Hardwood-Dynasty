@@ -1,4 +1,5 @@
 import type { RecruitmentControls } from './components/RecruitmentCompare';
+import type { Nation } from './types/basketball';
 import { TransferMarket } from './components/TransferMarket';
 import { TransferDecisions } from './components/TransferDecisions';
 import { transferDeadline } from './game/transferWindow';
@@ -68,6 +69,8 @@ import { TradeCentre } from './components/TradeCentre';
 import { confirmClubTrade, requestTradeMedical, requestTradeScout, submitClubTrade, tradeWindowOpen, withdrawClubTrade, type TradeTerms } from './game/clubTrades';
 import { tradeConversation, type TradeActionKind } from './game/tradeConversation';
 import { recruitmentScouts, requestRecruitmentReport, toggleRecruitmentShortlist } from './game/recruitment';
+import { launchRegionalScout, missionsFor, settleRegionalScouts, type ScoutingWeeks } from './game/regionalScouting';
+import { transferWorld } from './game/transferWorld';
 import { MedicalRoom } from './components/MedicalRoom';
 import { medicalAction, medicalProviders } from './game/medicalRoom';
 import { FanConsultationPanel } from './components/GMFanFeed';
@@ -767,6 +770,18 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const trainingToday = champion && offseasonBlock ? Math.min(offseasonBlock.end, offseasonThrough + 1)
     : nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
       ?? Math.min(trainingMax, (lastRegular ?? trainingMin) + 1);
+  // Date-based field assignments survive quick simulation, reloads and season boundaries.
+  useEffect(() => {
+    if (!careerOpen || !missionsFor(careerHistory, selectedTeam.id).some(m => m.completedDay === undefined && m.dueDay <= trainingToday)) return;
+    const world = transferWorld(selectedTeam, careerHistory, currentSeason, competitionClubs);
+    setCareerHistory(previous => settleRegionalScouts(previous, selectedTeam.id, trainingToday, world));
+  }, [careerOpen, careerHistory, selectedTeam, currentSeason, trainingToday, competitionClubs]);
+  const bookRegionalScout = (country: Nation, scoutId: string, weeks: ScoutingWeeks) => {
+    if (simulationLock.current || pendingMatch || isSimulating) return;
+    const world = transferWorld(selectedTeam, careerHistory, currentSeason, competitionClubs);
+    setCareerHistory(previous => launchRegionalScout({ team: selectedTeam, history: previous, department: routine.department,
+      world, country, scoutId, weeks, season: currentSeason, today: trainingToday }));
+  };
   const matchesOnTrainingCalendar = new Map(fixturesWithDates.map(({day,label}) => [day,label]));
   const canEditTraining = (day: number) => Number.isSafeInteger(day) && !matchesOnTrainingCalendar.has(day) && (
     (firstRegular !== undefined && lastRegular !== undefined && day >= trainingMin && day < lastRegular
@@ -2382,6 +2397,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           }} />}
         {activeView === 'Transfer market' && <TransferMarket context={tradeContext}
           recruitmentFor={recruitmentFor} publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
+          regional={{ department: routine.department, today: trainingToday, onBook: bookRegionalScout }}
           key={selectedTeam.id + '-' + (marketLink?.visit ?? 0)} initialPlayer={marketLink?.playerId}
           onSwaps={() => { setTradePrefill(undefined); setActiveView('Trade Centre'); }}
           onTactics={() => setActiveView('Tactics')}

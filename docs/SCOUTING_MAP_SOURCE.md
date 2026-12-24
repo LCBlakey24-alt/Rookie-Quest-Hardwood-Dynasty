@@ -1,0 +1,3 @@
+# Scouting world map
+
+Made with Natural Earth: [Admin 0 Countries, 1:110m](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/). Source geoJSON: https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson. [Public domain terms](https://www.naturalearthdata.com/about/terms-of-use/). Paths projected to a simplified equirectangular map; not a claim about borders. The explicitly labeled country list is the authoritative assignment control, including small nations and the separate England, Scotland and Wales game markets. Availability is determined by current game club registrations, not by a player's nationality.
