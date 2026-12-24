@@ -7,6 +7,8 @@ const {createEmptyCareerHistory}=await vite.ssrLoadModule('/src/types/careerSave
 const {competitions}=await vite.ssrLoadModule('/src/data/competitions.ts');
 const {transferWorld}=await vite.ssrLoadModule('/src/game/transferWorld.ts');
 const {scoutingCountries,scoutingAllowance,regionalScoutQuote,launchRegionalScout,settleRegionalScouts,recruitmentKnowledge,missionsFor}=await vite.ssrLoadModule('/src/game/regionalScouting.ts');
+const awaitableContracts=await vite.ssrLoadModule('/src/game/contracts.ts');
+const awaitableAgents=await vite.ssrLoadModule('/src/game/transferAgents.ts');
 const team=competitions.BSBL.teams[0],history=createEmptyCareerHistory(),world=transferWorld(team,history,1),today=20700;
 const args={team,history,world,country:'United States',scoutId:'staff-jalen-reece',weeks:1,season:1,today};
 test('country choices follow real game registrations, and extra wages and travel rise with duration',()=>{
@@ -30,4 +32,31 @@ test('unknown younger players expose no rating/role and a star has only bounded 
  assert.equal(a.level,'unknown');assert.equal(a.overall,undefined);assert.equal(a.role,undefined);
  const b=recruitmentKnowledge({...p,age:29,overall:95,role:'Starter'},club,team.id,history,clock);
  assert.equal(b.level,'star');assert.ok(b.overall.low<b.overall.high);assert.ok(b.overall.low<=95&&b.overall.high>=95);
+});
+
+test('longer world reports cover ages and costs, not just expensive star players',()=>{
+ const {scoutId}=args;
+ for(const country of scoutingCountries(world,team.id)){
+  const missionArgs={...args,country,weeks:4,scoutId};
+  const staged=launchRegionalScout(missionArgs);if(staged===history)continue;
+  const done=settleRegionalScouts(staged,team.id,today+28,world);
+  const findings=missionsFor(done,team.id)[0].findings;
+  assert.equal(new Set(findings.map(f=>f.playerId)).size,findings.length);
+  assert.ok(findings.length>0);
+  assert.equal(findings[0].category,'Low-cost target');
+  const available=world.filter(e=>e.club.nation===country&&e.club.id!==team.id).flatMap(({club})=>club.roster.filter(p=>!p.loan&&!p.nextSeasonContract).map(p=>({p,club})));
+  const {getPlayerContract}=awaitableContracts;
+  const {transferAsk}=awaitableAgents;
+  const costs=available.map(({p,club})=>({wage:getPlayerContract(p,club).annualWage,fee:transferAsk(p,club,'permanent'),years:getPlayerContract(p,club).yearsRemaining})).filter(x=>x.wage>0&&x.years>=1);
+  assert.equal(findings[0].annualWage+findings[0].estimatedFee,Math.min(...costs.map(x=>x.wage+x.fee)),country);
+
+  assert.ok(findings.every(f=>Number.isFinite(f.annualWage)&&f.annualWage>0&&f.estimatedFee>=0));
+  if(findings.length>=6){
+   assert.ok(new Set(findings.map(f=>f.age)).size>=3,country);
+   assert.ok(new Set(findings.map(f=>f.annualWage)).size>1,country);
+   assert.ok(findings.some(f=>f.age<=22),country+' prospect');
+   assert.ok(findings.some(f=>f.age>=29),country+' veteran');
+   assert.ok(findings.some(f=>f.age>=23&&f.age<=28),country+' prime age');
+  }
+ }
 });

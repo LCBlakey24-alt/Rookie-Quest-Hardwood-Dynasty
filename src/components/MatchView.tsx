@@ -14,8 +14,8 @@ function Choice({ icon, title, children, chosen, disabled, pick }: {
 }
 
 /** Asked once before tip-off. The same choices stay above the court for the whole match. */
-export function MatchView({ dimension, onDimension, coverage, onCoverage, speed, quiet, minutes, quality }: {
-  dimension: Dimension; quality?: CourtQuality; onDimension: (value: Dimension) => void; coverage: Coverage; onCoverage: (value: Coverage) => void;
+export function MatchView({ dimension, onDimension, coverage, onCoverage, speed, quiet, minutes, quality, chart, onChart }: {
+  dimension: Dimension; quality?: CourtQuality; chart?: boolean; onChart?: ()=>void; onDimension: (value: Dimension) => void; coverage: Coverage; onCoverage: (value: Coverage) => void;
   speed: PlaybackSpeed; quiet: boolean; minutes: number;
 }) {
   const [able,setAble] = useState(()=>canDraw3D(false));
@@ -24,15 +24,16 @@ export function MatchView({ dimension, onDimension, coverage, onCoverage, speed,
   return <section className="match-view" aria-labelledby="match-view-title">
     <h2 id="match-view-title">How do you want to watch?</h2>
     <div role="group" aria-label="View">
-      <Choice icon={<Box aria-hidden="true" />} title="3D match" chosen={dimension === '3d' && !quality?.lite} disabled={!able} pick={() => {quality?.setLite(false);onDimension('3d')}}>
+      <Choice icon={<Box aria-hidden="true" />} title="3D match" chosen={!chart&&dimension === '3d' && !quality?.lite} disabled={!able} pick={() => {quality?.setLite(false);onDimension('3d')}}>
         {!able ? 'WebGL 2 is unavailable in this browser. Use the 2D view, or check your browser graphics settings.' : canDraw3D(true) ? 'Watch the players from the stands.' : 'Watch the players from the stands. Reduced graphics mode; it may be slow on this computer.'}
       </Choice>
-      {quality && <Choice icon={<Box aria-hidden="true" />} title="3D Lite" chosen={dimension==='3d' && quality.lite} disabled={!able} pick={()=>{quality.setLite(true);onDimension('3d')}}>
+      {quality && <Choice icon={<Box aria-hidden="true" />} title="3D Lite" chosen={!chart&&dimension==='3d' && quality.lite} disabled={!able} pick={()=>{quality.setLite(true);onDimension('3d')}}>
         Lighter 3D court without spectators, reflections or expensive shadows. Recommended for weaker laptops.
       </Choice>}
-      <Choice icon={<LayoutPanelTop aria-hidden="true" />} title="2D court" chosen={dimension === 'flat'} pick={() => onDimension('flat')}>
+      <Choice icon={<LayoutPanelTop aria-hidden="true" />} title="2D court" chosen={!chart&&dimension === 'flat'} pick={() => onDimension('flat')}>
         Read each play from above, like a tactics board.
       </Choice>
+      {onChart&&<Choice icon={<LayoutPanelTop aria-hidden="true" />} title="Shot chart" chosen={!!chart} pick={onChart}>Track made and missed shots by player and team, without player animations.</Choice>}
     </div>
     {!able&&<div className="match-graphics-retry"><button type="button" className="secondary-action" onClick={()=>{setAble(retry3DCheck());setRetried(true)}}>Retry 3D check</button>{retried&&<span role="status">WebGL 2 is still unavailable. Continue in 2D or restart the browser after checking graphics acceleration.</span>}</div>}
     <div role="group" aria-label="Show">

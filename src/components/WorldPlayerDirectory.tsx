@@ -10,6 +10,7 @@ import { playerSkills, skillLabels, type Skill } from '../game/playerSkills';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
 import type { RecruitmentControls } from './RecruitmentCompare';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
+import { PlayerPortrait } from './PlayerPortrait';
 import './world-player-directory.css';
 
 type Entry = { player: Player; team?: Team; league: string };
@@ -30,16 +31,18 @@ export function WorldPlayerDirectory() {
   const [league,setLeague]=useState('');
   const [position,setPosition]=useState('');
   const [page,setPage]=useState(0);
+  const [age,setAge]=useState('all');
   const terms=fold(query.trim()).split(/\s+/);
-  const filtered=rows.filter(r=>(!country||r.team?.nation===country)&&(!league||r.league===league)&&(!position||r.player.position===position)&&terms.every(t=>fold([r.player.name,r.team?.name,r.team?.nation,r.league].join(' ')).includes(t)));
+  const filtered=rows.filter(r=>(!country||r.team?.nation===country)&&(!league||r.league===league)&&(!position||r.player.position===position)&&(age==='all'||(age==='young'&&r.player.age<=22)||(age==='prime'&&r.player.age>=23&&r.player.age<=28)||(age==='experienced'&&r.player.age>=29))&&terms.every(t=>fold([r.player.name,r.team?.name,r.team?.nation,r.league].join(' ')).includes(t)));
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize)), current=Math.min(page,pages-1);
   return <section className="world-player-directory panel" aria-label="World player directory">
-    <h3>World player directory</h3>
+    <h3>All players</h3>
     <p>Search every registered club and the unsigned player pool, even when the transfer window is closed.</p>
     <div className="world-player-filters">
       <label>Search player <input type="search" placeholder="Start typing a player name" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/></label>
       <label>Country <select value={country} onChange={e=>{setCountry(e.target.value);setPage(0)}}><option value="">All countries</option>{[...new Set(rows.flatMap(r=>r.team?[r.team.nation]:[]))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
       <label>League <select value={league} onChange={e=>{setLeague(e.target.value);setPage(0)}}><option value="">All leagues</option>{[...new Set(rows.map(r=>r.league))].sort().map(l=><option key={l}>{l}</option>)}</select></label>
+      <label>Age range <select value={age} onChange={e=>{setAge(e.target.value);setPage(0)}}><option value="all">All ages</option><option value="young">22 and under</option><option value="prime">23–28</option><option value="experienced">29 and over</option></select></label>
       <label>Position <select value={position} onChange={e=>{setPosition(e.target.value);setPage(0)}}><option value="">All positions</option>{['PG','SG','SF','PF','C'].map(p=><option key={p}>{p}</option>)}</select></label>
     </div>
     <p role="status">{filtered.length.toLocaleString()} players · Page {current+1} of {pages}</p>
@@ -88,13 +91,20 @@ function Profile({row,context,publicGames,recruitment}:{row:Entry;context:TradeC
   const waiting=pending&&!scoutReportArrived(pending,clock);
   const exact=own?playerSkills(player):undefined;
   const label=(band:ReturnType<typeof combineScoutingBands>)=>band?band.low+'–'+band.high+' · '+band.confidence+'% scouting knowledge':'Unknown';
-  return <article><h2>{player.name}</h2><p>{player.position} · Age {player.age} · {team?.name??'Free agent'} · {row.league}</p>
-    <h3>Player knowledge</h3>
-    <dl className="world-skill-grid"><div><dt>Overall</dt><dd>{own?player.overall:label(overall)}</dd></div><div><dt>Potential</dt><dd>{own?player.potential:label(combineScoutingBands(namedPotential))}</dd></div>
-    {(Object.entries(skillLabels) as [Skill,string][]).map(([skill,title])=>{
-      const fresh=reports.filter(r=>r.season===clock.season).flatMap(r=>r.bands.filter(b=>b.skill===skill));
-      return <div key={skill}><dt>{title}</dt><dd>{exact?exact[skill]:label(combineScoutingBands(fresh))}</dd></div>})}</dl>
-    <h3>Recorded match statistics</h3>{own||info?.level!=='unknown'&&!!info||reports.length>0?<PublicRecruitmentStats name={player.name} lines={stats}/>:<p>Scout this player to establish their public record and abilities.</p>}
+  return <article className="world-profile-card">
+    <header className="world-profile-identity">{team&&<PlayerPortrait player={player} team={team} compact decorative/>}
+      <div><p className="eyebrow">Player scouting profile</p><h2>{player.name}</h2>
+      <p>{team?.name??'Free agent'} · {row.league}</p><div className="world-profile-facts"><span>Age <strong>{player.age}</strong></span><span>Position <strong>{player.position}</strong></span><span>Playing style <strong>{own?player.archetype:info?.role??'Unknown'}</strong></span></div></div>
+    </header>
+    <div className="world-profile-columns">
+      <section className="world-profile-statistics"><h3>Recorded match statistics</h3>{own||info?.level!=='unknown'&&!!info||reports.length>0?<PublicRecruitmentStats name={player.name} lines={stats} expanded/>:<p>Scout this player to establish their public record and abilities.</p>}
+      <p className="muted">Only recorded appearances and available scouting information are displayed.</p></section>
+      <section className="world-profile-abilities"><h3>Skills and abilities</h3>
+      <dl className="world-skill-grid"><div><dt>Overall</dt><dd>{own?player.overall:label(overall)}</dd></div><div><dt>Potential</dt><dd>{own?player.potential:label(combineScoutingBands(namedPotential))}</dd></div>
+      {(Object.entries(skillLabels) as [Skill,string][]).map(([skill,title])=>{
+        const fresh=reports.filter(r=>r.season===clock.season).flatMap(r=>r.bands.filter(b=>b.skill===skill));
+        return <div key={skill}><dt>{title}</dt><dd>{exact?exact[skill]:label(combineScoutingBands(fresh))}</dd></div>})}</dl></section>
+    </div>
     {!own&&<section><h3>Scouting reports</h3><button type="button" disabled={!shortlisted&&shortlistIds(history).length>=SHORTLIST_LIMIT} onClick={()=>recruitment.onShortlist(player.id)}>{shortlisted?'Remove from shortlist':'Add to shortlist'}</button>
       <div className="world-player-filters"><label>Focus <select value={focus} onChange={e=>setFocus(e.target.value as ScoutFocus)}>{Object.keys(scoutFocus).map(x=><option key={x}>{x}</option>)}</select></label><label>Scout <select value={scout?.id??''} onChange={e=>setScoutId(e.target.value)}>{scouts.length?scouts.map(s=><option key={s.id} value={s.id}>{s.name}</option>):<option value="">No scout hired</option>}</select></label></div>
       <button type="button" disabled={!shortlisted||!scout||!!waiting||context.busy} onClick={()=>scout&&recruitment.onReport(player.id,scout.id,focus)}>{waiting?'Scouting in progress':'Request scouting report'}</button>

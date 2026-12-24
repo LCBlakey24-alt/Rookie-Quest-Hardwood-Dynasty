@@ -1,0 +1,30 @@
+import os
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ for width,height,mobile in [(1280,720,False),(844,390,True)]:
+  p=b.new_page(viewport={'width':width,'height':height},is_mobile=mobile,has_touch=mobile,reduced_motion='reduce');p.set_default_timeout(60000)
+  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  p.goto(os.getenv('GAME_URL','http://127.0.0.1:4231'))
+  button=lambda n:p.get_by_role('button',name=n,exact=True)
+  for n in ['New GM Career','View club offer: Bristol Breakers','Accept job']:button(n).click()
+  if mobile:button('Career menu').click()
+  p.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Transfer market').click()
+  button('All Players').click()
+  directory=p.get_by_role('region',name='World player directory')
+  directory.get_by_role('searchbox',name='Search player').fill('Dante Vale')
+  button('Dante Vale').click();profile=p.get_by_role('dialog',name='Player profile')
+  expect(profile).to_be_visible()
+  expect(profile.get_by_role('heading',name='Recorded match statistics')).to_be_visible()
+  expect(profile.get_by_role('heading',name='Skills and abilities')).to_be_visible()
+  a=profile.locator('.world-profile-statistics').bounding_box();c=profile.locator('.world-profile-abilities').bounding_box()
+  assert a and c and a['x']+a['width']<=c['x']+2,(width,a,c)
+  assert profile.evaluate('el=>el.scrollWidth<=el.clientWidth+1'),width
+  p.screenshot(path=f'../hardwood-audit-evidence/world-profile-{width}.png')
+  button('Back to previous screen').click()
+  directory.get_by_role('searchbox',name='Search player').fill('')
+  directory.get_by_label('Age range').select_option('young')
+  expect(directory.get_by_role('status')).to_contain_text('players')
+  button('All Staff').click();expect(p.get_by_role('region',name='All staff directory')).to_be_visible()
+  assert not errors,errors;p.close()
+ b.close();print('Identity, statistics and skills side-by-side without sideways clipping at desktop and landscape mobile; age and staff filters reachable.')
