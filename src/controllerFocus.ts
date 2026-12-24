@@ -1,4 +1,5 @@
 import { actionForKey } from './game/keyBindings';
+import { createControllerSession } from './controllerSession';
 import { controllerKeyboardErase, controllerKeyboardOpen, openControllerKeyboard, textField } from './controllerKeyboard';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
@@ -18,7 +19,10 @@ function focusCareerArea(area: 'menu' | 'screen') {
   if (!view || document.querySelector('dialog:modal')) return;
   if (area === 'menu') {
     const menu = document.querySelector<HTMLElement>('.sidebar-nav [aria-current="page"]');
-    if (menu && usable(menu)) menu.focus();
+    const group = menu?.closest('.gm-nav-group')?.querySelector<HTMLElement>('.gm-nav-group-toggle');
+    const mobile = document.querySelector<HTMLElement>('.gm-mobile-menu');
+    const target = [menu, group, mobile].find(control => control && usable(control));
+    target?.focus();
     return;
   }
   const action = view.querySelector<HTMLElement>(career
@@ -240,7 +244,7 @@ function padDirection(pad: Gamepad, held: Direction | null): Direction | null {
 function cyclePage(step: number) {
   if (document.querySelector('dialog:modal') || !document.querySelector('.gm-career-view')) return false;
   const pages = Array.from(document.querySelectorAll<HTMLButtonElement>('.sidebar-nav .nav-item[aria-label]'))
-    .filter(item => item.getAttribute('aria-label') !== 'Main menu' && !item.disabled);
+    .filter(item => item.getAttribute('aria-label') !== 'Main menu' && !item.disabled && !item.closest('[inert],[hidden]'));
   const current = pages.findIndex(item => item.getAttribute('aria-current') === 'page');
   if (current < 0 || pages.length < 2) return false;
   pages[(current + step + pages.length) % pages.length].click();
@@ -345,16 +349,21 @@ function back(fromPad: boolean) {
     return fromPad;
   }
   // Several bids can have draft replies open. Cancel the one being edited first.
-  const target = document.activeElement?.closest('[data-controller-step]')?.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
-    document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
-    (fromPad ? document.querySelector<HTMLButtonElement>('button[data-controller-dashboard]') : null);
-  if (!target || target.disabled || target.closest('[hidden],[inert]') || !target.getClientRects().length) return false;
-  target.click();
+  const local = document.activeElement?.closest('[data-controller-step]')?.querySelector<HTMLButtonElement>('button[data-controller-back]');
+  if (local && !usable(local)) return false;
+  const target = local ?? Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-controller-back]')).find(usable);
+  if (target) { target.click(); return true; }
+  // Dashboard is a semantic Back destination even when the new group or mobile nav
+  // is closed. Dispatch only this specific navigation action, never a hidden purchase.
+  const home = fromPad ? document.querySelector<HTMLButtonElement>('button[data-controller-dashboard]') : null;
+  if (!home || home.disabled || home.closest('[hidden],[inert]')) return false;
+  home.click();
   return true;
 }
 
 export function enableControllerFocus() {
   let frame = 0;
+  const session = createControllerSession();
   let confirmHeld = false;
   let backHeld = false;
   let bumperHeld = false;
@@ -369,12 +378,20 @@ export function enableControllerFocus() {
 
   function poll(now: number) {
     frame = 0;
-    const pad = Array.from(navigator.getGamepads()).find(p => p?.connected && p.mapping === 'standard');
+    let pads: (Gamepad | null)[] = [];
+    try { pads = Array.from(navigator.getGamepads?.() ?? []); } catch { /* The browser may withhold controller access. */ }
+    const { pad, lost } = session.sample(pads, document.hasFocus());
+    if (lost && document.body.classList.contains('controller-input')) {
+      controllerLost();
+      hideHints();
+    }
     if (!pad) {
-      if (document.body.classList.contains('controller-input')) controllerLost();
       confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = eraseHeld = false;
       heldDirection = null;
-      hideHints();
+      directionSamples = 0;
+      stopEditing();
+      // Keep polling while any standard pad is connected, including an idle backup.
+      if (pads.some(p => p?.connected && p.mapping === 'standard')) frame = requestAnimationFrame(poll);
       return;
     }
 
@@ -396,6 +413,7 @@ export function enableControllerFocus() {
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
       || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {
       const active = document.activeElement;
+      clearLost();
       showPadPrompts(true, active);
       document.body.dataset.controllerFace = padFace(pad.id ?? '');
       // Focus moved by mouse, or the page re-rendered: the dropdown is no longer open.
@@ -472,6 +490,14 @@ export function enableControllerFocus() {
     document.addEventListener('pointercancel', released);
   }
   const start = () => { clearLost(); if (!frame) frame = requestAnimationFrame(poll); };
+  const disconnect = (event: GamepadEvent) => session.disconnect(event.gamepad);
+  const blur = () => {
+    session.blur();
+    confirmHeld = backHeld = bumperHeld = triggerHeld = menuHeld = primaryHeld = eraseHeld = false;
+    heldDirection = null;
+    directionSamples = 0;
+    stopEditing();
+  };
   // TV remotes report arrow keys. Native fields and scrolling tables keep their own keys.
   function arrow(event: KeyboardEvent) {
     clearLost();
@@ -541,6 +567,8 @@ export function enableControllerFocus() {
   document.addEventListener('keydown', arrow);
   document.addEventListener('pointerdown', pointer);
   window.addEventListener('gamepadconnected', start);
+  window.addEventListener('gamepaddisconnected', disconnect);
+  window.addEventListener('blur', blur);
   // A pad can already be connected when returning to the title screen after a reload.
   if (navigator.getGamepads) {
     try { if (Array.from(navigator.getGamepads()).some(Boolean)) start(); } catch { /* Embedded preview may disable Gamepad API. */ }
@@ -550,6 +578,8 @@ export function enableControllerFocus() {
     document.removeEventListener('pointerdown', pointer);
     leaving?.();
     window.removeEventListener('gamepadconnected', start);
+    window.removeEventListener('gamepaddisconnected', disconnect);
+    window.removeEventListener('blur', blur);
     cancelAnimationFrame(frame);
   };
 }

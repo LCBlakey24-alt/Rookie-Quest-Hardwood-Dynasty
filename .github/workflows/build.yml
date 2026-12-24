@@ -57,6 +57,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:4173/ >/dev/null
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_setup_navigation.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/xbox_controller_safety.py
 
   desktop:
     # Steam build: package the shell around the web build and prove saves survive
