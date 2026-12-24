@@ -159,7 +159,7 @@ jobs:
       - name: Package the Windows build
         working-directory: desktop
         # On Windows the icon and version details can be written into the .exe. It is not code-signed.
-        run: npx electron-builder --win dir -c.win.signAndEditExecutable=true
+        run: npx electron-builder --win dir "-c.win.signAndEditExecutable=true"
 
       - name: Packaged game smoke test
         working-directory: desktop
