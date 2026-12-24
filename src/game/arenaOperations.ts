@@ -59,7 +59,7 @@ export function closeArenaNight(arena: Arena, fixture: HomeFixture, season: numb
   const roll = (stream: string) => seededDrawKey(key, stream) / 0xffffffff;
   const levels = arena.levels;
   const seats = arenaCapacity(club, league, levels.seating, arena.site?.extraSeats);
-  const attendance = gateAttendance ?? Math.round(seats * (.57 + .4 * roll('crowd')));
+  const attendance = gateAttendance ?? Math.min(seats, Math.round(arenaCapacity(club, league, 1) * (.57 + .4 * roll('crowd'))));
   const operations = Math.round(attendance * concessionRate(levels.concessions)) + nightlyValue('cameras', levels.cameras)
     + nightlyValue('court', levels.court) + nightlyValue('baskets', levels.baskets) + nightlyValue('lighting', levels.lighting);
   const event = arena.booking?.season === season && arena.booking.fixtureId === fixture.id ? arena.booking.event : undefined;

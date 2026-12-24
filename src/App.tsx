@@ -33,7 +33,7 @@ import { fixtureKits, type KitPair } from './game/fixtureUniforms';
 import { venueAt } from './game/arenaDevelopment';
 import { ArenaInterior } from './components/ArenaInterior';
 import { ArenaOperationsPanel } from './components/ArenaOperationsPanel';
-import { heldSpots, offersFor, requestLine, type Market as SponsorMarket } from './game/sponsorDeals';
+import { heldSpots, offersFor, requestLine, settleSponsorNegotiations, sponsorNegotiations, type Market as SponsorMarket } from './game/sponsorDeals';
 import { PartnerDealsContext, type PartnerDeals } from './components/partnerDeals';
 import { openingArena, closeArenaNight, arenaCapacity, events as arenaEvents } from './game/arenaOperations';
 import type { ReactNode } from 'react';
@@ -186,6 +186,7 @@ import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from 
 import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
 import { calculateSimulationDiagnostics } from './game/simulationDiagnostics';
+import { postseasonCondition, validPostseasonCondition } from './game/postseasonCondition';
 import { useSimulationRng } from './game/useSimulationRng';
 import { compactFixtureResult, finishMatch, startMatch, type MatchAtBreak, type SimulatedGameResult } from './game/simulateGame';
 import { careerCpuTactics, careerDifficulties, careerDifficulty, defaultCareerDifficulty, difficultyDescriptions, type CareerDifficulty } from './game/careerDifficulty';
@@ -757,7 +758,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const clubFixtures = useMemo(() => seasonFixtures.filter(fixture =>
     fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id), [seasonFixtures, selectedTeam.id]);
   const fixtureTurnarounds = clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
-  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : undefined;
+  const lastManagedPostseasonDay = [...playoffResults].reverse().find(game => involvesClub(game) && validPostseasonCondition(game.postseasonCondition))?.postseasonCondition?.day
+    ?? fixtureDays.get(clubFixtures.at(-1)?.id ?? '');
+  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : nextPlayoffFixture
+    ? postseasonCondition(careerHistory.postseasonConditionVersion, leagueName, currentSeason, totalRounds, nextPlayoffFixture, lastManagedPostseasonDay)?.clearDays : undefined;
   const workloadPlans = careerHistory.workloadPlans?.season === currentSeason ? careerHistory.workloadPlans : undefined;
   const recoveryFor = (id: string | undefined) => Boolean(id && Array.isArray(workloadPlans?.recovery) && workloadPlans.recovery.includes(id));
   const recoveryFixture = recoveryFor(nextFixture?.id);
@@ -881,8 +885,22 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     : careerPhase === 'Regular Season' && nextFixture && boardFixtureDate !== undefined ? trainingToday
     : calendar.days[0]?.date ?? lastRegularDay;
   const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
-  const sponsorMarket: SponsorMarket = { seed: rngSeed, season: currentSeason, clubId: selectedTeam.id, competition: leagueName, reputation: selectedTeam.reputation,
-    seats: arenaCapacity(selectedTeam, leagueName, arena.levels.seating, arena.site.extraSeats), played: phoneClock.clubGamesPlayed, total: clubGameCount };
+  const sponsorSeats = arenaCapacity(selectedTeam, leagueName, arena.levels.seating, arena.site.extraSeats);
+  const sponsorMarket = useMemo<SponsorMarket>(()=>({ seed: rngSeed, season: currentSeason, clubId: selectedTeam.id, competition: leagueName, reputation: selectedTeam.reputation,
+    seats: sponsorSeats, played: phoneClock.clubGamesPlayed, total: clubGameCount, today: trainingToday }),
+  [rngSeed,currentSeason,selectedTeam.id,leagueName,selectedTeam.reputation,sponsorSeats,phoneClock.clubGamesPlayed,clubGameCount,trainingToday]);
+  useEffect(()=>{
+    if(!careerOpen||pendingMatch||isSimulating)return;
+    const current=careerHistory.arenas?.[selectedTeam.id];
+    if(!current||settleSponsorNegotiations(current.partners,sponsorMarket)===current.partners)return;
+    setCareerHistory(previous=>{
+      const raw=previous.arenas?.[selectedTeam.id];
+      if(!raw)return previous;
+      const partners=settleSponsorNegotiations(raw.partners,sponsorMarket);
+      if(partners===raw.partners)return previous;
+      return {...previous,arenas:{...previous.arenas,[selectedTeam.id]:{...raw,partners}}};
+    });
+  },[careerOpen,pendingMatch,isSimulating,careerHistory.arenas,selectedTeam.id,sponsorMarket]);
   // The same sold places stay the same object, so a court on screen is not rebuilt after every game.
   const soldPlaces = JSON.stringify(Object.fromEntries(Object.entries(careerHistory.arenas ?? {}).map(([id, { partners }]) => [id, heldSpots(partners, currentSeason)])));
   const partnerDeals = useMemo<PartnerDeals>(() => {
@@ -903,6 +921,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const injuredCount = selectedTeam.roster.filter((player) => Boolean(player.injury)).length;
   const developmentReady = selectedTeam.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential).length;
   const managerTasks: ManagerTask[] = [];
+  if(sponsorNegotiations(arena.partners,sponsorMarket).some(row=>row.reply&&!row.closed&&row.reply!=='walked'))
+    managerTasks.push({view:'Board & Finance',text:'Sponsor negotiation response ready. Review the terms in Sponsors.'});
   if (requests.length) managerTasks.push({ view: 'Dressing room', text: requests.length === 1
     ? selectedTeam.roster.find(p => p.id === requests[0])!.name + ' has requested a transfer'
     : requests.length + ' players have requested transfers' });
@@ -1113,7 +1133,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: recordAppointmentWelcome(openingBoardHistory(establishMarketBaseline({
-        ...createEmptyCareerHistory(), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
+        ...createEmptyCareerHistory(), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, postseasonConditionVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
         competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),team,1,openingRoutine.department),
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
@@ -1354,6 +1374,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       communications: history.gmCommunications,
       clubGames: phoneClock.clubGamesPlayed,
       gateFormResults: results,
+      lastManagedPostseasonDay,
       rivalWorkload: history.rivalWorkload,
       arenas: history.arenas,
       matchdayReceipts: readGateLedger(history),
@@ -1368,7 +1389,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   function startFixture(fixture: Fixture, state: ReturnType<typeof createBatchState>, tipOffOnly = false) {
     const homeIsUser = fixture.homeTeamId === selectedTeam.id;
     const awayIsUser = fixture.awayTeamId === selectedTeam.id;
-    const fixtureRest = fixtureTurnarounds.get(fixture.id);
+    const regularDay = fixtureDays.get(fixture.id);
+    const postseason = regularDay === undefined ? postseasonCondition(state.marketHistory.postseasonConditionVersion,
+      leagueName, currentSeason, totalRounds, fixture, homeIsUser || awayIsUser ? state.lastManagedPostseasonDay : undefined) : undefined;
+    const fixtureRest = postseason?.clearDays ?? fixtureTurnarounds.get(fixture.id);
     const dates = trainingFixtureWindows.get(fixture.id);
     const prepared = homeIsUser || awayIsUser ? prepareDatedMatch({ team: state.managedTeam, routine: state.routine,
       manualFocus: trainingFocus, clearDays: fixtureRest, recoveryFixture: recoveryFor(fixture.id),
@@ -1377,9 +1401,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
-    const day = fixtureDays.get(fixture.id);
+    const day = postseason?.day ?? regularDay;
     const rival = (id: string) => prepareRival(squadForRound(getTeam(id, state.clubs), state.marketHistory,
-      currentSeason, day === undefined ? undefined : fixture.round), state.rivalWorkload, currentSeason, day, { injuries: true });
+      currentSeason, regularDay === undefined ? undefined : fixture.round), state.rivalWorkload, currentSeason, day, { injuries: true });
     const home = homeIsUser && prepared ? { team: prepared.team, rotation: lineup }
       : rival(fixture.homeTeamId);
     const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
@@ -1405,9 +1429,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         rng: simulationRng,
       },
     );
+    if (postseason) match.postseasonCondition = postseason;
     match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
     const venue = fixture.neutralVenue ? undefined : venueAt(state.arenas?.[home.team.id] ?? openingArena(),
-      home.team, leagueName, day ?? arenaDay);
+      home.team, leagueName, regularDay ?? arenaDay);
     const gate = homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
@@ -1429,7 +1454,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const social = settleWorldSocial(state.marketHistory, result, currentSeason, fixtureId, rngSeed, {home:match.home.team,away:match.away.team,managedId:selectedTeam.id,staff:departmentMembers(preparedRoutine?.department ?? state.routine.department)});
     const newSocial = social !== state.marketHistory;
     if (newSocial) state = { ...state, marketHistory: social };
-    const day = fixtureDays.get(fixtureId);
+    const postseason = validPostseasonCondition(match.postseasonCondition) ? match.postseasonCondition : undefined;
+    if (postseason) result.postseasonCondition = postseason;
+    const regularDay = fixtureDays.get(fixtureId);
+    const day = postseason?.day ?? regularDay;
     if (day !== undefined) {
       let workload = state.rivalWorkload;
       if (match.home.team.id !== selectedTeam.id && result.homeBoxScore?.length) {
@@ -1444,8 +1472,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         gate.clubId === selectedTeam.id && gate.season === currentSeason && result.homeTeamId === selectedTeam.id) {
       state = { ...state, matchdayReceipts: settleGate(state.matchdayReceipts, gate) };
     }
-    if (preparedRoutine && day !== undefined && side === 'home' && !match.neutralVenue) {
-      const previous = venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(),match.home.team,leagueName,day);
+    if (preparedRoutine && regularDay !== undefined && side === 'home' && !match.neutralVenue) {
+      const previous = venueAt(state.arenas?.[selectedTeam.id] ?? openingArena(),match.home.team,leagueName,regularDay);
       const next = closeArenaNight(previous, { id: fixtureId, homeTeamId: result.homeTeamId, neutralVenue: match.neutralVenue },
         currentSeason, match.home.team, leagueName, rngSeed, gate?.attendance, result.winnerTeamId === selectedTeam.id);
       if (next !== previous) {
@@ -1468,7 +1496,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const recordedMinutes = played ? new Map(team.roster.map((player) =>
       [player.id, played.find((row) => row.playerId === player.id)?.minutes ?? 0] as const)) : undefined;
     const condition = applyPostGameCondition(lockRosterContracts(team), lineup, focus, recordedMinutes,
-      match.onCourtFatigue ? { clearDays: fixtureTurnarounds.get(fixtureId),
+      match.onCourtFatigue ? { clearDays: postseason?.clearDays ?? fixtureTurnarounds.get(fixtureId),
         recoverySlots: datedRecovery + practice.filter(({ focus }) => focus === 'Conditioning').length,
         regulationMinutes: regulationPeriods(match.competitionRulesId) * quarterLength(match.competitionRulesId) } : undefined, played);
     const development = applyPostGameDevelopment(condition.team, lineup,state.marketHistory.peakForecastVersion===1?{season:currentSeason,fixtureId,box:played}:undefined);
@@ -1512,6 +1540,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       state: {
         ...state,
         managedTeam: settledRoom.team, communications: settledRoom.communications, clubGames,
+        lastManagedPostseasonDay: postseason?.day ?? state.lastManagedPostseasonDay,
         gateFormResults: [...state.gateFormResults, result].filter(game => game.homeTeamId === selectedTeam.id || game.awayTeamId === selectedTeam.id).slice(-5),
         routine: beginNextWeek(preparedRoutine),
         conditionReport: condition.changes.map(row => {
@@ -2484,7 +2513,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             latestConditionReport={latestConditionReport}
             latestDevelopmentReport={latestDevelopmentReport}
             latestResult={latestResult}
-            sponsorRequests={offersFor(arena.partners, sponsorMarket).map(offer => ({ id: offer.id, line: requestLine(offer) }))}
+            sponsorRequests={offersFor(arena.partners, sponsorMarket).map(offer => ({ id: offer.id, line:
+              sponsorNegotiations(arena.partners,sponsorMarket).some(row=>row.offer.id===offer.id&&row.reply)
+                ? 'Negotiation reply: '+requestLine(offer)+' Review the updated terms.' : requestLine(offer) }))}
             nextAwayTeam={nextAwayTeam}
             nextHomeTeam={nextHomeTeam}
             selectedTeam={selectedTeam}

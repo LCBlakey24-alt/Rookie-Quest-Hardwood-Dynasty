@@ -1,3 +1,4 @@
+import { validPostseasonCondition } from './postseasonCondition';
 import { normaliseGateReceipt, type GateReceipt } from './matchdayFinance';
 import { isVersionedFixture, quarterLength, regulationPeriods } from './competitionRules';
 import { liveTime, validLiveCoaching, type LiveCoaching } from './liveCoaching';
@@ -26,6 +27,7 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
     && rows.reduce((sum, row) => sum + row.points, 0) === score;
   if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
   if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;
+  if (value.match.postseasonCondition !== undefined && (!value.playoff || !validPostseasonCondition(value.match.postseasonCondition))) return null;
   const clock = value.match.quickClock;
   if (clock !== undefined) {
     if (value.live || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||

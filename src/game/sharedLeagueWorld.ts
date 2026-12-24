@@ -6,6 +6,7 @@ import { seededDrawKey, type CompetitionRulesId } from './competitionRules';
 import { createSeededRng } from './rng';
 import { simulateGame, type SimulatedGameResult } from './simulateGame';
 import { calculateWinProbability } from './winProbability';
+import { fixtureIsoDate, scheduledRoundDay } from './fixtureCalendar';
 import { defaultTactics, tacticOptions, type TacticalSettings } from './tactics';
 
 export type SharedDifficulty = 'rookie' | 'standard' | 'veteran';
@@ -23,13 +24,17 @@ type WorldCommand =
   | {kind:'difficulty';difficulty:SharedDifficulty}
   | {kind:'start'}
   | {kind:'tactics';tactics:TacticalSettings}
-  | {kind:'match-ready';ready:boolean};
+  | {kind:'match-ready';ready:boolean}
+  | {kind:'day-ready';day:number;ready:boolean};
 type WorldReceipt = {actorId:string;actionId:string;signature:string};
 type SettledFixture = {fixture:WorldFixture;result:SimulatedGameResult;homeTactics:TacticalSettings;awayTactics:TacticalSettings};
 export type SharedWorld = {
   version:1; seed:number; opening:WorldOpening; lobby:SharedLeagueLobby;
   difficulty:SharedDifficulty; phase:'lobby'|'match'|'complete'; plans:SharedMatchPlan[];
   managedFixtures:WorldFixture[]; settled:SettledFixture[]; receipts:WorldReceipt[];
+  // Missing on older opener-only snapshots. A calendar world starts on the first
+  // scheduled date and uses one barrier per UTC day, including idle days.
+  calendar?: {day:number;lastDay:number};
 };
 type Result = {ok:true;state:SharedWorld;duplicate?:true}|{ok:false;reason:string;state:SharedWorld};
 const difficulties:readonly SharedDifficulty[] = ['rookie','standard','veteran'];
@@ -42,6 +47,7 @@ export function parseWorldCommand(input:unknown):WorldCommand|undefined {
     case 'release': return exactKeys(input,'kind')?{kind:'release'}:undefined;
     case 'start': return exactKeys(input,'kind')?{kind:'start'}:undefined;
     case 'ready': return exactKeys(input,'kind','ready')&&typeof input.ready==='boolean'?{kind:'ready',ready:input.ready}:undefined;
+    case 'day-ready': return exactKeys(input,'kind','day','ready')&&typeof input.day==='number'&&Number.isSafeInteger(input.day)&&typeof input.ready==='boolean'?{kind:'day-ready',day:input.day,ready:input.ready}:undefined;
     case 'match-ready': return exactKeys(input,'kind','ready')&&typeof input.ready==='boolean'?{kind:'match-ready',ready:input.ready}:undefined;
     case 'difficulty': return exactKeys(input,'kind','difficulty')&&difficulties.includes(input.difficulty as SharedDifficulty)?{kind:'difficulty',difficulty:input.difficulty as SharedDifficulty}:undefined;
     case 'tactics': {
@@ -67,11 +73,13 @@ export function captureWorldOpening(recipe:OpeningWorldRecipe, leagues:readonly 
   return {recipe,season:1,engineVersion:LATEST_POSSESSION_ENGINE,clubs,fixtures};
 }
 
-export function newSharedWorld(worldId:string,hostId:string,memberIds:readonly string[],seed:number,recipe:OpeningWorldRecipe,leagues:readonly LeagueKey[]):SharedWorld {
+export function newSharedWorld(worldId:string,hostId:string,memberIds:readonly string[],seed:number,recipe:OpeningWorldRecipe,leagues:readonly LeagueKey[],mode:'calendar'|'legacy-opener'='calendar'):SharedWorld {
   if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw new Error('Invalid world seed');
   const opening=captureWorldOpening(recipe,leagues);
   const lobby=newSharedLeagueLobby(worldId,hostId,memberIds,opening.clubs.map(({league,club})=>({league,id:club.id})));
-  return {version:1,seed,opening,lobby,difficulty:'standard',phase:'lobby',plans:[],managedFixtures:[],settled:[],receipts:[]};
+  const dates=opening.fixtures.map(f=>worldFixtureDay(opening,f));
+  if(!dates.length)throw new Error('Opening schedule is empty');
+  return {version:1,seed,opening,lobby,difficulty:'standard',phase:'lobby',plans:[],managedFixtures:[],settled:[],receipts:[],...(mode==='calendar'?{calendar:{day:Math.min(...dates),lastDay:Math.max(...dates)}}:{})};
 }
 
 const cpuPresets:TacticalSettings[]=[
@@ -103,8 +111,18 @@ function clubById(world:SharedWorld,id:string):Team {
   if(!found)throw new Error('Missing opening club');
   return found.club;
 }
-function resolveOpeners(world:SharedWorld):SettledFixture[] {
-  if(world.settled.length)throw new Error('Opening round already settled');
+function worldFixtureDay(opening:WorldOpening,fixture:WorldFixture):number {
+  const day=scheduledRoundDay(fixture.league,opening.season,fixture.game.round);
+  if(day===undefined)throw new Error('Undated regular season fixture');
+  return day;
+}
+function dayFixtures(world:SharedWorld,day:number):WorldFixture[] {
+  return world.opening.fixtures.filter(f=>worldFixtureDay(world.opening,f)===day);
+}
+function fixtureKey(f:WorldFixture){return f.league+':'+f.game.id;}
+function resolveFixtures(world:SharedWorld):SettledFixture[] {
+  const settled=new Set(world.settled.map(f=>fixtureKey(f.fixture)));
+  if(world.managedFixtures.some(f=>settled.has(fixtureKey(f))))throw new Error('Fixture already settled');
   if(world.opening.engineVersion!==LATEST_POSSESSION_ENGINE)throw new Error('Opening engine no longer available');
   return world.managedFixtures.map(fixture=>{
     const {game,league,rulesId}=fixture;
@@ -144,7 +162,11 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
     next={...next,lobby:result.state};
     if(command.kind==='start'){
       const managed=new Set(result.state.managers.map(m=>m.clubId!));
-      // Prototype advances only the earliest scheduled fixture for each managed club.
+      if(state.calendar){
+        next={...next,phase:'match',managedFixtures:dayFixtures(state,state.calendar.day),plans:result.state.managers.map(m=>({accountId:m.accountId,tactics:{...defaultTactics},ready:false}))};
+        return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
+      }
+      // Legacy opener-only prototype advances only the earliest scheduled fixture for each managed club.
       // A two-human matchup is included once. Full league tables/calendar remain future work.
       const selected=new Map<string,WorldFixture>();
       for(const clubId of managed){
@@ -158,9 +180,21 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
     if(state.phase!=='match')return reject('No open fixture stage');
     const plan=state.plans.find(p=>p.accountId===actorId);
     if(!plan)return reject('No manager plan');
+    if(state.calendar){
+      if(command.kind==='match-ready')return reject('Mark ready for the shared date');
+      if(command.kind==='day-ready'){
+        if(command.day!==state.calendar.day)return reject('Refresh the shared date before continuing');
+        if(command.ready===plan.ready)return reject(command.ready?'Already ready for this day':'Not ready for this day');
+      }
+      if(command.kind==='tactics'&&plan.ready)return reject('Cancel readiness before editing tactics');
+    }else if(command.kind==='day-ready')return reject('Legacy opener world has no shared calendar');
     next={...next,plans:state.plans.map(p=>p.accountId!==actorId?p:command.kind==='tactics'?{...p,tactics:command.tactics,ready:false}:{...p,ready:command.ready})};
     if(next.plans.every(p=>p.ready)){
-      next={...next,settled:resolveOpeners(next),phase:'complete'};
+      const settled=[...state.settled,...resolveFixtures(next)];
+      if(state.calendar&&state.calendar.day<state.calendar.lastDay){
+        const day=state.calendar.day+1;
+        next={...next,settled,calendar:{...state.calendar,day},managedFixtures:dayFixtures(state,day),plans:next.plans.map(p=>({...p,ready:false}))};
+      }else next={...next,settled,phase:'complete'};
     }
   }
   return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
@@ -177,10 +211,12 @@ export function projectSharedWorld(state:SharedWorld,actorId:string){
     worldId:state.lobby.worldId,phase:state.phase,revision:state.lobby.revision,difficulty:state.difficulty,
     recipe:state.opening.recipe,season:state.opening.season,engineVersion:state.opening.engineVersion,
     isHost:actorId===state.lobby.hostId,
+    calendar:state.calendar?{...state.calendar,date:fixtureIsoDate(state.calendar.day),lastDate:fixtureIsoDate(state.calendar.lastDay)}:null,
+    schedule:state.calendar?state.opening.fixtures.map(f=>({league:f.league,...f.game,day:worldFixtureDay(state.opening,f),date:fixtureIsoDate(worldFixtureDay(state.opening,f))})):undefined,
     clubs:state.opening.clubs.map(({league,club})=>({id:club.id,league,name:club.name,nation:club.nation,claimed:state.lobby.managers.some(m=>m.clubId===club.id)})),
     managers:state.lobby.managers.map(m=>({clubId:m.clubId,lobbyReady:m.ready,matchReady:state.plans.find(p=>p.accountId===m.accountId)?.ready??false,isSelf:m.accountId===actorId})),
     own:own?{clubId:own.club.id,roster:own.club.roster.map(p=>({id:p.id,name:p.name,position:p.position,overall:p.overall,potential:p.potential})),tactics:plan?.tactics,ready:plan?.ready??false}:null,
-    fixtures:state.managedFixtures.map(f=>({league:f.league,rulesId:f.rulesId,...f.game})),
-    results:state.settled.map(({fixture,result})=>({fixtureId:fixture.game.id,league:fixture.league,rulesId:fixture.rulesId,homeTeamId:result.homeTeamId,awayTeamId:result.awayTeamId,homeScore:result.homeScore,awayScore:result.awayScore,winnerTeamId:result.winnerTeamId,summary:result.summary})),
+    fixtures:state.managedFixtures.map(f=>({league:f.league,rulesId:f.rulesId,...f.game,day:worldFixtureDay(state.opening,f)})),
+    results:state.settled.map(({fixture,result})=>({fixtureId:fixture.game.id,day:worldFixtureDay(state.opening,fixture),league:fixture.league,rulesId:fixture.rulesId,homeTeamId:result.homeTeamId,awayTeamId:result.awayTeamId,homeScore:result.homeScore,awayScore:result.awayScore,winnerTeamId:result.winnerTeamId,summary:result.summary})),
   };
 }

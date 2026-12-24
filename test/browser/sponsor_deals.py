@@ -51,15 +51,30 @@ with sync_playwright() as pw:
     expect(card('replays')).to_contain_text(f"{names['replays']} wants its logo on every replay.")
     shot('offers', office)
 
-    # One company can be asked for more, once. It answers there and then.
+    # One company can be asked for more; its reply depends on game-calendar progress.
+    balance = lambda: page.locator(".venue-office header dl").inner_text()
+    awaiting_fund = pounds(balance())
     button('Ask for more', card('front')).click()
     said = sponsors.get_by_role('status')
-    expect(said).to_have_text(re.compile(re.escape(names['front']) + ' (raised its offer|held to its offer|walked away)'))
-    assert 'walked' not in said.inner_text(), 'this seed keeps the company at the table'
+    expect(said).to_contain_text('Counteroffer sent')
+    expect(card('front')).to_have_count(0)
+    correspondence=sponsors.get_by_role('region',name='Sponsor correspondence')
+    expect(correspondence).to_contain_text('Awaiting reply')
+    assert pounds(balance()) == awaiting_fund
+    reload_career()
+    open_sponsors()
+    expect(correspondence).to_contain_text('Awaiting reply')
+    expect(card('front')).to_have_count(0)
+    assert pounds(balance()) == awaiting_fund
+    button('Dashboard', menu).click()
+    button('Quick Sim My Next Game').click()
+    open_sponsors()
+    expect(correspondence).to_contain_text(re.compile('Sponsor (improved|held to)'))
+    expect(card('front')).to_be_visible()
     expect(button('Ask for more', card('front'))).to_be_disabled()
 
     # Signing pays the fee once, into the arena fund, and moves the deal into the list.
-    balance = lambda: page.evaluate('() => document.querySelector(".venue-office header dl").innerText')
+    balance = lambda: page.locator(".venue-office header dl").inner_text()
     before = pounds(balance())
     fees = 0
     nightly = 0

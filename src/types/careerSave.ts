@@ -152,6 +152,7 @@ export type CareerHistory = {
   prospectIntakeSeason?: number;
   talentSeed?: number;
   peakForecastVersion?: 1;
+  postseasonConditionVersion?: 1;
   retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];
   marketDecisions?: MarketDecision[];
   freeAgentMarket?: FreeAgentEntry[];

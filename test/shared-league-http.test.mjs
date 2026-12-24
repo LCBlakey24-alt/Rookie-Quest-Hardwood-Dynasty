@@ -22,8 +22,8 @@ test('actual loopback HTTP private test clients contend, keep plans private, set
   await assert.rejects(createPrivateLeagueTestService({dataDir:dir}),/local test only/);
   service=await createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true});
   await assert.rejects(createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true}),/EEXIST/);
-  const testA=service.provisionTestWorld({worldId:'balanced-test',recipe:'balanced-v1',leagues:['BSBL'],seed:2234});
-  const testB=service.provisionTestWorld({worldId:'legacy-test',recipe:'legacy',leagues:['BSBL'],seed:2234});
+  const testA=service.provisionTestWorld({worldId:'balanced-test',recipe:'balanced-v1',leagues:['BSBL'],seed:2234,mode:'legacy-opener'});
+  const testB=service.provisionTestWorld({worldId:'legacy-test',recipe:'legacy',leagues:['BSBL'],seed:2234,mode:'legacy-opener'});
   let recordA=readRecord(dir,'balanced-test'),recordB=readRecord(dir,'legacy-test');
   const fixture=recordA.state.opening.fixtures[0].game;
   const {homeTeamId,awayTeamId}=fixture;
@@ -101,8 +101,8 @@ test('same IDs across immutable opening recipes remain isolated; difficulty has 
  try{
   const {newSharedWorld,sharedCpuTactics,applySharedWorldCommand}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
   const {showOpeningNames,allStockClubs}=await vite.ssrLoadModule('/src/data/competitions.ts');
-  const l=newSharedWorld('legacy','h',['f'],5,'legacy',['BSBL','NABL']);
-  const x=newSharedWorld('balanced','h',['f'],5,'balanced-v1',['BSBL','NABL']);
+  const l=newSharedWorld('legacy','h',['f'],5,'legacy',['BSBL','NABL'],'legacy-opener');
+  const x=newSharedWorld('balanced','h',['f'],5,'balanced-v1',['BSBL','NABL'],'legacy-opener');
   const lSnapshot=JSON.stringify(l.opening),xSnapshot=JSON.stringify(x.opening);
   assert.notEqual(lSnapshot,xSnapshot);
   const ids=l.opening.clubs.map(c=>c.club.id);
@@ -129,5 +129,93 @@ test('same IDs across immutable opening recipes remain isolated; difficulty has 
   const match=state.settled.find(f=>f.fixture.game.homeTeamId===human.clubId||f.fixture.game.awayTeamId===human.clubId);
   const humanHome=match.fixture.game.homeTeamId===human.clubId;
   assert.deepEqual(humanHome?match.awayTactics:match.homeTactics,sharedCpuTactics('rookie',null,null,!humanHome));
+ }finally{await vite.close();}
+});
+
+test('shared daily barrier uses actual dates across leagues, all fixtures, no host bypass and durable readiness', {timeout:180000},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'hardwood-private-calendar-'));
+ let service;
+ try{
+  service=await createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true});
+  const world=service.provisionTestWorld({worldId:'calendar-test',recipe:'balanced-v1',leagues:['BSBL','NABL'],seed:55});
+  let a=client(service,world.worldId,world.hostToken),b=client(service,world.worldId,world.friendToken);
+  const start=(await a.get()).body;
+  assert.ok(start.calendar.day<start.calendar.lastDay);
+  assert.equal(start.schedule.length,new Set(start.schedule.map(f=>f.league+':'+f.id)).size);
+  const openingDay=start.calendar.day, first=start.schedule.filter(f=>f.day===openingDay);
+  assert.ok(first.length>1);
+  const hClub=first[0].homeTeamId, fClub=start.clubs.find(c=>c.league!==first[0].league).id;
+  assert.notEqual(hClub,fClub);
+  for(const [i,[c,command]] of [[a,{kind:'claim',clubId:hClub}],[b,{kind:'claim',clubId:fClub}],[a,{kind:'ready',ready:true}],[b,{kind:'ready',ready:true}],[a,{kind:'start'}]].entries()){
+   assert.equal((await c.action('start-'+i,i,command)).status,200);
+  }
+  assert.equal((await a.get()).body.fixtures.length,first.length);
+  assert.equal((await a.action('not-day',5,{kind:'match-ready',ready:true})).status,409);
+  assert.equal((await a.action('force',5,{kind:'force-day',day:openingDay})).status,409);
+  assert.equal((await a.action('yesterday',5,{kind:'day-ready',day:openingDay-1,ready:true})).status,409);
+  assert.equal((await a.action('day-a',5,{kind:'day-ready',day:openingDay,ready:true})).status,200);
+  assert.equal((await a.action('double',6,{kind:'day-ready',day:openingDay,ready:true})).status,409);
+  assert.equal((await a.action('edit-ready',6,{kind:'tactics',tactics:plan})).status,409);
+  assert.equal((await b.get()).body.calendar.day,openingDay);
+  assert.deepEqual((await b.get()).body.results,[]);
+  // Reconnecting is not readiness; the recorded choice survives process restart.
+  await service.close();service=undefined;
+  service=await createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true});
+  a=client(service,world.worldId,world.hostToken);b=client(service,world.worldId,world.friendToken);
+  assert.equal((await a.get()).body.own.ready,true);
+  assert.equal((await b.get()).body.own.ready,false);
+  assert.equal((await b.action('stale',5,{kind:'day-ready',day:openingDay,ready:true})).status,409);
+  const after=await b.action('day-b',6,{kind:'day-ready',day:openingDay,ready:true});
+  assert.equal(after.status,200);
+  assert.equal(after.body.view.calendar.day,openingDay+1);
+  assert.equal(after.body.view.results.length,first.length);
+  assert.deepEqual(new Set(after.body.view.results.map(f=>f.fixtureId)),new Set(first.map(f=>f.id)));
+  assert.ok(after.body.view.managers.every(m=>!m.matchReady));
+  assert.deepEqual((await a.get()).body.results,after.body.view.results);
+  assert.equal((await b.action('day-b',6,{kind:'day-ready',day:openingDay,ready:true})).body.duplicate,true);
+  assert.equal((await b.action('old-day-new-revision',7,{kind:'day-ready',day:openingDay,ready:true})).status,409);
+  const second=Math.min(...start.schedule.filter(f=>f.day>openingDay).map(f=>f.day));
+  assert.ok(second>openingDay+1,'test includes fixture-free dates');
+  const firstOtherLeague=Math.min(...start.schedule.filter(f=>f.league!==first[0].league).map(f=>f.day));
+  const through=Math.max(second,firstOtherLeague);
+  let date=openingDay+1,revision=7;
+  while(date<=through){
+    const opening=(await a.get()).body;
+    const expected=start.schedule.filter(f=>f.day===date).length;
+    const replies=await Promise.all([a.action('next-'+date,revision,{kind:'day-ready',day:date,ready:true}),b.action('next-'+date,revision,{kind:'day-ready',day:date,ready:true})]);
+    assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+    assert.equal((await a.get()).body.calendar.day,date);
+    const retryClient=replies[0].status===409?a:b;
+    const advanced=await retryClient.action('next-'+date,revision+1,{kind:'day-ready',day:date,ready:true});
+    assert.equal(advanced.status,200);
+    assert.equal(advanced.body.view.calendar.day,date+1);
+    assert.equal(advanced.body.view.results.length,opening.results.length+expected);
+    revision+=2;date++;
+  }
+  const stable=await a.get();assert.deepEqual(stable.body.results,(await b.get()).body.results);
+  assert.equal(stable.body.results.length,new Set(stable.body.results.map(f=>f.league+':'+f.fixtureId)).size);
+  assert.deepEqual(new Set(stable.body.results.map(f=>f.league)),new Set(['BSBL','NABL']));
+  const disk=readRecord(dir,world.worldId);
+  assert.equal(disk.state.settled.length,stable.body.results.length);
+  assert.equal(disk.state.calendar.day,date);
+  console.log('Shared calendar dates advanced:',date-openingDay,'authoritative settled games:',disk.state.settled.length);
+ }finally{if(service)await service.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a third linked manager blocks date settlement even when host and opponent are ready', {timeout:120000},async()=>{
+ const vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+ try{
+  const {newSharedWorld,applySharedWorldCommand}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+  let state=newSharedWorld('three','h',['f','g'],19,'balanced-v1',['BSBL']);
+  let id=0;
+  const act=(actor,command)=>{const result=applySharedWorldCommand(state,actor,'three-'+(id++),state.lobby.revision,command);assert.equal(result.ok,true,result.reason);state=result.state;};
+  for(const [i,actor] of ['h','f','g'].entries()){act(actor,{kind:'claim',clubId:state.opening.clubs[i].club.id});act(actor,{kind:'ready',ready:true});}
+  act('h',{kind:'start'});
+  const day=state.calendar.day, due=state.managedFixtures.length;
+  act('h',{kind:'day-ready',day,ready:true});act('f',{kind:'day-ready',day,ready:true});
+  assert.equal(state.calendar.day,day);assert.equal(state.settled.length,0);
+  act('h',{kind:'day-ready',day,ready:false});act('g',{kind:'day-ready',day,ready:true});
+  assert.equal(state.calendar.day,day);assert.equal(state.settled.length,0);
+  act('h',{kind:'day-ready',day,ready:true});assert.equal(state.calendar.day,day+1);assert.equal(state.settled.length,due);assert.ok(state.plans.every(p=>!p.ready));
  }finally{await vite.close();}
 });

@@ -29,12 +29,13 @@ export function MatchdayFinancePanel({ history, season, team, options, forecast,
     {options[0] ? <>
       <h4>Next home game: {options[0].opponent}</h4>
       <p>{options[0].seats.toLocaleString('en-GB')} seats · Current price: <strong>{money(currentPrice)}</strong></p>
+      <p className="muted">Capacity limits the crowd. Extra seats alone do not create demand.</p>
       <p>{matchdayVenue(team)} · {gateAmounts(options[0]).parkingSpaces.toLocaleString('en-GB')} parking spaces at {money(parkingFee)} · Club keeps {options[0].parkingShare}% of parking sales</p>
       <CustomGatePrice key={options[0].fixtureId + ':' + currentPrice} currentPrice={currentPrice} forecast={forecast} locked={locked} onPrice={onPrice} />
       <ul className="gm-price-options" aria-label="Ticket price options">
         {options.map(gate => <li className="gm-price-option" data-selected={gate.price === currentPrice || undefined} key={gate.price}>
           <strong>{money(gate.price)} per ticket</strong>
-          <span>Expected attendance: {gate.attendance.toLocaleString('en-GB')} · Estimated net: {money(gateAmounts(gate).net)}</span>
+          <span>Expected attendance: {gate.attendance.toLocaleString('en-GB')}{gate.interestedFans !== undefined && gate.interestedFans > gate.seats ? ', demand ' + gate.interestedFans.toLocaleString('en-GB') : ''} · Estimated net: {money(gateAmounts(gate).net)}</span>
           <button className="secondary-action" disabled={locked || gate.price === currentPrice}
             onClick={() => onPrice(gate.fixtureId, gate.price)}>
             {gate.price === currentPrice ? `${money(gate.price)} selected` : `Set ${money(gate.price)} tickets`}

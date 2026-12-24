@@ -208,7 +208,7 @@ export function startNextSeason(input: SeasonFinish) {
     rivalWorkload: loans?.workload,
     ...(moved ? { iberianPyramid: moved.membership,
       iberianLastMovement: { season, moves: moved.moves, companionLeague: moved.companionLeague, companionStandings: moved.companionStandings } } : {}),
-    competitionRulesId: nextRules, peakForecastVersion:1 as const,
+    competitionRulesId: nextRules, peakForecastVersion:1 as const, postseasonConditionVersion:1 as const,
   };
   return {
     season: season + 1,

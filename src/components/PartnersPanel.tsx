@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { sponsorFor, type SponsorId } from '../data/sponsors';
 import { clubStrip } from '../game/clubVisuals';
-import { activeDeals, askForMore, declineOffer, endDeal, exitFee, gamesToNextRound, offersFor, requestLine, signOffer, spotNames,
+import { activeDeals, askForMore, declineOffer, endDeal, exitFee, gamesToNextRound, offersFor, requestLine, signOffer, spotNames, sponsorNegotiations,
   type Market, type PartnerBook } from '../game/sponsorDeals';
+import { fixtureDate } from '../game/fixtureCalendar';
 import type { Arena } from '../game/arenaOperations';
 import { spotsFor, type Held, type SponsorSpot } from '../game/kitPlacement';
 import type { Team } from '../types/basketball';
@@ -47,6 +48,7 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
   const [leaving, setLeaving] = useState('');
   const held = useHeld(team.id), offers = offersFor(book, market), deals = activeDeals(book, market.season);
   const played = market.played >= market.total, wait = gamesToNextRound(market);
+  const negotiations=sponsorNegotiations(book,market);
   const nightly = deals.reduce((sum, deal) => sum + deal.perGame, 0);
   const nameOf = (id: SponsorId) => sponsorFor(team.id, id).name;
   const free = spotsFor(market.competition).filter(spot => !deals.some(deal => deal.spot === spot));
@@ -54,7 +56,8 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
   return <section className="partners" aria-label="Sponsors">
     <h3>Offers on the table</h3>
     {offers.length ? <div className="partner-offers">{offers.map(offer => {
-      const answer = book?.answers[offer.id], name = nameOf(offer.sponsor);
+      const negotiation=negotiations.find(row=>row.offer.id===offer.id);
+      const answer = negotiation?.reply??book?.answers[offer.id], name = nameOf(offer.sponsor);
       return <article key={offer.id} data-spot={offer.spot} aria-label={name}>
         <PlacePicture team={team} market={market} spot={offer.spot} sponsor={offer.sponsor} held={held} />
         <h4>{name}</h4>
@@ -73,9 +76,11 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
           }}>Sign</button>
           <button type="button" disabled={locked || Boolean(answer)} onClick={() => {
             // Work out the answer from the same facts the save will use.
-            const now = askForMore({ balance, partners: book }, market, offer.id).partners?.answers[offer.id];
+            const proposed=askForMore({ balance, partners: book }, market, offer.id).partners;
+            const pending=proposed?.negotiations?.find(row=>row.offer.id===offer.id);
+            const now=proposed?.answers[offer.id];
             update(arena => askForMore(arena, market, offer.id));
-            setSaid(now === 'improved' ? `${name} raised its offer.` : now === 'walked' ? `${name} walked away.` : `${name} held to its offer.`);
+            setSaid(pending? `Counteroffer sent to ${name}. Reply due ${fixtureDate(pending.dueDay,true)}.`:now === 'improved' ? `${name} raised its offer.` : now === 'walked' ? `${name} walked away.` : `${name} held to its offer.`);
           }}>Ask for more</button>
           <button type="button" disabled={locked} onClick={() => {
             update(arena => declineOffer(arena, market, offer.id));
@@ -85,7 +90,17 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
       </article>;
     })}</div> : <p>{played ? 'Companies will be in touch when the new season starts.' : 'You have answered every company for now.'}</p>}
     <p role="status" className="partner-said">{said}</p>
-    <p className="venue-note">{!played && `New companies get in touch after ${wait === 1 ? 'your next game' : `${wait} more games`}. `}You can ask each one for more money once. It may agree, hold firm or walk away.</p>
+    {negotiations.length>0&&<section className="partner-negotiations" aria-label="Sponsor correspondence"><h3>Negotiations &amp; replies</h3>
+      <ul>{[...negotiations].reverse().map(row=><li key={row.offer.id}>
+        <strong>{nameOf(row.offer.sponsor)}</strong> · {spotNames[row.offer.spot]}<br/>
+        <small>Sent {fixtureDate(row.sentDay,true)} · Reply due {fixtureDate(row.dueDay,true)}</small>
+        <p>{row.closed==='accepted'?'Signed':row.closed==='declined'?'Declined':row.closed==='expired'?'Offer expired; no deal signed':
+          row.reply==='walked'?'Sponsor declined your counteroffer and walked away.':
+          row.reply==='improved'?'Sponsor improved the offer. Review and sign or decline above.':
+          row.reply==='firm'?'Sponsor held to its original terms. Review and sign or decline above.':'Awaiting reply. Advance the game calendar; no agreement yet.'}</p>
+        {!row.closed&&(row.reply==='improved'||row.reply==='firm')&&<small>Available through {fixtureDate(row.expiresDay,true)}, unless the regular season ends first.</small>}
+      </li>)}</ul></section>}
+    <p className="venue-note">{!played && `New companies get in touch after ${wait === 1 ? 'your next game' : `${wait} more games`}. `}You can ask each one for more money once. Replies arrive after two to four game-calendar days; no terms are signed automatically.</p>
 
     <h3>Your sponsors</h3>
     {deals.length ? <><table><thead><tr><th scope="col">Company</th><th scope="col">Place</th><th scope="col">Each home game</th><th scope="col">Until</th><th scope="col">End the deal</th></tr></thead>
