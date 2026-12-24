@@ -1,3 +1,4 @@
+import { useRosterPageCapacity } from './singleScreen';
 import { CalendarAdvance } from './components/CalendarAdvance';
 import { calendarPrepDate, planCalendarAdvance, type CalendarDecision } from './game/calendarAdvance';
 import { CareerGuide } from './components/CareerGuide';
@@ -380,6 +381,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return readLocalPreference('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
   });
   const [presentation, setPresentation] = useState(readPresentation);
+  const rosterPageCapacity = useRosterPageCapacity(presentation.textSize);
+  const pagedRoster = activeView === 'Roster' && rosterPageCapacity > 0;
+  const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
+  useEffect(()=>{ if(pagedRoster)setViewportNavGroup('Squad'); },[pagedRoster]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'match' : 'office');
@@ -2237,9 +2242,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
         <nav className="sidebar-nav" id="gm-sidebar-nav" aria-label="Main navigation">
           <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
-          {navGroups.map(group => <div className="gm-nav-group" role="group" aria-label={group.name} key={group.name} data-group-collapsed={collapsedGroups.includes(group.name)}>
-            <button type="button" className="gm-nav-group-label gm-nav-group-toggle" aria-expanded={!collapsedGroups.includes(group.name)}
-              onClick={()=>setCollapsedGroups(previous=>toggleSidebarGroup(previous,group.name))}>
+          {navGroups.map(group => <div className="gm-nav-group" role="group" aria-label={group.name} key={group.name} data-group-collapsed={pagedRoster ? viewportNavGroup!==group.name : collapsedGroups.includes(group.name)}>
+            <button type="button" className="gm-nav-group-label gm-nav-group-toggle" aria-expanded={pagedRoster ? viewportNavGroup===group.name : !collapsedGroups.includes(group.name)}
+              onClick={()=>pagedRoster?setViewportNavGroup(previous=>previous===group.name?null:group.name):setCollapsedGroups(previous=>toggleSidebarGroup(previous,group.name))}>
               <span>{group.name}</span><span className="gm-nav-group-arrow" aria-hidden="true">⌄</span>
             </button>
             {group.items.filter(item => isNabl || !['College Basketball', 'Draft Room'].includes(item.label)).map(item => {
@@ -2537,6 +2542,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           } : undefined} />}
         {activeView === 'Roster' && <RosterScreen room={{ requests, onTalk: openTalk, onTransfer: tradeWindowOpen(tradeContext) ? openTransferMarket : undefined, blocked: Boolean(pendingMatch) }}
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
+          pageCapacity={rosterPageCapacity} onBackToDashboard={()=>setActiveView('Dashboard')}
           academy={renderAcademy()}
           titles={clubTitles(selectedTeam, careerHistory.champions)}
           profileData={{ season: currentSeason, leagueResults: results, communications: careerHistory.gmCommunications,

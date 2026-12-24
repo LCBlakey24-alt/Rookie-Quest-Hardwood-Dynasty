@@ -10,6 +10,8 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, PlayerRole, RotationEntry, Team } from '../types/basketball';
 import { PlayerProfileScreen, type ProfileData, type ProfileRoom } from './PlayerProfileScreen';
 import { RosterComparison } from './RosterComparison';
+import { ViewportPages } from './ViewportPages';
+import { pageWindow } from '../singleScreen';
 import '../styles/roster.css';
 
 type RosterScreenProps = {
@@ -18,6 +20,9 @@ type RosterScreenProps = {
   profileData: ProfileData;
   room?: ProfileRoom;
   academy?: ReactNode;
+  /** Positive capacity enables the single-screen view for normal type size and landscape desktop. */
+  pageCapacity?: number;
+  onBackToDashboard?: () => void;
   /** Club titles including those won during the career; defaults to the club's fixed record. */
   titles?: number;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
@@ -36,8 +41,13 @@ const sorts = ['Role', 'MIN', 'OVR', 'POT', 'Age', 'PPG'] as const;
 
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
-export function RosterScreen({ team, results, profileData, room, academy, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
+export function RosterScreen({ team, results, profileData, room, academy, onChangePlayerPosition, titles = team.championships, pageCapacity = 0, onBackToDashboard }: RosterScreenProps) {
   const [academyOpen,setAcademyOpen]=useState(false);
+  const [section,setSection] = useState<'Squad list' | 'Summary' | 'Strengths' | 'Club history'>('Squad list');
+  const [playerPage,setPlayerPage] = useState(0);
+  const [historyPage,setHistoryPage] = useState(0);
+  const paged = pageCapacity > 0;
+  const showing = (name: typeof section) => !paged || section === name;
   const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
   const [position, setPosition] = useState<Player['position'] | ''>('');
   const [sortBy, setSortBy] = useState<typeof sorts[number]>('Role');
@@ -50,14 +60,18 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
   useLayoutEffect(() => {
     if (selectedPlayer || !returnTo.current) return;
     const { id, top, left, tableLeft } = returnTo.current;
-    returnTo.current = null;
     const buttons = rosterPane.current?.querySelectorAll<HTMLButtonElement>('[data-profile-player]');
     const origin = [...(buttons ?? [])].find((button) => button.dataset.profilePlayer === id);
+    if (!origin && paged) {
+      const index = filteredRoster.findIndex(player=>player.id===id);
+      if(index>=0 && Math.floor(index/pageCapacity)!==playerPage) {setPlayerPage(Math.floor(index/pageCapacity));return;}
+    }
+    returnTo.current = null;
     const table = rosterPane.current?.querySelector('.roster-table');
     if (table) table.scrollLeft = tableLeft;
     origin?.focus({ preventScroll: true });
     window.scrollTo(left, top);
-  }, [selectedPlayer]);
+  }, [selectedPlayer, pageCapacity, playerPage, paged]);
 
   // Dossier faces for the whole squad are prepared while the GM reads the list.
   useSquadWarmup(team.roster);
@@ -91,6 +105,8 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
     if (filter === 'High Upside') return hasHighUpside(player);
     return true;
   });
+  const playerRange = pageWindow(filteredRoster.length, playerPage, pageCapacity || filteredRoster.length);
+  const shownRoster = paged ? filteredRoster.slice(playerRange.start, playerRange.end) : filteredRoster;
   const averageOverall = Math.round(average(team.roster.map((player) => player.overall)));
   const averagePotential = Math.round(average(team.roster.map((player) => player.potential)));
   const bestProspect = [...team.roster].sort((a, b) => b.potential - a.potential)[0];
@@ -102,34 +118,46 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
   const readyToGrow = team.roster.filter((player) => (player.developmentProgress ?? 0) >= 75 && player.overall < player.potential);
   const attributeLeaders = featuredAttributes.map((attribute) => getAttributeLeader(team.roster, attribute));
 
+  const clubHistory = [
+    ...(culture ? [{title:'Arena',text:culture.arena + (profile ? ' · ' + profile.motto : '')}, {title:'Fan Culture',text:culture.tradition}] : []),
+    ...(profile ? [{title:'Rivalries',text:profile.rivalries.join(' · ')},{title:'Local Style',text:profile.localStyle}] : []),
+    {title:'Championship Banners',text:`${titles} title${titles === 1 ? '' : 's'} won.`},{title:'Franchise Identity',text:team.identity},{title:'Legacy Story',text:team.legacyStory},
+    ...(culture && team.historicPlayers.length > 0 ? [{title:'Historic Players',text:team.historicPlayers.join(' · ')}] : [])
+  ];
+  const historyRange = pageWindow(clubHistory.length, historyPage, 3);
+  const historyNotes = <div className="assistant-notes">{(paged ? clubHistory.slice(historyRange.start,historyRange.end) : clubHistory).map(({title,text}) => <div className="assistant-note" key={title}><strong>{title}</strong><span>{text}</span></div>)}</div>;
   return (
-    <section className="roster-screen" ref={rosterPane}>
+    <section className="roster-screen" data-paged={paged || undefined} ref={rosterPane}>
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Roster Management</p>
           <h3>{team.name} squad</h3>
           <p className="muted">{team.playStyle} · {team.roster.length} players · {starters} starters</p>
         </div>
+        {paged&&onBackToDashboard&&<button type="button" className="secondary-action" data-controller-back onClick={onBackToDashboard}>Back to Dashboard</button>}
         {academy&&<button type="button" className="secondary-action" onClick={()=>setAcademyOpen(true)}>Academy &amp; Youth Players</button>}
         <RosterComparison team={team} roster={sortedRoster} first={filteredRoster[0]} plan={plan}
           lines={lines} season={profileData.season} openTactics={profileData.openTactics} />
       </div>
 
-      <section className="roster-summary-grid">
+      {paged&&<nav className="viewport-sections" aria-label="Roster sections">
+        {(['Squad list','Summary','Strengths','Club history'] as const).map(name => <button type="button" className="option-button" key={name} aria-pressed={section===name} onClick={()=>setSection(name)}>{name}</button>)}
+      </nav>}
+      {showing('Summary')&&<section className="roster-summary-grid">
         <SummaryCard label="Avg Overall" value={averageOverall.toString()} helper="Current squad level" />
         <SummaryCard label="Avg Expected Peak" value={averagePotential.toString()} helper="Current squad forecast" />
         <SummaryCard label="Availability flags" value={watchList.size.toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
         <SummaryCard label="Close to next rating gain" value={readyToGrow.length.toString()} helper="75%+ development" />
-      </section>
+      </section>}
 
-      <article className="panel roster-panel">
+      {showing('Squad list')&&<article className="panel roster-panel">
         <div className="panel-header">
           <div>
             <p className="eyebrow" role="status">{filteredRoster.length} of {team.roster.length} players</p>
             <h3>Squad list</h3>
             <p className="muted">Plan shows your lineup and minutes from Tactics. Averages cover league games for this club.</p>
           </div>
-          <select aria-label="Filter by position" value={position} onChange={event => setPosition(event.target.value as typeof position)}>
+          <select aria-label="Filter by position" value={position} onChange={event => {setPosition(event.target.value as typeof position);setPlayerPage(0);}}>
             <option value="">All positions</option>
             {positions.map(pos => <option key={pos}>{pos}</option>)}
           </select>
@@ -139,7 +167,7 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
           <div className="option-row" role="group" aria-label="Filter roster">
             <span className="gm-tool-label">Show</span>
             {(['All', 'Starters', 'Tired', 'Injured', 'High Upside'] as const).map((option) => (
-              <button type="button" aria-pressed={filter === option} className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setFilter(option)}>
+              <button type="button" aria-pressed={filter === option} className={filter === option ? 'option-button active' : 'option-button'} key={option} onClick={() => {setFilter(option);setPlayerPage(0);}}>
                 {option}
               </button>
             ))}
@@ -147,14 +175,15 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
           <div className="option-row" role="group" aria-label="Sort roster">
             <span className="gm-tool-label">Sort by</span>
             {sorts.map((option) => (
-              <button type="button" aria-label={`Sort: ${option}`} aria-pressed={sortBy === option} className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => setSortBy(option)}>
+              <button type="button" aria-label={`Sort: ${option}`} aria-pressed={sortBy === option} className={sortBy === option ? 'option-button active' : 'option-button'} key={option} onClick={() => {setSortBy(option);setPlayerPage(0);}}>
                 {option}
               </button>
             ))}
           </div>
         </div>
+        {paged&&<ViewportPages label="Players" total={filteredRoster.length} page={playerRange.page} size={pageCapacity} onPage={setPlayerPage}/>}
         <div className="roster-table">
-          <div className="roster-row roster-row-header">
+          {!paged&&<div className="roster-row roster-row-header">
             <span>Player</span>
             <span>Pos</span>
             <span>Age</span>
@@ -165,9 +194,9 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
             <span>Development</span>
             <span>Form</span>
             <span>PTS / REB / AST per game</span>
-          </div>
+          </div>}
 
-          {filteredRoster.map((player) => (
+          {shownRoster.map((player) => (
             <RosterRow
               player={player}
               team={team}
@@ -182,11 +211,11 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
         </div>
         {!filteredRoster.length && <div className="option-row">
           <p>No players match these filters.</p>
-          <button type="button" className="option-button" onClick={() => { setFilter('All'); setPosition(''); }}>Clear filters</button>
+          <button type="button" className="option-button" onClick={() => { setFilter('All'); setPosition(''); setPlayerPage(0); }}>Clear filters</button>
         </div>}
-      </article>
+      </article>}
 
-      <section className="result-grid">
+      {showing('Summary')&&<section className="result-grid">
         <article className="panel roster-panel">
           <div className="panel-header">
             <div>
@@ -207,9 +236,9 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
             </div>
           </div>
         </article>
-      </section>
+      </section>}
 
-      <article className="panel roster-panel">
+      {showing('Strengths')&&<article className="panel roster-panel">
         <div className="panel-header">
           <div>
             <p className="eyebrow">Attribute Leaders</p>
@@ -228,54 +257,13 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
             </div>
           ))}
         </div>
-      </article>
+      </article>}
 
-      <details className="panel roster-panel">
-        <summary>Club history · {culture ? 'Founded ' + team.foundedYear : team.city}</summary>
-
-        <div className="assistant-notes">
-          {culture && (
-            <>
-              <div className="assistant-note">
-                <strong>Arena</strong>
-                <span>{culture.arena}{profile && ' · ' + profile.motto}</span>
-              </div>
-              <div className="assistant-note">
-                <strong>Fan Culture</strong>
-                <span>{culture.tradition}</span>
-              </div>
-            </>
-          )}
-          {profile && (
-            <>
-              <div className="assistant-note">
-                <strong>Rivalries</strong>
-                <span>{profile.rivalries.join(' · ')}</span>
-              </div>
-              <div className="assistant-note">
-                <strong>Local Style</strong>
-                <span>{profile.localStyle}</span>
-              </div>
-            </>
-          )}
-          <div className="assistant-note">
-            <strong>Championship Banners</strong>
-            <span>{titles} title{titles === 1 ? '' : 's'} won.</span>
-          </div>
-          <div className="assistant-note">
-            <strong>Franchise Identity</strong>
-            <span>{team.identity}</span>
-          </div>
-          <div className="assistant-note">
-            <strong>Legacy Story</strong>
-            <span>{team.legacyStory}</span>
-          </div>
-          {culture && team.historicPlayers.length > 0 && <div className="assistant-note">
-            <strong>Historic Players</strong>
-            <span>{team.historicPlayers.join(' · ')}</span>
-          </div>}
-        </div>
-      </details>
+      {showing('Club history')&&(paged ? <article className="panel roster-panel" aria-label="Club history">
+        <h3>Club history · {culture ? 'Founded ' + team.foundedYear : team.city}</h3>
+        <ViewportPages label="History" total={clubHistory.length} page={historyRange.page} size={3} onPage={setHistoryPage}/>
+        {historyNotes}
+      </article> : <details className="panel roster-panel"><summary>Club history · {culture ? 'Founded ' + team.foundedYear : team.city}</summary>{historyNotes}</details>)}
 
     </section>
   );
