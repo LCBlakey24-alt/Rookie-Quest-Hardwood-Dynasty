@@ -14,7 +14,11 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Player, RotationEntry, Team } from '../types/basketball';
 import type { SeasonResultArchive } from '../types/careerSave';
 import { PlayerPortrait } from './PlayerPortrait';
+import { physicalProfile, heightFeetInches } from '../game/physicalProfile';
+import { secondaryPositions } from '../game/positionFamiliarity';
+import { detailedSkills } from '../game/courtSkills';
 import { ProfileAttributes } from './ProfileAttributes';
+import { PlayerAbilityBadges } from './PlayerAbilityBadges';
 import { PlayerImpactCard } from './PlayerImpactCard';
 import { GameShotChart } from './GameShotChart';
 import '../styles/player-profile.css';
@@ -39,7 +43,7 @@ export type ProfileRoom = {
   blocked?: boolean;
 };
 const priorityIcons = { minutes: Clock3, security: ShieldCheck, winning: Trophy, loyalty: Handshake };
-const sections = ['Overview', 'Attributes', 'Stats', 'Game Log'] as const;
+const sections = ['Overview', 'Attributes', 'Badges', 'Stats', 'Game Log'] as const;
 export function PlayerProfileScreen({ data, team, player, back, room }: {
   data: ProfileData; team: Team; player: Player; back: () => void; room?: ProfileRoom;
 }) {
@@ -85,6 +89,7 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
   const latest = latestPlayoff ?? latestPlayIn ?? profileGameLog(data.leagueResults, team, player.id, data.teamNames)[0];
   const ratings = playerSkills(player);
   const hand = handSkills(player, ratings.handle);
+  const frame = physicalProfile(player, detailedSkills(player, ratings));
   const contract = getPlayerContract(player, team);
   const slot = data.rotation.find((entry) => entry.playerId === player.id);
   const role = resolvedRole(player, data.playerRoles?.[player.id]);
@@ -99,7 +104,8 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
           <div>
             <p className="gm-profile-kicker">GM dossier · Season {data.season}</p>
             <h2 ref={heading} tabIndex={-1}>{player.name}</h2>
-            <p>{team.name} · {player.position} · Age {player.age} · {player.archetype}</p>
+            <p>{team.name} · {[player.position,...secondaryPositions(player)].join(' / ')} · Age {player.age} · {player.archetype}</p>
+            <p>{heightFeetInches(frame.height)} · {frame.height} cm · {frame.weight} kg</p>
             <p>Media · {media.label} · <strong>Trust {trust > 0 ? '+' : ''}{trust}</strong></p>
           </div>
         </div>
@@ -203,6 +209,7 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
           </div>
         </>
       )}
+      {section === 'Badges' && <PlayerAbilityBadges player={player} />}
       {section === 'Attributes' && <ProfileAttributes player={player} ratings={ratings} currentRole={role} />}
       {(section === 'Stats' || section === 'Game Log') && <div className="gm-profile-filters">
         {section === 'Stats' && <label>Season <select value={statSeason} onChange={(event) => setStatSeason(Number(event.target.value))}>

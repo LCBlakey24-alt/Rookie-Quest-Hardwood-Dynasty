@@ -473,3 +473,28 @@ test('every league calendar has independent races from all 17 competitions, with
     assert.deepEqual(state.races, []);
   }
 });
+
+test('managed trade list invites assessed offers, persists, reopens bidding and removes only listing', () => {
+  const action = { type: 'trade-block', playerId: sale.playerId, listed: true };
+  const listed = step(initial, action);
+  assert.deepEqual(listed.tradeBlock, [sale.playerId]);
+  assert.ok(listed.bids.length > 0);
+  assert.deepEqual(owners(listed, sale.playerId), [team.id]);
+  const loaded = transferDesk(JSON.parse(JSON.stringify(listed.context)));
+  assert.deepEqual(loaded.tradeBlock, listed.tradeBlock);
+  assert.equal(act(loaded, action), null);
+  const relisted = tick(loaded, 3);
+  assert.ok(relisted.bids.some(b => b.playerId === sale.playerId && b.kind === 'permanent' && b.unsolicited));
+  assert.deepEqual(owners(relisted, sale.playerId), [team.id]);
+  const removed = step(relisted, { ...action, listed: false });
+  assert.deepEqual(removed.tradeBlock, []);
+  assert.deepEqual(removed.bids, relisted.bids);
+  const after = tick(removed, 6);
+  assert.ok(!after.bids.some(b => b.playerId === sale.playerId));
+  const sold = step(relisted, { type: 'accept', id: relisted.bids.find(b => b.playerId === sale.playerId).id });
+  assert.ok(!sold.tradeBlock.includes(sale.playerId));
+  assert.notDeepEqual(owners(sold, sale.playerId), [team.id]);
+  assert.equal(applyTransfer({...context,busy:true}, {...action,serial:initial.serial}),null);
+  assert.equal(applyTransfer(context,{...action,playerId:'not-mine',serial:initial.serial}),null);
+  assert.deepEqual(tick(listed, 1, true).tradeBlock, []);
+});

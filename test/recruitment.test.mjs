@@ -51,3 +51,16 @@ test('named reports are requested explicitly, are scoped to film fits, and accur
   assert.deepEqual(getScoutReport(withCreation, id, 'Creation').bands.map(({ skill }) => skill), ['handle','pass','finish']);
   assert.deepEqual(getScoutReport(withCreation, id, 'Spacing'), revised);
 });
+
+test('complete named report captures all 45 real core, court, movement and hand attributes without revealing exact ratings',async()=>{
+ const {fullAttributeKeys,validAttributeBands}=await vite.ssrLoadModule('/src/game/scoutingAttributes.ts');
+ const {scoutReportArrived}=await vite.ssrLoadModule('/src/game/recruitment.ts');
+ const clock={season:1,day:1,clubGamesPlayed:3};
+ const requested=requestRecruitmentReport(queued,{market,playerId:id,scoutId:'staff-jalen-reece',focus:'Complete',season:1,gamesPlayed:3,requestedAt:clock});
+ const report=getScoutReport(JSON.parse(JSON.stringify(requested)),id,'Complete');
+ assert.equal(scoutReportArrived(report,clock),false);
+ assert.equal(scoutReportArrived(report,{...clock,day:2}),true);
+ const all=validAttributeBands([...report.attributes,...report.bands.map(b=>({...b,key:b.skill}))]);
+ assert.deepEqual(new Set(all.map(b=>b.key)),new Set(fullAttributeKeys));
+ assert.ok(all.every(b=>b.low<b.high));assert.ok(report.physical.length);
+});

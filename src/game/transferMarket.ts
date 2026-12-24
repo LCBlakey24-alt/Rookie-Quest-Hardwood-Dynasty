@@ -14,6 +14,7 @@ export { saleBlock, targetBlock, transferDesk, transferBook, type TransferDesk, 
 
 export type TransferAction = { serial: number } & (
   | { type: 'invite'; playerId: string; kind: TransferKind }
+  | { type: 'trade-block'; playerId: string; listed: boolean }
   | { type: 'accept' | 'reject'; id: number }
   | { type: 'negotiate'; id: number; terms?: Terms }
   | ({ type: 'offer'; clubId: string; playerId: string; kind: TransferKind } & Terms)
@@ -167,6 +168,20 @@ export function applyTransfer(context: TradeContext, action: TransferAction): Re
   if (action.serial !== d.serial) return null;
   const book = transferBook(context);
   book.serial++;
+  if (action.type === 'trade-block') {
+    const p = context.team.roster.find(p => p.id === action.playerId);
+    if (!p || typeof action.listed !== 'boolean') return null;
+    const listed = new Set(book.tradeBlock ?? []);
+    if (action.listed) {
+      if (listed.has(p.id) || saleBlock(d, p, 'permanent')) return null;
+      listed.add(p.id);
+      // Listing is an invitation, never a transfer request from the player or consent.
+      if (!book.bids.some(b => b.playerId === p.id && b.kind === 'permanent'))
+        invite(d, p, 'permanent', book);
+    } else if (!listed.delete(p.id)) return null;
+    book.tradeBlock = [...listed];
+    return save(context, book);
+  }
   if (action.type === 'invite') {
     const p = context.team.roster.find(p => p.id === action.playerId);
     return p && invite(d, p, action.kind, book) ? save(context, book) : null;
@@ -219,14 +234,17 @@ export function advanceTransfers(context: TradeContext, closing = false): Career
       book = next.transferMarket!;
     }
   }
-  if (closing) return { ...next, transferMarket: { ...book, serial: book.serial + 1, bids: [], offer: undefined, races: [], calls: {} } };
+  if (closing) return { ...next, transferMarket: { ...book, serial: book.serial + 1, bids: [], offer: undefined, races: [], calls: {}, tradeBlock: [] } };
   const requests = team.roster.filter(p => transferRequested(next, team, clock.season, p.id)
     && !book.calls[callKey(p, 'permanent')]);
+  const listed = team.roster.filter(p => book.tradeBlock?.includes(p.id)
+    && !requests.includes(p) && !book.bids.some(b => b.playerId === p.id && b.kind === 'permanent')
+    && !book.calls[callKey(p, 'permanent')]);
   const marketDay = marketBidDue(context);
-  if (game % 4 === 1 || requests.length || marketDay) {
+  if (game % 4 === 1 || requests.length || listed.length || marketDay) {
     const d = transferDesk({ ...context, history: { ...next, transferMarket: book } });
     if (marketDay) book.races = [...book.races, ...openMarketBids(d)];
-    if (game % 4 !== 1 && !requests.length) {
+    if (game % 4 !== 1 && !requests.length && !listed.length) {
       return { ...next, transferMarket: { ...book, serial: book.serial + 1 } };
     }
     const kind = game % 8 === 5 ? 'loan' : 'permanent';
@@ -237,10 +255,10 @@ export function advanceTransfers(context: TradeContext, closing = false): Career
       const youth = kind === 'loan' && p.age <= 24 && p.role !== 'Starter' ? 35 : 0;
       return draw + youth + (p.form - 70) * .8 + (kind === 'permanent' ? p.overall - 65 : 0);
     };
-    const candidates = team.roster.filter(p => !requests.includes(p) && !book.bids.some(b => b.playerId === p.id))
+    const candidates = team.roster.filter(p => !requests.includes(p) && !listed.includes(p) && !book.bids.some(b => b.playerId === p.id))
       .sort((a, b) => exposure(b) - exposure(a) || a.id.localeCompare(b.id));
-    for (const p of [...requests, ...candidates]) {
-      if (invite(d, p, requests.includes(p) ? 'permanent' : kind, book, true)) break;
+    for (const p of [...requests, ...listed, ...(game % 4 === 1 ? candidates : [])]) {
+      if (invite(d, p, requests.includes(p) || listed.includes(p) ? 'permanent' : kind, book, true)) break;
     }
   }
   return { ...next, transferMarket: { ...book, serial: book.serial + 1 } };

@@ -6,6 +6,7 @@ import { calculateStaffBudget } from './staffManagement';
 import { recruitmentScouts, scoutReportArrived, type ScoutReport } from './recruitment';
 import type { GMClock } from './gmCommunications';
 import type { TransferClub } from './transferWorld';
+import {observeAttributes,regionalAttributeKeys,physicalObservation,type AttributeBand,type PhysicalObservation} from './scoutingAttributes';
 import { getPlayerContract, getTeamAnnualWages } from './contracts';
 import { transferAsk } from './transferAgents';
 
@@ -18,7 +19,7 @@ const byContinent: Partial<Record<Nation, ScoutContinent>> = {
   China:'Asia', Japan:'Asia', 'South Korea':'Asia', Australia:'Oceania', 'New Zealand':'Oceania',
 };
 export const continentForNation = (nation: Nation): ScoutContinent => byContinent[nation] ?? 'Europe';
-export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string; category?: string; annualWage?: number; estimatedFee?: number };
+export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string; category?: string; annualWage?: number; estimatedFee?: number; attributes?:AttributeBand[]; physical?:PhysicalObservation };
 export type RegionalScoutMission = {
   id: string; clubId: string; season: number; scoutId: string; scout: string; country: Nation;
   weeks: ScoutingWeeks; startDay: number; dueDay: number; wages: number; travel: number;
@@ -107,7 +108,9 @@ export function settleRegionalScouts(history: CareerHistory, clubId: string, tod
     pick('Value target',()=>true,byValue);
     pick('Standout',()=>true,(a,b)=>b.rank-a.rank);
     while(selected.length<cap){const before=selected.length;pick('Value target',()=>true,byValue);if(selected.length===before)break;}
-    const findings: RegionalFinding[]=selected.map(({row:{player,club,wage,fee},category})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype,category,annualWage:wage,estimatedFee:fee}));
+    const findings: RegionalFinding[]=selected.map(({row:{player,club,wage,fee},category})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype,category,annualWage:wage,estimatedFee:fee,
+      attributes:observeAttributes(player,regionalAttributeKeys(player,m.weeks),radius+2,m.id+player.id),
+      ...(m.weeks>=4?{physical:physicalObservation(player)}:{})}));
     return {...m, findings, completedDay:today};
   });
   return {...history,regionalScouting:missions};

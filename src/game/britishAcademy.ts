@@ -3,7 +3,7 @@ import { careerRng, generatedPersonName } from './careerPipeline';
 import { entrantPortrait } from './portraitCohorts';
 import type { CareerPortraits } from './careerPortraits';
 import { canSubmitFreeAgentOffer } from './freeAgents';
-import { playerSkills, seedShootingRatings } from './playerSkills';
+import { playerSkills, seedShootingRatings, skillLabels, type Skill } from './playerSkills';
 import { recruitmentScouts } from './recruitment';
 import type { StaffDepartment } from './staffDepartment';
 import { leagueForClub, type LeagueKey } from '../data/competitions';
@@ -15,11 +15,11 @@ export const ACADEMY_DEAL_WAGE = 22000;
 export const ACADEMY_DEAL_YEARS = 1;
 const positions: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 const archetypes = ['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Big', 'Rim Protector'] as const;
-const skills = ['finish', 'pass', 'perimeter'] as const;
+const skills = Object.keys(skillLabels) as Skill[];
 
 type AcademyProspect = { player: Player; intakeSeason: number };
 type AcademyReport = { playerId: string; coach: string; season: number;
-  bands: { skill: typeof skills[number]; low: number; high: number }[] };
+  bands: { skill: Skill; low: number; high: number }[] };
 export type BritishAcademyState = {
   clubId: string;
   season: number;

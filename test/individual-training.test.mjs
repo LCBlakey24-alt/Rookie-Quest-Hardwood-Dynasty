@@ -93,3 +93,29 @@ test('monthly team presets leave valid individual assignments untouched', () => 
   const next=applyTrainingMonth(plan,'defence',gameDateMonth(first),()=>true,true);
   assert.deepEqual(individualTrainingForDay(next,first),{[one.id]:assignment('perimeter')});
 });
+
+test('adjacent-position practice develops familiarity gradually, is saved, and obeys rest and fixture gates', async () => {
+  const {adjacentPositions,positionFamiliarity,secondaryPositions} = await load('positionFamiliarity');
+  const team=roster();
+  const p=team.roster[0], target=adjacentPositions(p.position)[0];
+  const pre=positionFamiliarity(p,target);
+  const plan=setIndividualDay(undefined,first,{[one.id]:assignment(target,'morning','position')});
+  const out=runTrainingDays({team,plan,days:[first]});
+  assert.ok(positionFamiliarity(get(out),target)>pre);
+  assert.ok(positionFamiliarity(get(out),target)-pre<3);
+  assert.equal(get(out).position,p.position);
+  assert.match(out.log[0].detail,/familiarity/);
+  const saved=JSON.parse(JSON.stringify(out));
+  assert.deepEqual(runTrainingDays({...saved,days:[first],plan}),saved);
+  const rest=runTrainingDays({team,days:[first],plan:setTrainingDay(plan,first,{morning:{session:'rest',intensity:'Light'}})});
+  assert.equal(get(rest).positionFamiliarity,undefined);
+  const injured=runTrainingDays({team:roster({injury:{type:'Knee',severity:'Minor',gamesRemaining:2}}),days:[first],plan});
+  assert.equal(get(injured).positionFamiliarity,undefined);
+  const recovery=runTrainingDays({team,days:[first],plan,recoveryFixture:true});
+  assert.equal(get(recovery).positionFamiliarity,undefined);
+  const invalid=['PG','SG','SF','PF','C'].find(x=>x!==p.position&&!adjacentPositions(p.position).includes(x));
+  const bad=runTrainingDays({team,days:[first],plan:setIndividualDay(undefined,first,{[one.id]:assignment(invalid,'morning','position')})});
+  assert.equal(get(bad).positionFamiliarity,undefined);
+  const trained={...p,positionFamiliarity:{[target]:85}};
+  assert.ok(secondaryPositions(trained).includes(target));
+});

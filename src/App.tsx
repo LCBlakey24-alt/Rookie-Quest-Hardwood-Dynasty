@@ -169,6 +169,7 @@ import { availableMarket, openingFreeAgentMarket, establishMarketBaseline, prepa
 import { decodeLocalSeasonSave, encodeLocalSeasonSave, makeLocalSeasonSave, SAVE_VERSION, type LocalSeasonSave, loadLocalSeasonSave, readLocalPreference, writeLocalSeason, writeLocalPreference } from './game/localSave';
 import type { PendingMatch } from './game/managedMatch';
 import { applyPostGameCondition } from './game/playerCondition';
+import { settleAbilityEvidence } from './game/playerBadges';
 import { applyPostGameDevelopment } from './game/playerDevelopment';
 import { startNextSeason } from './game/seasonTransition';
 import { OffseasonDevelopment } from './components/OffseasonDevelopment';
@@ -1445,7 +1446,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const settledRoom = recordedMinutes ? settleRoom(team, development.team, state.communications, currentSeason,
       clubGames, fixtureId, recordedMinutes, (result.homeScore > result.awayScore) === (side === 'home'))
       : { team: development.team, communications: state.communications };
-    if (newSocial) settledRoom.team = rivalryPostgame(settledRoom.team, state.marketHistory, result);
+    if (newSocial) {
+      settledRoom.team = rivalryPostgame(settledRoom.team, state.marketHistory, result);
+      // Only a newly settled game on the new engine can award match evidence.
+      if ((match.engineVersion ?? 0) >= 8) settledRoom.team = settleAbilityEvidence(settledRoom.team, played, currentSeason, fixtureId);
+    }
     // Keep the same market clock for quick, live, halftime and batched fixtures.
     // A completed rival bid must change the lineups used by the rest of this batch.
     const fixture = clubFixtures[clubGames - 1];
@@ -2018,6 +2023,24 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   const fixtureInfo = activeView === 'Dashboard' && nextFixture ? fixtureArenaInfo(nextFixture) : undefined;
   const scheduleView = careerPhase === 'Playoffs' ? 'Playoffs' : 'Schedule';
+  const renderAcademy = () => <BritishAcademy pathway={academyPathway(leagueName)}
+          academy={clubAcademy(careerHistory)} team={selectedTeam}
+          season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
+          blocked={isSimulating || Boolean(pendingMatch || champion)}
+          onScout={(id, scoutId) => {
+            if (simulationLock.current || pendingMatch || champion) return;
+            setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(
+              clubAcademy(previous), id, scoutId, routine.department) }));
+          }}
+          onPromote={(id) => {
+            if (simulationLock.current || pendingMatch || champion) return;
+            const change = promoteAcademyProspect(clubAcademy(careerHistory),
+              selectedTeam, id, currentSeason, replacementWageLimit(careerHistory, selectedTeam));
+            if (!change) return;
+            setSelectedTeamState(change.team);
+            setRotationPlan(normaliseRotation(change.team, rotation));
+            setCareerHistory(recordFanMove({ ...careerHistory, britishAcademy: change.academy }, selectedTeam, change.team, id, currentSeason));
+          }} />;
   return (
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
@@ -2342,6 +2365,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           } : undefined} />}
         {activeView === 'Roster' && <RosterScreen room={{ requests, onTalk: openTalk, onTransfer: tradeWindowOpen(tradeContext) ? openTransferMarket : undefined, blocked: Boolean(pendingMatch) }}
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
+          academy={renderAcademy()}
           titles={clubTitles(selectedTeam, careerHistory.champions)}
           profileData={{ season: currentSeason, leagueResults: results, communications: careerHistory.gmCommunications,
             playoffResults: playInEnabled ? playoffResults.filter((game) => !isPlayInGame(game)) : playoffResults,
@@ -2404,24 +2428,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           onOpenOffers={(id) => { setContractTargetId(id); setActiveView('Contract Offers'); }}
           recruitment={recruitmentFor(market)}
         >
-          <BritishAcademy pathway={academyPathway(leagueName)}
-          academy={clubAcademy(careerHistory)} team={selectedTeam}
-          season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
-          blocked={isSimulating || Boolean(pendingMatch || champion)}
-          onScout={(id, scoutId) => {
-            if (simulationLock.current || pendingMatch || champion) return;
-            setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(
-              clubAcademy(previous), id, scoutId, routine.department) }));
-          }}
-          onPromote={(id) => {
-            if (simulationLock.current || pendingMatch || champion) return;
-            const change = promoteAcademyProspect(clubAcademy(careerHistory),
-              selectedTeam, id, currentSeason, replacementWageLimit(careerHistory, selectedTeam));
-            if (!change) return;
-            setSelectedTeamState(change.team);
-            setRotationPlan(normaliseRotation(change.team, rotation));
-            setCareerHistory(recordFanMove({ ...careerHistory, britishAcademy: change.academy }, selectedTeam, change.team, id, currentSeason));
-          }} />
+          {renderAcademy()}
         </FreeAgentsScreen>}
         {activeView === 'Contract Offers' && <ContractOffers context={contractContext} initialPlayerId={contractTargetId}
           onSubmit={(id, terms) => {

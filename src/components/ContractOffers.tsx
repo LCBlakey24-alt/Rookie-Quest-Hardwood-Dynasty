@@ -5,7 +5,7 @@ import { WageInput } from './WageInput';
 import { useState } from 'react';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
 import { transferAgent } from '../game/transferAgents';
-import { contractNegotiationOpen, contractOfferPreview, contractTargets, offerTermsLabel,
+import { contractNegotiationOpen, contractOfferPreview, contractTargets, defaultNegotiatedTerms, offerTermsLabel,
   visibleContractReply, type NegotiationContext } from '../game/contractNegotiation';
 
 const blankTerms: ContractTerms = { annualWage: 0, yearsRemaining: 1, promisedMinutes: 18 };
@@ -36,7 +36,11 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
     setSelection((currentSelection) => currentSelection && { ...currentSelection, terms: { ...currentSelection.terms, ...terms } });
   }
 
-  const chosen = selection && market.find(({ player }) => player.id === selection.id)?.player;
+  const entry = selection && market.find(({ player }) => player.id === selection.id);
+  const chosen = entry?.player;
+  const baseline = entry && defaultNegotiatedTerms(entry, context.team);
+  const openingPreview = entry && baseline && contractOfferPreview(context, entry.player.id, baseline);
+  const demand = baseline && openingPreview && { ...baseline, annualWage: Math.max(baseline.annualWage, openingPreview.required) };
 
   return <section className="trade-centre" aria-label="Contract Offers">
     <div className="screen-heading"><div>
@@ -80,6 +84,17 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
       {!selection && <EmptyPlayerCard>Choose a player from the list to set a wage, a length and a promise of minutes.</EmptyPlayerCard>}
       {selection && <>
         {chosen && <PlayerCard player={chosen} facts={[['Agent', transferAgent({ id: chosen.id }).name]]} />}
+        {chosen && demand && openingPreview && <article className="panel" aria-label="Agent opening demands">
+          <strong>Agent · {transferAgent(chosen).name}</strong>
+          <p>{transferAgent(chosen).brief}</p>
+          <p>Opening request: {describeTerms(demand)} · {roles[demand.promisedMinutes]}</p>
+          <p className="muted">Negotiable package. Wage, term, minutes and club reputation affect acceptance.</p>
+          {openingPreview.ambition.refusal && <p className="warning">{openingPreview.ambition.refusal}</p>}
+          {openingPreview.ambition.warning && <p>{openingPreview.ambition.warning}</p>}
+          {openingPreview.rival && <p>Competing interest from {openingPreview.rival.club.name}.</p>}
+          <button type="button" className="secondary-action" disabled={demand.annualWage > 1000000}
+            onClick={() => patch(demand)}>Use agent opening terms</button>
+        </article>}
         <div className="option-row contract-term-inputs">
           <WageInput key={selection.id} label="Annual salary" minimum={1000} maximum={1000000} step={1000}
             value={selection.terms.annualWage} onChange={annualWage => patch({ annualWage })} />

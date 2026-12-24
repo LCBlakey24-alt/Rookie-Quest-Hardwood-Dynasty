@@ -13,3 +13,13 @@ The annual class in Free Agents is the shared unsigned market. It is not an acad
 ## Acceptance test
 
 Build two equivalent fictional clubs from the same seed. Put more money into finding players in the first and coaching existing players in the second. Verify different scouting and training outcomes without guaranteed stars, exact budget transactions, a promoted player's unchanged identity and preserved progress after save/reload, and a viable path for a low-budget club. Run several intakes to ensure youngsters do not duplicate, get stranded when ageing out, or overwhelm the free-agent pool.
+
+## Next squad-navigation and NABL affiliate phase (planned only)
+- Move the existing club academy component out of Free Agents and into Squad → Academy, using the same already-tested promotion, budget, scout and busy-match guards. Keep a shortcut from Recruitment for discoverability. Hide the club academy entry where it is not an appropriate game pathway.
+- For the North American league, design a distinct fictional development affiliate (G League-inspired, not licensed real teams) rather than relabelling the general academy. Define separate roster, schedule, contracts, call-up/assignment eligibility, rookie rights, payroll and registration ledger, injuries and development history. Establish how affiliate players can also appear in free-agent or draft pools without duplication; promotion and release should be explicit transactions. Do not promise real-world rule parity until verified.
+- Add an independent save-compatible affiliate module and season rollover/transfer, budget, fixture and save tests before showing it as playable. No simulated affiliate button or fake data in the shipped UI.
+
+Candidate update: Roster → Academy & Youth Players now opens the same existing development
+screen and returns to the senior squad. The Free Agents link remains for compatibility.
+NABL affiliate/development-league contracts and fixtures remain a future system, not a renaming
+of the existing youth pathway.

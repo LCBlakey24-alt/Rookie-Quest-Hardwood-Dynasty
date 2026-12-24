@@ -11,7 +11,9 @@ import type { Team } from '../types/basketball';
 import { GameSettingsControls, LicenceNotices, type GameSettingsProps } from './GameSettingsControls';
 import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
+import { cloudEnabled } from '../game/cloudConfig';
 
+const CloudCareers = lazy(async () => ({ default: (await import('./CloudCareers')).CloudCareers }));
 const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
 
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits';
@@ -330,6 +332,7 @@ export function LandingScreen(props: LandingProps) {
                   </section>;
                 })}
               </details>}
+              {cloudEnabled() && <Suspense fallback={<p role="status">Opening cloud backups…</p>}><CloudCareers cards={cards ?? []} localSaving={!!props.current?.saving || !!props.current?.warning} onRestore={(save, cloudName) => pick({ kind: 'file', save }, cloudName)} /></Suspense>}
               <label className="gm-menu-import">Import a save file
                 <input id="hd-import-save" type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
                   const file = event.target.files?.[0];

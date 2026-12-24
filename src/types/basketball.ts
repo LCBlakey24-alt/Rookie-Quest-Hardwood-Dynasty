@@ -1,3 +1,4 @@
+import type { BadgeProgress } from '../game/playerBadges';
 import type { TeamTrainingProgress } from '../game/teamTrainingProgress';
 import type { MedicalCase } from '../game/medicalRoom';
 import type { ClubBrand } from '../game/clubTheme';
@@ -46,6 +47,8 @@ export type Player = {
   name: string;
   age: number;
   position: Position;
+  /** Saved experience in adjacent roles; primary position remains unchanged. */
+  positionFamiliarity?: Partial<Record<Position, number>>;
   role: PlayerRole;
   archetype: PlayerArchetype;
   overall: number;
@@ -60,6 +63,7 @@ export type Player = {
   lastHandPractice?: { hand: 'left' | 'right'; before: number; after: number; fatigue: number };
   campSkillGains?: Partial<PlayerSkills>;
   teamTraining?: TeamTrainingProgress;
+  badgeProgress?: BadgeProgress;
   lastDevelopmentCamp?: Pick<CampResult, 'season' | 'provider' | 'status' | 'changes'>;
   lastHandCamp?: { season: number; hand: 'left' | 'right'; before: number; after: number };
   // Registered with the borrower until the end of the current season.

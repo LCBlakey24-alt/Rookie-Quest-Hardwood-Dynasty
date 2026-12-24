@@ -1,3 +1,4 @@
+import {secondaryPositions, positionFamiliarity} from './positionFamiliarity';
 import type { Player, Position, RotationPlan, Team } from '../types/basketball';
 
 export const TARGET_TEAM_MINUTES = 200;
@@ -195,6 +196,16 @@ function chooseDefaultStarters(players: Player[]) {
   if (startersByPosition.length >= STARTER_COUNT) return startersByPosition.slice(0, STARTER_COUNT);
 
   const selectedIds = new Set(startersByPosition.map((player) => player.id));
+  // Only fill an uncovered primary position with a learned secondary. Do not
+  // replace a primary starter or change the player's permanent registration.
+  for (const position of ['PG','SG','SF','PF','C'] as Position[]) {
+    if (startersByPosition.length >= STARTER_COUNT) break;
+    if (startersByPosition.some(p => p.position === position)) continue;
+    const cover = players.filter(p => !selectedIds.has(p.id) && secondaryPositions(p).includes(position))
+      .sort((a,b) => (b.overall + positionFamiliarity(b,position)*.15) - (a.overall + positionFamiliarity(a,position)*.15)
+        || a.id.localeCompare(b.id))[0];
+    if (cover) { startersByPosition.push(cover); selectedIds.add(cover.id); }
+  }
   const bestRemaining = players
     .filter((player) => !selectedIds.has(player.id))
     .sort((a, b) => b.overall - a.overall)

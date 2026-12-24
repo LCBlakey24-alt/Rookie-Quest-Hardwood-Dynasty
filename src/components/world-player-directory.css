@@ -37,3 +37,12 @@
 .world-profile-abilities .world-skill-grid dt {font-size:.76rem;color:#c7d6e4;overflow-wrap:anywhere}
 .world-profile-abilities .world-skill-grid dd {font-size:.92rem;color:#fff;overflow-wrap:anywhere}
 @media (max-width:620px) and (orientation:portrait) {.world-profile-columns {grid-template-columns:1fr}.world-profile-abilities .world-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.world-profile-measurements { min-width:0; border:1px solid #40566b; border-radius:5px; padding:.65rem; }
+.world-profile-measurements summary { min-height:44px; align-content:center; font-weight:700; cursor:pointer; }
+.world-profile-measurements .world-profile-columns { grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
+.world-profile-measurements .world-measurement-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.world-profile-measurements .world-measurement-grid dd { overflow-wrap:anywhere; }
+.world-measurement-grid { display:grid; gap:.35rem; margin:0; }
+.world-measurement-grid>div { min-width:0; background:#ffffff09; padding:.4rem; border:1px solid #435d75; border-radius:4px; }
+.world-measurement-grid dt { font-size:.76rem; color:#c7d6e4; overflow-wrap:anywhere; }
+.world-measurement-grid dd { margin:0; font-size:.92rem; font-weight:600; color:#fff; }

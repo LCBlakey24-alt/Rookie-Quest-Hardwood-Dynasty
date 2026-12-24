@@ -1,6 +1,7 @@
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import type { GMClock } from './gmCommunications';
 import type { Position } from '../types/basketball';
+import {coreAttributeKeys,fullAttributeKeys,observeAttributes,physicalObservation,type AttributeBand,type PhysicalObservation} from './scoutingAttributes';
 import { playerSkills, type Skill } from './playerSkills';
 import { departmentMembers, type StaffDepartment } from './staffDepartment';
 
@@ -9,6 +10,7 @@ export const scoutFocus = {
   Spacing: ['corner', 'above', 'freeThrow'],
   Creation: ['handle', 'pass', 'finish'],
   Defence: ['perimeter', 'protect', 'defensiveBoard'],
+  Complete: coreAttributeKeys,
 } as const satisfies Record<string, readonly Skill[]>;
 export type ScoutFocus = keyof typeof scoutFocus;
 export type ShortlistEntry = { id: string; name: string };
@@ -16,6 +18,7 @@ export type ScoutReport = {
   playerId: string; focus: ScoutFocus; author: string; season: number; gamesPlayed: number;
   requestedAt?: GMClock;
   bands: { skill: Skill; low: number; high: number }[];
+  attributes?:AttributeBand[]; physical?:PhysicalObservation;
   overallBand?: { low:number; high:number };
   potentialBand?: { low:number; high:number };
   background?: { role: string; club?: string; confidence: 'tentative' | 'moderate' };
@@ -78,7 +81,7 @@ export function requestRecruitmentReport(history: CareerHistory, args: {
   const pending = getScoutReport(history, player.id, args.focus);
   if (pending && args.requestedAt && !scoutReportArrived(pending, args.requestedAt)) return history;
   if(pending && !args.requestedAt && pending.season===args.season && pending.gamesPlayed===args.gamesPlayed && pending.author===scout.name) return history;
-  const radius = Math.max(3, Math.round((100 - scout.scouting) / 3));
+  const radius = Math.max(3, Math.round((100 - scout.scouting) / 3)) + (args.focus==='Complete'?4:0);
   const drift = Math.max(1, Math.round((95 - scout.evaluation) / 10));
   const bounds = (n: number) => Math.min(99, Math.max(25, n));
   const skills = playerSkills(player);
@@ -97,6 +100,8 @@ export function requestRecruitmentReport(history: CareerHistory, args: {
     : availabilityCertainty >= 67 ? 'No current concern was reported to the scout.' : 'Current fitness could not be verified.';
   const report: ScoutReport = { playerId: player.id, focus: args.focus, author: scout.name,
     season: args.season, gamesPlayed: args.gamesPlayed, bands, overallBand, potentialBand,
+    ...(args.focus==='Complete'?{attributes:observeAttributes(player,fullAttributeKeys.filter(key=>!coreAttributeKeys.includes(key as Skill)),radius,`${player.id}:${scout.id}:${args.season}:${args.gamesPlayed}:${args.requestedAt?.day??0}`),
+      physical:physicalObservation(player)}:{}),
     ...(args.requestedAt ? { requestedAt: args.requestedAt } : {}),
     background: { role: scout.scouting + bias(`${player.id}:${scout.id}:role`, 9) >= 50 ? player.archetype : 'Role not established', ...(entry?.departure?.club ? { club: entry.departure.club } : {}), confidence },
     health: { note: healthNote, confidence },
