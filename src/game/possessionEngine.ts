@@ -1,3 +1,4 @@
+import { earnedBadges, badgeShotEdge, countAbility } from './playerBadges';
 import type { CourtAction } from './courtTape';
 import { callDefensiveFoul, collegeBonus, personalFoulLimit, playerFoulCount, type PersonalFoulWindow } from './liveTeamFouls';
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
@@ -45,7 +46,7 @@ function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVe
     const body = physicalMatchups && detailed ? physicalProfile(p, detailed.traits) : undefined;
     const physical = body ? physicalCourtEffects(body) : undefined;
     const rim = rimFinishes && body && detailed ? { body, ratings: rimFinishingRatings(p, skills.finish, detailed.traits, body) } : undefined;
-    return [{ id: p.id, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, role: resolvedRole(p, side.tactics.playerRoles?.[p.id]),
+    return [{ id: p.id, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id]),
       wear: side.strain ? courtRatingLoss(p, side.strain[p.id] ?? 0) : 0,
       sharpness: (p.form - 70) * .001 - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
   });
@@ -107,10 +108,10 @@ function selectZone(shooter: Active, court: Court, rng: Rng, play?: SetPlay): Sh
   return weighted(shotZones, (zone) => base[zone] * playZoneWeight(play, zone), rng);
 }
 
-export type PossessionEngineVersion = 3 | 4 | 5 | 6 | 7;
-export const LATEST_POSSESSION_ENGINE: PossessionEngineVersion = 7;
+export type PossessionEngineVersion = 3 | 4 | 5 | 6 | 7 | 8;
+export const LATEST_POSSESSION_ENGINE: PossessionEngineVersion = 8;
 /** The versions a saved match may name. Anything else is an older fixture that finishes by its own rules. */
-export const isPossessionEngine = (version: unknown): version is PossessionEngineVersion => [3, 4, 5, 6, 7].includes(version as number);
+export const isPossessionEngine = (version: unknown): version is PossessionEngineVersion => [3, 4, 5, 6, 7, 8].includes(version as number);
 
 // Version 6 reads the scoreboard. A side protecting a big lead manages the
 // game: it takes fewer risks, rests its intensity and gives a little back,
@@ -316,8 +317,9 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   const prep = ((off.prep?.attack ?? 0) - (def.prep?.defence ?? 0)) * .008;
   const playEdge = playExecutionEdge(play, off.prep?.playCoach, passer.role, shooter.role, shooter.position, zone, shooter !== passer);
   const decision = run && choice ? decisionValue({ good: choice.good, look: run.look, cover, first: run.first }) + PLAY_SETTLE : 0;
+  const badgeEdge = shooter.badges && defender.badges ? badgeShotEdge(shooter.badges, defender.badges, {zone,receivedPass:shooter!==passer,finish:finish?.style}) : 0;
   const chance = clamp(expected[zone] + flow + (rating - shooter.wear - 72) * .0044 * shotSense(version) - (contest - 72) * .0025 * gritSense(version)
-    + shooter.sharpness + verticalEdge + assistedQuality + prep + homeEdge + playEdge + decision + (def.tactics.defensiveStyle === 'Zone' ? (close ? -.018 : .012) : 0), .14, .84);
+    + shooter.sharpness + verticalEdge + assistedQuality + prep + homeEdge + playEdge + decision + badgeEdge + (def.tactics.defensiveStyle === 'Zone' ? (close ? -.018 : .012) : 0), .14, .84);
   if (evidence?.play) {
     evidence.play.fieldGoals++;
     if (playZoneWeight(play, zone) > 1) evidence.play.targetShots++;
@@ -335,6 +337,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     if (evidence) evidence.loss = { playerId: shooter.line.playerId, kind: 'miss' };
     const blocked = spot && close && shotDefence
       && shotRoll > 1 - clamp(.06 + (shotDefence.blocking - 60) * .0014 + (defender.physical?.rimContest ?? 0) * .001, .025, .14);
+    if (blocked && version >= 8) countAbility(defender.line,'rimProtector');
     observe?.(blocked ? `${defender.line.playerName} blocks ${shooter.line.playerName}${finishName ? "’s " + finishName : " near the basket"}.`
       : finishName ? `${shooter.line.playerName} misses a ${finishName}.` : spot ? `${shooter.line.playerName} misses from ${spot.label.toLowerCase()}.`
       : `${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`, undefined,
@@ -352,6 +355,11 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   if (assisted) {
     passer.line.assists++;
     if (evidence) evidence.assister = passer.line.playerId;
+  }
+  if(version>=8) {
+    if(assisted && points===3) countAbility(shooter.line,'spotUp');
+    if(shooter===passer && (points===3||zone==='mid')) countAbility(shooter.line,'shotCreator');
+    if(finish?.style==='contactDunk') countAbility(shooter.line,'posterizer');
   }
   observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}${finishName ? ` with a ${finishName}` : ""}${spot ? ` from ${spot.label.toLowerCase()}` : ''}.`, { teamId: shooter.line.teamId, points },
     { kind: 'make', side: off.end, playerId: shooter.line.playerId, points, zone, ...(spot && { spot: spot.id }), ...taken,

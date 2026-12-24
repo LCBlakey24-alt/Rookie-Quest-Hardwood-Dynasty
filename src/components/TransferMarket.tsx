@@ -71,6 +71,9 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
       setNotice({ move, text: move.playerName + ' joins ' + destination + (move.kind === 'loan' ? ' on loan' : '')
         + ' for ' + exact(move.fee) + '. ' + (move.kind === 'loan' ? 'Returns to ' + move.fromName + ' at season end.' : 'Registration confirmed.') });
       setTab('Loans & deals');
+    } else if (action.type === 'trade-block') {
+      setNotice({ text: action.listed ? 'Player listed. Interested clubs can submit bids now and after games. You must approve every deal.'
+        : 'Player removed from the list. Existing offers remain open until you decline them or they expire.' });
     } else if (action.type === 'invite') {
       const replies = next.bids.filter(b => b.kind === action.kind && b.playerId === action.playerId);
       const count = replies.length;
@@ -174,11 +177,12 @@ function YourPlayers({ desk, onAction, initialPlayer, clear }: MarketProps & { i
   const pick = (id: string) => { setSelected(id); clear(); };
   const count = (p: Player) => desk.bids.filter(b => b.playerId === p.id).length;
   const request = (p: Player) => transferRequested(history, team, desk.season, p.id);
-  const priority = (p: Player) => (request(p) ? 10 : 0) + count(p);
+  const priority = (p: Player) => (request(p) ? 10 : 0) + (desk.tradeBlock?.includes(p.id) ? 5 : 0) + count(p);
   const players = [...team.roster].sort((a,b) => priority(b) - priority(a));
   const chosen = players.find(p => p.id === selected) ?? players[0];
   if (!chosen) return null;
   const description = (p: Player) => [p.position, request(p) ? 'Wants a move' : p.loan ? 'Borrowed' : p.role,
+    desk.tradeBlock?.includes(p.id) ? 'Trade-listed' : '',
     count(p) ? count(p) + (count(p) === 1 ? ' offer' : ' offers') : ''].filter(Boolean).join(' · ');
   return <div className="market-players">
     <aside className="market-directory" aria-label="Players available for offers">
@@ -212,6 +216,7 @@ function SellPlayer({ desk, player, onAction, requested }: MarketProps & { playe
   const highest = ranked.length > 1 ? Math.max(...ranked.map(b => b.fee)) : undefined;
   const price = (kind: TransferKind) => exact(transferAsk(player, team, kind, requested));
   const permanent = saleBlock(desk, player, 'permanent');
+  const listed = !!desk.tradeBlock?.includes(player.id);
   const loan = saleBlock(desk, player, 'loan');
   return <div className="market-sell">
     <article className="ts-profile" aria-label={'Representation for ' + player.name}>
@@ -234,6 +239,12 @@ function SellPlayer({ desk, player, onAction, requested }: MarketProps & { playe
           <p>“{agent.brief}”</p>
         </div>
         <div className="ts-actions">
+          <button type="button" className="secondary-action" aria-pressed={listed}
+            disabled={!desk.open || (!listed && !!permanent)}
+            onClick={() => onAction({type:'trade-block', playerId:player.id, listed:!listed, serial:desk.serial})}>
+            {listed ? 'Remove from transfer list' : 'Add to trade / transfer list'}
+          </button>
+          <p>{listed ? 'Listed for permanent offers. No player moves without your approval.' : 'List permanently available players to prioritise offers after games.'}</p>
           {(['permanent','loan'] as const).map(kind => {
             const wait = callWait(desk, player, kind);
             const title = kind === 'loan' ? 'Invite loan offers' : 'Invite transfer offers';

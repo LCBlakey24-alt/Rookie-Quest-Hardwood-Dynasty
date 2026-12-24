@@ -3,6 +3,7 @@ import { PlayerPortraitName } from './PlayerPortrait';
 import { useState } from 'react';
 import { ACADEMY_DEAL_WAGE, ACADEMY_DEAL_YEARS, ACADEMY_FINAL_AGE, ACADEMY_SENIOR_MIN_AGE,
   academyPromotionStatus, academyScouts, type BritishAcademyState } from '../game/britishAcademy';
+import { positionSkills, secondaryPositions } from '../game/positionFamiliarity';
 import { skillLabels } from '../game/playerSkills';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
@@ -44,6 +45,8 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
     <div className="box-score-list full-box-score-list">
       {[...academy.prospects].sort((a,b) => a.player.name.localeCompare(b.player.name)).map(({ player, intakeSeason }) => {
         const report = academy.reports.find((row) => row.playerId === player.id);
+        const relevant = new Set(positionSkills[player.position]);
+        const secondary = report ? secondaryPositions(player) : [];
         const check = academyPromotionStatus(academy, team, player.id, season, wageLimit);
         return <article className="box-score-row" key={player.id} aria-label={player.name}>
           <div>
@@ -52,7 +55,13 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
             {report ? <details open>
               <summary>{report.coach} · Season {report.season} scouting report</summary>
               <p>Scout estimates, not confirmed ratings.</p>
+              <p>Primary: {player.position}{secondary.length ? ' · Secondary role candidates: ' + secondary.join(', ') : ''}</p>
+              <h5>Position-relevant ratings</h5>
+              <p>{report.bands.filter(({skill}) => relevant.has(skill)).map(({ skill, low, high }) => `${skillLabels[skill]} ${low}–${high}`).join(' · ') || 'Refresh this older report to assess relevant skills.'}</p>
+              <details><summary>All available core attributes ({report.bands.length}/12)</summary>
               <p>{report.bands.map(({ skill, low, high }) => `${skillLabels[skill]} ${low}–${high}`).join(' · ')}</p>
+              {report.bands.length < 12 && <p>Refresh this report for all core attributes.</p>}
+              </details>
             </details> : null}
             {!check.approved && <span className="academy-meta">{check.reason}</span>}
           </div>

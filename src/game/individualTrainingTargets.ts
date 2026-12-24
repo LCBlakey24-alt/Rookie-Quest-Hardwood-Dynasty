@@ -1,7 +1,9 @@
+import {positionSkills, courtPositions} from './positionFamiliarity';
+import type {Position} from '../types/basketball';
 import type { TeamTrainingIntensity, TeamTrainingSessionId } from './teamTrainingEffects';
 import type { TeamTrainingSkill } from './teamTrainingProgress';
 
-type Target = { label: string; session: TeamTrainingSessionId; skills: readonly TeamTrainingSkill[] };
+type Target = { label: string; session: TeamTrainingSessionId; skills: readonly TeamTrainingSkill[]; position?:Position };
 export const playerTrainingProgrammes = {
   offence: {label:'Offence', session:'playmaking', skills:['pass','finish','mid','above']},
   defence: {label:'Defence', session:'interiorDefence', skills:['perimeter','protect','defensiveBoard']},
@@ -36,14 +38,18 @@ export const playerTrainingSkills = {
   speedOffBall: {label:'Speed without the ball', session:'explosiveness', skills:['speedOffBall']},
 } as const satisfies Record<string, Target>;
 
+export const playerTrainingPositions = Object.fromEntries(courtPositions.map(position => [position, {
+  label: position + ' role practice', session: (position === 'PG' || position === 'SG' ? 'playmaking' : position === 'SF' ? 'perimeterDefence' : 'interiorDefence'),
+  skills: positionSkills[position], position,
+}])) as Record<Position,Target>;
 export type PlayerTrainingTarget = {kind:'programme'; id:keyof typeof playerTrainingProgrammes}
-  | {kind:'skill'; id:keyof typeof playerTrainingSkills};
+  | {kind:'skill'; id:keyof typeof playerTrainingSkills} | {kind:'position'; id:Position};
 export type PlayerTrainingAssignment = {
   period:'morning'|'afternoon'|'evening'; target:PlayerTrainingTarget; intensity:TeamTrainingIntensity; coachId?:string;
 };
 export function trainingTarget(value: unknown): Target | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const {kind,id} = value as {kind?:string;id?:string};
-  const table = kind==='programme' ? playerTrainingProgrammes : kind==='skill' ? playerTrainingSkills : undefined;
+  const table = kind==='programme' ? playerTrainingProgrammes : kind==='skill' ? playerTrainingSkills : kind==='position' ? playerTrainingPositions : undefined;
   return table && typeof id==='string' && Object.hasOwn(table,id) ? (table as Record<string,Target>)[id] : undefined;
 }

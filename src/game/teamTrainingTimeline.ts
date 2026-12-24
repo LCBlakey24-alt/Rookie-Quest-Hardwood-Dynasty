@@ -3,6 +3,7 @@ import type { Team } from '../types/basketball';
 import { advancePreparationDay, INDIVIDUAL_DAY, MATCH_DAY, PRACTICE_SLOTS, type ManagerRoutine } from './managerRoutine';
 import type { StaffDepartment } from './staffDepartment';
 import { runTeamTraining, teamTrainingLoad, teamTrainingSessions, teamTrainingSkillLabels } from './teamTrainingEffects';
+import {adjacentPositions, positionFamiliarity, practicePosition} from './positionFamiliarity';
 import { trainingTarget } from './individualTrainingTargets';
 import { individualTrainingForDay, trainingForDay, TRAINING_PERIODS, type TeamTrainingPlan, type TrainingLogEntry } from './teamTrainingPlan';
 
@@ -62,7 +63,11 @@ export function runTrainingDays({ team, days, plan, log = [], department, recove
     const schedule = trainingForDay(plan, day);
     const booked = TRAINING_PERIODS.flatMap((period) => schedule[period] ? [{ period, block: schedule[period]! }] : []);
     const rosterIds = new Set(roster.roster.map(player => player.id));
-    const individual = Object.entries(individualTrainingForDay(plan, day)).filter(([id]) => rosterIds.has(id))
+    const individual = Object.entries(individualTrainingForDay(plan, day)).filter(([id, assignment]) => {
+      const player = roster.roster.find(p => p.id === id);
+      const target = trainingTarget(assignment.target);
+      return rosterIds.has(id) && !!player && !!target && (!target.position || adjacentPositions(player.position).includes(target.position));
+    })
       .sort(([a], [b]) => a.localeCompare(b));
     if (!booked.length) roster = recoverNaturally(roster, recoveryFixture ? undefined : new Set(individual.map(([id]) => id)));
     // Full rest takes the whole date. Guided recovery has one effect per day, even on imported plans.
@@ -99,7 +104,7 @@ export function runTrainingDays({ team, days, plan, log = [], department, recove
       for (const [id, assignment] of assigned) {
         const player = roster.roster.find(p => p.id === id);
         const target = trainingTarget(assignment.target);
-        if (!player || !target) continue;
+        if (!player || !target || (target.position && !adjacentPositions(player.position).includes(target.position))) continue;
         const title = player.name + ' · ' + target.label;
         if (withoutIndividuals) {
           history.push({ day, period, playerId: id, title, coach: 'Club training',
@@ -111,13 +116,19 @@ export function runTrainingDays({ team, days, plan, log = [], department, recove
           intensity: assignment.intensity, department, coachId: assignment.coachId, phase,
           recentLoad: recentTrainingLoad(history, day, id),
         });
-        roster = { ...roster, roster: roster.roster.map(p => p.id === id ? updated.roster[0] : p) };
         const outcome = report.players[0];
+        const trained = target.position && !outcome.skipped
+          ? practicePosition({...updated.roster[0], fatigue:player.fatigue}, target.position, report.coachFit ?? 50, assignment.intensity)
+          : updated.roster[0];
+        // Familiarity is based on fitness at the start of the session; retain actual fatigue from the drill.
+        const developed = {...trained, fatigue:updated.roster[0].fatigue};
+        roster = { ...roster, roster: roster.roster.map(p => p.id === id ? developed : p) };
         const gains = outcome.changes.filter(change => change.after > change.before)
           .map(change => teamTrainingSkillLabels[change.skill] + ': ' + change.before + ' → ' + change.after);
+        const familiarity = target.position && !outcome.skipped ? ' · ' + target.position + ' familiarity ' + positionFamiliarity(player,target.position) + ' → ' + positionFamiliarity(developed,target.position) : '';
         const detail = outcome.skipped ? 'Sat out: ' + outcome.skipped.toLowerCase() + '.'
           : assignment.intensity + ' · Fatigue ' + signed(outcome.fatigueChange) + ' · '
-            + (gains.length ? gains.join(' · ') : outcome.changes.length ? 'Progress logged; no rating point gained yet.' : 'No gain at current training limit.');
+            + (gains.length ? gains.join(' · ') : outcome.changes.length ? 'Progress logged; no rating point gained yet.' : 'No gain at current training limit.') + familiarity;
         history.push({ day, period, playerId: id, title, coach: report.coachName ?? 'Staff lead', detail,
           load: outcome.skipped ? 0 : teamTrainingLoad(target.session, assignment.intensity) });
       }

@@ -1,5 +1,5 @@
 import { canDunk, rimFinishingRatings, rimFinishLabels } from '../game/rimFinishing';
-import { heightFeetInches, physicalProfile } from '../game/physicalProfile';
+import { physicalProfile, physicalProfileRows } from '../game/physicalProfile';
 import { useState } from 'react';
 import { CourtDiagram, courtPositions } from './CourtDiagram';
 import { courtBands, dribblingHandLabel, preferredHandShare, spotRatings, type SpotRatings } from '../game/courtSkills';
@@ -76,7 +76,7 @@ export function ProfileAttributes({ player, ratings, currentRole }: { player: Pl
       ) : view === 'Finishing' ? (
         <Finishing player={player} traits={core} finishing={ratings.finish} />
       ) : view === 'Measurements' ? (
-        <Measurements measurements={physicalProfile(player, core)} />
+        <Measurements player={player} traits={core} />
       ) : (
         <CourtMap ratings={spotRatings(player, ratings)} bandIndex={bandIndex} setBandIndex={setBandIndex} />
       )}
@@ -111,20 +111,8 @@ function Finishing({ player, finishing, traits }: {
   </>;
 }
 
-function Measurements({ measurements: m }: { measurements: ReturnType<typeof physicalProfile> }) {
-  const groups = [
-    { title: 'Frame', rows: [
-      ['Height', `${heightFeetInches(m.height)} · ${m.height} cm`], ['Weight', `${m.weight} kg`],
-      ['Wingspan', `${m.wingspan} cm`], ['Standing reach', `${m.reach} cm`], ['Hand span', `${m.handSpan} cm`],
-    ] },
-    { title: 'Jump tests', rows: [
-      ['Standing vertical', `${m.standingJump} cm`], ['Running vertical', `${m.approachJump} cm`],
-      ['Max reach, standing jump', `${m.reach + m.standingJump} cm`], ['Max reach, running jump', `${m.reach + m.approachJump} cm`],
-    ] },
-    { title: 'Strength tests', rows: [
-      ['Bench press, 5 reps', `${m.benchFive} kg`], ['Leg strength', `${m.legStrength} / 100`],
-    ] },
-  ];
+function Measurements({ player, traits }: { player: Player; traits: ReturnType<typeof coreProfileRatings> }) {
+  const groups = physicalProfileRows(player, traits, 'exact');
   return <div className="gm-core-ratings" aria-label="Physical measurements">
     {groups.map(({ title, rows }) => <section className="gm-profile-card gm-core-group" key={title}>
       <h3>{title}</h3>

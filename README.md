@@ -66,3 +66,10 @@ Build one playable month of My Career first, then one Story Career chapter. See 
 ## Project roadmap
 
 [Current milestones](docs/ROADMAP.md) · [Desktop build for Steam](docs/DESKTOP_BUILD.md) · [Global leagues and club growth](docs/GLOBAL_LEAGUES_AND_CLUB_GROWTH.md) · [Text-first Player Career](docs/PLAYER_CAREER.md)
+
+### Development audit and next releases
+- [League squad and matchday rules audit](docs/LEAGUE_ROSTER_RULES_AUDIT.md) (research, not yet enforced).
+- [Physical player profile](docs/PHYSICAL_PROFILE.md) and [ability badges](docs/PLAYER_ABILITY_BADGES.md).
+- [Tactical playbook roadmap](docs/TACTICAL_PLAYBOOK_ROADMAP.md), [academy navigation / affiliate roadmap](docs/YOUTH_ACADEMY.md).
+- [Private cloud account foundation](docs/CLOUD_ACCOUNTS_BETA.md) (disabled beta; existing offline careers do not need accounts).
+- [Recurring manager conversations roadmap](docs/MANAGER_CONVERSATIONS_ROADMAP.md).

@@ -44,3 +44,12 @@ Only authenticated local test sessions can read the world. The host is not allow
 - Replace SSR/dev loading with a compiled, pinned server-only simulation entry that can be deployed independently. Apply snapshot rules and world-local data to every engine operation; no single-player global roster mutations, seed/hidden scouting leakage or account IDs in projections.
 - Build private test UI for create/join, member/host controls, shared difficulty, Ready, own plans/roster, fixtures and result projections; implement refresh/retry/reconnect, accessibility, deadline/fallback, world calendars, complete round settlement and private transfers, in that order.
 - Then request a specific low-cost hosting/auth/storage proposal and conduct separate real two-device tests. Do not advertise or enable public online multiplayer on the strength of this loopback prototype.
+
+### Manager-to-manager contact in a shared league
+The requested in-game phone/email is a private channel between verified managers in the same
+world, not a way to access their real email addresses or phone numbers. Send only after explicit
+manager action; recipient can mute/block/report. Avoid public contact discovery. Trade proposal,
+counteroffer, acceptance and cancellation must be durable records and require both parties'
+explicit consent; verify roster, league, salary, deadline and registration on the server in one
+transaction. Do not allow free-form chat to execute trades automatically. Shared-world state
+must remain server-authoritative, with per-user message access checks and abuse/rate controls.

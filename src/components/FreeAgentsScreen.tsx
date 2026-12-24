@@ -1,4 +1,4 @@
-import { canSubmitFreeAgentOffer } from '../game/freeAgents';
+import { freeAgentDirectoryRows,freeAgentEvidence,type FreeAgentFilters } from '../game/freeAgentDirectory';
 import { defaultNegotiatedTerms } from '../game/contractNegotiation';
 import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useCurrency } from './useCurrency';
@@ -7,7 +7,7 @@ import { recruitmentRules } from '../data/recruitmentRules';
 import type { LeagueKey } from '../data/competitions';
 import { useMemo, useState, type ReactNode } from 'react';
 import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompare';
-import { filterRecruitmentMarket, shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
+import { shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
 import type { Position, Team } from '../types/basketball';
@@ -37,10 +37,18 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
   const [affordableOnly,setAffordableOnly]=useState(false);
   const shortlist = shortlistIds(recruitment.history);
-  const availableFreeAgents = filterRecruitmentMarket(market, query, position)
-    .filter((entry) => !shortlistedOnly || shortlist.includes(entry.player.id))
-    .filter(entry=>!affordableOnly||canSubmitFreeAgentOffer(entry.player,team,Boolean(nextSeason),{lastWage:entry.departure?.annualWage,replacementWageLimit:approvedWageLimit,negotiatedTerms:defaultNegotiatedTerms(entry,team)}).approved)
-    .sort((a, b) => a.player.name.localeCompare(b.player.name, 'en-GB') || a.player.id.localeCompare(b.player.id));
+  const [minAge,setMinAge]=useState('');
+  const [maxAge,setMaxAge]=useState('');
+  const [style,setStyle]=useState('');
+  const [sort,setSort]=useState<FreeAgentFilters['sort']>('name');
+  const clock=recruitment.clock??{season:nextSeason?nextSeason-1:publicGames?.season??1,day:0,clubGamesPlayed:0};
+  const styles=[...new Set(market.flatMap(({player})=>{
+    const known=freeAgentEvidence(recruitment.history,team.id,player.id,clock).style;
+    return known?[known]:[];
+  }))].sort();
+  const availableFreeAgents=freeAgentDirectoryRows({market,team,history:recruitment.history,clock,approvedWageLimit,
+    offseason:Boolean(nextSeason),filters:{query,position,shortlistedOnly,affordableOnly,style,sort,
+      minAge:minAge===''?undefined:Number(minAge),maxAge:maxAge===''?undefined:Number(maxAge)}});
   const publicStats = useMemo(() => publicRecruitmentIndex(history, new Set(market.map(({ player }) => player.id)), publicGames),
     [history, market, publicGames]);
   const openRosterSpots = Math.max(0, 14 - team.roster.length);
@@ -77,7 +85,7 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
             <p className="eyebrow">Market</p>
             <h3>Free agent pool</h3>
           </div>
-          <span className="chip">Sorted by name</span>
+          <span className="chip">{sort==='scouted'?'Most scouted first':sort==='age'?'Youngest first':'Sorted by name'}</span>
         </div>
 
         <div className="option-row recruitment-market-search">
@@ -85,19 +93,32 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
           <label>Position <select value={position} onChange={(event) => setPosition(event.target.value as Position | 'All')}>
             {['All', 'PG', 'SG', 'SF', 'PF', 'C'].map((value) => <option key={value}>{value}</option>)}
           </select></label>
+          <label>Minimum age <select value={minAge} onChange={e=>setMinAge(e.target.value)}>
+            <option value="">Any age</option>{Array.from({length:30},(_,i)=>i+16).map(age=><option key={age}>{age}</option>)}</select></label>
+          <label>Maximum age <select value={maxAge} onChange={e=>setMaxAge(e.target.value)}>
+            <option value="">Any age</option>{Array.from({length:30},(_,i)=>i+16).map(age=><option key={age}>{age}</option>)}</select></label>
+          <label>Scouted playing style <select value={style} onChange={e=>setStyle(e.target.value)}>
+            <option value="">Any style</option><option value="unknown">Unknown / not assessed</option>{styles.map(value=><option key={value}>{value}</option>)}</select></label>
+          <label>Sort free agents <select value={sort} onChange={e=>setSort(e.target.value as FreeAgentFilters['sort'])}>
+            <option value="name">Name A–Z</option><option value="scouted">Most scouted to least</option><option value="age">Youngest first</option></select></label>
           <label><input type="checkbox" checked={shortlistedOnly} onChange={(event) => setShortlistedOnly(event.target.checked)} /> Shortlisted only</label>
           <label><input type="checkbox" checked={affordableOnly} onChange={e=>setAffordableOnly(e.target.checked)}/> Can afford and register (opening terms)</label>
+          <button type="button" className="option-button" onClick={()=>{setQuery('');setPosition('All');setMinAge('');setMaxAge('');setStyle('');setAffordableOnly(false);setShortlistedOnly(false);setSort('name')}}>Clear filters</button>
           <small role="status">{availableFreeAgents.length} shown</small>
         </div>
         {matchInProgress && <p className="muted">Finish the match before making a contract offer.</p>}
 
         <div className="box-score-list full-box-score-list">
-          {availableFreeAgents.map(({ player, departure }) => {
+          {availableFreeAgents.map(({entry,knowledge}) => {
+            const {player, departure}=entry;
+            const opening=defaultNegotiatedTerms(entry,team);
             const shortlisted = shortlist.includes(player.id);
             return <div className="box-score-row" key={player.id}>
               <div className="free-agent-info">
                 <PlayerNameLink id={player.id} name={player.name}/>
                 <span>Age {player.age} · {player.position} · Unsigned · Agent {transferAgent(player).name}</span>
+                <span>{knowledge.style??'Unknown playing style'} · {knowledge.coverage}/{knowledge.total} current attributes scouted</span>
+                <span>Indicative opening terms: {formatMoney(opening.annualWage)}/year · {opening.yearsRemaining} yr · {opening.promisedMinutes} min/game (negotiable)</span>
                 {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
                 <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />
               </div>

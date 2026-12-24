@@ -29,7 +29,7 @@ export type TransferMove = Terms & {
 export type LoanReport = { sessions?: number; development?: number; games: number; minutes: number; points: number };
 export type TransferBook = {
   version: 1; clubId: string; season: number; serial: number; bids: ClubBid[]; moves: TransferMove[];
-  offer?: Approach; calls: Record<string, number>; lastGame?: number;
+  offer?: Approach; tradeBlock?: string[]; calls: Record<string, number>; lastGame?: number;
   races: { sellerId: string; playerId: string; rival: Bid; expires: number; announced?: boolean }[];
 };
 export const validTerms = (t: Terms) => !!t && Number.isInteger(t.fee) && t.fee >= 1000 && t.fee <= 1000000
@@ -112,6 +112,8 @@ export function transferBook({ team, history, clock, round }: Pick<TradeContext,
   fresh.bids = Array.isArray(prior.bids) ? prior.bids.filter(b => validOffer(b) && validClub(b) && running(b)
     && (b.original === undefined || (b.revised === true && validTerms(b.original)))
     && team.roster.some(p => p.id === b.playerId && !p.loan && !p.nextSeasonContract)) : [];
+  fresh.tradeBlock = [...new Set(Array.isArray(prior.tradeBlock) ? prior.tradeBlock.filter(id =>
+    typeof id === 'string' && team.roster.some(p => p.id === id && !p.loan && !p.nextSeasonContract)) : [])];
   fresh.calls = prior.calls && typeof prior.calls === 'object'
     ? Object.fromEntries(Object.entries(prior.calls).filter(([, until]) => Number.isInteger(until) && until > clock.clubGamesPlayed
       && until <= clock.clubGamesPlayed + 3)) : {};

@@ -125,3 +125,18 @@ test('the kit sits on top of every body, from the lightest to the heaviest', () 
     assert.ok(count > 1500 && through < count * .03, `${each.player.name}: ${through} of ${count} points of cloth are under the skin`);
   }
 });
+
+test('shortest and tallest athletes on the same court visibly differ by their exact listed height', () => {
+  const ranked = [...players].sort((a,b)=>a.size.height-b.size.height);
+  const [short,tall] = [ranked[0],ranked.at(-1)];
+  const height = each => {
+    const athlete = drawn(each), stature=each.size.height/100;
+    const skin=points(athlete,{...still,stature}).filter((_,i)=>model.part[i]===0);
+    const result=most(skin,1)-model.figure.sole*athlete.body.scale;
+    athlete.dispose();
+    return result;
+  };
+  const difference=height(tall)-height(short);
+  assert.ok(difference>.25,'different players must not be drawn at an identical scale');
+  assert.ok(Math.abs(difference-(tall.size.height-short.size.height)/100)<.02);
+});

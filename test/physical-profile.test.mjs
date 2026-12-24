@@ -6,7 +6,7 @@ const server = await createServer({ configFile: false, appType: 'custom', optimi
   server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 
-const { physicalProfile, physicalCourtEffects, heightFeetInches } = await server.ssrLoadModule('/src/game/physicalProfile.ts');
+const { physicalProfile, physicalCourtEffects, heightFeetInches, physicalProfileRows } = await server.ssrLoadModule('/src/game/physicalProfile.ts');
 const { playerSkills } = await server.ssrLoadModule('/src/game/playerSkills.ts');
 const { detailedSkills } = await server.ssrLoadModule('/src/game/courtSkills.ts');
 const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
@@ -21,6 +21,11 @@ test('combine measurements are repeatable, plausible in game and distinguish hei
     const p = derive(player);
     assert.deepEqual(derive(JSON.parse(JSON.stringify(player))), p);
     assert.ok(p.height >= 181 && p.height <= 219);
+    assert.ok(p.handLength >= 17 && p.handLength <= 28);
+    assert.ok(p.footLength >= 25 && p.footLength <= 36);
+    assert.ok(p.handSpan >= 18 && p.handSpan <= 26);
+    assert.ok(p.weight >= 70 && p.weight <= 126);
+    assert.ok(p.wingspan >= p.height - 2 && p.wingspan <= p.height + 16);
     assert.ok(p.reach > p.height && p.approachJump > p.standingJump);
     assert.ok(p.benchFive % 2.5 === 0 && p.legStrength <= 99);
   }
@@ -63,4 +68,28 @@ test('new fixtures apply body measurements in quick and live simulations, preser
   };
   assert.deepEqual(runLive(game), runLive(copy));
   assert.notDeepEqual(runLive(game), runLive(old));
+});
+
+
+test('descriptive physical measurements preserve legacy fields and protect unscouted profiles', () => {
+  const sample = roster[0], traits = detailedSkills(sample, playerSkills(sample)), saved = JSON.stringify(sample);
+  const body = derive(sample), aged = derive({...sample, age:sample.age+1});
+  for (const key of ['height','weight','wingspan','reach','handSpan','handLength','footLength']) assert.equal(body[key],aged[key],key);
+  const old = ({height,wingspan,reach,weight,handSpan,standingJump,approachJump,benchFive,legStrength}) =>
+    ({height,wingspan,reach,weight,handSpan,standingJump,approachJump,benchFive,legStrength});
+  assert.deepEqual(physicalCourtEffects(body),physicalCourtEffects(old(body)));
+  const rows = mode => Object.fromEntries(physicalProfileRows(sample,traits,mode).flatMap(g=>g.rows));
+  assert.ok(Object.values(rows('unknown')).every(v=>v==='Unknown'));
+  const familiar=rows('public');
+  assert.match(familiar.Height,/^\d+–\d+ cm$/);
+  assert.match(familiar.Weight,/^\d+–\d+ kg$/);
+  assert.ok(Object.entries(familiar).filter(([k])=>k!=='Height'&&k!=='Weight').every(([,v])=>v==='Unknown'));
+  const assessed=rows('assessed');
+  for(const key of ['Height','Weight','Wingspan','Hand length','Foot length','Running vertical']) assert.match(assessed[key],/^\d+–\d+ (cm|kg)$/);
+  assert.equal(assessed.Acceleration,'Unknown');
+  const exact=rows('exact');
+  assert.equal(exact['Foot length'],body.footLength+' cm');
+  assert.equal(exact['Hand length'],body.handLength+' cm');
+  assert.equal(exact.Acceleration,String(traits.acceleration));
+  assert.equal(JSON.stringify(sample),saved,'viewing measurements must never mutate an old save');
 });

@@ -104,3 +104,20 @@ test('every club in every league runs an academy with local fictional names; the
   assert.doesNotMatch(html, /£| FU/);
   assert.doesNotMatch(html, /there is no draft/);
 });
+
+test('role-specific view and full core ratings remain unknown until scout report, old reports remain readable', async () => {
+  const {positionSkills}=await vite.ssrLoadModule('/src/game/positionFamiliarity.ts');
+  const {skillLabels}=await vite.ssrLoadModule('/src/game/playerSkills.ts');
+  const prospect=fresh.prospects[0].player;
+  const report=scoutAcademyProspect(fresh,prospect.id,'staff-jalen-reece');
+  const bands=report.reports[0].bands;
+  assert.equal(bands.length,12);
+  assert.deepEqual(new Set(bands.map(b=>b.skill)),new Set(Object.keys(skillLabels)));
+  assert.ok(positionSkills[prospect.position].every(skill=>bands.some(b=>b.skill===skill)));
+  const render=academy=>renderToStaticMarkup(createElement(BritishAcademy,{academy,team:club,season:1,wageLimit:999999,onScout(){},onPromote(){}}));
+  assert.doesNotMatch(render(fresh),/Position-relevant ratings/);
+  assert.match(render(report),/Position-relevant ratings/);
+  assert.match(render(report),/All available core attributes \(12\/12\)/);
+  const older={...report,reports:[{...report.reports[0],bands:bands.slice(0,3)}]};
+  assert.match(render(older),/Refresh this report for all core attributes/);
+});

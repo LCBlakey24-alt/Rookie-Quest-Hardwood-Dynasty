@@ -6,6 +6,7 @@ import { mergeImpact, type ImpactLedger, type ImpactLoss } from './playerImpact'
 import { liveTime, mergeLivePeriods, quarterScores, startLiveCoaching, tickLiveCoaching, type LiveCoaching, type LiveReplay } from './liveCoaching';
 import type { LiveTeamFouls } from './liveTeamFouls';
 import type { PostgameLead } from './postgameStaff';
+import { mergeAbilityCounts, type AbilityCounts } from './playerBadges';
 import { mergeShotLines, type ShotLine } from './playerSkills';
 import { isPossessionEngine, LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
@@ -31,6 +32,7 @@ export type PlayerBoxScore = {
   assists: number;
   personalFouls?: number;
   shooting?: ShotLine;
+  abilityEvidence?: AbilityCounts; // new engine only; old fixtures do not acquire evidence retroactively.
 };
 
 export type SimulatedGameResult = {
@@ -410,6 +412,7 @@ export function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore
   for (const row of [...first, ...second, ...overtime]) {
     const prior = rows.get(row.playerId);
     const shooting = mergeShotLines(prior?.shooting, row.shooting);
+    const abilityEvidence = mergeAbilityCounts(prior?.abilityEvidence, row.abilityEvidence);
     rows.set(row.playerId, prior ? {
       ...prior, minutes: prior.minutes + row.minutes, points: prior.points + row.points,
       rebounds: prior.rebounds + row.rebounds, assists: prior.assists + row.assists,
@@ -417,6 +420,7 @@ export function combineBoxScores(first: PlayerBoxScore[], second: PlayerBoxScore
       ...(prior.personalFouls !== undefined || row.personalFouls !== undefined
         ? { personalFouls: (prior.personalFouls ?? 0) + (row.personalFouls ?? 0) } : {}),
       ...(shooting ? { shooting } : {}),
+      ...(abilityEvidence ? { abilityEvidence } : {}),
     } : { ...row });
   }
   return rotation.flatMap(({ playerId }) => rows.get(playerId) ?? []);

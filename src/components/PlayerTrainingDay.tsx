@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Player } from '../types/basketball';
 import { teamTrainingIntensities } from '../game/teamTrainingEffects';
 import { TRAINING_PERIODS, type TrainingLogEntry, type TrainingMonthDay } from '../game/teamTrainingPlan';
-import { playerTrainingProgrammes, playerTrainingSkills, trainingTarget, type PlayerTrainingAssignment, type PlayerTrainingTarget } from '../game/individualTrainingTargets';
+import { playerTrainingProgrammes, playerTrainingSkills, playerTrainingPositions, trainingTarget, type PlayerTrainingAssignment, type PlayerTrainingTarget } from '../game/individualTrainingTargets';
+import { adjacentPositions, positionFamiliarity, secondaryPositions } from '../game/positionFamiliarity';
 import { fixtureDate } from '../game/fixtureCalendar';
 
 type Props = {
@@ -31,9 +32,10 @@ export function PlayerTrainingDay({ players, date, busy, reports, onAssign }: Pr
       <label>Training player <select aria-label="Training player" value={player.id} onChange={event => { setSelected(event.target.value); setNotice(''); }}>
         {players.map(candidate => <option value={candidate.id} key={candidate.id}>{candidate.name} · {candidate.position}{assigned[candidate.id] ? ' · Assigned' : ''}</option>)}
       </select></label>
+      <p>Primary {player.position} · {secondaryPositions(player).length ? 'Secondary: ' + secondaryPositions(player).join(', ') : 'No secondary role mastered yet'} · {adjacentPositions(player.position).map(position => position + ' familiarity: ' + positionFamiliarity(player, position)).join(' · ')}</p>
       {player.injury && <p className="muted">Currently injured. The player will sit out if still injured when this drill runs.</p>}
       <AssignmentForm key={date.day + ':' + player.id + ':' + JSON.stringify(assigned[player.id] ?? null)}
-        assignment={assigned[player.id]} locked={noEdits}
+        player={player} assignment={assigned[player.id]} locked={noEdits}
         save={value => { onAssign(date.day, player.id, value); setNotice(value ? 'Individual assignment saved for ' + player.name + '.' : 'Assignment removed.'); }} />
       {notice && <p role="status" className="muted">{notice}</p>}
       {Object.keys(assigned).some(id => players.some(p => p.id === id)) && <>
@@ -50,20 +52,21 @@ export function PlayerTrainingDay({ players, date, busy, reports, onAssign }: Pr
   </section>;
 }
 
-function AssignmentForm({ assignment, locked, save }: {
+function AssignmentForm({ player, assignment, locked, save }: {
+  player:Player;
   assignment?: PlayerTrainingAssignment; locked: boolean; save: (value?: PlayerTrainingAssignment) => void;
 }) {
   const [draft, setDraft] = useState<PlayerTrainingAssignment>(assignment ?? {period:'afternoon', target:{kind:'programme',id:'offence'}, intensity:'Light'});
-  const targetOptions = draft.target.kind === 'programme' ? playerTrainingProgrammes : playerTrainingSkills;
+  const targetOptions = draft.target.kind === 'programme' ? playerTrainingProgrammes : draft.target.kind === 'position' ? Object.fromEntries(adjacentPositions(player.position).map(p=>[p,playerTrainingPositions[p]])) : playerTrainingSkills;
   const setKind = (kind: PlayerTrainingTarget['kind']) => setDraft({...draft,
-    target: kind === 'programme' ? {kind,id:'offence'} : {kind,id:'corner'}});
+    target: kind === 'programme' ? {kind,id:'offence'} : kind==='position' ? {kind,id:adjacentPositions(player.position)[0]} : {kind,id:'corner'}});
   if (locked) return assignment ? <p>{trainingTarget(assignment.target)?.label} · {assignment.period} · {assignment.intensity}</p> : null;
   return <fieldset className="team-training-slots">
     <legend>Individual assignment</legend>
     <div className="team-training-slot">
       <label>Focus type <select aria-label="Focus type" value={draft.target.kind}
-        onChange={event => setKind(event.target.value === 'skill' ? 'skill' : 'programme')}>
-        <option value="programme">Broad programme</option><option value="skill">Specific skill</option>
+        onChange={event => setKind(event.target.value === 'position' ? 'position' : event.target.value === 'skill' ? 'skill' : 'programme')}>
+        <option value="programme">Broad programme</option><option value="skill">Specific skill</option><option value="position">Adjacent position practice</option>
       </select></label>
       <label>Individual focus <select aria-label="Individual focus" value={draft.target.id} onChange={event => {
         const candidate = {...draft.target, id:event.target.value};

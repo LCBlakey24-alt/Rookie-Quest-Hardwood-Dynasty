@@ -13,6 +13,7 @@
     "kits:check": "node scripts/uniforms/check.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "@vitejs/plugin-react": "^4.7.0",
     "fflate": "0.8.2",
     "lucide-react": "^0.542.0",

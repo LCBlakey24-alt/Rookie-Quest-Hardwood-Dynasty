@@ -190,6 +190,7 @@ export function registerMove(d: TransferDesk, book: TransferBook, seller: Transf
     fromLeague: seller.league, toLeague: buyer.league,
     fee: t.fee, minutes: t.minutes, annualWage: contract.annualWage };
   const transferMarket = { ...book, moves: [...book.moves, move],
+    tradeBlock: book.tradeBlock?.filter(id => id !== p.id),
     bids: book.bids.filter(b => b.playerId !== p.id), races: book.races.filter(r => r.playerId !== p.id),
     offer: book.offer?.playerId === p.id ? undefined : book.offer };
   return reconcileRivalBids(d.context, { team: managed, history: { ...pruneRoom(history, managed), rivalRosters,

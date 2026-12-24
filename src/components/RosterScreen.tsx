@@ -3,7 +3,7 @@ import { normaliseRotation } from '../game/rotation';
 import { aggregateSeasonPlayers, type SeasonPlayerRow } from '../game/seasonPlayerStats';
 import { PlayerPortrait } from './PlayerPortrait';
 import { useDossierWarmup, useSquadWarmup } from './useStudioPortrait';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getTeamProfile } from '../data/teamProfiles';
 import { derivePlayerAttributes, getAttributeLabel, type AttributeKey } from '../game/playerAttributes';
 import type { SimulatedGameResult } from '../game/simulateGame';
@@ -17,6 +17,7 @@ type RosterScreenProps = {
   results: SimulatedGameResult[];
   profileData: ProfileData;
   room?: ProfileRoom;
+  academy?: ReactNode;
   /** Club titles including those won during the career; defaults to the club's fixed record. */
   titles?: number;
   onChangePlayerPosition: (playerId: string, position: Player['position']) => void;
@@ -35,7 +36,8 @@ const sorts = ['Role', 'MIN', 'OVR', 'POT', 'Age', 'PPG'] as const;
 
 const featuredAttributes: AttributeKey[] = ['shooting', 'finishing', 'passing', 'rebounding', 'perimeterDefence', 'basketballIq'];
 
-export function RosterScreen({ team, results, profileData, room, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
+export function RosterScreen({ team, results, profileData, room, academy, onChangePlayerPosition, titles = team.championships }: RosterScreenProps) {
+  const [academyOpen,setAcademyOpen]=useState(false);
   const [filter, setFilter] = useState<'All' | 'Starters' | 'Tired' | 'Injured' | 'High Upside'>('All');
   const [position, setPosition] = useState<Player['position'] | ''>('');
   const [sortBy, setSortBy] = useState<typeof sorts[number]>('Role');
@@ -67,6 +69,8 @@ export function RosterScreen({ team, results, profileData, room, onChangePlayerP
     setSelectedPlayerId(id);
   }
   if (selectedPlayer) return <PlayerProfileScreen player={selectedPlayer} team={team} data={profileData} room={room} back={() => setSelectedPlayerId(null)} />;
+
+  if (academyOpen && academy) return <section className="roster-screen"><div className="action-row"><button type="button" onClick={()=>setAcademyOpen(false)} data-controller-back>Back to senior squad</button></div>{academy}</section>;
 
   const culture = clubCulture(team);
   const profile = culture && getTeamProfile(team.id);
@@ -106,6 +110,7 @@ export function RosterScreen({ team, results, profileData, room, onChangePlayerP
           <h3>{team.name} squad</h3>
           <p className="muted">{team.playStyle} · {team.roster.length} players · {starters} starters</p>
         </div>
+        {academy&&<button type="button" className="secondary-action" onClick={()=>setAcademyOpen(true)}>Academy &amp; Youth Players</button>}
         <RosterComparison team={team} roster={sortedRoster} first={filteredRoster[0]} plan={plan}
           lines={lines} season={profileData.season} openTactics={profileData.openTactics} />
       </div>
