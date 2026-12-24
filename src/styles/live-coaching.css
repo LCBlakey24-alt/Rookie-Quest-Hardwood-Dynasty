@@ -113,6 +113,10 @@
 }
 .broadcast-team[data-side="away"] > strong { grid-column: 1; grid-row: 1; }
 .broadcast-detail { grid-column: 1 / -1; color: var(--ui-10); font-size: .84rem; }
+.broadcast-timeouts { position: absolute; inset-block-end: .38rem; inset-inline-start: clamp(10px, 2.15cqi, 32px); display: flex; gap: .22rem; }
+.broadcast-team[data-side="away"] .broadcast-timeouts { inset-inline: auto clamp(10px, 2.15cqi, 32px); }
+.broadcast-timeouts i { width: 1.05rem; height: .2rem; border-radius: 1px; background: var(--ui-11); opacity: .24; }
+.broadcast-timeouts i[data-left="true"] { background: #ffca82; opacity: 1; }
 .broadcast-clock {
   display: grid;
   gap: .28rem;
@@ -190,6 +194,38 @@
 .live-coaching-page .broadcast-desk .secondary-action:disabled { opacity: .65; }
 .live-coaching-page .live-coaching a:focus-visible { outline: 2px solid #ffe0a3; outline-offset: 2px; }
 .live-clock-controls svg, .broadcast-feed-header h2 svg { width: 1.05em; height: 1.05em; flex: none; }
+.timeout-button b { min-width: 1.45em; padding: .02em .3em; border-radius: 3px; color: var(--ui-1); background: #ffca82; font-variant-numeric: tabular-nums; }
+.live-clock-controls .timeout-button { color: var(--ui-11); background: var(--ui-4); border: 1px solid var(--ui-7); }
+.live-clock-controls .timeout-button:hover:not(:disabled) { border-color: var(--ui-9); }
+.live-clock-controls .timeout-button:disabled { opacity: .65; }
+.live-clock-controls .timeout-button[aria-pressed="true"] { color: var(--ui-1); background: #ffca82; border-color: #ffca82; }
+.timeout-button[aria-pressed="true"] b { color: #ffca82; background: var(--ui-1); }
+.live-clock-controls .timeout-button[data-urged="true"]:not(:disabled) { border-color: #ffca82; box-shadow: 0 0 0 1px #ffca82; }
+.timeout-desk {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.1fr) auto;
+  align-items: center;
+  gap: .6rem 1rem;
+  padding: .7rem .85rem;
+  border: 1px solid var(--ui-6);
+  border-top: 0;
+  border-inline-start: .28rem solid #ffca82;
+  background: var(--ui-3);
+}
+.timeout-desk[data-mine="false"] { grid-template-columns: minmax(0, 1fr); }
+.timeout-desk h2 { display: flex; align-items: center; gap: .4em; margin: 0; font: 800 1.35rem/1.1 "Barlow Condensed", system-ui, sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+.timeout-desk h2 svg { width: .95em; height: .95em; flex: none; color: #ffca82; }
+.timeout-desk p { margin: .2rem 0 0; color: var(--ui-10); font-size: .9rem; line-height: 1.35; }
+.timeout-talks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.timeout-talks button { display: grid; align-content: start; justify-items: start; gap: .15rem; margin: 0; padding: .5rem .65rem; min-height: 44px; text-align: start; font: inherit; color: var(--ui-11); background: var(--ui-4); border: 1px solid var(--ui-7); }
+.timeout-talks strong { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; font-size: 1rem; }
+.timeout-talks em { font-size: .75rem; font-style: normal; font-weight: 700; color: #ffca82; }
+.timeout-talks span { color: var(--ui-10); font-size: .84rem; font-weight: 500; line-height: 1.3; }
+.timeout-talks button:hover { border-color: var(--ui-9); }
+.timeout-talks button[aria-pressed="true"] { background: var(--ui-5); border-color: #ffca82; box-shadow: inset 0 0 0 1px #ffca82; }
+.timeout-cancel { margin: 0; min-height: 44px; width: auto; }
+@media (max-width: 1000px) { .timeout-desk { grid-template-columns: minmax(0, 1fr); } .timeout-cancel { justify-self: start; } }
+@media (max-width: 620px) { .timeout-talks { grid-template-columns: minmax(0, 1fr); } }
 .coaching-hint { margin-inline-start: auto; gap: .3rem; }
 .coaching-hint a { color: var(--ui-11); text-decoration: none; border: 1px solid var(--ui-7); }
 .coaching-hint a:hover { background: var(--ui-5); }

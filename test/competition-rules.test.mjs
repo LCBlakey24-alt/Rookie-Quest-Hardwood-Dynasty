@@ -84,7 +84,7 @@ test('the fourth defensive team foul puts the opponent in the bonus, not on the 
 
 test('a BSBL coached game records foul and bonus events, reconciles free throws and survives save/reload', () => {
   // A game in which a side reaches the bonus and somebody is fouled on a three.
-  const rng = createSeededRng(3);
+  const rng = createSeededRng(4);
   const match = startMatch(teams[0], teams[1], { tipOffOnly: true, competitionRulesId: BSBL_RULES.id });
   let state = startLiveCoaching(match, 'home');
   for (let i = 0; i < 120 && !liveTime(state).finished; i++) {

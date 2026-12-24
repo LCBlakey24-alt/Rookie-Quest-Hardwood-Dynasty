@@ -669,7 +669,7 @@ Basketball IQ is worth a modest edge. The same 500 BSBL games were played three 
 
 The automatic rotation used to put on whichever five were furthest behind their planned minutes, every minute. The totals came out right, but about three players a side changed each minute, and a starter's usual spell on the floor was a minute and a half.
 
-From engine 8 a coach looks at the bench at the start of a period and every second minute after it. Somebody comes off only when a teammate on the bench is at least two minutes further behind their share. Foul-outs, workload caps and the manager's own changes still take effect at once. Engines 3 to 7 are unchanged, and a match that was already under way finishes on the engine it started with. `src/game/liveCoaching.ts` keeps who is on the floor in `onCourt`, which is saved with a match in progress and checked when it loads.
+From engine 8 a coach looks at the bench at the start of a period, every second minute after it and at a timeout. Somebody comes off only when a teammate on the bench is at least two minutes further behind their share. Foul-outs, workload caps and the manager's own changes still take effect at once. Engines 3 to 7 are unchanged, and a match that was already under way finishes on the engine it started with. `src/game/liveCoaching.ts` keeps who is on the floor in `onCourt`, which is saved with a match in progress and checked when it loads.
 
 Five hundred matches on the same seeds, half under BSBL rules and half under NABL rules:
 
@@ -683,3 +683,22 @@ Five hundred matches on the same seeds, half under BSBL rules and half under NAB
 | Average strain of the players on court | 3.0 | 5.0 |
 
 Longer stints mean players on the floor are a little more tired, so resting somebody is now a real choice.
+
+### Timeouts and momentum
+
+Engine 8 also has timeouts. `src/game/timeouts.ts` holds the allowances, what a talk is worth and when a rival coach stops the game. None of it draws a random number, so Quick Sim and Coach Live still play identical matches when the staff make the calls.
+
+- **Momentum** is the recent margin, the last minute weighing most. It moves a side's shooting by three percentage points at the very most, and a timeout or a break sets it back to zero.
+- **A talk** adds up to four points of weekly-preparation strength for two minutes.
+- **Rest:** everybody loses two points of strain.
+
+Fifteen hundred seeded matches in each set-up, half under BSBL rules and half under NABL rules:
+
+| | Nobody calls any | Both staffs | Only the home side | Only the visitors |
+| --- | --- | --- | --- | --- |
+| Home wins | 56.5% | 58.6% | 60.0% | 55.1% |
+| Average home margin | +2.0 | +2.6 | +3.0 | +1.3 |
+| Total points | 119.3 | 119.5 | not kept | not kept |
+| Timeouts per match | 0 | 2.3 home, 2.6 away | 2.1 | 2.4 |
+
+So a side that uses its timeouts gains about a point a match over one that never does. Scoring and the spread of results did not change. A win rate from this many matches can be out by about two and a half points.

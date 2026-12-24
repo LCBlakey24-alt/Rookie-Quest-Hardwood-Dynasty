@@ -10,7 +10,7 @@ const { teams } = await vite.ssrLoadModule('/src/data/teams.ts');
 const { startMatch } = await mod('simulateGame');
 const { BSBL_RULES, NABL_RULES } = await mod('competitionRules');
 const { createSeededRng } = await mod('rng');
-const { startLiveCoaching, tickLiveCoaching, liveTime, finishLiveCoaching, selectLiveFive, setLiveFive, validLiveCoaching } = await mod('liveCoaching');
+const { dueTimeouts, startLiveCoaching, tickLiveCoaching, liveTime, finishLiveCoaching, selectLiveFive, setLiveFive, validLiveCoaching } = await mod('liveCoaching');
 
 /** A whole match on the automatic rotation: who was on in each minute, and the minute of the period it was. */
 function played(home, away, rules, seed, engineVersion) {
@@ -19,7 +19,7 @@ function played(home, away, rules, seed, engineVersion) {
   const minutes = [];
   while (!liveTime(live).finished) {
     const into = live.periods.at(-1).minutes, fouled = live.personalFouls;
-    minutes.push({ into, home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away'), fouled });
+    minutes.push({ into, home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away'), fouled, stopped: dueTimeouts(match, live).length > 0 });
     live = tickLiveCoaching(match, live, rng, true);
   }
   return { match, live, minutes, result: finishLiveCoaching(match, live) };
@@ -44,9 +44,9 @@ test('from engine 8 the automatic rotation plays people in stints instead of cha
       // The starters start, and five are on in every minute.
       assert.deepEqual([...now.minutes[0][end]].sort(), now.match[end].rotation.filter(row => row.isStarter).map(row => row.playerId).sort());
       assert.ok(now.minutes.every(minute => minute[end].length === 5 && new Set(minute[end]).size === 5));
-      // Nobody is taken off between the coach's looks at the bench unless they have fouled out.
+      // Nobody is taken off between the coach's looks at the bench, a timeout included, unless they have fouled out.
       now.minutes.forEach((minute, i) => {
-        if (!i || minute.into % 2 === 0) return;
+        if (!i || minute.into % 2 === 0 || minute.stopped) return;
         const off = now.minutes[i - 1][end].filter(id => !minute[end].includes(id)), limit = rules === NABL_RULES ? 6 : 5;
         assert.ok(off.every(id => (minute.fouled?.[end]?.[id] ?? 0) >= limit), `${off} left the floor in the middle of a stint`);
       });
@@ -84,7 +84,7 @@ test('a saved match carries who is on the floor, continues the same way after a 
     assert.equal(validLiveCoaching({ ...straight, onCourt: { ...straight.onCourt, home } }, match, teams[0].id), false);
   }
   // A match begun before engine 8 has no such record and is still a good save.
-  const { onCourt: _onCourt, ...older } = straight;
+  const { onCourt: _onCourt, timeouts: _timeouts, ...older } = straight;
   assert.ok(validLiveCoaching(older, { ...match, engineVersion: 7 }, teams[0].id));
 });
 

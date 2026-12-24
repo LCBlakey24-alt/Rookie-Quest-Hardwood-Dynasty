@@ -4,7 +4,7 @@ import { naturalClock } from './courtClock';
 import { footAt, planFeet, type Fall, type Feet, type Walk } from './courtFeet';
 import { atLine, ballPath, lineLayout, playerPath, reboundCatch, releaseAt, serveSpot, shooter, shot, type BallPhase, type Point, type Side, type Transition } from './courtMotion';
 import { toFloor, type Vec } from './courtStage';
-import { throwsMade, type CourtAction, type CourtFrame } from './courtTape';
+import { isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import { armsFor, numberSteps, type Arm, type Call, type Code, type Contact } from './officialSignals';
 
 // The three referees of a match: who they are, where they stand and run, and what they signal and when. Every league in the
@@ -75,7 +75,7 @@ const angleAt = (values: Line, s: number) => { const p = clamp(s / tick, 0, valu
 
 /** The next play after this one that is not a substitution, in the same period. It says whether shots follow a foul. */
 export function followed(frames: readonly CourtFrame[], position: number) {
-  const next = frames.slice(position + 1).find(({ action }) => action.kind !== 'substitution');
+  const next = frames.slice(position + 1).find(({ action }) => !isPause(action));
   return next?.period === frames[position]?.period ? next : undefined;
 }
 
@@ -102,7 +102,7 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
   const crew = crewFor(fixture.rules), { code } = crew, frame = frames[position] as CourtFrame | undefined, before = frames[previous] as CourtFrame | undefined;
   const a = to.action, path = ballPath(from, to), clock = naturalClock(from, to), seconds = a ? clock.seconds : 0;
   const until = (phase: BallPhase) => path.filter(step => step.phase === phase).at(-1)?.offset;
-  const launch = timing?.launch ?? clock.at(a?.kind === 'rebound' ? reboundCatch : a && a.kind !== 'substitution' ? releaseAt(from, to) : 1);
+  const launch = timing?.launch ?? clock.at(a?.kind === 'rebound' ? reboundCatch : a && !isPause(a) ? releaseAt(from, to) : 1);
   const arrival = timing?.arrival ?? clock.at(until('shot') ?? until('swat') ?? until('strip') ?? until('board') ?? until('spill') ?? 1);
   const count = Math.ceil((seconds + tail) / tick) + 1, line = () => new Float32Array(count);
 
@@ -140,7 +140,7 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
   /** The referee whose part of the floor this is. The Lead has the area under the basket. */
   const nearest = ([x, z]: readonly [number, number]) => x * posting.end > 8.6 && Math.abs(z) < 4.4 ? holder('lead') : z * posting.strong >= 0 ? holder('trail') : holder('centre');
 
-  const live = !!a && !['substitution', 'freeThrows', 'rebound'].includes(a.kind);
+  const live = !!a && !isPause(a) && !['freeThrows', 'rebound'].includes(a.kind);
   if (live) {
     // The ball has to stay on the Centre's side before the Lead moves, and a shot sends everyone's eyes to the ring instead.
     for (let i = 0, since = -1; i * tick < launch; i++) {
@@ -205,8 +205,9 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
     if (code === 'world') call(who, { name: 'substitution' }, .1, .85);
     call(who, { name: 'beckon' }, code === 'world' ? .9 : .15, code === 'world' ? 2.3 : 1.55);
   }
+  else if (a.kind === 'timeout') call(holder('trail'), { name: 'timeout' }, .15, 2.4);
   // Play that was stopped by a whistle starts again on a referee's hand.
-  const stopped = before?.action.kind === 'turnover' || (before?.action.kind === 'foul' && !throwing) || before?.action.kind === 'substitution';
+  const stopped = before?.action.kind === 'turnover' || (before?.action.kind === 'foul' && !throwing) || (!!before && isPause(before.action));
   if (live && !cut && stopped) call(holder('trail'), { name: 'chop' }, 0, .8);
 
   // ---- Walking, running and standing.
@@ -228,6 +229,8 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
         if (!desk) { const wx = x * .72 - x, wz = -5.6 - z, far = Math.hypot(wx, wz) || 1, go = Math.min(far, 4.6); desk = [x + wx / far * go, z + wz / far * go]; }
         [px, pz] = desk;
       } else if (report?.who === who && s < report.from && s > launch) [px, pz] = [x, z];
+      // The benches empty and fill along that sideline while the game is stopped, so the crew keep to the floor.
+      if (a && isPause(a)) pz = Math.max(pz, -3.6);
       const soon = Math.min(count - 1, i + 12);
       // A long run goes up the outside, clear of the players, and nobody stands where a player is about to be.
       if (Math.abs(px - x) > 6) pz = sideOf(now, who) * (duty === 'trail' ? 6.6 : 7.2);
@@ -242,8 +245,11 @@ export function planCrew(fixture: Fixture, { frames, position, previous, move: {
       // Give way to anyone about to come through.
       for (const person of [...people, ...tracks]) for (const k of [i, soon]) {
         const ax = x + (k - i) * tick * dx * .6 - person.x[k], az = z + (k - i) * tick * dz * .6 - person.z[k], gap = Math.hypot(ax, az) || .01;
-        if (gap < 1.35) { const push = (1.35 - gap) * 4.2; wx += ax / gap * push; wz += az / gap * push + Math.sign(z || 1) * push * .5; }
+        if (gap < 1.35) { const push = (1.35 - gap) * 4.2; wx += ax / gap * push; wz += az / gap * push + (a && isPause(a) ? 1 : Math.sign(z || 1)) * push * .5; }
       }
+      // However crowded it gets, there are people sitting past the sideline.
+      const room = Math.max(0, 8.3 - Math.abs(z)) * 3;
+      if (wz * z > 0 && Math.abs(wz) > room) wz = Math.sign(wz) * room;
       const change = Math.hypot(wx - dx, wz - dz), most = (Math.hypot(wx, wz) > Math.hypot(dx, dz) ? 5.2 : 7.5) * tick, keep = change > most ? most / change : 1;
       dx += (wx - dx) * keep; dz += (wz - dz) * keep;
       if (i) { x += dx * tick; z += dz * tick; }

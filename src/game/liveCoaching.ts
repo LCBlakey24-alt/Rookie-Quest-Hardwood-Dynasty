@@ -9,6 +9,7 @@ import { isPossessionEngine, playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
 import { breakStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
 import type { TacticalSettings } from './tactics';
+import { afterMinute, canCallTimeout, coachesTimeout, momentumLift, newTimeouts, talkEdge, timeoutRest, timeoutTalks, validTimeouts, type DueTimeout, type TimeoutBook, type TimeoutTalk } from './timeouts';
 
 type End = 'home' | 'away';
 type Side = MatchAtBreak[End];
@@ -49,6 +50,8 @@ export type LiveCoaching = {
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
   /** Who finished the last minute on the floor. Engine 8 keeps them on for a stint. Matches begun before it lack this. */
   onCourt?: Record<End, string[]>;
+  /** Timeouts, and which way the game is running. Matches begun before engine 8 lack it and have neither. */
+  timeouts?: TimeoutBook;
 };
 
 const blank = (): LiveQuarter => ({ homeScore: 0, awayScore: 0, homeBoxScore: [], awayBoxScore: [], minutes: 0 });
@@ -85,6 +88,39 @@ export function liveMinutesPlayed(live: LiveCoaching, end: End) {
   const played = new Map<string, number>();
   for (const period of live.periods) for (const row of period[box(end)]) played.set(row.playerId, (played.get(row.playerId) ?? 0) + row.minutes);
   return played;
+}
+
+const moment = (live: LiveCoaching) => ({ ...liveTime(live), rules: live.rules });
+
+/** Who stops the game before the next minute, and what they tell their players. It depends on nothing but the match so far. */
+export function dueTimeouts(match: MatchAtBreak, live: LiveCoaching): DueTimeout[] {
+  const book = live.timeouts;
+  if (!book || (match.engineVersion ?? 0) < 8) return [];
+  const now = moment(live), minutes = live.periods.at(-1)!.minutes;
+  if (now.finished) return [];
+  return (['home', 'away'] as const).flatMap((side): DueTimeout[] => {
+    const talk = side === live.sides && !book.staff ? canCallTimeout(book, side, now, minutes) ? book.called : undefined
+      : coachesTimeout(book, side, now, minutes, side === 'home' ? now.home - now.away : now.away - now.home);
+    return talk ? [{ side, talk }] : [];
+  });
+}
+
+/** The manager asks for a timeout before the next minute, changes what they will say, or takes the request back. */
+export function callTimeout(match: MatchAtBreak, live: LiveCoaching, talk: TimeoutTalk | null): LiveCoaching {
+  const book = live.timeouts;
+  if (!book || book.staff) return live;
+  const { called: _called, ...rest } = book;
+  void _called;
+  if (!talk) return book.called ? { ...live, timeouts: rest } : live;
+  return canCallTimeout(book, live.sides, moment(live), live.periods.at(-1)!.minutes) && Object.hasOwn(timeoutTalks, talk) ? { ...live, timeouts: { ...rest, called: talk } } : live;
+}
+
+/** Who decides when the manager's side stops the game. */
+export function setTimeoutCaller(live: LiveCoaching, staff: boolean): LiveCoaching {
+  if (!live.timeouts || live.timeouts.staff === staff) return live;
+  const { called: _called, ...rest } = live.timeouts;
+  void _called;
+  return { ...live, timeouts: { ...rest, staff } };
 }
 
 function managedMinute(match: MatchAtBreak, live: LiveCoaching, end: End, ordered: string[]) {
@@ -127,7 +163,7 @@ export function eligibleLivePlayers(match: MatchAtBreak, live: LiveCoaching) {
 }
 
 /** From engine 8 nobody is taken off until somebody on the bench is this many minutes further behind their share than they
- * are, and a coach looks at the bench at the start of a period and every second minute after it. Before it the five furthest
+ * are, and a coach looks at the bench at the start of a period, every second minute after it and at a timeout. Before it the five furthest
  * behind played each minute, which changed about three of them every minute. */
 const stintMargin = 2;
 
@@ -136,7 +172,7 @@ function liveRotationOrder(match: MatchAtBreak, live: LiveCoaching, end: End) {
   const ids = new Set((side.workload === undefined ? permitted(side) : side.team.roster).map((p) => p.id));
   const played = liveMinutesPlayed(live, end);
   const { total } = liveTime(live);
-  const staying = (match.engineVersion ?? 0) >= 8 ? live.onCourt?.[end] : undefined, settled = live.periods.at(-1)!.minutes % 2 === 1;
+  const staying = (match.engineVersion ?? 0) >= 8 ? live.onCourt?.[end] : undefined, settled = live.periods.at(-1)!.minutes % 2 === 1 && !dueTimeouts(match, live).length;
   const priority = (entry: Side['rotation'][number]) =>
     (entry.minutes / (regulationPeriods(live.rules) * quarterLength(live.rules))) * (total + 1) - (played.get(entry.playerId) ?? 0) + (!total && entry.isStarter ? 5 : 0)
     + (staying?.includes(entry.playerId) ? settled ? 1000 : stintMargin : 0);
@@ -172,6 +208,7 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
 
 export function startLiveCoaching(match: MatchAtBreak, sides: End): LiveCoaching {
   return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment,
+    ...((match.engineVersion ?? 0) >= 8 ? { timeouts: newTimeouts() } : {}),
     ...((isNABLRules(match.competitionRulesId) || isCollegeRules(match.competitionRulesId)) ? { rules: match.competitionRulesId } : {}),
     ...(usesCompetitionClock(match.competitionRulesId) ? { teamFouls: newTeamFouls(), personalFouls: newPersonalFouls() } : {}) };
 }
@@ -201,7 +238,8 @@ function addBox(match: MatchAtBreak, current: LiveQuarter, part: MatchPeriod) {
 }
 
 export function previewLiveAdjustment(match: MatchAtBreak, live: LiveCoaching) {
-  if (!live.adjustment) return noAdjustment;
+  // Explaining the plan is what a timeout is for, and both coaches get to.
+  if (!live.adjustment || dueTimeouts(match, live).length) return noAdjustment;
   const side = match[live.sides];
   return nextPlanAdjustment(side.tactics, live.appliedPlan?.tactics ?? side.tactics, live.tactics,
     live.adjustment, side.preparation?.playCoach?.preferredPlay);
@@ -228,26 +266,34 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     return managedMinute(match, state, end, order)?.available ?? order;
   };
   const manualApplied = state.manualFive !== null && state.manualFive === (state.sides === 'home' ? homeFive : awayFive);
+  const due = dueTimeouts(match, state), talkFor = (end: End) => due.find(({ side }) => side === end)?.talk ?? state.timeouts?.talks[end]?.talk;
+  // A run counts for nothing once everybody has stood at the bench.
+  const lift = due.length || !time.remaining ? undefined : state.timeouts;
+  const rested = (strain: CourtStrain): CourtStrain => due.length ? Object.fromEntries(Object.entries(strain).map(([id, value]) => [id, Math.max(0, value - timeoutRest)])) : strain;
   const strainAtTip = match.onCourtFatigue ? {
-    home: liveStrainForNextMinute(state, 'home'), away: liveStrainForNextMinute(state, 'away'),
+    home: rested(liveStrainForNextMinute(state, 'home')), away: rested(liveStrainForNextMinute(state, 'away')),
   } : undefined;
   const starters = time.total ? state.starters : { home: homeFive, away: awayFive };
   const adjustment = previewLiveAdjustment(match, state);
-  const useSide = (end: End, five: string[]): Side => ({
+  const useSide = (end: End, five: string[]): Side => {
+    const learning = end === state.sides ? adjustment : noAdjustment, talk = talkFor(end), told = talk ? talkEdge[talk] : { attack: 0, defence: 0 };
+    return {
     ...match[end],
+    ...(lift?.momentum ? { form: (match[end].form ?? 0) + momentumLift(lift, end) } : {}),
     ...(strainAtTip ? { strain: strainAtTip[end] } : {}),
     tactics: end === state.sides ? state.tactics : match[end].tactics,
-    ...(end === state.sides && (adjustment.attack || adjustment.defence) ? {
+    ...(learning.attack || learning.defence || talk ? {
       preparation: {
         ...match[end].preparation,
-        attack: (match[end].preparation?.attack ?? 0) - adjustment.attack * adjustmentPrepPenalty,
-        defence: (match[end].preparation?.defence ?? 0) - adjustment.defence * adjustmentPrepPenalty,
+        attack: (match[end].preparation?.attack ?? 0) + told.attack - learning.attack * adjustmentPrepPenalty,
+        defence: (match[end].preparation?.defence ?? 0) + told.defence - learning.defence * adjustmentPrepPenalty,
       },
     } : {}),
     rotation: match[end].rotation.map((p) => ({
       ...p, minutes: Number(five.includes(p.playerId)), isStarter: starters[end].includes(p.playerId),
     })),
-  });
+    };
+  };
   const home = useSide('home', homeFive);
   const away = useSide('away', awayFive);
   const mark = `${livePeriodLabel(index, state.rules)} · ${(index < regulationPeriods(state.rules) ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes) - periods[index].minutes}:00`;
@@ -261,6 +307,11 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   };
   const appliedPlan = { five: state.sides === 'home' ? homeFive : awayFive, manual: manualApplied, tactics: state.tactics };
   if (!silent) {
+    due.forEach(({ side, talk }, i) => {
+      const five = side === 'home' ? homeFive : awayFive;
+      // Two coaches with the same idea stop the game once.
+      report({ line: `${mark} · Timeout, ${match[side].team.name}. ${timeoutTalks[talk].line}` }, i || !five.length ? undefined : { kind: 'timeout', side, playerId: five[0] });
+    });
     const prior = state.appliedPlan;
     const own = match[state.sides];
     const oldTactics = prior?.tactics ?? own.tactics;
@@ -268,8 +319,24 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     const players = (ids: string[]) => ids.map((id) => own.team.roster.find((p) => p.id === id)?.name ?? id).join(', ');
     const out = oldFive.filter((id) => !appliedPlan.five.includes(id));
     const entering = appliedPlan.five.filter((id) => !oldFive.includes(id));
-    if (appliedPlan.manual && entering.length) report({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` },
-      out.length ? { kind: 'substitution', side: state.sides, playerId: out[0], secondaryId: entering[0] } : undefined);
+    const manual = appliedPlan.manual && entering.length > 0;
+    // Everybody who changes does it in the same stoppage, and at a timeout that is the timeout.
+    let shown = due.length > 0;
+    if (manual) {
+      report({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` },
+        out.length && !shown ? { kind: 'substitution', side: state.sides, playerId: out[0], secondaryId: entering[0] } : undefined);
+      shown ||= out.length > 0;
+    }
+    // From engine 8 players stay on for a stint, so the bench's own changes are worth telling. Between periods nobody sees them.
+    const routine = time.remaining && state.onCourt ? (['home', 'away'] as const).filter(end => !(manual && end === state.sides)).flatMap(end => {
+      const was = state.onCourt![end], five = end === 'home' ? homeFive : awayFive, on = five.filter(id => !was.includes(id)), off = was.filter(id => !five.includes(id));
+      return on.length && off.length ? [{ end, on, off }] : [];
+    }) : [];
+    if (routine.length) {
+      const named = (end: End, ids: string[]) => ids.map(id => match[end].team.roster.find(p => p.id === id)?.name ?? id).join(', ');
+      report({ line: `${mark} · ${routine.map(({ end, on, off }) => `${match[end].team.name}: ${named(end, on)} on for ${named(end, off)}`).join('. ')}.` },
+        shown ? undefined : { kind: 'substitution', side: routine[0].end, playerId: routine[0].off[0], secondaryId: routine[0].on[0], routine: true });
+    }
     if (Boolean(prior?.manual) !== appliedPlan.manual) events.push({ line: `${mark} · Coaching change: ${appliedPlan.manual ? 'manual lineup' : 'automatic rotation'} takes over.` });
     const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play' } as const;
     for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
@@ -351,7 +418,8 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const manualFive = automatic ? null : proposedManual;
   if (automatic && !silent) events.push({line: `${mark} · Workload cap: automatic rotation takes over for the next minute.`});
   const finalPlan = finalFive ? { ...appliedPlan, five: finalFive, manual: manualFive !== null } : appliedPlan;
-  return { ...state, manualFive, ...((match.engineVersion ?? 0) >= 8 ? { onCourt: { home: personal?.finalFive.home ?? homeFive, away: personal?.finalFive.away ?? awayFive } } : {}), ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
+  return { ...state, manualFive, ...((match.engineVersion ?? 0) >= 8 ? { onCourt: { home: personal?.finalFive.home ?? homeFive, away: personal?.finalFive.away ?? awayFive } } : {}),
+    ...(state.timeouts ? { timeouts: afterMinute(state.timeouts, due, !time.remaining, time.total, part.homeScore - part.awayScore) } : {}), ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
     ...(silent ? {} : {
       ...(plays && { court: recordMinute(state.court, { period: index, home: homeFive, away: awayFive, fromHome: time.home, fromAway: time.away, plays }) }),
       lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)],
@@ -412,6 +480,7 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     const five = live.onCourt?.[side], roster = new Set(match[side].team.roster.map((p) => p.id));
     return Array.isArray(five) && five.length <= 5 && new Set(five).size === five.length && five.every((id) => roster.has(id));
   })) return false;
+  if (live.timeouts !== undefined && ((match.engineVersion ?? 0) < 8 || !validTimeouts(live.timeouts, liveTime(live).total))) return false;
   if (live.adjustment !== undefined && (!live.adjustment ||
     ![live.adjustment.attack, live.adjustment.defence].every((n) => Number.isInteger(n) && n >= 0 && n <= maxAdjustment))) return false;
   const regulation = regulationPeriods(live.rules) * quarterLength(live.rules);

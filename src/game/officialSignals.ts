@@ -5,7 +5,7 @@
 /** Whose rule book a crew works from. */
 export type Code = 'world' | 'college' | 'pro';
 export type Contact = 'hands' | 'blocking' | 'pushing' | 'holding' | 'checking';
-export type Call = { name: 'ball' | 'chop' | 'stop' | 'foul' | 'attempt' | 'three' | 'two' | 'spot' | 'substitution' | 'beckon' | 'bonus' }
+export type Call = { name: 'ball' | 'chop' | 'stop' | 'foul' | 'attempt' | 'three' | 'two' | 'spot' | 'substitution' | 'beckon' | 'timeout' | 'bonus' }
   /** The number of free throws: shown at once, to the table, by the Lead to the players and by the Centre. */
   | { name: 'award' | 'throws' | 'passive'; count: number }
   /** One step of a player's number. A hand turned round shows tens. */
@@ -69,6 +69,8 @@ export function armsFor(call: Call, code: Code, gone: number, ahead: Vec): Arms 
     }
     case 'contact': return contact(call.kind, gone);
     case 'substitution': return pair(arm([.12, -.7, .62], [-.82, .72, .34], back, together), arm([.12, -.62, .72], [-.82, .72, .3], back, together));
+    // A flat hand on top of one finger, in front of the chest. In America both hands stay open.
+    case 'timeout': return pair(arm([.3, -.72, .56], [-.7, .42, .5], floor, together), arm([.16, -.8, .5], [-.36, .5, .8], inward, code === 'world' ? pointing : together));
     case 'beckon': {
       const pull = beat(gone, .7);
       return right(arm([.5, -.5, .62], mix([.1, .3, 1], [-.08, 1, .12], pull), mix([0, .6, -.6], back, pull), together, .35 * pull));
@@ -128,6 +130,7 @@ export function callText(call: Call): string | undefined {
     case 'spot': return 'Throw-in';
     case 'direction': return call.kept ? 'Throw-in' : 'Other way';
     case 'substitution': case 'beckon': return 'Substitution';
+    case 'timeout': return 'Timeout';
     case 'chop': return 'Clock on';
   }
 }

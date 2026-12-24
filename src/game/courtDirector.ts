@@ -4,9 +4,11 @@
 
 export type Take = {
   /** `close` and `line` look at one player: from the side of the court, and from under the basket they are shooting at. */
-  view: 'wide' | 'courtside' | 'basket' | 'close' | 'line';
+  view: 'wide' | 'courtside' | 'basket' | 'close' | 'line' | 'huddle';
   /** The player in a `close` or `line` shot. */
   key?: string;
+  /** Whose bench a `huddle` shot looks at. */
+  side?: 'home' | 'away';
 };
 export type Gallery = {
   /** The match clock is running from one play into the next. Otherwise each play stands on its own, as in a reel. */
@@ -19,6 +21,8 @@ export type Gallery = {
   gone: number; launch: number; seconds: number;
   /** Seconds since the play finished, or nothing while it is going on. */
   after?: number;
+  /** Who stopped the game, and the second at which their players have reached the coach. */
+  timeout?: { side: 'home' | 'away'; gathered: number };
   /** Who takes the free throws. */
   shooter?: string;
   /** Who the finished play was about. */
@@ -30,7 +34,9 @@ export type Gallery = {
 /** A cut shorter than this is a flicker, not a shot. */
 const shortest = 1.3;
 
-export function directorTake({ running, replay, position, kind, rim, gone, launch, seconds, after, shooter, star, basket }: Gallery): Take {
+export function directorTake({ running, replay, position, kind, rim, gone, launch, seconds, after, shooter, star, basket, timeout }: Gallery): Take {
+  // Wide while they walk off, then in on the side that asked for it.
+  if (timeout) return gone > timeout.gathered - .7 ? { view: 'huddle', side: timeout.side } : { view: 'wide' };
   if (replay) return { view: rim ? 'basket' : 'courtside' };
   if (kind === 'freeThrows' && after === undefined && shooter) {
     // On the shooter's face until just before the ball goes up, then wide to see where it lands.

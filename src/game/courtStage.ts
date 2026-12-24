@@ -1,12 +1,12 @@
 import { playerSignature } from './courtBroadcast';
 import { naturalClock, type NaturalClock } from './courtClock';
 import { footAt, planFeet, type Fall, type Feet, type Leap, type Walk } from './courtFeet';
-import { atLine, attackOf, ballPath, carrier, lineLayout, marker, orient, playerPath, reboundCatch, releaseAt, rim, serveSpot, shooter, shot,
+import { coachAt, pauseLayout, atLine, attackOf, ballPath, carrier, lineLayout, marker, orient, playerPath, reboundCatch, releaseAt, rim, serveSpot, shooter, shot,
   type BallPhase, type Point, type Scene, type Side, type Token } from './courtMotion';
 import { handleFor, moment, partyFor, shotFor, stopFor, techniques, type Hand, type Handle, type Party, type Shot, type StopStyle, type Technique } from './courtMoves';
 import type { PassStyle } from './courtActions';
 import { chanceOf, drawnScript, reaching, scriptPoint, type Deed, type Script } from './courtScript';
-import { throwsMade } from './courtTape';
+import { isPause, throwsMade } from './courtTape';
 
 // The recorded play, staged in three dimensions. Every position on the floor, every cue and every outcome comes from
 // courtMotion, so the 3D court, the flat court and a replay always agree. This file adds only what a flat court cannot
@@ -58,6 +58,8 @@ export type StagePlan = {
   /** How the shot is taken, and how a block or a steal is made. */
   shot?: Shot; stop?: StopStyle;
   before?: ReadonlyMap<string, Actor>;
+  /** At a timeout: where each side's coach is, and when everybody has reached them. */
+  coaches?: ReadonlyMap<Side, Vec>; gathered?: number;
   /** A play the match recorded in full: who had the ball when, every pass and every screen, in natural seconds. */
   script?: Script; holders: ReadonlyMap<string, Track>;
   /** The script's touches, and the hands each dribble is in. */
@@ -146,8 +148,9 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const ball = ballPath(from, to), clock = naturalClock(from, to), { seconds } = clock, script = drawnScript(from, to);
   // Long plays keep the same fine grain as short ones.
   const samples = script ? Math.max(168, Math.round(seconds * 28)) : 168;
+  const gathered = a?.kind === 'timeout' ? pauseLayout(from, to).walk : undefined;
   const until = (phase: BallPhase) => ball.filter(step => step.phase === phase).at(-1)?.offset;
-  const live = !!a && a.kind !== 'substitution';
+  const live = !!a && !isPause(a);
   const launch = script ? script.launch : clock.at(live ? a.kind === 'rebound' ? reboundCatch : releaseAt(from, to) : 1);
   const collect = script ? script.touches[0].from : clock.at(until('feed') ?? 0);
   const aimed = !!a && (shot(a) || a.kind === 'freeThrows');
@@ -174,7 +177,9 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const passerId = script ? pass?.by : live && a.kind !== 'rebound' ? carrier(a) : undefined, targetId = last ? last.id : live && a.kind !== 'rebound' ? shooter(a) : undefined;
 
   const line = () => new Float32Array(samples + 1), tick = seconds / samples, share = (s: number) => s / seconds;
-  const tracks = to.tokens.map((token: Token): Track => {
+  // At a timeout each side turns to its coach, who is on the bench side of the ring.
+  const coaches = a?.kind === 'timeout' ? new Map((['home', 'away'] as const).map(side => [side, toFloor(coachAt(side))] as const)) : undefined;
+  const tracks = [...to.tokens, ...to.leaving ?? []].map((token: Token): Track => {
     const route = a ? playerPath(token, from, to) : undefined;
     const attacking = token.side === attack;
     const role: Role = !live ? 'other'
@@ -259,6 +264,7 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const holders = new Map(tracks.filter(track => track.attacking).map(track => [track.id, track]));
   // Where the ball is on the floor, for everybody's eyes.
   const eyes = Array.from({ length: samples + 1 }, (_, i) => toFloor(flatBall(ball, to.ball, clock.of(i * tick))));
+  const off = new Set(to.leaving?.map(token => token.side + token.id));
   const before = handover && new Map(handover.actors.map(actor => [actor.side + actor.id, actor]));
   for (const track of tracks) {
     const prior = before?.get(track.side + track.id);
@@ -278,7 +284,7 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
       if (track.role === 'shooter') focus = s < feed && passer ? loose : hoop;
       else if (track.role === 'passer') focus = target && s > feed - .35 && s < launch ? [target.x[i], 0, target.z[i]] : s < launch ? hoop : focus;
       else if (track.role === 'guard' && target && s < launch) focus = [target.x[i], 0, target.z[i]];
-      else if (!live) focus = [0, 0, track.z[i] * .4];
+      else if (!live) focus = coaches && !off.has(track.side + track.id) ? coaches.get(track.side)! : [0, 0, track.z[i] * .4];
       if (script && track.attacking && s < launch) focus = watching(script, holders, track, s, loose, hoop) ?? loose;
       if (script && !track.attacking && track.role !== 'stopper') focus = minding(track, doing(track, s).what, focus, s < launch + .3 ? holders.get(track.man ?? '') : undefined, i, hoop);
       const own = track === target && shot3 ? squared(shot3, track, i, s - launch, s >= (last?.from ?? 0), hoop, spot!) : undefined;
@@ -331,7 +337,7 @@ export function planStage(from: Scene, to: Scene, builds: ReadonlyMap<string, Bu
   const scored = !!a && (a.kind === 'make' || (a.kind === 'freeThrows' && good));
   const when = { collect, feed, caught, launch, arrival, settled: clock.at(until('secure') ?? 0) || arrival };
   const plan: StagePlan = {
-    tracks, script, holders, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before,
+    tracks, script, holders, ball, scene: to, hoop, kind: a?.kind, scored, reach, floorBall: toFloor(to.ball), clock, when, before, coaches, gathered,
     missed: !!a && (a.kind === 'miss' || (a.kind === 'freeThrows' && !good)),
     cues: Object.fromEntries(Object.entries(when).map(([cue, s]) => [cue, clock.of(s)])) as Cues,
     start: handover?.ball ?? toFloor(from.ball, a?.kind === 'rebound' ? 2.1 : .95),
@@ -711,10 +717,11 @@ function shootingHands(plan: StagePlan, track: Track, s: number, ball: Ball, lif
 
 type Wait = 'hips' | 'knees' | 'palms' | 'clap' | 'brow' | 'easy';
 /** What somebody does with themselves once a play is over: `share` is how far they are into it, `glance` how far they have turned to the bench. */
-function waiting(plan: StagePlan, track: Track, after: number): { what: Wait; share: number; glance: number } {
-  const { action } = plan.scene;
+function waiting(plan: StagePlan, track: Track, s: number, over: number): { what: Wait; share: number; glance: number } {
+  // At a timeout they have been standing since they reached the coach.
+  const { action } = plan.scene, after = plan.gathered === undefined ? over : s - plan.gathered + over;
   if (after <= 0 || !action || !plan.kind || plan.kind === 'substitution' || plan.celebrates && track.role === 'shooter') return { what: 'easy', share: 0, glance: 0 };
-  const roll = chanceOf(action, 61 + Math.floor(track.seed * 97)), begins = .9 + roll, glance = roll > .45 ? ease(after, begins, begins + .8) : 0;
+  const roll = chanceOf(action, 61 + Math.floor(track.seed * 97)), begins = .9 + roll, glance = roll > .45 && !plan.coaches ? ease(after, begins, begins + .8) : 0;
   // The player who gave the foul away pleads for a moment; the others get their breath or talk with their hands.
   if (plan.kind === 'foul' && track.role === 'stopper') return after < 2.3 ? { what: 'palms', share: window4(after, .3, .7, 1.8, 2.3), glance: 0 } : { what: 'hips', share: ease(after, 2.3, 2.9), glance: 0 };
   if (plan.scored && track.attacking && roll < .5) return { what: 'clap', share: window4(after, .25, .55, 1.5, 1.9), glance: 0 };
@@ -807,7 +814,7 @@ function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: 
     const [strong, weak] = pose[party];
     return { ...pair(way as Hand, strong, weak), weight: window4(after, .05, .35, 1.7, 2.2) };
   }
-  const wait = waiting(plan, track, after);
+  const wait = waiting(plan, track, s, after);
   if (wait.share > 0) {
     const beat = Math.abs(Math.sin(after * 8 + track.seed * 5)), mirror = track.seed < .5 ? -1 : 1;
     const pose: Record<Wait, [Vec, Vec, number]> = {
@@ -825,7 +832,7 @@ function handsOf(plan: StagePlan, track: Track, s: number, after: number, ball: 
   const freeThrow = kind === 'freeThrows';
   // Under a ball coming off the ring everybody close enough goes up for it.
   if (kind === 'rebound' && s < when.launch + .3 && Math.hypot(now.x - plan.start[0], now.z - plan.start[2]) < 3.4) return { ...working(plan, track, 'crash', s, ball), weight: window4(s, .05, .4, when.launch, when.launch + .3) * .9 };
-  if (!track.attacking && plan.scene.attack && kind && kind !== 'substitution' && calm > .02 && !(after > .5)) {
+  if (!track.attacking && plan.scene.attack && kind && kind !== 'substitution' && kind !== 'timeout' && calm > .02 && !(after > .5)) {
     // Active hands: one shading the ball, one in the lane. They drop once the shot is up.
     const sway = Math.sin(s * 3.4 + track.seed * 6) * .035, low = freeThrow ? .42 : .6, busy = kind === 'rebound' ? .55 : 1 - .6 * ease(s, when.launch + .3, when.launch + 1);
     const wide = freeThrow ? .3 : track.role === 'guard' ? .5 : .56;
@@ -850,13 +857,20 @@ function flowing(poses: Reach[]): Reach {
 /** Somebody holds on to the ring after a dunk. Touching it on the way through is not hanging. */
 export const hangs = (plan: StagePlan) => plan.tracks.some(track => track.hang);
 
+/** How much each coach has to say at the moment, 0 to 1. They stop for breath, and never both at once. */
+export function talking(plan: StagePlan, t: number, after = 0): [home: number, away: number] {
+  if (plan.gathered === undefined) return [0, 0];
+  const now = plan.clock.at(clamp(t, 0, 1)) + after, begun = ease(now, plan.gathered - .6, plan.gathered);
+  return [ease(Math.sin(now * 1.9), -.5, .1) * begun, ease(Math.sin(now * 1.9 + 2.2), -.5, .1) * begun];
+}
+
 const around = [-.06, -.03, 0, .03, .06];
 
 /** The whole picture at a moment: `t` runs 0 to 1 through the play, `after` counts real seconds once it is over. */
 export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
   const { when, clock } = plan, now = clock.at(clamp(t, 0, 1));
   const ball = ballAt(plan, now, after);
-  const live = !!plan.kind && plan.kind !== 'substitution';
+  const live = !!plan.kind && plan.kind !== 'substitution' && plan.kind !== 'timeout';
   const moments = around.map(shift => clamp(now + shift, 0, clock.seconds)).map(moment => ({ moment, ball: ballAt(plan, moment, after) }));
   /** How much of the last play's pose is still left. */
   const left = plan.before ? 1 - ease(now, 0, .28) : 0;
@@ -875,7 +889,7 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
     const stance = !live || plan.kind === 'freeThrows' ? .08 : track.attacking && !job ? .16 + .1 * track.seed + dribbling : low + (track.attacking ? dribbling * .7 : 0) + .1 * track.seed;
     const settled = live && !track.attacking ? 1 - .55 * ease(s, when.launch + .3, when.launch + 1.1) : 1;
     // Hands on knees folds the whole body. Hands on hips lets one side of it drop.
-    const wait = waiting(plan, track, after), bent = wait.what === 'knees' ? wait.share : 0, slack = (wait.what === 'hips' ? .05 : .025) * Math.max(wait.share, wait.glance) * (track.seed < .5 ? -1 : 1);
+    const wait = waiting(plan, track, s, after), bent = wait.what === 'knees' ? wait.share : 0, slack = (wait.what === 'hips' ? .05 : .025) * Math.max(wait.share, wait.glance) * (track.seed < .5 ? -1 : 1);
     const crouch = clamp(Math.max(dip, set, .34 * bent, stance * settled * (1 - ease(speed, 3.2, 5.6)) * (air ? 1 - window4(s, air.up - .16, air.up, air.down, air.down + .16) : 1) * (1 - ease(after, .1, .9) * .8)), 0, 1);
     const { shot } = plan, shooting = shot && track.role === 'shooter' ? techniques[shot.style] : undefined, u = s - when.launch;
     const drive = shooting ? shooting.knee * window4(u, -.42, -.16, .12, track.hang ? .5 : .34) : 0;
@@ -885,7 +899,7 @@ export function stageAt(plan: StagePlan, t: number, after = 0): Stage {
     const twist = shooting ? through * shot!.hand : ball.held === track && ball.bounce ? (.5 - ball.bounce.right) * .5 * ball.dribble! : track.role === 'stopper' && plan.stop === 'swat' ? track.hand * (.5 * window4(s, when.arrival - .06, when.arrival + .14, when.arrival + .3, when.arrival + .7) - .3 * window4(s, when.arrival - .4, when.arrival - .16, when.arrival - .1, when.arrival)) : 0;
     const feet = (foot: 0 | 1) => footAt(track.walk, track.feet[foot], foot, s, lift, air?.single ? foot === (air.foot ?? 0) ? 0 : drive : drive * .7, .2 * fall + .3 * swinging * Math.cos(u * 4.4));
     const p = s / clock.seconds, blend = (then: number | undefined, value: number) => then === undefined ? value : lerp(value, then, left);
-    const held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : wait.glance ? mixVec(ball.at, [x * .5, 1.5, -10], wait.glance) : ball.at;
+    const coach = plan.coaches?.get(track.side), held = ball.held === track, look = held ? mixVec(ball.at, plan.hoop, ease(s - (ball.since ?? 0) + (s >= clock.seconds ? 1 : 0), 0, .35)) : wait.glance ? mixVec(ball.at, [x * .5, 1.5, -10], wait.glance) : coach ? mixVec(ball.at, [coach[0], 1.62, coach[2]], ease(s, .3, 1.2)) : ball.at;
     const hands = flowing(moments.map(({ moment, ball: then }) => {
       const turn = mine && earlier(every, moment), at = turn ? turn.s : moment;
       return handsOf(turn ? turn.then : every, track, at, after, then, liftOf(track, at));

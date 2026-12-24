@@ -1,5 +1,6 @@
-import { atLine, lineLayout, playerPath, reboundCatch, releaseAt, shot, type Scene } from './courtMotion';
+import { pauseLayout, atLine, lineLayout, playerPath, reboundCatch, releaseAt, shot, type Scene } from './courtMotion';
 import { drawnScript, scriptClock } from './courtScript';
+import { isPause } from './courtTape';
 
 // How long a recorded play would really take. Routes and cues are planned on a clock that runs from 0 to 1, and the quick
 // speeds play that clock evenly in a second or two. Real people need six or seven seconds to change ends, so this file
@@ -23,7 +24,7 @@ export type NaturalClock = {
 /** Seconds the whole play would last if nobody had far to run. */
 function unhurried(scene: Scene) {
   const a = scene.action;
-  if (!a || a.kind === 'substitution') return 1.6;
+  if (!a) return 1.6;
   return a.kind === 'rebound' ? 1.2 : shot(a) ? 3.5 : 3;
 }
 
@@ -41,6 +42,12 @@ function lineClock(from: Scene, to: Scene): NaturalClock {
   return { seconds, at, of, easing: bend(seconds, of) };
 }
 
+/** A stopped game keeps the time of day: nothing in it is hurried or held up. */
+function pauseClock(from: Scene, to: Scene): NaturalClock {
+  const { seconds } = pauseLayout(from, to), of = (gone: number) => Math.max(0, Math.min(1, gone / seconds));
+  return { seconds, at: t => Math.max(0, Math.min(1, t)) * seconds, of, easing: 'linear' };
+}
+
 /** For an animation whose own line runs from 0 to 1. */
 const bend = (seconds: number, of: (seconds: number) => number) => `linear(${Array.from({ length: steps + 1 }, (_, i) => +of(i / steps * seconds).toFixed(5)).join(', ')})`;
 
@@ -52,6 +59,7 @@ function clockFor(from: Scene, to: Scene): NaturalClock {
     return { seconds, of, at: t => at(t), easing: bend(seconds, of) };
   }
   if (to.action?.kind === 'freeThrows') return lineClock(from, to);
+  if (to.action && isPause(to.action)) return pauseClock(from, to);
   // From the release on, there is always time for a long shot to rise, drop and come off the ring, and after a rebound for
   // the player who took it to come down.
   const base = unhurried(to), board = to.action?.kind === 'rebound', release = board ? reboundCatch : to.action && shot(to.action) ? releaseAt(from, to) : 1;

@@ -1,16 +1,20 @@
 import { playerSignature } from './courtBroadcast';
 import { linesFor, perMetre, type Lines } from './courtLines';
 import type { CourtSpotId } from './courtSkills';
-import { throwsMade, type CourtAction, type CourtFrame } from './courtTape';
+import { isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
 import { drawnPlay, drawnScene, drawnScript, latestScript, reaching, scriptClock, scriptPoint, type Board, type Script } from './courtScript';
 import { usablePlay } from './courtActions';
 
 export type Side = 'home' | 'away';
 export type Point = [number, number];
-export type Token = { id: string; side: Side; at: Point; /** Units a second they are still moving at, where a play ends on the run. */ going?: Point };
+export type Token = { id: string; side: Side; at: Point; /** Units a second they are still moving at, where a play ends on the run. */ going?: Point;
+  /** Where they came on from, for somebody who was not on the floor before. */ from?: Point };
 export type Scene = {
-  tokens: Token[]; ball: Point; attack?: Side; action?: CourtAction; right?: boolean;
+  tokens: Token[]; ball: Point; attack?: Side;
+  /** Players on their way off, with where they are going. They are not in the next picture. */
+  leaving?: Token[];
+  action?: CourtAction; right?: boolean;
   /** How long the play that ends in this picture has to last. Without it a play takes the time it needs. */
   seconds?: number;
   /** Who comes up with this miss, so that the ball can come down where they are. */
@@ -82,15 +86,49 @@ const atHand = (p: Point, right: boolean): Point => [p[0] + (right ? 24 : -24), 
 export const shot = (a: CourtAction) => a.kind === 'make' || a.kind === 'miss' || a.kind === 'block';
 export const marker = (a: CourtAction) => a.side === attackOf(a) ? a.defenderId : a.playerId;
 
+/** Between the scorer's table and the bench, where a side's players come and go. It is off the floor, level with the chairs. */
+const gate = (side: Side, i: number): Point => [500 + (side === 'home' ? -1 : 1) * (104 + i * 17), -46];
+/** Where a side stands with its coach at a timeout: on the sideline in front of its own bench. The coach is in the gap of the ring. */
+export const huddle = (side: Side): Point => [side === 'home' ? 298 : 702, 24];
+const huddleRoom = 38;
+export const coachAt = (side: Side): Point => [huddle(side)[0], huddle(side)[1] - huddleRoom - 2];
+
+/** A stopped game, in seconds: how long everybody takes to get where they are going, and then the talk at a timeout. A real
+ * minute round the coach would be a long time to watch. */
+export function pauseLayout(from: Scene, to: Scene) {
+  const far = Math.max(0, ...[...to.tokens, ...to.leaving ?? []].map(token => distance(from.tokens.find(t => t.side === token.side && t.id === token.id)?.at ?? token.from ?? token.at, token.at) / perMetre));
+  // They change over at a jog. Nobody sprints with the clock stopped.
+  const walk = clamp(far / 2.7, 1.6, 6);
+  return { walk, seconds: walk + (to.action?.kind === 'timeout' ? 4.2 : 0) };
+}
+
+/** Who has gone off since the last picture, and the way out for each of them. */
+const goingOff = (frame: CourtFrame, previous: Scene) => sides.flatMap(side => previous.tokens.filter(t => t.side === side && !frame[side].includes(t.id))
+  .map((token, i): Token => ({ id: token.id, side, at: gate(side, i) })));
+
 // These stoppages do not send the other nine players back to the centre circle.
 function substitute(frame: CourtFrame, previous: Scene): Scene {
   const retained = previous.tokens.filter(t => frame[t.side].includes(t.id));
   const entering = sides.flatMap(side => {
     const off = previous.tokens.filter(t => t.side === side && !frame[side].includes(t.id));
     return frame[side].filter(id => !retained.some(t => t.id === id && t.side === side))
-      .map((id,i) => ({ id, side, at:off[i]?.at ?? [side === 'home' ? 410 : 590, 496] as Point }));
+      .map((id,i): Token => ({ id, side, at:off[i]?.at ?? [side === 'home' ? 410 : 590, 496], from: gate(side, off.length + i) }));
   });
-  return { ...previous, action:frame.action, tokens:[...retained, ...entering] };
+  return { ...previous, action:frame.action, tokens:[...retained, ...entering].map(token => ({ ...token, going: undefined })), leaving: goingOff(frame, previous) };
+}
+
+/** Both sides round their coaches. Everybody takes the place in the ring nearest to the side they come from, and the gap towards the bench is the coach's. */
+function timeoutScene(frame: CourtFrame, previous?: Scene): Scene {
+  const was = (side: Side, id: string) => previous?.tokens.find(t => t.side === side && t.id === id)?.at;
+  const tokens = sides.flatMap(side => {
+    const [x, y] = huddle(side), places = [58, 119, 180, 241, 302].slice(0, frame[side].length).map(turn => {
+      const angle = turn * Math.PI / 180;
+      return [x + Math.sin(angle) * huddleRoom, y - Math.cos(angle) * huddleRoom] as Point;
+    }).sort((a, b) => a[0] - b[0]);
+    const fresh = frame[side].filter(id => previous && !was(side, id)), on = [...frame[side]].sort((a, b) => (was(side, a)?.[0] ?? gate(side, 0)[0]) - (was(side, b)?.[0] ?? gate(side, 0)[0]));
+    return on.map((id, i): Token => ({ id, side, at: places[i], ...(fresh.includes(id) && { from: gate(side, 5 + fresh.indexOf(id)) }) }));
+  });
+  return { ...(previous?.right !== undefined && { right: previous.right }), ball: previous?.ball ?? [500, 273], action: frame.action, tokens, leaving: previous ? goingOff(frame, previous) : [] };
 }
 
 /** Where everybody stands for a free throw. The places beside the lane belong to one side or the other, nearest the ring to the
@@ -114,6 +152,7 @@ function atTheLine(frame: CourtFrame, attack: Side, actor: string | undefined, s
 
 export function playScene(frame: CourtFrame, half: number, previous?: Scene, lines: Lines = linesFor('BSBL')): Scene {
   const a = frame.action;
+  if (a.kind === 'timeout') return timeoutScene(frame, previous);
   if (a.kind === 'substitution') return previous ? substitute(frame, previous) : { ...tipScene(frame), action: a };
   const attack = attackOf(a);
   const right = (attack === 'home') === (frame.period < half);
@@ -218,7 +257,7 @@ function comeDown(previous: Scene, a: CourtAction, attack: Side, right: boolean)
 export function sceneAt(frames: readonly CourtFrame[], position: number, half: number, lines?: Lines): Scene {
   let start = position;
   while (start > 0 && frames[start].period === frames[start-1].period &&
-    ['substitution','rebound'].includes(frames[start].action.kind)) start--;
+    ['substitution','timeout','rebound'].includes(frames[start].action.kind)) start--;
   let scene = playScene(frames[start],half,undefined,lines);
   for (let i = start+1; i <= position; i++) scene = playScene(frames[i],half,scene,lines);
   return scene;
@@ -228,7 +267,7 @@ export function sceneAt(frames: readonly CourtFrame[], position: number, half: n
 // Never stage a sprint up the floor from a different, unrelated highlight.
 export function setupScene(scene: Scene): Scene {
   const a = scene.action;
-  if (!a || !scene.attack || a.kind === 'substitution') return scene;
+  if (!a || !scene.attack || isPause(a)) return scene;
   const right = !!scene.right;
   const play = drawnPlay(a, scene.tokens);
   if (play) return { ...drawnScene(a, play, right, 'set', scene), attack: scene.attack, right, set: true };
@@ -314,6 +353,23 @@ function routesFor(from: Scene, to: Scene) {
     return plan;
   }
   const a = to.action;
+  if (a && isPause(a)) {
+    // The whistle has gone. Everybody walks or jogs straight to where they are going, and those coming on wait for the others to clear.
+    const onto = to.tokens.map(token => ({ token, start: from.tokens.find(t => t.side === token.side && t.id === token.id)?.at ?? token.from ?? token.at, wait: token.from ? .22 : 0 }));
+    const { walk, seconds } = pauseLayout(from, to), share = walk / seconds;
+    const off = (to.leaving ?? []).map(token => ({ token, start: from.tokens.find(t => t.side === token.side && t.id === token.id)?.at ?? token.at, wait: 0 }));
+    for (const { token, start, wait } of [...onto, ...off]) {
+      // Two people swapping places pass each other by the shoulder.
+      const far = distance(start, token.at) || 1, bow = token.from ? 17 : 0;
+      routes.set(token, Array.from({ length: samples }, (_, i) => {
+        const t = clamp((i / (samples - 1) / share - wait) / (1 - wait), 0, 1), [x, y] = mix(start, token.at, stride(t, .14, .2)), aside = bow * Math.sin(Math.PI * t);
+        return { at: [x - (token.at[1] - start[1]) / far * aside, y + (token.at[0] - start[0]) / far * aside], offset: i / samples };
+      }));
+    }
+    const plan = { from, routes, clear: true };
+    routeCache.set(to, plan);
+    return plan;
+  }
   if (a && to.step) {
     // Everybody is a step from where they are going, and close to somebody else. They just take the step.
     for (const token of to.tokens) {
@@ -466,7 +522,7 @@ function separate(routes: Route[]) {
 // A dense change of ends can leave no clear lane for all ten players.
 // Use the same short dissolve as a time jump, then show the attack in full.
 export function crowdedTransition(from: Scene, to: Scene) {
-  if (!to.action) return false;
+  if (!to.action || isPause(to.action)) return false;
   // Automatic changes between minutes do not have an entrance event. A
   // dissolve preserves the new five without racing them in from the bench.
   if (from.tokens.length !== to.tokens.length || to.tokens.some(token =>
@@ -486,14 +542,14 @@ export function transition(frames: readonly CourtFrame[], position: number, prev
   const last = prior ? sceneAt(frames, previous, half, lines) : tipScene(fives);
   if (!frame) return { last, from: last, scene: tipScene(fives), cut: false };
   const { beat } = frame, allowed = beat ? beat.from - beat.to : 0, plain = sceneAt(frames, position, half, lines);
-  const scene = allowed > 0 ? { ...plain, seconds: allowed } : plain, cut = !next || (!!prior && prior.period !== frame.period) || crowdedTransition(last, scene);
+  const scene = allowed > 0 ? { ...plain, seconds: allowed } : plain, cut = !next || (!!prior && (prior.period !== frame.period || prior.action.kind === 'timeout')) || crowdedTransition(last, scene);
   const value = { last, from: cut ? setupScene(scene) : last, scene, cut };
   transitions.set(frame, { after: prior, next, half, lines, fives: opening, value });
   return value;
 }
 
 export function playerPath(token: Token, from: Scene, to: Scene): Route {
-  const target = to.tokens.find(t => t.side === token.side && t.id === token.id) ?? token;
+  const target = [...to.tokens, ...to.leaving ?? []].find(t => t.side === token.side && t.id === token.id) ?? token;
   return routesFor(from,to).routes.get(target)!;
 }
 
@@ -527,7 +583,7 @@ export type BallStep = { at: Point; offset: number; height: number; phase: BallP
 
 export function ballPath(from: Scene, to: Scene): BallStep[] {
   const a = to.action;
-  if (!a || a.kind === 'substitution') return [];
+  if (!a || isPause(a)) return [];
   const script = drawnScript(from, to);
   if (script) return drawnBall(script, from, to);
   const hoop = orient(rim, !!to.right);

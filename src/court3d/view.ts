@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ballRadius, metre, planStage, rimHeight, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
-import type { Scene, Side } from '../game/courtMotion';
+import { ballRadius, metre, planStage, rimHeight, toFloor, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
+import { huddle, type Scene, type Side } from '../game/courtMotion';
 import type { CourtCamera } from '../game/courtBroadcast';
 import type { Take } from '../game/courtDirector';
 import { clubStrip, hash, type KitSide } from '../game/clubVisuals';
@@ -30,7 +30,7 @@ export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; n
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
 export type Shot = { camera: CourtCamera; follow: boolean; /** What the television camera is on. */ take?: Take };
 
-const lens: Record<Exclude<CourtCamera, 'corner' | 'television'>, { fov: number; follow: number }> = { broadcast: { fov: 20.5, follow: 15 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 31, follow: 22 }, basket: { fov: 52, follow: 36 } };
+const lens: Record<Exclude<CourtCamera, 'corner' | 'television'> | 'huddle', { fov: number; follow: number }> = { broadcast: { fov: 20.5, follow: 15 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 31, follow: 22 }, basket: { fov: 52, follow: 36 }, huddle: { fov: 19, follow: 19 } };
 
 export class CourtView {
   private readonly renderer: THREE.WebGLRenderer;
@@ -209,7 +209,7 @@ export class CourtView {
   /** The next frame should cut to the action, as a director does, rather than swing across the hall. */
   cut() { this.settled = false; }
 
-  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; crew: readonly Official[]; /** Somebody hangs on the ring in this play, the one time it may give way. */ hangs: boolean }) {
+  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; talk: [number, number]; crew: readonly Official[]; /** Somebody hangs on the ring in this play, the one time it may give way. */ hangs: boolean }) {
     const present = new Set<string>();
     this.marker.visible = false;
     for (const actor of stage.actors) {
@@ -230,7 +230,7 @@ export class CourtView {
     for (const official of extra.crew) this.crew[official.who]?.pose({ ...official, reach: official.hold ? { ...official.hold, grip: .5 } : official.reach && { right: official.reach, weight: 1 } }, time);
     this.shade.update([...stage.actors, ...extra.crew.map(one => ({ ...one, lift: 0 }))]);
     this.ball?.move(stage.ball, stage.spin);
-    for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
+    for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy, extra.talk);
     this.hall?.update(time, dt, stage.ball);
     const close = shot.take?.key ? stage.actors.find(actor => actor.side + actor.id === shot.take!.key) : undefined;
     if (close) this.closeUp(close, shot.take!.view, stage, extra.crew); else this.direct(stage.ball, shot, dt);
@@ -292,7 +292,7 @@ export class CourtView {
   }
 
   private direct([x, y, z]: Vec, { camera: chosen, follow, take }: Shot, dt: number) {
-    const camera = chosen !== 'television' ? chosen : take?.view === 'courtside' || take?.view === 'basket' ? take.view : 'broadcast', now = chosen === 'television' ? camera : '';
+    const camera = chosen !== 'television' ? chosen : take?.view === 'courtside' || take?.view === 'basket' || take?.view === 'huddle' ? take.view : 'broadcast', now = chosen === 'television' ? camera + (take?.side ?? '') : '';
     if (this.showing !== now) { this.showing = now; this.settled = false; }
     const bound = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
     const want = new THREE.Vector3(), from = new THREE.Vector3();
@@ -302,6 +302,11 @@ export class CourtView {
     } else if (camera === 'corner') {
       want.set(bound(x, 12) * (follow ? .85 : .55) - (follow ? 0 : 1), follow ? 1.3 : .7, bound(z, 6) * (follow ? .6 : .3));
       from.set(-17.4, 7.6, 14.2);
+    } else if (camera === 'huddle') {
+      // Over the shoulders of the five, with their coach facing the picture.
+      const [hx, , hz] = toFloor(huddle(take!.side!)), way = Math.sign(hx);
+      want.set(hx, 1.22, hz - .4);
+      from.set(hx - way * 2.6, 2.75, hz + 9.4);
     } else if (camera === 'courtside') {
       // Someone kneeling by the near touchline.
       want.set(bound(x, 12), follow ? Math.max(1.2, y * .8) : 1.2 + Math.max(0, y - 2) * .4, bound(z, 6) * (follow ? .8 : .4) - .8);

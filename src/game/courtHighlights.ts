@@ -4,7 +4,7 @@ import type { CourtFrame } from './courtTape';
 /** Decide from this event alone so live coverage and saved replays agree. */
 export function isCourtHighlight(frame: CourtFrame, rules?: CompetitionRulesId): boolean {
   const { action, homeScore, awayScore, period } = frame;
-  if (action.kind === 'block' || action.kind === 'steal' || action.kind === 'substitution') return true;
+  if (action.kind === 'timeout' || action.kind === 'block' || action.kind === 'steal' || (action.kind === 'substitution' && !action.routine)) return true;
   if (!action.points) return false;
   if (action.kind === 'make' && (action.points === 3 || (action.zone === 'rim' && action.assistId))) return true;
 

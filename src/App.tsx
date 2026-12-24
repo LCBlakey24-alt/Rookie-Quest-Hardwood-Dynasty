@@ -98,7 +98,9 @@ import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type Fir
 import { MatchScoreboard } from './components/MatchScoreboard';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { compactRecording } from './game/replayArchive';
-import { finishLiveCoaching, livePeriodLabel, liveTime, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { callTimeout, finishLiveCoaching, livePeriodLabel, liveTime, setLiveFive, setLiveWorkload, setTimeoutCaller, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { timeoutPreference } from './game/liveMatchSettings';
+import type { TimeoutTalk } from './game/timeouts';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -1480,14 +1482,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       if (directorOffice && directorOffice!==state.directorOffice) updateDirectorOffice(directorOffice);
       if (governor && governor!==state.governorOffice) setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,governor));
       setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine, ...(gate ? { gate } : {}),
-        ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
+        ...(live ? { live: setTimeoutCaller(startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away'), readLocalPreference(timeoutPreference) === 'staff') } : {}) });
     });
   }
 
-  function handleLiveTick() {
+  function handleLiveTick(talk?: TimeoutTalk) {
     if (!pendingMatch?.live) return;
     runSimAction(() => {
-      const live = tickLiveCoaching(pendingMatch.match, pendingMatch.live!, simulationRng);
+      const { match } = pendingMatch, now = pendingMatch.live!;
+      const live = tickLiveCoaching(match, talk ? callTimeout(match, now, talk) : now, simulationRng);
       if (live !== pendingMatch.live) setPendingMatch({ ...pendingMatch, live });
     });
   }
@@ -1897,6 +1900,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
         onTactics={(tactics) => setPendingMatch({ ...pendingMatch, live: { ...live, tactics } })}
+        onTimeouts={(staff) => { writeLocalPreference(timeoutPreference, staff ? 'staff' : 'manager'); setPendingMatch({ ...pendingMatch, live: setTimeoutCaller(live, staff) }); }}
         exportSave={handleExportSave} reducedMotion={motionMode === 'Reduced'}
         sound={presentation.sound} onSound={sound => setPresentation(current => ({ ...current, sound }))} />
       </div>

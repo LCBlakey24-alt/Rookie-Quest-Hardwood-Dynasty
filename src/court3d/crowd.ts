@@ -45,7 +45,7 @@ export type Spectator = {
 };
 
 const setUp = `attribute vec3 lean; attribute vec3 leanOut; attribute vec3 cheer; attribute vec3 cheerOut; attribute vec2 cloth; attribute vec3 skinTone; attribute vec4 mood;
-uniform float time; uniform vec2 joy; uniform vec3 hairs[6]; uniform vec3 legs[5]; uniform float hall;
+uniform float time; uniform vec2 joy; uniform vec2 talk; uniform vec3 hairs[6]; uniform vec3 legs[5]; uniform float hall;
 float glad, lazy, busy;
 `;
 const pose = `
@@ -54,6 +54,8 @@ const pose = `
   lazy = step(.6, fract(mood.x * 5.7));
   glad = mood.y > 1.5 ? 0. : mood.y > .5 ? joy.x : mood.y < -.5 ? joy.y : max(joy.x, joy.y) * step(.6, fract(mood.x * 9.1));
   glad *= smoothstep(0., .35, glad + fract(mood.x * 7.3) * .5 - .2) * max(busy, step(.2, fract(mood.x * 3.1)));
+  // A coach with the players round them.
+  glad = max(glad, busy * (mood.y > 1.5 ? 0. : mood.y > .5 ? talk.x : mood.y < -.5 ? talk.y : 0.));
 `;
 
 export class Crowd {
@@ -61,7 +63,7 @@ export class Crowd {
   private readonly uniforms;
   private readonly owned: { dispose: () => void }[] = [];
   constructor(model: CrowdModel, people: Spectator[], shade: number, low = 1) {
-    this.uniforms = { time: { value: 0 }, joy: { value: new THREE.Vector2() }, hall: { value: shade }, hairs: { value: hairs.map(hex => new THREE.Color(hex)) }, legs: { value: legs.map(hex => new THREE.Color(hex)) } };
+    this.uniforms = { time: { value: 0 }, joy: { value: new THREE.Vector2() }, talk: { value: new THREE.Vector2() }, hall: { value: shade }, hairs: { value: hairs.map(hex => new THREE.Color(hex)) }, legs: { value: legs.map(hex => new THREE.Color(hex)) } };
     const material = new THREE.MeshLambertMaterial();
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, this.uniforms);
@@ -126,6 +128,6 @@ export class Crowd {
       this.owned.push(geometry, mesh);
     }
   }
-  update(time: number, home: number, away: number) { this.uniforms.time.value = time; this.uniforms.joy.value.set(home, away); }
+  update(time: number, home: number, away: number, talk: readonly [number, number] = [0, 0]) { this.uniforms.time.value = time; this.uniforms.joy.value.set(home, away); this.uniforms.talk.value.set(...talk); }
   dispose() { this.owned.forEach(item => item.dispose()); }
 }

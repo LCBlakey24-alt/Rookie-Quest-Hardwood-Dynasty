@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { CourtView, type MatchLook } from '../court3d/view';
-import { hangs, served, stageAt, type Stage, type StagePlan } from '../game/courtStage';
+import { hangs, served, stageAt, talking, type Stage, type StagePlan } from '../game/courtStage';
 import type { CourtCamera } from '../game/courtBroadcast';
 import { directorTake, type Take } from '../game/courtDirector';
 import type { Scene, Side } from '../game/courtMotion';
@@ -83,7 +83,7 @@ export default function Court3D(props: Props) {
       if (!moving()) return { view: 'wide' };
       const { frames, position, previous } = p.moment, action = frames[position]?.action, last = frames[previous]?.action, running = !!frames[position]?.beat;
       const taker = action && shooter(action);
-      return directorTake({ running, replay: p.replay, position, kind: plan.kind, rim: !!plan.finish, gone: plan.clock.at(t), launch: plan.when.launch, seconds: plan.clock.seconds,
+      return directorTake({ timeout: plan.gathered === undefined ? undefined : { side: action!.side, gathered: plan.gathered }, running, replay: p.replay, position, kind: plan.kind, rim: !!plan.finish, gone: plan.clock.at(t), launch: plan.when.launch, seconds: plan.clock.seconds,
         after: p.pending ? undefined : after, shooter: plan.kind === 'freeThrows' && taker ? attackOf(action) + taker : undefined, star: p.focus?.key,
         basket: last?.kind === 'make' && previous === position - 1 ? { key: last.side + last.playerId, big: last.points === 3 || !!last.finish?.endsWith('Dunk') } : undefined });
     }
@@ -102,7 +102,7 @@ export default function Court3D(props: Props) {
       const { focus } = p;
       const take = onAir(p, plan, t), seen = take?.key ? stage.actors.find(actor => actor.side + actor.id === take.key) : undefined;
       view.render(stage, { camera: p.camera, follow: p.follow, take: take?.key && !seen ? { view: 'wide' } : take }, time, dt, { name: p.nameOf, focus: focus?.key,
-        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials, hangs: hangs(plan) });
+        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), talk: p.quiet ? [0, 0] : talking(plan, t, after), crew: officials, hangs: hangs(plan) });
       // The name goes in a corner of a close shot, as it does on television, so the tag over the head steps aside.
       const star = focus && !seen && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
       if (caption.current) {

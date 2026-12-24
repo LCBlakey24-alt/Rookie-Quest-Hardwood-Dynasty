@@ -11,11 +11,11 @@ import { competitionAt } from '../data/competitions';
 import { followed, type Fixture } from '../game/officials';
 import { squadNumber } from '../court3d/looks';
 import { CourtCrew } from './CourtCrew';
-import { ballPath, framing, jumpPath, playerPath, releaseAt, throwsLand, trackingPath, transition, type Point, type Scene, type Side } from '../game/courtMotion';
+import { ballPath, framing, huddle, jumpPath, playerPath, releaseAt, throwsLand, trackingPath, transition, type Point, type Scene, type Side, type Token } from '../game/courtMotion';
 import { linesFor } from '../game/courtLines';
 import { lastPlay, playMeaning } from '../game/playMeaning';
 import { gameSoFar } from '../game/courtSummary';
-import { throwsMade, type CourtAction, type CourtFrame } from '../game/courtTape';
+import { isPause, throwsMade, type CourtAction, type CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -62,8 +62,15 @@ const teams: Side[] = ['home','away'];
 const labels: Record<CourtAction['kind'],string> = {
   make: 'Basket', miss: 'Missed shot', block: 'Block', turnover: 'Turnover',
   steal: 'Steal', foul: 'Defensive foul', freeThrows: 'Free throws',
-  rebound: 'Rebound', substitution: 'Substitution',
+  rebound: 'Rebound', substitution: 'Substitution', timeout: 'Timeout',
 };
+
+/** Round markers are wider than people. On the flat court the two huddles stand a little further in, with room for every name. */
+function flatPlace(scene: Scene, { side, at }: Token): Point {
+  if (scene.action?.kind !== 'timeout') return at;
+  const [x, y] = huddle(side);
+  return [x + (at[0] - x) * 1.6, y + 62 + (at[1] - y) * 1.6];
+}
 
 function playLabel(a: CourtAction) {
   if (a.kind === 'make') return a.points === 3 ? 'Three-pointer' : 'Two-pointer';
@@ -105,8 +112,9 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
       move('[data-outgoing]',[{opacity:1},{opacity:0,offset:.10},{opacity:0}]);
       move('[data-incoming]',[{opacity:0},{opacity:1,offset:.15},{opacity:1}]);
     }
-    scene.tokens.forEach((token,i) => {
-      const steps = playerPath(token,before,scene).map(({at,offset}) => ({transform:translate(at),offset}));
+    [...scene.tokens,...scene.leaving ?? []].forEach((token,i) => {
+      const [x,y] = i < scene.tokens.length ? flatPlace(scene,token) : token.at, dx = x-token.at[0], dy = y-token.at[1];
+      const steps = playerPath(token,before,scene).map(({at,offset}) => ({transform:translate([at[0]+dx*offset,at[1]+dy*offset]),offset}));
       const marker = `[data-runner="${i}"]`;
       move(marker, [...steps,{...steps.at(-1)!,offset:1}]);
       const jump = jumpPath(token,before,scene);
@@ -244,7 +252,7 @@ export function TacticalCourt(props: Props) {
   // During a steal or a block, follow the attacker until the defender actually
   // makes the stop. No points, assists or result text before the ball lands.
   const defending = a && ['block','steal','foul'].includes(a.kind);
-  const focusId = early ? undefined : a?.kind === 'substitution' ? a.secondaryId ?? a.playerId
+  const focusId = early || a?.kind === 'timeout' ? undefined : a?.kind === 'substitution' ? a.secondaryId ?? a.playerId
     : pending && defending ? a.secondaryId : pending && a?.kind === 'rebound' ? undefined : a?.playerId;
   const focusSide = early ? undefined : pending && defending ? scene.attack : a?.side;
   const playerOf = (id: string, side: Side) => {
@@ -265,6 +273,7 @@ export function TacticalCourt(props: Props) {
   const meaning = recap ? recap.meaning : own;
   const shown = recap ? recap.frame.action : early ? undefined : a;
   const result = recap ? lines[recap.frame.index]?.split(' · ') : stamp;
+  const caller = shown?.kind === 'timeout' ? shown.side : early && !recap ? scene.attack : undefined;
   const panel = recap ? {id:recap.frame.action.playerId,side:recap.frame.action.side} : focusSide && focusId ? {id:focusId,side:focusSide} : undefined;
   const person = panel && playerOf(panel.id,panel.side);
   const spot = shown?.spot && courtSpots.find(s => s.id === shown.spot)?.label;
@@ -273,7 +282,7 @@ export function TacticalCourt(props: Props) {
   const ball = scene.ball;
   const between = !replay && lines.length > (frame?.index ?? -1)+1;
   const action = !a ? between ? 'In play' : 'Ready for tip-off'
-    : early ? 'In possession' : !pending || a.kind === 'substitution' ? playLabel(a)
+    : early ? 'In possession' : !pending || isPause(a) ? playLabel(a)
     : a.kind === 'freeThrows' ? 'At the line' : a.kind === 'rebound' ? 'Loose ball'
     : a.zone === 'rim' ? 'At the rim' : a.zone === 'corner' || a.zone === 'above' ? 'Beyond the arc'
     : a.zone === 'paint' ? 'In the paint' : a.zone === 'mid' ? 'Mid-range' : 'In possession';
@@ -281,7 +290,9 @@ export function TacticalCourt(props: Props) {
     return (side === 'home' ? frame.homeScore : frame.awayScore) - (pending && a?.side === side ? a.points ?? 0 : 0);
   }
   function markers(source: Scene, outgoing = false) {
-    return source.tokens.map(({id, side, at},i) => {
+    // Whoever is on the way off is drawn until they are.
+    const seen = source.tokens.map(token => ({ ...token, at: flatPlace(source,token) }));
+    return [...seen,...!outgoing && pending && source.leaving || []].map(({id, side, at},i) => {
       const kit = colours[side];
       const isActor = !outgoing && focusSide === side && focusId === id;
       const name = nameOf(id,side);
@@ -412,7 +423,7 @@ export function TacticalCourt(props: Props) {
           <div><small>{props[panel.side].shortName}{person && ' · '+person.position}</small>
             <strong>{nameOf(panel.id,panel.side)}</strong></div>
         </div>}
-        {early && !recap && scene.attack && <div className="court-identity"><div><small>{props[scene.attack].shortName}</small><strong>{props[scene.attack].name}</strong></div></div>}
+        {caller && <div className="court-identity"><div><small>{props[caller].shortName}</small><strong>{props[caller].name}</strong></div></div>}
         <div className="court-outcome" key={pending && !recap ? 'live' : 'result'}>
           <h2>{recap ? playLabel(recap.frame.action) : action}</h2>
           {result && <p>{result.slice(2).join(' · ')}</p>}

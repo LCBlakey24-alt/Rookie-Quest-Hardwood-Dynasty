@@ -4,7 +4,7 @@ Choose **Coach Live** on match day or for an eligible playoff fixture. Pick **Ti
 
 ## Choose which plays to watch
 
-**Highlights** is the default above the court. It shows three-pointers, assisted finishes at the rim, scores that tie the game or change the lead, steals, blocks and substitutions. In the final regulation period and overtime, it also includes baskets and made free throws that leave either side within five points or take them out of that range.
+**Highlights** is the default above the court. It shows three-pointers, assisted finishes at the rim, scores that tie the game or change the lead, steals, blocks, timeouts and the substitutions you make yourself. In the final regulation period and overtime, it also includes baskets and made free throws that leave either side within five points or take them out of that range.
 
 Choose **Every play** to see every recorded play, one after another, without the time in between.
 
@@ -148,6 +148,38 @@ The rules live in `src/game/courtMoves.ts`, and `src/game/courtStage.ts` turns t
 1. Before tip-off or while paused at a minute boundary, choose **Make substitution**. During a partially displayed minute, choose **Finish this minute** first. The existing lineup editor also remains available.
 2. Select a player to take off and a replacement. Check position, minutes, fouls and fatigue. The drawer uses the match engine's eligibility checks, including workload limits. You can cancel without changing the rotation.
 3. Choose **Confirm substitution**. The manual five takes effect next minute. **Restore auto** returns the choice to the coach. In-game changes leave your franchise plan intact.
+
+From possession engine 8 the bench's own changes are in the commentary too, and both courts show them: players jog off beside the scorer's table while the others come on. Changes made between periods are not shown. In **Highlights** only your own changes are.
+
+## Call a timeout
+
+Choose **Timeout** in the bar under the score. The number on it is how many you can still use now, and the marks under each club's name show both sides' count. Asked for while a minute is on, the timeout is taken at the end of that minute, and choosing the button again takes it back.
+
+When the game stops, tell your team one thing and choose **Back to Play**:
+
+| Talk | What it does |
+| --- | --- |
+| Draw up a play | Better shots for two minutes |
+| Demand stops | Harder shots for the other side for two minutes |
+| Steady the team | Half as much of each |
+
+A timeout also rests everybody on both sides a little, ends a run, and lets new tactics bed in straight away. **Keep the timeout** goes back without spending it.
+
+Rival coaches call timeouts of their own when a run goes against them, or late in a close game. Play stops for you as well, so you can change the lineup or tactics. When the other side has scored seven or more without reply, the bar suggests a timeout. It counts only baskets the court has already shown.
+
+**Timeouts** in the tactics panel hands the decision to your staff. They then call them as rival coaches do, and play never stops for one. Your choice is remembered on this device. Quick Sim always leaves it to the staff.
+
+The allowances follow each rule book. None can be called before the tip or at a break.
+
+| Rules | Timeouts |
+| --- | --- |
+| International (FIBA 2026, article 18) | Two in the first half, three in the second with at most two in the last two minutes, one in each overtime, none carried over |
+| North American professional | Seven, at most four in the last quarter and two in its last three minutes, two in each overtime |
+| College (NCAA men 2025-26, rule 5-14) | Four, at most three after half-time, one more in each overtime, unused ones kept |
+
+The international and college numbers were read in the rule books. The professional ones come from published reports of the rules, because the rule book itself could not be opened. Commercial timeouts are not modelled, and a timeout is only taken between two match minutes.
+
+In 3D both teams walk to their coaches and the TV camera goes in on the side that asked. The talk is shortened to about four seconds. The rules are in `src/game/timeouts.ts`, with tests in `test/timeouts.test.mjs`.
 
 ## Watch a replay
 

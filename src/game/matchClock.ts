@@ -1,6 +1,6 @@
 import { BSBL_RULES, quarterLength, regulationPeriods, type CompetitionRulesId } from './competitionRules';
 import { attackOf } from './courtMotion';
-import type { ClockBeat, CourtAction, CourtFrame, CourtTape } from './courtTape';
+import { isPause, type ClockBeat, type CourtAction, type CourtFrame, type CourtTape } from './courtTape';
 
 // The engine settles a minute of basketball at a time and records what happened in order, without saying to the second when.
 // To watch a match with the clock running, that minute has to be shared out: every trip up the floor gets the time a real
@@ -19,12 +19,12 @@ function chance(action: CourtAction, i: number, salt: number) {
   return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296;
 }
 
-const stopped = (action: CourtAction) => action.kind === 'freeThrows' || action.kind === 'substitution';
+const stopped = (action: CourtAction) => action.kind === 'freeThrows' || isPause(action);
 
 /** What each event of a minute would like, in seconds, and how far it can bend. */
 function wishes(actions: readonly CourtAction[], salt: number) {
   return actions.map((action, i) => {
-    const before = actions.slice(0, i).filter(({ kind }) => kind !== 'substitution').at(-1);
+    const before = actions.slice(0, i).filter(action => !isPause(action)).at(-1);
     if (stopped(action)) return { want: 0, low: 0, high: 0 };
     if (action.kind === 'rebound') return { want: board, low: board, high: board };
     const again = before && before.kind === 'rebound' && before.offensive && attackOf(before) === attackOf(action);

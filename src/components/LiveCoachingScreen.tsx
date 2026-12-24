@@ -13,7 +13,7 @@ import { LeadTrack, TipOff } from './Broadcast';
 import { MatchAudio } from './MatchAudio';
 import type { SoundPreferences } from '../game/presentationPreferences';
 import { intervalRead, margins } from '../game/broadcast';
-import { ArrowRight, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
+import { ArrowRight, Hand, ListOrdered, Pause, Play, SkipForward, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { MatchVenueHeader } from './MatchVenueHeader';
 import { LivePeriodScores } from './LivePeriodScores';
 import { type FixtureWorkload, workloadLimit } from '../game/fixtureWorkload';
@@ -24,14 +24,17 @@ import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '..
 import { displayMatchClock, matchRates, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { gameSoFar } from '../game/courtSummary';
+import { canCallTimeout, staffTalk, timeoutsLeft, type TimeoutTalk } from '../game/timeouts';
+import { TimeoutDesk } from './TimeoutDesk';
+import { activeWorkload, callTimeout, dueTimeouts, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
 import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion, sound, onSound }: {
-  match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onTimeouts, onWorkload, exportSave, onFinal, reducedMotion, sound, onSound }: {
+  match: MatchAtBreak; live: LiveCoaching; onTick: (timeout?: TimeoutTalk) => void; onTimeouts: (staff: boolean) => void; onFive: (five: string[] | null) => void;
   onFinal: () => void; reducedMotion: boolean;
   sound: SoundPreferences; onSound: (value: SoundPreferences) => void;
   onWorkload?: (plan: FixtureWorkload) => void;
@@ -82,11 +85,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const periodName = (index: number) => livePeriodLabel(index, live.rules);
   const foulBucket = college ? Math.min(time.index, 1) : teamFoulBucket(time.index);
   const teamFouls = live.teamFouls;
-  const adjustment = previewLiveAdjustment(match, live);
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
-  const five = selectLiveFive(match, live, live.sides);
-  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   const candidates = eligibleLivePlayers(match, live);
   const limits = activeWorkload(match, live, live.sides);
   const minutes = limits ? liveMinutesPlayed(live, live.sides) : null;
@@ -111,6 +111,21 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const watching = playback === 'playing' || (playback === 'minute' && animating);
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const atBreak = warning && !animating;
+  // ---- Timeouts. One asked for while a minute is on is taken at the end of it, like a request at the scorer's table.
+  const [asked, setAsked] = useState(false), [said, setSaid] = useState<TimeoutTalk>();
+  const book = live.timeouts, rival = live.sides === 'home' ? 'away' : 'home';
+  const now = { rules: live.rules, ...time }, left = { home: book ? timeoutsLeft(book.used.home, now) : 0, away: book ? timeoutsLeft(book.used.away, now) : 0 };
+  const mayCall = !!book && !book.staff && !time.finished && canCallTimeout(book, live.sides, now, live.periods.at(-1)!.minutes);
+  const calling = asked && mayCall, ahead = live.sides === 'home' ? time.home - time.away : time.away - time.home;
+  const suggested = staffTalk(now, ahead), talk = said ?? suggested;
+  // Their coach works it out from the match alone, so it is known when the last play is over.
+  const theirs = !!book && !book.staff && !animating && dueTimeouts(match, live).some(({ side }) => side === rival);
+  const stopped = !watching && !animating && (calling || theirs);
+  // While the game is stopped the next minute is planned as it will be after the talk.
+  const planned = calling && stopped ? callTimeout(match, live, talk) : live;
+  const adjustment = previewLiveAdjustment(match, planned);
+  const five = selectLiveFive(match, planned, live.sides);
+  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
   let periodTitle = periodName(time.index);
   if (atBreak) {
     periodTitle = time.index + 1 === regulationPeriods(live.rules) / 2 ? 'Half-time' : `End of ${periodTitle}`;
@@ -118,6 +133,10 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   }
   const clock = displayMatchClock(time.remaining, revealed, length);
   const visibleCount = live.feed.length - hidden;
+  // Only what has been shown counts: a run is mentioned when the player has seen it.
+  const run = useMemo(() => book && !book.staff ? gameSoFar(frames.filter(({ index }) => index < visibleCount)).run : undefined, [book, frames, visibleCount]);
+  const urged = mayCall && !theirs && !!run && run.side === rival && run.points >= 7;
+  const pips = (end: 'home' | 'away') => book && !time.finished ? { left: left[end], of: timeoutsLeft([], now) } : undefined;
   const periodPrefix = periodName(shown) + ' ';
   // A separate text filter lets a GM see the whole log while the court
   // plays highlights. Keep coaching and period messages without court frames.
@@ -155,7 +174,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   function advance(mode: 'playing' | 'minute' = 'minute') {
     setPlayback(time.remaining === 1 ? 'minute' : mode);
     setCursor({ ...cursor, minute: time.total + 1, count: 0, inFlight: false });
-    onTick();
+    onTick(calling ? talk : undefined);
+    setAsked(false);
+    setSaid(undefined);
   }
   const starters = live.starters.home.length ? live.starters : { home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away') };
   // A play keeps its own length while it is shown, so whoever is still moving after it, such as a referee, keeps the same pace.
@@ -168,6 +189,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const step = [time.total, revealed, inFlight, quiet].join('/');
   const gone = usePlayClock(step, watching && (animating || time.remaining > 0), beat?.duration ?? (quiet ? timing.grouped : shownBeat ? rest(timed[cursor.position], undefined, false, coverage, speed) : timing.gap), () => {
     if (beat) setCursor(beat.next);
+    else if (calling || theirs) setPlayback('paused');
     else advance('playing');
   }, playClock);
 
@@ -183,29 +205,37 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
 
   function start() {
     setPeriodView(-1);
-    if (atBreak || !time.total) advance('playing');
+    if (atBreak || stopped || !time.total) advance('playing');
     else setPlayback(warning ? 'minute' : 'playing');
   }
   return <article className="panel live-coaching" aria-labelledby="live-game-title" data-reduced-motion={quiet}>
     <MatchVenueHeader title="Match night" grade={match.presentation?.grade} home={match.home.team} neutral={match.neutralVenue} rules={live.rules} />
     <div ref={desk} className="broadcast-desk">
-      <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home }}
-        away={{ team: match.away.team, score: displayed.away }}
+      <MatchScoreboard label="Live score" home={{ team: match.home.team, score: displayed.home, timeouts: pips('home') }}
+        away={{ team: match.away.team, score: displayed.away, timeouts: pips('away') }}
         animateScores={!quiet}>
         <h1 id="live-game-title">{periodTitle}</h1>
         {shownBeat && !atBreak ? <RunningClock beat={shownBeat} moving={inFlight} ticking={watching} gone={gone} /> : <strong aria-label={`${clock} on the game clock`}>{clock}</strong>}
-        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
+        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : stopped ? 'Timeout' : 'Paused'}</span>
       </MatchScoreboard>
       <div className="live-clock-controls">
         <div className="option-row">
           {time.finished && !animating ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
             : <button className="primary-action" data-controller-primary="press" onClick={watching ? () => setPlayback('paused') : start}>
               {watching ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-              {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
+              {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : stopped ? 'Back to Play' : time.total ? 'Resume Play' : 'Tip Off'}
             </button>}
           {!(atBreak && time.finished) && <button className="secondary-action" disabled={watching}
             onClick={() => animating ? setPlayback('minute') : advance()}>
             <SkipForward aria-hidden="true" /> {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
+          </button>}
+          {book && !book.staff && time.total > 0 && !atBreak && !time.finished && <button type="button" className="timeout-button" aria-pressed={calling} data-urged={urged && !calling}
+            disabled={!mayCall || theirs} title={mayCall ? undefined : left[live.sides] ? 'The period is about to end.' : 'No timeouts left to use now.'}
+            onClick={() => {
+              setAsked(!calling);
+              if (!calling && animating && !watching) setPlayback('minute');
+            }}>
+            <Hand aria-hidden="true" /> {calling && !stopped ? 'Timeout next' : 'Timeout'} <b aria-label={`${left[live.sides]} left`}>{left[live.sides]}</b>
           </button>}
         </div>
         <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
@@ -219,11 +249,13 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           minute={time.total} atBreak={atBreak} finished={time.finished} home={displayed.home} away={displayed.away} grouped={quiet}
           neutral={match.neutralVenue} grade={match.presentation?.grade} sound={sound} onSound={onSound} />
         {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
-          ? <span>Pause to make substitutions or change tactics.</span>
+          ? <span role={calling || urged ? 'status' : undefined}>{calling ? 'Timeout at the end of this minute.' : urged ? `They are on a ${run!.points}–0 run. A timeout would settle your team.` : 'Pause to make substitutions or change tactics.'}</span>
           : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
       </div>
     </div>
+    {stopped && <TimeoutDesk caller={match[theirs ? rival : live.sides].team.name} mine={!theirs} left={left[live.sides] - 1} talk={talk} suggested={suggested}
+      onTalk={setSaid} onCancel={() => { setAsked(false); setSaid(undefined); }} />}
     {waiting && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
     <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
@@ -317,6 +349,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             ? `Adjusting: ${[adjustment.attack ? `offence ${adjustment.attack} min` : '', adjustment.defence ? `defence ${adjustment.defence} min` : ''].filter(Boolean).join(' · ')}. Execution takes a temporary hit.`
             : 'Settled plan. Unfamiliar changes take time to bed in; the opening plan and your coach’s preferred set play are familiar.'}
         </p>}
+        {book && <label>Timeouts <select aria-label="Timeouts" value={book.staff ? 'staff' : 'manager'} onChange={(e) => { setAsked(false); onTimeouts(e.target.value === 'staff'); }}>
+          <option value="manager">I call them</option><option value="staff">My staff call them</option></select></label>}
         <label>Pace <select aria-label="Pace" value={live.tactics.pace} onChange={(e) => onTactics({ ...live.tactics, pace: e.target.value as TacticalSettings['pace'] })}>
           {tacticOptions.pace.map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Offence <select aria-label="Offence" value={live.tactics.offensiveFocus} onChange={(e) => onTactics({ ...live.tactics, offensiveFocus: e.target.value as TacticalSettings['offensiveFocus'] })}>

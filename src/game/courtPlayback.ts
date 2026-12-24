@@ -1,5 +1,5 @@
 import type { CompetitionRulesId } from './competitionRules';
-import type { CourtFrame } from './courtTape';
+import { isPause, type CourtFrame } from './courtTape';
 import { isCourtHighlight } from './courtHighlights';
 import { matchRates, playbackSpeeds, type PlaybackSpeed } from './liveMatchSettings';
 
@@ -43,12 +43,12 @@ export function rest(shown: CourtFrame | undefined, next: CourtFrame | undefined
 
 /** Roughly how many minutes a whole match takes to watch. */
 export function watchingMinutes(coverage: Coverage, speed: PlaybackSpeed, played: number) {
-  // With the clock running, free throws and whistles add about a fifth to the clock itself.
-  if (coverage === 'match') return Math.max(1, Math.round(played * 1.21 / matchRates[speed]));
+  // With the clock running, free throws, changes, timeouts and whistles add about a quarter to the clock itself.
+  if (coverage === 'match') return Math.max(1, Math.round(played * 1.25 / matchRates[speed]));
   // Measured over whole recorded matches: plays in each minute of the game, and how long a real play and the rest after it last.
   const all = coverage === 'all', pace = playbackSpeeds[speed], { hold } = pace;
-  const each = speed === 'Real time' ? all ? 6700 : 7200 : (all ? pace.event * .8 : pace.highlight) + hold;
-  return Math.max(1, Math.round(played * ((all ? 8.6 : 1.9) * each + pace.gap + pace.skip) / 60000));
+  const each = speed === 'Real time' ? all ? 7100 : 7350 : (all ? pace.event * .8 : pace.highlight) + hold;
+  return Math.max(1, Math.round(played * ((all ? 8.9 : 1.95) * each + pace.gap + pace.skip) / 60000));
 }
 
 /** `real` is how long the play takes at the speed people move, where that is what someone asked to see. */
@@ -57,9 +57,11 @@ export function movementTime(frame: CourtFrame | undefined, coverage: Coverage, 
   if (real !== undefined && speed === 'Real time') return Math.round(real * 1000);
   const pace = playbackSpeeds[speed];
   const duration = coverage === 'highlights' ? pace.highlight : pace.event;
+  // Long enough to see both sides reach their coaches.
+  if (frame?.action.kind === 'timeout') return Math.round(duration * 1.5);
   // A loose ball or a whistle is shorter than an entire trip down court.
   if (frame?.action.kind === 'rebound') return Math.round(duration * .53);
-  if (frame?.action.kind === 'substitution' || frame?.action.kind === 'foul') return Math.round(duration * .72);
+  if (frame && isPause(frame.action) || frame?.action.kind === 'foul') return Math.round(duration * .72);
   return duration;
 }
 

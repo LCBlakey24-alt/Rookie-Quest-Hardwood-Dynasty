@@ -5,7 +5,7 @@ import { rimFinishLabels, type RimFinish } from './rimFinishing';
 import { usablePlay, type RecordedPlay } from './courtActions';
 
 type Side = 'home' | 'away';
-const kinds = ['make', 'miss', 'block', 'rebound', 'turnover', 'steal', 'freeThrows', 'foul', 'substitution'] as const;
+const kinds = ['make', 'miss', 'block', 'rebound', 'turnover', 'steal', 'freeThrows', 'foul', 'substitution', 'timeout'] as const;
 
 export type CourtAction = {
   kind: typeof kinds[number];
@@ -27,10 +27,15 @@ export type CourtAction = {
   /** Which free throws of the trip went in, in the order they were taken. Trips recorded before this existed lack it. */
   made?: boolean[];
   offensive?: boolean;
+  /** A change the bench makes as a matter of course, not one the manager asked for or a player fouling out. */
+  routine?: true;
   /** The basketball play that led here: who ran it, what the defence showed and what was chosen. Matches recorded before
    * engine 7 lack it, and so does any trip with fewer than five on a side. */
   play?: RecordedPlay;
 };
+
+/** Nobody has the ball and the clock is stopped: people come and go, or stand at the bench. */
+export const isPause = ({ kind }: Pick<CourtAction, 'kind'>) => kind === 'substitution' || kind === 'timeout';
 
 /** Each free throw of a trip: in or out. An older recording kept only the total, so there the makes are shown first, which
  * is also the only order a one-and-one allows. */
@@ -84,6 +89,7 @@ function validPlay(a: CourtAction, same: string[], other: string[]) {
   if (a.zone !== undefined && !shotZones.includes(a.zone)) return false;
   if (a.finish !== undefined && !(a.zone === 'rim' && Object.hasOwn(rimFinishLabels, a.finish))) return false;
   if (a.spot !== undefined && !courtSpots.some(s => s.id === a.spot && s.zone === a.zone)) return false;
+  if (a.kind === 'timeout') return same.includes(a.playerId) && a.secondaryId === undefined;
   if (a.kind === 'substitution') {
     // A manual change is already applied at the start of the minute.
     return same.includes(a.playerId)

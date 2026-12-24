@@ -1,6 +1,6 @@
 import { courtPlan, parts, playSummary, usablePlay, type Answer, type RecordedPlay } from './courtActions';
 import { isNABLRules, regulationPeriods, type CompetitionRulesId } from './competitionRules';
-import type { CourtAction, CourtFrame } from './courtTape';
+import { isPause, type CourtAction, type CourtFrame } from './courtTape';
 
 // What a finished play was, and why it counted, in a manager's words. It reads the recorded plays up to this one and nothing
 // after it, so it can never give a result away, and it adds no facts of its own. The hints name only things a manager can
@@ -95,7 +95,7 @@ function whyOf(rows: NonNullable<ReturnType<typeof history>>, { rules, club, nam
   if (a.kind === 'steal' || a.kind === 'turnover') {
     // Three trips in a row that ended without a shot.
     let row = 0;
-    for (let i = actions.length - 1; i >= 0; i--) { const x = actions[i]; if (attackOf(x) !== attack || x.kind === 'substitution') continue; if (x.kind !== 'steal' && x.kind !== 'turnover') break; row++; }
+    for (let i = actions.length - 1; i >= 0; i--) { const x = actions[i]; if (attackOf(x) !== attack || isPause(x)) continue; if (x.kind !== 'steal' && x.kind !== 'turnover') break; row++; }
     if (row >= 3) return `${us} have lost the ball ${row} times running.${advice(attack, 'A slower pace or another ball handler might help.')}`;
     return;
   }
@@ -124,7 +124,7 @@ function whyOf(rows: NonNullable<ReturnType<typeof history>>, { rules, club, nam
 /** What to say about the play at `position` once it is over. */
 export function playMeaning(frames: readonly CourtFrame[], position: number, about: About): Meaning {
   const frame = frames[position];
-  if (!frame || frame.action.kind === 'substitution') return {};
+  if (!frame || isPause(frame.action)) return {};
   const { action } = frame, attack = attackOf(action), play = usablePlay(action.play, frame[attack], frame[other(attack)]);
   const rows = history(frames, position), why = rows && whyOf(rows, about);
   return { ...(play && { call: callOf(action, play, id => about.nameOf(id, attack).trim().split(/\s+/).at(-1)!) }), ...(why && { why }) };
@@ -135,7 +135,7 @@ export function playMeaning(frames: readonly CourtFrame[], position: number, abo
 export function lastPlay(frames: readonly CourtFrame[], position: number, about: About) {
   for (let i = position - 1; i >= 0 && frames[i].period === frames[position]?.period; i--) {
     const { kind } = frames[i].action;
-    if (kind === 'substitution') continue;
+    if (isPause(frames[i].action)) continue;
     const meaning = playMeaning(frames, i, about);
     if (kind !== 'rebound' || meaning.why) return { frame: frames[i], position: i, meaning };
   }
