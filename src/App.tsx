@@ -182,7 +182,7 @@ import { createEmptyCareerHistory, type CareerHistory, type FreeAgentEntry } fro
 import { desktopBridge } from './game/gameStorage';
 
 type ActiveView = 'Landing' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Transfer market' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
-type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV';
+type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV' | 'Console';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
 const SIM_KEY_EVENT_HINTS: Record<SimKeyEvent, string> = {
@@ -343,7 +343,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>(() => {
     if (typeof window === 'undefined') return 'Compact';
     const saved = readLocalPreference('hoop-dynasty-display-density');
-    if (saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV') return saved;
+    if (saved === 'Normal' || saved === 'Compact' || saved === 'Ultra' || saved === 'TV' || saved === 'Console') return saved;
     return desktopBridge()?.info().bigScreen ? 'TV' : 'Compact';
   });
   const [focusMode, setFocusMode] = useState<FocusMode>(() => {
@@ -458,7 +458,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     .slice(0, 3);
 
   useEffect(() => {
-    document.body.classList.remove('density-normal', 'density-compact', 'density-ultra', 'density-tv');
+    document.body.classList.remove('density-normal', 'density-compact', 'density-ultra', 'density-tv', 'density-console');
     document.body.classList.add(`density-${displayDensity.toLowerCase()}`);
     writeLocalPreference('hoop-dynasty-display-density', displayDensity);
   }, [displayDensity]);
@@ -1862,7 +1862,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
           back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
         <div className="career-market-layout" hidden={Boolean(offerTeam)}>
-          <TeamSelectScreen leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
+          <TeamSelectScreen consoleMode={displayDensity === 'Console'} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
             chooseLeague={key => { setSetupLeague(key); setReturnClubId(null); setReturnToCustom(false); }}
             teams={competitions[setupLeague].teams} onSelectTeam={handleSelectTeam}
             onCreateCustomTeam={handleCreateCustomTeam} returnFocusClubId={returnClubId} returnToCustom={returnToCustom} />

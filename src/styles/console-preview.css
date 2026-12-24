@@ -1,0 +1,51 @@
+/* Console preview: compact, legible screen layouts. Do not clip long reports or
+   override an explicitly enlarged text setting. Detailed pages retain scrolling
+   until they get their own tabs/pagination. */
+:root[data-text-size]:has(body.density-console) {
+  font-size: calc(clamp(13px, 1.02vw, 16px) * var(--hd-type-scale, 1));
+}
+body.density-console { font-size: calc(14px * var(--hd-type-scale, 1)); }
+.density-console .gm-setup-page { width: min(96%, 96rem); padding: .6rem 0 1rem; }
+.density-console .gm-setup-bar { margin-bottom: .5rem; }
+.density-console .career-market-layout:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.density-console .console-league-picker label { display: flex; align-items: center; gap: .65rem; font-weight: 700; }
+.density-console .console-league-picker select { min-height: 40px; max-width: 100%; padding: .4rem .65rem; background: var(--ui-3); color: var(--ui-11); border: 1px solid var(--ui-7); }
+.density-console .team-select-screen { gap: .5rem; }
+.density-console .career-market-masthead { min-height: 0; padding: .55rem .8rem; gap: .65rem; }
+.density-console .career-market-masthead > .league-mark { width: 3.8rem; }
+.density-console .career-market-intro h1 { font-size: clamp(1.35rem, 2.2vw, 2.35rem); }
+.density-console .career-market-intro ul { margin-top: .35rem; }
+.density-console .career-market-tools { padding: 0; gap: .4rem; }
+.density-console .console-club-pages { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .55rem; }
+.density-console .console-club-pages > button { width: auto; min-height: 40px; margin: 0; padding: .4rem .75rem; }
+.density-console .console-club-pages > button:last-child { justify-self: end; }
+.density-console .console-club-pages > span { text-align: center; color: var(--ui-10); font-weight: 650; }
+.density-console .team-select-screen .team-select-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.density-console .team-select-card .team-select-card-header { min-height: 4.4rem; padding: .45rem .65rem; gap: .55rem; }
+.density-console .team-select-card-header h3 { font-size: 1.5rem; }
+.density-console .team-select-logo { width: 48px; height: 48px; }
+.density-console .club-job-facts { padding: .5rem 0; margin-inline: .55rem; }
+.density-console .team-select-card .club-background { margin: .16rem .1rem .16rem .55rem; }
+.density-console .team-select-card .club-offer-link { min-height: 40px; margin-block: .12rem; }
+@media (min-width: 981px) {
+  .density-console .app-shell:not(.sidebar-is-collapsed) { grid-template-columns: max(174px, 13.5rem) minmax(0, 1fr); }
+  .density-console .app-shell > .content-area { padding: .4rem .75rem 1.4rem; gap: .5rem; }
+  .density-console .app-shell .sidebar { padding-block: .4rem; }
+  .density-console .app-shell:not(.sidebar-is-collapsed) .gm-nav-group .nav-item { min-height: 1.7rem; padding: .23rem .45rem; }
+  .density-console .gm-nav-group-label { margin-block: .25rem .08rem; }
+  .density-console .gm-career-view { gap: .5rem; }
+  .density-console .gm-career-view[data-office] .screen-heading { padding-block: .35rem .45rem; }
+  .density-console .gm-career-view[data-office] article.panel { padding: .55rem .7rem; }
+  .density-console .gm-career-view .gm-today { gap: .45rem; padding: .55rem .7rem; }
+  .density-console .gm-career-view .gm-dashboard { gap: .45rem; }
+  .density-console .gm-dashboard > .stat-panel { min-height: 4.4rem; padding: .5rem .65rem; }
+  .density-console .gm-career-view .panel-header { margin-bottom: .35rem; }
+  .density-console .gm-career-view .gm-today-block { padding: .45rem .55rem; gap: .32rem; }
+}
+@media (max-width: 980px) { .density-console .team-select-screen .team-select-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .density-console .team-select-screen .team-select-grid { grid-template-columns: minmax(0, 1fr); }
+  .density-console .console-club-pages { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .density-console .console-club-pages > span { grid-column: 1 / -1; grid-row: 1; }
+  .density-console .console-club-pages > button { width: 100%; }
+}
