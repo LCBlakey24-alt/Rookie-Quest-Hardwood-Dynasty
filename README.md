@@ -16,6 +16,8 @@ The specification distinguishes the default branch, development candidates and t
 
 [Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
 
+[Console layout design and screen-by-screen acceptance](docs/CONSOLE_LAYOUT.md)
+
 [Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
 
 [Watching and coaching a match live, in 3D or on the 2D court, in the review build](docs/LIVE_COACHING.md)
