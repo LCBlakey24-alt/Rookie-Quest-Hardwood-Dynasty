@@ -12,7 +12,7 @@
   align-items: center;
   gap: .65rem;
   padding: .55rem .25rem .75rem;
-  color: #d7e0e9;
+  color: var(--ui-10);
   font-size: .88rem;
 }
 .club-guide-picker {
@@ -27,9 +27,9 @@
   padding: .3rem;
   font: inherit;
   font-weight: 650;
-  color: #f1f5fb;
+  color: var(--ui-11);
   background: var(--club-ink);
-  border: 1px solid #566677;
+  border: 1px solid var(--ui-7);
   cursor: pointer;
 }
 .club-guide-picker select { text-overflow: ellipsis; }
@@ -77,11 +77,11 @@
 .club-guide-stands { grid-area: stands; align-self: start; }
 .club-guide-stands strong { display: flex; align-items: center; gap: .32rem; font-size: .96rem; }
 .club-guide-stands svg { flex-shrink: 0; color: var(--club-accent); }
-.club-guide-stands p { max-width: 60ch; margin: .24rem 0 0; font-size: .91rem; line-height: 1.45; color: #e0e8f2; }
+.club-guide-stands p { max-width: 60ch; margin: .24rem 0 0; font-size: .91rem; line-height: 1.45; color: var(--ui-10); }
 .club-guide-kits { grid-area: kits; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .club-guide-kits figure { display: grid; gap: .35rem; margin: 0; justify-items: center; }
 .club-guide-kits .uniform-thumb { width: auto; height: clamp(6.4rem, 12cqi, 8.5rem); }
-.club-guide-kits figcaption { color: #e4edf5; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.club-guide-kits figcaption { color: var(--ui-11); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 @container club-guide (max-width: 42rem) {
   .club-guide-profile {
     grid-template-columns: 5.4rem minmax(0, 1fr);

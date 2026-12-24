@@ -1,16 +1,16 @@
 .gm-office {
   overflow: hidden;
   container-type: inline-size;
-  border: 1px solid #586573;
+  border: 1px solid var(--ui-7);
   border-radius: .55rem;
-  background:#101922;
-  color:#f8f8f3;
+  background:var(--ui-2);
+  color:var(--ui-11);
 }
 .office-room { position:relative; isolation:isolate; }
 .office-room img { display:block; width:100%; aspect-ratio:2.12; object-fit:fill; }
 .office-room header {
   position:absolute; top:0; left:0; right:0; padding:1rem 1.5rem 3rem;
-  background:linear-gradient(#030915eb,transparent); text-shadow:0 2px 6px #03060b; pointer-events:none;
+  background:linear-gradient(#030915eb,transparent); text-shadow:0 2px 6px var(--ui-0); pointer-events:none;
 }
 .office-room header span, .gm-office footer small {
   color:#f3d096; font-weight:750; text-transform:uppercase; letter-spacing:.11em; font-size:.76rem;
@@ -24,7 +24,7 @@
   box-shadow:0 3px 16px #0009; font-size:.87rem; font-weight:720; white-space:nowrap;
 }
 .office-pin svg { color:#ffcf86; flex:none; }
-.office-pin:is(:hover,:focus-visible) { background:#fcdaa4; color:#0d1420; box-shadow:0 0 24px #ffbe6780; z-index:2; }
+.office-pin:is(:hover,:focus-visible) { background:#fcdaa4; color:var(--ui-2); box-shadow:0 0 24px #ffbe6780; z-index:2; }
 .office-pin:is(:hover,:focus-visible) svg { color:inherit; }
 .gm-office footer, .office-dialog header {
   display:flex; align-items:center; flex-wrap:wrap; gap:.8rem 2rem; padding:.9rem 1.25rem; border-top:2px solid var(--club-trim-rule,#d3a773);
@@ -32,11 +32,11 @@
 .gm-office footer strong { display:block; margin-top:.16rem; font-size:1.12rem; }
 .gm-office footer button.primary-action { width:auto; padding-inline:1.25rem; }
 .gm-office footer button, .office-dialog header button { margin-left:auto; }
-.office-dialog { color:#eff6fb; background:#101923; border:1px solid #697781; width:min(34rem,92vw); padding:1.35rem; border-radius:.5rem; overflow-wrap:anywhere; }
-.office-dialog header { padding:0 0 1rem; gap:.75rem; border:0; border-bottom:1px solid #47505b; margin-bottom:1rem; }
+.office-dialog { color:var(--ui-11); background:var(--ui-2); border:1px solid var(--ui-7); width:min(34rem,92vw); padding:1.35rem; border-radius:.5rem; overflow-wrap:anywhere; }
+.office-dialog header { padding:0 0 1rem; gap:.75rem; border:0; border-bottom:1px solid var(--ui-6); margin-bottom:1rem; }
 .office-dialog h2, .office-dialog h3 { margin:0; font:800 1.8rem/1.1 "Barlow Condensed",sans-serif; text-transform:uppercase; }
 .office-dialog::backdrop { background:#03070bba; backdrop-filter:blur(5px); }
-.office-dialog ol { padding-left:1.4rem; color:#d2dce3; }
+.office-dialog ol { padding-left:1.4rem; color:var(--ui-10); }
 .office-dialog blockquote { color:#ffdb9e; margin-inline:0; }
 .office-awards { display:flex; flex-wrap:wrap; gap:1.3rem; }
 .office-awards figure { margin:0; text-align:center; }
@@ -53,14 +53,9 @@
 @media(prefers-reduced-motion:no-preference) {
   body:not(.reduced-motion) .office-pin { transition:background .16s,color .16s,box-shadow .2s; }
 }
-/* The fixed continue button would cover the phone or roster on short screens. */
-.content-area:has(.gm-office) .gm-continue-dock { position:static; margin-inline-start:auto; }
-/* The room is as large as the screen's height allows with its footer and the continue button in view.
-   The button shares the row under the room with the small game mark. */
+/* The room is as large as the screen's height allows with its footer in view. */
 @media (min-width:701px) {
-  .gm-office { max-width:max(47.5rem,calc((100dvh - 20.1rem) * 2.12)); margin-inline:auto; }
-  .content-area:has(.gm-office) .gm-continue-dock { margin-top:-2.7rem; }
-  .content-area:has(.gm-office) .gm-game-signature { justify-content:flex-start; }
+  .gm-office { max-width:max(47.5rem,calc((100dvh - 15.4rem) * 2.12)); margin-inline:auto; }
 }
 .office-room[data-room="executive"] .office-shelf { left:2.5%; top:29%; }
 @container (max-width:46rem) {

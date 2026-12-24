@@ -59,7 +59,7 @@
 .staff-card strong,
 .staff-hire-card strong,
 .staff-opinion-card strong {
-  color: #f8fafc;
+  color: var(--ui-11);
 }
 
 .staff-delegation-row span,
@@ -67,7 +67,7 @@
 .staff-hire-card span,
 .staff-opinion-card span,
 .staff-opinion-card p {
-  color: #94a3b8;
+  color: var(--ui-8);
   margin: 0;
 }
 
@@ -104,7 +104,7 @@
 .staff-skill-pill {
   border: 1px solid rgba(148, 163, 184, 0.18);
   background: rgba(2, 6, 23, 0.48);
-  color: #cbd5e1;
+  color: var(--ui-10);
   padding: 0.25rem 0.45rem;
   font-size: 0.72rem;
   font-weight: 800;
@@ -163,7 +163,7 @@
 }
 
 .staff-comparison caption {
-  color: #94a3b8;
+  color: var(--ui-8);
   text-align: left;
   margin-bottom: 0.65rem;
 }
@@ -208,7 +208,7 @@
 
 .staff-rating-list dd {
   margin: 0;
-  color: #f8fafc;
+  color: var(--ui-11);
   font-weight: 750;
   text-align: right;
 }
@@ -222,12 +222,12 @@
 
 .staff-card-header { flex-wrap: wrap; }
 .staff-card-identity { display: flex; align-items: center; gap: .55rem; min-width: 0; }
-.staff-card-identity .player-portrait { flex: none; width: 4.5rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }
+.staff-card-identity .player-portrait { flex: none; width: 4.5rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: var(--ui-7); }
 
 .staff-outfit-collection > summary { cursor: pointer; font-weight: 700; }
 .staff-outfit-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 9.5rem),1fr)); gap: .75rem; margin-top: .85rem; }
-.staff-outfit-grid figure { display: grid; align-content: end; margin: 0; padding: .8rem; border: 1px solid #425267; border-radius: .3rem; background: radial-gradient(ellipse at 48% 30%, #40505c, #192430 78%); }
+.staff-outfit-grid figure { display: grid; align-content: end; margin: 0; padding: .8rem; border: 1px solid var(--ui-6); border-radius: .3rem; background: radial-gradient(ellipse at 48% 30%, var(--ui-6), var(--ui-4) 78%); }
 .staff-outfit-grid svg { display: block; width: 100%; max-height: 14rem; }
-.staff-outfit-grid figcaption { text-align: center; padding-top: .5rem; font-size: .9rem; font-weight: 650; color: #eff4fa; }
+.staff-outfit-grid figcaption { text-align: center; padding-top: .5rem; font-size: .9rem; font-weight: 650; color: var(--ui-11); }
 
 .staff-screen > .roster-summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }

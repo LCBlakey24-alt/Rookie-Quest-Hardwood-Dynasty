@@ -1,7 +1,7 @@
 /* Management pages share the same neutral reading surface under each club masthead. */
 .app-shell.club-branded {
-  --office-edge: #354352;
-  --office-muted: #b6c4d1;
+  --office-edge: var(--ui-6);
+  --office-muted: var(--ui-9);
 }
 .gm-nav-group { display: grid; gap: .08rem; }
 .gm-nav-group-label {
@@ -13,7 +13,7 @@
   color: var(--office-muted);
 }
 .sidebar-is-collapsed .gm-nav-group-label { display: none; }
-.gm-nav-group .nav-item { color: #c5d0db; font-weight: 550; }
+.gm-nav-group .nav-item { color: var(--ui-10); font-weight: 550; }
 .gm-nav-group .nav-item svg { flex-shrink: 0; }
 .sidebar-quick-help { font-size: .85rem; color: var(--office-muted); margin: .85rem .4rem; }
 .sidebar-quick-help summary { cursor: pointer; }
@@ -67,9 +67,9 @@
   .screen-heading:where(:not(.competition-heading)) .eyebrow { color: var(--club-accent) !important; }
   .muted { color: var(--office-muted); }
   .box-score-row + .box-score-row { border-top: 1px solid var(--office-edge) !important; }
-  .roster-row-header, .standings-table-header, .nabl-table thead th { color: #d2dee8; background: #22303d; }
-  .roster-row:nth-child(odd):not(.roster-row-header), .nabl-table tbody tr:nth-child(even):not([aria-current=true]) { background: #172330; }
-  .option-button:not(:disabled), .secondary-action:not(:disabled) { border: 1px solid #47596a !important; background: #1a2734 !important; color: #e1eaf1; }
+  .roster-row-header, .standings-table-header, .nabl-table thead th { color: var(--ui-10); background: var(--ui-5); }
+  .roster-row:nth-child(odd):not(.roster-row-header), .nabl-table tbody tr:nth-child(even):not([aria-current=true]) { background: var(--ui-4); }
+  .option-button:not(:disabled), .secondary-action:not(:disabled) { border: 1px solid var(--ui-7) !important; background: var(--ui-4) !important; color: var(--ui-10); }
   .option-button.active, .option-button[aria-pressed=true] { border-color: var(--club-accent) !important; background: var(--club-ink) !important; color: var(--club-accent) !important; }
   .nabl-table tr[aria-current=true] { background: color-mix(in srgb, var(--club-accent) 12%, var(--club-ink)); }
   .league-table-panel tr[aria-current=true] > :first-child { border-inline-start: 3px solid var(--club-accent); }
@@ -84,7 +84,7 @@
 .rotation-player-id { display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .rotation-player-id :is(strong, small) { display: block; overflow-wrap: anywhere; }
 .rotation-player-id small { color: var(--office-muted); margin-top: .14rem; font-size: .8rem; }
-.rotation-player-id .player-portrait { width: 2.65rem; height: auto; aspect-ratio: 5 / 6; border-color: #596c7c; }
+.rotation-player-id .player-portrait { width: 2.65rem; height: auto; aspect-ratio: 5 / 6; border-color: var(--ui-7); }
 @media (min-width: 701px) {
   .roster-table.rotation-manager-table .roster-row {
     grid-template-columns: minmax(11rem, 2.3fr) minmax(5rem, 1fr) minmax(5.75rem, 1fr) minmax(4.2rem, .7fr) minmax(5.15rem, 1fr);

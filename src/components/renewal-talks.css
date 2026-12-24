@@ -52,7 +52,7 @@
   font: inherit;
   color: white;
   background: var(--club-ink);
-  border: 1px solid #627891;
+  border: 1px solid var(--ui-7);
   font-size: 1rem;
 }
 .renewal-numbers { border-top: 1px solid var(--office-edge); padding-top: .8rem; }

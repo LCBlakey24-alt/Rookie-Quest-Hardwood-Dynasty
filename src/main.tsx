@@ -39,6 +39,9 @@ import './styles/gm-layout.css';
 import './styles/page-polish.css';
 import './styles/game-reports.css';
 import './styles/crash-screen.css';
+import './styles/week-bar.css';
+import './styles/page-pieces.css';
+import './styles/interface.css';
 
 
 const removeControllerFocus = enableControllerFocus();

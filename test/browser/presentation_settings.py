@@ -22,8 +22,8 @@ with sync_playwright() as pw:
     assert 'hd-tint-warm' in page.evaluate('getComputedStyle(document.documentElement).filter')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     selected = button('Warm')
-    assert selected.evaluate('el => getComputedStyle(el).color') == 'rgb(9, 16, 25)'
-    assert selected.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(242, 246, 250)'
+    assert selected.evaluate('el => getComputedStyle(el).color') == 'rgb(11, 15, 21)'
+    assert selected.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(243, 246, 249)'
     if button('Enter full screen').count():
         button('Enter full screen').click()
         expect(button('Exit full screen')).to_be_visible()

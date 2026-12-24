@@ -53,7 +53,7 @@ dialog.roster-compare {
   width: min(58rem, 96vw); max-width: 96vw; max-height: 94dvh;
   overflow: auto; overscroll-behavior: contain; padding: 0; margin: auto;
   border: 1px solid var(--office-edge); border-top: .25rem solid var(--club-accent);
-  background: var(--club-ink); color: #f5f8fc; font-variant-numeric: tabular-nums;
+  background: var(--club-ink); color: var(--ui-11); font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; container: comparison / inline-size;
 }
 .roster-compare::backdrop { background: #040910d9; }
@@ -94,8 +94,8 @@ dialog.roster-compare {
   grid-template-columns: 2rem 1fr min(13rem, 50%) 1fr 2rem; font-size: .9rem;
 }
 .roster-skills > div:nth-child(odd) { background: var(--club-slate); }
-.roster-skills [aria-hidden] { background: #394553; height: .43rem; }
-.roster-skills i { background: #a7b4c3; display: block; height: 100%; }
+.roster-skills [aria-hidden] { background: var(--ui-6); height: .43rem; }
+.roster-skills i { background: var(--ui-9); display: block; height: 100%; }
 .roster-skills strong + span i { margin-left: auto; }
 .roster-skills [data-leader=true] { color: var(--club-accent); }
 .roster-skills [data-leader=true] + span i, .roster-skills span:has(+ [data-leader=true]) i { background: var(--club-accent); }

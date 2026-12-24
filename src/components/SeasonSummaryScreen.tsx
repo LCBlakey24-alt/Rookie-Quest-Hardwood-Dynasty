@@ -5,6 +5,8 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
 import type { SeasonChampionRecord } from '../types/careerSave';
 import { clubTitles } from '../game/clubTitles';
+import { ClubMark } from './ClubMark';
+import { Meter } from './Figures';
 
 type SeasonSummaryScreenProps = {
   gamesPlayed: number;
@@ -36,6 +38,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
   const titleCount = (team: Team) => clubTitles(team, titles?.archived, titles && { seasonNumber: titles.season, championTeamId: champion?.standing.teamId });
 
   if (!champion) {
+    const race = results?.length ? mvpRace(results, standings, 8) : [];
     return (
       <section className="season-summary-screen">
         <div className="screen-heading">
@@ -50,6 +53,22 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
           {regularSeasonComplete && league !== 'IB2' && <SummaryCard label="Playoffs" value={playoffGames.toString()} helper={bracket?.playIn ? `Games played · ${playInGames} separate Play-In games` : 'Games played'} />}
           <SummaryCard label="Your record" value={userStanding?.played ? `${userStanding.wins}–${userStanding.losses}` : '—'} helper={userStanding?.played ? `${userStanding.played} club games played` : 'No club games played'} />
         </section>
+        {gamesPlayed > 0 && <section className="season-summary-panels">
+          <article className="panel season-summary-panel" aria-label="Table so far">
+            <div className="panel-header"><div><p className="eyebrow">Regular season</p><h3>The table so far</h3></div>
+              {userPosition && <span className="chip">You are {ordinal(userPosition)}</span>}</div>
+            <Meter value={gamesPlayed} max={totalGames} />
+            <MiniStandingList standings={standings.slice(0, 8)} userTeamId={userTeamId} teams={teams} />
+          </article>
+          {race.length > 0 && <article className="panel season-summary-panel" aria-label="Most valuable player race">
+            <div className="panel-header"><div><p className="eyebrow">Season awards</p><h3>MVP race</h3></div><span className="chip">Decided at season end</span></div>
+            <ol className="award-race">{race.map((line) => <li key={line.playerId}>
+              <strong>{line.name}<small>{line.teamName}</small></strong>
+              {([['PTS', line.points], ['REB', line.rebounds], ['AST', line.assists]] as const).map(([label, total]) =>
+                <span key={label}><b>{(total / line.games).toFixed(1)}</b><small>{label}</small></span>)}
+            </li>)}</ol>
+          </article>}
+        </section>}
       </section>
     );
   }
@@ -124,7 +143,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
             </div>
             <span className="chip">Final Table</span>
           </div>
-          <MiniStandingList standings={topFour} userTeamId={userTeamId} />
+          <MiniStandingList standings={topFour} userTeamId={userTeamId} teams={teams} />
         </article>
 
         <article className="panel season-summary-panel">
@@ -135,7 +154,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
             </div>
             <span className="chip">Qualified</span>
           </div>
-          <MiniStandingList standings={playoffCut} userTeamId={userTeamId} showPointDifference />
+          <MiniStandingList standings={playoffCut} userTeamId={userTeamId} teams={teams} showPointDifference />
         </article>
       </section>
 
@@ -206,14 +225,14 @@ function SeasonNote({ body, title }: { body: string; title: string }) {
   );
 }
 
-function MiniStandingList({ showPointDifference = false, standings, userTeamId }: { showPointDifference?: boolean; standings: Standing[]; userTeamId: string }) {
+function MiniStandingList({ showPointDifference = false, standings, userTeamId, teams }: { showPointDifference?: boolean; standings: Standing[]; userTeamId: string; teams?: Team[] }) {
   return (
     <div className="league-mini-list">
       {standings.map((standing, index) => (
         <div className={standing.teamId === userTeamId ? 'league-mini-row user-team' : 'league-mini-row'} key={standing.teamId}>
           <span>{index + 1}</span>
-          <span className="team-dot" style={{ background: standing.primaryColor }} />
-          <strong>{standing.shortName}</strong>
+          <ClubMark standing={standing} teams={teams} />
+          <strong>{standing.teamName}</strong>
           <em>{showPointDifference ? `${standing.pointDifference >= 0 ? '+' : ''}${standing.pointDifference}` : `${standing.wins}-${standing.losses}`}</em>
         </div>
       ))}

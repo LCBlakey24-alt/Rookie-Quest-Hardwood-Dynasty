@@ -1,3 +1,4 @@
+import { PlayerPortrait } from './PlayerPortrait';
 import { transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import { playerRetiresThisOffseason } from '../game/careerPipeline';
@@ -141,12 +142,7 @@ export function ContractsScreen({ team, season, history, onOpenMarket, leagueRes
           <span className="chip">Renewals · risks · bargains</span>
         </div>
 
-        <div className="assistant-notes" style={{ marginBottom: '1rem' }}>
-          <div className="assistant-note">
-            <strong>Sorting logic</strong>
-            <span>Players are ordered by renewal urgency, wage risk, release value, annual wage and squad importance.</span>
-          </div>
-        </div>
+        <p className="muted">Ordered by renewal urgency, wage risk, release value, annual wage and squad importance.</p>
 
         <div className="box-score-list full-box-score-list">
           {sortedRoster.map((player) => (
@@ -200,6 +196,7 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
 
   return (
     <div className="box-score-row contract-row">
+      <PlayerPortrait player={player} team={team} compact decorative />
       <div className="contract-row-info">
         <strong>{player.name}</strong>
         <span>{player.position} · {player.role} · {player.overall} OVR · {player.potential} POT · {getContractTag(player, team)}</span>
@@ -216,7 +213,7 @@ function ContractRow({ onReleasePlayer, onRenewContract, player, team, children,
       </div>
       <StatBlock label="WAGE" value={formatMoney(contract.annualWage)} />
       <StatBlock label={player.loan ? "LOAN" : "YRS"} value={player.loan ? "Season end" : contract.yearsRemaining === 0 && player.nextSeasonContract ? 'Next year' : contract.yearsRemaining.toString()} />
-      <StatBlock label="RISK" value={risk} />
+      <div className="stat-block contract-risk" data-risk={risk}><strong>{risk}</strong><span>RISK</span></div>
       <div className="contract-row-actions">
         {canRenew && <>
           <button className="option-button active" disabled={matchInProgress || !!activeId || !standard || !!standard.reason}

@@ -11,6 +11,7 @@ import type { BoardEmployment } from '../game/boardEmployment';
 import { BoardEmploymentPanel } from './BoardEmploymentPanel';
 import { reputationReason } from '../game/clubReputation';
 import { CareerStatusPanel } from './CareerStatusPanel';
+import { Meter } from './Figures';
 
 type BoardFinanceScreenProps = {
   boardConfidence: number;
@@ -67,10 +68,19 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
         <span className="chip">{boardConfidence}% confidence</span>
       </div>
 
+      <section className="roster-summary-grid">
+        <SummaryCard label="Estimated Balance" value={displayMoney(finance.balance)} helper="This estimate is not spendable cash." />
+        <SummaryCard label="Wage Status" value={wageStatus} helper={`${wageUsage}% used · ${displayMoney(spendingRoom)} room`} />
+        <SummaryCard label="Transfer fund" value={displayMoney(fees.balance)} helper={tradeWindow === 'closed' ? 'Registration closed' : 'Remaining fee budget'} />
+        <SummaryCard label="Projection" value={displayMoney(projectedProfit)} helper={projectedProfit >= 0 ? 'Projected profit' : 'Projected loss'} />
+      </section>
+
+      <div className="office-columns">
       {employment && <BoardEmploymentPanel board={employment} clubName={selectedTeam.name} reputation={standingNote} />}
       {budget && signingLimit !== undefined && <article className="panel" aria-label="Player payroll budget">
         <div className="panel-header"><div><p className="eyebrow">Recruitment</p><h3>Player payroll budget</h3></div>
           <span className="chip">{exact(Math.max(0, signingLimit - finance.currentWages))} available per year</span></div>
+        <Meter value={finance.currentWages} max={signingLimit} tone={finance.currentWages > signingLimit ? 'poor' : undefined} />
         <ul>
           <li>Annual player budget: {exact(signingLimit)}</li>
           <li>Already committed: {exact(finance.currentWages)} / yr</li>
@@ -91,11 +101,13 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <div><p className="eyebrow">Season {season}</p><h3>Transfer fund</h3></div>
           <span className="chip">{exact(fees.balance)} remaining</span>
         </div>
+        <Meter value={fees.balance} max={fees.allocation + fees.received} />
         <p>Allocation {exact(fees.allocation)} · Fees received {exact(fees.received)} · Fees paid {exact(fees.paid)}</p>
         <p className="muted">Sales and loan fees go back into the fund. The receiving club covers the full wage.
           Unspent fees expire when the new season begins.</p>
         {onTransfers && <button type="button" className="secondary-action" onClick={onTransfers}>Open transfer market</button>}
       </article>
+      </div>
       {employment?.wageReview && !employment.outOfWork && <article className="panel" aria-label="Board wage action">
         <h3>Board wage action</h3>
         <p>{employment.wageReview.status === 'Cleared' ? 'Payroll recovery cleared.'
@@ -128,13 +140,6 @@ export function BoardFinanceScreen({ boardConfidence, employment, onReviewContra
           <li key={record.season}>Season {record.season} · {record.clubName} · {record.review} · {record.wins} wins against a target of {record.targetWins}</li>
         ))}</ul>
       </details>}
-
-      <section className="roster-summary-grid">
-        <SummaryCard label="Estimated Balance" value={displayMoney(finance.balance)} helper="This estimate is not spendable cash." />
-        <SummaryCard label="Wage Status" value={wageStatus} helper={`${wageUsage}% used · ${displayMoney(spendingRoom)} room`} />
-        <SummaryCard label="Transfer fund" value={displayMoney(fees.balance)} helper={tradeWindow === 'closed' ? 'Registration closed' : 'Remaining fee budget'} />
-        <SummaryCard label="Projection" value={displayMoney(projectedProfit)} helper={projectedProfit >= 0 ? 'Projected profit' : 'Projected loss'} />
-      </section>
 
       <section className="result-grid">
         {!employment && <article className="panel result-detail-panel">

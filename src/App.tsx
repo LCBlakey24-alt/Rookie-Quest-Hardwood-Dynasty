@@ -132,6 +132,7 @@ import { SeasonSummaryScreen } from './components/SeasonSummaryScreen';
 import { TacticsScreen } from './components/TacticsScreen';
 import { TeamSelectScreen } from './components/TeamSelectScreen';
 import { TeamLogo } from './components/TeamLogo';
+import { ClubMark } from './components/ClubMark';
 import { TrainingScreen, type TrainingFocus } from './components/TrainingScreen';
 import { allStockClubs, competitions, fixturesForLeague, leagueForClub, leagueForRules, showOpeningNames, type LeagueKey } from './data/competitions';
 import { getNablClub } from './data/nabl';
@@ -2082,7 +2083,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         </header>
         <ClubCalendar calendar={calendar} condensed={activeView !== 'Dashboard'}
           currentShortcut={activeView === scheduleView ? 'schedule' : activeView === 'Staff' ? 'staff' : undefined}
-          openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)} />
+          openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)}
+          action={continueAction && <ContinueDock action={continueAction} />} />
         {saveStatus}
         <div className="gm-career-view" data-office={!['Dashboard', 'Results', 'Playoffs'].includes(activeView) || undefined} ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
         {activeView === 'GM Office' && <GMOffice team={selectedTeam} clubs={effectiveTeams} league={leagueName} season={currentSeason}
@@ -2586,6 +2588,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             groups={leagueTableGroups(leagueName, standings, conferenceTables)}
             view={playoffView()}
             userTeamId={selectedTeam.id}
+            teams={effectiveTeams}
             intro={leagueName === 'IB2' ? 'The regular-season winner takes the first promotion spot. The Final Four winner takes the second.' : undefined}
             simulateLabel={post ? 'Simulate Next Playoff Games' : undefined}
             onSimulate={handleSimulatePlayoffStage}
@@ -2671,7 +2674,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView !== 'Dashboard' && <HardwoodSignature />}
         </div>
-        <ContinueDock action={continueAction} />
       </section>
     </main>
     </PartnerDealsContext.Provider>
@@ -2895,7 +2897,7 @@ function DashboardView({
         <h2>League standings</h2>
         <StatsTable label="League standings" columns={['Rank', 'Team', 'P', 'W', 'L', 'PCT', '+/-']}>
           {standings.map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
-            <td>{team.played ? index + 1 : '—'}</td><th scope="row">{team.teamName}</th>
+            <td>{team.played ? index + 1 : '—'}</td><th scope="row"><span className="club-cell"><ClubMark standing={team} teams={teams} size={22} />{team.teamName}</span></th>
             <td>{team.played}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
             <td>{team.pointDifference > 0 ? `+${team.pointDifference}` : team.pointDifference}</td>
           </tr>)}

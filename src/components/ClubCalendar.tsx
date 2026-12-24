@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
 import type { buildClubCalendar } from '../game/clubCalendar';
@@ -27,9 +27,11 @@ type ClubCalendarProps = {
   compact?: boolean;
   /** Inner pages: each day on one line so the strip takes less of the screen. */
   condensed?: boolean;
+  /** The career's Continue control, at the end of the bar. */
+  action?: ReactNode;
 };
 
-export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcut, compact, condensed }: ClubCalendarProps) {
+export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcut, compact, condensed, action }: ClubCalendarProps) {
   const strip = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const calendarElement = strip.current;
@@ -67,6 +69,7 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcu
       {openSchedule && <button type="button" className="gm-calendar-open" aria-current={currentShortcut === 'schedule' ? 'page' : undefined} onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}
+    {action}
     {staffDeadline}
     {note && <span className="gm-calendar-note">{note}</span>}
   </section>;

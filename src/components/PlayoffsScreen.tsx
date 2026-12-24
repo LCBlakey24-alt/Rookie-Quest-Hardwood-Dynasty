@@ -2,7 +2,8 @@ import type { LeagueKey } from '../data/competitions';
 import { tableZone, type TableGroup, type TableZone } from '../game/leagueTable';
 import type { PlayoffSeed } from '../game/playoffs';
 import type { BracketStage, BracketTie, PlayoffView } from '../game/playoffView';
-import type { Standing } from '../types/basketball';
+import type { Standing, Team } from '../types/basketball';
+import { ClubMark } from './ClubMark';
 
 type PlayoffsScreenProps = {
   league: LeagueKey;
@@ -14,6 +15,8 @@ type PlayoffsScreenProps = {
   groups: TableGroup[];
   view: PlayoffView;
   userTeamId: string;
+  /** Every club, for its badge. */
+  teams?: Team[];
   /** A line about what this postseason decides, where it is more than a title. */
   intro?: string;
   simulateLabel?: string;
@@ -29,10 +32,10 @@ const zoneLabel: Record<TableZone, string> = {
 };
 
 /** One Playoffs page for every league: the race before the bracket exists, then the bracket stage by stage. */
-export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standings, groups, view, userTeamId, intro, simulateLabel,
+export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standings, groups, view, userTeamId, teams, intro, simulateLabel,
   onSimulate, onPlayMyGame, onCoachLive }: PlayoffsScreenProps) {
   if (!ready || !view.stages.some((stage) => stage.ties.length)) {
-    return <PlayoffRace league={league} gamesPlayed={gamesPlayed} totalGames={totalGames} standings={standings} groups={groups} userTeamId={userTeamId} />;
+    return <PlayoffRace league={league} gamesPlayed={gamesPlayed} totalGames={totalGames} standings={standings} groups={groups} userTeamId={userTeamId} teams={teams} />;
   }
   const { champion, seeds, stages, next, eliminated } = view;
   const topSeed = seeds[0];
@@ -93,15 +96,15 @@ export function PlayoffsScreen({ league, ready, gamesPlayed, totalGames, standin
       )}
 
       <section className="playoff-stage-grid">
-        {stages.map((stage) => <PlayoffStage stage={stage} userTeamId={userTeamId} key={stage.title} />)}
+        {stages.map((stage) => <PlayoffStage stage={stage} userTeamId={userTeamId} teams={teams} key={stage.title} />)}
       </section>
     </section>
   );
 }
 
 /** Before the bracket exists: who is in the playoff places right now. Nobody is ranked before a game is played. */
-function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userTeamId }: {
-  league: LeagueKey; gamesPlayed: number; totalGames: number; standings: Standing[]; groups: TableGroup[]; userTeamId: string;
+function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userTeamId, teams }: {
+  league: LeagueKey; gamesPlayed: number; totalGames: number; standings: Standing[]; groups: TableGroup[]; userTeamId: string; teams?: Team[];
 }) {
   const group = groups.find((g) => g.rows.some((row) => row.teamId === userTeamId)) ?? groups[0];
   const zones = group.rows.map((_, index) => tableZone(league, group.rows, index, standings));
@@ -118,6 +121,7 @@ function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userT
   const cut = group.rows[qualifying - 1]?.played ? group.rows[qualifying - 1] : undefined;
   const where = group.name ? ` in the ${group.name}` : '';
   const projected = group.rows.slice(0, qualifying).map((standing, index) => ({ seed: index + 1, standing })).filter((seed) => seed.standing.played > 0);
+  const chasing = group.rows.map((standing, index) => ({ seed: index + 1, standing })).slice(qualifying, qualifying + 4).filter((seed) => seed.standing.played > 0);
 
   return (
     <section className="playoffs-screen">
@@ -139,17 +143,25 @@ function PlayoffRace({ league, gamesPlayed, totalGames, standings, groups, userT
       </section>
 
       {projected.length > 0 && <article className="panel playoff-panel">
-        {group.name && <p className="eyebrow">{group.name}</p>}
-        <h3>Projected qualifiers</h3>
+        <div className="panel-header"><div>
+          {group.name && <p className="eyebrow">{group.name}</p>}
+          <h3>Projected qualifiers</h3>
+        </div><span className="chip">If the season ended today</span></div>
         <div className="seed-list">
-          {projected.map((seed) => <SeedTeam seed={seed} userTeamId={userTeamId} key={seed.standing.teamId} />)}
+          {projected.map((seed) => <SeedTeam seed={seed} userTeamId={userTeamId} teams={teams} key={seed.standing.teamId} />)}
         </div>
+        {chasing.length > 0 && <>
+          <p className="seed-cut"><span>Outside the places</span></p>
+          <div className="seed-list seed-list-out">
+            {chasing.map((seed) => <SeedTeam seed={seed} userTeamId={userTeamId} teams={teams} key={seed.standing.teamId} />)}
+          </div>
+        </>}
       </article>}
     </section>
   );
 }
 
-function PlayoffStage({ stage, userTeamId }: { stage: BracketStage; userTeamId: string }) {
+function PlayoffStage({ stage, userTeamId, teams }: { stage: BracketStage; userTeamId: string; teams?: Team[] }) {
   const decided = stage.ties.filter((tie) => tie.winnerId).length;
   return (
     <article className="panel playoff-stage-panel">
@@ -161,14 +173,14 @@ function PlayoffStage({ stage, userTeamId }: { stage: BracketStage; userTeamId: 
         <span className="chip">{stage.ties.length ? `${decided}/${stage.ties.length}` : 'Locked'}</span>
       </div>
       <div className="playoff-stage-list">
-        {stage.ties.length ? stage.ties.map((tie) => <PlayoffMatchupCard tie={tie} userTeamId={userTeamId} key={tie.id} />)
+        {stage.ties.length ? stage.ties.map((tie) => <PlayoffMatchupCard tie={tie} userTeamId={userTeamId} teams={teams} key={tie.id} />)
           : <p className="muted">This stage unlocks after the previous round is complete.</p>}
       </div>
     </article>
   );
 }
 
-function PlayoffMatchupCard({ tie, userTeamId }: { tie: BracketTie; userTeamId: string }) {
+function PlayoffMatchupCard({ tie, userTeamId, teams }: { tie: BracketTie; userTeamId: string; teams?: Team[] }) {
   const notes = [tie.series && tie.bestOf ? `Best of ${tie.bestOf}` : '', tie.neutral ? 'Neutral court' : '', tie.nextHost ? `Next host: ${tie.nextHost}` : ''].filter(Boolean);
   const state = tie.winnerId ? 'Final' : tie.score ? 'In progress' : 'Pending';
   return (
@@ -180,9 +192,9 @@ function PlayoffMatchupCard({ tie, userTeamId }: { tie: BracketTie; userTeamId: 
         </div>
         <span className="chip">{state}</span>
       </div>
-      <SeedTeam resultScore={tie.score?.[0]} seed={tie.home} userTeamId={userTeamId} winnerId={tie.winnerId} />
+      <SeedTeam resultScore={tie.score?.[0]} seed={tie.home} userTeamId={userTeamId} teams={teams} winnerId={tie.winnerId} />
       <div className="playoff-versus">VS</div>
-      <SeedTeam resultScore={tie.score?.[1]} seed={tie.away} userTeamId={userTeamId} winnerId={tie.winnerId} />
+      <SeedTeam resultScore={tie.score?.[1]} seed={tie.away} userTeamId={userTeamId} teams={teams} winnerId={tie.winnerId} />
     </div>
   );
 }
@@ -206,13 +218,13 @@ function PlayoffNote({ body, title }: { body: string; title: string }) {
   );
 }
 
-function SeedTeam({ resultScore, seed, userTeamId, winnerId }: { resultScore?: number; seed: PlayoffSeed; userTeamId: string; winnerId?: string }) {
+function SeedTeam({ resultScore, seed, userTeamId, winnerId, teams }: { resultScore?: number; seed: PlayoffSeed; userTeamId: string; winnerId?: string; teams?: Team[] }) {
   const isUserTeam = seed.standing.teamId === userTeamId;
   const isWinner = winnerId === seed.standing.teamId;
   return (
     <div className={isUserTeam ? 'seed-team user-team' : isWinner ? 'seed-team winner' : 'seed-team'}>
       <span className="standings-rank">{seed.seed}</span>
-      <span className="team-dot" style={{ background: seed.standing.primaryColor }} />
+      <ClubMark standing={seed.standing} teams={teams} size={34} />
       <div>
         <strong>{seed.standing.teamName}</strong>
         <span>{seed.standing.wins}-{seed.standing.losses} · {seed.standing.pointDifference > 0 ? `+${seed.standing.pointDifference}` : seed.standing.pointDifference}</span>

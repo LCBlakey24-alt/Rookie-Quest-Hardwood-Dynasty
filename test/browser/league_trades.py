@@ -34,9 +34,9 @@ def trade(page, league, rival, outgoing, incoming, deadline):
     centre = page.locator('section.trade-centre')
     expect(centre).to_contain_text(f'{league} · One contracted player per club · Through Round {deadline}.')
     form = page.get_by_role('group', name='Propose a player swap')
-    form.locator('select').nth(0).select_option(rival)
-    form.locator('select').nth(1).select_option(outgoing)
-    form.locator('select').nth(2).select_option(incoming)
+    form.get_by_role('combobox', name='Other club').select_option(rival)
+    form.get_by_role('combobox', name='Offer player').select_option(outgoing)
+    form.get_by_role('combobox', name='Request player').select_option(incoming)
     button(page, 'Send trade offer').click()
     expect(page.get_by_label('Current offer')).to_contain_text('Awaiting their reply')
     # The reply arrives after the next simulated prep slot, as BSBL replies arrive the next day.

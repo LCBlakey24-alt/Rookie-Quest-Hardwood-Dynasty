@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     page.get_by_label('Playback speed').select_option('Medium')
     button('Tip Off').click()
     page.wait_for_function(PLAY + ' > .02 && ' + PLAY + ' < .6')
-    before = page.evaluate(PLAY)
+    before = page.evaluate(PLAY) or 0  # nothing between two plays
     picture = canvas.screenshot()
     page.wait_for_function(PLAY + ' > ' + str(before))
     assert picture != canvas.screenshot(), 'The 3D court is not moving'

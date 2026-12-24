@@ -26,9 +26,9 @@ export const clubFontChoices = Object.entries(clubHeadlines).map(([value, {famil
 type ClubColours = Pick<Team, 'id' | 'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'brand'>;
 
 const neutral = font('system-ui', 800, '-.02em');
-const ink = '#0b1118';
-const slate = '#131d28';
-const accentSurface = '#273140'; // Neutral controls can carry club-coloured text.
+const ink = '#10161e';
+const slate = '#151c25';
+const accentSurface = '#26313e'; // Neutral controls can carry club-coloured text.
 const chalk = '#f3f5f7';
 const getHex = (colour: unknown, fallback: string) => typeof colour === 'string' && /^#[\da-f]{6}$/i.test(colour) ? colour : fallback;
 
@@ -55,7 +55,8 @@ type Palette = Pick<Team, 'primaryColor' | 'secondaryColor'>;
 export function normalizeClubBrand(brand?: ClubBrand, palette?: Palette): ClubBrand {
   const selected = brand?.font;
   const defaultBase = palette
-    ? blend(blend('#080c12', getHex(palette.primaryColor, ink), .09), getHex(palette.secondaryColor, slate), .06)
+    // A trace of the club's colours. More than this turns orange and red clubs brown.
+    ? blend(blend('#0a0e14', getHex(palette.primaryColor, ink), .012), getHex(palette.secondaryColor, slate), .02)
     : ink;
   return { base: getHex(brand?.base, defaultBase), ...(selected && Object.hasOwn(clubHeadlines, selected) ? { font: selected } : {}) };
 }

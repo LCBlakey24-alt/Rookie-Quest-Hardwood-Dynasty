@@ -42,6 +42,8 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
     won = lost = None
     for seed in range(11, 41):
+        if won and lost:
+            break
         context = browser.new_context(viewport={'width': 1920, 'height': 1080})
         page = context.new_page()
         errors = []
@@ -50,7 +52,7 @@ with sync_playwright() as playwright:
         play_season(page)
         champion = page.locator('.screen-heading h3').inner_text().removesuffix(' are champions')
         mine = champion == 'Glasgow Giants'
-        if not mine and lost:
+        if won if mine else lost:
             context.close()
             continue
         button(page, 'Lift the trophy' if mine else 'Go to season summary').click()
@@ -123,7 +125,6 @@ with sync_playwright() as playwright:
             button(page, 'Continue').click()
         assert not errors, errors
         context.close()
-        break
     assert won and lost, (won, lost)
     print(f'Trophy night: title won with seed {won}, another club\'s title with seed {lost}; road, finals MVP, sound once, board praise, '
           'seven window sizes, reduced motion, a cold reload and the reputation carried into season 2 all hold.')

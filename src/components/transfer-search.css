@@ -63,10 +63,10 @@
   font: inherit;
   text-align: left;
 }
-.ts-players button:hover { background: #25374a; }
+.ts-players button:hover { background: var(--ui-5); }
 .ts-players button[aria-pressed=true] {
   box-shadow: inset 4px 0 var(--club-accent);
-  background: color-mix(in srgb, var(--club-accent) 13%, #0f1b2a);
+  background: color-mix(in srgb, var(--club-accent) 13%, var(--ui-3));
 }
 .ts-players button:focus-visible { outline-offset: -3px; }
 .ts-players small { display: block; margin-top: .18rem; font-size: .8rem; color: var(--office-muted); }
@@ -81,7 +81,7 @@
   display: flex;
   gap: .6rem;
   padding-right: .95rem;
-  background: linear-gradient(112deg, var(--club-hero-primary), #0e1b2b 73%, var(--club-hero-secondary));
+  background: linear-gradient(112deg, var(--club-hero-primary), var(--ui-3) 73%, var(--club-hero-secondary));
   border-bottom: 3px solid var(--club-accent);
   overflow: hidden;
 }
@@ -108,7 +108,7 @@
   border: 0;
 }
 .ts-hero > div:last-child { align-self: center; padding-block: 1rem; }
-.ts-hero small { color: #dae5ee; font-size: .91rem; }
+.ts-hero small { color: var(--ui-10); font-size: .91rem; }
 .ts-hero h3.club-identity-title { margin-block: .4rem .65rem; font-size: clamp(1.65rem, 3.5cqw, 3rem); letter-spacing: var(--club-heading-tracking); }
 .ts-hero p, .ts-deal b, .ts-bids b, .ts-bids small { display: flex; align-items: center; gap: .55rem; }
 .ts-hero p { font-size: .98rem; font-weight: 650; }
@@ -119,9 +119,9 @@
 .ts-profile dd { font-size: 1.1rem; font-weight: 700; margin-top: .27rem; }
 .ts-deal, .ts-bids > div { padding: 1rem 1.15rem; display: grid; gap: .8rem; }
 .ts-deal, .ts-bids > div + div { border-top: 1px solid var(--office-edge); }
-.ts-deal p, .ts-bids p { color: #c7d7e4; line-height: 1.4; font-size: .94rem; }
+.ts-deal p, .ts-bids p { color: var(--ui-10); line-height: 1.4; font-size: .94rem; }
 .ts-deal b { color: var(--club-accent); font-size: .93rem; }
-.ts-agent p { color: #f1f6fc; margin-top: .38rem; font-size: 1.05rem; }
+.ts-agent p { color: var(--ui-11); margin-top: .38rem; font-size: 1.05rem; }
 .ts-offer { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: .8rem; }
 .ts-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 .ts-actions button:is(.primary-action, .secondary-action) { width: auto; margin: 0; min-height: 2.65rem; }

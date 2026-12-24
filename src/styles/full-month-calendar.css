@@ -4,7 +4,7 @@
 .panel-header.full-month-toolbar { justify-content: flex-start; }
 .full-month-toolbar h3 { min-width: 9rem; text-align: center; }
 .full-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
-.full-month-weekday { padding: .22rem .45rem; color: var(--muted, #98a4bc); text-decoration: none; }
+.full-month-weekday { padding: .22rem .45rem; color: var(--muted, var(--ui-8)); text-decoration: none; }
 .full-month-cell, .full-month-void { min-width: 0; min-height: 4.05rem; }
 .full-month-cell { display: grid; align-content: start; justify-items: start; gap: .25rem; padding: .4rem; overflow-wrap: anywhere; text-align: left; color: inherit; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.13); }
 .full-month-cell[data-fixture=true] { border-inline-start: 3px solid var(--team-primary, #e2a759); }

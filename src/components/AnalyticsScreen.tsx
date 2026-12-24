@@ -1,4 +1,5 @@
 import { GameShotChart } from './GameShotChart';
+import { Meter } from './Figures';
 import { leagueSeasonProfiles, rankAmong, seasonShotProfile, squadImpactBoard,
   type FourFactors, type TeamSeasonProfile } from '../game/seasonAnalytics';
 import { shotZones, zoneLabels } from '../game/playerSkills';
@@ -20,19 +21,21 @@ const marginSlots = 34;
 function MarginStrip({ margins }: { margins: number[] }) {
   const shown = margins.slice(-marginSlots);
   const peak = Math.max(12, ...shown.map(Math.abs));
-  // A fixed run of slots, so the zero line is there to read the first bars against.
-  const width = marginSlots * 9;
+  // Room for a run of games from the start, so the zero line is there to read the first bars against.
+  const slot = 1000 / Math.max(20, shown.length);
   return (
-    <svg className="analytics-margin-strip" viewBox={`0 0 ${width} 72`} role="img"
+    <svg className="analytics-margin-strip" viewBox="0 0 1000 190" role="img"
       aria-label={`Game margins, oldest to newest: ${shown.join(', ')}`} preserveAspectRatio="xMinYMid meet">
-      <line x1="0" y1="36" x2={width} y2="36" className="analytics-margin-axis" />
+      <line x1="0" y1="95" x2="1000" y2="95" className="analytics-margin-axis" />
       {shown.map((margin, index) => {
-        const height = Math.max(2, Math.abs(margin) / peak * 32);
-        return <rect key={index} x={index * 9 + 1.5} width="6" rx="1.5"
-          y={margin >= 0 ? 36 - height : 36} height={height}
-          className={margin >= 0 ? 'analytics-margin-win' : 'analytics-margin-loss'}>
-          <title>{margin >= 0 ? 'Won' : 'Lost'} by {Math.abs(margin)}</title>
-        </rect>;
+        const height = Math.max(3, Math.abs(margin) / peak * 72), won = margin >= 0;
+        return <g key={index}>
+          <rect x={index * slot + slot * .2} width={slot * .6} y={won ? 95 - height : 95} height={height}
+            className={won ? 'analytics-margin-win' : 'analytics-margin-loss'}>
+            <title>{won ? 'Won' : 'Lost'} by {Math.abs(margin)}</title>
+          </rect>
+          <text x={index * slot + slot / 2} y={won ? 95 - height - 6 : 95 + height + 15} textAnchor="middle" aria-hidden="true">{won ? '+' : '−'}{Math.abs(margin)}</text>
+        </g>;
       })}
     </svg>
   );
@@ -45,11 +48,13 @@ export function AnalyticsScreen({ results, teams, userTeamId }: {
   const profiles = leagueSeasonProfiles(results, teams);
   const mine = profiles.find((profile) => profile.teamId === userTeamId);
   if (!team || !mine) {
-    return <article className="panel" aria-label="Season analytics">
-      <p className="eyebrow">Analytics</p>
-      <h3>Season analytics</h3>
-      <p>Play your first league game to see shooting, turnovers, rebounding and free throws.</p>
-    </article>;
+    return <section className="analytics-screen" aria-label="Season analytics">
+      <div className="screen-heading"><div>
+        <p className="eyebrow">Analytics</p>
+        <h3>Season analytics</h3>
+        <p className="muted">Play your first league game to see shooting, turnovers, rebounding and free throws.</p>
+      </div></div>
+    </section>;
   }
   const leagueAverage = (value: (profile: TeamSeasonProfile) => number) =>
     profiles.reduce((sum, profile) => sum + value(profile), 0) / profiles.length;
@@ -62,14 +67,12 @@ export function AnalyticsScreen({ results, teams, userTeamId }: {
   const lastTen = mine.lastTen.filter(Boolean).length;
   return (
     <section className="analytics-screen" aria-label="Season analytics">
+      <div className="screen-heading"><div>
+        <p className="eyebrow">Analytics · {mine.games} {mine.games === 1 ? 'game' : 'games'} charted</p>
+        <h3 id="analytics-profile-heading">Season profile</h3>
+        <p className="muted">How {team.name} win and lose, against the {profiles.length} clubs with charted games.</p>
+      </div><span className="chip">{mine.wins}–{mine.games - mine.wins}</span></div>
       <article className="panel" aria-labelledby="analytics-profile-heading">
-        <div className="panel-header">
-          <div>
-            <p className="eyebrow">Analytics · {mine.games} {mine.games === 1 ? 'game' : 'games'} charted</p>
-            <h3 id="analytics-profile-heading">Season profile</h3>
-          </div>
-          <span className="chip">{mine.wins}–{mine.games - mine.wins}</span>
-        </div>
         <dl className="gm-core-list analytics-core">
           <div className="gm-core-row"><dt>Points for</dt><dd>{perGame(mine.pointsFor)} {rankChip(rank((p) => p.pointsFor))}</dd></div>
           <div className="gm-core-row"><dt>Points against</dt><dd>{perGame(mine.pointsAgainst)} {rankChip(rank((p) => p.pointsAgainst, true))}</dd></div>
@@ -95,14 +98,16 @@ export function AnalyticsScreen({ results, teams, userTeamId }: {
             <tbody>{factorRows.map(({ key, label, explain, lowerIsBetter }) => (
               <tr key={key}>
                 <th scope="row">{label}<small className="muted analytics-factor-note">{explain}</small></th>
-                <td>{percent(mine.attack[key])} {rankChip(rank((p) => p.attack[key], lowerIsBetter))}</td>
-                <td>{percent(mine.defence[key])} {rankChip(rank((p) => p.defence[key], !lowerIsBetter))}</td>
+                <td><span className="factor-figure"><b>{percent(mine.attack[key])}</b> {rankChip(rank((p) => p.attack[key], lowerIsBetter))}</span>
+                  <Meter value={mine.attack[key]} max={2 * leagueAverage((p) => p.attack[key])} mark={leagueAverage((p) => p.attack[key])} /></td>
+                <td><span className="factor-figure"><b>{percent(mine.defence[key])}</b> {rankChip(rank((p) => p.defence[key], !lowerIsBetter))}</span>
+                  <Meter value={mine.defence[key]} max={2 * leagueAverage((p) => p.attack[key])} mark={leagueAverage((p) => p.attack[key])} tone="quiet" /></td>
                 <td>{percent(leagueAverage((p) => p.attack[key]))}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-        <p className="muted analysis-caveat">Defence reads what opponents managed against you, so a low opponent eFG% and a high opponent turnover rate are good.</p>
+        <p className="muted analysis-caveat">Defence reads what opponents managed against you, so a low opponent eFG% and a high opponent turnover rate are good. The tick on each bar is the league average.</p>
       </article>
 
       <article className="panel" aria-labelledby="analytics-impact-heading">

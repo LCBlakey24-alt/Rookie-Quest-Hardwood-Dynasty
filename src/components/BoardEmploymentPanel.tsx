@@ -1,6 +1,7 @@
 import { useCurrency } from './useCurrency';
 import { currentBoardApplication, type BoardEmployment, type BoardVacancy } from '../game/boardEmployment';
 import type { previewClubAppointment } from '../game/clubAppointment';
+import { Meter } from './Figures';
 
 export function BoardEmploymentPanel({ clubName, board, reputation }: { clubName: string; board: BoardEmployment;
   /** Where the club's reputation stands, or where the finished season is taking it. */
@@ -13,10 +14,12 @@ export function BoardEmploymentPanel({ clubName, board, reputation }: { clubName
         {board.review} · {board.confidence}% confidence
       </span>
     </div>
-    <ul>
-      <li>Regular-season wins: {board.wins} / {board.targetWins}, after {board.played} of {board.totalGames} games.</li>
-      <li>Player wages: {formatMoney(board.payroll)} / {formatMoney(board.wageBudget)} per year.</li>
-      {board.academyGoal && <li>Promote a prospect to the senior squad: {board.academyPromoted ? 'Complete' : 'Open'}.</li>}
+    <ul className="objective-list">
+      <li>Regular-season wins: <b>{board.wins} / {board.targetWins}</b>, after {board.played} of {board.totalGames} games.
+        <Meter value={board.wins} max={board.targetWins} mark={board.targetWins * board.played / Math.max(1, board.totalGames)} /></li>
+      <li>Player wages: <b>{formatMoney(board.payroll)} / {formatMoney(board.wageBudget)}</b> per year.
+        <Meter value={board.payroll} max={board.wageBudget} tone={board.payroll > board.wageBudget ? 'poor' : 'quiet'} /></li>
+      {board.academyGoal && <li>Promote a prospect to the senior squad: <b>{board.academyPromoted ? 'Complete' : 'Open'}</b>.</li>}
       {reputation && <li>{reputation} A better name brings bigger crowds and budgets, and a board that expects more.</li>}
     </ul>
     <p className="muted">{board.protectedFirstSeason

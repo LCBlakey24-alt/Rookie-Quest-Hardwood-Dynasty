@@ -3,7 +3,7 @@
 }
 
 body {
-  background: #050a12 !important;
+  background: var(--ui-0) !important;
 }
 
 body::before,

@@ -17,7 +17,7 @@
   overflow-wrap: anywhere;
 }
 .contracts-planner dd[data-over] { color: #ffac95; }
-.payroll-track { margin: .8rem 0; height: .4rem; background: #405166; }
+.payroll-track { margin: .8rem 0; height: .4rem; background: var(--ui-6); }
 .payroll-track span { display: block; height: 100%; background: var(--club-accent, #fb923c); }
 .payroll-guidance { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: space-between; align-items: center; }
 .contracts-planner .payroll-guidance .secondary-action { width: auto; margin: 0; }
