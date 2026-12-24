@@ -36,6 +36,7 @@ export type PlayerBoxScore = {
 };
 
 export type SimulatedGameResult = {
+  postseasonCondition?: import('./postseasonCondition').PostseasonCondition;
   pressReply?: { teamId: string; line: import("./broadcast").PressLine; quote?: string };
   kits?: import('./fixtureUniforms').KitPair;
   presentation?: import('./matchPresentation').MatchPresentation;
@@ -120,6 +121,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  postseasonCondition?: import('./postseasonCondition').PostseasonCondition;
   kits?: import('./fixtureUniforms').KitPair;
   presentation?: import('./matchPresentation').MatchPresentation;
   onCourtFatigue?: true; // Saved fixtures opt in at tip-off and keep their original rules on reload.

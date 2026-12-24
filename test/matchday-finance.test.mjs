@@ -105,3 +105,30 @@ test('relative attendance changes with fictional league prestige and club reputa
   assert.ok(major.attendance/major.seats > basic.attendance/basic.seats);
   assert.ok(popular.attendance/basic.seats > basic.attendance/basic.seats);
 });
+
+test('adding seats does not attract fans; it can admit existing demand above a sold-out capacity', () => {
+  const base=runGate(fixture,1,club,opponent,18);
+  const bigger=runGate(fixture,1,club,opponent,18,2,650);
+  assert.ok(bigger.seats>base.seats);
+  assert.equal(bigger.interestedFans,base.interestedFans);
+  assert.equal(bigger.attendance,base.attendance);
+  assert.equal(gateAmounts(bigger).income,gateAmounts(base).income);
+  assert.ok(gateAmounts(bigger).net<gateAmounts(base).net);
+  const soldOut=runGate(fixture,1,{...club,reputation:95},{...opponent,reputation:95},12);
+  const expanded=runGate(fixture,1,{...club,reputation:95},{...opponent,reputation:95},12,2,650);
+  assert.ok(soldOut.interestedFans>soldOut.seats);
+  assert.equal(expanded.interestedFans,soldOut.interestedFans);
+  assert.equal(expanded.attendance,expanded.interestedFans);
+  assert.ok(expanded.attendance>soldOut.attendance);
+});
+
+test('historical settled receipts retain old attendance and net without claiming unavailable demand data', () => {
+  const { demandVersion, interestedFans, ...legacy } = runGate(fixture,1,club,opponent,18,2);
+  legacy.attendance = legacy.seats;
+  const newGate=runGate({...fixture,id:'next-match'},1,club,opponent,18,2);
+  const ledger=[legacy,newGate];
+  assert.deepEqual(readGateLedger({...history,matchdayReceipts:ledger}),ledger);
+  assert.deepEqual(readGateLedger({...history,matchdayReceipts:[{...newGate,attendance:newGate.attendance+1}]}),[]);
+  assert.strictEqual(settleGate(ledger,{...newGate,attendance:newGate.attendance}),ledger);
+  assert.equal(gateTotals(ledger).net,gateAmounts(legacy).net+gateAmounts(newGate).net);
+});

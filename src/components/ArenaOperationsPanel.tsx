@@ -2,7 +2,7 @@ import { useCurrency } from './useCurrency';
 import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
 import { PartnersPanel } from './PartnersPanel';
-import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
+import { supportFacilities, supportKeys, venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
 import { clubArena } from '../data/clubCulture';
@@ -39,7 +39,8 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
     {tab === 'tour' ? <section className="venue-tour" aria-label="Club tour">
       <figure><img src={venueImage(arena.site.grade)} alt=""/><figcaption>{venue.name} · {team.name}</figcaption></figure>
       {([['office', 'Front office'], ['training', 'Training centre'], ['locker', 'Locker room']] as const).map(([room, title]) =>
-        <figure key={room}><img src={roomImage(arena.site.grade, room)} alt=""/><figcaption>{title}</figcaption></figure>)}
+        <figure key={room}><img src={roomImage(arena.site.grade, room)} alt=""/><figcaption>{title}{arena.site.support?.[room === 'training' ? 'gym' : room] !== undefined && <small> · Completed facility upgrade</small>}</figcaption></figure>)}
+      <p>Room artwork illustrates the current venue grade. Recorded support upgrades: {supportKeys.filter(k => arena.site.support?.[k] !== undefined).map(k => supportFacilities[k].name).join(', ') || 'None recorded'}.</p>
     </section> : tab === 'sponsors' ? <PartnersPanel team={team} market={market} book={arena.partners} balance={arena.balance} locked={locked} money={money} update={update}/>
     : tab === 'facilities' ? <div className="venue-shop">
       <nav aria-label="Arena sections">{facilityKeys.map(k => <button key={k} aria-pressed={k === key} onClick={() => {

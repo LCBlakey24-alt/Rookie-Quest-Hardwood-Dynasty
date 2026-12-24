@@ -161,3 +161,56 @@ test('the panel says who wants what, for how much, and shows it in place', () =>
   }
   assert.ok(page.includes('No company has bought a place yet.'));
 });
+
+test('a dated counteroffer is pending across reload, pays nothing, and becomes a deterministic reply only on due date',()=>{
+  const at=market({today:20700}),start=openingArena(),[offer,...others]=deals.offersFor(undefined,at);
+  const pending=deals.askForMore(start,at,offer.id), row=pending.partners.negotiations[0];
+  assert.equal(pending.balance,start.balance);assert.deepEqual(deals.heldSpots(pending.partners,1),{});
+  assert.ok(row.dueDay>=at.today+2&&row.dueDay<=at.today+4);assert.equal(row.reply,undefined);
+  assert.deepEqual(deals.offersFor(pending.partners,at),others);
+  assert.equal(deals.askForMore(pending,at,offer.id),pending);assert.equal(deals.signOffer(pending,at,offer.id),pending);
+  const restored=deals.normalisePartners(JSON.parse(JSON.stringify(pending.partners)));
+  assert.deepEqual(restored,pending.partners);assert.equal(deals.settleSponsorNegotiations(restored,{...at,today:row.dueDay-1}),restored);
+  const settled=deals.settleSponsorNegotiations(restored,{...at,today:row.dueDay});
+  const reply=settled.negotiations[0].reply;
+  assert.ok(['improved','firm','walked'].includes(reply));assert.equal(deals.settleSponsorNegotiations(settled,{...at,today:row.dueDay}),settled);
+  assert.equal(deals.settleSponsorNegotiations(restored,{...at,today:row.dueDay,reputation:5}).negotiations[0].reply,reply,'captured reputation remains fixed');
+  assert.equal(deals.partnerIncome(settled,1,true),0);
+  const replied={...pending,partners:settled}, now={...at,today:row.dueDay};
+  const returned=deals.offersFor(settled,now).find(o=>o.id===offer.id);
+  if(reply==='walked')assert.equal(returned,undefined);
+  else{
+    assert.ok(returned);assert.equal(returned.signing,reply==='firm'?offer.signing:Math.max(10,Math.round(offer.signing*1.15/10)*10));
+    const signed=deals.signOffer(replied,now,offer.id);
+    assert.equal(signed.balance,start.balance+returned.signing);
+    assert.equal(signed.partners.negotiations[0].closed,'accepted');
+    assert.equal(deals.signOffer(signed,now,offer.id),signed);
+  }
+});
+test('dated replies survive market refresh, reserve place, expire without auto-sign, and reject malformed saved records',()=>{
+  let got=false;
+  for(let seed=0;seed<60;seed++){
+    const at=market({today:20700,played:5,seed}),start=openingArena(),[offer]=deals.offersFor(undefined,at);
+    const pending=deals.askForMore(start,at,offer.id);
+    const row=pending.partners.negotiations[0],refresh={...at,today:row.dueDay,played:6,seats:9000,reputation:99};
+    assert.ok(deals.offersFor(pending.partners,refresh).every(o=>o.id!==offer.id&&o.spot!==offer.spot&&o.sponsor!==offer.sponsor));
+    const book=deals.settleSponsorNegotiations(pending.partners,refresh);
+    if(book.negotiations[0].reply==='walked')continue;
+    got=true;
+    const returned=deals.offersFor(book,refresh).find(o=>o.id===offer.id);
+    assert.ok(returned);
+    assert.ok(returned.signing===offer.signing||returned.signing===Math.round(offer.signing*1.15/10)*10);
+    const late={...refresh,today:row.expiresDay+1};
+    const expired=deals.settleSponsorNegotiations(book,late);
+    assert.equal(expired.negotiations[0].closed,'expired');
+    assert.equal(deals.partnerIncome(expired,1,true),0);
+    assert.equal(deals.offersFor(expired,late).some(o=>o.id===offer.id),false);
+    const withBook={...pending,partners:book},declined=deals.declineOffer(withBook,refresh,offer.id);
+    assert.equal(declined.partners.negotiations[0].closed,'declined');assert.equal(declined.balance,start.balance);
+    assert.equal(deals.signOffer(declined,refresh,offer.id),declined);
+    const bad={...row,dueDay:row.sentDay-1};
+    assert.equal(deals.normalisePartners({deals:[],answers:{},negotiations:[bad]}).negotiations,undefined);
+    break;
+  }
+  assert.ok(got);
+});

@@ -1,15 +1,13 @@
 import type { CareerHistory } from '../types/careerSave';
 import type { Team } from '../types/basketball';
 import { openingArena, validArena } from './arenaOperations';
-import { seededDrawKey } from './competitionRules';
+import { ownerPriorities as priorities, ownerPriorityFor, type OwnerPriority as Priority } from './ownerPriority';
 import { getTeamAnnualWages } from './contracts';
 import { replacementWageLimit } from './freeAgentMarket';
 import { getSigningWageLimit } from './freeAgents';
 import { gateTotals, gateWageAllowance, readGateLedger } from './matchdayFinance';
 import { transferFinances, transferMoves } from './transferBook';
 
-const priorities = ['Facilities first', 'Recruitment first', 'Balanced investment', 'Reserves first'] as const;
-type Priority = (typeof priorities)[number];
 const decisions = ['approved', 'reduced', 'over-budget', 'no-board-budget', 'departed'] as const;
 type Decision = (typeof decisions)[number];
 
@@ -59,7 +57,7 @@ export function closeOwnerFinance({ before, after, closingTeam, nextTeam, season
   const rows = ownerFinanceLetters(after);
   if (rows.some(row => row.clubId === clubId && row.season === season)) return after;
   const previous = rows.find(row => row.clubId === clubId && row.season === season - 1);
-  const priority = previous?.priority ?? priorities[seededDrawKey(clubId, 'owner finance preference') % priorities.length];
+  const priority = previous?.priority ?? ownerPriorityFor(clubId);
   const gates = readGateLedger(before)?.filter(gate => gate.season === season && gate.clubId === clubId) ?? [];
   const transfers = transferMoves(before, season).filter(move => move.season === season && (move.from === clubId || move.to === clubId));
   const { received, paid } = transferFinances({ moves: transfers, season }, closingTeam);

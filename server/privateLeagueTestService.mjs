@@ -127,11 +127,11 @@ export async function createPrivateLeagueTestService({dataDir,allowLocalTest=fal
       baseUrl,
       /** Trusted caller API; not HTTP. These are disposable synthetic test users.
        * Random tokens are returned once; only hashes are persisted alongside ACLs. */
-      provisionTestWorld({worldId,recipe='balanced-v1',leagues=['BSBL'],seed=randomBytes(4).readUInt32LE()}={}){
+      provisionTestWorld({worldId,recipe='balanced-v1',leagues=['BSBL'],seed=randomBytes(4).readUInt32LE(),mode='calendar'}={}){
         if(!validId(worldId)||store.read(worldId))throw new Error('Test world already exists or invalid ID');
         const hostId='synthetic-host',friendId='synthetic-friend';
         const rawTokens=[randomBytes(32).toString('base64url'),randomBytes(32).toString('base64url')];
-        const state=JSON.parse(JSON.stringify(newSharedWorld(worldId,hostId,[friendId],seed,recipe,leagues)));
+        const state=JSON.parse(JSON.stringify(newSharedWorld(worldId,hostId,[friendId],seed,recipe,leagues,mode)));
         freeze(state.opening);
         store.write({version:1,openingDigest:snapshotDigest(state.opening),state,sessions:[{accountId:hostId,digest:tokenHash(rawTokens[0])},{accountId:friendId,digest:tokenHash(rawTokens[1])}]});
         return {worldId,hostToken:rawTokens[0],friendToken:rawTokens[1]};

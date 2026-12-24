@@ -10,7 +10,7 @@ export type TicketPrice = number;
 export const minTicketPrice = 1;
 export const maxTicketPrice = 150;
 export type TicketSelection = { season: number; clubId: string; fixtureId: string; price: TicketPrice };
-export type GateReceipt = TicketSelection & { opponent: string; seats: number; attendance: number; costs: number; parkingShare: 0 | 50 | 100 };
+export type GateReceipt = TicketSelection & { opponent: string; seats: number; attendance: number; costs: number; parkingShare: 0 | 50 | 100; demandVersion?: 2; interestedFans?: number };
 export const standardTicketPrice = 18;
 export const gateReinvestmentLimit = 35_000;
 // Seat bounds for a stored receipt: the smallest local hall up to the largest
@@ -74,14 +74,21 @@ export function runGate(fixture: Fixture, season: number, club: Team, opponent: 
   const demand = ticketDemand(price);
   // High prices retain less absolute demand even for popular clubs.
   const interest = (homeInterest + awayInterest + leagueInterest + formInterest) * (price > 26 ? demand / .49 : 1);
-  const attendance = Math.round(seats * Math.min(1, Math.max(price <= 26 ? .12 : 0, demand + interest)));
-  return { season, fixtureId: fixture.id, clubId: club.id, price, opponent: opponent.name, seats, attendance,
+  // Establish demand from the club's opening local fan pool, independent of purchased seats.
+  // A sold-out club can have unmet demand; an expansion only admits more of that existing crowd.
+  const fanPool = arenaCapacity(club, league, 1, 0);
+  const interestedFans = Math.round(fanPool * Math.max(price <= 26 ? .12 : 0, demand + interest));
+  const attendance = Math.min(seats, interestedFans);
+  return { season, fixtureId: fixture.id, clubId: club.id, price, opponent: opponent.name, seats, attendance, demandVersion: 2, interestedFans,
     costs: 3_000 + Math.round(seats * 1.5), parkingShare: parkingTerms[club.id] ?? 50 };
 }
 
 export function normaliseGateReceipt(entry: GateReceipt | undefined) {
   return entry && validSelection(entry) && validKey(entry.opponent) && validInt(entry.seats, minimumGateSeats, maximumGateSeats) &&
-    [0, 50, 100].includes(entry.parkingShare) && validInt(entry.attendance, 0, entry.seats) && entry.costs === 3000 + Math.round(entry.seats * 1.5) ? entry : undefined;
+    [0, 50, 100].includes(entry.parkingShare) && validInt(entry.attendance, 0, entry.seats) && entry.costs === 3000 + Math.round(entry.seats * 1.5) &&
+    (entry.demandVersion === undefined && entry.interestedFans === undefined ||
+      entry.demandVersion === 2 && validInt(entry.interestedFans!, 0, Number.MAX_SAFE_INTEGER) &&
+      entry.attendance === Math.min(entry.seats, entry.interestedFans!)) ? entry : undefined;
 }
 
 export function readGateLedger(history: CareerHistory) {
