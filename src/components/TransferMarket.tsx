@@ -205,8 +205,8 @@ function SellPlayer({ desk, player, onAction, requested }: MarketProps & { playe
   const contract = getPlayerContract(player, team);
   const bids = desk.bids.filter(b => b.playerId === player.id);
   const ranked = bids.filter(b => !bidBlock(desk, b)).map(bid => {
-    const club = member(desk, bid.clubId)!.club;
-    return { ...bid, club, score: transferPreference(player, club, bid.kind, bid.minutes) };
+    const {club,league}=member(desk,bid.clubId)!;
+    return { ...bid, club, league:bid.leagueAware?league:undefined, score: transferPreference(player, club, bid.kind, bid.minutes,bid.leagueAware?league:undefined) };
   }).sort((a, b) => b.score - a.score);
   const preference = ranked.length > 1 ? preferenceReason(player, ranked[0], ranked[1]) : undefined;
   const highest = ranked.length > 1 ? Math.max(...ranked.map(b => b.fee)) : undefined;

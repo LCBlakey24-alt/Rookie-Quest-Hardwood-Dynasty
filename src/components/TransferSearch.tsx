@@ -1,3 +1,4 @@
+import { leaguePrestige } from '../game/leaguePrestige';
 import { PlayerNameLink } from './WorldPlayerDirectory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock3, MessageSquareQuote, ShieldCheck } from 'lucide-react';
@@ -214,7 +215,8 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
   const saved = shortlist.includes(player.id);
   const full = !saved && shortlist.length >= SHORTLIST_LIMIT;
   const loan = kind === 'loan';
-  const demand = transferDemand(player, club, context.team, kind);
+  const destination=member(desk,context.team.id);
+  const demand = transferDemand(player, club, context.team, kind,false,destination?{from:league,to:destination.league}:undefined);
   const [fee, setFee] = useState(offer?.fee ?? demand.fee);
   const [minutes, setMinutes] = useState(offer?.minutes ?? demand.minutes);
   const accepted = offer?.status === 'accepted';
@@ -263,6 +265,7 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
           </button>
         </div>
         <p>“{agent.brief}”</p>
+        {destination&&<p>League reputation: {leaguePrestige[league]}/100 → {leaguePrestige[destination.league]}/100. {leaguePrestige[league]>leaguePrestige[destination.league]?'A lower-league move may require a more important role; a higher transfer fee pays the selling club, not the player.':'Players also consider role, club reputation and ambitions.'}</p>}
       </div>
       {loan && <p>You cover the full wage. The player returns to {club.name} at the season change.</p>}
       {accepted ? <>

@@ -30,16 +30,16 @@ export function bidders(d: TransferDesk, p: Player, seller: TransferClub, kind: 
   const seed = d.context.history.talentSeed ?? 0;
   return d.world.flatMap(dest => {
     if (dest.club.id === d.clubId || dest.club.id === seller.club.id) return [];
-    const interest = transferInterest(p, seller.club, dest.club, kind, wantsOut);
+    const interest = transferInterest(p, seller.club, dest.club, kind, wantsOut,{from:seller.league,to:dest.league});
     if (!interest || buyerBlock(d, dest, p, wage, kind, interest)) return [];
     const draw = seededDrawKey(seed, [d.season, d.context.clock.clubGamesPlayed, dest.club.id, p.id, kind].join(':'));
     // When no offers were invited, weight the likelihood of first contact by
     // both the scout's reach and the player's appetite for the proposed role.
     // Eligibility, the actual terms and open bidding stay independent of this.
     const variation = unsolicited
-      ? familiarity(seller.league, dest.league) + transferPreference(p, dest.club, kind, interest.minutes) + scoutingDraw(draw)
+      ? familiarity(seller.league, dest.league) + transferPreference(p, dest.club, kind, interest.minutes,dest.league) + scoutingDraw(draw)
       : draw % 80 / 10;
-    return [{ ...interest, score: interest.score + variation, clubId: dest.club.id, clubName: dest.club.name }];
+    return [{ ...interest, score: interest.score + variation, clubId: dest.club.id, clubName: dest.club.name,leagueAware:true as const }];
   }).sort((a, b) => b.score - a.score || a.clubId.localeCompare(b.clubId));
 }
 
@@ -91,7 +91,7 @@ export function openMarketBids(d: TransferDesk): TransferBook['races'] {
       committed.add(seller.club.id);
       committed.add(clubId);
       occupied.add(player.id);
-      bids.push({ playerId: player.id, sellerId: seller.club.id, rival: { clubId, clubName, fee, minutes },
+      bids.push({ playerId: player.id, sellerId: seller.club.id, rival: { clubId, clubName, fee, minutes,leagueAware:true },
         expires: clock.clubGamesPlayed + 3, announced: true });
       return true;
     }

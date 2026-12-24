@@ -126,7 +126,7 @@ export function rivalTerms(d: TransferDesk, race: TransferBook['races'][number])
   const buyer = member(d, race.rival.clubId);
   const player = seller?.club.roster.find(row => row.id === race.playerId);
   if (!buyer || !seller || !player || buyer.club.id === d.clubId || seller.club.id === d.clubId) return;
-  const bid = transferInterest(player, seller.club, buyer.club, 'permanent');
+  const bid = transferInterest(player, seller.club, buyer.club, 'permanent',false,race.rival.leagueAware?{from:seller.league,to:buyer.league}:undefined);
   if (bid && bid.fee === race.rival.fee && bid.minutes === race.rival.minutes) return { seller, buyer, player };
 }
 
@@ -148,7 +148,7 @@ export function reconcileRivalBids(context: TradeContext, result: Registration):
   if (offer?.rival && !races.some(r => r.playerId === offer?.playerId)) {
     const seller = member(d, offer.clubId);
     const player = seller?.club.roster.find(row => row.id === offer?.playerId);
-    const reply = seller && player && transferResponse(player, seller.club, result.team, offer.kind, offer.fee, offer.minutes);
+    const reply = seller && player && transferResponse(player, seller.club, result.team, offer.kind, offer.fee, offer.minutes,false,offer.leagueAware?{from:seller.league,to:member(d,d.clubId)!.league}:undefined);
     const reason = offer.rival.clubName + ' withdrew. ' + (reply?.reason ?? 'The registration has changed.');
     offer = { ...offer, rival: undefined, id: ++serial, sentGame: context.clock.clubGamesPlayed,
       status: reply?.status ?? 'declined', reason,

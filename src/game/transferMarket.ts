@@ -42,7 +42,7 @@ function invite(d: TransferDesk, p: Player, kind: TransferKind, book: TransferBo
   book.calls = { ...book.calls, [callKey(p, kind)]: expires };
   const used = new Set(book.bids.filter(b => b.playerId === p.id).map(b => b.reason));
   book.bids = [...offers.map(({ clubId, clubName, fee, minutes }) => ({
-    id: ++book.serial, playerId: p.id, kind, clubId, clubName, fee, minutes, expires, unsolicited: auto,
+    id: ++book.serial, playerId: p.id, kind, clubId, clubName, fee, minutes, expires, unsolicited: auto,leagueAware:true as const,
     reason: transferPitch(p, member(d, clubId)!.club, kind, minutes, used),
   })), ...book.bids];
   return book;
@@ -55,11 +55,11 @@ export function bidBlock(d: TransferDesk, bid: ClubBid) {
   if (!buyer || !seller || !p || buyer === seller || bid.expires <= d.context.clock.clubGamesPlayed) return 'Offer no longer available.';
   const reason = registrationBlock(d, seller, buyer, p, bid.kind, bid);
   if (reason) return reason;
-  const interest = transferInterest(p, seller.club, buyer.club, bid.kind, requested(d, p));
+  const interest = transferInterest(p, seller.club, buyer.club, bid.kind, requested(d, p),bid.leagueAware?{from:seller.league,to:buyer.league}:undefined);
   const opening = bid.original ?? bid;
   if (!interest || opening.fee > counterFee(interest.fee) || opening.minutes !== interest.minutes
     || (bid.original && (!isImprovement(opening, bid) || !buyerAgrees(d, bid, opening, bid)))
-    || transferResponse(p, seller.club, buyer.club, bid.kind, bid.fee, bid.minutes, requested(d, p)).status !== 'accepted')
+    || transferResponse(p, seller.club, buyer.club, bid.kind, bid.fee, bid.minutes, requested(d, p),bid.leagueAware?{from:seller.league,to:buyer.league}:undefined).status !== 'accepted')
     return 'The club or agent needs new terms.';
 }
 
@@ -102,11 +102,11 @@ function replyToBid(d: TransferDesk, bid: ClubBid, action: 'accept' | 'reject' |
   return save(d.context, book);
 }
 
-function beaten(d: TransferDesk, target: Player, terms: Terms, rival?: Bid) {
+function beaten(d: TransferDesk, target: Player, terms: Terms, rival?: Bid,leagueAware?:true) {
   const opponent = rival && member(d, rival.clubId);
   if (!opponent || !rival) return false;
-  const preference = transferPreference(target, opponent.club, 'permanent', rival.minutes)
-    - transferPreference(target, d.context.team, 'permanent', terms.minutes);
+  const preference = transferPreference(target, opponent.club, 'permanent', rival.minutes,leagueAware?opponent.league:undefined)
+    - transferPreference(target, d.context.team, 'permanent', terms.minutes,leagueAware?member(d,d.clubId)?.league:undefined);
   // The seller favours the higher fee. A close race turns on the player's preferred role.
   return (rival.fee - terms.fee) / rival.fee * 100 + Math.max(-8, Math.min(8, preference)) > 0;
 }
@@ -119,8 +119,8 @@ export function approachBlock(d: TransferDesk, offer: Approach) {
   const invalid = registrationBlock(d, seller, home, p, offer.kind, offer);
   if (invalid) return invalid;
   const objection = rivalryTradeObjection(d.context.history,p.id,home.club);
-  const reply = objection ? { status:'declined' as const, fee:offer.fee, minutes:offer.minutes, reason:objection } : transferResponse(p, seller.club, home.club, offer.kind, offer.fee, offer.minutes);
-  if (reply.status !== 'accepted' || beaten(d, p, offer, offer.rival)) return 'Terms have changed. Withdraw and approach the club again.';
+  const reply = objection ? { status:'declined' as const, fee:offer.fee, minutes:offer.minutes, reason:objection } : transferResponse(p, seller.club, home.club, offer.kind, offer.fee, offer.minutes,false,offer.leagueAware?{from:seller.league,to:home.league}:undefined);
+  if (reply.status !== 'accepted' || beaten(d, p, offer, offer.rival,offer.leagueAware)) return 'Terms have changed. Withdraw and approach the club again.';
 }
 
 function submit(d: TransferDesk, action: Extract<TransferAction, {type: 'offer'}>, book: TransferBook) {
@@ -136,19 +136,19 @@ function submit(d: TransferDesk, action: Extract<TransferAction, {type: 'offer'}
   if (race && (kind === 'loan' || race.sellerId !== clubId || race.expires <= d.context.clock.clubGamesPlayed)) return null;
   const expires = last?.expires ?? race?.expires ?? d.context.clock.clubGamesPlayed + 3;
   const objection = rivalryTradeObjection(d.context.history,p.id,home.club);
-  const reply = objection ? { status:'declined' as const, fee, minutes, reason:objection } : transferResponse(p, seller.club, home.club, kind, fee, minutes);
+  const reply = objection ? { status:'declined' as const, fee, minutes, reason:objection } : transferResponse(p, seller.club, home.club, kind, fee, minutes,false,{from:seller.league,to:home.league});
   let rival = race?.rival;
   // Only a serious permanent offer alerts rivals. A withdrawal never resets their deadline.
   if (!rival && kind === 'permanent' && reply.status !== 'declined' &&
     seededDrawKey(d.context.history.talentSeed ?? 0, 'interest:' + d.season + ':' + playerId) % 3 !== 0) {
     const bid = bidders(d, p, seller, kind)[0];
     if (bid) {
-      rival = { clubId: bid.clubId, clubName: bid.clubName, fee: bid.fee, minutes: bid.minutes };
+      rival = { clubId: bid.clubId, clubName: bid.clubName, fee: bid.fee, minutes: bid.minutes,leagueAware:true };
       book.races = [...book.races, { playerId, sellerId: clubId, rival, expires }];
     }
   }
-  const outbid = reply.status === 'accepted' && beaten(d, p, action, rival);
-  book.offer = { id: book.serial, kind, fee, minutes, clubId, playerId, expires, rival,
+  const outbid = reply.status === 'accepted' && beaten(d, p, action, rival,true);
+  book.offer = { id: book.serial, kind, fee, minutes, clubId, playerId, expires, rival,leagueAware:true,
     playerName: p.name, sentGame: d.context.clock.clubGamesPlayed,
     status: outbid ? 'outbid' : reply.status,
     counter: reply.status === 'counter' ? { fee: reply.fee, minutes: reply.minutes } : undefined,

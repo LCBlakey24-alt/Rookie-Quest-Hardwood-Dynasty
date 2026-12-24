@@ -6,7 +6,7 @@ import type { TransferKind } from './transferAgents';
 import { tradeWindowOpen } from './transferWindow';
 
 export type Terms = { fee: number; minutes: number };
-export type Bid = Terms & { clubId: string; clubName: string };
+export type Bid = Terms & { clubId: string; clubName: string; leagueAware?:true };
 export type ClubBid = Bid & {
   id: number; playerId: string; kind: TransferKind; reason: string; expires: number; unsolicited?: boolean; revised?: boolean;
   /** Opening terms behind a negotiated final offer. Older fixed increases have no snapshot. */
@@ -14,7 +14,7 @@ export type ClubBid = Bid & {
 };
 export type Approach = Terms & {
   id: number; playerId: string; clubId: string; kind: TransferKind; expires: number;
-  playerName?: string; sentGame?: number;
+  playerName?: string; sentGame?: number; leagueAware?:true;
   status: 'accepted' | 'declined' | 'counter' | 'outbid'; reason: string;
   counter?: Terms; rival?: Bid; medical?: { by: string; cleared: boolean; game: number; day: number };
 };
