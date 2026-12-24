@@ -5,7 +5,7 @@ import { clubStrip } from '../game/clubVisuals';
 import { reportPlayer } from '../game/matchPresentation';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
-import { fittingsOf, type Fittings } from '../game/arenaFittings';
+import { fittingsOf, type FittedHall } from '../game/arenaFittings';
 import type { NaturalClock } from '../game/courtClock';
 import { competitionAt } from '../data/competitions';
 import { followed, type Fixture } from '../game/officials';
@@ -38,7 +38,7 @@ class FlatOnError extends Component<{ children: ReactNode; onError: () => void }
 }
 
 export type CourtGame = {
-  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: Partial<Fittings>;
+  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: FittedHall;
   lines: readonly string[]; frames: readonly CourtFrame[];
   box?: PlayerBoxScore[];
 };
@@ -370,7 +370,7 @@ export function TacticalCourt(props: Props) {
                   <stop offset="1" stopColor="#000" stopOpacity=".33"/>
                 </linearGradient>
               </defs>
-              <CourtFloor home={home} neutral={props.neutral} competition={competition} held={held.home} level={fittingsOf(props.grade, props.fittings).court} />
+              <CourtFloor home={home} neutral={props.neutral} competition={competition} held={held.home} level={fittingsOf(props.grade, props.fittings).court} choice={props.fittings?.floor} />
               <g ref={layer}>
                 {pending && cut && <g data-outgoing="" pointerEvents="none" opacity="0" aria-hidden="true">
                   {markers(last,true)}

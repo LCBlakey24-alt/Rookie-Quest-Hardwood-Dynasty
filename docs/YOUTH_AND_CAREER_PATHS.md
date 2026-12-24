@@ -128,6 +128,8 @@ Still to do: a visible difference at every basket level, electronic boards as so
 
 ### 7. Your own court
 
+*Partly built.* A GM can already choose the boards, stain, surround, key, three-point area, centre circle and figures that the court level has unlocked. Colours, the name of the ground and lettering are still to come.
+
 A court page in the custom club editor: floor stain, key, three-point area, centre, surround, pattern, colours, ground name and lettering, with a live picture of the real floor. The same page for a GM who has bought the ground.
 
 *Done when* the design survives a reload, shows in matches and replays, an older club loads with its usual floor, and a poor choice of colours cannot hide the lines.

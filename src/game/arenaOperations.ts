@@ -1,3 +1,4 @@
+import { allowedChoice, type CourtChoice } from './courtDesign';
 import { openingReputation } from './clubReputation';
 import { validSite, venueClasses, type VenueSite } from './arenaDevelopment';
 import type { Fixture, Team } from '../types/basketball';
@@ -24,7 +25,7 @@ export type ArenaEvent = keyof typeof events;
 type HomeFixture = Pick<Fixture, 'id' | 'homeTeamId' | 'neutralVenue'>;
 type Booking = { season: number; fixtureId: string; event: ArenaEvent };
 export type ArenaReceipt = { season: number; fixtureId: string; attendance: number; seats: number; operations: number; levels?: Record<Facility,number>; event?: ArenaEvent; returns: number; partners?: number };
-export type Arena = { site?: VenueSite; balance: number; levels: Record<Facility, number>; booking?: Booking; last?: ArenaReceipt; eventHistory?: ArenaReceipt[]; settled: string[]; partners?: PartnerBook };
+export type Arena = { site?: VenueSite; balance: number; levels: Record<Facility, number>; booking?: Booking; last?: ArenaReceipt; eventHistory?: ArenaReceipt[]; settled: string[]; partners?: PartnerBook; /** How the GM wants the court painted. Without it the club’s own design is used. */ floor?: CourtChoice };
 export const openingArena = (): Arena => ({ balance: 85000, levels: { concessions: 1, seating: 1, cameras: 1, court: 1, baskets: 1, lighting: 1 }, settled: [] });
 
 export function arenaCapacity(club: Team, league: LeagueKey, tier: number, extraSeats = 0) {
@@ -42,6 +43,13 @@ export function installFacility(arena: Arena, key: Facility, tier: number) {
   return cost > arena.balance ? arena : { ...arena, balance: arena.balance - cost, levels: { ...arena.levels, [key]: tier } };
 }
 const eligible = (fixture: HomeFixture | undefined, club: Team) => fixture && !fixture.neutralVenue && fixture.homeTeamId === club.id;
+/** Paints the court. Repainting is free: what costs money is the level that unlocks a design. */
+export function paintCourt(arena: Arena, choice: CourtChoice, level: number): Arena {
+  const floor = allowedChoice(choice, level), next = { ...arena };
+  if (floor) next.floor = floor; else delete next.floor;
+  return next;
+}
+
 export function bookArenaNight(arena: Arena, fixture: Fixture | undefined, season: number, club: Team, event: ArenaEvent): Arena {
   if (!fixture || !eligible(fixture, club) || (arena.site?.grade ?? 0) < events[event].minGrade || arena.balance < events[event].cost || arena.booking?.season === season ||
       (arena.last?.season === season && arena.settled.includes(fixture.id))) return arena;

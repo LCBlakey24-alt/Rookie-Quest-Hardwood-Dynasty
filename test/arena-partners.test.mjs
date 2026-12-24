@@ -27,7 +27,7 @@ const floor = props => {
 test('every ground shows its own name and different partners, only where its competition allows them', () => {
   for (const home of [...allStockClubs, ...collegeTeams(1, 19)]) {
     const competition = competitionAt(home.id, /college/i.test(home.name) ? COLLEGE_RULES.id : undefined);
-    const { signs, names } = floor({ home, competition });
+    const { signs, names } = floor({ home, competition, level: 3 });
     assert.deepEqual(names.map(({ name }) => name.replaceAll('&#x27;', "'").replaceAll('&amp;', '&')), Array(2).fill(arenaLettering(home, competition)), home.name);
     assert.ok(names.every(({ width }) => width > 40 && width <= 236));
     assert.equal(signs.length, 4);

@@ -4,6 +4,7 @@ import { clubStrip } from '../game/clubVisuals';
 import { activeDeals, askForMore, declineOffer, endDeal, exitFee, gamesToNextRound, offersFor, requestLine, signOffer, spotNames,
   type Market, type PartnerBook } from '../game/sponsorDeals';
 import type { Arena } from '../game/arenaOperations';
+import type { CourtChoice } from '../game/courtDesign';
 import { spotsFor, type Held, type SponsorSpot } from '../game/kitPlacement';
 import type { Team } from '../types/basketball';
 import { ClubWordmark } from './ClubWordmark';
@@ -17,7 +18,8 @@ import '../styles/partners.css';
 const floorSpots: SponsorSpot[] = ['centre', 'corners', 'apron'];
 
 /** The company's logo in the place it asked for, drawn with the club's own kit, floor and colours. */
-function PlacePicture({ team, market, spot, sponsor, held, court }: { team: Team; market: Market; spot: SponsorSpot; sponsor: SponsorId; held: Held; court: number }) {
+type Court = { level: number; choice?: CourtChoice };
+function PlacePicture({ team, market, spot, sponsor, held, court }: { team: Team; market: Market; spot: SponsorSpot; sponsor: SponsorId; held: Held; court: Court }) {
   const { name, artwork } = sponsorFor(team.id, sponsor);
   if (spot === 'front' || spot === 'badge' || spot === 'leg') {
     const { x, y, width, height } = kitPlaces[spot], light = clubStrip(team, 'home').text === '#030405', view = spot === 'badge' ? '0 0 48 49' : '0 0 196 49';
@@ -31,7 +33,7 @@ function PlacePicture({ team, market, spot, sponsor, held, court }: { team: Team
   }
   if (floorSpots.includes(spot)) return <svg className="partner-picture" data-spot={spot} viewBox={spot === 'centre' ? '250 105 500 322' : spot === 'corners' ? '400 0 600 387' : '250 -80 500 322'}
     role="img" aria-label={`${name} on ${spotNames[spot]}`}>
-    <CourtFloor home={team} competition={market.competition} held={{ ...held, [spot]: sponsor }} level={court} />
+    <CourtFloor home={team} competition={market.competition} held={{ ...held, [spot]: sponsor }} {...court} />
   </svg>;
   if (spot === 'replays') return <div className="partner-picture" data-spot={spot}><ReplayPartnerCard sponsor={sponsor} /></div>;
   const logo = <img src={artwork} alt="" width="196" height="49" />;
@@ -41,7 +43,7 @@ function PlacePicture({ team, market, spot, sponsor, held, court }: { team: Team
 }
 
 export function PartnersPanel({ team, market, book, balance, locked, money, court, update }: {
-  team: Team; market: Market; book?: PartnerBook; balance: number; locked: boolean; money: (amount: number) => string; /** The court level the hall shows. */ court: number; update: (change: (arena: Arena) => Arena) => void;
+  team: Team; market: Market; book?: PartnerBook; balance: number; locked: boolean; money: (amount: number) => string; /** The court level the hall shows, and how it is painted. */ court: Court; update: (change: (arena: Arena) => Arena) => void;
 }) {
   const [said, setSaid] = useState('');
   const [leaving, setLeaving] = useState('');

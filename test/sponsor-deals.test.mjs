@@ -103,13 +103,15 @@ test('partners pay for each home game exactly once, more for a win, and stop whe
 });
 
 test('a signed logo is drawn in the place the company asked for, and nowhere else', () => {
-  const floor = (competition, held) => [...renderToStaticMarkup(createElement(CourtFloor, { home: club, competition, held })).matchAll(/data-partner="([^"]+)"/g)].map(([, name]) => name.replaceAll('&amp;', '&'));
+  const floor = (competition, held, level = 3) => [...renderToStaticMarkup(createElement(CourtFloor, { home: club, competition, held, level })).matchAll(/data-partner="([^"]+)"/g)].map(([, name]) => name.replaceAll('&amp;', '&'));
   const kit = (league, held) => [...renderToStaticMarkup(createElement(PartnerDealsContext.Provider, { value: { clubs: { [club.id]: held } } }, createElement(ClubKits, { team: club, league })))
     .matchAll(/data-placement="(\w+)"[^>]*>(?:<rect[^>]*>(?:<\/rect>)?)?<image href="([^"]+)"/g)].map(([, at, art]) => [at, art]);
   for (const [sponsor, name] of sponsors) {
     assert.deepEqual(floor('BSBL', { centre: sponsor }).filter(one => one === name).length, 2);
     assert.deepEqual(floor('BSBL', { corners: sponsor }).map(one => one === name), [false, false, true, true]);
     assert.deepEqual(floor('NABL', { apron: sponsor }), [name, name, name, name]);
+    // On bare boards only a company with a contract has its logo down.
+    assert.deepEqual([floor('BSBL', { centre: sponsor }, 1), floor('BSBL', { corners: sponsor }, 1), floor('NABL', { apron: sponsor }, 1), floor('BSBL', {}, 1)], [[name, name], [name, name], [name, name, name, name], []]);
     // A place on the shirt does not put the company on the floor as well.
     assert.ok(!floor('BSBL', { front: sponsor, boards: sponsor }).includes(name));
     const art = sponsorFor(club.id, sponsor).artwork;

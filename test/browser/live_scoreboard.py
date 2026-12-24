@@ -92,6 +92,9 @@ with sync_playwright() as pw:
                 final = button(page, 'View Results')
                 if final.is_visible():
                     break
+                # The other coach may stop the game. Play goes on when you say so.
+                if button(page, 'Back to Play').count():
+                    button(page, 'Back to Play').click()
                 next_period = page.get_by_role('button', name='Start ', exact=False)
                 if next_period.count():
                     expect(page.get_by_role('status').filter(has_text='complete · Set the lineup')).to_be_visible()

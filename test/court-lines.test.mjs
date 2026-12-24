@@ -41,7 +41,7 @@ test('the lines are the size each rule book says', () => {
 });
 
 test('the floor is painted with the lines of the league that plays on it', () => {
-  const paint = competition => renderToStaticMarkup(createElement(CourtFloor, { home: competitions[competition]?.teams[0] ?? competitions.NABL.teams[0], competition }));
+  const paint = competition => renderToStaticMarkup(createElement(CourtFloor, { home: competitions[competition]?.teams[0] ?? competitions.NABL.teams[0], competition, level: 10 }));
   const floors = { BSBL: paint('BSBL'), NABL: paint('NABL'), college: paint('college') };
   for (const [league, floor] of Object.entries(floors)) {
     const { arc, marks, dashes } = paintedLines(linesFor(league));

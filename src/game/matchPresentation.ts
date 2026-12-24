@@ -1,6 +1,6 @@
 import { allStockClubs } from '../data/competitions';
 import type { Player, Team } from '../types/basketball';
-import { fittedWith, type Fittings } from './arenaFittings';
+import { fittedWith, type FittedHall } from './arenaFittings';
 import type { Arena } from './arenaOperations';
 import { isStudioAppearance } from './careerPortraits';
 import { normalizeClubKit, type ClubKit, type KitSide } from './clubVisuals';
@@ -15,7 +15,7 @@ export type MatchPresentation = {
   version: 1;
   grade?: number;
   /** What the hall was fitted with. Older records do not have it. */
-  fittings?: Partial<Fittings>;
+  fittings?: FittedHall;
   home?: Shirt;
   away?: Shirt;
 };
@@ -29,8 +29,8 @@ function customShirt(team: Team, side: KitSide): Shirt | undefined {
   return { primaryColor, secondaryColor, tertiaryColor, kit };
 }
 
-export function matchPresentation(home: Team, away: Team, kits: KitPair, grade?: number, levels?: Arena['levels'], filled?: number): MatchPresentation {
-  return { version: 1, grade, ...(levels && { fittings: fittedWith(levels, filled) }), home: customShirt(home, kits.home), away: customShirt(away, kits.away) };
+export function matchPresentation(home: Team, away: Team, kits: KitPair, grade?: number, venue?: Pick<Arena, 'levels' | 'floor'>, filled?: number): MatchPresentation {
+  return { version: 1, grade, ...(venue && { fittings: fittedWith(venue.levels, filled, venue.floor) }), home: customShirt(home, kits.home), away: customShirt(away, kits.away) };
 }
 
 export function reportClub(team: Team, appearance: MatchPresentation | undefined, position: keyof KitPair): Team {

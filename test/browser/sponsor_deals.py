@@ -101,9 +101,10 @@ with sync_playwright() as pw:
     button('Dashboard', menu).click()
     button('Coach Live').click()
     floor = page.locator('.court-stage [data-partner]')
-    page.wait_for_function('document.querySelectorAll(".court-stage [data-partner]").length >= 4')
+    page.wait_for_function('document.querySelectorAll(".court-stage [data-partner]").length >= 2')
     on_floor = [mark.get_attribute('data-partner') for mark in floor.all()]
-    assert on_floor.count(names['centre']) == 2, (names, on_floor)
+    # A new court has no local partners on it yet, so the company that signed is alone on the boards.
+    assert on_floor == [names['centre']] * 2, (names, on_floor)
     assert names['front'] not in on_floor and names['replays'] not in on_floor, on_floor
     page.locator('.match-view').get_by_role('button', name='3D match').click()
     expect(page.locator('.court-panel .court-stage')).to_have_attribute('data-dimension', '3d', timeout=60000)

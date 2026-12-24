@@ -63,21 +63,41 @@ Implemented on the work branch, December 2026. The rule is in
 and the drawing in `src/components/CourtFloor.tsx`. The 2D court, the 3D hall,
 the sponsor pictures and the arena office all use that one drawing.
 
-- A club's nickname picks one of eighteen figures: waves for Breakers and
-  Dalgaları, towers for Knights and Torwächter, gears for Riveters. Its
-  identity picks the wood stain, the colours of the surround, the style of the
-  key, the three-point area and the centre circle. A new club gets a design of
-  its own. Nothing is stored, so older careers need no change.
-- Each of the ten **Court** levels in Arena operations adds something you can
-  see: a trim line, more of the figure round the edge, a two-colour key, the
-  figure in the key, patterned boards, a wreath round the centre, large stained
-  figures. The page draws the club's own floor at the level you are looking at.
+- A new court is bare boards with the lines on them: no paint, badge or names.
+  Each of the ten **Court** levels in Arena operations unlocks more:
+
+  | Level | Unlocks |
+  | --- | --- |
+  | 1 | Bare boards and the lines |
+  | 2 | Paint for the key, the badge at centre court |
+  | 3 | Paint for the surround, the names of the club and its home, local partners |
+  | 4 | Four more key styles, a painted centre circle |
+  | 5 | Five wood stains, paint for the three-point area |
+  | 6 | The club figure on the surround, an edge line |
+  | 7 | Patterned boards, figures all the way round |
+  | 8 | Figures in the key, a wreath round the centre circle |
+  | 9 | Large figures stained into the wood |
+  | 10 | Figures inside the three-point line |
+
+- **Design your court** in Arena operations lists every part of the floor. The
+  GM picks from what is unlocked, sees it at once on the real floor and paints it
+  for free. Locked options say which level opens them. The choice is kept in the
+  career (`floor` on the arena record) and with each match record, so a replay
+  shows the floor that was played on. Older careers have no choice saved and
+  need no change. A choice made for a level the hall no longer has waits until
+  the level is back.
+- A part the GM leaves alone follows the club's own design. A club's nickname
+  picks one of eighteen figures: waves for Breakers and Dalgaları, towers for
+  Knights and Torwächter, gears for Riveters. Its identity picks the rest, so
+  every club has a design of its own.
 - A rival's floor follows its class of venue, so the richest clubs have the
-  most detailed ones. A neutral final has one floor for everybody.
-- Lines still come only from the league's rule book. Tests check that no two
-  clubs in a league share a design and that lines, names and logos stay
-  readable on all of them.
-- Not done: choosing your own design, colours and lettering
+  most detailed ones and a sports hall is plain. A neutral final has one floor
+  for everybody. A sponsor with a signed contract gets its place on any floor.
+- Lines come only from the league's rule book. Tests check that no two clubs in
+  a league share a full design, that level 1 has no paint, that every level adds
+  something, and that lines, names and logos stay readable.
+- Browser check: `test/browser/court_design.py`.
+- Not done: your own colours, ground name and lettering
   ([planned](YOUTH_AND_CAREER_PATHS.md#7-your-own-court)).
 
 ## Next: media rights, by competition

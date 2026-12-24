@@ -48,3 +48,18 @@
 :root[data-high-contrast=true] .venue-office>header { background:var(--ui-0) }
 .result-attendance { margin:0; padding:.55rem 1rem; }
 .venue-floor {width:100%;height:auto;display:block;align-self:center}
+
+/* The court is designed on this page, so its picture gets the most room. */
+.venue-item[data-item=court] { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+.court-designer { grid-column: 2; padding: 1rem; border-radius: .5rem; background: var(--ui-4); }
+.court-designer p { margin: 0; color: var(--ui-10); }
+.court-designer-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr)); gap: .7rem .8rem; margin: .9rem 0; }
+.court-designer-parts label { display: grid; gap: .25rem; color: var(--ui-11); font-size: .88rem; font-weight: 600; }
+.court-designer-parts select { width: 100%; min-width: 0; font-weight: 500; }
+.court-designer-parts select:disabled { opacity: .55; }
+.court-designer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.court-designer-actions button { display: inline-flex; align-items: center; gap: .45rem; }
+.court-designer-actions svg { width: 1.05rem; height: 1.05rem; }
+@media (max-width: 760px) { .venue-item[data-item=court] { grid-template-columns: 1fr; } .court-designer { grid-column: 1; } }
+.court-designer .court-designer-actions .secondary-action { width: auto; margin: 0; min-height: 42px; }
+.court-designer .court-designer-actions .primary-action { width: auto; margin: 0; }

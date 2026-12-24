@@ -70,6 +70,8 @@ def exercise(browser, width, height, density, text_size):
     tactics.press('Enter')
     pace = page.get_by_role('combobox', name='Pace', exact=True)
     page.keyboard.press('Tab')
+    expect(page.get_by_role('combobox', name='Timeouts', exact=True)).to_be_focused()
+    page.keyboard.press('Tab')
     expect(pace).to_be_focused()
     focus_is_uncovered(pace)
     assert not errors, errors

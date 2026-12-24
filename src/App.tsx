@@ -1356,7 +1356,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
         }), venue?.levels.seating, venue?.site.extraSeats, leagueName) : undefined;
-    match.presentation = matchPresentation(home.team, away.team, match.kits, venue?.site.grade, venue?.levels, gate && gate.attendance / gate.seats);
+    match.presentation = matchPresentation(home.team, away.team, match.kits, venue?.site.grade, venue, gate && gate.attendance / gate.seats);
     const directorOffice = prepared ? resolveDirectorMeeting(state.directorOffice,
       { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.directorOffice : state.directorOffice;
     const governor = prepared && state.governorOffice ? resolveGovernorMeeting(
