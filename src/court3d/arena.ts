@@ -25,7 +25,7 @@ export type Hall = { group: THREE.Group; crowds: Crowd[]; baskets: Stand[];
   shiny: THREE.Object3D[];
   /** Moving adverts and cameras. */
   update: (time: number, dt: number, ball: Vec) => void; dispose: () => void };
-type Look = { grade: number; fittings: Fittings; code: Code; /** Lit boards all round the court. */ ring: boolean; colours: HallColours; prints: HallPrints; crowd: CrowdModel };
+type Look = { grade: number; fittings: Fittings; code: Code; /** Lit boards all round the court. */ ring: boolean; colours: HallColours; prints: HallPrints; crowd?: CrowdModel };
 
 export function buildHall({ grade, fittings, code, ring, colours, prints, crowd }: Look): Hall {
   const owned: { dispose: () => void }[] = [], small = grade < 2;
@@ -146,7 +146,7 @@ export function buildHall({ grade, fittings, code, ring, colours, prints, crowd 
     shiny.push(stand.group);
     return stand;
   });
-  const crowds = [own(new Crowd(crowd, seating.people, small ? .92 : .8, low)), own(new Crowd(crowd, courtside.people, 1))];
+  const crowds = crowd ? [own(new Crowd(crowd, seating.people, small ? .92 : .8, low)), own(new Crowd(crowd, courtside.people, 1))] : [];
   crowds.forEach(one => group.add(one.group));
   return { group, crowds, baskets, overhead: rig.group, ceiling, shiny,
     update(time, dt, ball) { courtside.update(time); rig.update(dt, ball); },

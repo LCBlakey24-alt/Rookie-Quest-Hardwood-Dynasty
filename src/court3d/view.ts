@@ -66,13 +66,13 @@ export class CourtView {
   private ratio: number;
   private gone = false;
 
-  constructor(canvas: HTMLCanvasElement, private readonly lowPower = false) {
+  constructor(canvas: HTMLCanvasElement, private readonly lowPower = false, private readonly lite = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: lowPower ? 'default' : 'high-performance' });
     if (lowPower) { this.polish.on=false; this.flowing=false; }
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = !lowPower;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.ratio = lowPower ? .75 : Math.min(2, window.devicePixelRatio || 1);
+    this.ratio = lowPower ? (lite ? .6 : .75) : Math.min(2, window.devicePixelRatio || 1);
     this.renderer.setPixelRatio(this.ratio);
     this.scene.background = new THREE.Color('#070b11');
     this.scene.fog = new THREE.Fog('#070b11', 38, 78);
@@ -94,10 +94,10 @@ export class CourtView {
     const shown = courtPartners(match.home, competition, match.neutral, match.held?.home);
     const artwork = [...new Set(Object.values(shown).flat().map(partner => partner.artwork))];
     const { code } = crewFor(match.crew.rules), skins = athleteModel();
-    const [home, away, face, model, officials, crowd, ...loaded] = await Promise.all([kitSheet(match.home, match.kits.home, competition, match.held?.home), kitSheet(match.away, match.kits.away, competition, match.held?.away), lettering(match.home), skins, skins.then(({ skins }) => officialModel(code, skins)), crowdModel(),
+    const [home, away, face, model, officials, crowd, ...loaded] = await Promise.all([kitSheet(match.home, match.kits.home, competition, match.held?.home), kitSheet(match.away, match.kits.away, competition, match.held?.away), lettering(match.home), skins, skins.then(({ skins }) => officialModel(code, skins)), this.lite ? Promise.resolve(undefined) : crowdModel(),
       ...artwork.map(partnerArt)]);
     const art = (at: keyof typeof shown) => shown[at].map(partner => loaded[artwork.indexOf(partner.artwork)]).filter(one => one !== undefined);
-    const wide = Math.min(this.lowPower ? 1024 : 4096, this.renderer.capabilities.maxTextureSize);
+    const wide = Math.min(this.lowPower ? (this.lite ? 768 : 1024) : 4096, this.renderer.capabilities.maxTextureSize);
     const floor = await floorTexture(match.floor, face, wide);
     if (this.gone) { [floor, officials.shirt, officials.folds, ...Object.values(model.skins)].forEach(picture => picture.dispose()); return false; }
     this.model = model;
