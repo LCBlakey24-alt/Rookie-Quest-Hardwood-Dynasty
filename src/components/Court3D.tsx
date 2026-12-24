@@ -12,7 +12,7 @@ import { attackOf, shooter } from '../game/courtMotion';
 import { crewFor, officialsAt, planCrew, type CrewPlan, type Moment, type Official } from '../game/officials';
 
 type Props = {
-  match: Omit<MatchLook, 'floor'>; floor: () => SVGSVGElement | null; label: string;
+  lite?: boolean; match: Omit<MatchLook, 'floor'>; floor: () => SVGSVGElement | null; label: string;
   from: Scene; to: Scene; cut: boolean;
   /** The same play as the referees need to know it. */
   moment: Moment;
@@ -181,7 +181,7 @@ export default function Court3D(props: Props) {
     const wake = () => update();
     async function open() {
       try {
-        view = new CourtView(canvas, !canDraw3D(true));
+        view = new CourtView(canvas, !!live.current.lite || !canDraw3D(true), !!live.current.lite);
         const floor = live.current.floor();
         if (!floor) throw Error('No floor');
         if (!await view.dress({ ...live.current.match, floor }) || over) return;

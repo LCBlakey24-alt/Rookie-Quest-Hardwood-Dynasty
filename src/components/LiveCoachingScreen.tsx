@@ -1,6 +1,6 @@
 import { LiveCourt } from './LiveCourt';
 import { MatchView } from './MatchView';
-import { chooseDimension, openingDimension, type CourtView } from './courtDimension';
+import { chooseDimension, openingDimension, savedLite, saveLite, type CourtView } from './courtDimension';
 import { realTime } from './realTime';
 import { transition } from '../game/courtMotion';
 import { usePlayClock } from './usePlayClock';
@@ -63,7 +63,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const [coverage, setCoverage] = useState(() => courtCoverage(readLocalPreference(coveragePreference)));
   function changeCoverage(next: Coverage) { setCoverage(next); writeLocalPreference(coveragePreference, next); }
   const [dimension, setDimension] = useState(() => openingDimension(reduced || reducedMotion));
-  const view: CourtView = [dimension, (next, chosen) => { if (chosen) chooseDimension(next); setDimension(next); }];
+  const [lite,setLite] = useState(savedLite);
+  const quality = { lite, setLite: (next:boolean)=>{saveLite(next);setLite(next);} };
+  const view: CourtView = [dimension, (next, chosen) => { if (chosen) chooseDimension(next); setDimension(next); }, quality];
   // Until someone picks a speed, the 3D match runs in real time and the 2D court at its usual pace.
   const [picked, setPicked] = useState(() => readLocalPreference(playbackPreference));
   const running = coverage === 'match';
@@ -224,7 +226,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></nav>}
       </div>
     </div>
-    {waiting && <MatchView dimension={dimension} onDimension={next => view[1](next, true)}
+    {waiting && <MatchView dimension={dimension} quality={quality} onDimension={next => view[1](next, true)}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
     <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}

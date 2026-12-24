@@ -23,7 +23,7 @@ import { CourtBenches } from './CourtBenches';
 import { cameraPreference, closeCameras, courtCamera, courtCameras, courtReaction, flatCamera, type CourtCamera } from '../game/courtBroadcast';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { PlayerPortrait } from './PlayerPortrait';
-import { canDraw3D, chosenDimension, retry3DCheck, type CourtView } from './courtDimension';
+import { canDraw3D, chosenDimension, retry3DCheck, savedLite, saveLite, type CourtView } from './courtDimension';
 import { useHeld } from './partnerDeals';
 import '../styles/tactical-court.css';
 
@@ -174,13 +174,27 @@ export function TacticalCourt(props: Props) {
   const [drawn,setDrawn] = useState(false);
   const [notice,setNotice] = useState('');
   const solid = dimension === '3d';
-  const [showing,setShowing] = useState(dimension);
-  if (showing !== dimension) {
+  const [localLite,setLocalLite] = useState(savedLite);
+  const lite = props.view[2]?.lite ?? localLite;
+  const setLite = (value:boolean)=>{if(props.view[2]) props.view[2].setLite(value);else {saveLite(value);setLocalLite(value);}};
+  const selected = dimension + '/' + lite;
+  const [showing,setShowing] = useState(selected);
+  if (showing !== selected) {
     // A new 3D picture stays hidden until it is ready, and an old apology goes.
-    setShowing(dimension);
+    setShowing(selected);
     setDrawn(false);
     if (solid) setNotice('');
   }
+  const changeDimensionRef=useRef(setDimension);
+  changeDimensionRef.current=setDimension;
+  useEffect(()=>{
+    if(!solid||drawn)return;
+    const timer=window.setTimeout(()=>{
+      changeDimensionRef.current('flat',false);
+      setNotice('3D took too long to load. The match is still available in 2D. Try 3D Lite.');
+    },45000);
+    return()=>window.clearTimeout(timer);
+  },[solid,drawn,lite]);
   const frame = frames[position];
   const pending = props.pending;
   const reaction = courtReaction(frame,pending,props.rules);
@@ -297,9 +311,11 @@ export function TacticalCourt(props: Props) {
         </button>
         {canDraw3D(false) && <div className="court-dimension" role="group" aria-label="View">
           {([['flat','2D'],['3d','3D']] as const).map(([value,label]) =>
-            <button key={value} type="button" aria-pressed={dimension === value} aria-label={label + ' court'} onClick={() => {
+            <button key={value} type="button" aria-pressed={dimension === value && (value==='flat'||!lite)} aria-label={label + ' court'} onClick={() => {
+              if (value==='3d')setLite(false);
               if (dimension !== value) setDimension(value,true);
             }}>{label}</button>)}
+          <button type="button" aria-pressed={solid&&lite} aria-label="3D Lite court" onClick={()=>{setLite(true);setDimension('3d',true)}}>3D Lite</button>
         </div>}
         {!canDraw3D(false)&&<button type="button" className="court-retry" onClick={()=>{if(retry3DCheck()){setNotice('3D graphics are available.');setDimension('3d',true)}else setNotice('WebGL 2 is still unavailable; the 2D court remains playable.')}}>Retry 3D</button>}
       </div>
@@ -347,8 +363,8 @@ export function TacticalCourt(props: Props) {
           </div>
         </div>
       </div>
-      {solid && <FlatOnError key={props.home.id + props.away.id} onError={() => goFlat('error')}><Suspense fallback={null}>
-        <Court3D match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, fittings: props.fittings, competition, held, crew }} moment={moment}
+      {solid && <FlatOnError key={props.home.id + props.away.id + String(lite)} onError={() => goFlat('error')}><Suspense fallback={null}>
+        <Court3D lite={lite} match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, fittings: props.fittings, competition, held, crew }} moment={moment}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
           progress={progress} clock={props.clock} camera={camera} follow={closeUp} replay={!!replay} colours={colours}
@@ -357,6 +373,7 @@ export function TacticalCourt(props: Props) {
           nameOf={nameOf} subSide={props.subSide} onSelect={onSelect} onReady={() => setDrawn(true)} onFail={goFlat}/>
       </Suspense></FlatOnError>}
       </div>
+      {solid&&!drawn&&<p className="court-notice" role="status">Loading {lite?'3D Lite':'3D'} court. The 2D view stays visible while it loads. {lite?'':'Choose 3D Lite if this takes too long.'}</p>}
       {notice && <p className="court-notice" role="status">{notice}</p>}
       <div className="court-strip">
         {teams.map(side => <div key={side}>
