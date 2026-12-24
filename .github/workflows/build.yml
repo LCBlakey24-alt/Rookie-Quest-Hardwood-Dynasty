@@ -57,7 +57,16 @@ jobs:
           curl --fail --silent http://127.0.0.1:4173/ >/dev/null
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_setup_navigation.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
-          GAME_URL=http://127.0.0.1:4173 python -u test/browser/roster_single_screen.py
+          GAME_URL=http://127.0.0.1:4173 ROSTER_SCREENSHOT_DIR=roster-preview-screenshots python -u test/browser/roster_single_screen.py
+
+      - name: Upload fictional roster viewport screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Roster-Single-Screen-Previews
+          path: roster-preview-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   desktop:
     # Steam build: package the shell around the web build and prove saves survive

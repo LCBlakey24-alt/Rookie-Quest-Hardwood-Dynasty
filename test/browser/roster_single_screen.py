@@ -1,8 +1,10 @@
 """No-scroll senior roster at 720p and 1080p, using actual web UI and synthetic gamepad."""
 import os,re
+from pathlib import Path
 from playwright.sync_api import expect,sync_playwright
 from gm_controller_reach import PAD
 URL=os.environ.get('GAME_URL','http://127.0.0.1:4173')
+CAPTURE=os.environ.get('ROSTER_SCREENSHOT_DIR')
 
 # Do not hide overflow. Check the actual scroll extent, bounds, and action hit targets.
 FITS="""() => {
@@ -37,7 +39,12 @@ def exercise(browser,w,h,density):
         page.evaluate('window.scrollTo(0,0)')
         page.wait_for_function(f'()=>!({FITS})()',timeout=5000)
         assert page.evaluate(FITS) is None,page.evaluate(FITS)
+    def capture(name):
+        if not CAPTURE:return
+        path=Path(CAPTURE);path.mkdir(parents=True,exist_ok=True)
+        page.screenshot(path=path/f'{w}x{h}-{density.lower()}-{name}.png',full_page=False,animations='disabled')
     fits()
+    capture('roster')
     total=int(re.findall(r'of (\d+)',pages.inner_text())[-1])
     ids=[]
     while True:
@@ -54,7 +61,7 @@ def exercise(browser,w,h,density):
     screen.get_by_role('group',name='Filter roster').get_by_role('button',name='Starters').press('Enter')
     expect(pages).to_contain_text('Page 1 of');fits()
     for name in ('Summary','Strengths','Club history'):
-        tabs.get_by_role('button',name=name,exact=True).press('Enter');fits()
+        tabs.get_by_role('button',name=name,exact=True).press('Enter');fits();capture(name.lower().replace(' ','-'))
     history=page.get_by_role('navigation',name='History pages')
     while history.get_by_role('button',name='Next history').is_enabled():
         history.get_by_role('button',name='Next history').press('Enter');fits()
@@ -68,12 +75,12 @@ def exercise(browser,w,h,density):
     page.close()
 
 def fallback(browser,w,h,text_size):
-    page=browser.new_page(viewport={'width':w,'height':h},reduced_motion='reduce')
+    page=browser.new_page(viewport={'width':w,'height':h},reduced_motion='reduce',is_mobile=w<=980,has_touch=w<=980)
     page.add_init_script(f"localStorage.setItem('hardwood-display-settings-v1',JSON.stringify({{textSize:{text_size}}}))")
     page.goto(URL)
     button=lambda name:page.get_by_role('button',name=name,exact=True)
     for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'): button(name).click()
-    if w<=980:button('Career menu').click()
+    if button('Career menu').is_visible():button('Career menu').click()
     page.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Roster',exact=True).click()
     screen=page.locator('.roster-screen');expect(screen).to_be_visible();expect(screen).not_to_have_attribute('data-paged','true')
     count=screen.locator('[data-profile-player]').count();assert count>=10,count
