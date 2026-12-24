@@ -39,6 +39,25 @@ jobs:
       - name: Build app
         run: npm run build
 
+      - name: Install career navigation browser
+        run: |
+          python -m pip install 'playwright==1.62.0'
+          python -m playwright install --with-deps chromium
+
+      - name: Career navigation smoke
+        timeout-minutes: 12
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/hardwood-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/hardwood-preview.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_setup_navigation.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
+
   desktop:
     # Steam build: package the shell around the web build and prove saves survive
     # a restart, a full disk and a damaged file (desktop/test/desktop-e2e.mjs).
