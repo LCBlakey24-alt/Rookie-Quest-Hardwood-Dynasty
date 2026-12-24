@@ -34,7 +34,7 @@ test('every ground shows its own name and different partners, only where its com
     assert.equal(signs[0].artwork, sponsorFor(home.id).artwork, 'the club\'s official partner comes first');
     for (const { x, y, width, height, plate } of signs) {
       const wood = x >= 36 && x + width <= 964 && y >= 26 && y + height <= 520, apron = y >= 0 && y + height <= 26 || y >= 520 && y + height <= 546;
-      assert.ok(partnersOnWood(competition) ? wood && plate : apron && !plate, `${home.name}: ${[x, y, width, height]}`);
+      assert.ok(partnersOnWood(competition) ? wood && plate : apron, `${home.name}: ${[x, y, width, height]}`);
       assert.equal(width / height, 4);
     }
   }

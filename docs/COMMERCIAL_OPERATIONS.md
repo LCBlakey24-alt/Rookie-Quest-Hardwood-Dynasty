@@ -56,6 +56,30 @@ operations → Sponsors.** The rules are in `src/game/sponsorDeals.ts`.
 - Not done: rival clubs do not sign deals, a company does not judge results or
   crowds, and an arena's name cannot be sold.
 
+## Playable: a floor design for every club
+
+Implemented on the work branch, December 2026. The rule is in
+`src/game/courtDesign.ts`, the painted figures in `src/data/courtMotifs.ts`
+and the drawing in `src/components/CourtFloor.tsx`. The 2D court, the 3D hall,
+the sponsor pictures and the arena office all use that one drawing.
+
+- A club's nickname picks one of eighteen figures: waves for Breakers and
+  Dalgaları, towers for Knights and Torwächter, gears for Riveters. Its
+  identity picks the wood stain, the colours of the surround, the style of the
+  key, the three-point area and the centre circle. A new club gets a design of
+  its own. Nothing is stored, so older careers need no change.
+- Each of the ten **Court** levels in Arena operations adds something you can
+  see: a trim line, more of the figure round the edge, a two-colour key, the
+  figure in the key, patterned boards, a wreath round the centre, large stained
+  figures. The page draws the club's own floor at the level you are looking at.
+- A rival's floor follows its class of venue, so the richest clubs have the
+  most detailed ones. A neutral final has one floor for everybody.
+- Lines still come only from the league's rule book. Tests check that no two
+  clubs in a league share a design and that lines, names and logos stay
+  readable on all of them.
+- Not done: choosing your own design, colours and lettering
+  ([planned](YOUTH_AND_CAREER_PATHS.md#7-your-own-court)).
+
 ## Next: media rights, by competition
 
 ### Verified references (7 December 2026)

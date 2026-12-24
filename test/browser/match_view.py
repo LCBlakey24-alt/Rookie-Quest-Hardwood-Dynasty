@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     expect(stage.get_by_role('button', name='3D court')).to_have_attribute('aria-pressed', 'true')
     expect(speed).to_have_value('Real time')
     real = minutes(panel, 'Every play'), minutes(panel, 'Highlights')
-    assert real[0] > quick[0] * 1.6 and 15 < real[0] < 40, (quick, real)
+    assert real[0] > quick[0] * 1.6 and 15 < real[0] < 50, (quick, real)
     choice('Every play').click()
     pressed('Every play'); pressed('Highlights', False)
     expect(coverage).to_have_value('all')

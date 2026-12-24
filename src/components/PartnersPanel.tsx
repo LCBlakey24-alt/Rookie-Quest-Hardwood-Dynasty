@@ -17,7 +17,7 @@ import '../styles/partners.css';
 const floorSpots: SponsorSpot[] = ['centre', 'corners', 'apron'];
 
 /** The company's logo in the place it asked for, drawn with the club's own kit, floor and colours. */
-function PlacePicture({ team, market, spot, sponsor, held }: { team: Team; market: Market; spot: SponsorSpot; sponsor: SponsorId; held: Held }) {
+function PlacePicture({ team, market, spot, sponsor, held, court }: { team: Team; market: Market; spot: SponsorSpot; sponsor: SponsorId; held: Held; court: number }) {
   const { name, artwork } = sponsorFor(team.id, sponsor);
   if (spot === 'front' || spot === 'badge' || spot === 'leg') {
     const { x, y, width, height } = kitPlaces[spot], light = clubStrip(team, 'home').text === '#030405', view = spot === 'badge' ? '0 0 48 49' : '0 0 196 49';
@@ -31,7 +31,7 @@ function PlacePicture({ team, market, spot, sponsor, held }: { team: Team; marke
   }
   if (floorSpots.includes(spot)) return <svg className="partner-picture" data-spot={spot} viewBox={spot === 'centre' ? '250 105 500 322' : spot === 'corners' ? '400 0 600 387' : '250 -80 500 322'}
     role="img" aria-label={`${name} on ${spotNames[spot]}`}>
-    <CourtFloor home={team} competition={market.competition} held={{ ...held, [spot]: sponsor }} />
+    <CourtFloor home={team} competition={market.competition} held={{ ...held, [spot]: sponsor }} level={court} />
   </svg>;
   if (spot === 'replays') return <div className="partner-picture" data-spot={spot}><ReplayPartnerCard sponsor={sponsor} /></div>;
   const logo = <img src={artwork} alt="" width="196" height="49" />;
@@ -40,8 +40,8 @@ function PlacePicture({ team, market, spot, sponsor, held }: { team: Team; marke
   </div>;
 }
 
-export function PartnersPanel({ team, market, book, balance, locked, money, update }: {
-  team: Team; market: Market; book?: PartnerBook; balance: number; locked: boolean; money: (amount: number) => string; update: (change: (arena: Arena) => Arena) => void;
+export function PartnersPanel({ team, market, book, balance, locked, money, court, update }: {
+  team: Team; market: Market; book?: PartnerBook; balance: number; locked: boolean; money: (amount: number) => string; /** The court level the hall shows. */ court: number; update: (change: (arena: Arena) => Arena) => void;
 }) {
   const [said, setSaid] = useState('');
   const [leaving, setLeaving] = useState('');
@@ -56,7 +56,7 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
     {offers.length ? <div className="partner-offers">{offers.map(offer => {
       const answer = book?.answers[offer.id], name = nameOf(offer.sponsor);
       return <article key={offer.id} data-spot={offer.spot} aria-label={name}>
-        <PlacePicture team={team} market={market} spot={offer.spot} sponsor={offer.sponsor} held={held} />
+        <PlacePicture team={team} market={market} spot={offer.spot} sponsor={offer.sponsor} held={held} court={court} />
         <h4>{name}</h4>
         <p>{requestLine(offer)}</p>
         <dl>

@@ -5,7 +5,7 @@ import { clubStrip } from '../game/clubVisuals';
 import { reportPlayer } from '../game/matchPresentation';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
-import type { Fittings } from '../game/arenaFittings';
+import { fittingsOf, type Fittings } from '../game/arenaFittings';
 import type { NaturalClock } from '../game/courtClock';
 import { competitionAt } from '../data/competitions';
 import { followed, type Fixture } from '../game/officials';
@@ -370,7 +370,7 @@ export function TacticalCourt(props: Props) {
                   <stop offset="1" stopColor="#000" stopOpacity=".33"/>
                 </linearGradient>
               </defs>
-              <CourtFloor home={home} neutral={props.neutral} competition={competition} held={held.home} />
+              <CourtFloor home={home} neutral={props.neutral} competition={competition} held={held.home} level={fittingsOf(props.grade, props.fittings).court} />
               <g ref={layer}>
                 {pending && cut && <g data-outgoing="" pointerEvents="none" opacity="0" aria-hidden="true">
                   {markers(last,true)}

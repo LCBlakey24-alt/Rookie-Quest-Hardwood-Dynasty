@@ -10,6 +10,7 @@ Manager Mode first, code before graphics. The draft now supports complete season
 
 - [Global leagues, player movement and club growth](GLOBAL_LEAGUES_AND_CLUB_GROWTH.md): season-specific real-world competition structures with fictional identities; promotion/relegation where appropriate; cross-border transfers; league and club economics; arenas, facilities and fan nights.
 - [Player Career](PLAYER_CAREER.md): a separate text-first mode in the same world, with chapters continuing the same save.
+- [Youth basketball and career paths](YOUTH_AND_CAREER_PATHS.md): England's junior leagues, a player career from childhood, a coach career, sports-hall courts, upgrades you can see and custom courts. Eight slices with a finish line for each.
 - [Manager season baseline](MANAGER_SEASON_BASELINE.md): the current playable loop and its verified scope.
 
 The foundations below are retained as staged design milestones, not a list of today's open tasks.

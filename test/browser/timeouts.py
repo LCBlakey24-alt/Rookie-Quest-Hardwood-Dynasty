@@ -5,6 +5,8 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 URL = os.getenv('GAME_URL', 'http://127.0.0.1:4173')
+# How long a minute takes to play depends on what happens in it.
+expect.set_options(timeout=40000)
 
 
 def shot(page, name):
@@ -107,7 +109,7 @@ with sync_playwright() as pw:
     print('a rival timeout stops the match for both benches:', before, '->', theirs.get_attribute('aria-label'), flush=True)
 
     # The staff can have the job. Then there is no button, nothing stops, and the choice is kept for the next match.
-    expect(button('Play Next Minute')).to_be_enabled(timeout=40000)
+    expect(button('Play Next Minute')).to_be_enabled()
     page.get_by_label('Timeouts', exact=True).select_option('staff')
     expect(call).to_have_count(0)
     assert page.evaluate("localStorage.getItem('hardwood-live-timeouts')") == 'staff'

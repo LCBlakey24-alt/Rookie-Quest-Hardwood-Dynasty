@@ -86,6 +86,9 @@ export function paintedLines(lines: Lines) {
   }).join('');
   return {
     arc, lane, small, marks, ticks, inside: arc + 'Z', paint: lane + 'Z',
+    /** The half circle outside the lane, and the lane itself as a box, for a club's own paint. */
+    crown: `M${n(spot)} ${n(middle - halo)}a${n(halo)} ${n(halo)} 0 0 1 0 ${n(2 * halo)}Z`,
+    box: { x: left, y: middle - across, width: deep - left, height: 2 * across },
     dashes: lines.dashed ? `M${n(spot)} ${n(middle - halo)}a${n(halo)} ${n(halo)} 0 0 0 0 ${n(2 * halo)}` : '',
     // Fifteen and a half inches of paint and the same of wood.
     dash: n(15.5 * inch * u),

@@ -47,3 +47,4 @@
 :root[data-high-contrast=true] .venue-tour figcaption { position:static;background:black;padding:.5rem }
 :root[data-high-contrast=true] .venue-office>header { background:var(--ui-0) }
 .result-attendance { margin:0; padding:.55rem 1rem; }
+.venue-floor {width:100%;height:auto;display:block;align-self:center}

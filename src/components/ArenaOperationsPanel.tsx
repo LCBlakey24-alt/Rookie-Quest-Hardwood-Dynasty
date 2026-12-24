@@ -2,6 +2,10 @@ import { useCurrency } from './useCurrency';
 import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
 import { PartnersPanel } from './PartnersPanel';
+import { CourtFloor } from './CourtFloor';
+import { useHeld } from './partnerDeals';
+import { fittingsOf } from '../game/arenaFittings';
+import { courtSteps } from '../game/courtDesign';
 import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
@@ -22,7 +26,7 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
   const [key, setKey] = useState<Facility>('concessions');
   const [tier, setTier] = useState(Math.min(10, arena.levels.concessions + 1));
   const [tab, setTab] = useState<'facilities' | 'sponsors' | 'events' | 'development' | 'tour'>('facilities');
-  const { exact: money } = useCurrency(league);
+  const { exact: money } = useCurrency(league), held = useHeld(team.id);
   const venue = venueClasses[arena.site.grade];
   const required = venueClasses.find(v => v.cap >= tier)!;
   const installed = arena.levels[key];
@@ -40,15 +44,17 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
       <figure><img src={venueImage(arena.site.grade)} alt=""/><figcaption>{venue.name} · {team.name}</figcaption></figure>
       {([['office', 'Front office'], ['training', 'Training centre'], ['locker', 'Locker room']] as const).map(([room, title]) =>
         <figure key={room}><img src={roomImage(arena.site.grade, room)} alt=""/><figcaption>{title}</figcaption></figure>)}
-    </section> : tab === 'sponsors' ? <PartnersPanel team={team} market={market} book={arena.partners} balance={arena.balance} locked={locked} money={money} update={update}/>
+    </section> : tab === 'sponsors' ? <PartnersPanel team={team} market={market} book={arena.partners} balance={arena.balance} locked={locked} money={money} court={fittingsOf(arena.site.grade, arena.levels).court} update={update}/>
     : tab === 'facilities' ? <div className="venue-shop">
       <nav aria-label="Arena sections">{facilityKeys.map(k => <button key={k} aria-pressed={k === key} onClick={() => {
         setKey(k); setTier(Math.min(10, arena.levels[k]+1));
       }}>{facilities[k].name}<small>LV {arena.levels[k]}</small></button>)}</nav>
-      <article className="venue-item"><img src={art(key + '-' + tier)} alt={facilities[key].tiers[tier-1]} />
+      <article className="venue-item">{key === 'court' ? <svg className="venue-floor" viewBox="0 0 1000 546" role="img" aria-label={facilities.court.tiers[tier-1] + ' at ' + clubArena(team)}>
+          <CourtFloor home={team} competition={market.competition} held={held} level={Math.max(tier, fittingsOf(arena.site.grade).court)} /></svg>
+          : <img src={art(key + '-' + tier)} alt={facilities[key].tiers[tier-1]} />}
         <div><label>Explore installation level<select value={tier} onChange={e => setTier(Number(e.target.value))}>
           {facilities[key].tiers.map((name,i) => <option value={i+1} key={name}>{i+1} · {name}{i+1 === installed ? ' · Installed' : i+1 > venue.cap ? ' · Locked' : ''}</option>)}</select></label>
-          <h3>{facilities[key].tiers[tier-1]}</h3><p>{benefit}</p>
+          <h3>{facilities[key].tiers[tier-1]}</h3><p>{benefit}</p>{key === 'court' && <p>{courtSteps[tier-1]}.</p>}
           <button className="venue-buy" disabled={locked || tier > venue.cap || tier <= installed || cost > arena.balance} onClick={() => update(a => installFacility(a,key,tier))}>
             {tier > venue.cap ? 'Requires ' + required.name.toLowerCase() : tier === installed ? 'Installed' : tier < installed ? 'Higher level installed'
               : cost > arena.balance ? money(cost - arena.balance) + ' short' : locked ? 'Upgrades currently paused' : 'Install for ' + money(cost)}</button></div>

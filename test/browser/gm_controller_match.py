@@ -73,8 +73,10 @@ def live(browser, width, height, layout):
     hit(Y)
     expect(state).to_have_text('Paused')
     expect(main).to_be_focused()
-    # Sideways along the control row, then a console-style dropdown for playback speed.
+    # Sideways along the control row, past the timeout button, then a console-style dropdown for playback speed.
     hit(RIGHT)
+    hit(RIGHT)
+    expect(page.locator('.timeout-button')).to_be_focused()
     hit(RIGHT)
     speed = page.get_by_label('Playback speed')
     expect(speed).to_be_focused()

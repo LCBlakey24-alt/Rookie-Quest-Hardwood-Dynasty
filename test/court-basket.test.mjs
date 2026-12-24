@@ -112,14 +112,14 @@ test('a paused or empty basket costs nothing and never moves', () => {
 });
 
 test('a hall shows what the club has bought, and never less than its class of venue', () => {
-  const levels = { concessions: 9, seating: 1, cameras: 2, court: 1, baskets: 3, lighting: 1 };
-  assert.deepEqual(fittingsOf(0, levels), { baskets: 3, lighting: 1, seating: 1, cameras: 2, filled: .55 });
-  assert.deepEqual(fittingsOf(3, levels), { baskets: 7, lighting: 7, seating: 7, cameras: 7, filled: .86 });
+  const levels = { concessions: 9, seating: 1, cameras: 2, court: 4, baskets: 3, lighting: 1 };
+  assert.deepEqual(fittingsOf(0, levels), { baskets: 3, lighting: 1, seating: 1, cameras: 2, court: 4, filled: .55 });
+  assert.deepEqual(fittingsOf(3, levels), { baskets: 7, lighting: 7, seating: 7, cameras: 7, court: 7, filled: .86 });
   assert.deepEqual(fittingsOf(4, { ...levels, baskets: 10 }).baskets, 10);
   // Older recordings and rivals' halls carry no levels. Damaged ones are ignored.
-  assert.deepEqual(fittingsOf(2), { baskets: 5, lighting: 5, seating: 5, cameras: 5, filled: .8 });
-  assert.deepEqual(fittingsOf(undefined, { baskets: 99, lighting: 'x', seating: NaN, filled: 7 }), { baskets: 10, lighting: 3, seating: 3, cameras: 3, filled: .7 });
-  assert.deepEqual(Object.keys(fittedWith(levels)), ['baskets', 'lighting', 'seating', 'cameras']);
+  assert.deepEqual(fittingsOf(2), { baskets: 5, lighting: 5, seating: 5, cameras: 5, court: 5, filled: .8 });
+  assert.deepEqual(fittingsOf(undefined, { baskets: 99, lighting: 'x', seating: NaN, filled: 7 }), { baskets: 10, lighting: 3, seating: 3, cameras: 3, court: 3, filled: .7 });
+  assert.deepEqual(Object.keys(fittedWith(levels)), ['baskets', 'lighting', 'seating', 'cameras', 'court']);
   // On a night with a gate of its own, the stands hold the people who bought tickets.
   assert.equal(fittingsOf(1, fittedWith(levels, 612 / 2400)).filled, .255);
   assert.equal(fittingsOf(1, fittedWith(levels, 0)).filled, 0);
