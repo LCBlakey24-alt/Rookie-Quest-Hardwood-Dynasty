@@ -96,6 +96,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  worldSocial?: import('../game/worldSocial').WorldSocialState;
   transferMarket?: import('../game/transferRegistry').TransferBook;
   boardEmployment?: import('../game/boardEmployment').BoardEmployment;
   boardDirectors?: Record<string, import('../game/boardDirectors').DirectorOffice>;

@@ -18,8 +18,8 @@ test('wide and distinct staff market has stable ID/name pairs and covers all imp
   assert.ok(rows.length >= 40);
   assert.equal(new Set(rows.map(({ candidate }) => candidate.id)).size, rows.length);
   assert.equal(new Set(rows.map(({ candidate }) => candidate.name)).size, rows.length);
-  assert.equal(new Set(rows.map(({ candidate }) => candidate.department)).size, 4);
-  assert.equal(new Set(rows.map(({ candidate }) => candidate.role)).size, 12);
+  assert.equal(new Set(rows.map(({ candidate }) => candidate.department)).size, 5);
+  assert.equal(new Set(rows.map(({ candidate }) => candidate.role)).size, 14);
   assert.deepEqual(rows.map(({ candidate }) => candidate.id),
     staffMarketRows(teams[0]).map(({ candidate }) => candidate.id));
 });

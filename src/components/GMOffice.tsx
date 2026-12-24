@@ -1,3 +1,4 @@
+import type { clubConfidence } from '../game/clubConfidence';
 import { SavedCourtReplay } from './CourtReplay';
 import { useRef, useState, type CSSProperties } from 'react';
 import { CalendarDays, ClipboardList, Landmark, Laptop, Radio, Smartphone, Trophy, Users } from 'lucide-react';
@@ -19,11 +20,12 @@ type Channel = 'Club TV' | 'Trophy cabinet';
 type Props = {
   team: Team; league: LeagueKey; season: number; grade: number; balance: number;
   champions: SeasonChampionRecord[]; championId?: string;
+  confidence?: ReturnType<typeof clubConfidence>;
   clubs: Team[]; last: SimulatedGameResult | null; next?: Team; playoff: boolean;
   navigate: (view: Destination) => void; matchDay: () => void; phone: (trigger: HTMLButtonElement) => void;
 };
 
-export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone }: Props) {
+export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone, confidence }: Props) {
   const money = useCurrency(league);
   const dialog = useRef<HTMLDialogElement>(null);
   const [channel, setChannel] = useState<Channel>('Club TV');
@@ -60,6 +62,9 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
         <Icon size={18} aria-hidden="true" />{name}
       </button>)}
     </div>
+    {confidence && <section className="office-confidence" aria-label="Club confidence">
+      {([{name:'Supporter confidence',value:confidence.supporters,detail:confidence.factors.map(f=>`${f.label} ${f.change>=0?'+':''}${f.change}`).join(' · ')},{name:'Board confidence',value:confidence.board,detail:'Board targets, budgets and relationship with directors'},{name:'Squad confidence',value:confidence.squad,detail:`Average morale ${confidence.squadMorale}%${confidence.chemistryPenalty?` · Rivalry tension −${confidence.chemistryPenalty}`:''}`}]).map(m=><article key={m.name}><div><strong>{m.name}</strong><b>{m.value}%</b></div><meter min={0} max={100} value={m.value} aria-label={m.name}/><small>{m.detail}</small></article>)}
+    </section>}
     <footer>
       <div><small>{venueClasses[grade].name} · Arena fund</small><strong>{money.exact(balance)}</strong></div>
       <div><small>{next ? 'Next opponent' : 'Club record'}</small><strong>{next?.name ?? (titles + ' league titles')}</strong></div>

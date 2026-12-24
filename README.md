@@ -26,6 +26,8 @@ The specification distinguishes the default branch, development candidates and t
 
 [Player personalities, dressing-room conversations and negotiated renewals](docs/DRESSING_ROOM.md)
 
+[Living world news, player relationships, proactive texts and disciplinary board](docs/WORLD_SOCIAL_AND_DISCIPLINE.md)
+
 [International transfers, agents, season loans and competing bids in the review build](docs/TRANSFER_MARKET.md)
 
 ## Vision

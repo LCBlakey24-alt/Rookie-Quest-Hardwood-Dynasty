@@ -18,7 +18,7 @@ export type StaffDepartment = { openingClubV1?: string; hires: string[]; trainin
   contracts?: Record<string,StaffEmploymentContract>; renewals?: Record<string,StaffEmploymentContract>; offer?: StaffNegotiation };
 type Policy = 'attack' | 'defence' | 'recovery' | 'youth';
 type Brief = {
-  department: 'Coaching' | 'Scouting' | 'Performance' | 'Front office';
+  department: 'Coaching' | 'Scouting' | 'Performance' | 'Front office' | 'Media';
   description: string;
   duties: StaffDuty[];
   policy?: Policy;
@@ -82,6 +82,8 @@ const marketProfiles: Record<Exclude<StaffMember['role'], 'General Manager'>, { 
   'International Scout': { brief: { department: 'Scouting', description: 'Writes named reports for eligible targets in the recruitment pool.', duties: [] }, primary: (r) => ({ scouting: r, evaluation: r - 4 }) },
   'Data Analyst': { brief: { department: 'Front office', description: 'Reports available shooting-zone strengths without changing lineups or tactics.', duties: [] }, primary: (r) => ({ analytics: r, evaluation: r - 5 }) },
   'Contracts Specialist': { brief: { department: 'Front office', description: 'Flags expiring player deals. The GM still makes the final contract decisions.', duties: [] }, primary: (r) => ({ negotiation: r, evaluation: r - 8 }) },
+  'Media Officer': { brief: { department: 'Media', description: 'Produces official club social posts and accurate match updates.', duties: [] }, primary: r => ({ evaluation:r, negotiation:r-4, analytics:r-2 }) },
+  'Communications Director': { brief: { department: 'Media', description: 'Leads club communications and improves the quality of public statements.', duties: [] }, primary: r => ({ evaluation:r, negotiation:r, analytics:r-5 }) },
 };
 
 // Keep v1 generation order append-only so a saved staff ID keeps its original profile.
@@ -143,6 +145,8 @@ const tasksForRole: Record<HiringRole,StaffTask[]> = {
   'International Scout':['Scouting Reports','Free Agent Shortlist'],
   'Data Analyst':['Opponent Preview','Player Evaluation'],
   'Contracts Specialist':['Contract Recommendations'],
+  'Media Officer':['Media Relations'],
+  'Communications Director':['Media Relations'],
 };
 
 function hiredProfile(candidate:Candidate, contract?:StaffEmploymentContract):Candidate {

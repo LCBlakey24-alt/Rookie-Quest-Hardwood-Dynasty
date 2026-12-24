@@ -1,3 +1,4 @@
+import { socialState, type SocialStory } from './worldSocial';
 import { transferMoves } from './transferBook';
 import { councilDecisions, tallyCouncil } from './nablCouncil';
 import { allStockClubs, competitions, fixturesForLeague, type LeagueKey } from '../data/competitions';
@@ -10,7 +11,7 @@ import { quarterLength, regulationPeriods, seededDrawKey } from './competitionRu
 import { createSeededRng } from './rng';
 
 type WorldNewsHistory = Pick<CareerHistory, 'iberianLastMovement' | 'iberianPyramid' |
-  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket' | 'portraitCohort'>;
+  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket' | 'portraitCohort' | 'worldSocial'>;
 
 type WorldScore = {
   id: string; league: LeagueKey; competition: string; region: string; round: number; season: number;
@@ -18,6 +19,7 @@ type WorldScore = {
 };
 
 export type WorldNews = {
+  stories?: SocialStory[];
   scoreboard: WorldScore[];
   transfers?: { id: string; player: string; from: string; to: string; loan: boolean; season: number }[];
   council?: { season: number; effectiveSeason: number; passed: boolean; yes: number; no: number };
@@ -98,7 +100,13 @@ export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: 
 /** Display save-backed events and separately marked sampled scores. Never return private player fields. */
 export function worldNews({ history, team, league, season, eligibleMarket = [], collegeSeed, worldSeed, worldProgress }: WorldNewsInput): WorldNews {
   const news: WorldNews = { scoreboard: worldScoreboard(league, season, worldSeed, worldProgress),
-    movements: [], marketLeads: [], collegeLeads: [] };
+    movements: [], marketLeads: [], collegeLeads: [], stories: socialState(history).stories.filter(s=>s.season<=season).slice(0,80) };
+  // A connected fictional reporter can hear that a club has made an approach.
+  // Never publish its private terms, status, medical information or final consent.
+  const offer=history.transferMarket?.offer;
+  if(offer?.playerName&&worldSeed!==undefined&&seededDrawKey(`${worldSeed}:${season}`,`insider:${offer.id}:${offer.playerId}`)%3!==0){
+    news.stories=[{id:`insider:${season}:${offer.id}:${offer.playerId}`,season,kind:'rumour' as const,title:'Insider report: club monitoring player',author:'Cameron Vale · League Wire',body:`Sources indicate ${team.name} has been exploring interest in ${offer.playerName}. No deal has been confirmed and the approach may not lead to a transfer.`},...(news.stories??[])];
+  }
   // Publish only registrations. Wages, promises, medicals and rival bids stay in the office.
   const moves = transferMoves(history, season).filter(m => m.season === season).slice(-6).reverse();
   if (moves.length) news.transfers = moves.map(m => ({

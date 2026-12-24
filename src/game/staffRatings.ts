@@ -18,7 +18,7 @@ export type StaffSkill = {
   [Index in 0 | 1 | 2]: keyof (typeof staffRatingGroups)[Index]['skills'];
 }[0 | 1 | 2];
 export type StaffRatings = Record<StaffSkill, number>;
-type Department = 'Coaching' | 'Scouting' | 'Performance' | 'Front office';
+type Department = 'Coaching' | 'Scouting' | 'Performance' | 'Front office' | 'Media';
 type RoleProfile = { department: Department; weights: Partial<Record<StaffSkill, number>> };
 
 export const staffRoleProfiles: Record<StaffRole, RoleProfile> = {
@@ -35,6 +35,8 @@ export const staffRoleProfiles: Record<StaffRole, RoleProfile> = {
   'Data Analyst': { department: 'Front office', weights: { analytics: 55, evaluation: 20, tacticalKnowledge: 15, communication: 10 } },
   'Contracts Specialist': { department: 'Front office', weights: { contracts: 45, negotiation: 35, evaluation: 10, analytics: 10 } },
   'General Manager': { department: 'Front office', weights: { contracts: 30, negotiation: 25, evaluation: 20, network: 15, communication: 10 } },
+  'Media Officer': { department: 'Media', weights: { communication: 45, analytics: 25, evaluation: 20, negotiation: 10 } },
+  'Communications Director': { department: 'Media', weights: { communication: 45, negotiation: 30, evaluation: 15, analytics: 10 } },
 };
 
 export const staffRoles = Object.keys(staffRoleProfiles) as StaffRole[];
