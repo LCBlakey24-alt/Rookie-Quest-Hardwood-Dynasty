@@ -153,8 +153,11 @@ test('matchday, board and job-centre panels outside the BSBL show the league’s
   const options = [12, 18, 26].map(price => runGate(fixture, 1, club, opponent, price, 1, 0, 'FPL'));
   const history = { ...createEmptyCareerHistory(), competitionRulesId: competitions.FPL.id, clubBudgetVersion: 1 };
   const matchday = renderIn('FPL', createElement(MatchdayFinancePanel, { history, season: 1, team: club,
-    options, currentPrice: 18, locked: false, onPrice: () => {} }));
+    options, currentPrice: 18, locked: false, onPrice: () => {},
+    forecast: price => runGate(fixture, 1, club, opponent, price, 1, 0, 'FPL') }));
   assert.match(matchday, /€20\.70 per ticket/);
+  assert.match(matchday, /Custom ticket price/);
+  assert.match(matchday, /Projected [\d,]+ of [\d,]+ seats/);
   assert.match(matchday, /up to €40,250/);
   assert.match(matchday, /Unpriced games use €20\.70/);
   assert.ok(matchday.includes(clubArena(club)), 'names the club’s arena, or its city');
@@ -163,7 +166,8 @@ test('matchday, board and job-centre panels outside the BSBL show the league’s
   const nablGate = firstHomeGate('NABL', nabl);
   const big = renderIn('NABL', createElement(MatchdayFinancePanel, { history: { ...history, competitionRulesId: competitions.NABL.id },
     season: 1, team: nabl, options: [runGate(nablGate.fixture, 1, nabl, nablGate.opponent, 18, 1, 0, 'NABL')],
-    currentPrice: 18, locked: false, onPrice: () => {} }));
+    currentPrice: 18, locked: false, onPrice: () => {},
+    forecast: price => runGate(nablGate.fixture, 1, nabl, nablGate.opponent, price, 1, 0, 'NABL') }));
   assert.match(big, /\d{1,2},\d{3} parking spaces/);
   assert.match(big, /\$22\.50 per ticket/);
 
