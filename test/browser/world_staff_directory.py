@@ -1,0 +1,22 @@
+import os
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ p=b.new_page(viewport={'width':1280,'height':720});p.set_default_timeout(60000)
+ p.goto(os.getenv('GAME_URL','http://127.0.0.1:4220'))
+ button=lambda n:p.get_by_role('button',name=n,exact=True)
+ for n in ['New GM Career','View club offer: Bristol Breakers','Accept job','Staff','All Staff']:button(n).click()
+ area=p.get_by_role('region',name='All staff directory')
+ expect(area).to_be_visible()
+ status=area.get_by_label('Employment');status.select_option('elsewhere')
+ expect(area.get_by_role('status')).to_contain_text('staff')
+ query=area.get_by_role('searchbox',name='Search all staff');query.fill('London Lionsgate')
+ expect(area.get_by_text('London Lionsgate',exact=False).first).to_be_visible()
+ query.fill('');status.select_option('club')
+ expect(area.get_by_text('Bristol Breakers',exact=False).first).to_be_visible()
+ status.select_option('available');area.get_by_label('Can afford and hire now').check()
+ expect(area.get_by_text('Free agent',exact=False).first).to_be_visible()
+ area.locator('details summary').first.click();expect(area.get_by_text('within current allowance',exact=False).first).to_be_visible()
+ button('Free Agents').click();p.get_by_label('Can afford and register (opening terms)').check();expect(p.get_by_label('Can afford and register (opening terms)')).to_be_checked()
+ print('All staff employment filters, club search, affordability and free-agent budget filter passed.')
+ b.close()

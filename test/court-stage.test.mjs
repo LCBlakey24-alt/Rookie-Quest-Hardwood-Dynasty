@@ -254,3 +254,16 @@ test('between plays people wait in their own way, without a step, a jerk or an i
   }
   assert.ok(poses.size >= 4, `only ${poses.size} different postures at a foul`);
 });
+
+test('settled dead-ball players do not retain a running or shooting lean', () => {
+  let inspected = 0;
+  for (const { name, plan } of plays) for (const t of [.6, 1, 2, 3, 5]) {
+    for (const actor of stageAt(plan, 1, t).actors) {
+      if (actor.speed > .1 || actor.lift > .01) continue;
+      assert.ok(Math.abs(actor.lean) <= .21 && Math.abs(actor.tilt) <= .06,
+        `${name}: ${actor.id} settled with lean ${actor.lean.toFixed(2)}, tilt ${actor.tilt.toFixed(2)}`);
+      inspected++;
+    }
+  }
+  assert.ok(inspected > 500);
+});
