@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { CourtView, type MatchLook } from '../court3d/view';
-import { stageAt, type Stage, type StagePlan } from '../game/courtStage';
+import { hangs, stageAt, type Stage, type StagePlan } from '../game/courtStage';
 import type { CourtCamera } from '../game/courtBroadcast';
 import type { Scene, Side } from '../game/courtMotion';
 import type { NaturalClock } from '../game/courtClock';
@@ -89,7 +89,7 @@ export default function Court3D(props: Props) {
         hallClock(p.quiet ? undefined : beat, crewFor(p.match.crew.rules).code, share(t), share(plan.clock.of(plan.when.arrival)), again, minute));
       const { focus } = p;
       view.render(stage, { camera: p.camera, follow: p.follow }, time, dt, { name: p.nameOf, focus: focus?.key,
-        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials, dunk: plan.finish === 'dunk' });
+        ring: focus ? p.colours[focus.side].trim : '#fff', joy: p.quiet ? [0, 0] : cheer(plan, t, after), crew: officials, hangs: hangs(plan) });
       const star = focus && stage.actors.find(actor => actor.side + actor.id === focus.key), label = tag.current;
       if (label) {
         const [x, y] = star ? view.project([star.x, star.stature + star.lift + .3, star.z]) : [-1, -1];

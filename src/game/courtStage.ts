@@ -773,6 +773,9 @@ function flowing(poses: Reach[]): Reach {
   };
   return { left: mean('left'), right: mean('right'), weight: total / poses.length, flare: poses.reduce((sum, pose) => sum + (pose.flare ?? 0) * pose.weight, 0) / total, grip: poses.reduce((sum, pose) => sum + (pose.grip ?? 0) * pose.weight, 0) / total };
 }
+/** Somebody holds on to the ring after a dunk. Touching it on the way through is not hanging. */
+export const hangs = (plan: StagePlan) => plan.tracks.some(track => track.hang);
+
 const around = [-.06, -.03, 0, .03, .06];
 
 /** The whole picture at a moment: `t` runs 0 to 1 through the play, `after` counts real seconds once it is over. */

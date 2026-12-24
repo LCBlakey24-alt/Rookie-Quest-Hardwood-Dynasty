@@ -9,7 +9,7 @@ const load = name => vite.ssrLoadModule('/src/game/' + name + '.ts');
 const { courtPlans, parts } = await load('courtActions');
 const { playScene, setupScene } = await load('courtMotion');
 const { handleFor, moment, partyFor, shotFor, stopFor, techniques } = await load('courtMoves');
-const { ballRadius, planStage, rimHeight, stageAt } = await load('courtStage');
+const { hangs, ballRadius, planStage, rimHeight, stageAt } = await load('courtStage');
 
 const five = [...'abcde'], guards = [...'pqrst'], base = { period: 0, homeScore: 0, awayScore: 0, index: 0, home: five, away: guards };
 const spots = { rim: ['rimLeft', 'rimCentre', 'rimRight'], paint: ['paintLeftBlock', 'paintCentre'], mid: ['midLeftElbow', 'midRightBaseline'], corner: ['threeLeftCorner'], above: ['threeTop', 'threeLeftWing'] };
@@ -112,6 +112,11 @@ test('a dunker who holds on to the ring stays up there, lets go, and lands where
   // Somebody whose dunk has been blocked has nothing to hang on.
   const blocked = staged(JSON.parse(JSON.stringify({ ...action, kind: 'block', side: 'away', playerId: action.defenderId, secondaryId: action.playerId, points: undefined, defenderId: undefined })));
   assert.equal(blocked.tracks.find(track => track.role === 'shooter').hang, undefined);
+  // The ring gives way for a hanging player and for nobody else, not even a dunk that lets go at once.
+  assert.ok(hangs(plan)); assert.ok(!hangs(blocked));
+  const dunks = shots.map(action => staged(action)).filter(one => one.finish === 'dunk');
+  assert.ok(dunks.some(hangs) && dunks.some(one => !hangs(one)));
+  assert.ok(shots.map(action => staged(action)).every(one => one.finish === 'dunk' || !hangs(one)));
 });
 
 test('a stop is made the way it was recorded, with a hand on the ball', () => {

@@ -210,7 +210,7 @@ export class CourtView {
   /** The next frame should cut to the action, as a director does, rather than swing across the hall. */
   cut() { this.settled = false; }
 
-  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; crew: readonly Official[]; /** The play ends in a dunk, the one time anybody may pull on the ring. */ dunk: boolean }) {
+  render(stage: Stage, shot: Shot, time: number, dt: number, extra: { name: (id: string, side: Side) => string; focus?: string; ring: string; joy: [number, number]; crew: readonly Official[]; /** Somebody hangs on the ring in this play, the one time it may give way. */ hangs: boolean }) {
     const present = new Set<string>();
     this.marker.visible = false;
     for (const actor of stage.actors) {
@@ -233,7 +233,7 @@ export class CourtView {
     for (const crowd of this.hall?.crowds ?? []) crowd.update(time, ...extra.joy);
     this.hall?.update(time, dt, stage.ball);
     this.direct(stage.ball, shot, dt);
-    this.swing(stage, dt, extra.dunk);
+    this.swing(stage, dt, extra.hangs);
     // Nobody is drawn right in front of the lens, and from a courtside seat the nearest official keeps out of the way of the play until there is a call to give.
     for (const { who, x, z, signal } of extra.crew) {
       const { root } = this.crew[who] ?? {}; if (root) root.visible = Math.hypot(x - this.camera.position.x, z - this.camera.position.z) > (shot.camera === 'courtside' && !signal ? 5.4 : 1.7);
@@ -243,11 +243,11 @@ export class CourtView {
   }
 
   /** The nets answer the ball. The ring itself stays where it is unless a dunker hangs on it. */
-  private swing({ actors, ball }: Stage, dt: number, dunk: boolean) {
+  private swing({ actors, ball }: Stage, dt: number, hangs: boolean) {
     const pixel = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / this.renderer.domElement.height;
     this.hall?.baskets.forEach((basket, i) => {
       let pull = 0;
-      if (dunk) for (const { reach, lift } of actors) if (lift > .1) for (const hand of [reach.left, reach.right]) {
+      if (hangs) for (const { reach, lift } of actors) if (lift > .1) for (const hand of [reach.left, reach.right]) {
         if (hand && Math.abs(Math.hypot(hand[0] - (i ? -12.431 : 12.431), hand[2]) - .24) < .06 && Math.abs(hand[1] - rimHeight) < .1) pull = Math.max(pull, reach.weight);
       }
       basket.update(dt, ball, pull, ballRadius, this.camera.position, pixel);
