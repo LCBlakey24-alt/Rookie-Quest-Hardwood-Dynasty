@@ -1,3 +1,4 @@
+import { openingReputation } from './clubReputation';
 import type { LeagueKey } from '../data/competitions';
 import type { Team } from '../types/basketball';
 import type { Arena } from './arenaOperations';
@@ -33,11 +34,13 @@ export function planningBoard(team: Team) {
 export const confidenceReason = 'The board needs more confidence in the project.';
 export const fundsReason = 'The arena fund cannot cover the quoted contract.';
 
-function startingGrade(team: Team, league: LeagueKey) {
-  if (league === 'NABL') return team.reputation >= 80 ? 4 : 3;
+export function startingGrade(team: Team, league: LeagueKey) {
+  // The building a club opened with. Results change its name in the game, not its bricks.
+  const reputation = openingReputation(team);
+  if (league === 'NABL') return reputation >= 80 ? 4 : 3;
   if (league === 'ECL') return 2;
-  if (league === 'BSBL' || league === 'IB2') return team.reputation >= 74 ? 1 : 0;
-  return team.reputation >= 74 ? 2 : 1;
+  if (league === 'BSBL' || league === 'IB2') return reputation >= 74 ? 1 : 0;
+  return reputation >= 74 ? 2 : 1;
 }
 
 // Resolve against the simulation date, including during batch simulation and after a season rollover.

@@ -75,7 +75,7 @@ export function startBoardEmployment(team: Team, season: number, totalGames: num
   // A board can retain the manager after a missed brief but require savings
   // next year. Otherwise inherited payroll always starts below its own ceiling.
   const recoveryBrief = previous?.clubId === team.id && previous.season === season - 1
-    && previous.played === previous.totalGames && previous.wins <= previous.targetWins - 2;
+    && previous.played === previous.totalGames && previous.wins <= previous.targetWins - 2 && previous.review !== 'Praised'; // A title answers a missed wins target.
   const ordinaryBudget = recoveryBrief ? Math.round(payroll * .94) : backedCeiling ?? Math.round(payroll * 1.06);
   const carriedWageCeiling = previous?.clubId === team.id && previous.season === season - 1
     && previous.wageReview?.status === 'Deferred' && previous.payroll > previous.wageBudget
@@ -90,7 +90,7 @@ export function startBoardEmployment(team: Team, season: number, totalGames: num
 
 export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   results: readonly Pick<SimulatedGameResult, 'fixtureId'|'homeTeamId'|'awayTeamId'|'winnerTeamId'>[], seasonEnded = false,
-  options: { academyPromoted?: boolean; tradeWindowClosed?: boolean } = {}): BoardEmployment {
+  options: { academyPromoted?: boolean; tradeWindowClosed?: boolean; champion?: boolean } = {}): BoardEmployment {
   if (board.outOfWork || team.id !== board.clubId) return board;
   const seen = new Set<string>();
   const games = results.filter((g) => {
@@ -142,7 +142,7 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
   }
   const finished = seasonEnded && games.length === board.totalGames;
   const financialDismissal = wageReview?.status === 'Missed' && payroll - board.wageBudget >= severeWageOverage(board.wageBudget);
-  const resultsDismissal = warning !== undefined && warning <= board.totalGames - 3 && wins / board.totalGames <= .36
+  const resultsDismissal = !options.champion && warning !== undefined && warning <= board.totalGames - 3 && wins / board.totalGames <= .36
     && board.targetWins - wins >= Math.max(4, Math.ceil(board.totalGames * .20));
   if (finished && !board.protectedFirstSeason && (resultsDismissal || financialDismissal)) {
     review = 'Dismissed';
@@ -150,7 +150,13 @@ export function reviewBoardEmployment(board: BoardEmployment, team: Team,
     ledger.push({game:games.length,kind:'Dismissal',message: financialDismissal ? `Contract ended: player wages remained ${pounds.format(payroll - board.wageBudget)} over the ceiling after the game ${wageReview.deadline} deadline.`
       : `Contract ended: ${wins} wins from ${board.totalGames}, against a ${board.targetWins}-win brief and a prior formal warning.`});
   } else if (finished) {
-    if (wins >= board.targetWins && wageReview?.status !== 'Missed' && wageReview?.status !== 'Deferred') review = 'Praised';
+    const wagesSettled = wageReview?.status !== 'Missed' && wageReview?.status !== 'Deferred';
+    if ((wins >= board.targetWins || options.champion) && wagesSettled) review = 'Praised';
+    if (options.champion) {
+      confidence = bounded(confidence + 20, wagesSettled ? 88 : 20, 96);
+      const title = 'You won the league title. The board counts that above any wins target.';
+      if (!ledger.some(row => row.message === title)) ledger.push({ game: games.length, kind: 'Praise', message: title });
+    }
     const metWages = payroll <= board.wageBudget;
     const summary = `Season review: ${wins} of ${board.targetWins} target wins; ${metWages ? 'player wages stayed within the current ceiling at the review' : wageReview?.status === 'Deferred' ? 'the board deferred the unresolved wage review to next season' : 'player wages are over the ceiling'}.`;
     if (!ledger.some(row => row.message === summary)) ledger.push({game:games.length,kind:wins >= board.targetWins && wageReview?.status !== 'Missed' && wageReview?.status !== 'Deferred' ? 'Praise' : 'Review',message:summary});

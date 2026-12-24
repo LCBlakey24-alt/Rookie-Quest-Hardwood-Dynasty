@@ -1,3 +1,4 @@
+import { transferMoves } from './transferBook';
 import { councilDecisions, tallyCouncil } from './nablCouncil';
 import { allStockClubs, competitions, fixturesForLeague, type LeagueKey } from '../data/competitions';
 import { collegeTeams } from '../data/collegeTeams';
@@ -9,7 +10,7 @@ import { quarterLength, regulationPeriods, seededDrawKey } from './competitionRu
 import { createSeededRng } from './rng';
 
 type WorldNewsHistory = Pick<CareerHistory, 'iberianLastMovement' | 'iberianPyramid' |
-  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil'>;
+  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket' | 'portraitCohort'>;
 
 type WorldScore = {
   id: string; league: LeagueKey; competition: string; region: string; round: number; season: number;
@@ -18,6 +19,7 @@ type WorldScore = {
 
 export type WorldNews = {
   scoreboard: WorldScore[];
+  transfers?: { id: string; player: string; from: string; to: string; loan: boolean; season: number }[];
   council?: { season: number; effectiveSeason: number; passed: boolean; yes: number; no: number };
   movements: { id: string; club: string; direction: 'Promoted' | 'Relegated'; destination: string; season: number }[];
   marketLeads: { id: string; name: string; formerClub: string; location: string; departure: 'Released' | 'Expired'; season?: number }[];
@@ -97,6 +99,11 @@ export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: 
 export function worldNews({ history, team, league, season, eligibleMarket = [], collegeSeed, worldSeed, worldProgress }: WorldNewsInput): WorldNews {
   const news: WorldNews = { scoreboard: worldScoreboard(league, season, worldSeed, worldProgress),
     movements: [], marketLeads: [], collegeLeads: [] };
+  // Publish only registrations. Wages, promises, medicals and rival bids stay in the office.
+  const moves = transferMoves(history, season).filter(m => m.season === season).slice(-6).reverse();
+  if (moves.length) news.transfers = moves.map(m => ({
+    id: m.playerId, player: m.playerName, from: m.fromName, to: m.toName, loan: m.kind === 'loan', season: m.season,
+  }));
   const decision = councilDecisions(history.nablCouncil).find(row => row.season <= season);
   if (decision) news.council = { season: decision.season, effectiveSeason: decision.effectiveSeason, ...tallyCouncil(decision) };
   const stored = history.iberianLastMovement, membership = history.iberianPyramid;
@@ -136,7 +143,7 @@ export function worldNews({ history, team, league, season, eligibleMarket = [], 
   const departures = (history.nablDraftArchive ?? []).flatMap(draft => [...new Set([
     ...draft.selections.map(({ playerId }) => playerId), ...(draft.entryDepartures ?? []),
   ])].map(playerId => ({ playerId, season: draft.season })));
-  const schools = new Map(collegeTeams(college.season, collegeSeed, departures).map(school => [school.id, school]));
+  const schools = new Map(collegeTeams(college.season, collegeSeed, departures, history.portraitCohort).map(school => [school.id, school]));
   let game: CollegeGame | undefined;
   for (let index = college.games.length - 1; index >= 0; index--) {
     const entry = college.games[index];

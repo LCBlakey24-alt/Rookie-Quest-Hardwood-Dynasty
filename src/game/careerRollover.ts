@@ -1,3 +1,5 @@
+import { transferMoves } from './transferBook';
+import { archiveRecordings } from './replayArchive';
 import { publicBoxScoreStints } from './publicRecruitment';
 import { hasPlayIn, isPlayInGame, usesCompetitionClock } from './competitionRules';
 import { aggregateSeasonPlayers } from './seasonPlayerStats';
@@ -103,14 +105,19 @@ export function archiveCompletedSeason(input: {
   const trades = (Array.isArray(input.history.completedClubTrades) ? input.history.completedClubTrades : [])
     .filter((trade) => trade?.season === input.currentSeason);
   const tradedIds = new Set(trades.flatMap(({ outgoingId, incomingId }) => [outgoingId, incomingId]));
+  for (const move of transferMoves(input.history)) {
+    if (move?.season === input.currentSeason) tradedIds.add(move.playerId);
+  }
   const otherTradeStints = tradedIds.size ? {
     league: archiveOtherStints(input.regularSeasonResults, input.selectedTeamId, tradedIds),
     playoffs: archiveOtherStints(playoffs, input.selectedTeamId, tradedIds),
     ...(playInEnabled ? { playIn: archiveOtherStints(playIn, input.selectedTeamId, tradedIds) } : {}),
   } : undefined;
 
+  const replayArchive = archiveRecordings(input.currentSeason, input.regularSeasonResults, input.playoffResults, input.history.replayArchive);
   return {
     ...input.history,
+    ...(replayArchive.length ? { replayArchive } : {}),
     champions: input.championRecord
       ? [...input.history.champions.filter((record) => record.seasonNumber !== input.currentSeason), input.championRecord]
       : input.history.champions,
@@ -122,6 +129,7 @@ export function archiveCompletedSeason(input: {
       ...input.history.resultArchive.filter((archive) => archive.seasonNumber !== input.currentSeason),
       {
         seasonNumber: input.currentSeason,
+        managedClubId: input.selectedTeamId,
         ...(usesCompetitionClock(input.history.competitionRulesId) ? { competitionRulesId: input.history.competitionRulesId } : {}),
         regularSeasonResults: input.regularSeasonResults.map(archiveScore),
         playoffResults: playoffs.map(archiveScore),
@@ -152,6 +160,24 @@ export function archiveCompletedSeason(input: {
         : previousBestFinish,
     },
   };
+}
+
+// A new appointment must not rewrite the club, record or player totals in
+// previous seasons. Pre-existing careers may lack the explicit archive ID.
+export function managedClubForSeason(history: CareerHistory, season: number, currentId: string) {
+  const archive = history.resultArchive.find(entry => entry.seasonNumber === season);
+  const players = archive?.managedClubPlayers;
+  const recorded = archive?.managedClubId ?? players?.league?.[0]?.teamId ??
+    players?.playIn?.[0]?.teamId ?? players?.playoffs?.[0]?.teamId;
+  if (recorded) return recorded;
+  const reviews = history.boardReviews;
+  const review = Array.isArray(reviews) ? reviews.find(row => row?.season === season) : undefined;
+  const appointments = history.boardEmployment?.appointments;
+  const job = Array.isArray(appointments) ? appointments.filter(row => row?.season <= season).at(-1) : undefined;
+  // Before job changes existed, all seasons belonged to the same club. If
+  // a switch is known but the dates were lost, don't guess who employed us.
+  const singleClub = !Object.keys(history.formerManagedClubs ?? {}).length;
+  return review?.clubId ?? job?.clubId ?? (singleClub ? currentId : undefined);
 }
 
 function archiveOtherStints(results: SimulatedGameResult[], managedId: string, tradedIds: ReadonlySet<string>) {

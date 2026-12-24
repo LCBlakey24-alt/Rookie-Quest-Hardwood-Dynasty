@@ -16,8 +16,8 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
   max-height: calc(100dvh - 1.5rem);
   padding: 0;
   overflow: auto;
-  background: #101720;
-  color: #eef4f8;
+  background: var(--ui-2);
+  color: var(--ui-11);
   color-scheme: dark;
 }
 .hd-settings-heading {
@@ -29,8 +29,8 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
   align-items: center;
   gap: 1rem;
   padding: .85rem 1.25rem;
-  background: #101720;
-  border-bottom: 1px solid #44505e;
+  background: var(--ui-2);
+  border-bottom: 1px solid var(--ui-6);
 }
 .hd-settings-heading h2 { margin: 0; font-size: 1.6rem; }
 .gm-settings-dialog .hd-options { padding: 0 1.25rem 1.25rem; }
@@ -38,19 +38,20 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
   display: grid;
   text-align: left;
   font-family: Inter, system-ui, sans-serif;
-  color: #ecf2f7;
+  color: var(--ui-11);
   min-width: 0;
   color-scheme: dark;
   font-variant-numeric: tabular-nums;
 }
 .hd-options-section {
+  min-width: 0;
   padding: 1rem 0 .9rem;
-  border-top: 1px solid #3b4858;
+  border-top: 1px solid var(--ui-6);
 }
 .hd-options-section h3 {
   margin: 0 0 .65rem;
   font: 750 1.05rem/1.15 Inter, system-ui, sans-serif;
-  color: #f3f5f7;
+  color: var(--ui-11);
 }
 .hd-options .hd-options-row {
   display: flex;
@@ -75,11 +76,12 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
 }
 .hd-options select,
 .hd-options button {
+  min-width: 0;
   font: inherit;
   max-width: 100%;
-  color: #edf4f6;
-  background: #18232f;
-  border: 1px solid #576879;
+  color: var(--ui-11);
+  background: var(--ui-4);
+  border: 1px solid var(--ui-7);
   border-radius: 3px;
   padding: .35rem .58rem;
   min-height: 2.25rem;
@@ -91,16 +93,24 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
 .hd-options-window {
   display: inline-flex; align-items: center; justify-content: center; gap: .28rem;
 }
-.hd-options button[aria-pressed="true"] { color: #fff; background: #33475a; border-color: #b8ccdc; }
+.hd-options button[aria-pressed="true"] { color: #fff; background: var(--ui-6); border-color: var(--ui-9); }
 .hd-options .hd-options-check {
   display: flex; align-items: center; gap: .7rem; margin: 0; padding: .55rem 0; cursor: pointer;
 }
 .hd-options-check input { accent-color: #f0b279; flex: none; width: 1.12rem; height: 1.12rem; }
 .hd-options .hd-options-help,
-.hd-options-instructions p { margin: .1rem 0 .5rem; color: #b8c5d1; font-size: .87rem; line-height: 1.45; }
+.hd-options-instructions p { margin: .1rem 0 .5rem; color: var(--ui-9); font-size: .87rem; line-height: 1.45; }
 .hd-options-row strong { font-size: .9em; font-weight: 600; }
-.hd-options-instructions { border-top: 1px solid #3b4858; padding: .65rem 0; }
+.hd-options .hd-options-key { min-width: 7.5rem; text-align: center; font-weight: 700; }
+.hd-options .hd-options-key[data-listening] { color: var(--ui-1); background: #f0b279; border-color: #f9dba0; }
+.hd-options-slider { display: flex; align-items: center; gap: .7rem; flex: 0 1 18rem; min-width: 0; }
+.hd-options-slider input { flex: 1; min-width: 0; height: 2.25rem; accent-color: #f0b279; cursor: pointer; }
+.hd-options-slider input:disabled { cursor: default; opacity: .45; }
+.hd-options-slider span { min-width: 3.2ch; text-align: right; }
+.hd-options-instructions { border-top: 1px solid var(--ui-6); padding: .65rem 0; }
 .hd-options-instructions summary { font-weight: 600; }
+.hd-options-licences { max-height: 20rem; margin: .5rem 0 0; padding: .75rem; overflow: auto; border: 1px solid var(--ui-6); background: var(--ui-2); color: var(--ui-9);
+  font-size: .8rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hd-options .hd-options-reset { justify-self: start; font-size: .87rem; }
 .hd-options :is(button, select, summary, input):focus-visible {
   outline: 3px solid #f9dba0; outline-offset: 2px;
@@ -113,26 +123,26 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
 }
 @media (forced-colors: none) {
   :root[data-high-contrast="true"] :is(.panel, .hero-card, .sidebar, .gm-settings-dialog, .gm-menu-pane, .hd-settings-heading, .gm-phone-screen, .broadcast-board) {
-    background: #090d12 !important;
+    background: var(--ui-0) !important;
     color: #fff;
-    border: 1px solid #c4d5df !important;
+    border: 1px solid var(--ui-10) !important;
   }
   :root[data-high-contrast="true"] :is(.muted, .hd-options-help, .hd-options-instructions p, small, .eyebrow, .gm-phone-muted) {
-    color: #e3edf5 !important;
+    color: var(--ui-11) !important;
   }
   :root[data-high-contrast="true"] :is(button, select, summary, input:not([type="color"]), textarea):not(:disabled) {
     color: #fff !important;
-    background-color: #15202b !important;
+    background-color: var(--ui-3) !important;
     background-image: none !important;
-    border: 1px solid #b5ccd9 !important;
+    border: 1px solid var(--ui-9) !important;
   }
   :root[data-high-contrast="true"] :is(button[aria-pressed="true"], .nav-item.active, .primary-action, .gm-menu-primary):not(:disabled) {
-    background: #f2f6fa !important; color: #091019 !important;
+    background: var(--ui-11) !important; color: var(--ui-1) !important;
   }
   :root[data-high-contrast="true"] :focus-visible {
     outline: 3px solid #ffe27f !important;
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px #10151b !important;
+    box-shadow: 0 0 0 2px var(--ui-3) !important;
   }
 }
 @media (forced-colors: active) {
@@ -144,3 +154,13 @@ body.density-ultra { font-size: calc(12px * var(--hd-type-scale, 1)); }
   :root[data-text-size] .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   :root[data-text-size] .dashboard-grid .panel-header { flex-wrap: wrap; }
 }
+
+/* The settings page on the title menu has the width for two columns. The dialog in the front office does not. */
+@media (min-width: 64rem) {
+  .hd-title-subpage .gm-menu-pane:has(> .hd-options) { width: min(100%, 84rem); max-width: none; }
+  .hd-title-subpage .gm-menu-pane > .hd-options { display: block; columns: 2; column-gap: 2.75rem; }
+  .hd-title-subpage .gm-menu-pane > .hd-options > .hd-options-section { break-inside: avoid; }
+  /* Accessibility always starts the second column, so opening a help section never moves the others about. */
+  .hd-title-subpage .gm-menu-pane > .hd-options > .hd-options-section:nth-of-type(4) { break-before: column; }
+}
+.gm-menu-pane .hd-options :is(.hd-options-row, .hd-options-check) { font-weight: 500; }

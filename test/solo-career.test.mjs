@@ -6,7 +6,7 @@ const server = await createServer({ configFile: false, appType: 'custom', optimi
   server: { middlewareMode: true, watch: null, ws: false } });
 after(() => server.close());
 const { competitions, leagueKeys } = await server.ssrLoadModule('/src/data/competitions.ts');
-const { soloDevelopment, soloGameXp, soloTrainingWindow, trainSoloSkill, upgradeSoloSkill, startSoloFixture, finishSoloFixture, soloFixtures, soloPlayer, soloOffers, signSoloOffer, soloSeasonNumber } = await server.ssrLoadModule('/src/game/soloCareer.ts');
+const { listSoloCareers, readSoloCareers, saveSoloCareer, soloSavePrefix, soloUpgradeCost, soloDevelopment, soloGameXp, soloTrainingWindow, trainSoloSkill, upgradeSoloSkill, startSoloFixture, finishSoloFixture, soloFixtures, soloPlayer, soloOffers, signSoloOffer, soloSeasonNumber } = await server.ssrLoadModule('/src/game/soloCareer.ts');
 
 test('a rookie plays the correct league fixture and the same second half after a save round-trip', () => {
   for (const league of leagueKeys) {
@@ -138,4 +138,216 @@ test('three offseason sessions award permanent skill and XP gains and the next s
   assert.equal(advanced.history[0].workouts.length, 3);
   assert.equal(soloTrainingWindow(advanced).phase, 'season');
   assert.equal(soloTrainingWindow(advanced).remaining, 1);
+});
+
+function localSlots(t) {
+  const slots = Object.create({
+    getItem(key) { return this[key] ?? null; },
+    setItem(key, text) { this[key] = text; },
+  });
+  const before = globalThis.window;
+  globalThis.window = { localStorage: slots };
+  t.after(() => { if (before === undefined) delete globalThis.window; else globalThis.window = before; });
+  return slots;
+}
+
+test('saved halftime rosters, fixture order and results stay bound to one career across leagues', t => {
+  const slots = localSlots(t);
+  for (const league of leagueKeys) {
+    const initial = { version: 1, id: 'reload', name: 'Reese Brooks', position: 'SG', number: '07', face: 5,
+      seed: 271, league, clubId: competitions[league].teams[1].id, games: [] };
+    saveSoloCareer(initial);
+    const trained = trainSoloSkill(initial, 'mid', soloTrainingWindow(initial).key);
+    saveSoloCareer(trained, initial);
+    assert.throws(() => saveSoloCareer(initial, initial), /updated elsewhere/);
+    const halftime = startSoloFixture(trained, 'corner', 'Corner Spacer');
+    assert.equal(soloTrainingWindow(halftime).remaining, 0);
+    saveSoloCareer(halftime, trained);
+    const [loaded] = listSoloCareers();
+    assert.equal(loaded.face, 5, league);
+    const final = finishSoloFixture(loaded, 'Lead Creator');
+    assert.deepEqual(final.games, finishSoloFixture(halftime, 'Lead Creator').games);
+    saveSoloCareer(final, loaded);
+    assert.deepEqual(listSoloCareers()[0].games, final.games);
+    delete slots[soloSavePrefix + initial.id];
+  }
+});
+
+test('invalid slots are counted, preserved on disk and isolated from resumable players', t => {
+  const slots = localSlots(t);
+  const good = { version: 1, id: 'kept', name: 'Jo Rivers', position: 'C', number: '20', face: 0,
+    seed: 100, league: 'BSBL', clubId: competitions.BSBL.teams[0].id, games: [] };
+  saveSoloCareer(good);
+  const corrupt = [
+    c => { c.halftime.match.home.team.id = 'wrong-team'; },
+    c => { c.halftime.match.firstHalf.awayScore += 1; },
+    c => { c.halftime.match.firstHalf.homeBoxScore = {}; },
+    c => { c.halftime.match.home.team.roster = []; c.halftime.match.away.team.roster = []; },
+    c => { c.games[0].points = -100; },
+    c => { c.games[0].homeScore = c.games[0].awayScore; },
+    c => { c.games[0].points = c.games[0].homeScore + c.games[0].awayScore + 1; },
+    c => { c.games[0].assists = 1.5; },
+    c => { c.upgrades = { mid: 99 }; },
+  ];
+  for (const [i, damage] of corrupt.entries()) {
+    const slot = { ...good, id: 'broken-' + i };
+    const finished = finishSoloFixture(startSoloFixture(slot, 'finish', 'Automatic'), 'Automatic');
+    const pending = structuredClone(startSoloFixture(finished, 'pass', 'Lead Creator'));
+    damage(pending);
+    slots.setItem(soloSavePrefix + slot.id, JSON.stringify(pending));
+  }
+  const before = { ...slots };
+  assert.deepEqual(readSoloCareers(), { careers: [good], unreadable: corrupt.length });
+  assert.deepEqual({ ...slots }, before);
+});
+
+test('career XP keeps accumulating after every skill reaches 99 without offering unusable points or sessions', t => {
+  localSlots(t);
+  let career = { version: 1, id: 'veteran', name: 'Jo Rivers', position: 'PG', number: '00', face: 2,
+    seed: 101, league: 'NABL', clubId: competitions.NABL.teams[0].id, games: [] };
+  // Give a long-running player enough real fixture XP to buy every remaining rating.
+  for (let year = 1; year <= 5; year++) {
+    const games = soloFixtures(career).map(f => ({ fixtureId: f.id, drill: 'pass', role: 'Automatic',
+      homeScore: 80, awayScore: 69, minutes: 23, points: 12, rebounds: 3, assists: 4 }));
+    career = signSoloOffer({ ...career, games }, career.clubId);
+  }
+  const ratings = soloPlayer(career).skills;
+  const budget = Object.values(ratings).reduce((sum, rating) => sum + 99 - rating, 0);
+  assert.equal(soloDevelopment(career).spendable, budget);
+  for (const [skill, rating] of Object.entries(ratings)) {
+    for (let n = rating; n < 99; n++) career = upgradeSoloSkill(career, skill);
+  }
+  const progress = soloDevelopment(career);
+  assert.equal(progress.maxed, true);
+  assert.equal(progress.spendable, 0);
+  assert.equal(progress.points, Math.floor(progress.xp / 100) * 2 - budget);
+  assert.equal(soloTrainingWindow(career).remaining, 0);
+  saveSoloCareer(career);
+  const [veteran] = listSoloCareers();
+  assert.deepEqual(soloDevelopment(veteran), progress);
+  const after = finishSoloFixture(startSoloFixture(veteran, 'finish', 'Automatic'), 'Lead Creator');
+  assert.ok(soloDevelopment(after).xp > progress.xp);
+  assert.equal(soloDevelopment(after).spendable, 0);
+  assert.deepEqual(soloPlayer(after).skills, soloPlayer(career).skills);
+});
+
+function progressionRookie() {
+  return { version: 1, id: 'progression', name: 'Casey Mason', position: 'SF', number: '37', face: 4,
+    seed: 191, league: 'NABL', clubId: competitions.NABL.teams[0].id, games: [] };
+}
+
+function gameSample(career, count) {
+  const games = soloFixtures(career).slice(0, count).map(f => ({ fixtureId: f.id, drill: 'pass', role: 'Automatic',
+    homeScore: 80, awayScore: 69, minutes: 23, points: 12, rebounds: 3, assists: 4 }));
+  return { ...career, games };
+}
+
+test('unversioned players preserve original overall, passive growth, paid prices, identity and contract rules', t => {
+  localSlots(t);
+  const rookie = progressionRookie();
+  const start = soloPlayer(rookie);
+  const legacy = { ...gameSample(rookie, 12), upgrades: { mid: 6 } };
+  saveSoloCareer(legacy);
+  const [loaded] = listSoloCareers();
+  assert.deepEqual(loaded, legacy);
+  assert.equal(soloPlayer(loaded).overall, 70);
+  assert.equal(soloPlayer(loaded).skills.pass, start.skills.pass + 12 + 4);
+  assert.equal(soloPlayer(loaded).skills.finish, start.skills.finish + 4);
+  assert.equal(soloPlayer(loaded).skills.mid, start.skills.mid + 6);
+  assert.equal(soloUpgradeCost(loaded, 'mid'), 1);
+  assert.equal(soloDevelopment(loaded).points, 2);
+  assert.throws(() => saveSoloCareer({ ...loaded, progression: 2 }, loaded), /original development rules/);
+  const end = gameSample(loaded, 82);
+  const signed = signSoloOffer(end, soloOffers(end)[2].team.id);
+  assert.equal(signed.progression, undefined);
+  assert.equal(soloPlayer(signed).overall, 88);
+  assert.equal(signed.face, 4);
+  assert.equal(signed.number, '37');
+});
+
+test('new rookie skills grow from training and purchases, with a temporary warm-up after five uses', t => {
+  localSlots(t);
+  const rookie = { ...progressionRookie(), progression: 2 };
+  const base = soloPlayer(rookie);
+  assert.deepEqual(base, soloPlayer(progressionRookie()));
+  let career = gameSample(rookie, 10);
+  assert.equal(soloDevelopment(career).level, 5);
+  assert.equal(soloDevelopment(career).nextOverallLevel, 7);
+  assert.equal(soloPlayer(career).overall, 70);
+  assert.equal(soloPlayer(career).skills.pass, base.skills.pass + 5);
+  assert.equal(soloPlayer(career).skills.finish, base.skills.finish);
+  assert.equal(soloPlayer(career, 'pass').skills.pass, base.skills.pass + 6);
+  for (const expected of [1, 1, 1, 2, 2]) {
+    assert.equal(soloUpgradeCost(career, 'mid'), expected);
+    const before = soloDevelopment(career).points;
+    career = upgradeSoloSkill(career, 'mid');
+    assert.equal(soloDevelopment(career).points, before - expected);
+  }
+  assert.equal(soloDevelopment(career).points, 1);
+  assert.equal(upgradeSoloSkill(career, 'mid'), career);
+  assert.equal(soloUpgradeCost(career, 'handle'), 1);
+  career = trainSoloSkill(career, 'mid', soloTrainingWindow(career).key);
+  assert.equal(soloPlayer(career).skills.mid, base.skills.mid + 6);
+  assert.equal(soloUpgradeCost(career, 'mid'), 2);
+  assert.equal(soloDevelopment(career).points, 1);
+  const half = startSoloFixture(career, 'pass', 'Automatic');
+  saveSoloCareer(half);
+  const [loaded] = listSoloCareers();
+  const match = loaded.halftime.match;
+  const side = match.home.team.id === career.clubId ? match.home : match.away;
+  assert.equal(side.team.roster.find(p => p.id === base.id).skills.pass, base.skills.pass + 6);
+  const finished = finishSoloFixture(loaded, 'Automatic');
+  assert.deepEqual(soloPlayer(finished).skills, soloPlayer(career).skills);
+  const end = gameSample(finished, 82);
+  const camp = trainSoloSkill(end, 'pass', soloTrainingWindow(end).key);
+  assert.equal(soloPlayer(camp).skills.pass, base.skills.pass + 7);
+  const signed = signSoloOffer(camp, soloOffers(camp)[2].team.id);
+  assert.equal(signed.progression, 2);
+  assert.equal(signed.face, 4);
+  assert.equal(signed.number, '37');
+  assert.equal(soloUpgradeCost(signed, 'mid'), 2);
+  assert.deepEqual(soloDevelopment(signed), soloDevelopment(camp));
+  assert.deepEqual(soloPlayer(signed).skills, soloPlayer(camp).skills);
+});
+
+test('the new overall curve tapers through long seasons and reaches 88 at level 110', () => {
+  let career = { ...progressionRookie(), progression: 2 };
+  for (const overall of [78, 82, 86]) {
+    const end = gameSample(career, 82);
+    assert.equal(soloPlayer(end).overall, overall);
+    career = signSoloOffer(end, career.clubId);
+  }
+  const before = soloDevelopment(gameSample(career, 26));
+  assert.equal(before.level, 109);
+  assert.equal(before.overall, 87);
+  assert.equal(before.nextOverallLevel, 110);
+  const after = soloDevelopment(gameSample(career, 27));
+  assert.equal(after.level, 110);
+  assert.equal(after.overall, 88);
+  assert.equal(after.nextOverallLevel, undefined);
+});
+
+test('individual workout progress carries across camp, signing and reload, separately from purchases', t => {
+  localSlots(t);
+  const rookie = { ...progressionRookie(), progression: 2 };
+  const base = soloPlayer(rookie).skills.mid;
+  let career = rookie;
+  for (const [i, gain] of [1, 2, 3, 3].entries()) {
+    career = gameSample(career, i);
+    career = trainSoloSkill(career, 'mid', soloTrainingWindow(career).key);
+    assert.equal(soloPlayer(career).skills.mid, base + gain);
+    assert.equal(soloDevelopment(career).xp, i * 40 + (i + 1) * 25);
+    assert.equal(soloUpgradeCost(career, 'mid'), 1);
+  }
+  const end = gameSample(career, 82);
+  const camp = trainSoloSkill(end, 'mid', soloTrainingWindow(end).key);
+  const signed = signSoloOffer(upgradeSoloSkill(camp, 'mid'), soloOffers(camp)[1].team.id);
+  saveSoloCareer(signed);
+  const [loaded] = listSoloCareers();
+  assert.equal(soloPlayer(loaded).skills.mid, base + 6);
+  const trained = trainSoloSkill(loaded, 'mid', soloTrainingWindow(loaded).key);
+  assert.equal(soloPlayer(trained).skills.mid, base + 7);
+  assert.equal(soloDevelopment(trained).workouts.mid, 5);
+  assert.equal(soloPlayer({ ...trained, progression: undefined }).skills.mid,
+    Math.min(99, soloPlayer({ ...trained, progression: undefined, history: trained.history.map(x => ({ ...x, workouts: [] })), workouts: [] }).skills.mid + 7));
 });

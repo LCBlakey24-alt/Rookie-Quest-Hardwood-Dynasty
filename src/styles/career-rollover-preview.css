@@ -25,5 +25,5 @@
 }
 
 .rollover-note-row span {
-  color: #cbd5e1;
+  color: var(--ui-10);
 }

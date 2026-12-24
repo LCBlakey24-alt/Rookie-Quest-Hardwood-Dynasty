@@ -205,22 +205,6 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         <article className="panel tactics-panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Expected Effects</p>
-              <h3>Pre-game preview</h3>
-            </div>
-            <span className="chip">Forecast</span>
-          </div>
-          <div className="assistant-notes">
-            <Note title="Expected Pace" body={getExpectedPace(tactics.pace)} />
-            <Note title="Variance" body={getExpectedVariance(tactics.offensiveFocus, tactics.defensiveStyle)} />
-            <Note title="Fatigue Pressure" body={getFatiguePressure(tactics.pace, totalMinutes, targetTeamMinutes)} />
-            <Note title="Rebounding Tradeoff" body={tactics.reboundingFocus === 'Crash Boards' ? 'More second-chance boards, weaker transition cover.' : 'Safer transition shape, fewer extra boards.'} />
-          </div>
-        </article>
-
-        <article className="panel tactics-panel">
-          <div className="panel-header">
-            <div>
               <p className="eyebrow">Tactical Controls</p>
               <h3>Match instructions</h3>
             </div>
@@ -247,6 +231,22 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
                 </div>
               </div>
             ))}
+          </div>
+        </article>
+
+        <article className="panel tactics-panel">
+          <div className="panel-header">
+            <div>
+              <p className="eyebrow">Expected Effects</p>
+              <h3>Pre-game preview</h3>
+            </div>
+            <span className="chip">Forecast</span>
+          </div>
+          <div className="assistant-notes">
+            <Note title="Expected Pace" body={getExpectedPace(tactics.pace)} />
+            <Note title="Variance" body={getExpectedVariance(tactics.offensiveFocus, tactics.defensiveStyle)} />
+            <Note title="Fatigue Pressure" body={getFatiguePressure(tactics.pace, totalMinutes, targetTeamMinutes)} />
+            <Note title="Rebounding Tradeoff" body={tactics.reboundingFocus === 'Crash Boards' ? 'More second-chance boards, weaker transition cover.' : 'Safer transition shape, fewer extra boards.'} />
           </div>
         </article>
 

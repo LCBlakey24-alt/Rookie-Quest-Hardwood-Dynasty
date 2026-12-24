@@ -18,9 +18,9 @@ const careersDir = path.join(dataDir, 'Saves', 'careers');
 const extraArgs = (process.env.ELECTRON_EXTRA_ARGS ?? '').split(' ').filter(Boolean);
 const pageErrors = [];
 
-async function launch(env = {}, dir = dataDir) {
+async function launch(env = {}, dir = dataDir, switches = []) {
   const app = await _electron.launch({
-    args: [desktopDir, ...extraArgs], executablePath: require('electron'),
+    args: [desktopDir, ...extraArgs, ...switches], executablePath: require('electron'),
     env: { ...process.env, HARDWOOD_DATA_DIR: dir, ...env },
   });
   const page = await app.firstWindow();
@@ -73,8 +73,20 @@ assert.equal(first.name, 'Desktop Test Career');
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')), { current: first.id });
 assert.equal(await page.evaluate(() => indexedDB.databases().then(list => list.length)), 0, 'nothing went to IndexedDB');
 
+// Exercise the pending-write guard without opening a native modal in CI.
+await page.evaluate(() => {
+  const observer = new MutationObserver(() => {
+    if (!document.body.textContent.includes('Saving career…')) return;
+    window.checkpointBlockedClose = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+});
 await page.getByRole('button', { name: 'Quick Sim My Next Game', exact: true }).click();
 await waitFor(() => readRow().revision > first.revision, 'The played game was not checkpointed to disk.');
+await page.getByText('Saving career…', { exact: true }).waitFor({ state: 'hidden' });
+assert.equal(await page.evaluate(() => window.checkpointBlockedClose), true);
+assert.equal(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), true);
 const played = readRow();
 assert.ok(played.backup, 'the previous checkpoint is kept inside the career file');
 assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')), 'the previous file is kept beside it');
@@ -84,6 +96,7 @@ if (shots) await page.screenshot({ path: path.join(shots, 'desktop-dashboard.png
 await page.getByRole('button', { name: 'Main menu', exact: true }).click();
 await page.locator('#hd-title-settings').click();
 await page.getByText(path.join(dataDir, 'Saves')).waitFor();
+await page.getByRole('combobox', { name: 'Currency', exact: true }).selectOption('EUR');
 await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
 const fullscreenButton = page.getByRole('button', { name: 'Fullscreen', exact: true });
 await page.waitForFunction(button => button.getAttribute('aria-pressed') === 'true', await fullscreenButton.elementHandle());
@@ -94,12 +107,32 @@ await app.close();
 // 3. Cold relaunch: Continue opens the same career, still fullscreen.
 ({ app, page } = await launch());
 assert.equal(await isFullScreen(app), true, 'display mode was remembered');
+// A returning player sees the whole title menu, Quit included, without scrolling.
+const menuFits = () => page.evaluate(() => {
+  // Try to scroll: at a fractional interface scale the reported heights round differently.
+  scrollTo(0, 9999);
+  const over = scrollY;
+  scrollTo(0, 0);
+  return {
+    over, size: innerWidth + 'x' + innerHeight,
+    cut: [...document.querySelectorAll('.gm-title-menu button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.id),
+  };
+});
+await page.locator('#hd-title-quit').waitFor();
+let menu = await menuFits();
+assert.ok(menu.over < 1 && !menu.cut.length, 'title menu fits full screen: ' + JSON.stringify(menu));
 // Native key events: Playwright's simulated keys never reach the shell's shortcut handler.
 const pressNative = (keyCode, modifiers = []) => app.evaluate(({ BrowserWindow }, [code, mods]) =>
   BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers: mods }), [keyCode, modifiers]);
 await pressNative('F11');
 await page.waitForTimeout(800);
 assert.equal(await isFullScreen(app), false, 'F11 toggles display mode');
+for (const [width, height] of [[1280, 720], [1280, 800], [1600, 900]]) {
+  await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]);
+  await page.waitForTimeout(400);
+  menu = await menuFits();
+  assert.ok(menu.over < 1 && !menu.cut.length, `title menu fits a ${width}x${height} window: ` + JSON.stringify(menu));
+}
 await pressNative('Return', ['alt']);
 await page.waitForTimeout(800);
 assert.equal(await isFullScreen(app), true, 'Alt+Enter toggles display mode');
@@ -107,7 +140,10 @@ await pressNative('F11');
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: /Continue/ }).first().click();
 await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
-assert.equal(readRow().revision, played.revision, 'reopening does not rewrite the career');
+await page.getByRole('button', { name: 'Board & Finance', exact: true }).click();
+await page.getByText(/Amounts in EUR/).waitFor();
+await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+assert.equal(readRow().revision, played.revision, 'currency changes and reopening do not rewrite the career');
 
 // 4. A failed write (disk full) is reported and leaves the file untouched.
 await app.evaluate(() => {
@@ -128,7 +164,32 @@ await app.close();
 fs.writeFileSync(path.join(careersDir, played.id + '.hdcareer'), '{"damaged"');
 ({ app, page } = await launch());
 await page.getByText(/damaged/i).first().waitFor();
-assert.ok(fs.existsSync(path.join(careersDir, played.id + '.hdcareer.prev')));
+const damagedFile = path.join(careersDir, played.id + '.hdcareer');
+const previousFile = damagedFile + '.prev';
+const savedCopy = fs.readFileSync(previousFile, 'utf8');
+await page.getByRole('button', { name: 'Load Game', exact: true }).click();
+const recover = page.locator('#hd-recover-' + played.id);
+await recover.waitFor();
+assert.equal(await page.locator('#hd-delete-' + played.id).count(), 0);
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-recover.png') });
+// A backup can change between listing and reading. Refuse it, then retry.
+fs.writeFileSync(previousFile, '{"bad"');
+await recover.click();
+await page.getByText(/No readable previous checkpoint/).first().waitFor();
+fs.writeFileSync(previousFile, savedCopy);
+await recover.click();
+await page.getByRole('button', { name: 'Recover as new career' }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(careerFiles().length, 2);
+const recoveredId = JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')).current;
+assert.notEqual(recoveredId, played.id);
+assert.equal(fs.readFileSync(damagedFile, 'utf8'), '{"damaged"');
+assert.equal(fs.readFileSync(previousFile, 'utf8'), savedCopy);
+await app.close();
+({ app, page } = await launch());
+await page.getByRole('button', { name: 'Continue', exact: true }).click();
+await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+assert.equal(JSON.parse(fs.readFileSync(path.join(careersDir, 'selection.json'), 'utf8')).current, recoveredId);
 await app.close();
 
 // 6. On a Steam Deck (or in Big Picture) a first start uses the TV layout.
@@ -255,7 +316,65 @@ await app.close();
 fs.rmSync(scaleDir, { recursive: true, force: true, maxRetries: 5 });
 const scaleNote = `interface scale (Auto ${Math.round(grown.applied * 100)}% at ${grown.size.width}x${grown.size.height}, chosen ${Math.round(largest * 100)}%)`;
 
+// 10. The 3D court and its player model open from the installed files, with no web server behind them.
+//     Test machines have no graphics card, so Chromium is asked to draw in software.
+const courtDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-desktop-court-'));
+({ app, page } = await launch({}, courtDir, ['--enable-unsafe-swiftshader']));
+await page.getByRole('button', { name: 'New GM Career' }).click();
+await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
+await page.getByRole('button', { name: 'Accept job', exact: true }).click();
+await page.getByRole('button', { name: 'Coach Live', exact: true }).click();
+await page.locator('.court-stage').waitFor();
+const solid = page.locator('.court-stage').getByRole('button', { name: '3D court', exact: true });
+await solid.waitFor();
+// A computer with a real graphics card may have opened it already.
+if (await solid.getAttribute('aria-pressed') !== 'true') await solid.click();
+await page.locator('.court-stage[data-dimension="3d"] .court-3d canvas').waitFor({ timeout: 90000 });
+if (shots) await page.screenshot({ path: path.join(shots, 'desktop-3d-court.png') });
+await app.close();
+fs.rmSync(courtDir, { recursive: true, force: true, maxRetries: 5 });
+
+// The program's earlier name: its careers and settings come across once, and its folder is left alone.
+const renameBase = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-rename-'));
+const earlierDir = path.join(renameBase, 'Hardwood Dynasty');
+const renamedDir = path.join(renameBase, 'Hardwood Champions');
+fs.cpSync(path.join(dataDir, 'Saves'), path.join(earlierDir, 'Saves'), { recursive: true });
+fs.copyFileSync(path.join(dataDir, 'settings.json'), path.join(earlierDir, 'settings.json'));
+const listing = dir => fs.readdirSync(dir, { recursive: true }).sort().join();
+const earlierBefore = listing(earlierDir);
+({ app, page } = await launch({}, renamedDir));
+await page.getByRole('button', { name: 'Continue', exact: true }).waitFor();
+assert.equal(await page.evaluate(() => window.hardwoodDesktop.info().savesPath), path.join(renamedDir, 'Saves'));
+// Title music starts with the window, before anything is pressed. A machine without a sound card may stay silent.
+let audible = false;
+for (const end = Date.now() + 8000; !audible && Date.now() < end; await new Promise(resolve => setTimeout(resolve, 200))) {
+  audible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isCurrentlyAudible());
+}
+const soundNote = audible ? 'title music' : 'title music NOT HEARD (no sound device?)';
+await app.close();
+assert.equal(listing(earlierDir), earlierBefore, 'the earlier folder is only read');
+fs.rmSync(renameBase, { recursive: true, force: true, maxRetries: 5 });
+
+// Achievements reach Steam once, and what the account already had arrives without a fuss. A stand-in plays Steam.
+const steamDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardwood-steam-'));
+const steamLibrary = path.join(steamDir, 'steam.cjs');
+const steamLog = path.join(steamDir, 'log.json');
+fs.writeFileSync(steamLibrary, `const fs = require('fs'), log = ${JSON.stringify(steamLog)}, has = new Set(['CHAMPIONS']), sent = [];
+const save = () => fs.writeFileSync(log, JSON.stringify(sent));
+exports.init = () => { save(); return { achievement: { isActivated: id => has.has(id), activate: id => { has.add(id); sent.push(id); save(); } } }; };`);
+const steamStore = path.join(steamDir, 'data');
+fs.mkdirSync(steamStore);
+const achievementKey = 'hardwood-achievements-v1';
+fs.writeFileSync(path.join(steamStore, 'settings.json'), JSON.stringify({ [achievementKey]: JSON.stringify({ version: 1, earned: { FIRST_WIN: '2026-12-01T12:00:00.000Z' } }) }));
+({ app, page } = await launch({ HARDWOOD_STEAM_LIBRARY: steamLibrary }, steamStore));
+await page.locator('#hd-title-achievements').click();
+await page.getByText('2 of 23 earned', { exact: false }).waitFor();
+assert.deepEqual(JSON.parse(fs.readFileSync(steamLog, 'utf8')), ['FIRST_WIN']);
+assert.equal(await page.locator('.achievement-notice').count(), 0);
+await app.close();
+fs.rmSync(steamDir, { recursive: true, force: true, maxRetries: 5 });
+
 assert.deepEqual(pageErrors.filter(message => !message.startsWith('Test fault: ')), []);
 console.log(`Desktop: new career file, checkpoint + previous copy, settings display mode, F11, cold relaunch Continue, `
   + `disk-full report without overwrite, damaged-file start-up, Steam Deck TV layout, recovery screen + problem log, `
-  + `window restart, ${scaleNote} passed. Data folder: ${dataDir}`);
+  + `window restart, ${scaleNote}, 3D court from installed files, careers brought across from the earlier program name, ${soundNote}, achievements exchanged with a stand-in for Steam passed. Data folder: ${dataDir}`);

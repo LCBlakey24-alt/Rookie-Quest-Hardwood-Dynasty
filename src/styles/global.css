@@ -21,14 +21,23 @@
 :root {
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #f8fafc;
-  background: #050a12;
+  color: var(--ui-11);
+  background: var(--ui-0);
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-size: 14px;
+  /* The interface's greys, from the page up to the brightest text. Every screen draws from these twelve. */
+  --ui-0: #080b10; --ui-1: #0b0f15; --ui-2: #10161e; --ui-3: #151c25;
+  --ui-4: #1c2530; --ui-5: #26313e; --ui-6: #384656; --ui-7: #566678;
+  --ui-8: #8c9bac; --ui-9: #adb9c6; --ui-10: #d5dde6; --ui-11: #f3f6f9;
+  --ui-line: rgb(150 172 198 / .14);
+  --ui-line-strong: rgb(150 172 198 / .28);
+  --ui-radius: 4px;
+  /* Figures and labels in the condensed face of a scoreboard. */
+  --ui-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --hd-view-duration: 150ms;
   --hd-panel-duration: 200ms;
   --hd-play-duration: 180ms;
@@ -36,7 +45,7 @@
   --hd-break-duration: 800ms;
   --hd-ease-out: cubic-bezier(.2, .7, .25, 1);
   --team-primary: #f97316;
-  --team-secondary: #0b1020;
+  --team-secondary: var(--ui-1);
   --team-tertiary: #38bdf8;
 }
 
@@ -67,12 +76,13 @@ body.reduced-motion *::after {
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  /* Rounded down: at a fractional interface scale 100vh is a fraction taller than the window, which leaves a pixel to scroll. */
+  min-height: 100vh; min-height: round(down, 100vh, 1px);
   overflow: hidden;
   background:
     radial-gradient(circle at top right, color-mix(in srgb, var(--team-primary) 28%, transparent), transparent 34rem),
     radial-gradient(circle at top left, color-mix(in srgb, var(--team-tertiary) 22%, transparent), transparent 28rem),
-    #050a12;
+    var(--ui-0);
 }
 
 /* Minimalist black + orange launch theme override */
@@ -80,7 +90,7 @@ body,
 .app-shell,
 .content-area,
 .landing-screen {
-  background: #050505 !important;
+  background: var(--ui-0) !important;
 }
 
 .panel,
@@ -133,8 +143,8 @@ button:disabled {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 212px 1fr;
-  min-height: 100vh;
+  grid-template-columns: 212px minmax(0, 1fr);
+  min-height: 100vh; min-height: round(down, 100vh, 1px);
 }
 
 .sidebar {
@@ -159,7 +169,7 @@ button:disabled {
   border: 1px solid color-mix(in srgb, var(--team-primary) 72%, white 12%);
   border-radius: 1rem;
   color: #fed7aa;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--team-primary) 30%, transparent), color-mix(in srgb, var(--team-secondary) 70%, #0f172a));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--team-primary) 30%, transparent), color-mix(in srgb, var(--team-secondary) 70%, var(--ui-2)));
   box-shadow: 0 0 26px color-mix(in srgb, var(--team-primary) 30%, transparent);
   font-weight: 900;
   overflow: hidden;
@@ -205,7 +215,7 @@ button:disabled {
   border-radius: 0.55rem;
   padding: 0.42rem 0.5rem;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--ui-8);
   background: transparent;
   cursor: pointer;
   text-align: left;
@@ -218,7 +228,7 @@ button:disabled {
 .nav-item.active,
 .nav-item:not(:disabled):hover {
   border-color: rgba(249, 115, 22, 0.4);
-  color: #f8fafc;
+  color: var(--ui-11);
   background: rgba(249, 115, 22, 0.11);
 }
 
@@ -227,7 +237,7 @@ button:disabled {
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 999px;
   padding: 0.15rem 0.45rem;
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: .72rem;
   font-weight: 800;
 }
@@ -260,7 +270,7 @@ button:disabled {
 
 .hero-copy,
 .muted {
-  color: #94a3b8;
+  color: var(--ui-8);
 }
 
 .hero-copy {
@@ -470,7 +480,7 @@ button:disabled {
 .player-row span {
   display: block;
   margin-top: 0.25rem;
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.9rem;
 }
 
@@ -513,7 +523,7 @@ button:disabled {
 }
 
 .score-block span {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.8rem;
   font-weight: 900;
   letter-spacing: 0.12em;
@@ -680,7 +690,7 @@ button:disabled {
 .team-select-copy {
   flex: 1;
   margin: 0;
-  color: #cbd5e1;
+  color: var(--ui-10);
 }
 
 .team-select-meta {
@@ -731,7 +741,7 @@ button:disabled {
 .roster-row-header,
 .standings-table-header {
   border-color: rgba(56, 189, 248, 0.18);
-  color: #94a3b8;
+  color: var(--ui-8);
   background: rgba(56, 189, 248, 0.06);
   font-size: 0.78rem;
   font-weight: 900;
@@ -781,7 +791,7 @@ button:disabled {
 }
 
 .standings-team-cell span:last-child {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.82rem;
 }
 
@@ -792,7 +802,7 @@ button:disabled {
 
 .roster-player-cell span {
   margin-top: 0.25rem;
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.9rem;
 }
 
@@ -824,7 +834,7 @@ button:disabled {
 
 .role-depth {
   border-color: rgba(148, 163, 184, 0.26);
-  color: #cbd5e1;
+  color: var(--ui-10);
   background: rgba(148, 163, 184, 0.08);
 }
 
@@ -855,7 +865,7 @@ button:disabled {
 }
 
 .meter-cell span {
-  color: #cbd5e1;
+  color: var(--ui-10);
   font-size: 0.85rem;
   font-weight: 800;
 }
@@ -912,7 +922,7 @@ button:disabled {
 
 .season-result-row span {
   margin-top: 0.35rem;
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.9rem;
 }
 
@@ -936,7 +946,7 @@ button:disabled {
 .tactical-control span,
 .assistant-note span,
 .box-score-row span {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.9rem;
 }
 
@@ -984,7 +994,7 @@ button:disabled {
 .option-button {
   border: 1px solid rgba(148, 163, 184, 0.18);
   padding: 0.45rem 0.65rem;
-  color: #94a3b8;
+  color: var(--ui-8);
   background: rgba(15, 23, 42, 0.7);
   cursor: pointer;
   font-size: 0.8rem;
@@ -1013,7 +1023,7 @@ button:disabled {
 }
 
 .round-header span {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.85rem;
   font-weight: 800;
 }
@@ -1037,7 +1047,7 @@ button:disabled {
 }
 
 .fixture-team span:last-child {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.85rem;
 }
 
@@ -1058,7 +1068,7 @@ button:disabled {
 }
 
 .fixture-score.pending {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.78rem;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -1094,7 +1104,7 @@ button:disabled {
 }
 
 .stat-block span {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: .72rem;
   font-weight: 900;
 }
@@ -1126,7 +1136,7 @@ button:disabled {
 
 .seed-team span:last-child,
 .seed-team div span {
-  color: #94a3b8;
+  color: var(--ui-8);
   font-size: 0.85rem;
 }
 
@@ -1139,7 +1149,7 @@ button:disabled {
 
 @media (max-width: 980px) {
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
@@ -1213,34 +1223,40 @@ button:disabled {
   margin-inline-start: .3rem;
   padding: .24rem .42rem;
   color: inherit;
-  background: #172336;
-  border: 1px solid #506681;
+  background: var(--ui-4);
+  border: 1px solid var(--ui-7);
   border-radius: .3rem;
   font: inherit;
 }
 
 .recruitment-compare, .recruitment-market-search { scroll-margin-top: 5rem; }
 .recruitment-compare :is(select, input), .recruitment-market-search :is(select, input:not([type="checkbox"])) {
-  color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem;
+  color: inherit; background: var(--ui-4); border: 1px solid var(--ui-7); border-radius: .3rem;
   padding: .26rem .42rem; font: inherit; width: auto; max-width: 100%;
 }
 .recruitment-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .55rem; }
 .recruitment-target h4, .recruitment-target dl { margin: .25rem 0 .4rem; }
-.recruitment-target dl div { display: flex; justify-content: space-between; gap: .4rem; padding: .24rem 0; border-bottom: 1px solid #2d3b49; }
+.recruitment-target dl div { display: flex; justify-content: space-between; gap: .4rem; padding: .24rem 0; border-bottom: 1px solid var(--ui-5); }
 .recruitment-target dd { margin: 0; font-variant-numeric: tabular-nums; }
 
 .trade-centre > .panel { margin-block: .55rem; }
-.trade-form { border: 1px solid #51677e; border-radius: .4rem; margin-block: .55rem; padding: .55rem; }
-.trade-form select { color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem; padding: .24rem .42rem; font: inherit; max-width: 100%; }
+.trade-centre, .trade-centre .panel, .trade-form, .trade-form label { min-width: 0; overflow-wrap: anywhere; }
+.trade-centre .trade-form { margin-inline: 0; }
+.trade-centre .trade-form .option-row label { flex: 1 1 15rem; display: grid; grid-template-columns: minmax(0,1fr); gap: .45rem; }
+.trade-centre .trade-form select { width: 100%; min-width: 0; min-height: 2.65rem; }
+.trade-form { border: 1px solid var(--ui-7); border-radius: .4rem; margin-block: .55rem; padding: .55rem; }
+.trade-form select { color: inherit; background: var(--ui-4); border: 1px solid var(--ui-7); border-radius: .3rem; padding: .24rem .42rem; font: inherit; max-width: 100%; }
 
+.wage-field { display: grid; min-width: 0; gap: .35rem; }
+.wage-field button { font-variant-numeric: tabular-nums; }
 .contract-term-inputs input {
-  color: inherit; background: #172336; border: 1px solid #506681; border-radius: .3rem;
+  color: inherit; background: var(--ui-4); border: 1px solid var(--ui-7); border-radius: .3rem;
   padding: .24rem .42rem; font: inherit; max-width: 10rem;
 }
 
 :where(button, a, summary, input, select, textarea, [tabindex]):focus-visible,
 .controller-input :focus {
-  outline: 2px solid #f4f7fc;
+  outline: 2px solid var(--ui-11);
   outline-offset: 2px;
 }
 /* A dropdown or number field opened with the pad: the D-pad now changes its value. */
@@ -1248,5 +1264,5 @@ button:disabled {
   outline: 3px solid var(--club-accent, #fb923c);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px rgb(251 146 60 / .22);
-  background-color: #22324a;
+  background-color: var(--ui-5);
 }

@@ -1,7 +1,8 @@
 import { UniformImage } from './UniformImage';
-import { leagueForClub, type LeagueKey } from '../data/competitions';
-import { sponsorPlacement } from '../game/kitPlacement';
-import { sponsorFor } from '../data/sponsors';
+import type { LeagueKey } from '../data/competitions';
+import { kitPartners } from '../game/kitPlacement';
+import { kitPlaces } from './kitPlaces';
+import { useHeld } from './partnerDeals';
 import { resolveClubCrest } from '../game/resolveClubCrest';
 import { clubCrestImage } from '../game/clubCrests';
 import { clubTypeface } from '../game/clubTheme';
@@ -35,6 +36,8 @@ export const kitMotifs: Record<KitPattern, string> = {
 };
 
 // Place the club's simplified mark as a sewn patch. A custom upload keeps its own colours.
+export const makerMark = 'M0 7 6 0h10l-4 4H8L5 7Zm9 1 4-4h6l-4 4 4 4h-6Z';
+
 export function shirtEmblem(team: KitTeam) {
   const saved = team.miniLogoUrl ?? team.logoUrl;
   const source = resolveClubCrest(team.id, team, saved, 'small') ?? clubCrestImage(team, 'small');
@@ -45,21 +48,23 @@ export function shirtEmblem(team: KitTeam) {
 export function ClubKits({
   team,
   player,
+  selection,
   league,
 }: {
   team: KitTeam;
   player?: { name: string; number: string };
+  selection?: { id: string; onChange: (id: string) => void };
   league?: LeagueKey;
 }) {
   const id = useId();
   const [view, setView] = useState<'front' | 'back'>('front');
-  const [playerId, setPlayerId] = useState('');
+  const [previewId, setPreviewId] = useState('');
+  const playerId = selection?.id ?? previewId;
   const member = player ?? team.roster?.find((p) => p.id === playerId) ?? team.roster?.[0];
   const [expanded, setExpanded] = useState<KitSide>('home');
   const dialog = useRef<HTMLDialogElement>(null);
   const front = view === 'front';
-  const placement = sponsorPlacement[league ?? leagueForClub(team.id)];
-  const sponsor = team.kit?.sponsor === 'none' ? null : sponsorFor(team.id, team.kit?.sponsor);
+  const partners = kitPartners(team, league, useHeld(team.id));
   const emblem = shirtEmblem(team);
   const number =
     player?.number ?? (member && 'id' in member ? team.kit?.squadNumbers?.[member.id] : undefined) ?? '24';
@@ -82,7 +87,7 @@ export function ClubKits({
             Preview surname
             <select
               value={member && 'id' in member ? member.id : ''}
-              onChange={(e) => setPlayerId(e.target.value)}
+              onChange={(e) => (selection?.onChange ?? setPreviewId)(e.target.value)}
             >
               {team.roster?.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -112,12 +117,6 @@ export function ClubKits({
             fontWeight: face.weight,
             letterSpacing: face.tracking,
           };
-          const partner =
-            placement === 'badge'
-              ? { x: 77, y: 108, w: 21, h: 17 }
-              : placement === 'leg'
-                ? { x: 153, y: 539, w: 64, h: 16 }
-                : { x: 102, y: 266, w: 76, h: 19 };
           return (
             <figure
               key={side}
@@ -178,24 +177,22 @@ export function ClubKits({
                       data-layer="manufacturer"
                       transform="translate(78 96)"
                       fill={k.text}
-                      d="M0 7 6 0h10l-4 4H8L5 7Zm9 1 4-4h6l-4 4 4 4h-6Z"
+                      d={makerMark}
                     />
                   )}
-                  {front && sponsor && (
+                  {front && partners.map(({ placement, artwork }) => (
                     <svg
+                      key={placement}
                       data-layer="sponsor"
                       data-placement={placement}
-                      x={partner.x}
-                      y={partner.y}
-                      width={partner.w}
-                      height={partner.h}
+                      {...kitPlaces[placement]}
                       viewBox={placement === 'badge' ? '0 0 48 49' : '0 0 196 49'}
                       overflow="hidden"
                     >
                       {k.text === '#030405' && <rect width={placement === 'badge' ? 48 : 196} height="49" rx="4" fill="#121923" opacity=".88" />}
-                      <image href={sponsor.artwork} width="196" height="49" />
+                      <image href={artwork} width="196" height="49" />
                     </svg>
-                  )}
+                  ))}
                   <text
                     className="kit-lettering kit-wordmark"
                     data-layer="wordmark"

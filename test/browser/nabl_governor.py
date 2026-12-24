@@ -78,6 +78,9 @@ with sync_playwright() as pw:
     button(page,'Dashboard').click()
     for _ in range(3):
         button(page,'Advance Prep Slot').click()
+    # On the briefing's slot Continue opens the briefing and never advances past it.
+    expect(button(page,'Advance Prep Slot')).to_have_count(0)
+    expect(button(page,'Go to governor briefing')).to_be_visible()
     button(page,'Open governor briefing').click()
     desk.get_by_label('Briefing evidence',exact=False).select_option('Roster outlook')
     expect(desk.get_by_text('Evidence ready.',exact=False)).to_be_visible()
@@ -107,6 +110,30 @@ with sync_playwright() as pw:
     assert not errors,errors
     context.close()
 
+    # Skipping by hand: Continue leads to the briefing, and only its own Skip button records the no-show.
+    page,context,errors=start(browser)
+    desk=open_desk(page)
+    button(page,'Book governor briefing').click()
+    booking,save=saved_governor(page)
+    button(page,'Dashboard').click()
+    for _ in range(booking['booking']['day']-save['managerRoutine']['day']):
+        button(page,'Advance Prep Slot').click()
+    button(page,'Go to governor briefing').click()
+    expect(desk.get_by_label('Booked governor briefing')).to_be_in_viewport()
+    expect(page.locator('.gm-continue')).to_have_count(0)
+    button(page,'Skip briefing').click()
+    expect(desk.get_by_role('status')).to_contain_text('Missed.')
+    office,save=saved_governor(page)
+    assert office['trust']==45 and 'booking' not in office and save['managerRoutine']['day']==booking['booking']['day']+1
+    expect(button(page,'Advance Prep Slot')).to_be_visible()
+    page.reload()
+    button(page,'Continue').click()
+    desk=open_desk(page)
+    expect(desk.get_by_role('status')).to_contain_text('Trust -5')
+    assert saved_governor(page)[0]==office
+    assert not errors,errors
+    context.close()
+
     context=browser.new_context(viewport={'width':1280,'height':720})
     page=context.new_page()
     page.on('dialog',lambda dialog:dialog.accept())
@@ -127,4 +154,4 @@ with sync_playwright() as pw:
     button(page,'Summary').click()
     expect(council.get_by_text('Your earlier briefing supported this recommendation.',exact=False)).to_be_visible()
     assert page.evaluate(READ)['careerHistory']['nablCouncil'][0]['briefingUsed'] is True
-    print('Chicago: rescheduled without stale calendar entry, briefing survived reload, attendance changed practice, skipped meeting charged once; finals ballot retained the supporting briefing.')
+    print('Chicago: rescheduled without stale calendar entry, briefing survived reload, attendance changed practice, Continue opened the due briefing, quick and manual skips each charged once; finals ballot retained the supporting briefing.')

@@ -634,3 +634,29 @@ If a tactic has no downside, it is not finished.
 If a tactic has no counter, it is not finished.
 
 If a tactic works with every roster, it is too generic.
+
+---
+
+# Possession engine 7: real actions and basketball IQ
+
+*Status: implemented locally and tested on this branch. Not yet verified in a release candidate or live.*
+
+New matches use possession engine 7. It adds the actions and reads described in [the playbook](PLAYBOOK.md#what-the-players-actually-run). Engines 3 to 6 are unchanged, and a match that was already under way finishes on the engine it started with. The reads are extra draws inside the match, and only engine 7 makes them, so a match on an older engine still comes out exactly as it would have.
+
+League averages are meant to stay where they were. Six hundred games a league on the same seeds and tactics, engine 6 then engine 7, per team and game:
+
+| | BSBL | NABL | ECL |
+| --- | --- | --- | --- |
+| Points | 86.3 / 86.9 | 106.6 / 107.3 | 89.1 / 89.1 |
+| Field goal attempts | 72.6 / 73.0 | 86.3 / 86.5 | 71.8 / 72.7 |
+| Field goal % | 46.2 / 46.2 | 47.4 / 47.5 | 47.7 / 47.1 |
+| Three-point attempts | 30.0 / 30.2 | 37.3 / 37.7 | 31.0 / 31.3 |
+| Three-point % | 35.8 / 36.2 | 37.5 / 38.7 | 37.7 / 38.2 |
+| Turnovers | 11.5 / 11.2 | 14.4 / 14.0 | 11.9 / 11.4 |
+| Offensive rebounds | 8.9 / 9.0 | 10.5 / 10.4 | 8.6 / 8.8 |
+| Assists | 18.8 / 18.3 | 23.7 / 23.6 | 19.9 / 19.6 |
+| Most assists by one player | 7.7 / 6.0 | 8.1 / 6.6 | 7.0 / 5.8 |
+
+Assists are shared more widely than before, because the pass that makes the shot now comes from whoever the action says.
+
+Basketball IQ is worth a modest edge. The same 500 BSBL games were played three times with only one side's IQ moved. Unchanged, that side won 49% of them. With 12 points less it won 41%, by a margin about 3 points a game worse, and turned the ball over 14.1 times instead of 13.3. With 12 more it won 54%, about 2 points a game better, with 12.4 turnovers. One win rate from 500 games can be out by about 4 points either way, so read these as a direction and a rough size.

@@ -1,6 +1,7 @@
 import type { GMClock, GMMessage } from './gmCommunications';
 import type { CareerHistory } from '../types/careerSave';
 import type { Team } from '../types/basketball';
+import { clockLabel, type CalendarMode } from './managerRoutine';
 
 export type MediaReply = 'private' | 'correction' | 'none';
 export type MediaCase = {
@@ -24,9 +25,13 @@ export function visibleMediaCase(history: CareerHistory, clock: GMClock) {
   return clock.season > item.season || (clock.season === item.season && (clock.day >= 2 || clock.clubGamesPlayed > 0)) ? item : undefined;
 }
 
-export function mediaTip(item: MediaCase): GMMessage {
+/** The story breaks on the third step of the build-up to the season's first game. */
+export const mediaDate = (item: Pick<MediaCase, 'season'>, mode: CalendarMode = 'weekly') =>
+  clockLabel({ season: item.season, day: 2, clubGamesPlayed: 0 }, mode);
+
+export function mediaTip(item: MediaCase, mode: CalendarMode = 'weekly'): GMMessage {
   return { id: `camp-media-${item.season}`, mediaLink: true, channel: 'Email', sender: item.staffName,
-    subject: 'A post about the missed camp', date: `Season ${item.season} · Week 1 · Wednesday`,
+    subject: 'A post about the missed camp', date: mediaDate(item, mode),
     body: `A fan account has posted a cropped photo and a local reporter has picked it up. We know ${item.playerName} missed camp. The photo alone doesn’t tell us where they were that day.` };
 }
 

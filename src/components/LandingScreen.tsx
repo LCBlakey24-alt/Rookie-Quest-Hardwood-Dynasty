@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { SoloCareerScreen } from './SoloCareerScreen';
-import { UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Info, UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -9,15 +8,19 @@ import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
 import type { Team } from '../types/basketball';
-import { GameSettingsControls, type GameSettingsProps } from './GameSettingsControls';
+import { GameSettingsControls, LicenceNotices, type GameSettingsProps } from './GameSettingsControls';
+import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
 
-export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo';
+const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
+
+export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits';
 declare const __HARDWOOD_BUILD__: string;
+declare const __HARDWOOD_VERSION__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
   fromSetup: boolean;
-  current: { team: Team; season: number; phase: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
+  current: { team: Team; season: number; phase: string; resumeDetail?: string; record?: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
   activeName: string | null;
   activeId?: string;
   storageNotice?: string;
@@ -83,7 +86,7 @@ export function LandingScreen(props: LandingProps) {
   const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
   const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
-  const feedbackTemplate = `Hardwood Champions browser playtest\nBuild: ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\nBrowser and device (optional):\n`;
+  const feedbackTemplate = `Hardwood Champions ${desktopBridge() ? '' : 'browser '}playtest\nBuild: ${__HARDWOOD_VERSION__} ${__HARDWOOD_BUILD__}\n\nWhat were you trying to do?\n\nWhat happened?\n\nWhat did you expect to happen?\n\n${desktopBridge() ? 'PC' : 'Browser and device'} (optional):\n`;
   const [feedback, setFeedback] = useState(feedbackTemplate);
   const path = choice?.kind ?? page;
   const [intro, setIntro] = useState(() => props.initialPage === 'title' && props.presentation.playIntro
@@ -189,7 +192,9 @@ export function LandingScreen(props: LandingProps) {
     });
   }
 
-  if (page === 'solo') return <SoloCareerScreen back={() => navigate('title')} />;
+  if (page === 'solo') return <Suspense fallback={<main className="landing-screen"><p role="status">Opening player career…</p></main>}>
+    <SoloCareerScreen back={() => navigate('title')} />
+  </Suspense>;
 
   return (
     <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`} onKeyDown={event => {
@@ -229,7 +234,10 @@ export function LandingScreen(props: LandingProps) {
                   <span className="hd-career-detail">
                     <span className="hd-career-label">Continue</span>
                     <strong id="hd-career-club" className="gm-menu-club"><ClubWordmark team={props.current.team} compact /></strong>
-                    <span id="hd-career-summary">Season {props.current.season} · {props.current.phase}</span>
+                    <span id="hd-career-summary">Season {props.current.season} · {props.current.phase}
+                      {props.current.record && <span title="League wins and losses"> · {props.current.record}</span>}
+                      {props.current.resumeDetail && <span className="hd-resume-detail">{props.current.resumeDetail}</span>}
+                    </span>
                   </span>
                   <ChevronRight aria-hidden="true" size={20} />
                 </button>
@@ -255,9 +263,14 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
                 <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
               </button>
-              {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
-                <LogOut aria-hidden="true" size={18} />Quit to Desktop
-              </button>}
+              <div className="hd-menu-pair">
+                <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>
+                  <Trophy aria-hidden="true" size={18} />Achievements<ChevronRight aria-hidden="true" size={20} />
+                </button>
+                {desktopBridge() && <button id="hd-title-quit" className="gm-menu-button" onClick={() => desktopBridge()?.quit()}>
+                  <LogOut aria-hidden="true" size={18} />Quit to Desktop
+                </button>}
+              </div>
             </section>
           </div>
 
@@ -274,8 +287,12 @@ export function LandingScreen(props: LandingProps) {
               {cards?.map((card) => (
                 <section key={card.id} className="gm-menu-slot">
                   <h3>{card.name}{card.id === props.activeId && <small> · Current</small>}</h3>
-                  <p>{card.club === card.teamId ? props.teamName({ selectedTeamId: card.teamId, selectedTeamState: null }) : card.club} · Season {card.season} · {card.phase} · {dateLabel(card.savedAt)}</p>
+                  {card.damaged ? <p role="status">Damaged career · {card.backupAt
+                    ? 'Previous copy available · ' + dateLabel(card.backupAt)
+                    : 'No readable previous copy found. You can still import an exported save.'}</p> :
+                  <p>{card.club === card.teamId ? props.teamName({ selectedTeamId: card.teamId, selectedTeamState: null }) : card.club} · Season {card.season} · {card.phase} · {dateLabel(card.savedAt)}</p>}
                   <div className="gm-menu-actions">
+                    {!card.damaged && <>
                     <button className="gm-menu-button gm-menu-primary" disabled={busy} aria-label={`Open ${card.name}`} onClick={() => {
                       if (card.id === props.activeId) props.onContinue(); else void act(() => props.onOpenNamed(card.id));
                     }}>Open</button>
@@ -285,12 +302,13 @@ export function LandingScreen(props: LandingProps) {
                       else props.onExport((await readNamedCareer(card.id)).save);
                       setNotice('Export requested. Check your downloads.');
                     })}>Export</button>
+                    </>}
                     {card.backupAt && <button className="gm-menu-button" disabled={busy} id={`hd-recover-${card.id}`} aria-label={`Recover previous checkpoint for ${card.name}`}
                       onClick={() => void act(async () => {
-                        const checkpoint = await readNamedBackup(card.id);
+                        const checkpoint = await readNamedBackup(card.id, card.damaged);
                         pick({ kind: 'backup', save: checkpoint.save }, careerName(`${checkpoint.name.slice(0, 48)} (Recovered)`, 'Recovered career'));
-                      })}>Recover</button>}
-                    {card.id !== props.activeId && <button className="gm-menu-button" disabled={busy} id={`hd-delete-${card.id}`} aria-label={`Delete ${card.name}`} onClick={() => pick({ kind: 'delete', card })}>Delete</button>}
+                      })}>{card.damaged ? 'Recover as copy' : 'Recover'}</button>}
+                    {!card.damaged && card.id !== props.activeId && <button className="gm-menu-button" disabled={busy} id={`hd-delete-${card.id}`} aria-label={`Delete ${card.name}`} onClick={() => pick({ kind: 'delete', card })}>Delete</button>}
                   </div>
                 </section>
               ))}
@@ -343,9 +361,10 @@ export function LandingScreen(props: LandingProps) {
         )}
         {page === 'playtest' && (
           <section className="gm-menu-pane" aria-labelledby="playtest-heading">
-            <h2 ref={(node) => { focus.current = node; }} id="playtest-heading" tabIndex={-1}>Browser playtest</h2>
+            <h2 ref={(node) => { focus.current = node; }} id="playtest-heading" tabIndex={-1}>{desktopBridge() ? 'Playtest' : 'Browser playtest'}</h2>
             <p>Start a GM career, pick a club and play your first game. Then reload and check you can continue where you left off.</p>
-            <p>This early build is free to test. Saves are stored in this browser. Export a backup in Load Game before changing browsers or clearing site data.</p>
+            <p>{desktopBridge() ? 'Careers are saved as files on this PC. Settings shows the folder.'
+              : 'This early build is free to test. Saves are stored in this browser. Export a backup in Load Game before changing browsers or clearing site data.'}</p>
             <label>Feedback <textarea ref={feedbackField} rows={10} maxLength={4000}
               value={feedback} onChange={(event) => setFeedback(event.target.value)} /></label>
             <p>Copy this note to share with whoever invited you to test. Nothing is sent or saved by this form. Don’t include passwords or private information.</p>
@@ -362,7 +381,31 @@ export function LandingScreen(props: LandingProps) {
             <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
           </section>
         )}
+        {page === 'achievements' && (
+          <section className="gm-menu-pane" aria-labelledby="achievements-heading">
+            <div ref={(node) => { focus.current = node?.querySelector('h2') ?? null; }}><AchievementList id="achievements-heading" /></div>
+            <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
+          </section>
+        )}
+        {page === 'credits' && (
+          <section className="gm-menu-pane hd-credits" aria-labelledby="credits-heading">
+            <h2 ref={(node) => { focus.current = node; }} id="credits-heading" tabIndex={-1}>Credits</h2>
+            <dl>
+              <div><dt>A game by</dt><dd>Rookie Quest Games</dd></div>
+              <div><dt>Version</dt><dd>{__HARDWOOD_VERSION__} <small>({__HARDWOOD_BUILD__})</small></dd></div>
+              <div><dt>Sound and music</dt><dd>Made for this game</dd></div>
+              <div><dt>3D players</dt><dd>Based on free models from the MakeHuman project</dd></div>
+              <div><dt>Built with</dt><dd>{desktopBridge() ? 'React, three.js, Lucide and Electron' : 'React, three.js and Lucide'}</dd></div>
+            </dl>
+            <p className="muted">Every club, player, member of staff and result in Hardwood Champions is made up. The game is not connected with any real league, club or player.</p>
+            <LicenceNotices />
+            <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
+          </section>
+        )}
         {page === 'title' && <footer className="hd-title-footer">
+          <button id="hd-title-credits" className="hd-feedback-action" onClick={() => navigate('credits')}>
+            <Info size={15} aria-hidden="true" />Credits
+          </button>
           <button id="hd-title-playtest" className="hd-feedback-action" onClick={() => navigate('playtest')}>
             <MessageSquare size={15} aria-hidden="true" />Playtest &amp; feedback
           </button>

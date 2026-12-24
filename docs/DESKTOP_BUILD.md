@@ -20,14 +20,16 @@ Status (December 2026): **implemented locally** on branch `ccr-b6847c8c-5exchj`.
 
 | What | Where (Windows) | Format |
 | --- | --- | --- |
-| Named careers (Load Game slots) | `%APPDATA%\Hardwood Dynasty\Saves\careers\<id>.hdcareer` | One JSON file per career: latest checkpoint, previous checkpoint and metadata |
+| Named careers (Load Game slots) | `%APPDATA%\Hardwood Champions\Saves\careers\<id>.hdcareer` | One JSON file per career: latest checkpoint, previous checkpoint and metadata |
 | Which career Continue opens | `…\Saves\careers\selection.json` | `{ "current": "<id>" }` |
 | Autosave slot and solo player careers | `…\Saves\slots\*.hdsave` | Same packed text the browser build stores |
-| Preferences | `%APPDATA%\Hardwood Dynasty\settings.json` | Key/value JSON |
-| Window size, display mode and interface scale | `%APPDATA%\Hardwood Dynasty\window.json` | JSON |
-| Problem reports | `%APPDATA%\Hardwood Dynasty\Logs\problems.log` | Plain text, newest last |
+| Preferences | `%APPDATA%\Hardwood Champions\settings.json` | Key/value JSON |
+| Window size, display mode and interface scale | `%APPDATA%\Hardwood Champions\window.json` | JSON |
+| Problem reports | `%APPDATA%\Hardwood Champions\Logs\problems.log` | Plain text, newest last |
 
-On Linux and Steam Deck the folder is `~/.config/Hardwood Dynasty/`. Settings → Save files shows the exact path and has an **Open save folder** button.
+On Linux and Steam Deck the folder is `~/.config/Hardwood Champions/`. Settings → Save files shows the exact path and has an **Open save folder** button.
+
+**Careers from before the rename.** The program was called Hardwood Dynasty until 23 December 2026 and kept its files in a folder of that name. The first start of Hardwood Champions copies the earlier `Saves` folder, `settings.json` and `window.json` across, checks the copy, and only then uses it. The earlier folder is only read, never changed. If the copy fails (a full disk, say), the game keeps using the earlier folder, notes why in the problem report, and tries again next time. The rules are in `desktop/earlierFolder.cjs`. The app ID, save keys and file types keep their original names.
 
 How saves are kept safe:
 
@@ -40,7 +42,7 @@ How saves are kept safe:
 
 Browser careers do not move across automatically. Use **Export** in the browser build, then **Load Game → Import** in the desktop build. The existing import migrates older save versions.
 
-**Steam Cloud (not set up yet).** When the Steamworks app exists, use Auto-Cloud with root `WinAppDataRoaming` and the subfolder `Hardwood Dynasty/Saves`, matching `*.hdcareer`, `*.hdsave` and `selection.json`. Do not sync the rest of the folder, which holds Chromium caches.
+**Steam Cloud (not set up yet).** The settings to enter, with the upload steps, achievements and overlay, are in [STEAM_SETUP.md](STEAM_SETUP.md).
 
 ## Controller (console-style)
 
@@ -52,7 +54,7 @@ These controls work in every build, browser included. They follow the convention
 | A / ✕ | Select. On a dropdown or number field, A opens it, the D-pad changes the value, A keeps it and B restores the old value. |
 | B / ○ | Back, close a dialog, or return to the Dashboard |
 | X / □ | Delete a character while the on-screen keyboard is open |
-| Y / △ | Jump to the day's main action (Advance One Day, Go to match day, Keep Plan at half-time). A then confirms it. In a live match Y plays and pauses straight away. |
+| Y / △ | Jump to the Continue button (Advance One Day, Go to match day, Go to playoffs) from any front-office page. Where the Continue button is hidden, Y jumps to the page's own next action instead: the next playoff game on the Playoffs page, the first choice of a board meeting or Governor briefing that is due on Board & Finance, or Keep Plan at half-time. A then confirms it. In a live match Y plays and pauses straight away. |
 | LB / L1 | Focus the front-office menu |
 | RB / R1 | Jump to the current page's actions |
 | LT / RT (L2 / R2) | Previous or next front-office page |
@@ -63,7 +65,8 @@ These controls work in every build, browser included. They follow the convention
 - **Match screens.** Live coaching and half-time have no menu, so the first press lands on the main action (Tip Off, Keep Plan) and RB returns to it.
 - **Controller disconnect.** If the pad in use disconnects while a live match is playing, the match pauses and a notice says so. Reconnecting, or using the mouse or keyboard, clears the notice.
 - **Glyphs.** The labels match the pad: A/B with LB/RB for Xbox, ✕/○ with L1/R1 for PlayStation, and A/B with L1/R1 for Steam Input and Steam Deck.
-- **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row (Advance One Day) is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
+- **Continue button.** Every front-office page has one Continue button in the bottom-right corner; see [the dashboard layout note](GM_DASHBOARD_LAYOUT.md). Y reaches it; the D-pad passes it by, so it never interrupts moving through a page.
+- **Focus order.** Up and down visit rows in order, as in TV and console UI toolkits, so a control alone on a row is never skipped. Within rows that overlap, a control in line with the current one wins. Leaving a full-width control lands on the first control of the next row.
 - **Dropdowns and number fields.** Closed, they are passed over like any other control, so a row of them does not trap left and right. In a number field, left and right make small steps and up and down large ones; stepping below the lowest value clears an optional field back to "Auto".
 - **On-screen keyboard.** A on a text field (career, club and player names, searches, kit chest text, feedback) opens a keyboard. The D-pad moves between keys, A types, X deletes, **Done** keeps the text, and B or Menu cancels and restores the old text. It writes into the real field as the player types, so searches filter live and each field keeps its own length limit. A physical keyboard still types while it is open. It is the game's own keyboard, so it does not need Steam's.
 - **Scrolling tables.** A scrolling region that holds controls is not a pad stop itself; the D-pad goes straight to the controls inside it. Before this, the minutes caps on the Staff page could not be reached by pad.
@@ -124,9 +127,9 @@ From the repository root, `npm ci` and `npm test` are unchanged. For the desktop
 cd desktop
 npm ci                 # Electron 45.7.0 + electron-builder 26.18.0, pinned by desktop/package-lock.json
 npm run dev            # builds the web game, then opens it in Electron (windowed in development)
-npm run pack:win       # release/win-unpacked/Hardwood Dynasty.exe (a Steam depot is this folder)
+npm run pack:win       # release/win-unpacked/Hardwood Champions.exe (a Steam depot is this folder)
 npm run pack:win:details   # the same, run on Windows: also writes the icon, name and version into the .exe
-npm run pack:linux     # release/linux-unpacked/hardwood-dynasty
+npm run pack:linux     # release/linux-unpacked/hardwood-champions
 npm run test:e2e       # end-to-end desktop test (needs a display: xvfb-run -a on Linux)
 npm run test:packaged  # starts the packaged game for this platform and plays a disposable career
 SOAK_SEASONS=25 npm run test:soak   # plays many seasons through the game's screens and records save size, timings and memory
@@ -141,9 +144,9 @@ Containers that run as root also need `ELECTRON_EXTRA_ARGS=--no-sandbox` for the
 `.github/workflows/build.yml` runs two desktop jobs on every pull request and on `main`:
 
 - `desktop` (Linux): the end-to-end test, then it packages the Linux folder and runs the packaged smoke test.
-- `desktop-windows` (Windows): the same end-to-end test, then it packages the Windows folder with the `.exe` details, runs the packaged smoke test against `Hardwood Dynasty.exe`, and keeps the folder as a download.
+- `desktop-windows` (Windows): the same end-to-end test, then it packages the Windows folder with the `.exe` details, runs the packaged smoke test against `Hardwood Champions.exe`, and keeps the folder as a download.
 
-The download is the artifact **Hardwood-Dynasty-Windows-unsigned** on the workflow run's page in GitHub Actions. It is kept for 14 days. Unzip it and run `Hardwood Dynasty.exe`. It is unsigned, so Windows SmartScreen will warn before it starts. It is a playtest build, not a release.
+The download is the artifact **Hardwood-Champions-Windows-unsigned** on the workflow run's page in GitHub Actions. It is kept for 14 days. Unzip it and run `Hardwood Champions.exe`. It is unsigned, so Windows SmartScreen will warn before it starts. It is a playtest build, not a release.
 
 ## Verified so far (Linux container, virtual display)
 

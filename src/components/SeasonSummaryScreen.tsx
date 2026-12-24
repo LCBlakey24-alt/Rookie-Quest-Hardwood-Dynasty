@@ -5,6 +5,8 @@ import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Standing, Team } from '../types/basketball';
 import type { SeasonChampionRecord } from '../types/careerSave';
 import { clubTitles } from '../game/clubTitles';
+import { ClubMark } from './ClubMark';
+import { Meter } from './Figures';
 
 type SeasonSummaryScreenProps = {
   gamesPlayed: number;
@@ -36,6 +38,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
   const titleCount = (team: Team) => clubTitles(team, titles?.archived, titles && { seasonNumber: titles.season, championTeamId: champion?.standing.teamId });
 
   if (!champion) {
+    const race = results?.length ? mvpRace(results, standings, 8) : [];
     return (
       <section className="season-summary-screen">
         <div className="screen-heading">
@@ -50,6 +53,22 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
           {regularSeasonComplete && league !== 'IB2' && <SummaryCard label="Playoffs" value={playoffGames.toString()} helper={bracket?.playIn ? `Games played · ${playInGames} separate Play-In games` : 'Games played'} />}
           <SummaryCard label="Your record" value={userStanding?.played ? `${userStanding.wins}–${userStanding.losses}` : '—'} helper={userStanding?.played ? `${userStanding.played} club games played` : 'No club games played'} />
         </section>
+        {gamesPlayed > 0 && <section className="season-summary-panels">
+          <article className="panel season-summary-panel" aria-label="Table so far">
+            <div className="panel-header"><div><p className="eyebrow">Regular season</p><h3>The table so far</h3></div>
+              {userPosition && <span className="chip">You are {ordinal(userPosition)}</span>}</div>
+            <Meter value={gamesPlayed} max={totalGames} />
+            <MiniStandingList standings={standings.slice(0, 8)} userTeamId={userTeamId} teams={teams} />
+          </article>
+          {race.length > 0 && <article className="panel season-summary-panel" aria-label="Most valuable player race">
+            <div className="panel-header"><div><p className="eyebrow">Season awards</p><h3>MVP race</h3></div><span className="chip">Decided at season end</span></div>
+            <ol className="award-race">{race.map((line) => <li key={line.playerId}>
+              <strong>{line.name}<small>{line.teamName}</small></strong>
+              {([['PTS', line.points], ['REB', line.rebounds], ['AST', line.assists]] as const).map(([label, total]) =>
+                <span key={label}><b>{(total / line.games).toFixed(1)}</b><small>{label}</small></span>)}
+            </li>)}</ol>
+          </article>}
+        </section>}
       </section>
     );
   }
@@ -63,12 +82,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
         </div>
         <span className="chip">{seasonVerdict}</span>
       </div>
-
-      <article className="panel champion-panel season-champion-panel">
-        <p className="eyebrow">{league} Champion</p>
-        <h3>{champion.standing.teamName}</h3>
-        <p className="muted">{league === 'IB2' ? 'The regular-season winner earned the first promotion spot.' : 'Seed ' + champion.seed + ' completed the postseason and lifted the title.'}</p>
-      </article>
 
       <section className="season-summary-grid">
         <SummaryCard label="Season Verdict" value={seasonVerdict} helper={getSeasonVerdictHelper(seasonVerdict)} />
@@ -84,7 +97,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
               <p className="eyebrow">Season Awards</p>
               <h3>League honours</h3>
             </div>
-            <span className="chip">Immersion</span>
           </div>
           <div className="assistant-notes">
             <SeasonNote title="MVP" body={awards.mvp} />
@@ -99,7 +111,6 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
               <p className="eyebrow">Campaign Review</p>
               <h3>Season story</h3>
             </div>
-            <span className="chip">Narrative</span>
           </div>
           <div className="assistant-notes">
             <SeasonNote title="Champion" body={`${champion.standing.teamName} ended the year as ${league} champions from seed ${champion.seed}.`} />
@@ -114,11 +125,10 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
               <p className="eyebrow">Franchise Legacy</p>
               <h3>Historical context</h3>
             </div>
-            <span className="chip">Legacy</span>
           </div>
           <div className="assistant-notes">
-            <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${titleCount(userTeam)} titles since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
-            <SeasonNote title="Champion context" body={championTeam ? `${championTeam.shortName} now stand on ${titleCount(championTeam)} all-time titles.` : 'Champion data unavailable.'} />
+            <SeasonNote title={userTeam?.name ?? 'Your team'} body={userTeam ? `${titleCount(userTeam)} league ${titleCount(userTeam) === 1 ? 'title' : 'titles'} since ${userTeam.foundedYear}.` : 'Legacy unavailable.'} />
+            <SeasonNote title="Champion context" body={championTeam ? `${championTeam.name} now have ${titleCount(championTeam)} league ${titleCount(championTeam) === 1 ? 'title' : 'titles'}.` : 'Champion data unavailable.'} />
             <SeasonNote title="Club icons" body={userTeam?.historicPlayers.length ? userTeam.historicPlayers.join(' · ') : 'No club icons listed.'} />
           </div>
         </article>
@@ -133,7 +143,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
             </div>
             <span className="chip">Final Table</span>
           </div>
-          <MiniStandingList standings={topFour} userTeamId={userTeamId} />
+          <MiniStandingList standings={topFour} userTeamId={userTeamId} teams={teams} />
         </article>
 
         <article className="panel season-summary-panel">
@@ -144,7 +154,7 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
             </div>
             <span className="chip">Qualified</span>
           </div>
-          <MiniStandingList standings={playoffCut} userTeamId={userTeamId} showPointDifference />
+          <MiniStandingList standings={playoffCut} userTeamId={userTeamId} teams={teams} showPointDifference />
         </article>
       </section>
 
@@ -156,14 +166,17 @@ export function SeasonSummaryScreen({ gamesPlayed, results, playoffResults, stan
           </div>
           <span className="chip">{playoffResults.length} games</span>
         </div>
-        <div className="season-result-list">
-          {playoffResults.map((result) => (
-            <div className="season-result-row" key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`}>
-              <strong>{result.homeScore} - {result.awayScore}</strong>
-              <span>{isPlayInGame(result) ? 'Play-In · ' : ''}{result.summary}</span>
-            </div>
-          ))}
-        </div>
+        <ol className="result-tiles">
+          {playoffResults.map((result) => <li key={result.fixtureId ?? `${result.homeTeamId}-${result.awayTeamId}`} className="bracket-match" title={result.summary}>
+            {isPlayInGame(result) && <p><span>Play-In</span></p>}
+            {([[result.homeTeamId, result.homeScore], [result.awayTeamId, result.awayScore]] as const).map(([teamId, score]) => {
+              const name = teams.find((team) => team.id === teamId)?.name ?? teamId;
+              return <div key={teamId} className={`bracket-club${teamId === userTeamId ? ' user-team' : ''}`} data-lost={teamId !== result.winnerTeamId || undefined}>
+                <ClubMark standing={{ teamId, teamName: name }} teams={teams} size={26} /><strong>{name}</strong><b>{score}</b>
+              </div>;
+            })}
+          </li>)}
+        </ol>
       </article>
     </section>
   );
@@ -186,7 +199,7 @@ function getSeasonAwards(teams: Team[], standings: Standing[], championTeamId?: 
   return {
     mvp,
     bestDefence: defence ? `${defence.teamName} · ${(defence.pointsAgainst / defence.played).toFixed(1)} points conceded per game` : 'No completed games.',
-    championCoach: championCoachTeam ? `${championCoachTeam.name} staff win Coach of the Year momentum award.` : 'Champion pending.',
+    championCoach: championCoachTeam ? `The ${championCoachTeam.name} coaching staff, for winning the title.` : 'Champion pending.',
   };
 }
 
@@ -215,14 +228,14 @@ function SeasonNote({ body, title }: { body: string; title: string }) {
   );
 }
 
-function MiniStandingList({ showPointDifference = false, standings, userTeamId }: { showPointDifference?: boolean; standings: Standing[]; userTeamId: string }) {
+function MiniStandingList({ showPointDifference = false, standings, userTeamId, teams }: { showPointDifference?: boolean; standings: Standing[]; userTeamId: string; teams?: Team[] }) {
   return (
     <div className="league-mini-list">
       {standings.map((standing, index) => (
         <div className={standing.teamId === userTeamId ? 'league-mini-row user-team' : 'league-mini-row'} key={standing.teamId}>
           <span>{index + 1}</span>
-          <span className="team-dot" style={{ background: standing.primaryColor }} />
-          <strong>{standing.shortName}</strong>
+          <ClubMark standing={standing} teams={teams} />
+          <strong>{standing.teamName}</strong>
           <em>{showPointDifference ? `${standing.pointDifference >= 0 ? '+' : ''}${standing.pointDifference}` : `${standing.wins}-${standing.losses}`}</em>
         </div>
       ))}

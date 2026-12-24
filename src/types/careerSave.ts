@@ -46,6 +46,7 @@ export type ArchivedPlayerStint = Pick<SeasonPlayerRow, 'teamId' | 'playerId' | 
 };
 
 export type SeasonResultArchive = {
+  managedClubId?: string; // Older seasons can be identified from their player lines or board records.
   competitionRulesId?: CompetitionRulesId;
   seasonNumber: number;
   regularSeasonResults: ArchivedGame[];
@@ -77,6 +78,7 @@ export type FreeAgentEntry = {
 };
 
 export type RivalSigning = {
+  source?: 'draft' | 'market';
   teamId: string;
   player: Player;
   startsIn: number;
@@ -94,6 +96,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  transferMarket?: import('../game/transferRegistry').TransferBook;
   boardEmployment?: import('../game/boardEmployment').BoardEmployment;
   boardDirectors?: Record<string, import('../game/boardDirectors').DirectorOffice>;
   boardReviews?: (Pick<import('../game/boardEmployment').BoardEmployment, 'clubId' | 'season' | 'review' | 'wins' | 'targetWins' | 'ledger'> & { clubName: string })[];
@@ -120,6 +123,7 @@ export type CareerHistory = {
   developmentFund?: { season: number; balance: number };
   campResults?: CampResult[];
   gmCommunications?: GMCommunications;
+  renewalTalk?: import('../game/renewalTalks').RenewalTalk;
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;
   fixtureUniforms?: import('../game/fixtureUniforms').FixtureUniforms;
@@ -136,7 +140,10 @@ export type CareerHistory = {
   completedClubTrades?: CompletedClubTrade[];
   medicalFund?: { season: number; balance: number };
   rivalRosters?: Record<string, Player[]>;
-  rivalRollover?: { season: number; retired: number; renewed: number; signings: number; released: number };
+  rivalRollover?: {
+    season: number; retired: number; renewed: number; signings: number; released: number;
+    marketSignings?: number; coverSignings?: number; developed?: number; rebuilding?: number; contending?: number;
+  };
   portraitCohort?: CareerPortraits;
   prospectIntakeSeason?: number;
   talentSeed?: number;
@@ -145,11 +152,16 @@ export type CareerHistory = {
   freeAgentMarket?: FreeAgentEntry[];
   replacementWageLimit?: number;
   clubBudgetVersion?: 1;
+  /** Each club's distance from its opening reputation. Clubs that have not moved are left out. */
+  clubReputation?: Record<string, number>;
+  /** What last season did to the managed club's reputation. */
+  lastReputation?: import('../game/clubReputation').SeasonReputation;
   leagueBudgetGrowth?: Partial<Record<CompetitionRulesId, number>>;
   clubBudgetAward?: { clubId: string; rules: CompetitionRulesId };
   champions: SeasonChampionRecord[];
   standingsArchive: SeasonStandingArchive[];
   resultArchive: SeasonResultArchive[];
+  replayArchive?: import('../game/replayArchive').ArchivedRecording[];
   managerRecord: ManagerCareerRecord;
 };
 

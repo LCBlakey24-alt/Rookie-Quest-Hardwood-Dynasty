@@ -13,19 +13,47 @@ const { teams } = await server.ssrLoadModule('/src/data/teams.ts');
 const { getPlayerContract, getTeamAnnualWages } = await server.ssrLoadModule('/src/game/contracts.ts');
 const [selectedTeam] = teams;
 const userStanding = { teamId: selectedTeam.id, wins: 4, losses: 2, played: 6 };
-const render = (props = {}) => renderToStaticMarkup(createElement(BoardFinanceScreen, {
+const { CurrencyContext } = await server.ssrLoadModule('/src/components/useCurrency.ts');
+const { currencyCodes, currencyFor, currencyChoice } = await server.ssrLoadModule('/src/game/currency.ts');
+const { leagueKeys, competitions } = await server.ssrLoadModule('/src/data/competitions.ts');
+const render = (props = {}, code = 'GBP') => renderToStaticMarkup(createElement(CurrencyContext.Provider,
+  { value: code }, createElement(BoardFinanceScreen, {
   boardConfidence: 49, tradeWindow: 'closed', selectedTeam, standings: [userStanding], userStanding, ...props,
-}));
+})));
 
-test('prototype leagues show neutral model units and earned facts without replacing existing contract currency', () => {
-  const html = render({ prototypeUnits: true });
-  const annualWages = new Intl.NumberFormat('en-GB').format(getTeamAnnualWages(selectedTeam));
-  assert.ok(html.includes(`${annualWages} FU`));
+test('all clubs have real league currencies and displayed wage limits round-trip exactly', async () => {
+  const { openingClubBudget } = await server.ssrLoadModule('/src/game/clubBudgets.ts');
+  for (const league of leagueKeys) {
+    const { teams: clubs, id } = competitions[league];
+    assert.ok(currencyCodes.includes(currencyFor('league', league).code), league);
+    for (const team of clubs) {
+      const budget = openingClubBudget(team, id);
+      for (const code of currencyCodes) {
+        const { convert, fromInput } = currencyFor(code, league);
+        for (const value of [budget.limit, budget.payroll, budget.room, 10001, 249999]) {
+          assert.equal(fromInput(convert(value)), value, team.id + ' / ' + code);
+        }
+      }
+      assert.deepEqual(openingClubBudget(team, id), budget);
+    }
+  }
+  for (const invalid of [undefined, null, 'FU', 'constructor', 'usd', {}]) assert.equal(currencyChoice(invalid), 'league');
+  assert.equal(currencyChoice('CAD'), 'CAD');
+  const usd = currencyFor('league', 'NABL');
+  assert.equal(usd.exact(-18), '-$22.50');
+  assert.ok(Number.isNaN(usd.fromInput(12500.01)));
+  assert.equal(usd.boardLetter('Over by £1,100. Limit £2,000,000.'), 'Over by $1,375. Limit $2,500,000.');
+  assert.equal(currencyFor('league', 'IB2').code, 'EUR');
+  assert.equal(currencyFor('league', 'JPL').code, 'JPY');
+});
+
+test('board facts and payroll reflect the selected display currency', () => {
+  const html = render({}, 'USD');
+  assert.ok(html.includes(currencyFor('USD').exact(getTeamAnnualWages(selectedTeam))));
   assert.ok(html.includes('4–2'));
   assert.ok(html.includes('49%'));
-  assert.match(html, /in-game finance units \(FU\), not local currency/);
-  assert.equal((html.match(/£/g) ?? []).length, 0);
-  assert.doesNotMatch(html, /Recommended focus|Recruitment stance|Prioritise|should focus/i);
+  assert.ok(html.includes('Amounts in USD'));
+  assert.doesNotMatch(html, /£|\bFU\b|Prototype|Recommended focus|Recruitment stance|Prioritise|should focus/i);
 });
 
 test('the starter-league finance presentation keeps the pound sign and labels balances as estimates', () => {
@@ -57,6 +85,6 @@ test('wage action separates the release maximum from the remaining shortfall and
   const protectedTeam = { ...nine, roster:nine.roster.slice(0,8).map(p=>({...p,nextSeasonContract:p.contract})) };
   const late = render({...props,selectedTeam:protectedTeam,employment:{...employment,played:19,wageReview:{openedAt:19,deadline:22,status:'Open'}}});
   assert.match(late, /No player can be released/);
-  assert.match(late, /The domestic trade window is closed/);
+  assert.match(late, /The trade window is closed/);
   assert.doesNotMatch(late, /Open Trade Centre|Review contracts/);
 });

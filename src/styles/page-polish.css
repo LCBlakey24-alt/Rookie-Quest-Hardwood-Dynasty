@@ -1,0 +1,84 @@
+/* Small layout fixes from the full-game screenshot review (December 2026). */
+
+/* Academy prospects: each fact on its own line, not run together. */
+.box-score-row .academy-meta { display: block; margin-top: .15rem; }
+
+/* Free agents: the same row as the academy list above it. Each fact on its own line under the name,
+   and both actions in one group that fits their labels (the box-score grid gave each a 4rem column). */
+.box-score-row > .free-agent-info > span:not(.scouting-player-name) { display: block; margin-top: .15rem; }
+
+/* Contracts: a face, the details, three figures and the actions. */
+.gm-career-view .box-score-row.contract-row { grid-template-columns: 3.4rem minmax(0, 1fr) 5.2rem 4.6rem 7rem 16.5rem; gap: .3rem 1.1rem; align-items: center; padding-block: .85rem; }
+.contract-row .player-portrait { width: 100%; height: auto; aspect-ratio: 5 / 6; align-self: start; border: 0; border-radius: 3px; }
+.contract-row-info > strong { font-size: 1.05rem; }
+.contract-row-info > span { display: block; margin-top: .12rem; }
+.contract-row-info > details > summary { width: fit-content; color: var(--ui-10); font-size: .88rem; }
+.contract-row .stat-block { min-width: 0; }
+.contract-row .stat-block strong { white-space: nowrap; }
+.contract-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+.contract-row-actions > .option-button { width: 100%; min-height: 2.25rem; margin: 0; padding-inline: .5rem; }
+@media (max-width: 1300px) {
+  .gm-career-view .box-score-row.contract-row { grid-template-columns: 3.4rem repeat(3, minmax(0, 1fr)); }
+  .contract-row-info { grid-column: 2 / -1; }
+  .contract-row .stat-block:nth-of-type(2) { grid-column: 2; }
+  .contract-row-actions { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+}
+
+/* League table: club name above its country and table status. */
+.standings-team-cell > div > :is(strong, span) { display: block; }
+.standings-team-cell > div > span { margin-top: .1rem; }
+
+/* Playoff bracket: club name above its record. */
+.seed-team > div > :is(strong, span) { display: block; }
+.seed-team > div > span { margin-top: .1rem; }
+
+/* A main action that cannot be used yet must look unavailable, whatever the club colours. */
+.primary-action:disabled { opacity: .42 !important; filter: grayscale(.7); box-shadow: none !important; }
+
+/* Training calendar: dates outside the club's training window are dimmed. */
+.full-month-cell[data-outside] { opacity: .45; }
+
+/* Roster: the position dropdown gets its own room instead of running into the age. */
+.roster-table .roster-row {
+  grid-template-columns: minmax(12rem, 1.65fr) 4.9rem 2.6rem minmax(4.4rem, .65fr) 2.5rem 2.5rem minmax(5.5rem, .8fr) minmax(4.5rem, .7fr) minmax(7rem, .8fr);
+}
+.roster-row > .position-pill { min-width: 0; }
+.roster-row > .position-pill select { box-sizing: border-box; width: 100%; max-width: 100%; }
+
+/* Compact masthead on every page except the Dashboard: the club stays identified,
+   but the page itself starts much higher up on a 1080p monitor or a Steam Deck. */
+.club-branded .hero-card.gm-club-header[data-compact] {
+  min-height: 0;
+  padding: .4rem .9rem;
+  gap: .3rem .9rem;
+}
+.club-branded .gm-club-header[data-compact] > :first-child { width: 2.6rem !important; height: 2.6rem !important; }
+.club-branded .gm-club-header[data-compact] .club-identity-heading { font-size: clamp(1.2rem, 1.55vw, 1.65rem); line-height: 1.05; }
+/* Every club's wordmark font has its own line height; a fixed title box keeps the header the same height for all clubs. */
+.gm-club-header[data-compact] .gm-club-title { block-size: 2.9rem; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.gm-club-header[data-compact] .club-wordmark-place { display: inline; margin: 0 .45em 0 0; font-size: max(.68rem, .42em); vertical-align: .18em; }
+.gm-club-header[data-compact] .gm-club-title p { margin-top: .08rem; font-size: .76rem; }
+.gm-club-header[data-compact] .gm-club-record { padding-inline-start: .8rem; }
+.gm-club-header[data-compact] .gm-club-record dt { font-size: .68rem; }
+.gm-club-header[data-compact] .gm-club-record dd { font-size: 1.1rem; margin: 0; }
+.gm-club-header[data-compact] .gm-phone-quick { padding-block: .25rem; }
+
+/* Autosave runs after every action and every few live plays, so its note floats: taking up room pushed the whole page down and back.
+   The wait keeps a save that finishes at once from flashing. */
+.saving-note {
+  position: fixed; inset-inline: 0; bottom: 1.25rem; z-index: 60; width: max-content; margin: 0 auto; padding: .45rem .8rem; pointer-events: none;
+  border: 1px solid var(--ui-6); background: rgb(10 16 24 / .94); color: var(--ui-10); font-size: .85rem; animation: saving-note-in .01s .4s backwards;
+}
+.controller-input .saving-note { bottom: 5rem; }
+@keyframes saving-note-in { from { opacity: 0; } }
+
+/* Playoffs: the same page for every league. Actions sit in one row, and the stage grid fits three to six rounds. */
+
+/* League: one table per conference or division, stacked, with the same columns everywhere. */
+.league-screen .league-table-panel + .league-table-panel { margin-top: 1rem; }
+.league-screen .table-zone { white-space: nowrap; }
+.league-screen .table-zone[data-zone="Playoffs"],
+.league-screen .table-zone[data-zone="Promotion"],
+.league-screen .table-zone[data-zone="Promotion playoffs"] { color: var(--hd-success); }
+.league-screen .table-zone[data-zone="Play-In"] { color: var(--hd-warning); }
+.league-screen .table-zone[data-zone="Relegation"] { color: var(--hd-danger, #f87171); }

@@ -1,5 +1,5 @@
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, PlayerDevelopmentChange, Standing, Team } from '../types/basketball';
 
@@ -16,6 +16,7 @@ type InboxMessage = {
 };
 
 type InboxScreenProps = {
+  transferDecisions?: ReactNode;
   boardConfidence: number;
   currentRound: number;
   focusMode: 'My Team' | 'League';
@@ -25,12 +26,15 @@ type InboxScreenProps = {
   nextAwayTeam: Team | null;
   nextHomeTeam: Team | null;
   selectedTeam: Team;
+  /** Companies asking for a place now, each in one line. */
+  sponsorRequests?: { id: string; line: string }[];
   standings: Standing[];
   userStanding: Standing | undefined;
   onNavigate: (view: 'Dashboard' | 'Tactics' | 'Development' | 'Board & Finance' | 'Contracts' | 'Results') => void;
 };
 
 export function InboxScreen({
+  transferDecisions,
   boardConfidence,
   currentRound,
   focusMode,
@@ -40,6 +44,7 @@ export function InboxScreen({
   nextAwayTeam,
   nextHomeTeam,
   selectedTeam,
+  sponsorRequests,
   standings,
   userStanding,
   onNavigate,
@@ -55,9 +60,10 @@ export function InboxScreen({
     nextAwayTeam,
     nextHomeTeam,
     selectedTeam,
+    sponsorRequests,
     standings,
     userStanding,
-  }), [boardConfidence, currentRound, focusMode, latestConditionReport, latestDevelopmentReport, latestResult, nextAwayTeam, nextHomeTeam, selectedTeam, standings, userStanding]);
+  }), [boardConfidence, currentRound, focusMode, latestConditionReport, latestDevelopmentReport, latestResult, nextAwayTeam, nextHomeTeam, selectedTeam, sponsorRequests, standings, userStanding]);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [snoozedIds, setSnoozedIds] = useState<string[]>([]);
@@ -135,6 +141,7 @@ export function InboxScreen({
         </div>
       </article>}
 
+      {transferDecisions}
       <article className="panel gm-inbox-panel">
         <div className="gm-inbox-toolbar">
           <div className="gm-inbox-filters" role="group" aria-label="Show messages">
@@ -207,6 +214,7 @@ function createInboxMessages({
   nextAwayTeam,
   nextHomeTeam,
   selectedTeam,
+  sponsorRequests = [],
   standings,
   userStanding,
 }: CreateInboxInput): InboxMessage[] {
@@ -259,7 +267,7 @@ function createInboxMessages({
   const injuryReports = latestConditionReport.filter((report) => report.injury);
   const tiredReports = latestConditionReport.filter((report) => !report.injury && report.nextFatigue >= 65);
   const expiringContracts = selectedTeam.roster
-    .filter((player) => player.contract && (player.contract.status === 'Expiring' || player.contract.status === 'Renewal Needed' || player.contract.yearsRemaining <= 1))
+    .filter((player) => !player.loan && !player.nextSeasonContract && player.contract && (player.contract.status === 'Expiring' || player.contract.status === 'Renewal Needed' || player.contract.yearsRemaining <= 1))
     .sort((a, b) => (a.contract?.yearsRemaining ?? 99) - (b.contract?.yearsRemaining ?? 99))
     .slice(0, 3);
 
@@ -313,6 +321,17 @@ function createInboxMessages({
     dueRound: boardConfidence < 55 ? currentRound + 1 : undefined,
   });
 
+  if (sponsorRequests.length) {
+    messages.push({
+      id: `sponsors-${sponsorRequests.map(({ id }) => id).join('/')}`,
+      type: 'Board',
+      title: sponsorRequests.length === 1 ? 'A company wants to sponsor the club' : `${sponsorRequests.length} companies want to sponsor the club`,
+      body: `${sponsorRequests.map(({ line }) => line).join(' ')} Answer them under Sponsors in Arena operations.`,
+      tag: 'Sponsors',
+      priority: 'Normal',
+    });
+  }
+
   if (nextHomeTeam && nextAwayTeam) {
     messages.push({
       id: `next-fixture-${nextHomeTeam.id}-${nextAwayTeam.id}`,
@@ -340,7 +359,7 @@ function createInboxMessages({
     title: `League position: ${getOrdinalPosition(leaguePosition)}`,
     body: `${selectedTeam.name} have a ${userStanding.wins}-${userStanding.losses} record with ${userStanding.pointDifference >= 0 ? '+' : ''}${userStanding.pointDifference} point difference.`,
     tag: 'Table',
-    priority: leaguePosition > 0 && leaguePosition > Math.ceil(standings.length / 2) ? 'Normal' : 'Low',
+    priority: userStanding?.played && leaguePosition > Math.ceil(standings.length / 2) ? 'Normal' : 'Low',
   });
 
   const weightedMessages = focusMode === 'My Team'

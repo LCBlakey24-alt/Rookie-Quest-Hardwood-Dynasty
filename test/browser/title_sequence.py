@@ -40,10 +40,24 @@ with sync_playwright() as pw:
     expect(skip).to_have_count(0)
     # At laptop resolution the TV layout keeps a returning club, every main action
     # and Skip inside the viewport. The studio reveals the actual menu wordmark.
-    page.get_by_role('button', name='Settings', exact=True).click()
-    page.get_by_role('button', name='TV', exact=True).click()
-    page.get_by_role('button', name='Back to main menu').click()
-    assert page.evaluate('document.documentElement.scrollHeight === innerHeight')
+    # The desktop game adds Quit to the last row, so a stand-in is measured as well.
+    sizes = ((1280, 800), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (1280, 720))
+    for layout in ('Standard', 'Compact', 'Extra compact', 'TV'):
+        page.get_by_role('button', name='Settings', exact=True).click()
+        page.get_by_role('group', name='Interface layout').get_by_role('button', name=layout, exact=True).click()
+        page.get_by_role('button', name='Back to main menu').click()
+        for quit_row in (False, True):
+            if quit_row:
+                page.evaluate("""() => { const row = document.querySelector('#hd-title-achievements'), quit = row.cloneNode(true);
+                  quit.id = 'hd-title-quit'; quit.childNodes[1].data = 'Quit to Desktop'; quit.lastChild.remove(); row.after(quit); }""")
+            for width, height in sizes:
+                page.set_viewport_size({'width': width, 'height': height})
+                page.wait_for_timeout(120)
+                case = (layout, quit_row, width, height)
+                assert page.evaluate('() => { scrollTo(0, 9999); const moved = scrollY; scrollTo(0, 0); return moved; }') == 0, case
+                rows = page.locator('.gm-title-menu .gm-menu-button').evaluate_all('rows => rows.map(row => [row.id, row.getBoundingClientRect().height, row.scrollWidth - row.clientWidth])')
+                assert all(row[1] >= (44 if layout == 'TV' else 40) and row[2] <= 1 for row in rows), (case, rows)
+        page.locator('#hd-title-quit').evaluate('row => row.remove()')
     page.evaluate("sessionStorage.removeItem('hardwood-dynasty-opening-seen')")
     page.reload()
     expect(skip).to_be_focused()

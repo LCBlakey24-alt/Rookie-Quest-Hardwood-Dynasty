@@ -48,7 +48,7 @@ export function PlaybookReportPanel({ game, teamId, openTactics }: { game: Simul
                 : livePair.available > 0 ? ' No field-goal attempts with the pair on court.' : ''}</p>
           </div>] : [])}
         </section>}
-        <button type="button" className="secondary-action" onClick={openTactics}>Review playbook and rotation</button>
+        <div className="page-actions"><button type="button" className="secondary-action" onClick={openTactics}>Review playbook and rotation</button></div>
       </>}
     </article>
   );

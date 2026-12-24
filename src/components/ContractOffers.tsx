@@ -1,7 +1,10 @@
-import { budgetMoney } from '../game/clubBudgets';
-import { isBSBLRules } from '../game/competitionRules';
+import { useCurrency } from './useCurrency';
+import { EmptyPlayerCard, PlayerCard } from './Figures';
+import { PlayerPortrait } from './PlayerPortrait';
+import { WageInput } from './WageInput';
 import { useState } from 'react';
 import { contractMinutes, type ContractTerms } from '../game/freeAgents';
+import { transferAgent } from '../game/transferAgents';
 import { contractNegotiationOpen, contractOfferPreview, contractTargets, offerTermsLabel,
   visibleContractReply, type NegotiationContext } from '../game/contractNegotiation';
 
@@ -13,11 +16,8 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
   onConfirm: () => void; onWithdraw: () => void; initialPlayerId?: string;
 }) {
   const { history, clock, offseason, blocked } = context;
-  const prototypeUnits = history.clubBudgetVersion === 1 && !isBSBLRules(history.competitionRulesId);
-  const exact = (value: number) => budgetMoney(value, prototypeUnits);
-  const describeTerms = (terms: ContractTerms) => prototypeUnits
-    ? `${exact(terms.annualWage)}/year · ${terms.yearsRemaining} year${terms.yearsRemaining === 1 ? '' : 's'} · ${terms.promisedMinutes} min/game`
-    : offerTermsLabel(terms);
+  const { exact } = useCurrency();
+  const describeTerms = (terms: ContractTerms) => offerTermsLabel(terms, exact);
   const market = [...contractTargets(context)].sort((a, b) => a.player.name.localeCompare(b.player.name, 'en-GB') || a.player.id.localeCompare(b.player.id));
   const [selection, setSelection] = useState<{ id: string; terms: ContractTerms } | undefined>(() =>
     initialPlayerId && market.some(({ player }) => player.id === initialPlayerId) ? { id: initialPlayerId, terms: blankTerms } : undefined);
@@ -36,13 +36,19 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
     setSelection((currentSelection) => currentSelection && { ...currentSelection, terms: { ...currentSelection.terms, ...terms } });
   }
 
-  return <section className="panel trade-centre" aria-label="Contract Offers">
+  const chosen = selection && market.find(({ player }) => player.id === selection.id)?.player;
+
+  return <section className="trade-centre" aria-label="Contract Offers">
+    <div className="screen-heading"><div>
+    <p className="eyebrow">Recruitment · Free agents</p>
     <h3>Contract Offers</h3>
     <p className="muted">{offseason ? `Negotiate now for Season ${clock.season + 1}. Replies arrive immediately in the offseason.`
       : 'Free agents reply after the next simulated day. A player can still sign elsewhere if you advance through a fixture.'}</p>
+    </div><span className="chip">{market.length} available</span></div>
     {blocked && <p role="status">Offers are paused. Finish the current game or advance to the next preparation day.</p>}
     {current && (active || current.closed === 'signed') && <article className="panel" aria-label="Negotiation status">
       <h4>{current.playerName}</h4>
+      <p className="muted">Agent · {transferAgent({ id: current.playerId }).name}</p>
       <p>{describeTerms(current.terms)} · {exact(current.terms.annualWage * current.terms.yearsRemaining)} total</p>
       {current.closed === 'signed' ? <p role="status">Signed · Starts Season {current.startsSeason}</p> :
         waiting ? <p role="status">Awaiting the player’s reply · Next simulated day</p> : <>
@@ -62,7 +68,8 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
       </p>}
     </article>}
     {current && !active && !current.closed && <p role="status">The previous offer has expired. No contract was signed.</p>}
-    <fieldset className="trade-form" disabled={lock}>
+    <div className="offer-board">
+    <fieldset className="panel trade-form" disabled={lock}>
       <legend>Make an offer</legend>
       <div className="option-row">
         <label>Free agent <select value={selection?.id ?? ''} onChange={(event) => choosePlayer(event.target.value)}>
@@ -70,10 +77,12 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
           {market.map(({ player }) => <option key={player.id} value={player.id}>{player.name} · {player.position}</option>)}
         </select></label>
       </div>
+      {!selection && <EmptyPlayerCard>Choose a player from the list to set a wage, a length and a promise of minutes.</EmptyPlayerCard>}
       {selection && <>
+        {chosen && <PlayerCard player={chosen} facts={[['Agent', transferAgent({ id: chosen.id }).name]]} />}
         <div className="option-row contract-term-inputs">
-          <label>Annual salary ({prototypeUnits ? 'FU' : '£'}) <input type="number" min={1000} max={1000000} step={1000} value={selection.terms.annualWage || ''}
-            onChange={(event) => patch({ annualWage: Number(event.target.value) })} /></label>
+          <WageInput key={selection.id} label="Annual salary" minimum={1000} maximum={1000000} step={1000}
+            value={selection.terms.annualWage} onChange={annualWage => patch({ annualWage })} />
           <label>Contract length <select value={selection.terms.yearsRemaining}
             onChange={(event) => patch({ yearsRemaining: Number(event.target.value) as ContractTerms['yearsRemaining'] })}>
             <option value={1}>1 year</option><option value={2}>2 years</option><option value={3}>3 years</option>
@@ -90,7 +99,17 @@ export function ContractOffers({ context, onSubmit, onConfirm, onWithdraw, initi
 
         </> : <p className="warning">Use whole {exact(1000)} increments and valid terms for an available player.</p>}
       </>}
-      <button className="option-button" type="button" disabled={!preview?.offered.approved} onClick={() => selection && onSubmit(selection.id, selection.terms)}>Send contract offer</button>
+      <button className="primary-action" type="button" disabled={!preview?.offered.approved} onClick={() => selection && onSubmit(selection.id, selection.terms)}>Send contract offer</button>
     </fieldset>
+    <article className="panel offer-market" aria-label="Available free agents">
+      <div className="panel-header"><h3>Available now</h3><span className="muted">A to Z</span></div>
+      {market.length ? <ul className="person-list">{market.map(({ player }) => <li key={player.id}>
+        <button type="button" aria-pressed={selection?.id === player.id} disabled={lock} onClick={() => choosePlayer(player.id)}>
+          <PlayerPortrait player={player} compact decorative />
+          <span><strong>{player.name}</strong><small>{player.position} · Age {player.age}</small></span>
+        </button>
+      </li>)}</ul> : <p className="muted">Nobody is available right now.</p>}
+    </article>
+    </div>
   </section>;
 }

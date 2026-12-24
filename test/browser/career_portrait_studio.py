@@ -26,7 +26,7 @@ def resume(page):
 
 def face(portrait, kind):
     expect(portrait).to_have_attribute('data-portrait-kind', kind)
-    expect(portrait.locator('image')).to_have_attribute('opacity', '1', timeout=25000)
+    expect(portrait.locator('image[id$="-plate"]')).to_have_attribute('opacity', '1', timeout=25000)
     key = portrait.get_attribute('data-portrait-key')
     assert key
     return key

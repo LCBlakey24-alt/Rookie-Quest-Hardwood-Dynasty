@@ -1,9 +1,9 @@
 {
   "name": "hardwood-dynasty-desktop",
-  "productName": "Hardwood Dynasty",
+  "productName": "Hardwood Champions",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop shell for Hardwood Dynasty, a fictional basketball management game.",
+  "description": "Desktop shell for Hardwood Champions, a fictional basketball management game.",
   "author": "Rookie Quest Games",
   "main": "main.cjs",
   "scripts": {
@@ -24,22 +24,29 @@
   },
   "build": {
     "appId": "games.rookiequest.hardwooddynasty",
-    "productName": "Hardwood Dynasty",
+    "productName": "Hardwood Champions",
     "directories": {
       "output": "release"
     },
     "files": [
       "main.cjs",
       "preload.cjs",
+      "earlierFolder.cjs",
       "fileStore.cjs",
       "problemLog.cjs",
+      "steam.cjs",
+      "steam.json",
       "uiScale.cjs",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "../dist",
-        "to": "web"
+        "to": "web",
+        "filter": [
+          "**/*",
+          "!team-logos/**"
+        ]
       }
     ],
     "asar": true,
@@ -56,7 +63,7 @@
       ],
       "icon": "../public/art/hardwood-dynasty-icon.png",
       "category": "Game",
-      "executableName": "hardwood-dynasty"
+      "executableName": "hardwood-champions"
     }
   }
 }

@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react';
+import { GameReportButton } from './GameReportButton';
 import { useRef, useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
 import { fixtureDate, fixtureIsoDate, restBetweenFixtures, scheduledRoundDay } from '../game/fixtureCalendar';
@@ -10,7 +12,9 @@ import type { Fixture, Standing, Team } from '../types/basketball';
 import type { SimulatedGameResult } from '../game/simulateGame';
 
 type ScheduleScreenProps = {
-  fixtureArenaInfo: (fixture: Fixture) => { kits?: import('../game/fixtureUniforms').KitPair; onKits?:(pair: import('../game/fixtureUniforms').KitPair)=>void; capacity?: number; onArena?: () => void };
+  fixtureArenaInfo: (fixture: Fixture) => {
+    series?: ReturnType<import('../game/clubStory').ClubBook['against']>;
+    kits?: import('../game/fixtureUniforms').KitPair; onKits?:(pair: import('../game/fixtureUniforms').KitPair)=>void; capacity?: number; onArena?: () => void };
   currentRound: number;
   fixtures: Fixture[];
   focusMode: 'My Team' | 'League';
@@ -112,7 +116,7 @@ export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focus
                         role={fixture.id === nextFixture?.id ? 'region' : undefined} tabIndex={fixture.id === nextFixture?.id ? -1 : undefined}
                         aria-label={fixture.id === nextFixture?.id ? `Next fixture · Round ${round} · ${homeTeam.name} vs ${awayTeam.name}` : undefined}>
                         <TeamLabel team={homeTeam} />
-                        <FixtureScore result={result} />
+                        <FixtureScore result={result} teams={teams} />
                         <TeamLabel team={awayTeam} align="right" />
                       </div>
                     );
@@ -144,10 +148,11 @@ function TeamLabel({ align = 'left', team }: TeamLabelProps) {
 }
 
 type FixtureScoreProps = {
+  teams: Team[];
   result: SimulatedGameResult | undefined;
 };
 
-function FixtureScore({ result }: FixtureScoreProps) {
+function FixtureScore({ result, teams }: FixtureScoreProps) {
   if (!result) {
     return (
       <div className="fixture-score pending">
@@ -157,11 +162,11 @@ function FixtureScore({ result }: FixtureScoreProps) {
   }
 
   return (
-    <div className="fixture-score final">
+    <GameReportButton className="fixture-score final" game={result} teams={teams}>
       <strong>{result.homeScore}</strong>
-      <span>FINAL</span>
+      <span>FINAL <ChevronRight aria-hidden="true" size={14} /></span>
       <strong>{result.awayScore}</strong>
-    </div>
+    </GameReportButton>
   );
 }
 

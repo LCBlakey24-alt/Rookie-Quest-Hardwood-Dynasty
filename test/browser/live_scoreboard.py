@@ -62,6 +62,10 @@ with sync_playwright() as pw:
             expect(period_rows.nth(1).locator('td')).to_have_text(['—', '—'])
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.get_by_label('Playback speed').select_option(mode)
+            coverage = page.get_by_label('Court coverage')
+            expect(coverage).to_have_value('highlights')
+            if mode == 'Fast':
+                coverage.select_option('all')
             page.clock.install()
             if mode == 'Slow':
                 button(page, 'Play Next Minute').click()

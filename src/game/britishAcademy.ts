@@ -6,6 +6,8 @@ import { canSubmitFreeAgentOffer } from './freeAgents';
 import { playerSkills, seedShootingRatings } from './playerSkills';
 import { recruitmentScouts } from './recruitment';
 import type { StaffDepartment } from './staffDepartment';
+import { leagueForClub, type LeagueKey } from '../data/competitions';
+import { academyName } from './peopleNames';
 
 export const ACADEMY_SENIOR_MIN_AGE = 18;
 export const ACADEMY_FINAL_AGE = 19;
@@ -26,14 +28,50 @@ export type BritishAcademyState = {
   promotions: { playerId: string; name: string; season: number }[];
 };
 
-function clubIntake(team: Team, season: number, seed: number, portraits?: CareerPortraits): AcademyProspect[] {
+/** First and last names an academy draws on, plus full names already taken in the league. */
+export type AcademyNames = { given: string[]; family: string[]; taken: ReadonlySet<string> };
+
+/** Every club in every league runs an academy. Outside the BSBL, prospects get fictional local names made by
+ * recombining first and last names already in that league's stock rosters; the BSBL keeps its original list. */
+export function academyNamesFor(league: LeagueKey, clubs: Team[]): AcademyNames | undefined {
+  if (league === 'BSBL') return undefined;
+  const given = new Set<string>(), family = new Set<string>(), taken = new Set<string>();
+  for (const club of clubs) for (const { name: full } of club.roster) {
+    taken.add(full);
+    // Stock rosters mark repeated names with a trailing initial ("J."); it is not part of the family name.
+    const name = full.replace(/ [A-Z]\.$/, '');
+    const cut = name.indexOf(' ');
+    if (cut <= 0 || cut === name.length - 1) continue;
+    given.add(name.slice(0, cut));
+    family.add(name.slice(cut + 1));
+  }
+  return given.size && family.size ? { given: [...given].sort(), family: [...family].sort(), taken } : undefined;
+}
+
+export function academyPathway(league: LeagueKey) {
+  return league === 'BSBL' ? 'British development pathway' : 'Youth development pathway';
+}
+
+function clubIntake(team: Team, season: number, seed: number, portraits?: CareerPortraits, names?: AcademyNames): AcademyProspect[] {
   const rng = careerRng(`british-academy:${seed}:${team.id}:${season}`);
+  const league = leagueForClub(team.id);
   const used = new Set<string>();
   const shift = Math.floor(rng() * positions.length);
+  const draw = (list: string[]) => list[Math.floor(rng() * list.length)];
   return [16, 17, 18, 19].map((age, index) => {
     let name: string;
-    do name = generatedPersonName(rng); while (used.has(name));
+    let tries = 0;
+    do name = names ? `${draw(names.given)} ${draw(names.family)}` : generatedPersonName(rng);
+    while ((used.has(name) || names?.taken.has(name)) && ++tries < 60);
+    // A league whose stock rosters use every combination follows the stock rule and adds an initial.
+    if (names?.taken.has(name)) {
+      const base = name;
+      name = ['J', 'K', 'M', 'R', 'S', 'T'].map((initial) => `${base} ${initial}.`)
+        .find((candidate) => !names.taken.has(candidate) && !used.has(candidate)) ?? base;
+    }
     used.add(name);
+    // The draws above still happen, so ratings and positions are the same whichever name is used.
+    name = academyName(portraits, league, season, index) ?? name;
     const offset = (index + shift) % positions.length;
     const base = 50 + (age - 16) * 2 + Math.floor(rng() * 9);
     const id = `brit-academy-${team.id}-${season}-${index + 1}`;
@@ -46,7 +84,7 @@ function clubIntake(team: Team, season: number, seed: number, portraits?: Career
 }
 
 /** Seeded fictional academy cohort; never consumes the match random stream. */
-export function academyFor(state: BritishAcademyState | undefined, team: Team, season: number, seed: number, portraits?: CareerPortraits): BritishAcademyState {
+export function academyFor(state: BritishAcademyState | undefined, team: Team, season: number, seed: number, portraits?: CareerPortraits, names?: AcademyNames): BritishAcademyState {
   const past = state?.clubId === team.id && Array.isArray(state.prospects) &&
     Array.isArray(state.promotions) && Array.isArray(state.reports) && state.season <= season ? state : undefined;
   const ownedIds = new Set(team.roster.map(({ id }) => id));
@@ -57,8 +95,8 @@ export function academyFor(state: BritishAcademyState | undefined, team: Team, s
       if (!prospect?.player?.id || ownedIds.has(prospect.player.id)) return [];
       const age = prospect.player.age + season - past.season;
       return age <= ACADEMY_FINAL_AGE ? [{ ...prospect, player: { ...prospect.player, age } }] : [];
-    }), ...(past.season < season ? clubIntake(team, season, seed, portraits) : [])]
-    : clubIntake(team, season, seed, portraits);
+    }), ...(past.season < season ? clubIntake(team, season, seed, portraits, names) : [])]
+    : clubIntake(team, season, seed, portraits, names);
   const available = prospects.filter(({ player }) => !ownedIds.has(player.id));
   const activeIds = new Set(available.map(({ player }) => player.id));
   return { clubId: team.id, season, prospects: available, promotions,

@@ -3,9 +3,8 @@ import type { CareerPortraits } from './careerPortraits';
 import type { Player, Position } from '../types/basketball';
 import { playerSkills, seedShootingRatings } from './playerSkills';
 import { createSeededRng } from './rng';
+import { legacyFamily as family, legacyGiven as given, prospectName, usesNewNames } from './peopleNames';
 
-const given = ['Amari','Jalen','Elliot','Theo','Kian','Malachi','Jordan','Kobe','Micah','Isaiah','Rory','Luca','Callan','Toby','Owen','Hugo','Myles','Elijah','Avery','Levi','Harvey','Rio','Taylor','Nico'];
-const family = ['Bennett','Ellison','Dawson','Okoye','Shaw','Morgan','Reed','Clarke','Parker','Nwosu','Griffin','Gibson','Boone','Eze','Kerr','Hale','Stewart','Reyes','Fletcher','Harrison','West','Carter','Lennox','Rowe'];
 const positions: Position[] = ['PG','SG','SF','PF','C'];
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -49,8 +48,11 @@ export function generateProspectClass(season: number, seed: number, portraits?: 
     const overall = 56 + Math.floor(rng() * 12);
     const potential = overall + 5 + Math.floor(rng() * 14);
     const id = `intake-${season}-${index + 1}`;
+    // The first generator still draws here, so the rest of the class is the same whichever name is used.
+    const drawn = generatedPersonName(rng);
+    const name = usesNewNames(portraits, season) ? prospectName(portraits, season, index) : drawn;
     return seedShootingRatings({
-      id, ...entrantPortrait(id, season, portraits, `${seed}:${id}`), name: generatedPersonName(rng), age: 18 + Math.floor(rng() * 4),
+      id, ...entrantPortrait(id, season, portraits, `${seed}:${id}`), name, age: 18 + Math.floor(rng() * 4),
       position, role: 'Prospect',
       archetype: (['Floor General', 'Sharpshooter', 'Two-Way Wing', 'Stretch Big', 'Rim Protector'] as const)[index % 5],
       overall, potential, morale: 70, form: 70, fatigue: 0,

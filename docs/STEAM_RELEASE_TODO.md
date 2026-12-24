@@ -1,6 +1,6 @@
 # Steam Release Todo Checklist
 
-This is the master checklist for taking Hardwood Dynasty from browser prototype to a Steam-ready basketball management game.
+This is the master checklist for taking Hardwood Champions from browser prototype to a Steam-ready basketball management game.
 
 The goal is not simply to upload the current app to Steam. The goal is to release something that feels like a complete management game with a stable career loop, strong presentation, proper save handling, and enough depth to justify a paid Steam launch.
 
@@ -355,7 +355,7 @@ Status: implemented locally and checked on Linux with a virtual display and on a
 - [ ] Staff wage budget separate from player wage budget.
 - [ ] Revenue changes based on standings/playoffs.
 - [ ] Prize money.
-- [ ] Sponsorship.
+- [x] Sponsorship. In the candidate: companies ask for a place, and pay a signing fee, a sum for each home game and sometimes a win bonus into the arena fund.
 - [ ] Attendance.
 - [ ] Arena size.
 - [ ] Board objectives refresh each season.
@@ -573,7 +573,7 @@ Status: implemented locally (December 2026). See [DESKTOP_BUILD.md](DESKTOP_BUIL
 
 - [x] Choose desktop wrapper: Tauri or Electron. Electron was chosen because it bundles the same Chromium the browser and controller tests use. Tauri would use WebView2 on Windows and WebKitGTK on Linux and Steam Deck, where gamepad support differs.
 - [x] Package React/Vite app into desktop shell.
-- [x] App launches from desktop executable. (Packaged Linux build and packaged `Hardwood Dynasty.exe`, both started by the packaged smoke test in CI.)
+- [x] App launches from desktop executable. (Packaged Linux build and packaged `Hardwood Champions.exe`, both started by the packaged smoke test in CI.)
 - [x] Windows build works. (Verified in CI only: built, packaged and smoke-tested on a GitHub-hosted Windows Server 2025 machine, and kept as an unsigned download. Nobody has played it on a consumer Windows PC yet.)
 - [x] Linux/Steam Deck build considered. (A Linux folder is built; it launches fullscreen at 1280×800.)
 - [x] App icon. (Uses the existing approved `.ico` and PNG. The Windows CI build writes the icon, name and version into the `.exe`; the test checks the name and version, not the icon.)

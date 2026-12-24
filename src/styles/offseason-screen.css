@@ -47,12 +47,12 @@
 
 .offseason-step-row strong,
 .offseason-watch-row strong {
-  color: #f8fafc;
+  color: var(--ui-11);
 }
 
 .offseason-step-row span,
 .offseason-watch-row span {
-  color: #94a3b8;
+  color: var(--ui-8);
 }
 
 .offseason-step-row em,
@@ -87,9 +87,9 @@
   min-height: 2.15rem;
   padding: .24rem .5rem;
   font: inherit;
-  color: #eef3fa;
-  background: #172639;
-  border: 1px solid #607389;
+  color: var(--ui-11);
+  background: var(--ui-4);
+  border: 1px solid var(--ui-7);
 }
 .offseason-development p { margin: .45rem 0 0; }
 .camp-focus-options {

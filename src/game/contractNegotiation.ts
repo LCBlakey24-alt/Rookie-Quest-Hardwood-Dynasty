@@ -18,8 +18,8 @@ export type NegotiationContext = {
 };
 const roundUp = (n: number) => Math.ceil(n / 1000) * 1000;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-const describe = ({ annualWage, yearsRemaining, promisedMinutes }: ContractTerms) =>
-  `${formatMoney(annualWage)}/year · ${yearsRemaining} year${yearsRemaining === 1 ? '' : 's'} · ${promisedMinutes} min/game`;
+const describe = ({ annualWage, yearsRemaining, promisedMinutes }: ContractTerms, money = formatMoney) =>
+  `${money(annualWage)}/year · ${yearsRemaining} year${yearsRemaining === 1 ? '' : 's'} · ${promisedMinutes} min/game`;
 export const offerTermsLabel = describe;
 
 export function visibleContractReply(offer: ContractOffer, clock: GMClock) {
@@ -104,7 +104,7 @@ export function confirmContractOffer(context: NegotiationContext) {
   return { ...movement, history: { ...movement.history, contractOffer: { ...offer, closed: 'signed' as const } } };
 }
 
-export function contractEmail(history: CareerHistory, team: Team, clock: GMClock): GMMessage | undefined {
+export function contractEmail(history: CareerHistory, team: Team, clock: GMClock, money = formatMoney): GMMessage | undefined {
   const offer = history.contractOffer;
   if (!offer || offer.closed === 'withdrawn' || !visibleContractReply(offer, clock)) return;
   const expired = !contractNegotiationOpen(offer, clock, availableMarket(history, team)) && offer.closed !== 'signed';
@@ -113,9 +113,9 @@ export function contractEmail(history: CareerHistory, team: Team, clock: GMClock
     : offer.reply.kind === 'accept' ? 'Contract terms accepted' : offer.reply.kind === 'counter' ? 'Contract counteroffer' : 'Contract offer declined';
   return { id: `contract-offer-${offer.number}-${status}`, channel: 'Email', contractLink: true,
     sender: offer.playerName, date: `Season ${offer.sent.season} · Contract correspondence`, subject,
-    body: status === 'signed' ? `${describe(offer.terms)}. Starts Season ${offer.startsSeason}.`
+    body: status === 'signed' ? `${describe(offer.terms, money)}. Starts Season ${offer.startsSeason}.`
       : status === 'expired' ? 'This offer is no longer active. No contract was signed with your club.'
-        : `${offer.reply.reason} ${offer.reply.kind === 'counter' ? `Counter: ${describe(offer.reply.terms)}.` : 'No contract has been signed.'}` };
+        : `${offer.reply.reason} ${offer.reply.kind === 'counter' ? `Counter: ${describe(offer.reply.terms, money)}.` : 'No contract has been signed.'}` };
 }
 
 export function defaultNegotiatedTerms(entry: FreeAgentEntry, team: Team): ContractTerms {

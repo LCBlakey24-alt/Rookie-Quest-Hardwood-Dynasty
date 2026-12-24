@@ -1,0 +1,79 @@
+.renewal-talks,
+.renewal-signed {
+  border: 1px solid var(--office-edge);
+  border-inline-start: .25rem solid var(--club-accent);
+  background: var(--club-slate);
+  padding: 1rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.renewal-talks {
+  display: grid;
+  gap: .9rem;
+  scroll-margin-block-start: 5rem;
+}
+.renewal-talks header { display: flex; gap: 1rem; align-items: center; }
+.renewal-talks p, .renewal-talks h3 { margin: 0; }
+.renewal-talks h3 { font-size: 1.55rem; }
+.renewal-talks header p:last-child, .renewal-talks fieldset p {
+  font-size: .92rem;
+  color: var(--office-muted);
+  margin-top: .4rem;
+}
+.renewal-talks .renewal-voice {
+  font-size: 1.06rem;
+  line-height: 1.4;
+  max-width: 70ch;
+}
+.renewal-reply {
+  display: grid;
+  gap: .35rem;
+  padding: .8rem 1rem;
+  background: var(--club-ink);
+  border: 1px solid var(--office-edge);
+}
+.renewal-reply strong { color: var(--club-accent); }
+.gm-career-view .renewal-talks fieldset { padding: .7rem; margin: 0; min-width: 0; }
+.renewal-talks legend { font-weight: 700; padding: 0; margin-bottom: .6rem; }
+.renewal-fields, .renewal-numbers {
+  display: grid;
+  gap: .8rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  color: var(--office-muted);
+  font-size: .91rem;
+}
+.renewal-fields { flex: 1 1 100%; }
+.gm-career-view .renewal-fields label { display: grid; gap: .35rem; min-width: 0; align-content: start; }
+.renewal-fields :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  padding: .55rem;
+  font: inherit;
+  color: white;
+  background: var(--club-ink);
+  border: 1px solid var(--ui-7);
+  font-size: 1rem;
+}
+.renewal-numbers { border-top: 1px solid var(--office-edge); padding-top: .8rem; }
+.renewal-numbers strong { display: block; margin-top: .2rem; color: white; font-size: 1.13rem; }
+.renewal-blocked { color: #ffbca6; }
+.renewal-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.renewal-actions button:is(.primary-action, .secondary-action) { margin: 0; width: auto; min-height: 2.65rem; }
+@media (max-width: 900px) {
+  .contract-row .contract-row-actions { flex-wrap: wrap; }
+  .contract-row .contract-row-actions > .option-button { flex: 1 1 6rem; width: auto; }
+}
+@media (max-width: 690px) {
+  .renewal-talks { padding: .8rem; }
+  .renewal-fields, .renewal-numbers { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .renewal-numbers > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+  .renewal-talks { gap: .6rem; }
+  .renewal-talks .renewal-voice { font-size: .97rem; }
+  .renewal-talks .renewal-reply { padding: .6rem; }
+  .renewal-actions { gap: .5rem; }
+  .renewal-actions button:is(.primary-action, .secondary-action) { width: 100%; scroll-margin-block: 5rem; }
+  .renewal-actions button.secondary-action { flex: 1 1 7rem; }
+  .renewal-fields { grid-template-columns: 1fr 1fr; align-items: end; }
+  .renewal-fields .wage-field { grid-column: 1 / -1; }
+}

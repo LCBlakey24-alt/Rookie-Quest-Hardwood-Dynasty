@@ -56,7 +56,7 @@ export function tradeConversation(context: TradeContext): TradeConversation | un
   const offer: ClubTradeOffer | undefined = history.clubTradeOffer;
   if (!offer) return undefined;
   const expired = offer.sent.season !== clock.season && offer.closed !== 'completed';
-  const arrived = replyIsVisible(offer, clock);
+  const arrived = replyIsVisible(offer, offer.closed === 'registration-changed' ? offer.closedAt ?? clock : clock);
   // Emails between clubs are written as business correspondence; the GM signs for the club.
   const gm = `${context.team.name} GM`;
   const you = ['Regards,', 'General Manager', context.team.name];
@@ -107,6 +107,10 @@ export function tradeConversation(context: TradeContext): TradeConversation | un
   else if (offer.closed === 'rival-withdrew') entries.push({ id: 'outcome', when: label(offer.closedAt), author: 'League office',
     role: 'League office', standing: 'fact', text: `${offer.rivalName} withdrew after the inspection request. No player moved.`,
     email: { to: gm, greeting: 'Dear General Manager,', body: `${offer.rivalName} has withdrawn from the proposed swap after the inspection request. No player has moved and no contract has changed.`,
+      signoff: ['Kind regards,', 'League Office'] } });
+  else if (offer.closed === 'registration-changed') entries.push({ id: 'outcome', when: label(offer.closedAt),
+    author: 'League office', role: 'League office', standing: 'fact', text: 'Swap cancelled because a player changed clubs.',
+    email: { to: gm, greeting: 'Dear General Manager,', body: 'The proposed swap with ' + offer.rivalName + ' closed because a player changed clubs.',
       signoff: ['Kind regards,', 'League Office'] } });
   else if (expired) entries.push({ id: 'outcome', author: 'League office', role: 'League office', standing: 'fact',
     text: 'This offer lapsed when the season ended. No player moved.',
@@ -163,5 +167,6 @@ export const tradeOutcomeLabel: Record<TradeOutcome | 'expired', string> = {
   withdrawn: 'Withdrawn',
   completed: 'Completed',
   'rival-withdrew': 'Rival withdrew',
+  'registration-changed': 'Swap cancelled',
   expired: 'Lapsed',
 };

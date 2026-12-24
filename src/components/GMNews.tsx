@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { Newspaper, ShieldCheck } from 'lucide-react';
-import type { MediaCase, MediaReply } from '../game/gmMedia';
+import { mediaDate, type MediaCase, type MediaReply } from '../game/gmMedia';
+import type { CalendarMode } from '../game/managerRoutine';
 import type { WorldNews } from '../game/worldNews';
 
-export function GMNews({ item, available, onVerify, onReply }: {
-  item?: MediaCase; available: boolean; onVerify: () => void; onReply: (reply: MediaReply) => void;
+export function GMNews({ item, available, mode, onVerify, onReply }: {
+  item?: MediaCase; available: boolean; mode?: CalendarMode; onVerify: () => void; onReply: (reply: MediaReply) => void;
 }) {
   const [tab, setTab] = useState<'Social post' | 'News article'>('Social post');
   const update = useRef<HTMLParagraphElement>(null);
@@ -13,7 +14,7 @@ export function GMNews({ item, available, onVerify, onReply }: {
 
   return <>
     <h3>Club news</h3>
-    <p className="gm-phone-muted">Season {item.season} · Week 1 · Wednesday</p>
+    <p className="gm-phone-muted">{mediaDate(item, mode)}</p>
     <div className="gm-text-filters" role="group" aria-label="Media source">
       {(['Social post', 'News article'] as const).map((source) =>
         <button key={source} type="button" aria-pressed={tab === source} onClick={() => setTab(source)}>{source}</button>)}
@@ -73,14 +74,21 @@ export function GMWorldNews({ news, onOpenRecruitment, onOpenCollege }: {
   onOpenRecruitment?: (name: string) => void;
   onOpenCollege?: () => void;
 }) {
-  const { scoreboard, movements, marketLeads, collegeLeads, council } = news;
+  const { scoreboard, movements, marketLeads, collegeLeads, council, transfers } = news;
   return <section aria-label="World news">
     <h3>World news</h3>
-    {!scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length && !council &&
+    {!transfers?.length && !scoreboard.length && !movements.length && !marketLeads.length && !collegeLeads.length && !council &&
       <p>No international reports or recorded scouting leads yet.</p>}
     {council && <article className="gm-media-card" aria-label="Confirmed league decision">
       <h4>NABL lottery trial {council.passed ? 'approved' : 'rejected'}</h4>
       <p>Season {council.season} vote: {council.yes} for, {council.no} against. Season {council.effectiveSeason} will use {council.passed ? 'equal lottery weights' : 'standard weighted entries'}.</p>
+    </article>}
+    {transfers && transfers.length > 0 && <article className="gm-media-card" aria-label="Confirmed transfers">
+      <h4>Confirmed transfers</h4>
+      <ul>{transfers.map(row => <li key={row.id}>
+        <small>Season {row.season} · {row.loan ? 'Season loan' : 'Permanent signing'}</small><br/>
+        <strong>{row.player}</strong> · {row.from} → {row.to}
+      </li>)}</ul>
     </article>}
     {scoreboard.length > 0 && <article className="gm-media-card" aria-label="Selected results from other leagues">
       <h4>Selected results from other leagues</h4>

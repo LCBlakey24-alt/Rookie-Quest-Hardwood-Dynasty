@@ -92,8 +92,15 @@ with sync_playwright() as r:
     expect(phone.get_by_role('region', name='Conversation with ' + player['name'])).to_be_visible()
     button(phone, 'Contacts').click()
     expect(phone.get_by_role('heading', name='Contacts', exact=True)).to_be_visible()
-    staff = phone.locator('.gm-contact-section button').filter(has_not=p.locator('.player-portrait')).first
+    staff = phone.locator('.gm-contact-section button').filter(has=p.locator('[data-staff-portrait]')).first
+    face = staff.locator('[data-staff-portrait]')
+    expect(face.locator('[data-staff-outfit]')).to_have_attribute('data-staff-club', 'bristol-breakers')
+    member_id = face.get_attribute('data-staff-portrait')
+    recipe = face.get_attribute('data-face-recipe')
     staff.click()
+    profile = phone.locator('.gm-contact-card [data-staff-portrait]')
+    expect(profile).to_have_attribute('data-staff-portrait', member_id)
+    expect(profile).to_have_attribute('data-face-recipe', recipe)
     expect(phone.locator('.gm-contact-card')).to_contain_text('No messages yet')
     print('Bristol: home screen, email letter layout, typed-in text replies with receipts and contact cards all work.')
     assert not errors, errors

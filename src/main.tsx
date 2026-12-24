@@ -1,8 +1,11 @@
 import './styles/club-visuals.css';
 import React from 'react';
 import { enableControllerFocus } from './controllerFocus';
+import { enableSound } from './audio/sound';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { AchievementNotice } from './components/Achievements';
+import { matchSteamAchievements } from './game/achievementStore';
 import { GameErrorBoundary } from './components/CrashScreen';
 import { watchProblems } from './problemReport';
 import { namedSaveError, readSelectedCareer } from './game/namedSaves';
@@ -33,12 +36,19 @@ import './styles/game-settings.css';
 import './styles/world-fonts.css';
 import './styles/world-presentation.css';
 import './styles/gm-layout.css';
+import './styles/page-polish.css';
+import './styles/game-reports.css';
 import './styles/crash-screen.css';
+import './styles/week-bar.css';
+import './styles/page-pieces.css';
+import './styles/interface.css';
 
 
 const removeControllerFocus = enableControllerFocus();
+const removeSound = enableSound();
+void matchSteamAchievements();
 const stopWatchingProblems = watchProblems();
-if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); stopWatchingProblems(); });
+if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); removeSound(); stopWatchingProblems(); });
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);
@@ -55,6 +65,6 @@ if (new URLSearchParams(window.location.search).has('recovered')) {
   restartNotice = 'The game stopped unexpectedly and has been restarted. Continue carries on from your last checkpoint.';
 }
 void readSelectedCareer().then(
-  (career) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={career} storageNotice={startupNotice} restartNotice={restartNotice} /></GameErrorBoundary></React.StrictMode>),
-  (error) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={null} storageNotice={namedSaveError(error)} restartNotice={restartNotice} /></GameErrorBoundary></React.StrictMode>),
+  (career) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={career} storageNotice={startupNotice} restartNotice={restartNotice} /></GameErrorBoundary><AchievementNotice /></React.StrictMode>),
+  (error) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={null} storageNotice={namedSaveError(error)} restartNotice={restartNotice} /></GameErrorBoundary><AchievementNotice /></React.StrictMode>),
 );

@@ -1,6 +1,13 @@
 # Hardwood Dynasty: commercial operations
 
-## Playable: British regular-season matchday finance
+## Playable: regular-season matchday finance in every league
+
+Every league uses the same gate rules (implemented locally, December 2026).
+Amounts are stored on one scale and shown in the career's display currency,
+the league's own by default, as elsewhere on Board & Finance. Seat supply
+follows the league's arena scale, the club's venue grade and its seating
+level. The panel names the club's arena, or its city where the club has no
+named arena.
 
 - Board & Finance prices the next home match at £12, £18 or £26. The
   selection only applies to that fixture; unset games use £18.
@@ -19,6 +26,35 @@
   year's allowance, up to £35,000. This lasts one season and belongs to the
   club that earned it. It is not cash or a permanent increase to wages.
   Existing board recovery and legacy wage rules continue to apply.
+
+## Playable: sponsor deals
+
+Implemented in the candidate, December 2026. **Board & Finance → Arena
+operations → Sponsors.** The rules are in `src/game/sponsorDeals.ts`.
+
+- Up to three fictional companies ask for a place at the start of a season and
+  again after every sixth club game. Each names the one place it wants: the
+  shirt, the shorts, centre court, two corners, the edge of the floor, the
+  courtside boards, the scorer's table, the basket padding, the arena's signs
+  or every replay. A picture shows the logo there before anyone signs.
+- Only places the competition allows are offered. The North American league
+  has the chest badge and the edge of the floor but not the wood or the front
+  of the shirt. The same table draws the kits and the floor.
+- An offer has a signing fee, a sum for each home game, sometimes a bonus for
+  a home win, and lasts one to three seasons. The amounts follow the seats in
+  the hall and the club's reputation. A GM can sign, turn it down or ask for
+  more once. The company may raise its offer, hold to it or walk away.
+- Signing moves the logo there at once, on the 2D court, the 3D court, the
+  kit drawings and the instant, match and shot-film replays. A company with the
+  replays opens each one with "This replay is brought to you by" for about two
+  seconds. Any press skips it. With reduced motion only the line beside the
+  title shows.
+- Money goes into the arena fund. Each home game settles once with the arena
+  night, including quick and batch simulation. Ending a deal early costs six
+  home games' pay, and the place stays empty until the next companies call.
+- Older careers need no change. Unsold places keep their local partners.
+- Not done: rival clubs do not sign deals, a company does not judge results or
+  crowds, and an arena's name cannot be sold.
 
 ## Next: media rights, by competition
 

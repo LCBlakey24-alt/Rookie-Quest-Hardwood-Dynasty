@@ -43,6 +43,10 @@ def complete_draft(page):
     button(page, 'Run lottery and open draft').click()
     expect(page.get_by_role('table', name='Draft class')).to_be_visible()
     available = page.get_by_label('Available draft player')
+    # Nobody in the class shares a name, with each other or with a player already at the club.
+    board = [option.split(' · ')[0].strip() for option in available.locator('option').all_inner_texts()[1:]]
+    assert len(board) > 150, len(board)
+    assert len(set(board)) == len(board), sorted({name for name in board if board.count(name) > 1})
     available.select_option(index=1)
     player_id = available.input_value()
     player_name = available.locator('option:checked').inner_text().split(' · ')[0]
@@ -52,6 +56,9 @@ def complete_draft(page):
     assert all(face)
     button(page, 'Draft selected player').click()
     resume(page)
+    button(page, 'Contracts').click()
+    plan = page.get_by_role('article', name='Next season payroll')
+    expect(plan).to_contain_text('New picks enter the forecast when the draft closes.')
     button(page, 'Draft Room').click()
     assert player_id not in available.locator('option').evaluate_all('(items) => items.map(item => item.value)')
     chosen = page.get_by_role('listitem').filter(has_text=f'Orlando Comets · Your pick: {player_name},')
@@ -59,12 +66,26 @@ def complete_draft(page):
     page.once('dialog', lambda dialog: dialog.accept())
     button(page, 'Auto-pick remaining selections').click()
     expect(page.get_by_text('60 of 60 selections made.', exact=False)).to_be_visible(timeout=60000)
+    button(page, 'Contracts').click()
+    expect(plan).to_contain_text('projected draft addition')
+    forecast = plan.locator('dd').all_text_contents()[:2]
+    if os.getenv('SCREENSHOT_DIR'):
+        plan.screenshot(path=Path(os.environ['SCREENSHOT_DIR']) / 'draft-planner.png')
+    if os.getenv('OFFSEASON_EXPORT'):
+        button(page, 'Main menu').click()
+        button(page, 'Load Game').click()
+        with page.expect_download(timeout=90000) as download:
+            button(page, 'Export Orlando draft QA').click()
+        download.value.save_as(os.environ['OFFSEASON_EXPORT'])
+        resume(page)
     button(page, 'Summary').click()
     page.once('dialog', lambda dialog: dialog.accept())
     button(page, 'Start Season 2').click()
     expect(page.get_by_role('region', name='Club calendar')).to_contain_text('Season 2', timeout=30000)
     resume(page)
-    return player_id, player_name, face
+    button(page, 'Contracts').click()
+    expect(page.locator('.contract-row')).to_have_count(int(forecast[0].split()[0]))
+    return player_id, player_name, face, forecast[1]
 
 
 def verify_opening_game(page, champion, player_name, face):
@@ -91,13 +112,16 @@ def verify_opening_game(page, champion, player_name, face):
     assert score.inner_text() == opening_result, 'The Season 2 opener changed on reload.'
 
 
-def verify_export(page, player_id):
+def verify_export(page, player_id, payroll):
     button(page, 'Main menu').click()
     button(page, 'Load Game').click()
     with page.expect_download(timeout=90000) as download:
         button(page, 'Export Orlando draft QA').click()
     save = json.loads(Path(download.value.path()).read_bytes())
     assert save['currentSeason'] == 2
+    actual = sum(player['contract']['annualWage'] for player in save['selectedTeamState']['roster'])
+    # Orlando displays USD at the game's 1.25 rate. Saves keep base wages.
+    assert payroll == f'${actual * 1.25:,.0f}', (payroll, actual)
     club_id = save['selectedTeamId']
     history = save['careerHistory']
     selections = history['nablDraftArchive'][0]['selections']
@@ -124,9 +148,9 @@ with sync_playwright() as playwright:
     page.get_by_label('Career name').fill('Orlando draft QA')
     button(page, 'Accept job').click()
     college_champion = finish_seasons(page)
-    selected_id, selected_name, rookie_face = complete_draft(page)
+    selected_id, selected_name, rookie_face, wages = complete_draft(page)
     verify_opening_game(page, college_champion, selected_name, rookie_face)
-    verify_export(page, selected_id)
+    verify_export(page, selected_id, wages)
     assert not errors, errors
     print(f'{college_champion} won the college championship. All 60 selections, Orlando rookie {selected_name} '
           'and the Season 2 opening result survived reload.', flush=True)

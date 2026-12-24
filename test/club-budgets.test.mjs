@@ -78,11 +78,15 @@ test('season rollover grants growth and a real wage increase that survive a port
   assert.ok(next);
   const first=openingClubBudget(london,bsbl.id);
   const funded=activeClubBudget(next.team,next.history);
-  assert.equal(funded.leagueBacking,41000);
-  assert.equal(funded.performanceBonus,83000);
-  assert.equal(replacementWageLimit(next.history,next.team),first.limit+124000);
+  // London win the title they were expected to win: three points of reputation, each worth a set amount of budget.
+  assert.equal(next.team.reputation,london.reputation+3);
+  assert.equal(funded.base,first.base+3*22000);
+  assert.equal(funded.leagueBacking,Math.round(funded.base*.02/1000)*1000);
+  assert.equal(funded.performanceBonus,Math.round(funded.base*.04/1000)*1000);
+  const raise=3*22000+funded.leagueBacking+funded.performanceBonus;
+  assert.equal(replacementWageLimit(next.history,next.team),first.limit+raise);
   const board=startBoardEmployment(next.team,2,22,undefined,replacementWageLimit(next.history,next.team));
-  assert.equal(board.wageBudget,first.limit+124000);
+  assert.equal(board.wageBudget,first.limit+raise);
   const save=makeLocalSeasonSave([],defaultTactics,[],next.team.id,'Balanced',null,next.team,[],[],813,0,
     {currentSeason:2,careerPhase:'Regular Season',careerHistory:{...next.history,boardEmployment:board}},defaultRoutine);
   const restored=decodeLocalSeasonSave(encodeLocalSeasonSave(save));
@@ -104,7 +108,7 @@ test('season rollover grants growth and a real wage increase that survive a port
   const reinvested=gateReinvestment(gateAmounts(gate).net);
   assert.ok(reinvested > 0);
   assert.equal(activeClubBudget(withGate.team,withGate.history).matchdayAllowance,reinvested);
-  assert.equal(replacementWageLimit(withGate.history,withGate.team),first.limit+124000+reinvested);
+  assert.equal(replacementWageLimit(withGate.history,withGate.team),first.limit+raise+reinvested);
   assert.equal(activeClubBudget(nottingham,withGate.history).matchdayAllowance,0);
 });
 

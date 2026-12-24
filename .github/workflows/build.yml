@@ -123,7 +123,7 @@ jobs:
       - name: Keep the Windows build as a download
         uses: actions/upload-artifact@v4
         with:
-          name: Hardwood-Dynasty-Windows-unsigned
+          name: Hardwood-Champions-Windows-unsigned
           path: desktop/release/win-unpacked
           if-no-files-found: error
           retention-days: 14

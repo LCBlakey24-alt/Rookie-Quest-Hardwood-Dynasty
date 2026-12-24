@@ -22,7 +22,7 @@ with sync_playwright() as p:
         board.click()
         expect(action).to_contain_text('Wage deadline deferred to next season')
         expect(action).to_contain_text('£120,000')
-        expect(action).to_contain_text('The domestic trade window is closed.')
+        expect(action).to_contain_text('The trade window is closed.')
         expect(action.get_by_role('button', name='Open Trade Centre')).to_have_count(0)
         expect(page.get_by_role('list', name='Board correspondence')).to_contain_text('no paid player could be released')
     verify_deferral()

@@ -1,8 +1,8 @@
+import { useCurrency } from './useCurrency';
 import { PlayerPortraitName } from './PlayerPortrait';
 import { useState } from 'react';
 import { ACADEMY_DEAL_WAGE, ACADEMY_DEAL_YEARS, ACADEMY_FINAL_AGE, ACADEMY_SENIOR_MIN_AGE,
   academyPromotionStatus, academyScouts, type BritishAcademyState } from '../game/britishAcademy';
-import { formatMoney } from '../game/contracts';
 import { skillLabels } from '../game/playerSkills';
 import type { StaffDepartment } from '../game/staffDepartment';
 import type { Team } from '../types/basketball';
@@ -16,16 +16,19 @@ type Props = {
   blocked?: boolean;
   onScout: (id: string, scoutId: string) => void;
   onPromote: (id: string) => void;
+  /** Eyebrow naming the pathway, from `academyPathway`. */
+  pathway?: string;
 };
 
-export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote }: Props) {
+export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote, pathway = 'British development pathway' }: Props) {
+  const { compact: formatMoney } = useCurrency();
   const [scoutId, setScoutId] = useState('');
   const scouts = academyScouts(department);
   const scout = scouts.find((row) => row.id === scoutId) ?? scouts[0];
   const promotions = academy.promotions.filter((row) => row.season === season);
   return <section className="panel recruitment-compare" aria-label="Club Academy">
     <div className="panel-header">
-      <div className="section-heading"><p className="eyebrow">British development pathway</p><h3>Club Academy</h3></div>
+      <div className="section-heading"><p className="eyebrow">{pathway}</p><h3>Club Academy</h3></div>
       <span className="chip">{academy.prospects.length} registered · Season {season}</span>
     </div>
     <p className="muted">Promote eligible prospects directly to your senior squad.</p>
@@ -45,13 +48,13 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
         return <article className="box-score-row" key={player.id} aria-label={player.name}>
           <div>
             <PlayerPortraitName player={player} team={team} />
-            <span>{player.position} · Age {player.age} · Joined academy Season {intakeSeason}</span>
+            <span className="academy-meta">{player.position} · Age {player.age} · Joined academy Season {intakeSeason}{report ? '' : ' · Not scouted'}</span>
             {report ? <details open>
               <summary>{report.coach} · Season {report.season} scouting report</summary>
               <p>Scout estimates, not confirmed ratings.</p>
               <p>{report.bands.map(({ skill, low, high }) => `${skillLabels[skill]} ${low}–${high}`).join(' · ')}</p>
-            </details> : <span>Not scouted</span>}
-            {!check.approved && <span>{check.reason}</span>}
+            </details> : null}
+            {!check.approved && <span className="academy-meta">{check.reason}</span>}
           </div>
           <div className="action-row">
             <button type="button" className="option-button" aria-label={`Scout academy prospect ${player.name}`}

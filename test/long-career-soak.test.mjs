@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
+import { createElement, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const vite = await createServer({ configFile: false, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true, watch: null, ws: false } });
@@ -25,6 +27,7 @@ const { runGate, settleGate, gateAmounts, gateWageAllowance } = await mod('game/
 const { defaultRoutine } = await mod('game/managerRoutine');
 const { simulateGame } = await mod('game/simulateGame');
 const { createSeededRng } = await mod('game/rng');
+const { useSimulationRng } = await mod('game/useSimulationRng');
 const { makeLocalSeasonSave, encodeLocalSeasonSave, decodeLocalSeasonSave } = await mod('game/localSave');
 const { packBrowserSave } = await mod('game/savePacking');
 const { defaultTactics } = await mod('game/tactics');
@@ -34,6 +37,46 @@ const seed = 7229;
 const gamesPerClub = 22;
 const rules = BSBL_RULES.id;
 const ceiling = (team, history) => getSigningWageLimit(team, replacementWageLimit(history, team));
+
+test('a save opened before the first match consumes each simulation draw only once across renders', () => {
+  const rolls = [];
+  function Probe() {
+    const { rng, rngCallsRef } = useSimulationRng(seed, 0);
+    const [step, setStep] = useState(0);
+    rolls.push(rng());
+    assert.equal(rngCallsRef.current, step + 1);
+    if (step < 2) setStep(step + 1);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Probe));
+  const continuous = createSeededRng(seed);
+  assert.deepEqual(rolls, [continuous(), continuous(), continuous()]);
+});
+
+test('loading and switching long careers matches replaying every saved RNG draw', () => {
+  const continuous = createSeededRng(seed);
+  let position = 0;
+  for (const offset of [0, 1, 61390, 5000123]) {
+    while (position < offset) { continuous(); position++; }
+    // Compare a resumed stream to an independently stepped stream, across wraparound.
+    const restored = createSeededRng(seed, offset);
+    const afterWrap = createSeededRng(seed, offset + 2 ** 32);
+    const next = continuous();
+    position++;
+    assert.equal(restored(), next);
+    assert.equal(afterWrap(), next);
+  }
+  const expected = createSeededRng(seed, position)();
+  function Probe() {
+    const { rng, reset, rngCallsRef } = useSimulationRng(seed, position);
+    assert.equal(rng(), expected);
+    reset(137, 527);
+    assert.equal(rng(), createSeededRng(137, 527)());
+    assert.equal(rngCallsRef.current, 528);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Probe));
+});
 
 test('budgeted British career: forty real rollovers, yearly match/salary data, dismissal and packed save continuity', { timeout: 35_000 }, (t) => {
   let club = lockRosterContracts(teams.find(({ id }) => id === 'bristol-breakers'));
@@ -154,12 +197,13 @@ test('budgeted British career: forty real rollovers, yearly match/salary data, d
       assert.equal(loaded.currentSeason,year+1);
       assert.equal(loaded.rngCalls,draws);
       // Same replay restoration as the app hook; check the next simulation draw agrees.
-      const reloaded = createSeededRng(loaded.rngSeed);
-      for (let i=0;i<loaded.rngCalls;i++) reloaded();
+      const reloaded = createSeededRng(loaded.rngSeed, loaded.rngCalls);
       assert.equal(reloaded(),rng());
       stream=reloaded;
       assert.equal(loaded.careerHistory.boardEmployment.clubId,club.id);
       assert.equal(loaded.careerHistory.boardReviews.length,year);
+      assert.deepEqual(loaded.careerHistory.resultArchive.map(row=>row.managedClubId),
+        loaded.careerHistory.boardReviews.map(row=>row.clubId), 'archived clubs still match their appointments after reload');
       assert.ok(packed.length<2*1024*1024,`packed career after season ${year}: ${packed.length}`);
       saveBytes=Buffer.byteLength(exported); packedBytes=Buffer.byteLength(packed);
       history=loaded.careerHistory; board=history.boardEmployment; club=loaded.selectedTeamState; routine=loaded.managerRoutine;

@@ -1,0 +1,164 @@
+import type { Competition } from '../data/competitions';
+import { isSponsor, sponsorFor, sponsors, type SponsorId } from '../data/sponsors';
+import { seededDrawKey } from './competitionRules';
+import { kitSpots, spotsFor, type Held, type SponsorSpot } from './kitPlacement';
+
+/** A company buys one place for its logo. It pays when the deal is signed, for every home game, and sometimes for a home win. */
+export type SponsorTerms = { signing: number; perGame: number; winBonus: number; seasons: number };
+export type SponsorOffer = SponsorTerms & { id: string; sponsor: SponsorId; spot: SponsorSpot };
+export type SponsorDeal = Omit<SponsorOffer, 'seasons'> & { from: number; until: number; ended?: { season: number; round: number } };
+export type OfferAnswer = 'declined' | 'improved' | 'firm' | 'walked';
+/** What a club has signed, and what it has said to the offers on the table now. */
+export type PartnerBook = { deals: SponsorDeal[]; answers: Record<string, OfferAnswer> };
+
+export const spotNames: Record<SponsorSpot, string> = {
+  front: 'the front of the shirt', badge: 'the chest of the shirt', leg: 'the leg of the shorts', centre: 'both sides of centre court',
+  corners: 'two corners of the floor', apron: 'the edge of the floor', boards: 'the courtside boards', table: 'the scorer’s table',
+  baskets: 'the basket padding', banners: 'the arena’s signs', replays: 'every replay',
+};
+
+// What each company likes to be seen on. The first is its favourite.
+const tastes: Record<SponsorId, readonly SponsorSpot[]> = {
+  'full-timeout': ['centre', 'apron', 'front', 'replays'],
+  'travel-dept': ['corners', 'apron', 'leg', 'banners'],
+  bankshot: ['front', 'badge', 'leg', 'centre', 'table'],
+  'third-whistle': ['replays', 'table', 'boards'],
+  'glass-cleaner': ['baskets', 'table', 'badge', 'front'],
+  'away-fare': ['front', 'badge', 'leg', 'banners', 'centre'],
+  'box-and-one': ['boards', 'corners', 'apron', 'baskets'],
+  overtime: ['replays', 'banners', 'boards', 'front'],
+};
+const worth: Record<SponsorSpot, number> = {
+  front: 1, badge: .9, leg: .8, centre: .8, corners: .4, apron: .6, boards: .55, table: .35, baskets: .35, banners: .45, replays: .6,
+};
+
+export const gamesPerRound = 6;
+export const dealsPerCompany = 2;
+const offersPerRound = 3;
+const longest = 3;
+const keep = 40;
+
+export type Market = { seed: number; season: number; clubId: string; competition: Competition; seats: number; reputation: number;
+  /** Games the club has played this season. New offers arrive as the season goes on. */
+  played: number; total: number };
+
+const roundOf = ({ played }: Pick<Market, 'played'>) => Math.floor(played / gamesPerRound);
+/** Games left until the next offers come in. */
+export const gamesToNextRound = ({ played }: Pick<Market, 'played'>) => gamesPerRound - played % gamesPerRound;
+const tidy = (amount: number) => Math.max(10, Math.round(amount / 10) * 10);
+export const emptyBook = (): PartnerBook => ({ deals: [], answers: {} });
+export const running = (deal: SponsorDeal, season: number) => !deal.ended && season >= deal.from && season <= deal.until;
+export const activeDeals = (book: PartnerBook | undefined, season: number) => (book?.deals ?? []).filter(deal => running(deal, season));
+
+/** The places a club has sold this season, and to whom. */
+export const heldSpots = (book: PartnerBook | undefined, season: number): Held =>
+  Object.fromEntries(activeDeals(book, season).map(deal => [deal.spot, deal.sponsor]));
+
+function terms(market: Market, id: string, spot: SponsorSpot): SponsorTerms {
+  const roll = (name: string) => seededDrawKey(`${market.seed}/${market.clubId}/${id}`, name) / 0xffffffff;
+  // Money follows the size of the hall and the club's name. A second place on the kit is smaller, so it earns half as much.
+  const standing = Math.max(.8, Math.min(1.3, 1 + (market.reputation - 68) * .012));
+  const smaller = kitSpots(market.competition)[1] === spot ? .5 : 1;
+  const nightly = market.seats * .3 * worth[spot] * smaller * standing * (.88 + .3 * roll('fee'));
+  const late = roundOf(market) * gamesPerRound > market.total * .6;
+  const seasons = Math.min(longest, 1 + Math.floor(roll('length') * longest) + (late ? 1 : 0));
+  const [signing, perGame, winBonus] = ([[2, 1, 0], [8, .7, 0], [2, .75, .6]] as const)[Math.floor(roll('shape') * 2.999)];
+  return { signing: tidy(nightly * signing), perGame: tidy(nightly * perGame), winBonus: winBonus ? tidy(nightly * winBonus) : 0, seasons };
+}
+
+const better = (offer: SponsorOffer): SponsorOffer => ({ ...offer, signing: tidy(offer.signing * 1.15), perGame: tidy(offer.perGame * 1.15),
+  winBonus: offer.winBonus && tidy(offer.winBonus * 1.15) });
+
+/** Who is asking for a place now. The same moment of the same career always gives the same offers, and answering one never brings another. */
+export function offersFor(book: PartnerBook | undefined, market: Market): SponsorOffer[] {
+  if (market.played >= market.total) return [];
+  const { season } = market, round = roundOf(market), stamp = `${season}-${round}-`;
+  // Judge the free places as they were when this round began.
+  const before = (book?.deals ?? []).filter(deal => !deal.id.startsWith(stamp)
+    && (running(deal, season) || deal.ended?.season === season && deal.ended.round === round));
+  const free = spotsFor(market.competition).filter(spot => !before.some(deal => deal.spot === spot));
+  const main = kitSpots(market.competition)[0];
+  const asks = sponsors.flatMap(([sponsor]) => before.filter(deal => deal.sponsor === sponsor).length >= dealsPerCompany ? []
+    : tastes[sponsor].filter(spot => free.includes(spot)).map((spot, rank) => ({ sponsor, spot,
+      // An unsold shirt always draws a company. After that a favourite place comes first more often than not.
+      order: (spot === main ? -1 : 0) + seededDrawKey(`${market.seed}/${market.clubId}/${stamp}`, `${sponsor}/${spot}`) / 0xffffffff + rank * .18 })));
+  asks.sort((a, b) => a.order - b.order);
+  const picked: typeof asks = [];
+  for (const ask of asks) {
+    if (picked.length < offersPerRound && !picked.some(({ sponsor, spot }) => sponsor === ask.sponsor || spot === ask.spot)) picked.push(ask);
+  }
+  return picked.flatMap(({ sponsor, spot }) => {
+    const id = `${stamp}${sponsor}-${spot}`, answer = book?.answers[id];
+    if (answer === 'declined' || answer === 'walked' || book?.deals.some(deal => deal.id === id)) return [];
+    const offer = { id, sponsor, spot, ...terms(market, id, spot) };
+    return [answer === 'improved' ? better(offer) : offer];
+  });
+}
+
+type Funded = { balance: number; partners?: PartnerBook };
+const live = (club: Funded, market: Market, id: string) => offersFor(club.partners, market).find(offer => offer.id === id);
+
+function answered<T extends Funded>(club: T, market: Market, id: string, answer: OfferAnswer): T {
+  const { deals, answers } = club.partners ?? emptyBook(), stamp = `${market.season}-${roundOf(market)}-`;
+  // Answers matter only while their offers are on the table.
+  const current = Object.fromEntries(Object.entries(answers).filter(([key]) => key.startsWith(stamp)));
+  return { ...club, partners: { deals, answers: { ...current, [id]: answer } } };
+}
+
+/** Only the oldest finished deals are ever forgotten. */
+const trimmed = (deals: SponsorDeal[], season: number) => {
+  let spare = deals.length - keep;
+  return deals.filter(deal => running(deal, season) || spare-- <= 0);
+};
+
+/** Signing pays the signing fee once and gives the company its place at once. An offer that is no longer there changes nothing. */
+export function signOffer<T extends Funded>(club: T, market: Market, id: string): T {
+  const offer = live(club, market, id);
+  if (!offer) return club;
+  const { seasons, ...rest } = offer, book = club.partners ?? emptyBook();
+  const deal: SponsorDeal = { ...rest, from: market.season, until: market.season + seasons - 1 };
+  return { ...club, balance: club.balance + deal.signing, partners: { ...book, deals: trimmed([...book.deals, deal], market.season) } };
+}
+
+export function declineOffer<T extends Funded>(club: T, market: Market, id: string): T {
+  return live(club, market, id) ? answered(club, market, id, 'declined') : club;
+}
+
+/** One try for a better price. A company may improve its offer, hold to it, or walk away. A bigger name is pushed around less. */
+export function askForMore<T extends Funded>(club: T, market: Market, id: string): T {
+  if (!live(club, market, id) || club.partners?.answers[id]) return club;
+  const roll = seededDrawKey(`${market.seed}/${market.clubId}/${id}`, 'more') / 0xffffffff;
+  const improves = Math.max(.3, Math.min(.65, .45 + (market.reputation - 68) * .01));
+  return answered(club, market, id, roll < improves ? 'improved' : roll < .82 ? 'firm' : 'walked');
+}
+
+export const exitFee = (deal: SponsorDeal) => deal.perGame * 6;
+
+/** Ending a deal early costs a fee, and frees the place for the next round of offers. */
+export function endDeal<T extends Funded>(club: T, market: Market, id: string): T {
+  const deal = activeDeals(club.partners, market.season).find(row => row.id === id);
+  if (!deal || !club.partners || exitFee(deal) > club.balance) return club;
+  return { ...club, balance: club.balance - exitFee(deal), partners: { ...club.partners,
+    deals: club.partners.deals.map(row => row.id === id ? { ...row, ended: { season: market.season, round: roundOf(market) } } : row) } };
+}
+
+/** What a club's partners pay for one home game. */
+export const partnerIncome = (book: PartnerBook | undefined, season: number, won: boolean) =>
+  activeDeals(book, season).reduce((sum, deal) => sum + deal.perGame + (won ? deal.winBonus : 0), 0);
+
+/** Keep every deal that makes sense, and drop only what does not. */
+export function normalisePartners(book: unknown): PartnerBook | undefined {
+  if (!book || typeof book !== 'object') return undefined;
+  const { deals, answers } = book as Partial<PartnerBook>, whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+  const seen = new Set<string>();
+  return {
+    deals: (Array.isArray(deals) ? deals : []).filter(deal => deal && typeof deal.id === 'string' && !seen.has(deal.id) && seen.add(deal.id)
+      && isSponsor(deal.sponsor) && Object.hasOwn(spotNames, deal.spot) && [deal.signing, deal.perGame, deal.winBonus, deal.from, deal.until].every(whole)
+      && deal.from > 0 && deal.until >= deal.from && deal.until < deal.from + longest && (!deal.ended || whole(deal.ended.season) && whole(deal.ended.round))),
+    answers: Object.fromEntries(Object.entries(answers && typeof answers === 'object' ? answers : {})
+      .filter(([, answer]) => ['declined', 'improved', 'firm', 'walked'].includes(answer))),
+  };
+}
+
+/** The request in the company's own terms: "Third Whistle Audio wants its logo on every replay." */
+export const requestLine = ({ sponsor, spot }: Pick<SponsorOffer, 'sponsor' | 'spot'>) => `${sponsorFor('', sponsor).name} wants its logo on ${spotNames[spot]}.`;

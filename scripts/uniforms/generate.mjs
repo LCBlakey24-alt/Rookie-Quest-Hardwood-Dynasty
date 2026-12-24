@@ -86,6 +86,7 @@ try {
   mkdirSync(data, { recursive: true });
   writeFileSync(path.join(data, 'uniformStock.json'), JSON.stringify(index) + '\n');
   execFileSync('python3', ['scripts/uniforms/catalog.py', out, raw], { stdio: 'inherit' });
+  execFileSync('python3', ['scripts/uniforms/pixels.py', out], { stdio: 'inherit' });
   execFileSync('python3', ['scripts/uniforms/verify.py', out], { stdio: 'inherit' });
   const installed = [];
   const backups = [];
@@ -96,6 +97,7 @@ try {
       'docs/uniforms/inventory.csv',
       'src/data/uniformRoad.json',
       'src/data/uniformStock.json',
+      'src/data/uniformLight.json',
     ]) {
       const target = path.join(destination, relative);
       mkdirSync(path.dirname(target), { recursive: true });

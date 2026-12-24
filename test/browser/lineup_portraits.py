@@ -21,7 +21,8 @@ def exercise(browser, club, league, size, density, side, text_size=100):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:4173'))
     button(page, 'Settings').click()
-    button(page, density).click()
+    # Motion has a Standard choice too, so name the group.
+    page.get_by_role('group', name='Interface layout').get_by_role('button', name=density, exact=True).click()
     page.get_by_role('combobox', name='Text size', exact=True).select_option(str(text_size))
     button(page, 'Back to main menu').click()
     button(page, 'New GM Career').click()
@@ -109,6 +110,6 @@ def exercise(browser, club, league, size, density, side, text_size=100):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
     exercise(browser, 'Bristol Breakers', 'BSBL · Great Britain', (1920,1080), 'TV', 'Home')
-    exercise(browser, 'Orlando Comets', 'NABL · US & Canada', (1280,720), 'Normal', 'Away')
+    exercise(browser, 'Orlando Comets', 'NABL · US & Canada', (1280,720), 'Standard', 'Away')
     exercise(browser, 'Bristol Breakers', 'BSBL · Great Britain', (390,844), 'Compact', 'Away', 150)
     browser.close()

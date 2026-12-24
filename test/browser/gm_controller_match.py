@@ -107,7 +107,9 @@ def half_time(browser, width, height, layout):
     expect(keep).to_be_focused()
     result = page.evaluate(AUDIT, 'main')
     assert result['count'] >= 4 and not result['unreachable'], result
-    reach(keep, UP, 8)
+    # RB (Actions) comes back to the main choice from anywhere on the page.
+    hit(RB)
+    expect(keep).to_be_focused()
     hit(Y)
     hit(A)
     # Back in the front office with the result on record.

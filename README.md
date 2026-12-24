@@ -6,11 +6,25 @@ A fictional basketball management game prototype.
 
 ## Start here
 
-[Game specification and build priorities](docs/PRODUCT_SPEC.md) · [AI contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md) · [Brand note: official logo, colours and lettering](docs/BRAND.md)
+[Game specification and build priorities](docs/PRODUCT_SPEC.md) · [AI contributor instructions](AGENTS.md) · [Claude Code entry point](CLAUDE.md) · [Brand note: official logo, colours and lettering](docs/BRAND.md) · [Portrait fit, career progression and multi-season tests](docs/PORTRAITS_AND_CAREERS.md)
 
 For Codex or Claude Code: “Read the README, AGENTS.md and the game specification, then continue the highest-priority unfinished GM slice relevant to my request. Check the current branch first and verify the result.”
 
 The specification distinguishes the default branch, development candidates and the [public browser playtest](https://hardwood-dynasty-playtest.lcblakey24.chatgpt.site/). It does not describe every planned feature as shipped.
+
+[What the integrated candidate of 22 December 2026 contains, what was tested on it and what is still open](docs/PRODUCT_SPEC.md#22-december-2026-integrated-candidate-verification). Nothing in it is on the default branch or live.
+
+[Club guide and replay library in the review build](docs/CLUB_GUIDE_AND_REPLAYS.md)
+
+[Player careers, club histories and court cameras](docs/LIVING_CAREERS.md)
+
+[Watching and coaching a match live, in 3D or on the 2D court, in the review build](docs/LIVE_COACHING.md)
+
+[Planning next season’s payroll and testing rival recruitment](docs/OFFSEASON_PAYROLL.md)
+
+[Player personalities, dressing-room conversations and negotiated renewals](docs/DRESSING_ROOM.md)
+
+[International transfers, agents, season loans and competing bids in the review build](docs/TRANSFER_MARKET.md)
 
 ## Vision
 

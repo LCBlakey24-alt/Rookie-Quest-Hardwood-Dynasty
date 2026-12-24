@@ -1,0 +1,94 @@
+.gm-career-view .game-report-open, .past-report > header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .28rem;
+  min-height: 2.4rem;
+  margin: 0;
+  padding: .35rem .65rem;
+  border: 1px solid var(--ui-7);
+  background: var(--ui-4);
+  color: var(--ui-11);
+  font: 700 .86rem/1.25 system-ui, sans-serif;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.gm-career-view .game-report-open:is(:hover,:focus-visible), .past-report > header button:is(:hover,:focus-visible) {
+  background: var(--club-support-surface);
+  outline: 2px solid var(--club-accent);
+  outline-offset: 1px;
+}
+.gm-career-view button.fixture-score.final {
+  display: grid;
+  width: auto;
+  min-width: min(9rem, 100%);
+  font-size: 1rem;
+}
+.gm-career-view button.fixture-score.final span {
+  display: flex; align-items: center;
+  font-size: .7rem; color: var(--club-accent);
+}
+.past-report {
+  color: var(--ui-11);
+  background: var(--ui-1);
+  width: min(70rem, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0;
+  border: 1px solid var(--ui-7);
+  overscroll-behavior: contain;
+  scroll-padding-block: 5rem 1rem;
+  overflow-wrap: anywhere;
+}
+.past-report::backdrop { background: rgb(3 8 13 / .84); }
+.past-report > header {
+  display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap;
+  position: sticky; top: 0; z-index: 4;
+  padding: .5rem .8rem;
+  background: var(--club-hero-secondary, var(--ui-4));
+  border-bottom: 2px solid var(--club-accent);
+}
+.past-report > header strong { font-variant-numeric: tabular-nums; }
+.past-report > header button { margin-inline-start: auto; }
+.past-report .match-result-screen { padding: clamp(.35rem, 1vw, .85rem); display: grid; gap: .7rem; grid-template-columns: minmax(0,1fr); }
+.past-report .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(27rem,100%),1fr)); gap: .7rem; }
+.past-report .court-replay-open { justify-self: start; }
+@media (max-width: 480px), (max-height: 460px) {
+  .past-report > header strong { display: none; }
+  .past-report > header { padding: .25rem .45rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .past-report[open] { animation: report-in 170ms ease-out; }
+  @keyframes report-in { from { opacity: .45; transform: translateY(5px); } }
+}
+
+.gm-dashboard .gm-dashboard-result { container-type: inline-size; font-variant-numeric: tabular-nums; }
+.gm-dashboard-result .panel-header strong { font-size: 1.4rem; white-space: nowrap; }
+.form-averages { display: flex; gap: .8rem; flex-wrap: wrap; padding-block: .65rem; }
+.form-averages span { font-size: .8rem; color: var(--ui-9); }
+.form-averages b { display: block; color: var(--ui-11); font-size: 1.28rem; }
+.gm-dashboard .gm-task-list, .form-scores { padding: 0; list-style: none; margin: .3rem 0 .65rem; }
+.gm-dashboard .gm-task-list button, .gm-career-view .form-scores .game-report-open {
+  width: 100%; padding: .55rem .4rem; border: none; border-bottom: 1px solid var(--ui-6);
+  cursor: pointer; display: flex; align-items: center; gap: .5rem; text-align: start;
+  background: var(--ui-3); color: var(--ui-11);
+}
+.gm-dashboard .gm-task-list button { font: 500 .9rem/1.4 system-ui, sans-serif; flex-wrap: wrap; }
+.gm-task-list button span { color: var(--club-accent); margin-inline-start: auto; font-weight: 700; }
+.gm-dashboard .gm-task-list button:is(:hover,:focus-visible) { outline: 2px solid var(--club-accent); }
+.gm-career-view .form-scores button strong { margin-inline-start: auto; font-size: 1rem; white-space: nowrap; }
+.form-scores button > :not(span) { flex: none; }
+.form-scores button > span { min-width: 0; overflow-wrap: anywhere; }
+.form-scores small { display: block; font-size: .76rem; color: var(--ui-9); }
+.form-scores svg { color: var(--club-accent); }
+.gm-dashboard-result > button { width: 100%; margin: 0; }
+@container (max-width: 20rem) {
+  .form-scores button > img { display: none; }
+}
+@container (max-width: 14rem) {
+  .gm-career-view .form-scores .game-report-open { flex-wrap: wrap; }
+  .form-scores button > span { flex: 1 0 65%; }
+}
+@media (max-width: 560px) {
+  .gm-career-view .gm-dashboard { grid-template-columns: minmax(0,1fr); }
+}

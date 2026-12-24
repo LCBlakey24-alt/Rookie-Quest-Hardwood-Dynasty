@@ -58,10 +58,10 @@ test('the publisher credit and the recovery screen show the official files, not 
   assert.match(crash, /branding\/hardwood-champions\/hardwood-champions-logo-dark\.svg/);
 });
 
-test('the display rebrand leaves installed identity and launch location stable', () => {
+test('the installed program carries the game’s name while its technical identity stays the same', () => {
   const desktop = JSON.parse(readFileSync(join(root,'desktop/package.json'),'utf8'));
-  assert.equal(desktop.productName, 'Hardwood Dynasty');
-  assert.equal(desktop.build.productName, 'Hardwood Dynasty');
+  assert.equal(desktop.productName, 'Hardwood Champions');
+  assert.equal(desktop.build.productName, 'Hardwood Champions');
   assert.equal(desktop.build.appId, 'games.rookiequest.hardwooddynasty');
   const manifest = JSON.parse(readFileSync(join(root,'public/site.webmanifest'),'utf8'));
   assert.equal(manifest.name,'Hardwood Champions');

@@ -25,8 +25,13 @@ def check_club(browser, club, league, width, height, tv):
     menu = page.get_by_role('navigation', name='Main navigation')
     expect(menu).to_be_visible()
     tabs = menu.locator('button:enabled').evaluate_all('(buttons) => buttons.map(b => b.getAttribute("aria-label"))')
-    # 18 BSBL pages (Analytics added December 2026); NABL adds College Basketball and Draft Room.
-    assert len(tabs) - 1 == (20 if club == 'Orlando Comets' else 18), (club, tabs)
+    expected = ['Main menu', 'Dashboard', 'Inbox', 'GM Office', 'Roster', 'Dressing room', 'Development',
+                'Training', 'Tactics', 'Transfer market', 'Free Agents', 'Trade Centre']
+    if club == 'Orlando Comets':
+        expected.extend(['College Basketball', 'Draft Room'])
+    expected.extend(['Contracts', 'Contract Offers', 'Board & Finance', 'Staff', 'Schedule',
+                     'Results', 'League', 'Playoffs', 'Summary', 'Analytics'])
+    assert tabs == expected, (club, tabs)
     assert page.evaluate("async () => (await document.fonts.load('500 16px Inter')).length > 0")
     for tab in tabs:
         if tab == 'Main menu':
@@ -41,8 +46,8 @@ def check_club(browser, club, league, width, height, tv):
 
     menu.get_by_role('button', name='Roster', exact=True).click()
     roster = page.get_by_role('group', name='Filter roster')
-    roster.get_by_role('button', name='Starter role').click()
-    expect(roster.get_by_role('button', name='Starter role')).to_have_attribute('aria-pressed', 'true')
+    roster.get_by_role('button', name='Starters').click()
+    expect(roster.get_by_role('button', name='Starters')).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('[data-profile-player]')).to_have_count(5)
     if club == 'Bristol Breakers':
         menu.get_by_role('button', name='League', exact=True).click()

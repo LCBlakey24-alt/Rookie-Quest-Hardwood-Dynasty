@@ -43,9 +43,9 @@ def start(page):
 def offer(page, outgoing):
     button(page, 'Trade Centre').click()
     form = page.get_by_role('group', name='Propose a player swap')
-    form.locator('select').nth(0).select_option('glasgow-giants')
-    form.locator('select').nth(1).select_option(outgoing)
-    form.locator('select').nth(2).select_option('glasgow-8')
+    form.get_by_role('combobox', name='Other club').select_option('glasgow-giants')
+    form.get_by_role('combobox', name='Offer player').select_option(outgoing)
+    form.get_by_role('combobox', name='Request player').select_option('glasgow-8')
     button(page, 'Send trade offer').click()
     expect(page.get_by_label('Current offer')).to_contain_text('Awaiting their reply')
 
@@ -116,9 +116,9 @@ with sync_playwright() as runner:
     assert reply['kind'] == 'counter', reply
     thread.get_by_role('button', name='Revisit terms with ' + reply['outgoingName'], exact=True).click()
     form = page.get_by_role('group', name='Propose a player swap')
-    expect(form.locator('select').nth(0)).to_have_value('glasgow-giants')
-    expect(form.locator('select').nth(1)).to_have_value(reply['outgoingId'])
-    expect(form.locator('select').nth(2)).to_have_value('glasgow-8')
+    expect(form.get_by_role('combobox', name='Other club')).to_have_value('glasgow-giants')
+    expect(form.get_by_role('combobox', name='Offer player')).to_have_value(reply['outgoingId'])
+    expect(form.get_by_role('combobox', name='Request player')).to_have_value('glasgow-8')
     button(page, 'Withdraw offer').click()
     wait_save(page)
     assert page.evaluate(READ)['careerHistory']['clubTradeOffer']['closed'] == 'withdrawn'

@@ -63,16 +63,22 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
              page.evaluate(GLYPH, ['.hd-prompt-bar [data-pad="rt"]', '::before'])]
     assert shown == glyphs, (shown, glyphs)
 
-    # Today card: D-pad down visits each row in turn, so the day's main action is never skipped.
+    # Today card: D-pad down visits each row in turn. The day's main action is the Continue dock,
+    # which floats over every page: Y reaches it, and the D-pad passes it by.
     hit(RB)
     assert page.evaluate("!!document.activeElement.closest('.gm-career-view')")
     hit(DOWN)
     expect(button('Coach Live')).to_be_focused()
     advance = page.locator('[data-controller-primary]')
     expect(advance).to_have_text('Advance One Day')
-    reach(advance, DOWN)
-    hit(DOWN)
-    practice = page.evaluate("document.activeElement.labels?.[0]?.textContent ?? ''")
+    reach(button('Hands-on'), DOWN)
+    assert not focused(advance), 'the D-pad stopped on the Continue dock'
+    practice = ''
+    for _ in range(4):
+        hit(RIGHT)
+        practice = page.evaluate("document.activeElement.labels?.[0]?.textContent ?? ''")
+        if re.match(r'\s*(Tuesday|Thursday)\spractice', practice):
+            break
     assert re.match(r'\s*(Tuesday|Thursday)\spractice', practice), repr(practice)
     # Closed dropdowns are passed over sideways instead of trapping the D-pad.
     plans = [page.get_by_label(day).input_value() for day in ('Tuesday practice', 'Thursday practice')]
@@ -128,8 +134,16 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
     # RT opens the next page; filters and message actions are reachable.
     hit(RT)
     expect(button('Inbox')).to_have_attribute('aria-current', 'page')
-    expect(page.get_by_role('button', name=re.compile(r'^All \d+$'))).to_be_focused()
-    expect(page.locator('.hd-prompt-bar [data-prompt="primary"]')).to_be_hidden()
+    # The page opens on its recommended action when the inbox has one; the filters are the next row down.
+    filters = page.get_by_role('button', name=re.compile(r'^All \d+$'))
+    recommended = page.locator('.gm-inbox-next .gm-inbox-open')
+    if recommended.count():
+        expect(recommended).to_be_focused()
+        reach(filters, DOWN, 4)
+    else:
+        expect(filters).to_be_focused()
+    # Continue is on every page, so Y still has somewhere to go.
+    expect(page.locator('.hd-prompt-bar [data-prompt="primary"]')).to_be_visible()
     unread = page.get_by_role('button', name=re.compile(r'^Unread \d+$'))
     reach(unread, RIGHT, 2)
     hit(A)
@@ -193,6 +207,22 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
     hit(DOWN)
     expect(caps.nth(1)).to_be_focused()
     expect(cap).to_have_value('9')
+
+    # Large steps on a currency-converted salary must remain valid offers.
+    button('Settings').click()
+    page.get_by_role('combobox', name='Currency', exact=True).select_option('EUR')
+    button('Done').click()
+    button('Contract Offers').click()
+    page.get_by_role('combobox', name='Free agent').select_option(index=1)
+    salary = page.get_by_label('Annual salary (€)')
+    salary.focus()
+    hit(A)
+    hit(RIGHT)
+    expect(salary).to_have_value('1150')
+    hit(UP)
+    expect(salary).to_have_value('12650')
+    hit(B)
+    expect(salary).to_have_value('')
     assert not errors, errors
     page.close()
     print(f'{width}×{height}{" " + layout + " layout" if layout else ""}, {pad_id}: prompt bar {"/".join(glyphs)}, Today card rows, dropdown open/cancel/keep, Y Continue, Menu settings, RT Inbox filters, '

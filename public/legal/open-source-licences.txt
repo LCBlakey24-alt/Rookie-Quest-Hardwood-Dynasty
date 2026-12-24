@@ -1,0 +1,508 @@
+Open-source software and fonts in Hardwood Champions
+
+Hardwood Champions is made by Rookie Quest Games. It includes the software and fonts below, each under its own licence.
+The desktop version also includes Electron and Chromium. Their notices are in LICENSE.electron.txt and
+LICENSES.chromium.html in the game folder.
+
+SOFTWARE
+
+==============================================================================
+fflate 0.8.2 (MIT)
+https://101arrowz.github.io/fflate
+==============================================================================
+
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+lucide-react 0.542.0 (ISC)
+https://lucide.dev
+==============================================================================
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2025.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The MIT License (MIT) (for portions derived from Feather)
+
+Copyright (c) 2013-2023 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+react 19.3.1 (MIT)
+https://react.dev/
+==============================================================================
+
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+react-dom 19.3.1 (MIT)
+https://react.dev/
+==============================================================================
+
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+scheduler 0.28.0 (MIT)
+https://react.dev/
+==============================================================================
+
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+three 0.188.0 (MIT)
+https://threejs.org/
+==============================================================================
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+==============================================================================
+vite 7.3.8 (MIT)
+https://vite.dev
+==============================================================================
+
+# Vite core license
+Vite is released under the MIT license:
+
+MIT License
+
+Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+FONTS
+Each licence is a file in the game's web folder, beside the font it covers.
+==============================================================================
+
+club-fonts/anton.woff2
+  Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+  Licence: club-fonts/anton.LICENSE.txt
+
+club-fonts/archivo-black.woff2
+  Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
+  Licence: club-fonts/archivo-black.LICENSE.txt
+
+club-fonts/barlow-condensed.woff2
+  Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ThinItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLight.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Light.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-LightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Regular.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Italic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Medium.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-MediumItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Bold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Black.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BlackItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  Licence: club-fonts/barlow-condensed.LICENSE.txt
+
+club-fonts/black-ops-one.woff2
+  Copyright 2022 The PinyonScript Project Authors (https://github.com/SorkinType/Black-Ops)
+  Licence: club-fonts/black-ops-one.LICENSE.txt
+
+club-fonts/bristol-kit/Fulbo-Argenta.otf
+  Licence: club-fonts/bristol-kit/Fulbo-LICENSE.pdf
+
+club-fonts/bristol-kit/Serati-Italic.ttf
+  Copyright © 2024 GGBotNet (https://ggbot.net), with Reserved Font Name "Serati".
+  Licence: club-fonts/bristol-kit/Serati-LICENSE.txt
+
+club-fonts/chakra-petch.woff2
+  Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-LightItalic.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-Regular.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-Italic.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-Medium.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-MediumItalic.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-SemiBold.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-SemiBoldItalic.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-Bold.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) ChakraPetch-BoldItalic.ttf: Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+  Licence: club-fonts/chakra-petch.LICENSE.txt
+
+club-fonts/cinzel.woff2
+  Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+  Licence: club-fonts/cinzel.LICENSE.txt
+
+club-fonts/oswald.woff2
+  Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+  Licence: club-fonts/oswald.LICENSE.txt
+
+club-fonts/rajdhani.woff2
+  Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com) Rajdhani-Regular.ttf: Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com) Rajdhani-Medium.ttf: Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com) Rajdhani-SemiBold.ttf: Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com) Rajdhani-Bold.ttf: Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)
+  Licence: club-fonts/rajdhani.LICENSE.txt
+
+club-fonts/righteous.woff2
+  Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Name "Righteous"
+  Licence: club-fonts/righteous.LICENSE.txt
+
+club-fonts/roboto-slab.woff2
+  Licence: club-fonts/roboto-slab.LICENSE.txt
+
+club-fonts/saira-condensed.woff2
+  Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-ExtraLight.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-Light.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-Regular.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-Medium.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-SemiBold.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-Bold.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-ExtraBold.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira". SairaCondensed-Black.ttf: Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
+  Licence: club-fonts/saira-condensed.LICENSE.txt
+
+club-fonts/teko.woff2
+  Copyright 2023 The Teko Project Authors (https://www.github.com/googlefonts/teko)
+  Licence: club-fonts/teko.LICENSE.txt
+
+interface-fonts/inter-latin-ext-wght-normal.woff2
+  Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+  Licence: interface-fonts/OFL-Inter.txt
+
+interface-fonts/inter-latin-wght-normal.woff2
+  Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+  Licence: interface-fonts/OFL-Inter.txt
+
+world-type/aldrich.ttf
+  Copyright (c) 2011, Matthew Desmond (http://www.madtype.com | mattdesmond@gmail.com),with Reserved Font Name Aldrich.
+  Licence: world-type/aldrich-OFL.txt
+
+world-type/alegreyasanssc.woff2
+  Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+  Licence: world-type/alegreyasanssc-OFL.txt
+
+world-type/anybody.woff2
+  Copyright 2020 The Anybody Project Authors (https://github.com/Etcetera-Type-Co/Anybody)
+  Licence: world-type/anybody-OFL.txt
+
+world-type/archivo.woff2
+  Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+  Licence: world-type/archivo-OFL.txt
+
+world-type/audiowide.ttf
+  Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Audiowide"
+  Licence: world-type/audiowide-OFL.txt
+
+world-type/barlow.woff2
+  Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  Licence: world-type/barlow-OFL.txt
+
+world-type/barlowcondensed.woff2
+  Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  Licence: world-type/barlowcondensed-OFL.txt
+
+world-type/barlowsemicondensed.woff2
+  Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  Licence: world-type/barlowsemicondensed-OFL.txt
+
+world-type/bigshoulders.woff2
+  Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
+  Licence: world-type/bigshoulders-OFL.txt
+
+world-type/bigshouldersstencil.woff2
+  Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
+  Licence: world-type/bigshouldersstencil-OFL.txt
+
+world-type/blackhansans.woff2
+  Copyright 2015 The Black Han Sans Project Authors (https://github.com/zesstype/Black-Han-Sans)
+  Licence: world-type/blackhansans-OFL.txt
+
+world-type/bowlbyonesc.ttf
+  Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk),
+  Licence: world-type/bowlbyonesc-OFL.txt
+
+world-type/bricolagegrotesque.woff2
+  Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+  Licence: world-type/bricolagegrotesque-OFL.txt
+
+world-type/bungee.woff2
+  Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)
+  Licence: world-type/bungee-OFL.txt
+
+world-type/cabin.woff2
+  Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin.git)
+  Licence: world-type/cabin-OFL.txt
+
+world-type/chakrapetch.woff2
+  Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+  Licence: world-type/chakrapetch-OFL.txt
+
+world-type/changa.woff2
+  Copyright 2018 The Changa Project Authors (https://github.com/googlefonts/changa-vf)
+  Licence: world-type/changa-OFL.txt
+
+world-type/chivo.woff2
+  Copyright 2019 The Chivo Project Authors (https://github.com/Omnibus-Type/Chivo)
+  Licence: world-type/chivo-OFL.txt
+
+world-type/epilogue.woff2
+  Copyright 2020 The Epilogue Project Authors (https://github.com/Etcetera-Type-Co/Epilogue)
+  Licence: world-type/epilogue-OFL.txt
+
+world-type/exo.woff2
+  Copyright 2017 The Exo Project Authors (https://github.com/NDISCOVER/Exo-1.0)
+  Licence: world-type/exo-OFL.txt
+
+world-type/exo2.woff2
+  Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)
+  Licence: world-type/exo2-OFL.txt
+
+world-type/figtree.woff2
+  Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+  Licence: world-type/figtree-OFL.txt
+
+world-type/firasansextracondensed.woff2
+  Copyright (c) 2012-2015, The Mozilla Foundation and Telefonica S.A.
+  Licence: world-type/firasansextracondensed-OFL.txt
+
+world-type/fugazone.ttf
+  Copyright (c) 2011 by LatinoType Limitada (luciano@latinotype.com),
+  Licence: world-type/fugazone-OFL.txt
+
+world-type/goldman.woff2
+  Copyright 2018 The Goldman Project Authors (https://github.com/magictype/goldman)
+  Licence: world-type/goldman-OFL.txt
+
+world-type/graduate.ttf
+  Copyright 2012 The Graduate Project Authors (https://github.com/etunni/graduate) with Reserved Font Name "Graduate"
+  Licence: world-type/graduate-OFL.txt
+
+world-type/jura.woff2
+  Copyright 2019 The Jura Project Authors (https://github.com/ossobuffo/jura)
+  Licence: world-type/jura-OFL.txt
+
+world-type/kanit.woff2
+  Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit)
+  Licence: world-type/kanit-OFL.txt
+
+world-type/mavenpro.ttf
+  Copyright 2011 The Maven Pro Project Authors (https://github.com/m4rc1e/mavenproFont), with Reserved Font Name "Maven Pro".
+  Licence: world-type/mavenpro-OFL.txt
+
+world-type/michroma.woff2
+  Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)
+  Licence: world-type/michroma-OFL.txt
+
+world-type/orbitron.ttf
+  Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
+  Licence: world-type/orbitron-OFL.txt
+
+world-type/oswald.woff2
+  Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+  Licence: world-type/oswald-OFL.txt
+
+world-type/overpass.woff2
+  Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+  Licence: world-type/overpass-OFL.txt
+
+world-type/oxanium.woff2
+  Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)
+  Licence: world-type/oxanium-OFL.txt
+
+world-type/play.ttf
+  Copyright (c) 2011, Jonas Hecksher, Playtypes, e-types AS (lasse@e-types.com), with Reserved Font Name 'Play', 'Playtype', 'Playtype Sans'.
+  Licence: world-type/play-OFL.txt
+
+world-type/prompt.woff2
+  Copyright (c) 2015, Cadson Demak (info@cadsondemak.com)
+  Licence: world-type/prompt-OFL.txt
+
+world-type/quantico.ttf
+  Copyright (c) 2011, Matthew Desmond (http://www.madtype.com | mattdesmond@gmail.com),with Reserved Font Name Quantico.
+  Licence: world-type/quantico-OFL.txt
+
+world-type/rajdhani.woff2
+  Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
+  Licence: world-type/rajdhani-OFL.txt
+
+world-type/redhatdisplay.woff2
+  Copyright 2024 The Red Hat Project Authors (https://github.com/RedHatOfficial/RedHatFont)
+  Licence: world-type/redhatdisplay-OFL.txt
+
+world-type/rokkitt.woff2
+  Copyright 2016 The Rokkit Project Authors (https://github.com/googlefonts/RokkittFont)
+  Licence: world-type/rokkitt-OFL.txt
+
+world-type/rubik.woff2
+  Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
+  Licence: world-type/rubik-OFL.txt
+
+world-type/russoone.ttf
+  Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo"
+  Licence: world-type/russoone-OFL.txt
+
+world-type/saira.woff2
+  Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
+  Licence: world-type/saira-OFL.txt
+
+world-type/sora.woff2
+  Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
+  Licence: world-type/sora-OFL.txt
+
+world-type/spacegrotesk.woff2
+  Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+  Licence: world-type/spacegrotesk-OFL.txt
+
+world-type/squadaone.ttf
+  Copyright (c) 2011, Admix Designs (http://www.admixdesigns.com/),
+  Licence: world-type/squadaone-OFL.txt
+
+world-type/stardosstencil.ttf
+  Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk),
+  Licence: world-type/stardosstencil-OFL.txt
+
+world-type/syne.woff2
+  Copyright 2017 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)
+  Licence: world-type/syne-OFL.txt
+
+world-type/teko.woff2
+  Copyright 2023 The Teko Project Authors (https://www.github.com/googlefonts/teko)
+  Licence: world-type/teko-OFL.txt
+
+world-type/titilliumweb.woff2
+  Copyright (c) 2009-2011 by Accademia di Belle Arti di Urbino and students of MA course of Visual design. Some rights reserved.
+  Licence: world-type/titilliumweb-OFL.txt
+
+world-type/tomorrow.woff2
+  Copyright 2019 The Tomorrow Project Authors (github.com/MonicaRizzolli/Tomorrow)
+  Licence: world-type/tomorrow-OFL.txt
+
+world-type/tourney.woff2
+  Copyright 2020 The Tourney Project Authors (https://github.com/Etcetera-Type-Co/Tourney)
+  Licence: world-type/tourney-OFL.txt
+
+world-type/trispace.woff2
+  Copyright 2020 The Trispace Project Authors (https://github.com/Etcetera-Type-Co/Trispace)
+  Licence: world-type/trispace-OFL.txt
+
+world-type/unbounded.woff2
+  Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
+  Licence: world-type/unbounded-OFL.txt
+
+world-type/urbanist.woff2
+  Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist)
+  Licence: world-type/urbanist-OFL.txt
+
+world-type/yanonekaffeesatz.woff2
+  Copyright 2010 The Yanone Kaffeesatz Project Authors (https://github.com/yanone/kaffeesatz)
+  Licence: world-type/yanonekaffeesatz-OFL.txt

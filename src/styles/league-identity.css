@@ -14,13 +14,13 @@
   display: block;
   min-width: 0;
   border: 0;
-  border-top: 1px solid #394855;
+  border-top: 1px solid var(--ui-6);
   margin: 0;
   padding: .38rem 0 0;
 }
 .competition-directory legend {
   padding: 0 .5rem 0 0;
-  color: #afbdcb;
+  color: var(--ui-9);
   font-size: .75rem;
   font-weight: 700;
   letter-spacing: .075em;
@@ -35,20 +35,20 @@
   min-height: max(42px, 3.15rem);
   gap: .42rem;
   padding: .38rem .43rem;
-  background: #151e29;
-  border: 1px solid #303c48;
+  background: var(--ui-3);
+  border: 1px solid var(--ui-6);
   border-radius: 3px;
-  color: #eef3f8;
+  color: var(--ui-11);
   cursor: pointer;
   text-align: start;
   font: inherit;
 }
-.competition-directory .competition-choice:hover, .competition-disclosure:hover { border-color: #8b9bab; }
+.competition-directory .competition-choice:hover, .competition-disclosure:hover { border-color: var(--ui-8); }
 .competition-choice .league-mark { width: clamp(24px, 1.85rem, 35px); height: auto; }
 .competition-choice-type { min-width: 0; display: grid; }
 .competition-choice-type strong { font-size: 1.1rem; line-height: 1; }
 .competition-choice-type small {
-  color: #c2ced8;
+  color: var(--ui-10);
   font-size: .78rem;
   font-weight: 500;
   line-height: 1.14;
@@ -91,11 +91,11 @@
 }
 @media (forced-colors: none) {
   :root[data-high-contrast="true"] .competition-choice[aria-pressed="true"] .league-mark {
-    background: #15202b;
+    background: var(--ui-3);
     border-radius: 2px;
   }
   :root[data-high-contrast="true"] .competition-choice[aria-pressed="true"] :is(small, .competition-choice-check) {
-    color: #202d38 !important;
+    color: var(--ui-4) !important;
   }
 }
 @media (forced-colors: active) {
@@ -109,9 +109,9 @@
   letter-spacing: var(--league-tracking);
 }
 .competition-directory .competition-choice[aria-pressed="true"] {
-  background: linear-gradient(110deg, color-mix(in srgb, var(--league-accent) 15%, #101823), #18232e 85%);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--league-accent) 15%, var(--ui-2)), var(--ui-4) 85%);
   box-shadow: inset 3px 0 var(--league-accent);
-  border-color: color-mix(in srgb, var(--league-accent) 70%, #263642);
+  border-color: color-mix(in srgb, var(--league-accent) 70%, var(--ui-5));
 }
 .competition-choice-check, .competition-heading-lockup .eyebrow { color: var(--league-accent); }
 .competition-heading-lockup {

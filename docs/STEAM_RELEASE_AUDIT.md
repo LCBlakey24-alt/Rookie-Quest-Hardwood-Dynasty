@@ -31,6 +31,10 @@ By area:
 - **"NBA Cup-style"** in the NABL competition note is now "in-season cup".
 - **`docs/STEAM_PLAYTEST.md`** said the Windows build had never run on Windows; CI runs it on every pull request.
 
+## Done since, on the candidate branch
+
+Added on 23 December 2026 and marked below as missing or partly done at the audited revision: the credits page and the version number in the game (41, 42), club reputation that moves with results (64, 435), and the trophy night with its finals MVP (404, 406). What was tested is in the [product specification](PRODUCT_SPEC.md#22-december-2026-integrated-candidate-verification).
+
 ## What is missing, by section
 
 Only the items that are partly done or not done. Numbers are line numbers in `STEAM_RELEASE_TODO.md` at this revision.
@@ -57,7 +61,7 @@ Only the items that are partly done or not done. Numbers are line numbers in `ST
 
 **10. Staff.** Not done: staff input into match previews (334); staff wages in the club's projected costs (335; staff use a separate allowance). Partly: only two duties can be assigned (316); contract advice does not depend on staff skill (333).
 
-**11. Board and finance.** Partly: transfer budget is a forecast, not spendable (346); revenue has no playoff effect (356); no cash prize money (357); sponsorship is visual only (358).
+**11. Board and finance.** Partly: transfer budget is a forecast, not spendable (346); revenue has no playoff effect (356); no cash prize money (357); sponsorship was visual only at the time of this audit (358); the candidate has since gained paid sponsor deals.
 
 **12. Inbox.** Not done: offseason reminders (381), rivalry news (382). Partly: staff reports go to the phone, not the inbox (378); player concerns only after camps (379); scouting reports are not in the inbox (385); no archive action, and pin/snooze live in preferences rather than the save (386).
 
@@ -79,18 +83,18 @@ Only the items that are partly done or not done. Numbers are line numbers in `ST
 
 **20. Desktop build.** Not done: auto-updater (590; Steam would normally handle this), cloud saves (593). Partly: release reproducibility (586; no signing, installer or depot), Steam Deck control pass (591; emulated only).
 
-**21. Steamworks.** Not done in the repository: SteamPipe upload scripts (605), achievements (620), rich presence (622), screenshots (623), a demo (626). Partly: Steam Cloud is planned in `DESKTOP_BUILD.md` but not configured (621). Nineteen items are owner or Valve steps.
+**21. Steamworks.** Not done in the repository: SteamPipe upload scripts (605), achievements (620), rich presence (622), screenshots (623), a demo (626). Partly: Steam Cloud is planned in `DESKTOP_BUILD.md` but not configured (621). Nineteen items are owner or Valve steps. Updated 23 December: the upload script and 23 achievements are in the repository (605, 620). Both wait for an App ID; see [STEAM_SETUP.md](STEAM_SETUP.md).
 
-**22. Store assets.** Present at Steam's sizes: library capsule 600×900, library hero 3840×1240, library logo 1280×720, client icon (637–640; not uploaded, still unticked). Not done: header, small, main and vertical capsules (633–636), trailer (643), short and long descriptions, feature list, system requirements, "about this game" (644–648), press kit, social templates, announcement images (654, 656, 657). Partly: community icon needs a 184×184 export (641); screenshots are development shots below 1920×1080 and some predate the new logo (642).
+**22. Store assets.** Present at Steam's sizes: library capsule 600×900, library hero 3840×1240, library logo 1280×720, client icon (637–640; not uploaded, still unticked). Not done: header, small, main and vertical capsules (633–636), trailer (643), short and long descriptions, feature list, system requirements, "about this game" (644–648), press kit, social templates, announcement images (654, 656, 657). Partly: community icon needs a 184×184 export (641); screenshots are development shots below 1920×1080 and some predate the new logo (642). Updated 23 December: the four capsules, eight 1920×1080 screenshots, both descriptions, a feature list and draft system requirements are in [`packaging/steam/store`](../packaging/steam/store/README.md) (633–636, 642, 644–648). They are drafts for the owner, and the requirements have not been measured.
 
-**23. Trailer and screenshots.** Nothing store-ready. The longest video clip is 10 seconds; there are no tactics, staff, offseason or season-summary screenshots.
+**23. Trailer and screenshots.** Nothing store-ready. The longest video clip is 10 seconds; there are no tactics, staff, offseason or season-summary screenshots. Updated 23 December: a 61-second trailer of recorded play was made and sent to the owner. It is not kept in the repository. Season-summary and offseason pictures are still missing.
 
-**24. Marketing.** The logo is confirmed. Everything else is not started or is an owner decision. The root `package.json` is still named `hoop-dynasty-manager`, while the desktop product name is Hardwood Dynasty.
+**24. Marketing.** The logo is confirmed. Everything else is not started or is an owner decision. Updated 23 December: the installed program is named Hardwood Champions. The root `package.json` keeps its old internal name, which players never see.
 
 **25. Legal.** Needs the owner's attention before a store release:
-- The NABL's clubs are invented, but their cities and internal IDs mirror NBA franchises (for example `nabl-nyk`, `nabl-lag`) (711).
-- The league governance panel links to real documents, including the NBA constitution and NBA press releases, as sources for the fictional leagues' rules (`src/data/leagueGovernance.ts`). This was left as it is, because it is a design choice; whether to keep real-league links in a commercial release is a legal question.
-- There is no third-party licence notice for the npm packages and Electron (718), and no record of where non-font art came from (715, 719). Fonts all have their licences beside them (714).
+- The NABL's clubs are invented, but their cities and internal IDs mirror NBA franchises (for example `nabl-nyk`, `nabl-lag`) (711). Updated 23 December: their scoreboard codes no longer do (New York is NYS, Brooklyn BKS). The IDs are saved in careers and never shown.
+- Updated 23 December: the panel in **League** no longer links to real leagues' documents. It describes each fictional league in a sentence or two; the research and its sources are in [LEAGUE_GOVERNANCE.md](LEAGUE_GOVERNANCE.md).
+- Updated 23 December: the game ships the licences of its npm packages and fonts and shows them in **Settings → Open-source licences** (718). [ART_PROVENANCE.md](ART_PROVENANCE.md) records where the art came from, with a draft answer for Steam's AI question; the unknowns in it need the owner (715, 719).
 
 **26. Testing.** Not done: known-issues list (758), balance feedback form (759). Partly: no reset-career test (748); the feedback form copies text but sends nothing (757). The Python browser scenarios in `test/browser/` are not run in CI.
 
@@ -107,6 +111,6 @@ These files are complete but nothing imports them. Each is either a feature that
 - `createDelegatedStaffReport` and the "Opponent Preview" and "Rotation Advice" staff outputs in `src/game/staffManagement.ts`.
 - Old `src/gameSim.js`, `league.js`, `player.js`, `storage.js` and `team.js` appear unused.
 
-## Systems that only run in one league
+## Systems that used to run in one league
 
-Board employment, board notes, objectives that refresh each season, dismissal, attendance and gate income run only for BSBL clubs (`App.tsx`, `leagueName !== 'BSBL'`). The academy covers British clubs only. A career in another league does not have these.
+Board employment, board notes, objectives that refresh each season, dismissal and the job centre, ticket pricing, gate income and the matchday wage reinvestment now run for every club in every league. So do the Club Academy and the Trade Centre. All of this was implemented locally in December 2026 and has not been verified in a candidate or live. Board and matchday money is shown in the career's display currency. NABL clubs keep the Governor briefing as their board meeting; the two board directors meet clubs in every other league. Job vacancies after a dismissal are still in the GM's current league only.

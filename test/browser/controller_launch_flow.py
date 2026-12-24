@@ -80,9 +80,9 @@ def exercise(browser, width, height, pad_id, glyph, motion):
     expect(page.locator('[data-opening-decision]')).to_be_focused()
     hit(4)
     expect(button('Dashboard')).to_be_focused()
-    hit(13)
-    hit(13)
-    expect(button('Roster')).to_be_focused()
+    for destination in ('Inbox', 'GM Office', 'Roster'):
+        hit(13)
+        expect(button(destination)).to_be_focused()
     hit(0)
     expect(button('Roster')).to_have_attribute('aria-current','page')
     hit(5)
@@ -196,7 +196,7 @@ def check_narrow_directory(browser):
     navigate_to(target, lambda: page.keyboard.press('Tab'), 50)
     card = page.get_by_role('article').filter(has=target)
     amount = card.locator('dt').filter(has_text='Room for new wages').locator('..').locator('dd').inner_text()
-    assert re.fullmatch(r'[\d,]+ FU / yr', amount), amount
+    assert re.fullmatch(r'\$[\d,]+ / yr', amount), amount
     page.keyboard.press('Enter')
     offer = page.get_by_role('region', name='Club offer')
     expect(offer.get_by_role('heading', name='Orlando Comets', exact=True)).to_be_focused()
@@ -206,7 +206,7 @@ def check_narrow_directory(browser):
     expect(quoted).to_be_visible()
     expect(quoted).to_have_text(amount)
     annual = budget.locator('dt').filter(has_text='Annual player budget').locator('..').locator('dd').inner_text()
-    assert re.fullmatch(r'[\d,]+ FU', annual), annual
+    assert re.fullmatch(r'\$[\d,]+', annual), annual
     fits()
     page.keyboard.press('Escape')
     expect(target).to_be_focused()

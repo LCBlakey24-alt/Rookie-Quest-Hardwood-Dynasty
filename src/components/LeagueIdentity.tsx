@@ -1,10 +1,8 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { competitions, leagueGroups, type LeagueKey } from '../data/competitions';
+import { competitions, leagueGroups, type Competition, type LeagueKey } from '../data/competitions';
 import '../styles/league-identity.css';
 import { SponsorLockup } from './SponsorLockup';
-
-type Competition = LeagueKey | 'college';
 
 const identities = {
   BSBL: [400, '#f6c676'], NABL: [400, '#acd5f2'],

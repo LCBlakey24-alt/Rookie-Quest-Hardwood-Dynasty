@@ -6,35 +6,36 @@ import type { Fixture, Player, Team } from '../types/basketball';
 
 export const nablConferences = ['East', 'West'] as const;
 export type NABLConference = typeof nablConferences[number];
+// Each club is [city, nickname, id, scoreboard code, colour]. The id is saved in careers and never shown; the code is only shown.
 const divisions = [
   ['Atlantic', [
-    ['Boston', 'Foundry', 'BOS', '#1A827A'], ['New York', 'Sentinels', 'NYK', '#2563EB'],
-    ['Brooklyn', 'Switchbacks', 'BRK', '#8B5CF6'], ['Philadelphia', 'Keystones', 'PHI', '#D0405D'], ['Toronto', 'Northwind', 'TOR', '#B93AA4'],
+    ['Boston', 'Foundry', 'bos', 'BOF', '#1A827A'], ['New York', 'Sentinels', 'nyk', 'NYS', '#2563EB'],
+    ['Brooklyn', 'Switchbacks', 'brk', 'BKS', '#8B5CF6'], ['Philadelphia', 'Keystones', 'phi', 'PHK', '#D0405D'], ['Toronto', 'Northwind', 'tor', 'TON', '#B93AA4'],
   ]],
   ['Central', [
-    ['Chicago', 'Railhawks', 'CHI', '#D35424'], ['Cleveland', 'Forge', 'CLE', '#B88130'],
-    ['Detroit', 'Riveters', 'DET', '#2563AE'], ['Indianapolis', 'Apex', 'IND', '#8C5DD1'], ['Milwaukee', 'Harborlights', 'MIL', '#29896B'],
+    ['Chicago', 'Railhawks', 'chi', 'CHR', '#D35424'], ['Cleveland', 'Forge', 'cle', 'CLF', '#B88130'],
+    ['Detroit', 'Riveters', 'det', 'DTR', '#2563AE'], ['Indianapolis', 'Apex', 'ind', 'INA', '#8C5DD1'], ['Milwaukee', 'Harborlights', 'mil', 'MLH', '#29896B'],
   ]],
   ['Southeast', [
-    ['Atlanta', 'Flight', 'ATL', '#B569D7'], ['Charlotte', 'Crown', 'CHA', '#188A98'],
-    ['Miami', 'Riptide', 'MIA', '#DC477E'], ['Orlando', 'Comets', 'ORL', '#5B7DF1'], ['Washington', 'District', 'WAS', '#4164AF'],
+    ['Atlanta', 'Flight', 'atl', 'ATF', '#B569D7'], ['Charlotte', 'Crown', 'cha', 'CLC', '#188A98'],
+    ['Miami', 'Riptide', 'mia', 'MIR', '#DC477E'], ['Orlando', 'Comets', 'orl', 'OCM', '#5B7DF1'], ['Washington', 'District', 'was', 'WSD', '#4164AF'],
   ]],
   ['Northwest', [
-    ['Denver', 'Summit', 'DEN', '#8F61CD'], ['Minneapolis', 'Frost', 'MIN', '#419DC1'],
-    ['Oklahoma City', 'Outriders', 'OKC', '#CB632C'], ['Portland', 'Evergreens', 'POR', '#22856A'], ['Salt Lake City', 'Canyons', 'SLC', '#A65839'],
+    ['Denver', 'Summit', 'den', 'DNS', '#8F61CD'], ['Minneapolis', 'Frost', 'min', 'MNF', '#419DC1'],
+    ['Oklahoma City', 'Outriders', 'okc', 'OKO', '#CB632C'], ['Portland', 'Evergreens', 'por', 'PTE', '#22856A'], ['Salt Lake City', 'Canyons', 'slc', 'SLC', '#A65839'],
   ]],
   ['Pacific', [
-    ['San Francisco', 'Fogline', 'SFO', '#216AA0'], ['Los Angeles', 'Goldrush', 'LAG', '#BA8A23'],
-    ['Los Angeles', 'Neon', 'LAN', '#BA4BC0'], ['Phoenix', 'Mirage', 'PHX', '#DD652E'], ['Sacramento', 'Redwoods', 'SAC', '#31855A'],
+    ['San Francisco', 'Fogline', 'sfo', 'SFF', '#216AA0'], ['Los Angeles', 'Goldrush', 'lag', 'LAG', '#BA8A23'],
+    ['Los Angeles', 'Neon', 'lan', 'LAN', '#BA4BC0'], ['Phoenix', 'Mirage', 'phx', 'PXM', '#DD652E'], ['Sacramento', 'Redwoods', 'sac', 'SCR', '#31855A'],
   ]],
   ['Southwest', [
-    ['Dallas', 'Crosswinds', 'DAL', '#3A77AB'], ['Houston', 'Launch', 'HOU', '#BA415B'],
-    ['Memphis', 'Bluff', 'MEM', '#4E85CF'], ['New Orleans', 'Brass', 'NOL', '#B48131'], ['San Antonio', 'Alamos', 'SAT', '#377B80'],
+    ['Dallas', 'Crosswinds', 'dal', 'DLC', '#3A77AB'], ['Houston', 'Launch', 'hou', 'HSL', '#BA415B'],
+    ['Memphis', 'Bluff', 'mem', 'MMB', '#4E85CF'], ['New Orleans', 'Brass', 'nol', 'NOB', '#B48131'], ['San Antonio', 'Alamos', 'sat', 'SAA', '#377B80'],
   ]],
 ] as const;
 
-export const nablClubs = divisions.flatMap(([division, clubs], i) => clubs.map(([city, nickname, shortName, primaryColor], j) =>
-  ({ id: `nabl-${shortName.toLowerCase()}`, city, nickname, shortName, primaryColor, division,
+export const nablClubs = divisions.flatMap(([division, clubs], i) => clubs.map(([city, nickname, slot, shortName, primaryColor], j) =>
+  ({ id: `nabl-${slot}`, city, nickname, shortName, primaryColor, division,
     conference: nablConferences[Math.floor(i / 3)], divisionIndex: i, slot: j })));
 const clubIndex = new Map(nablClubs.map((club) => [club.id, club]));
 export const getNablClub = (id: string) => clubIndex.get(id);

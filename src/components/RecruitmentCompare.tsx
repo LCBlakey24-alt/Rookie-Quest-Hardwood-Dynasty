@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import type { PublicRecruitmentLine } from '../game/publicRecruitment';
 import { getScoutReport, recruitmentScouts, scoutFocus, scoutReportArrived, savedShortlist, SHORTLIST_LIMIT, type ScoutFocus } from '../game/recruitment';
@@ -15,7 +15,8 @@ export type RecruitmentControls = {
   onReport: (id: string, scout: string, focus: ScoutFocus) => void;
 };
 
-export function RecruitmentCompare({ market, recruitment, publicStats }: {
+export function RecruitmentCompare({ market, recruitment, publicStats, targetInfo }: {
+  targetInfo?: (id: string) => ReactNode;
   market: FreeAgentEntry[]; recruitment: RecruitmentControls; publicStats: Record<string, PublicRecruitmentLine[]>;
 }) {
   const [first, setFirst] = useState('');
@@ -32,8 +33,8 @@ export function RecruitmentCompare({ market, recruitment, publicStats }: {
 
   return <article className="panel recruitment-compare" aria-labelledby="shortlist-heading">
     <div className="panel-header"><h3 id="shortlist-heading">Recruitment shortlist</h3><span className="chip">{shortlist.length}/{SHORTLIST_LIMIT} saved</span></div>
-    {shortlist.length === 0 ? <p className="muted">Add free agents below to compare their fit and request reports.</p> : <>
-      {shortlist.length > players.length && <p className="muted">Some saved players are off the market. They are excluded from comparisons.</p>}
+    {shortlist.length === 0 ? <p className="muted">Add players to compare their fit and request reports.</p> : <>
+      {shortlist.length > players.length && <p className="muted">Some saved players are outside this pool. Check {targetInfo ? 'Free Agents' : 'Transfer market'} for other shortlisted players.</p>}
       <div className="action-row">
         {shortlist.filter(({ id }) => !players.some(({ player }) => player.id === id)).map(({ id, name }) =>
           <button type="button" key={id} className="option-button" onClick={() => recruitment.onShortlist(id)}>Remove {name} · off market</button>)}
@@ -62,6 +63,7 @@ export function RecruitmentCompare({ market, recruitment, publicStats }: {
             const report = pending ? undefined : saved;
             return <section className="panel recruitment-target" key={player.id} aria-label={player.name}>
               <h4>{player.name}</h4>
+              {targetInfo?.(player.id)}
               <p className="muted">{player.position} · Age {player.age}</p>
               <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />
               <dl>

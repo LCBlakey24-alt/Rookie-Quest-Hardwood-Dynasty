@@ -1,3 +1,5 @@
+import { pressNotes, type PressNote } from './postgamePress';
+import { roomMessages, type RoomState } from './dressingRoom';
 import { contractEmail } from './contractNegotiation';
 import { tradeEmail } from './clubTrades';
 import type { Team } from '../types/basketball';
@@ -6,10 +8,13 @@ import { campPersonality, type CampResult } from './developmentCamps';
 import { mediaTip, visibleMediaCase } from './gmMedia';
 import { staffDealsEnding, type StaffDepartment } from './staffDepartment';
 import { formatMoney } from './contracts';
+import { calendarModeFor } from './competitionRules';
+import { clockLabel, type CalendarMode } from './managerRoutine';
 
 export type Channel = 'Email' | 'Texts';
 export type Reply = 'support' | 'accountability';
-export type GMClock = { season: number; day: number; clubGamesPlayed: number };
+/** `prep` marks a league that counts prep slots between games instead of weekdays; it only changes how dates read. */
+export type GMClock = { season: number; day: number; clubGamesPlayed: number; prep?: boolean };
 export type ReplyRecord = { choice: Reply; playerId: string; trustChange: number; moraleChange: number;
   sentText?: string; followUp?: { sentAt: GMClock; body: string } };
 export function replyState(reply: ReplyRecord, clock: GMClock) {
@@ -22,24 +27,28 @@ export function replyState(reply: ReplyRecord, clock: GMClock) {
 }
 export const followUpId = (id: string) => `${id}-follow-up`;
 export type GMCommunications = {
+  room?: RoomState;
+  press?: { version: 1; notes: PressNote[] };
   read?: string[];
   replies?: Record<string, ReplyRecord>;
   trust?: Record<string, number>;
 };
 export type GMMessage = {
   id: string; channel: Channel; sender: string; date: string; subject: string; body: string;
+  meetingLink?: string; transferLink?: string; agentOffer?: number; quiet?: boolean;
+  interviewTrust?: number;
   mediaLink?: true; tradeLink?: true; contractLink?: true; staffLink?:true; playerId?: string; archived?: boolean; options?: Record<Reply, string>;
 };
 
-function campEmail(report: CampResult): GMMessage {
+function campEmail(report: CampResult, money: typeof formatMoney, mode: CalendarMode): GMMessage {
   const detail = report.status === 'no-show' ? 'The player did not attend. No attributes changed.'
     : report.changes.map(({ label, before, after }) => before === after ? `${label}: no change (${before}).` : `${label}: ${before} → ${after}.`).join(' ');
   return { id: `camp-email-${report.season}`, channel: 'Email', sender: 'Club Development Office',
-    date: `Season ${report.season + 1} · Week 1 · Monday`, subject: `${report.playerName}: offseason camp report`,
-    body: `${report.provider}. ${report.fee ? `Fee charged: ${formatMoney(report.fee)}.` : 'No extra fee.'} ${detail}` };
+    date: clockLabel({ season: report.season + 1, day: 0, clubGamesPlayed: 0 }, mode), subject: `${report.playerName}: offseason camp report`,
+    body: `${report.provider}. ${report.fee ? `Fee charged: ${money(report.fee)}.` : 'No extra fee.'} ${detail}` };
 }
 
-function campText(report: CampResult, team: Team): GMMessage {
+function campText(report: CampResult, team: Team, mode: CalendarMode): GMMessage {
   const player = team.roster.find(({ id }) => id === report.playerId);
   const protective = campPersonality(player ?? { id: report.playerId }) === 'Protects their time off';
   const missed = report.status === 'no-show';
@@ -50,19 +59,21 @@ function campText(report: CampResult, team: Team): GMMessage {
     : protective ? 'Camp done ✅ honestly could’ve used a bit more time off though. Can we talk before you plan my next break?'
       : 'Camp’s done 💪 What do you need from me first week back?';
   return { id: `camp-text-${report.season}`, channel: 'Texts', sender: player?.name ?? report.playerName,
-    date: `Season ${report.season + 1} · Week 1 · Tuesday`, subject: missed ? 'About missing camp' : 'Back from camp',
+    date: clockLabel({ season: report.season + 1, day: 1, clubGamesPlayed: 0 }, mode), subject: missed ? 'About missing camp' : 'Back from camp',
     body, playerId: report.playerId, archived: !player, options: {
       support: missed ? 'No worries, thanks for letting me know 👍 Let’s talk before we book the next one.' : 'Good stuff. Let’s chat about what you need before we set the next plan.',
       accountability: missed ? 'I get it, but I need a heads up if you can’t make something. OK?' : 'Rest matters, I hear you. But I need you sticking to the plan we agree.',
     } };
 }
 
-export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}) {
+export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, staffReview?:{department?:StaffDepartment; due:boolean}, money = formatMoney) {
+  // Dated as this career's calendar dates things: by weekday in Britain, by prep slot elsewhere.
+  const mode = calendarModeFor(history.competitionRulesId);
   const item = visibleMediaCase(history, clock);
-  const out: GMMessage[] = item ? [mediaTip(item)] : [];
+  const out: GMMessage[] = item ? [mediaTip(item, mode)] : [];
   const correspondence = tradeEmail(history, clock);
   if (correspondence) out.unshift(correspondence);
-  const contract = contractEmail(history, team, clock);
+  const contract = contractEmail(history, team, clock, money);
   if (contract) out.unshift(contract);
   const staffDue=staffReview?.due?staffDealsEnding(staffReview.department,clock.season):[];
   for (const member of staffDue) out.unshift({id:`staff-expiry-${team.id}-${clock.season}-${member.id}`,
@@ -73,12 +84,22 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
   const records = Array.isArray(history.campResults) ? history.campResults : [];
   for (const report of [...records].reverse()) {
     if (!report || report.season >= clock.season) continue;
-    out.push(campEmail(report));
+    out.push(campEmail(report, money, mode));
     if (report.season + 1 < clock.season || clock.day >= 1 || clock.clubGamesPlayed > 0) {
-      out.push(campText(report, team));
+      out.push(campText(report, team, mode));
     }
   }
-  return out;
+  // A post-game message is newer than that season's opening camp messages.
+  // Keep the most recent game first within each thread.
+  for (const note of pressNotes(history).reverse()) {
+    const reaction = note.reaction;
+    if (!reaction || note.clubId !== team.id || note.season > clock.season) continue;
+    const i = out.findIndex(m => m.channel === 'Texts' && Number(m.date.match(/^Season (\d+)/)?.[1]) <= note.season);
+    out.splice(i < 0 ? out.length : i, 0, { id: note.id, channel: 'Texts', sender: reaction.playerName,
+      playerId: reaction.playerId, date: `Season ${note.season} · Game ${note.game}`, subject: `Club TV · ${note.opponent}`,
+      body: reaction.message, interviewTrust: reaction.change, archived: !team.roster.some(p => p.id === reaction.playerId) });
+  }
+  return [...roomMessages(history, team), ...out];
 }
 
 export function hasReadGMMessage(history: CareerHistory, id: string) {

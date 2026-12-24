@@ -84,6 +84,25 @@ def exercise(browser, club, scheme, face, tv):
     editor.get_by_label('Club name', exact=True).fill(club)
     editor.get_by_label('City', exact=True).fill(club.split()[0])
     editor.get_by_label('3-letter code').fill(club[:3].upper())
+    # Numbering and the back preview must refer to the same squad member.
+    numbering = editor.get_by_label('Player for numbering')
+    second = numbering.select_option(index=1)[0]
+    surname = numbering.locator('option:checked').inner_text().split()[-1].upper()
+    number = editor.get_by_label('Jersey number', exact=True)
+    number.fill('07')
+    expect(editor.locator('.kit-number')).to_have_text(['07'] * 3)
+    button(editor, 'Back').click()
+    preview_player = editor.get_by_label('Preview surname')
+    expect(preview_player).to_have_value(second)
+    expect(editor.locator('.kit-wordmark')).to_have_text([surname] * 3)
+    third = preview_player.select_option(index=2)[0]
+    expect(numbering).to_have_value(third)
+    expect(number).to_have_value('')
+    number.fill('53')
+    expect(editor.locator('.kit-number')).to_have_text(['53'] * 3)
+    button(editor, 'Front').click()
+    numbering.select_option(second)
+    expect(number).to_have_value('07')
     slots = [editor.get_by_label(label) for label in ('Base background', 'Primary • key actions', 'Secondary • supporting accents', 'Trim • small details')]
     original = [slot.input_value() for slot in slots]
     choose_font(page, button(editor, 'Club font'), 'Club fonts', face)
@@ -119,6 +138,7 @@ def exercise(browser, club, scheme, face, tv):
     review.press('Enter')
     offer = page.get_by_role('region', name='Club offer')
     expect(offer.get_by_role('heading', name=club)).to_be_focused()
+    expect(offer.locator('summary').filter(has_text='Home court')).to_have_count(0)
     assert family(offer.locator('h1')) == face
     expect(page.locator('.gm-setup-page')).to_have_css('background-color', rgb(canvas))
     check_contrast(button(offer, 'Accept job'))
@@ -147,6 +167,10 @@ def exercise(browser, club, scheme, face, tv):
     studio = page.locator('details.club-kit-preview')
     studio.locator('summary').press('Enter')
     check_strips(studio, club, primary, face)
+    button(studio, 'Back').click()
+    studio.get_by_label('Preview surname').select_option(second)
+    expect(studio.locator('.kit-wordmark')).to_have_text([surname] * 3)
+    expect(studio.locator('.kit-number')).to_have_text(['07'] * 3)
     nav(page, 'Roster')
     if tv:
         active = button(page.get_by_role('navigation', name='Main navigation'), 'Roster')
@@ -154,6 +178,9 @@ def exercise(browser, club, scheme, face, tv):
         check_contrast(active)
     roster = page.locator('.roster-screen')
     expect(roster.locator('.player-portrait').first).to_have_attribute('data-kit-body', primary)
+    expect(roster).not_to_contain_text('Fan Culture')
+    expect(roster).not_to_contain_text('Historic Players')
+    expect(roster).not_to_contain_text('Rivalries')
     assert family(roster.locator('.roster-profile-link strong').first) == 'Inter'
     # Accessibility settings take precedence over club colours for interactive controls.
     button(page, 'Settings').click()

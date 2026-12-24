@@ -5,6 +5,8 @@ import { PlayerTrainingDay } from './PlayerTrainingDay';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
 import { TRAINING_PERIODS, TEAM_TRAINING_PRESETS, type TeamTrainingMonth, type TrainingPeriod, type TrainingPresetId, type TrainingBlock, type TrainingLogEntry } from '../game/teamTrainingPlan';
 import { teamTrainingIntensities, teamTrainingSessions } from '../game/teamTrainingEffects';
+import type { CalendarMode } from '../game/managerRoutine';
+import { routineWording } from '../game/routineWording';
 import '../styles/full-month-calendar.css';
 import '../styles/team-training-calendar.css';
 
@@ -31,6 +33,8 @@ export type TeamTrainingCalendarProps = {
   enabled: boolean;
   busy?: boolean;
   onUseWeekly: () => void;
+  /** The club's calendar: weekdays in Britain, prep slots elsewhere. */
+  mode?: CalendarMode;
 };
 
 const presets = Object.keys(TEAM_TRAINING_PRESETS) as TrainingPresetId[];
@@ -40,8 +44,9 @@ const groups = ['Offence', 'Defence', 'Physical', 'Recovery', 'Rest'] as const;
 export function TeamTrainingCalendar({
   calendar, coachName, coaches, reports, onNavigate, onCurrent, onEdit, onClear,
   onApplyPreset, repeatingPreset, onStopRepeat, onAdvanceOffseason,
-  initialDay, offseason, enabled, busy, onUseWeekly, players, onAssignPlayer,
+  initialDay, offseason, enabled, busy, onUseWeekly, mode, players, onAssignPlayer,
 }: TeamTrainingCalendarProps) {
+  const wording = routineWording(mode);
   const [dayOverride, setDay] = useState<number | undefined>(initialDay);
   const [preset, setPreset] = useState<TrainingPresetId>('balanced');
   const [view, setView] = useState<'team'|'player'>('team');
@@ -61,9 +66,9 @@ export function TeamTrainingCalendar({
     <header className="panel-header">
       <div><h3>Monthly training calendar</h3></div>
       <span className="chip">Training lead: {coachName}</span>
-      {enabled && <button type="button" className="secondary-action" disabled={busy} onClick={onUseWeekly}>Use weekly training</button>}
+      {enabled && <button type="button" className="secondary-action" disabled={busy} onClick={onUseWeekly}>{wording.useRoutine}</button>}
     </header>
-    {!enabled && <p className="muted">Weekly training is selected. Edit a day or apply a preset to switch to monthly training.</p>}
+    {!enabled && <p className="muted">{wording.routineSelected}</p>}
     {onAssignPlayer && <nav className="option-row" aria-label="Training options">
       <button type="button" className="secondary-action" aria-pressed={view === 'team'} onClick={() => setView('team')}>Team training</button>
       <button type="button" className="secondary-action" aria-pressed={view === 'player'} onClick={() => setView('player')}>Player training</button>
@@ -97,13 +102,15 @@ export function TeamTrainingCalendar({
         const count = cell.match ? 0 : TRAINING_PERIODS.filter((period) => cell.plan[period]).length;
         const individuals = view === 'player' && !cell.match
           ? (players ?? []).filter(p => cell.individuals?.[p.id]).length : 0;
-        const details = view === 'player' ? cell.match ?? (individuals ? individuals + ' assigned' : 'No assignments') : cell.match ?? (count ? `${count} session${count === 1 ? '' : 's'}` : 'Rest');
+        const details = cell.outside ? 'No team training'
+          : view === 'player' ? cell.match ?? (individuals ? individuals + ' assigned' : 'No assignments')
+          : cell.match ?? (count ? `${count} session${count === 1 ? '' : 's'}` : enabled ? 'Rest' : wording.routineCell);
         return <button type="button" className="full-month-cell" key={cell.day} data-selected={cell.day === selected?.day}
-          data-fixture={Boolean(cell.match)} data-sessions={count > 0}
+          data-fixture={Boolean(cell.match)} data-sessions={count > 0} data-outside={cell.outside ? true : undefined}
           aria-pressed={cell.day === selected?.day} aria-current={cell.today ? 'date' : undefined}
           aria-label={`${fixtureDate(cell.day, true)} · ${details}`}
           onClick={() => { setDay(cell.day); setFeedback(''); setClearDay(undefined); }}>
-          <time dateTime={fixtureIsoDate(cell.day)}>{cell.number}</time><span>{details}</span>
+          <time dateTime={fixtureIsoDate(cell.day)}>{cell.number}</time><span>{cell.outside ? '—' : details}</span>
         </button>;
       })}
     </div>

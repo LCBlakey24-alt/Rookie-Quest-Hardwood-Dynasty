@@ -1,0 +1,51 @@
+.live-coaching .gm-game-shot-chart {
+  --gm-ink:var(--ui-2); --gm-border:var(--ui-7); --gm-text:var(--ui-11); --gm-teal:#6becd9;
+}
+.shot-film-controls, .shot-film-controls label {
+  display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; min-width:0;
+}
+.shot-film-controls label {
+  color:var(--ui-9); font-weight:700; font-size:.86rem;
+}
+.shot-film-controls select, .gm-game-shot-chart .shot-film-controls button {
+  width:auto; color:var(--ui-11); background:var(--ui-4); border:1px solid var(--ui-7);
+  border-radius:.25rem; margin:0; min-height:2.65rem; min-width:0; max-width:100%;
+  font:700 .9rem/1.2 system-ui,sans-serif; padding:.45rem .75rem;
+}
+.gm-game-shot-chart .shot-film-controls button.shot-film-watch {
+  display:inline-flex; align-items:center; gap:.45rem;
+  color:var(--ui-2); background:#ffcd8a; border-color:#ffcd8a;
+}
+.gm-game-shot-chart .shot-film-controls button[aria-pressed=true] { border-color:var(--gm-teal); color:var(--gm-teal); }
+.gm-game-shot-chart button.shot-film-location {
+  display:inline-flex; align-items:center; gap:.4rem; text-align:left; width:auto;
+  font:600 .89rem/1.1 system-ui,sans-serif; padding:.25rem .2rem; min-height:2rem; margin:0;
+  background:none; color:var(--gm-text); border:0;
+}
+.gm-game-shot-chart .shot-film-location svg { flex:none; color:#ffcd8a; fill:currentColor; }
+.gm-game-shot-chart button.shot-film-location:is(:hover,:focus-visible) { color:#ffcd8a; text-decoration:underline; }
+.shot-film-spot { cursor:pointer; }
+.shot-film-spot:hover { filter:drop-shadow(0 0 4px #ffcd8a); }
+.shot-film-spot g:hover rect { fill:#ffcd8a38; }
+.shot-film-stamp { font-size:.94rem; color:var(--ui-11); overflow-wrap:anywhere; }
+@media(pointer:coarse) {
+  .gm-game-shot-chart button.shot-film-location { min-height:44px; }
+}
+.shot-film-heading {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; padding:.6rem 1rem;
+  border-block:1px solid var(--ui-6); background:linear-gradient(108deg,var(--ui-5),var(--ui-4) 58%,var(--ui-5));
+}
+.shot-film-heading > div:has(h4) { flex:1 1 12rem; }
+.shot-film-heading .player-portrait { width:3.8rem; height:auto; display:block; }
+.shot-film-heading small, .gm-game-shot-chart .gm-court-readout h4 {
+  display:block; margin:0; font:700 .92rem/1.3 "Barlow Condensed",sans-serif;
+  text-transform:uppercase; letter-spacing:.085em; color:var(--ui-9);
+}
+.shot-film-heading h4, .shot-film-heading b {
+  display:block; margin:0; font:800 1.7rem/1.15 "Barlow Condensed",sans-serif;
+  text-transform:uppercase; color:var(--ui-11); overflow-wrap:anywhere;
+}
+.shot-film-heading b { color:#ffcd8a; }
+.shot-film-heading ~ p, .shot-film-heading ~ .gm-court-layout dl { margin-bottom:0; }
+.shot-film-heading ~ .gm-court-layout .gm-core-row { padding-block:.12rem; }
+.shot-film-heading ~ .gm-court-layout .gm-core-row dd { margin:0; }

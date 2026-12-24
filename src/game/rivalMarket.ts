@@ -1,5 +1,7 @@
+import { withReputation } from './clubReputation';
 import type { Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, MarketDecision, RivalSigning } from '../types/careerSave';
+import { returningTeam } from './loanReturns';
 import { getTeamAnnualWages } from './contracts';
 import { canSignFreeAgent, createFreeAgentContract, signFreeAgent } from './freeAgents';
 import { availableMarket, signFromMarket } from './freeAgentMarket';
@@ -19,13 +21,20 @@ function activeDeals(history: CareerHistory, season: number) {
 
 /** Use the same signed players for league, playoff, and manual match entry points. */
 export function applyRivalRosters(clubs: Team[], history: CareerHistory, season: number, managedId: string): Team[] {
-  const deals = activeDeals(history, season);
-  const cores = clubs.map((club) => club.id === managedId ? club : { ...club, roster: rivalCoreRoster(history, club) });
+  const signings = new Map<string, RivalSigning[]>();
+  for (const deal of activeDeals(history, season)) {
+    const group = signings.get(deal.teamId);
+    if (group) group.push(deal);
+    else signings.set(deal.teamId, [deal]);
+  }
+  const cores = clubs.map((club) => club.id === managedId ? club : { ...withReputation(club, history), roster: rivalCoreRoster(history, club) });
+  if (!signings.size) return cores;
   const used = new Set(cores.flatMap((club) => club.roster.map((player) => player.id)));
   return cores.map((club) => {
-    if (club.id === managedId) return club;
+    const deals = signings.get(club.id);
+    if (club.id === managedId || !deals) return club;
     const recruits = deals.filter((deal) => {
-      if (deal.teamId !== club.id || used.has(deal.player.id)) return false;
+      if (used.has(deal.player.id)) return false;
       used.add(deal.player.id);
       return true;
     });
@@ -35,20 +44,29 @@ export function applyRivalRosters(clubs: Team[], history: CareerHistory, season:
 
 export function getRivalBid(entry: FreeAgentEntry, clubs: Team[], managed: Team, history: CareerHistory, season: number): RivalBid | undefined {
   if (!entry.departure) return undefined;
-  const occupied = new Set(activeDeals(history, season).map(({ teamId }) => teamId));
+  // Draft registrations consume wages and places, not the club's market bid.
+  const occupied = new Set(activeDeals(history, season).filter(deal => {
+    if (deal.source) return deal.source === 'market';
+    if (deal.player.plannedMinutes || !Array.isArray(history.nablDraftArchive)) return true;
+    return !history.nablDraftArchive.some(draft => draft?.season < deal.startsIn && Array.isArray(draft.selections)
+      && draft.selections.some(pick => pick?.playerId === deal.player.id && pick.teamId === deal.teamId));
+  })
+    .map(({ teamId }) => teamId));
   const rivals = applyRivalRosters(clubs, history, season, managed.id);
   const bids = rivals.flatMap((club) => {
     if (club.id === managed.id || club.id === entry.departure?.clubId ||
       club.name === entry.departure?.club || occupied.has(club.id) || club.roster.length >= 14) return [];
-    const depth = club.roster.filter(({ position }) => position === entry.player.position)
-      .sort((a, b) => b.overall - a.overall);
+    const depth = club.roster.filter(({ position }) => position === entry.player.position);
     // One opening per rival in this first market pass. They pay from a bounded recruiting reserve.
-    if (depth.length >= 3 || (depth[1] && entry.player.overall < depth[1].overall - 4)) return [];
+    if (depth.length >= 3) return [];
     const minutes = depth.length < 2 ? 16 : 12;
     const annualWage = createFreeAgentContract(entry.player, club, entry.departure?.annualWage).annualWage;
     const budgetBase = clubs.find(({ id }) => id === club.id) ?? club;
-    const clubLimit = history.rivalRosters?.[club.id] ? rivalWageBudget(budgetBase) : getTeamAnnualWages(club) + 45000 + club.reputation * 750;
-    if (!canSignFreeAgent(entry.player, club, false, { lastWage: annualWage, replacementWageLimit: clubLimit }).approved) return [];
+    const clubLimit = rivalWageBudget(budgetBase, history);
+    const returning = returningTeam(club, history, managed);
+    if (returning.roster.length >= 14 || getTeamAnnualWages(returning) + annualWage > clubLimit ||
+      getTeamAnnualWages(club) + annualWage > clubLimit ||
+      !canSignFreeAgent(entry.player, club, false, { lastWage: annualWage, replacementWageLimit: clubLimit }).approved) return [];
     return [{ club, minutes, annualWage }];
   });
   return bids.sort((a, b) => b.minutes - a.minutes || b.club.reputation - a.club.reputation || a.club.id.localeCompare(b.club.id))[0];
@@ -70,12 +88,14 @@ function remember(history: CareerHistory, entry: FreeAgentEntry, team: Team, sea
 }
 
 function acceptRival(history: CareerHistory, entry: FreeAgentEntry, managed: Team, bid: RivalBid, season: number, reason: MarketDecision['reason']) {
-  const limit = getTeamAnnualWages(bid.club) + 45000 + bid.club.reputation * 750;
+  // getRivalBid already verified this exact salary against the stock club budget. Recomputing
+  // a limit from today's cheaper payroll can make the winning offer impossible to accept.
+  const limit = getTeamAnnualWages(bid.club) + bid.annualWage;
   const signed = signFreeAgent(bid.club, { ...entry.player, plannedMinutes: bid.minutes }, false,
     { lastWage: bid.annualWage, replacementWageLimit: limit });
   const player = signed === bid.club ? undefined : signed.roster.find(({ id }) => id === entry.player.id);
   if (!player?.contract) return null;
-  const deal: RivalSigning = { teamId: bid.club.id, player, startsIn: season, endsAfter: season + player.contract.yearsRemaining - 1 };
+  const deal: RivalSigning = { source: 'market', teamId: bid.club.id, player, startsIn: season, endsAfter: season + player.contract.yearsRemaining - 1 };
   const next = {
     ...history,
     freeAgentMarket: availableMarket(history, managed).filter(({ player }) => player.id !== entry.player.id),
@@ -112,7 +132,8 @@ export function decideMarketOffer(managed: Team, history: CareerHistory, playerI
 /** Unanswered bids are cleared in the same deterministic order before any fixture is started. */
 export function clearUnansweredBids(history: CareerHistory, managed: Team, clubs: Team[], season: number) {
   const priority = availableMarket(history, managed).filter(({ departure }) => departure)
-    .sort((a, b) => b.player.overall - a.player.overall || a.player.id.localeCompare(b.player.id));
+    .sort((a, b) => (b.rivalDepartureSeason ?? season) - (a.rivalDepartureSeason ?? season)
+      || (a.departure?.annualWage ?? 0) - (b.departure?.annualWage ?? 0) || a.player.id.localeCompare(b.player.id));
   let next = history;
   for (const entry of priority) {
     const bid = getRivalBid(entry, clubs, managed, next, season);

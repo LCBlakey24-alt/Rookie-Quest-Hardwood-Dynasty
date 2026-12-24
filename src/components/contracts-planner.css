@@ -1,0 +1,30 @@
+.contracts-planner {
+  border-inline-start: .25rem solid var(--club-accent, #fb923c);
+  font-variant-numeric: tabular-nums;
+}
+.contracts-planner .panel-header { margin-bottom: .8rem; }
+.contracts-planner dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem;
+  margin: 0;
+}
+.contracts-planner dt { color: var(--office-muted); font-size: .88rem; }
+.contracts-planner dd {
+  margin: .18rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.contracts-planner dd[data-over] { color: #ffac95; }
+.payroll-track { margin: .8rem 0; height: .4rem; background: var(--ui-6); }
+.payroll-track span { display: block; height: 100%; background: var(--club-accent, #fb923c); }
+.payroll-guidance { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: space-between; align-items: center; }
+.contracts-planner .payroll-guidance .secondary-action { width: auto; margin: 0; }
+.contracts-planner p { margin: .2rem 0; }
+.contracts-planner details { margin-top: .55rem; color: var(--office-muted); font-size: .9rem; }
+.contracts-planner summary { cursor: pointer; width: fit-content; }
+@media (max-width: 1000px) {
+  .contracts-planner dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contracts-planner dd { font-size: 1.1rem; }
+}

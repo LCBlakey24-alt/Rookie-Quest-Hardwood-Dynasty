@@ -168,3 +168,52 @@ test('a saved clean medical permits one trade and stale results require an updat
   assert.ok(confirmClubTrade({ ...nextRound, history: requestTradeMedical(nextRound) }));
   assert.equal(requestTradeMedical({ ...context, reviewers: {} }), null);
 });
+
+test('a swap excludes both directions of a loan, including the wage reserve on a returning contract', () => {
+  const loan = (parent, borrower) => ({ parentId: parent.id, parentName: parent.name,
+    borrowerId: borrower.id, borrowerName: borrower.name, season: 1 });
+  const toGM = { ...team, roster: team.roster.map(p => p.id === terms.outgoingId ? { ...p, loan: loan(other, team) } : p) };
+  assert.match(tradePreview({ ...open, team: toGM }, terms).reason, /on loan/);
+  const toRival = { ...rival, roster: rival.roster.map(p => p.id === terms.incomingId ? { ...p, loan: loan(team, rival) } : p) };
+  const clubs = teams.map(c => c.id === rival.id ? toRival : c);
+  assert.match(tradePreview({ ...open, clubs }, terms).reason, /on loan/);
+  const accepted = submitClubTrade(open, terms);
+  assert.equal(confirmClubTrade({ ...open, clubs, history: accepted, clock: tuesday }), null);
+  const spare = { ...other.roster[0], contract: { annualWage: 500000, yearsRemaining: 2, status: 'Secure' } };
+  const parent = { ...team, loanedOut: [spare] };
+  assert.match(tradePreview({ ...open, team: parent }, terms).reason, /wage room for returning loans/);
+  const borrower = { ...team, roster: [...team.roster, { ...spare, loan: loan(rival, team), contract: {
+    annualWage: 500000, yearsRemaining: 2, status: 'Secure' } }] };
+  const baseline = { ...open.history, replacementWageLimit: 4000000 };
+  assert.match(tradePreview({ ...open, team: borrower, history: baseline }, terms).reason, /wage room for returning loans/);
+});
+
+test('the swap partner must belong to the current league, including promotion and relegation', async () => {
+  const { competitions } = await vite.ssrLoadModule('/src/data/competitions.ts');
+  const { iberianMembership } = await mod('iberianPyramid');
+  const membership = iberianMembership();
+  const [former, managed] = competitions.IBL.teams;
+  const promoted = competitions.IB2.teams[0];
+  membership.IBL[0] = promoted.id;
+  membership.IB2[0] = former.id;
+  const context = { ...open, team: lockRosterContracts(managed), clubs: [...competitions.IBL.teams, promoted],
+    history: { ...open.history, competitionRulesId: competitions.IBL.id, replacementWageLimit: 4000000, iberianPyramid: membership } };
+  const proposal = club => ({ rivalId: club.id, incomingId: club.roster[0].id, outgoingId: managed.roster[0].id });
+  assert.match(tradePreview(context, proposal(former)).reason, /same league/);
+  assert.ok(submitClubTrade(context, proposal(promoted)));
+});
+
+test('NABL requires adult draft eligibility and supports the longer 240-minute team rotation', async () => {
+  const { competitions } = await vite.ssrLoadModule('/src/data/competitions.ts');
+  const { teams: clubs, id } = competitions.NABL;
+  const [managed, rival] = clubs.map(lockRosterContracts);
+  const context = { ...open, team: managed, clubs, history: { ...open.history, competitionRulesId: id, replacementWageLimit: 4000000 } };
+  const deal = { rivalId: rival.id, incomingId: rival.roster[0].id, outgoingId: managed.roster[0].id };
+  const withAge = { ...managed, roster: managed.roster.map((p, i) => i ? p : { ...p, age: 18 }) };
+  assert.match(tradePreview({ ...context, team: withAge }, deal).reason, /at least 19/);
+  const withMinutes = minutes => ({ ...managed, roster: managed.roster.map(p =>
+    ({ ...p, contract: { ...p.contract, promisedMinutes: minutes } })) });
+  // The eleven remaining players have 220 minutes committed after the swap.
+  assert.ok(tradePreview({ ...context, team: withMinutes(20) }, deal).ok);
+  assert.match(tradePreview({ ...context, team: withMinutes(22) }, deal).reason, /playing time/);
+});

@@ -62,9 +62,45 @@ test('screen exposes only fictional policies, public identity and named scout ra
   }));
   const plain = markup(fresh);
   assert.match(plain, /Academy and promotion rules/);
+  assert.doesNotMatch(plain, /Fictional game rules/);
   assert.match(plain, /Promote to senior squad/);
-  assert.match(plain, /Not scouted/);
+  assert.match(plain, /Joined academy Season 1 · Not scouted/);
   assert.doesNotMatch(plain, /OVR|POT|confirmed ratings/);
   const report = scoutAcademyProspect(fresh, fresh.prospects[0].player.id, 'staff-jalen-reece');
   assert.match(markup(report), /Jalen Reece.*scouting report/);
+});
+
+test('every club in every league runs an academy with local fictional names; the BSBL keeps its original list', async () => {
+  const { competitions, leagueKeys } = await vite.ssrLoadModule('/src/data/competitions.ts');
+  const { academyNamesFor, academyPathway } = await vite.ssrLoadModule('/src/game/britishAcademy.ts');
+  assert.equal(academyNamesFor('BSBL', competitions.BSBL.teams), undefined);
+  assert.deepEqual(academyFor(undefined, club, 1, 24, undefined, academyNamesFor('BSBL', teams)), fresh);
+  let clubs = 0;
+  for (const key of leagueKeys) {
+    const names = academyNamesFor(key, competitions[key].teams);
+    const stock = new Set(competitions[key].teams.flatMap((team) => team.roster.map(({ name }) => name)));
+    for (const team of competitions[key].teams) {
+      const academy = academyFor(undefined, team, 1, 24, undefined, names);
+      assert.equal(academy.prospects.length, 4, team.name);
+      assert.equal(new Set(academy.prospects.map(({ player }) => player.name)).size, 4, team.name);
+      for (const { player } of academy.prospects) assert.ok(!stock.has(player.name), `${player.name} repeats a ${key} professional`);
+      assert.deepEqual(academyFor(JSON.parse(JSON.stringify(academy)), team, 1, 24, undefined, names), academy);
+      clubs++;
+    }
+  }
+  assert.equal(clubs, 290);
+  const french = academyFor(undefined, competitions.FPL.teams[0], 1, 24, undefined, academyNamesFor('FPL', competitions.FPL.teams));
+  const frenchGiven = new Set(competitions.FPL.teams.flatMap((team) => team.roster.map(({ name }) => name.split(' ')[0])));
+  for (const { player } of french.prospects) assert.ok(frenchGiven.has(player.name.split(' ')[0]), player.name);
+  assert.equal(academyPathway('BSBL'), 'British development pathway');
+  assert.equal(academyPathway('NABL'), 'Youth development pathway');
+  const { CurrencyContext } = await vite.ssrLoadModule('/src/components/useCurrency.ts');
+  const { currencyFor } = await vite.ssrLoadModule('/src/game/currency.ts');
+  const html = renderToStaticMarkup(createElement(CurrencyContext.Provider, { value: currencyFor('league', 'FPL').code },
+    createElement(BritishAcademy, { academy: french, team: competitions.FPL.teams[0], season: 1, wageLimit: 0,
+      onScout() {}, onPromote() {}, pathway: academyPathway('FPL') })));
+  assert.match(html, /Youth development pathway/);
+  assert.match(html, /€25,300\/year/);
+  assert.doesNotMatch(html, /£| FU/);
+  assert.doesNotMatch(html, /there is no draft/);
 });

@@ -12,7 +12,7 @@
   height: 36px;
   border: 1px solid var(--club-accent, #fdbb85);
   color: var(--club-accent, #fdbb85);
-  background: var(--club-ink, #0b1118);
+  background: var(--club-ink, var(--ui-1));
   cursor: pointer;
   font: 900 1.25rem/1 system-ui, sans-serif;
 }
@@ -31,19 +31,19 @@
 .gm-sidebar-controls .gm-settings-trigger { margin: 0; min-width: 0; }
 .gm-settings-dialog {
   width: min(28rem, calc(100vw - 2rem));
-  color: #eef2f8;
-  background: var(--club-ink, #131d28);
-  border: 1px solid var(--club-accent, #536477);
+  color: var(--ui-11);
+  background: var(--club-ink, var(--ui-3));
+  border: 1px solid var(--club-accent, var(--ui-7));
   padding: .75rem 1rem;
 }
 .gm-settings-dialog::backdrop { background: #050b14ba; }
 .gm-settings-dialog h2 { margin: 0 0 .55rem; }
-.gm-settings-group { margin: 0 0 .55rem; border: 1px solid #47576c; }
-.gm-settings-group legend { padding: 0 .35rem; color: #eef2f8; }
+.gm-settings-group { margin: 0 0 .55rem; border: 1px solid var(--ui-7); }
+.gm-settings-group legend { padding: 0 .35rem; color: var(--ui-11); }
 .gm-first-week-guide { margin-block: .5rem; padding: .45rem .65rem; }
 .gm-first-week-guide > summary { font-weight: 700; cursor: pointer; }
 .gm-first-week-guide[open] > summary { margin-bottom: .5rem; }
 @media (max-width: 980px) {
-  .app-shell.sidebar-is-collapsed { grid-template-columns: 1fr; }
+  .app-shell.sidebar-is-collapsed { grid-template-columns: minmax(0, 1fr); }
   .sidebar-is-collapsed .gm-sidebar-controls { flex-direction: row; }
 }

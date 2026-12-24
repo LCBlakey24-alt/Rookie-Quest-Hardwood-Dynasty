@@ -10,7 +10,7 @@ export type DesktopCareerRow = {
   id: string; name: string; teamId: string; club: string; season: number; phase: string; savedAt: string;
   backupAt?: string; latest: string; backup?: string; revision: number;
 };
-export type DesktopCareerCard = Omit<DesktopCareerRow, 'latest' | 'backup' | 'revision'>;
+export type DesktopCareerCard = Omit<DesktopCareerRow, 'latest' | 'backup' | 'revision'> & { damaged?: true };
 
 /** Interface scale of the desktop window. `applied` can be lower than a chosen `setting` in a small window. */
 export type InterfaceScale = { setting: 'auto' | number; applied: number; max: number; choices: number[] };
@@ -25,6 +25,7 @@ export type DesktopBridge = {
   };
   careers: {
     list(): Promise<CareerResult<DesktopCareerCard[]>>;
+    previous(id: string): Promise<CareerResult<DesktopCareerRow | null>>;
     get(id: string): Promise<CareerResult<DesktopCareerRow | null>>;
     put(row: DesktopCareerRow): Promise<CareerResult<void>>;
     add(row: DesktopCareerRow): Promise<CareerResult<void>>;
@@ -40,6 +41,8 @@ export type DesktopBridge = {
     setScale?(setting: 'auto' | number): Promise<InterfaceScale | null>;
     onScale?(listener: (state: InterfaceScale) => void): () => void;
   };
+  /** Unlocks what was earned here on Steam and returns everything the account has, or null without Steam. */
+  achievements?: { sync(all: string[], earned: string[]): Promise<string[] | null> };
   openSavesFolder(): Promise<string>;
   /** Appends to Logs/problems.log beside the saves. Missing in shells older than the log. */
   reportProblem?(kind: string, text: string): Promise<{ ok: boolean; file?: string; message?: string }>;

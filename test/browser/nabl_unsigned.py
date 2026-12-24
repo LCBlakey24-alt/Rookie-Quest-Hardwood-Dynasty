@@ -24,6 +24,8 @@ with sync_playwright() as pw:
     button('Draft Room').click()
     expect(page.get_by_text(f"{player['name']} · Age {player['age'] + 3}", exact=False)).to_be_visible()
     right_row = page.get_by_role('listitem').filter(has=button('Sign ' + player['name']))
+    # The signing action sits beside the player's line. It does not span the panel.
+    assert button('Sign ' + player['name']).bounding_box()['width'] < 400, button('Sign ' + player['name']).bounding_box()
     portrait = right_row.locator('svg.player-portrait')
     expect(portrait).to_be_visible()
     face = [portrait.get_attribute(key) for key in ('data-face-recipe', 'data-face-detail')]

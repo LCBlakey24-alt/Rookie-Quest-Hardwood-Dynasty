@@ -1,30 +1,58 @@
+import { currencyChoice, type CurrencyChoice } from './currency';
+import { readKeys, standardKeys, type KeyBindings } from './keyBindings';
 import { readLocalPreference, writeLocalPreference } from './localSave';
 
 export const brightnessLevels = [85, 90, 95, 100, 105, 110, 115] as const;
 export const textSizes = [100, 125, 150, 200] as const;
 export const screenTints = ['Neutral', 'Warm', 'Cool'] as const;
+export type SoundPreferences = {
+  on: boolean;
+  /** Percentages, as shown on the sliders. */
+  master: number; music: number; effects: number; crowd: number;
+  muteInBackground: boolean;
+};
+export const defaultSound: SoundPreferences = { on: true, master: 80, music: 45, effects: 70, crowd: 65, muteInBackground: true };
 export type PresentationPreferences = {
+  currency: CurrencyChoice;
   brightness: typeof brightnessLevels[number];
   textSize: typeof textSizes[number];
   tint: typeof screenTints[number];
   highContrast: boolean;
   playIntro: boolean;
+  sound: SoundPreferences;
+  keys: KeyBindings;
 };
 export const defaultPresentation: PresentationPreferences = {
-  brightness: 100, textSize: 100, tint: 'Neutral', highContrast: false, playIntro: true,
+  currency: 'league',
+  brightness: 100, textSize: 100, tint: 'Neutral', highContrast: false, playIntro: true, sound: defaultSound, keys: standardKeys,
 };
 const preferenceKey = 'hardwood-display-settings-v1';
+
+function readSound(stored: unknown): SoundPreferences {
+  const saved = (stored && typeof stored === 'object' ? stored : {}) as Partial<Record<keyof SoundPreferences, unknown>>;
+  const volume = (name: 'master' | 'music' | 'effects' | 'crowd') => {
+    const value = saved[name];
+    return typeof value === 'number' && value >= 0 && value <= 100 ? Math.round(value) : defaultSound[name];
+  };
+  return {
+    on: saved.on !== false, muteInBackground: saved.muteInBackground !== false,
+    master: volume('master'), music: volume('music'), effects: volume('effects'), crowd: volume('crowd'),
+  };
+}
 
 export function readPresentation(): PresentationPreferences {
   try {
     const stored = JSON.parse(readLocalPreference(preferenceKey) ?? '{}');
     const legacyHideIntro = readLocalPreference('hoop-dynasty-hide-intro') === 'true';
     return {
+      currency: currencyChoice(stored.currency),
       brightness: brightnessLevels.includes(stored.brightness) ? stored.brightness : 100,
       textSize: textSizes.includes(stored.textSize) ? stored.textSize : 100,
       tint: screenTints.includes(stored.tint) ? stored.tint : 'Neutral',
       highContrast: stored.highContrast === true,
       playIntro: typeof stored.playIntro === 'boolean' ? stored.playIntro : !legacyHideIntro,
+      sound: readSound(stored.sound),
+      keys: readKeys(stored.keys),
     };
   } catch {
     return { ...defaultPresentation };

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { fixtureDate, fixtureIsoDate } from '../game/fixtureCalendar';
 import type { buildClubCalendar } from '../game/clubCalendar';
@@ -8,7 +8,8 @@ type Calendar = ReturnType<typeof buildClubCalendar>;
 function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
   return <ol className="gm-calendar-days" tabIndex={0} aria-label={mode === 'fixture' ? 'Current and upcoming fixture slots' : 'Today and the next six days'}>
     {days.map(({ weekday, shortLabel, today, kind, label, date, meeting, meetingTitle }, index) => (
-      <li key={index} aria-current={today ? (mode === 'fixture' ? 'step' : 'date') : undefined} data-kind={kind}>
+      <li key={index} aria-current={today ? (mode === 'fixture' ? 'step' : 'date') : undefined} data-kind={kind}
+        title={`${weekday}: ${label}${meeting ? ` · ${meetingTitle ?? 'Board'}: ${meeting}` : ''}`}>
         <strong>{date === undefined ? <abbr title={weekday}>{shortLabel}</abbr>
           : <time dateTime={fixtureIsoDate(date)}>{fixtureDate(date)}</time>}{today && <small>{mode === 'fixture' ? 'Now' : 'Today'}</small>}</strong>
         <span>{label}</span>
@@ -24,9 +25,13 @@ type ClubCalendarProps = {
   openStaff?: () => void;
   currentShortcut?: 'schedule' | 'staff';
   compact?: boolean;
+  /** Inner pages: each day on one line so the strip takes less of the screen. */
+  condensed?: boolean;
+  /** The career's Continue control, at the end of the bar. */
+  action?: ReactNode;
 };
 
-export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcut, compact }: ClubCalendarProps) {
+export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcut, compact, condensed, action }: ClubCalendarProps) {
   const strip = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const calendarElement = strip.current;
@@ -56,14 +61,18 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcu
     <CalendarDaysList days={days} mode={mode} />
     {staffDeadline}
   </details>;
-  return <section ref={strip} className={`gm-calendar gm-calendar-strip${days.length ? ' gm-calendar-has-days' : ''}`} aria-label="Club calendar">
+  return <section ref={strip} className={`gm-calendar gm-calendar-strip${days.length ? ' gm-calendar-has-days' : ''}`} aria-label="Club calendar"
+    data-condensed={condensed || undefined}>
     <div className="gm-calendar-header">
       {header}
       {match}
       {openSchedule && <button type="button" className="gm-calendar-open" aria-current={currentShortcut === 'schedule' ? 'page' : undefined} onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}
-    {staffDeadline}
-    {note && <span className="gm-calendar-note">{note}</span>}
+    {action}
+    {(staffDeadline || note) && <div className="gm-calendar-notes">
+      {staffDeadline}
+      {note && <span className="gm-calendar-note">{note}</span>}
+    </div>}
   </section>;
 }

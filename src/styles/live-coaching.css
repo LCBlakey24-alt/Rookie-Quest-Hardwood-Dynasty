@@ -3,7 +3,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: .7rem;
-  max-width: 86rem;
+  /* The widest court that still fits this screen's height under the score and controls. The page is as wide as that needs. */
+  --match-room: 100dvh;
+  --court-width: calc((var(--match-room) - 18rem) * 1.64);
+  max-width: max(86rem, var(--court-width) / .718 + 3.5rem);
   min-width: 0;
   margin: 0 auto;
   padding: clamp(8px, 1.6vw, 24px);
@@ -14,9 +17,18 @@
   min-height: 2.8rem;
   margin: 0;
   padding: .4rem .85rem;
-  border: 1px solid #425061 !important;
+  border: 1px solid var(--ui-6) !important;
 }
 .live-match-workspace > :not(.gm-calendar, button) { grid-column: 1 / -1; }
+/* At home the crowd and the look inside the arena share the top row, so the court starts higher up the screen. */
+@media (min-width: 901px) {
+  body:not(.controller-input) .live-coaching-page.content-area:has(.arena-interior),
+  body.controller-input .live-coaching-page .live-match-workspace:has(.arena-interior) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .live-match-workspace:has(.arena-interior) > .muted { grid-column: auto; align-self: center; order: 1; }
+  .live-match-workspace > .arena-interior:not([open]) { grid-column: auto; align-self: stretch; order: 1; display: grid; align-content: center; }
+  .live-match-workspace:has(.arena-interior) > button { order: 2; }
+  .live-match-workspace > :is(.arena-interior[open], .live-coaching) { order: 3; }
+}
 .live-coaching-page .panel.live-coaching {
   display: grid;
   gap: .9rem;
@@ -31,17 +43,17 @@
 .live-coaching .result-grid legend {
   font: 800 1.6rem/1.1 "Barlow Condensed", system-ui, sans-serif;
   letter-spacing: .018em;
-  color: #f4f5f6;
+  color: var(--ui-11);
 }
-.broadcast-desk { background: #0d151d; }
+.broadcast-desk { background: var(--ui-2); }
 .broadcast-board {
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 16%) minmax(0, 1fr);
   overflow: hidden;
-  background: #0a1118;
-  color: #f5f7f9;
-  border: 1px solid #43515d;
+  background: var(--ui-1);
+  color: var(--ui-11);
+  border: 1px solid var(--ui-6);
   font-variant-numeric: tabular-nums;
 }
 .broadcast-team {
@@ -53,11 +65,11 @@
   align-content: center;
   align-items: center;
   gap: .15rem .75rem;
-  padding: clamp(12px, 2.7vw, 40px) clamp(10px, 2.15vw, 32px);
+  padding: clamp(12px, 2.7cqi, 40px) clamp(10px, 2.15cqi, 32px);
   overflow: hidden;
   min-width: 0;
   border-block-start: .28rem solid var(--club-accent);
-  background: linear-gradient(var(--court-direction), color-mix(in srgb, var(--club-primary) 29%, #10171c), var(--club-hero-primary) 62%, #10171c);
+  background: linear-gradient(var(--court-direction), color-mix(in srgb, var(--club-primary) 29%, var(--ui-2)), var(--club-hero-primary) 62%, var(--ui-2));
 }
 .broadcast-team::before {
   content: "";
@@ -74,10 +86,10 @@
   text-align: right;
 }
 .broadcast-team[data-side="away"]::before { transform: scaleX(-1); }
-.broadcast-club { display: flex; align-items: center; gap: clamp(6px, 1.1vw, 16px); min-width: 0; }
+.broadcast-club { display: flex; align-items: center; gap: clamp(6px, 1.1cqi, 16px); min-width: 0; }
 .broadcast-team[data-side="away"] .broadcast-club { flex-direction: row-reverse; grid-column: 2; grid-row: 1; }
 .broadcast-name, .broadcast-abbr {
-  font: var(--club-heading-weight) clamp(1.3rem, 2.65vw, 2.65rem)/1.02 var(--club-heading-font);
+  font: var(--club-heading-weight) clamp(1.3rem, 2.65cqi, 2.65rem)/1.02 var(--club-heading-font);
   letter-spacing: var(--club-heading-tracking);
   text-transform: var(--club-heading-case);
   overflow-wrap: anywhere;
@@ -95,12 +107,12 @@
 }
 .broadcast-identity small { color: var(--club-accent); }
 .broadcast-team > strong {
-  font: 800 clamp(3.25rem, 7.2vw, 6.6rem)/.92 "Barlow Condensed", system-ui, sans-serif;
+  font: 800 clamp(3.25rem, 7.2cqi, 6.6rem)/.92 "Barlow Condensed", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.015em;
 }
 .broadcast-team[data-side="away"] > strong { grid-column: 1; grid-row: 1; }
-.broadcast-detail { grid-column: 1 / -1; color: #d2dce4; font-size: .84rem; }
+.broadcast-detail { grid-column: 1 / -1; color: var(--ui-10); font-size: .84rem; }
 .broadcast-clock {
   display: grid;
   gap: .28rem;
@@ -109,9 +121,9 @@
   justify-items: center;
   text-align: center;
   padding: .5rem .22rem;
-  color: #f3f5f5;
-  background: linear-gradient(#1b2630, #0b1219);
-  border-block-start: .28rem solid #94a2ac;
+  color: var(--ui-11);
+  background: linear-gradient(var(--ui-4), var(--ui-1));
+  border-block-start: .28rem solid var(--ui-8);
   box-shadow: inset 1px 0 #ffffff20, inset -1px 0 #ffffff20;
   overflow-wrap: anywhere;
 }
@@ -127,7 +139,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.broadcast-state { color: #cbd5df; margin: 0; }
+.broadcast-state { color: var(--ui-10); margin: 0; }
 .broadcast-state[data-playing="true"]::before {
   content: "";
   display: inline-block;
@@ -146,13 +158,13 @@
 .live-clock-controls {
   min-width: 0;
   padding: .65rem .8rem;
-  border: 1px solid #41505e;
+  border: 1px solid var(--ui-6);
   border-top: 0;
-  background: #0d151d;
+  background: var(--ui-2);
 }
 .live-clock-controls .option-row { gap: .5rem; margin: 0; }
-.live-clock-controls label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; color: #becbd7; font-size: .9rem; }
-.live-clock-controls .option-row button,
+.live-clock-controls label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; color: var(--ui-9); font-size: .9rem; }
+.live-clock-controls button,
 .coaching-hint a {
   display: inline-flex;
   align-items: center;
@@ -167,45 +179,45 @@
   font-weight: 700;
 }
 .live-coaching-page .broadcast-desk .primary-action:not(.danger-action) {
-  color: #091119 !important;
+  color: var(--ui-1) !important;
   background: var(--club-accent) !important;
 }
 .live-coaching-page .broadcast-desk .secondary-action {
-  color: #e7edf2;
-  background: #1b2732 !important;
-  border: 1px solid #536575 !important;
+  color: var(--ui-11);
+  background: var(--ui-4) !important;
+  border: 1px solid var(--ui-7) !important;
 }
 .live-coaching-page .broadcast-desk .secondary-action:disabled { opacity: .65; }
 .live-coaching-page .live-coaching a:focus-visible { outline: 2px solid #ffe0a3; outline-offset: 2px; }
 .live-clock-controls svg, .broadcast-feed-header h2 svg { width: 1.05em; height: 1.05em; flex: none; }
 .coaching-hint { margin-inline-start: auto; gap: .3rem; }
-.coaching-hint a { color: #f2f5f7; text-decoration: none; border: 1px solid #536574; }
-.coaching-hint a:hover { background: #293947; }
+.coaching-hint a { color: var(--ui-11); text-decoration: none; border: 1px solid var(--ui-7); }
+.coaching-hint a:hover { background: var(--ui-5); }
 .coaching-hint a svg, .broadcast-feed-header h2 svg { color: var(--club-accent); }
-.coaching-hint span { color: #c2ced8; font-size: .9rem; }
+.coaching-hint span { color: var(--ui-10); font-size: .9rem; }
 .live-coaching-page :is(select, input[type="number"]) {
   color-scheme: dark;
   min-width: 0;
   max-width: 100%;
-  color: #eff4f8;
-  background: #1b2935;
-  border: 1px solid #536574;
+  color: var(--ui-11);
+  background: var(--ui-4);
+  border: 1px solid var(--ui-7);
   padding: .38em;
   font: inherit;
 }
 .live-clock-controls select { min-height: max(44px, 2.65rem); }
 .live-coaching .broadcast-feed {
   min-width: 0;
-  border: 1px solid #3b4956;
-  background: #111a23;
+  border: 1px solid var(--ui-6);
+  background: var(--ui-3);
 }
 .broadcast-feed-header {
   padding: .5rem .9rem;
-  border-block-end: 1px solid #394956;
-  background: #17232d;
+  border-block-end: 1px solid var(--ui-6);
+  background: var(--ui-4);
 }
 .broadcast-feed-header h2 { display: flex; align-items: center; gap: .45em; margin-inline-end: auto; }
-.broadcast-feed-header label { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; color: #d4dde5; }
+.broadcast-feed-header label { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; color: var(--ui-10); }
 .broadcast-feed-header input { accent-color: var(--club-accent); }
 .broadcast-feed .live-feed {
   list-style: none;
@@ -221,15 +233,15 @@
   gap: .55rem;
   align-items: center;
   padding: .46rem .95rem;
-  border-block-start: 1px solid #2c3944;
-  color: #bdcbd5;
+  border-block-start: 1px solid var(--ui-5);
+  color: var(--ui-9);
   overflow-wrap: anywhere;
 }
 .live-feed li:first-child {
   border: 0;
   box-shadow: inset 3px 0 var(--club-accent);
-  background: linear-gradient(100deg, var(--club-hero-primary), #19242d 58%);
-  color: #f2f6f8;
+  background: linear-gradient(100deg, var(--club-hero-primary), var(--ui-4) 58%);
+  color: var(--ui-11);
   font-weight: 700;
   padding-block: .72rem;
 }
@@ -245,8 +257,8 @@
   margin: 0;
   padding: 1rem;
   gap: .45rem;
-  border: 1px solid #3b4956 !important;
-  background: #111b24 !important;
+  border: 1px solid var(--ui-6) !important;
+  background: var(--ui-3) !important;
 }
 .live-coaching .result-grid legend { float: left; width: 100%; padding: 0 0 .55rem; }
 .live-coaching .result-grid label { display: grid; grid-template-columns: minmax(4.5em, .4fr) minmax(0, 1fr); align-items: center; gap: .45rem; }
@@ -255,13 +267,13 @@
   grid-template-areas: "portrait caption" "portrait choice";
   gap: .13rem .65rem;
   padding-block: .23rem;
-  border-bottom: 1px solid #354452;
+  border-bottom: 1px solid var(--ui-6);
 }
-.live-five-slot .player-portrait { grid-area: portrait; width: 100%; height: auto; aspect-ratio: 5 / 6; border-color: #596c7c; }
-.live-slot-caption { grid-area: caption; font-size: .8rem; line-height: 1.2; color: #bccbd5; }
+.live-five-slot .player-portrait { grid-area: portrait; width: 100%; height: auto; aspect-ratio: 5 / 6; border-color: var(--ui-7); }
+.live-slot-caption { grid-area: caption; font-size: .8rem; line-height: 1.2; color: var(--ui-9); }
 .live-slot-caption strong { color: var(--club-accent); margin-inline-end: .36em; }
 .live-five-slot select { grid-area: choice; width: 100%; min-width: 0; max-width: 100%; }
-.live-coaching :is(.broadcast-feed, .result-grid) .muted { color: #b8c7d3; }
+.live-coaching :is(.broadcast-feed, .result-grid) .muted { color: var(--ui-9); }
 .live-coaching .result-grid p { font-size: .91rem; }
 .live-set-play span { grid-column: 2; font-size: .9rem; }
 .live-coaching details > summary { cursor: pointer; font-weight: 650; }
@@ -271,10 +283,10 @@
   margin: 0;
   padding: .65rem .9rem;
   border-inline-start: 3px solid var(--club-accent);
-  background: #243543;
+  background: var(--ui-5);
   font-weight: 700;
 }
-.broadcast-stats { border: 1px solid #3b4956; padding: .8rem 1rem; background: #111b24; }
+.broadcast-stats { border: 1px solid var(--ui-6); padding: .8rem 1rem; background: var(--ui-3); }
 .broadcast-stats .tactics-summary-row { margin: .5rem 0; }
 .live-coaching > button { justify-self: start; }
 
@@ -324,7 +336,7 @@
 }
 @media (min-width: 701px) and (min-height: 650px) {
   :root:not([data-text-size="150"], [data-text-size="200"]) .live-coaching-page .broadcast-desk { position: sticky; top: 0; z-index: 10; }
-  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: 15rem; }
+  :root:not([data-text-size="150"], [data-text-size="200"]) .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: var(--broadcast-clearance,15rem); }
 }
 @media (max-width: 700px) {
   .live-coaching-page.content-area { grid-template-columns: minmax(0, 1fr); padding: 6px; gap: .4rem; }
@@ -346,7 +358,7 @@
 }
 @media (max-width: 700px) and (min-height: 580px) {
   .live-coaching-page .broadcast-desk .broadcast-board { position: sticky; top: 0; z-index: 10; }
-  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: 11rem; }
+  .live-coaching-page :is(fieldset, legend, input, select, button, summary) { scroll-margin-top: var(--broadcast-clearance,11rem); }
 }
 @media (max-width: 480px) {
   .coaching-hint { margin-inline-start: 0; }
@@ -414,6 +426,8 @@
 .live-match-workspace { display: contents; }
 body.controller-input main.live-coaching-page {
   display: grid;
+  --match-room: calc(100dvh - 3.6rem);
+  padding-top: .4rem;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   box-sizing: border-box;
@@ -435,4 +449,13 @@ body.controller-input .live-match-workspace {
 body.controller-input .live-coaching-page > .hd-prompt-bar {
   position: static;
   justify-self: end;
+}
+
+/* The half-time page's roomy button rows are not for the match controls. */
+body.density-tv main.live-coaching-page .live-clock-controls .option-row { margin: 0; }
+/* The TV layout's larger text on a small screen, such as a Steam Deck: the court comes before the benches and labels. */
+@media (min-width: 701px) and (max-height: 860px) {
+  body.density-tv main.live-coaching-page { --court-width: calc((var(--match-room) - 16.5rem) * 1.83); }
+  body.density-tv .live-coaching-page :is(.court-benches, .coaching-hint:has(> span), .court-bug[data-replay="false"]) { display: none; }
+  body.density-tv .live-coaching-page .court-hud :is(button, select) { min-height: 2.2rem; }
 }

@@ -1,0 +1,53 @@
+.opening-five, .final-spotlight {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr));
+  gap:1px; background:var(--ui-3); border:1px solid var(--ui-6); color:var(--ui-11); min-width:0;
+}
+.opening-five {
+  background:linear-gradient(#061019e6,#12202b66 55%,#07131ff5),
+    var(--venue-image,url('/art/nabl-arena.webp')) center 40% / cover;
+}
+.opening-five > div {
+  padding:.8rem; background:linear-gradient(0deg,color-mix(in srgb,var(--squad) 15%,transparent),transparent);
+  border-top:3px solid var(--squad);
+}
+.opening-five h2 { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.3rem;
+  font:800 1.4rem/1 "Barlow Condensed",sans-serif; text-transform:uppercase; }
+.opening-five h2 span, .opening-five small, .lead-track h3, .game-star h3 {
+  font:800 .77rem/1.3 system-ui,sans-serif; letter-spacing:.075em; text-transform:uppercase; color:var(--ui-10);
+}
+.opening-five ol, .lead-track ol { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); list-style:none; padding:0; margin:.4rem 0 0; }
+.opening-five li { text-align:center; line-height:1.02; }
+.opening-five li svg.player-portrait, .game-star svg.player-portrait {
+  width:100%; height:auto; max-width:7rem; border:0; border-radius:0; display:block; margin:auto;
+  background:transparent; filter:drop-shadow(0 5px 6px #0006);
+}
+.opening-five li small { display:block; background:var(--ui-2); color:var(--squad); padding:.18rem; margin-bottom:.3rem; }
+.opening-five li b { font:700 .94rem/1.05 "Barlow Condensed",sans-serif; overflow-wrap:anywhere; }
+.lead-track { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; padding:.65rem 1rem; background:var(--ui-3); }
+.lead-track h3, .game-star h3 { margin:0; }
+.lead-track ol { flex:1 1 16rem; grid-template-columns:repeat(auto-fit,minmax(min(5rem,100%),1fr)); margin:0; gap:.55rem; }
+.lead-track li { display:grid; gap:.24rem; text-align:left; font:700 .81rem/1.1 system-ui,sans-serif; color:var(--ui-11); }
+.lead-track i { height:.32rem; display:block; }
+.lead-track span { color:var(--ui-9); }
+.game-star { display:flex; flex-wrap:wrap; align-items:center; gap:.7rem; padding:1rem;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--squad) 20%,var(--ui-2)),var(--ui-2)); }
+.game-star svg.player-portrait { margin:0; width:5rem; }
+.game-star div { flex:1 1 12rem; overflow-wrap:anywhere; }
+.game-star h3 { color:var(--squad); }
+.game-star strong { font:800 1.7rem/1.2 "Barlow Condensed",sans-serif; }
+.game-star p { margin:.25rem 0; font-weight:bold; }
+.game-star small { color:var(--ui-10); }
+.broadcast-press summary { cursor:pointer; font-weight:bold; }
+.broadcast-press button.secondary-action { white-space:normal; text-align:left; justify-content:flex-start; margin-top:.35rem; }
+.interval-read { border-left:3px solid #f2bc73; background:var(--ui-3); color:var(--ui-11); padding:.75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .live-coaching[data-reduced-motion="false"] .opening-five li { animation:starter-arrival .5s cubic-bezier(.16,.7,.22,1) backwards; }
+  @keyframes starter-arrival { from { opacity:0; transform:translateY(.9rem); } }
+}
+@media(max-width:540px) {
+  .opening-five ol { grid-template-columns:repeat(auto-fit,minmax(min(6rem,100%),1fr)); gap:.35rem; }
+}
+.live-coaching-page .broadcast-desk button[aria-pressed="true"] { border-color:var(--club-accent) !important; }
+.result-scorecard details.result-uniforms { margin:.5rem 1rem; }
+.result-scorecard .gm-game-shot-chart { --gm-ink:var(--ui-2); --gm-border:var(--ui-7); --gm-text:var(--ui-11); --gm-teal:#6becd9; }
+.result-scorecard .gm-game-shot-chart button { justify-self:start; width:auto; }

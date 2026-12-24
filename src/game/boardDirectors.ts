@@ -1,7 +1,7 @@
 import type { BoardEmployment } from './boardEmployment';
 import { getTeamAnnualWages } from './contracts';
 import { seededDrawKey } from './competitionRules';
-import { PRACTICE_SLOTS, type ManagerRoutine } from './managerRoutine';
+import { MATCH_DAY, PRACTICE_SLOTS, type ManagerRoutine } from './managerRoutine';
 import type { Team } from '../types/basketball';
 
 const roles = ['finance', 'development'] as const;
@@ -12,7 +12,8 @@ type MeetingStatus = 'Attended' | 'Delegated' | 'Missed' | 'Cancelled';
 type Appointment = { role: DirectorRole; season: number; fixtureId: string; day: number; date: number };
 type MeetingRecord = Appointment & { status: MeetingStatus; change: number; note: string };
 export type DirectorOffice = { trust: Record<DirectorRole, number>; pending?: Appointment; recent: MeetingRecord[] };
-type Slot = Omit<Appointment, 'role'>;
+export type DirectorSlot = Omit<Appointment, 'role'>;
+type Slot = DirectorSlot;
 type Scope = { season: number; fixtureId: string; day: number };
 export type MeetingAction = 'Attend' | 'Delegate' | 'Advance' | 'Cancel';
 
@@ -49,6 +50,19 @@ export function directorOffice(value?: DirectorOffice): DirectorOffice {
 export function boardRelationshipEffect(value?: DirectorOffice) {
   const { trust } = directorOffice(value);
   return Math.max(-8,Math.min(8,Math.round((trust.finance + trust.development - 100) / 3)));
+}
+
+/** The two meeting slots before one fixture, dated by the club's own calendar. A weekly calendar counts back
+ *  from match day. Any other calendar uses the clear dates before the game, as the game clock does, so a
+ *  back-to-back game has no slot and no meeting is dated on a match day or before the previous game. */
+export function directorSlots(scope: Pick<Slot, 'season' | 'fixtureId'>, fixtureDay: number | undefined,
+  clearDates: readonly number[] | undefined, weekly: boolean): Slot[] {
+  if (typeof fixtureDay !== 'number' || !isDate(fixtureDay)) return [];
+  const clear = [...new Set(clearDates ?? [])].filter(date => isDate(date) && date < fixtureDay).sort((a, b) => a - b);
+  return PRACTICE_SLOTS.flatMap(({ day }) => {
+    const date = weekly ? fixtureDay - MATCH_DAY + day : clear[Math.floor(clear.length * day / MATCH_DAY)];
+    return isDate(date) ? [{ ...scope, day, date }] : [];
+  });
 }
 
 export function bookDirectorMeeting(value: DirectorOffice | undefined, role: DirectorRole, target: Slot, today: number): DirectorOffice | undefined {

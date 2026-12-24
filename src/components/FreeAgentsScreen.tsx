@@ -1,4 +1,6 @@
+import { useCurrency } from './useCurrency';
 import { PlayerPortraitName } from './PlayerPortrait';
+import { transferAgent } from '../game/transferAgents';
 import { recruitmentRules } from '../data/recruitmentRules';
 import type { LeagueKey } from '../data/competitions';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -6,7 +8,6 @@ import { RecruitmentCompare, type RecruitmentControls } from './RecruitmentCompa
 import { filterRecruitmentMarket, shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
-import { formatMoney } from '../game/contracts';
 import type { Position, Team } from '../types/basketball';
 import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../types/careerSave';
 
@@ -27,6 +28,7 @@ type FreeAgentsScreenProps = {
 };
 
 export function FreeAgentsScreen({ children, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers }: FreeAgentsScreenProps) {
+  const { compact: formatMoney } = useCurrency();
   const [query, setQuery] = useState(initialQuery ?? '');
   const [position, setPosition] = useState<Position | 'All'>('All');
   const [shortlistedOnly, setShortlistedOnly] = useState(false);
@@ -87,20 +89,22 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
           {availableFreeAgents.map(({ player, departure }) => {
             const shortlisted = shortlist.includes(player.id);
             return <div className="box-score-row" key={player.id}>
-              <div>
+              <div className="free-agent-info">
                 <PlayerPortraitName player={player} />
-                <span>Age {player.age} · {player.position} · Unsigned</span>
+                <span>Age {player.age} · {player.position} · Unsigned · Agent {transferAgent(player).name}</span>
                 {departure && <span>{departure.kind === 'Expired' ? 'Contract expired at' : 'Released by'} {departure.club}</span>}
                 <PublicRecruitmentStats name={player.name} lines={publicStats[player.id] ?? []} />
               </div>
-              <button type="button" className="option-button" disabled={!shortlisted && shortlist.length >= SHORTLIST_LIMIT} aria-pressed={shortlisted}
-                aria-label={`${shortlisted ? 'Remove from shortlist' : 'Shortlist'} ${player.name}`} onClick={() => recruitment.onShortlist(player.id)}>
-                {shortlisted ? 'Shortlisted' : 'Shortlist'}
-              </button>
-              <button type="button" className="option-button" disabled={matchInProgress}
-                aria-label={`${activeNegotiationId === player.id ? 'View offer for' : 'Negotiate with'} ${player.name}`} onClick={() => onOpenOffers(player.id)}>
-                {activeNegotiationId === player.id ? 'View offer' : 'Negotiate'}
-              </button>
+              <div className="action-row">
+                <button type="button" className="option-button" disabled={!shortlisted && shortlist.length >= SHORTLIST_LIMIT} aria-pressed={shortlisted}
+                  aria-label={`${shortlisted ? 'Remove from shortlist' : 'Shortlist'} ${player.name}`} onClick={() => recruitment.onShortlist(player.id)}>
+                  {shortlisted ? 'Shortlisted' : 'Shortlist'}
+                </button>
+                <button type="button" className="option-button" disabled={matchInProgress}
+                  aria-label={`${activeNegotiationId === player.id ? 'View offer for' : 'Negotiate with'} ${player.name}`} onClick={() => onOpenOffers(player.id)}>
+                  {activeNegotiationId === player.id ? 'View offer' : 'Negotiate'}
+                </button>
+              </div>
             </div>;
           })}
           {availableFreeAgents.length === 0 && <p>{market.length ? 'No players match these filters.' : 'No current free agents.'}</p>}

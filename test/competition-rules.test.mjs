@@ -45,8 +45,8 @@ test('a completely tied final table has a reproducible draw irrespective of inpu
 
 test('two tied overtimes trigger a third full period, with all player points and minutes reconciled', () => {
   const rng = createSeededRng(1986);
-  // Emulate the previously released draft's saved BSBL half before the shared Quick Sim clock.
-  const match = { ...startMatch(teams[0], teams[1], { rng }), competitionRulesId: BSBL_RULES.id };
+  // Emulate the previously released draft's saved BSBL half before the shared Quick Sim clock. It finishes on its own engine.
+  const match = { ...startMatch(teams[0], teams[1], { rng, engineVersion: 6 }), competitionRulesId: BSBL_RULES.id };
   const result = finishMatch(JSON.parse(JSON.stringify(match)), rng);
   assert.equal(result.competitionRulesId, BSBL_RULES.id);
   assert.equal(result.firstHalf.homeScore + result.secondHalf.homeScore, result.firstHalf.awayScore + result.secondHalf.awayScore);

@@ -5,12 +5,13 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 from PIL import Image, ImageChops
-from pixels import garment_contrast
+from pixels import garment_contrast, front_lights
 
 root = Path(sys.argv[1]) if len(sys.argv)>1 else Path('.')
 public = root/'public'
 kits = public/'assets/kits'
 manifest = json.loads((kits/'manifest.json').read_text())
+assert json.loads((root/'src/data/uniformLight.json').read_text()) == front_lights(public, manifest['clubs'])
 seen = set()
 digests = set()
 masks = {}

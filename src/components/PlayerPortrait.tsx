@@ -1,13 +1,15 @@
-import { StaffGarment } from './StaffGarment';
+import { StaffGarment, StaffNeckline, staffPortraitFit } from './StaffGarment';
 import type { StaffOutfit } from '../game/staffOutfits';
-import { UniformImage } from './UniformImage';
+import { PortraitJersey, PortraitShoulders } from './PortraitJersey';
+import { PortraitAge } from './PortraitAge';
+import { ageDetail, portraitAge } from '../game/portraitAge';
+import { featuredPhotos, playerLandmarks, portraitFit } from '../game/portraitFit';
 import { useStudioPortrait } from './useStudioPortrait';
 import { rosterBankAppearance } from '../data/worldPortraitBank';
 import { memo, useId, useMemo, useState } from 'react';
 import type { Player } from '../types/basketball';
-import { blend, clubTypeface } from '../game/clubTheme';
-import { clubStrip, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
-import { kitMotifs, shirtEmblem } from './ClubKits';
+import { blend } from '../game/clubTheme';
+import { hash, clubStrip, portraitPlate, portraitRecipe, portraitTexture, type KitSide, type KitTeam } from '../game/clubVisuals';
 
 const skin = [
   ['#f2c9ac','#c98971'], ['#eab492','#b97558'], ['#d5a17a','#a4684f'], ['#c4865e','#88513c'],
@@ -79,9 +81,6 @@ const beardStyles = [
 ];
 // The same media-day crop is used from the small roster tile to the player dossier.
 const backboard = 'M0 0h120v144H0Z';
-const shoulders = 'M0 144v-9q3-13 18-20l16-7q10-4 11-14v-6h30v6q1 11 11 14l16 7q15 7 18 20v9Z';
-const armBinding = 'M15 116q-2 16-15 28m105-28q2 16 15 28';
-
 // Plates that have already painted. A portrait that remounts with one shows it
 // in its first frame instead of fading it in again from a blank head.
 const settledPlates = new Set<string>();
@@ -95,28 +94,23 @@ function settle(path: string, loaded: boolean) {
 }
 
 // These media-day photographs also belong to a featured player in each of six leagues.
-const featuredPhotos: Record<string, number> = {
-  'fpl-01-p1': 0, 'gbl-01-p2': 1, 'jpl-01-p1': 2, 'ops-01-p3': 3, 'bpl-01-p1': 4, 'apl-01-p2': 5,
-};
-const mediaSkin = [
-  ['#754e36', '#65422d'], ['#ae8568', '#976f57'], ['#af8566', '#906b53'],
-  ['#966a4a', '#845c3f'], ['#7c533a', '#65422c'], ['#b18669', '#9a735a'],
-];
 const alternateHair: Record<number, string> = {
   2: 'M30 62 27 43 30 23 35 17 78 16 86 21 91 44 88 63 82 51 80 41 42 40 36 49 35 62Z',
   4: 'M30 68Q22 62 28 54Q19 45 26 38Q20 28 31 25Q30 15 42 16Q47 7 58 13Q70 4 78 14Q90 10 91 23Q102 24 96 36Q103 48 94 51L90 67 83 63 81 44Q69 48 59 39Q49 47 37 44L36 65Z',
   7: 'M28 67 27 42Q28 21 51 18Q78 13 90 34L94 56 91 76 86 66 83 44 81 62 77 58 76 40 69 51 66 47 67 34 57 46 52 48 55 34 43 50 40 49 43 39 36 52 33 73Z',
 };
-export type PortraitSubject = Pick<Player, 'id' | 'name' | 'appearance'>;
+export type PortraitSubject = Pick<Player, 'id' | 'name' | 'appearance'> & Partial<Pick<Player, 'age'>>;
 
 type PortraitProps = {
   player: PortraitSubject;
   team?: KitTeam;
   decorative?: boolean;
   compact?: boolean;
+  cutout?: boolean;
   kitSide?: KitSide;
   staffOutfit?: StaffOutfit;
   staffPortraitId?: string;
+  staffFace?: number;
   mediaFace?: number;
 };
 
@@ -126,19 +120,16 @@ const trainingVest = {
   pattern: 'pillars', wordmark: '', font: undefined,
 } as const;
 
-export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId }: PortraitProps) {
+export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decorative = false, compact = false, cutout = false, kitSide = 'home', mediaFace, staffOutfit, staffPortraitId, staffFace }: PortraitProps) {
   const id = useId();
   const a = portraitRecipe(player);
   const detail = portraitTexture(player);
   const jersey = team ? clubStrip(team, kitSide) : trainingVest;
-  const neck = 'c4 21 38 21 42 0';
-  const uniform = `M0 144q13-12 15-28l18-8 6-2${neck}l6 2 18 8q2 16 15 28Z`;
-  const knitCollar = 'M39 106' + neck;
-  const typeface = clubTypeface(team?.id ?? '', jersey.font ? { base: '', font: jersey.font } : team?.brand);
   const photo = mediaFace ?? (player.appearance ? undefined : featuredPhotos[player.id]);
   // National rosters number their players in the original lineup. Casting from the
   // permanent ID keeps the same face when a player changes clubs or kit.
-  const stockPlate = portraitPlate(player, compact);
+  const staffPlate = staffFace === undefined ? undefined : import.meta.env.BASE_URL + 'art/staff-portraits/' + staffFace + '.webp';
+  const stockPlate = staffPlate ?? portraitPlate(player, compact);
   const appearance = useMemo(() => {
     if (player.appearance?.version === 2 || photo !== undefined || stockPlate) return player.appearance;
     const face = rosterBankAppearance(player.id);
@@ -152,11 +143,17 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   const [resolvedPlate, setResolvedPlate] = useState<{ path: string; loaded: boolean }>();
   const resolved = plate && resolvedPlate?.path === plate ? resolvedPlate.loaded : undefined;
   const loaded = resolved ?? (plate && (studio?.decoded || settledPlates.has(plate)) ? true : undefined);
-  const [light, shade] = (photo === undefined ? studio?.skin : mediaSkin[photo]) ?? skin[a.skin];
+  const landmarks = playerLandmarks(photo, studio?.plate, stockPlate);
+  const fit = landmarks && !staffOutfit ? portraitFit(landmarks, studio?.kind === 'generated', compact) : undefined;
+  const radius = fit && loaded ? fit.radius : 18;
+  const [light, shade] = landmarks && !staffOutfit && loaded !== false
+    ? [landmarks.skin, landmarks.shade] : studio?.skin ?? skin[a.skin];
   const shadow = blend(shade, '#251b22', .28);
   const reflected = blend(shade, '#aebec5', .35);
   const keyLight = blend(light, '#ffe8c8', .25);
-  const hair = hairColor[a.hairColor];
+  const age = staffOutfit ? undefined : portraitAge(player.age);
+  const maturity = age !== undefined ? ageDetail(age, appearance?.seed ?? hash(player.id)) : undefined;
+  const hair = maturity ? blend(hairColor[a.hairColor], '#aaa6a0', .48 * maturity.silver) : hairColor[a.hairColor];
   const hairRoot = blend(hair, '#242028', .48);
   const headScale = [1, 1.045, .96, 1.06, .975][a.face];
   const earSize = [1, .89, 1.06, .95, 1.12][a.face] + (detail.ear - 1.5) * .035;
@@ -171,21 +168,32 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
   return <svg viewBox="0 0 120 144" className="player-portrait" role={decorative ? undefined : 'img'}
     aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `Portrait of ${player.name}`}
     data-portrait-kind={photoPath ? 'media-day' : studio?.kind} data-portrait-key={studio?.key}
-    data-staff-portrait={staffPortraitId}
+    data-staff-portrait={staffPortraitId} data-portrait-age={age}
     data-face-recipe={Object.values(a).join('-')} data-face-detail={Object.values(detail).join('-')} data-kit-body={jersey.body}>
     <defs>
-      <linearGradient id={`${id}-studio`} x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#475d6e"/><stop offset=".46" stopColor="#2b3c4d"/><stop offset="1" stopColor="#101925"/>
-      </linearGradient>
+      <radialGradient id={`${id}-studio`} cx=".36" cy=".35" r=".78">
+        <stop stopColor={blend('#5f778e', jersey.body, .16)}/>
+        <stop offset=".62" stopColor={blend('#273747', jersey.body, .1)}/>
+        <stop offset="1" stopColor="#0d1520"/>
+      </radialGradient>
       <radialGradient id={`${id}-skin`} cx=".36" cy=".34" r=".73" fx=".29" fy=".27">
         <stop stopColor={keyLight}/><stop offset=".35" stopColor={light}/><stop offset=".76" stopColor={shade}/><stop offset="1" stopColor={shadow}/>
       </radialGradient>
       <radialGradient id={`${id}-cheek`} fx=".42" fy=".43">
         <stop stopColor={keyLight} stopOpacity=".55"/><stop offset="1" stopColor={keyLight} stopOpacity="0"/>
       </radialGradient>
-      <linearGradient id={`${id}-neck`} x1=".12" y1=".8" x2=".85" y2=".13">
-        <stop stopColor={light}/><stop offset=".35" stopColor={shade}/><stop offset=".69" stopColor={shadow}/><stop offset="1" stopColor={reflected}/>
+      <linearGradient id={`${id}-neck`} x1="0" y1=".35" x2="1" y2=".53">
+        <stop stopColor={shade}/><stop offset=".075" stopColor={blend(light, keyLight, .46)}/>
+        <stop offset=".14" stopColor={shade}/><stop offset=".41" stopColor={light}/>
+        <stop offset=".65" stopColor={shade}/><stop offset=".85" stopColor={shadow}/>
+        <stop offset=".93" stopColor={shade}/><stop offset="1" stopColor={reflected}/>
       </linearGradient>
+      {fit && <><linearGradient id={id+'-fade'} x2="0" y2="1">
+        <stop stopColor="#fff" stopOpacity="0"/><stop offset=".14" stopColor="#fff"/>
+      </linearGradient>
+      <mask id={id+'-blend'} maskUnits="userSpaceOnUse" x="0" y={fit.join} width="120" height="32">
+        <rect y={fit.join} width="120" height="32" fill={`url(#${id}-fade)`}/>
+      </mask></>}
       <linearGradient id={`${id}-hair`} x1=".14" y1="0" x2=".85" y2="1">
         <stop stopColor={blend(hair, '#adc1c2', .25)}/><stop offset=".38" stopColor={hair}/><stop offset="1" stopColor={blend(hair,'#100e15',.56)}/>
       </linearGradient>
@@ -196,19 +204,19 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
         <path d="m.3.4.36.95m1.34-.05.2.64" stroke={keyLight} strokeWidth=".46" strokeLinecap="round" opacity=".29"/>
         <path d="m1.35.17.24.6" stroke={hairRoot} strokeWidth=".58" strokeLinecap="round" opacity=".65"/>
       </pattern>
-      <linearGradient id={`${id}-cloth`} x2="1" y2=".25">
-        <stop stopColor="#0a0d17" stopOpacity=".65"/><stop offset=".2" stopColor="#fff" stopOpacity=".23"/>
-        <stop offset=".55" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#080b13" stopOpacity=".47"/>
-      </linearGradient>
       <clipPath id={`${id}-head`}><path d={faceShapes[a.face]}/></clipPath>
       <clipPath id={`${id}-hairline`}><path d={hairShape || 'M0 0Z'}/></clipPath>
-      <clipPath id={`${id}-jersey`}><path d={uniform}/></clipPath>
+      {staffOutfit && <clipPath id={`${id}-collar`}><StaffNeckline outfit={staffOutfit}/></clipPath>}
     </defs>
-    <path d={backboard} fill={`url(#${id}-studio)`}/>
-    <path d="M0 0h76L0 87Z" fill="#e2ece2" opacity=".05"/>
-    <path d="M120 0v144H31l78-79Z" fill="#0e1723" opacity=".21"/>
-    <path d={staffOutfit ? 'M42 94h36l4 48H38Z' : shoulders} fill={`url(#${id}-neck)`}/>
-    {(!studio || studio.failed || loaded === false) && !loaded && <g data-portrait-layer="illustration">
+    {!cutout && <>
+      <path d={backboard} fill={`url(#${id}-studio)`}/>
+      <path d="M0 0h76L0 87Z" fill="#e2ece2" opacity=".05"/>
+      <path d="M120 0v144H31l78-79Z" fill="#0e1723" opacity=".21"/>
+    </>}
+    {staffOutfit && <g transform={staffPortraitFit}><StaffGarment outfit={staffOutfit} team={team}/></g>}
+    <g clipPath={staffOutfit ? `url(#${id}-collar)` : undefined}>
+    {staffOutfit ? <path d="M42 94h36l4 48H38Z" fill={`url(#${id}-neck)`}/> : <PortraitShoulders id={id} radius={radius}/>}
+    {(!studio || studio.failed || loaded === false) && !loaded && <g data-portrait-layer="illustration" transform={staffOutfit ? undefined : "translate(6 -5) scale(.9)"}>
       <path d="M45 96q13 12 30 2l2 6q-13 5-15 15-16-6-17-23Z" fill={shadow} opacity=".62"/>
       <path d="M17 118q12-5 22-10 4 7 12 13-18-6-29 4Z" fill={keyLight} opacity=".42"/>
       <g transform={`translate(${60*(1-headScale)} -1) scale(${headScale} 1)`}>
@@ -287,30 +295,27 @@ export const PlayerPortrait = memo(function PlayerPortrait({ player, team, decor
     </g>}
     {studio && !studio.failed && loaded === undefined && <path aria-hidden="true"
       d="M32 64Q29 26 59 25Q91 25 88 59L86 78Q80 99 61 103Q39 100 34 80Z" fill="#334554"/>}
-    {plate && loaded !== false && <image key={plate} href={plate} x={studio || photoPath ? 5 : 18} y="7" width={studio || photoPath ? 110 : 84} height="119"
-      preserveAspectRatio={studio || photoPath ? 'xMidYMax meet' : 'xMidYMid meet'} opacity={loaded ? 1 : 0}
+    {plate && loaded !== false && <image key={plate} id={`${id}-plate`} href={plate}
+      x={fit?.x ?? 5} y={fit?.y ?? (staffPlate ? 5 : 7)}
+      width={fit?.width ?? 110} height={fit?.height ?? (staffPlate ? 113 : 119)}
+      preserveAspectRatio={staffPlate || fit ? 'none' : 'xMidYMax meet'} opacity={loaded ? 1 : 0}
       onLoad={() => { settle(plate, true); setResolvedPlate({ path: plate, loaded: true }); }}
       onError={() => { settle(plate, false); setResolvedPlate({ path: plate, loaded: false }); }} />}
-    {staffOutfit ? <g transform="translate(-39 88) scale(.825)">
-      <StaffGarment outfit={staffOutfit} team={team} worn/>
-    </g> : <><path d={uniform} fill={jersey.body}/>
-    <g clipPath={`url(#${id}-jersey)`}>
-      <path d={kitMotifs[jersey.pattern]} fill={jersey.motif} opacity=".8" transform="translate(0 105) scale(1.2 .65)"/>
-      <path d={uniform} fill={`url(#${id}-cloth)`}/>
-      {team && <svg x="0" y="106" width="120" height="39" viewBox="44 91 192 104" preserveAspectRatio="none">
-        <UniformImage team={team} side={kitSide} small />
-      </svg>}
-      <path d="m26 113 7 31m61-31-7 31" stroke="#121722" strokeWidth="1.6" opacity=".28"/>
-      {team && !compact && <g aria-hidden="true" data-layer="crest" transform="translate(81 116) scale(.42)">{shirtEmblem(team)}</g>}
-      <path d="m27 112 5-2m-4.4 3.6 5-2" fill="none" stroke={jersey.trim} strokeWidth=".72"/>
-      {jersey.wordmark && <text x="60" y="140" textAnchor="middle" fill={jersey.text} stroke={jersey.body} strokeWidth="1.5" paintOrder="stroke"
-        fontSize="10.6" fontWeight={typeface.weight} letterSpacing={typeface.tracking} fontFamily={`"${typeface.family}", system-ui, sans-serif`}
-        textLength={jersey.wordmark.length > 8 ? 58 : undefined} lengthAdjust="spacingAndGlyphs">{jersey.wordmark.toUpperCase()}</text>}
+    {fit && plate && loaded && landmarks && maturity &&
+      <PortraitAge id={id} fit={fit} face={landmarks} maturity={maturity} compact={compact}/>}
+    {/* Extend just the lower neck texture to fill open collars without stretching the face. */}
+    {fit && plate && loaded && <g mask={`url(#${id}-blend)`}>
+      <svg x="0" y={fit.join} width="120" height={119 - fit.join}
+        viewBox={`0 ${fit.join} 120 ${fit.sample}`} preserveAspectRatio="none" overflow="hidden">
+        <use href={`#${id}-plate`}/>
+      </svg>
+    </g>}
+    {staffOutfit && plate && loaded && <svg x="0" y={staffPlate ? 112 : 114} width="120" height={staffPlate ? 32 : 30}
+      viewBox={staffPlate ? '0 112 120 3' : '0 114 120 11'} preserveAspectRatio="none" overflow="hidden">
+      <use href={`#${id}-plate`}/>
+    </svg>}
     </g>
-    <g fill="none">
-      <path d={armBinding} stroke={jersey.trim} strokeWidth="2.8"/><path d={knitCollar} stroke={jersey.trim} strokeWidth="3.1"/>
-      <path d={knitCollar} stroke={jersey.body} strokeWidth=".7"/>
-    </g></>}
+    {!staffOutfit && <PortraitJersey id={id} team={team} jersey={jersey} side={kitSide} radius={radius} compact={compact}/>}
   </svg>;
 });
 

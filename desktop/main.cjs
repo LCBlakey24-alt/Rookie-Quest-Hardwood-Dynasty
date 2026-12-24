@@ -1,5 +1,5 @@
 'use strict';
-// Hardwood Dynasty desktop shell (Windows first, Linux/Steam Deck second).
+// Hardwood Champions desktop shell (Windows first, Linux/Steam Deck second).
 // Serves the built web game from app://hardwood/, keeps saves as files in the
 // app data folder and owns display mode. Game rules stay in the web build.
 
@@ -7,8 +7,10 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, screen, shell 
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { adoptEarlierFolder } = require('./earlierFolder.cjs');
 const { createFileStore } = require('./fileStore.cjs');
 const { createProblemLog } = require('./problemLog.cjs');
+const { connectSteam } = require('./steam.cjs');
 const { normalise, scaleState } = require('./uiScale.cjs');
 
 const ORIGIN = 'app://hardwood';
@@ -22,8 +24,11 @@ if (process.env.HARDWOOD_DATA_DIR) app.setPath('userData', path.resolve(process.
 const webRoot = path.resolve(process.env.HARDWOOD_WEB_ROOT
   ?? (app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'dist')));
 
+// Where careers and settings are kept. Set at start-up, before anything reads or writes them.
+let dataFolder = app.getPath('userData');
 let store;
 let problems;
+let steam;
 let mainWindow = null;
 let lastWindowFailure = 0;
 
@@ -36,6 +41,8 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
+  // Before the window exists, because the Steam overlay changes how Windows draws it.
+  steam = connectSteam(steamOptions());
   app.whenReady().then(start);
 }
 
@@ -48,8 +55,14 @@ function bigScreen() {
   return ['SteamDeck', 'SteamTenfoot', 'HARDWOOD_BIG_SCREEN'].some(name => process.env[name] === '1');
 }
 
+function steamOptions() {
+  // Tests stand in for Steam. A packaged game only ever uses its own App ID and library.
+  const stand = !app.isPackaged && process.env.HARDWOOD_STEAM_LIBRARY;
+  return stand ? { appId: 1, load: () => require(path.resolve(stand)) } : { appId: require('./steam.json').appId };
+}
+
 function windowStateFile() {
-  return path.join(app.getPath('userData'), 'window.json');
+  return path.join(dataFolder, 'window.json');
 }
 
 function readWindowState() {
@@ -129,7 +142,7 @@ function registerIpc() {
     event.returnValue = fromGame(event) && typeof key === 'string'
       ? store.removeValue(key) : { ok: false, name: 'SecurityError', message: 'Refused.' };
   });
-  for (const operation of ['list', 'get', 'put', 'add', 'remove', 'getCurrent', 'setCurrent']) {
+  for (const operation of ['list', 'get', 'previous', 'put', 'add', 'remove', 'getCurrent', 'setCurrent']) {
     ipcMain.handle('hd:careers:' + operation, (event, ...args) => fromGame(event)
       ? store.careers[operation](...args) : { ok: false, name: 'SecurityError', message: 'Refused.' });
   }
@@ -156,6 +169,7 @@ function registerIpc() {
   });
   // A fault that repeats every frame must not turn the log into the problem.
   let reports = 0;
+  ipcMain.handle('hd:achievements:sync', (_event, all, earned) => steam.sync(all, earned));
   ipcMain.handle('hd:app:report-problem', (event, kind, text) => {
     if (!fromGame(event) || typeof text !== 'string') return { ok: false, message: 'Refused.' };
     if (++reports > 40) return { ok: false, file: problems.file, message: 'Enough problems are already recorded for this session.' };
@@ -191,6 +205,8 @@ function createWindow() {
       zoomFactor: scaleState(state.uiScale, firstSize).applied,
       // Keep the live match clock honest when the window is behind another app.
       backgroundThrottling: false,
+      // Title music starts with the window, not after the first click.
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
   if (state.maximized && !fullscreen && !forcedWindow) win.maximize();
@@ -243,6 +259,15 @@ function createWindow() {
   win.on('resize', () => { clearTimeout(rescale); rescale = setTimeout(() => applyScale(win), 120); });
   win.on('enter-full-screen', notify);
   win.on('leave-full-screen', notify);
+  win.webContents.on('will-prevent-unload', event => {
+    // Electron honours the renderer veto unless the player opts out.
+    const answer = dialog.showMessageBoxSync(win, {
+      type: 'warning', buttons: ['Stay in game', 'Quit without waiting'], defaultId: 0, cancelId: 0,
+      message: 'Your career is still saving.',
+      detail: 'Wait for the saving message to disappear before quitting to keep the latest changes.',
+    });
+    if (answer === 1) event.preventDefault();
+  });
   win.on('close', () => writeWindowState(win));
   win.on('closed', () => { mainWindow = null; });
 
@@ -251,11 +276,15 @@ function createWindow() {
 }
 
 function start() {
-  store = createFileStore(app.getPath('userData'));
-  problems = createProblemLog(app.getPath('userData'), {
+  const adopted = adoptEarlierFolder(app.getPath('userData'));
+  dataFolder = adopted.root;
+  store = createFileStore(dataFolder);
+  problems = createProblemLog(dataFolder, {
     details: { Version: app.getVersion(), Build: app.isPackaged ? 'packaged' : 'development',
       System: `${process.platform} ${process.arch} ${process.getSystemVersion()}`, Engine: `Electron ${process.versions.electron}` },
   });
+  if (adopted.problem) problems.record('save folder', adopted.problem);
+  if (steam.problem) problems.record('steam', steam.problem);
   // Windows/Linux get no menu bar; macOS keeps the standard edit shortcuts.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },

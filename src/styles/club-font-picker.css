@@ -1,6 +1,6 @@
 .club-font-field { display: grid; align-content: start; gap: .24rem; min-width: 0; }
 .club-font-trigger, .club-type-dialog button {
-  font: inherit; cursor: pointer; color: inherit; border: 1px solid #526273; background: #15202c;
+  font: inherit; cursor: pointer; color: inherit; border: 1px solid var(--ui-7); background: var(--ui-3);
 }
 .club-font-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: .35rem;
@@ -11,12 +11,12 @@
   box-sizing: border-box; width: min(64rem, calc(100vw - 1.5rem)); max-width: none;
   max-height: calc(100dvh - 1.5rem); margin: auto; padding: 0;
   overflow: auto; overscroll-behavior: contain; color-scheme: dark;
-  border: 1px solid #697b8d; background: #111a24; color: #f2f5f7;
+  border: 1px solid var(--ui-7); background: var(--ui-3); color: var(--ui-11);
 }
 .club-type-dialog::backdrop { background: #030810b5; }
 .club-type-dialog > header {
   position: sticky; z-index: 1; top: 0; display: flex; align-items: center; justify-content: space-between;
-  gap: .65rem; padding: .7rem 1rem; background: #111a24; border-bottom: 1px solid #435362;
+  gap: .65rem; padding: .7rem 1rem; background: var(--ui-3); border-bottom: 1px solid var(--ui-6);
 }
 .club-type-dialog header h2 { margin: 0; font: 720 1.6rem/1.15 Inter, system-ui, sans-serif; letter-spacing: -.035em; }
 .club-type-close { min-height: 2.25rem; padding: .3rem .75rem; }
@@ -27,14 +27,14 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem;
   min-height: 2.5rem; margin-bottom: .7rem; padding: .35rem .65rem;
 }
-.club-type-inherit span, .club-type-caption { color: #c4d0dc; font-size: .91rem; }
+.club-type-inherit span, .club-type-caption { color: var(--ui-10); font-size: .91rem; }
 .club-type-dialog .club-type-card {
   display: grid; gap: .55rem; align-content: space-between;
   min-width: 0; min-height: 7.15rem; padding: .72rem;
-  background: linear-gradient(135deg, var(--club-hero-primary), #18222e 90%);
+  background: linear-gradient(135deg, var(--club-hero-primary), var(--ui-4) 90%);
 }
 .club-type-dialog button[aria-pressed="true"] { border-color: var(--club-accent); box-shadow: inset 3px 0 var(--club-accent); }
-.club-type-dialog button:hover { border-color: #bac9d4; }
+.club-type-dialog button:hover { border-color: var(--ui-9); }
 .club-type-dialog button:focus-visible, .club-font-trigger:focus-visible { outline: 3px solid #ffe0a5; outline-offset: 1px; }
 .club-type-dialog .club-type-sample {
   display: block; min-width: 0; overflow-wrap: anywhere;

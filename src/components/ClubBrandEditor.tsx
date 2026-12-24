@@ -1,11 +1,15 @@
-import { sponsors, type SponsorId } from '../data/sponsors';
+import { sponsorFor, sponsors, type SponsorId } from '../data/sponsors';
+import { leagueForClub } from '../data/competitions';
+import { kitSpots } from '../game/kitPlacement';
+import { useHeld } from './partnerDeals';
 import { useState } from 'react';
 import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
 import { ClubFontPicker } from './ClubFontPicker';
 import { ClubKits } from './ClubKits';
 import { ClubSchemePicker } from './ClubSchemePicker';
-import { clubTheme, clubThemeProperties, contrast, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
+import { clubTheme, clubThemeProperties, normalizeClubBrand, type ClubBrand } from '../game/clubTheme';
+import { shirtContrast } from '../game/fixtureUniforms';
 import { clubStrip, kitPatterns, kitSides, normalizeClubKit, type KitSide, type StripDesign, type ClubKit, type KitPattern, type KitTeam } from '../game/clubVisuals';
 
 type Team = KitTeam & { kit: ClubKit; brand: ClubBrand };
@@ -70,6 +74,7 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
   const playerId = team.roster?.find(p => p.id === pickedPlayer)?.id ?? team.roster?.[0]?.id;
   const picked = kit.strips?.[side] ?? {};
   const strip = clubStrip(team, side);
+  const held = useHeld(team.id), signed = held[kitSpots(leagueForClub(team.id))[0]];
   const update = (partial: Partial<StripDesign>) => onChange({
     ...kit, strips: { ...kit.strips, [side]: { ...picked, ...partial } },
   });
@@ -98,10 +103,10 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
             onChange({...kit,squadNumbers});
           }}/></label>
       </>}
-      <label>Kit partner <select value={kit.sponsor ?? ''} onChange={e => onChange({...kit, sponsor:(e.target.value || undefined) as SponsorId | 'none' | undefined})}>
+      {signed ? <p>Kit sponsor: <strong>{sponsorFor(team.id, signed).name}</strong>, under contract. You can end the deal in Board &amp; Finance.</p> : <label>Kit partner <select value={kit.sponsor ?? ''} onChange={e => onChange({...kit, sponsor:(e.target.value || undefined) as SponsorId | 'none' | undefined})}>
         <option value="">Club partner</option><option value="none">No sponsor</option>
         {sponsors.map(([id,name]) => <option key={id} value={id}>{name}</option>)}
-      </select></label>
+      </select></label>}
       <label>Manufacturer mark <select value={kit.maker ?? 'rookie'} onChange={e => onChange({...kit, maker:e.target.value as ClubKit['maker']})}>
         <option value="rookie">Rookie Quest</option><option value="none">Unbranded</option>
       </select></label>
@@ -118,9 +123,9 @@ export function ClubKitEditor({ team, onChange }: { team: KitTeam; onChange: (ki
       {savedOutline && savedOutline !== 'auto' && <Colour label="Number outline colour" value={savedOutline} change={outline => update({ outline })} />}
     </div>
     {strip.lowContrast && <p className="muted" role="status">The number may be hard to read against this shirt.</p>}
-    {contrast(clubStrip(team, 'home').body, clubStrip(team, 'away').body) < 3 &&
+    {shirtContrast(team, 'home', team, 'away') < 3 &&
       <p className="muted" role="status">Home and away have similar colours.</p>}
-    <ClubKits team={team} />
+    <ClubKits team={team} selection={playerId ? { id: playerId, onChange: setPickedPlayer } : undefined} />
   </fieldset>;
 }
 

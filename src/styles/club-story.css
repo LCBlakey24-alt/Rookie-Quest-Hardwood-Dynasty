@@ -1,0 +1,155 @@
+/* The interview, dossier and record book share the club's broadcast accent. */
+.club-interview, .club-record-book, .rival-report {
+  --story-key: color-mix(in srgb, var(--club-accent, #ff9545) 60%, white);
+  --story-rule: 1px solid var(--ui-6);
+  color: var(--ui-11);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.panel:is(.club-interview,.club-record-book), .rival-report {
+  padding: 0;
+  background: var(--ui-2);
+  border: var(--story-rule);
+  border-top: 3px solid var(--club-accent, #ff9545);
+  border-radius: 5px;
+  container-type: inline-size;
+}
+.gm-career-view[data-office] details.panel.club-record-book > summary,
+:is(.club-record-book,.club-interview) > summary {
+  display: flex;
+  gap: .85rem;
+  align-items: center;
+  padding: 1rem 1.2rem;
+  font-size: 1.16rem;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+  background: linear-gradient(105deg, var(--ui-5), var(--ui-3));
+}
+:is(.club-record-book,.club-interview) > summary::-webkit-details-marker { display:none }
+:is(.club-record-book,.club-interview) > summary:hover { background: var(--ui-5); }
+:is(.club-record-book,.club-interview) > summary small {
+  display: block;
+  margin-top: .18rem;
+  font-size: .84rem;
+  font-weight: 500;
+  color: var(--ui-10);
+}
+.club-more { margin-left: auto; flex-shrink: 0; }
+details[open] > summary .club-more { transform: rotate(180deg); }
+.club-mic, .club-record-book > summary > svg:first-child { display:flex; color:var(--story-key); flex-shrink:0; }
+.story-stamp {
+  padding: .35rem .65rem;
+  border: 1px solid #5bd6bc80;
+  color: #81e4cf;
+  text-transform: uppercase;
+  font-size: .78rem;
+  letter-spacing: .08em;
+}
+.club-studio, .story-series, .gm-profile .player-ledger {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+}
+.club-studio { grid-template-columns: minmax(14rem,32%) minmax(0,1fr); }
+.club-studio p, .story-series p, .story-quotes p {
+  font-size: .94rem;
+  line-height: 1.45;
+  color: var(--ui-10);
+  margin: .35rem 0;
+}
+.studio-question { background: linear-gradient(120deg,var(--ui-4),var(--ui-2)); }
+.studio-guest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .8rem;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 36%,color-mix(in srgb,var(--team-primary) 38%,transparent),transparent 64%),linear-gradient(#07121ede, #081827a6 38%, var(--ui-1) 75%), url('/art/nabl-arena.webp') center / cover;
+}
+.studio-guest .player-portrait {
+  width: min(100%, 10rem);
+  height: auto;
+  aspect-ratio: 5/6;
+  mask-image: linear-gradient(90deg,transparent,black 10% 90%,transparent);
+  border: none;
+  background: none;
+  border-radius: 0;
+}
+.guest-line {
+  align-self: stretch;
+  padding: .62rem;
+  margin-top: -.8rem;
+  background: var(--ui-11);
+  color: var(--ui-2);
+  border-left: .4rem solid var(--club-accent);
+  transform: skew(-4deg);
+}
+.guest-line strong { display:block; font-size: 1.2rem; }
+.guest-line span { font-size: .86rem; font-weight:700; }
+.club-studio > div, .story-series > div, .story-quotes { padding: clamp(1rem,2.6cqw,1.7rem); }
+.story-series > div + div { background: var(--ui-2); }
+.club-studio .story-label, .story-series .story-label, .studio-choices b {
+  color: var(--story-key);
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-weight: 800;
+}
+:is(.club-interview, .club-record-book) h3 {
+  font-size: clamp(1.2rem,2.4cqw,1.6rem);
+  line-height: 1.2;
+  margin: .35rem 0 .65rem;
+}
+.studio-choices { display:grid; gap:.75rem; margin-top:1rem; }
+.studio-choices button, .story-tabs button, .story-paging button, .story-series select {
+  background: var(--ui-4);
+  border: 1px solid var(--ui-6);
+  border-radius: 4px;
+  color: var(--ui-11);
+  padding: .65rem .85rem;
+  font-size: .95rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.studio-choices button, .story-series select { width:100%; margin-top:.28rem; text-align:left; white-space:normal; }
+:is(.studio-choices,.story-tabs,.story-paging) button:is(:hover,:focus-visible,[aria-pressed=true]) {
+  border-color: var(--story-key);
+  background: var(--ui-6);
+}
+.club-studio blockquote, .story-quotes blockquote {
+  border-left: .2rem solid var(--story-key);
+  padding: .5rem 1rem;
+  margin: 1.25rem 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.studio-question .studio-response { display:flex; align-items:center; gap:.5rem; color:#81e4cf; }
+.story-tabs, .story-paging { display:flex; gap:.4rem; flex-wrap:wrap; }
+.story-tabs { padding: .85rem 1rem; border-block: var(--story-rule); }
+.story-tabs button[aria-pressed=true] { color: var(--story-key); }
+.story-identity { display:flex; gap:1rem; align-items:center; margin:1.25rem 0; }
+.story-series ol { margin:0; padding:0; list-style:none; }
+.story-series li, .story-quotes details { padding:.75rem 0; border-top:var(--story-rule); }
+.story-quotes summary { cursor:pointer; padding:.5rem; font-weight:bold; }
+.story-match { display:flex; justify-content:space-between; gap:.4rem; align-items:baseline; flex-wrap:wrap; }
+.story-match small { color:var(--ui-10); font-size:.9rem; }
+.story-match b { color:#ffae93; font-variant-numeric:tabular-nums; }
+.story-match b[data-win=true] { color:#81e4cf; }
+.rival-report { margin:1rem 0; }
+.rival-report p { margin:.85rem 1rem; line-height:1.5; }
+.rival-report dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); margin:0; }
+.rival-report dl div { padding:.85rem 1rem; background:var(--ui-4); border-top:var(--story-rule); }
+.rival-report dt { color:var(--ui-10); font-size:.88rem; }
+.rival-report dd { font-size:1.65rem; margin:.25rem 0 0; color:var(--story-key); font-weight:800; }
+.gm-profile .player-ledger { gap:1.25rem; }
+.player-ledger strong { display:block; margin:.4rem 0; }
+@container (max-width: 39rem) {
+  .club-studio, .story-series { grid-template-columns: minmax(0,1fr); }
+  .studio-guest .player-portrait { width: 7rem; }
+  .story-tabs button { flex:1; padding:.6rem .25rem; }
+  .story-stamp { display:none; }
+}
+@media (max-width: 760px) {
+  .gm-profile .player-ledger { grid-template-columns: minmax(0,1fr); }
+}

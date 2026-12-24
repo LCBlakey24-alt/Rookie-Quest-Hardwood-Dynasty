@@ -1,3 +1,4 @@
+import { actionForKey } from './game/keyBindings';
 import { controllerKeyboardErase, controllerKeyboardOpen, openControllerKeyboard, textField } from './controllerKeyboard';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
@@ -27,6 +28,12 @@ function focusCareerArea(area: 'menu' | 'screen') {
   first?.focus();
 }
 
+// Club TV can open a replay without discarding its own focus or scroll.
+function currentDialog() {
+  return document.activeElement?.closest<HTMLDialogElement>('dialog:modal') ??
+    document.querySelector<HTMLDialogElement>('dialog:modal');
+}
+
 function moveFocus(direction: Direction) {
   const active = document.activeElement;
   if (direction === 'down' && active instanceof HTMLLegendElement && active.tabIndex === -1) {
@@ -45,7 +52,7 @@ function moveFocus(direction: Direction) {
       if (Math.abs(active.scrollLeft - before) > .5) return;
     }
   }
-  const scope = document.querySelector('dialog:modal') ?? document;
+  const scope = currentDialog() ?? document;
   const controls = Array.from(scope.querySelectorAll<HTMLElement>(focusable)).filter(usable);
   if (!(active instanceof HTMLElement) || (!controls.includes(active) && active.tabIndex !== -1) || active === document.body || !scope.contains(active)) {
     // Nothing is focused yet. On a match screen start at its main action (Tip Off), not the page's first link.
@@ -60,7 +67,8 @@ function moveFocus(direction: Direction) {
   let nearest: HTMLElement | undefined;
   let nearestRect: DOMRect | undefined;
   for (const control of controls) {
-    if (control === active || (region && !region.contains(control))) continue;
+    // The Continue dock floats over the page: Y (or Space) reaches it, the D-pad passes it by.
+    if (control === active || control.hasAttribute('data-dpad-skip') || (region && !region.contains(control))) continue;
     // A scrolling region that holds controls is not a stop of its own: the D-pad goes
     // straight to the controls inside it, which would otherwise be out of reach.
     if (!control.matches(interactive) && controls.some(inner => inner !== control && control.contains(inner))) continue;
@@ -151,14 +159,14 @@ function setSelection(select: HTMLSelectElement, value: string) {
   select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-// Dropdowns and number fields work as on a console: A opens the control, the D-pad
+// Dropdowns, sliders and number fields work as on a console: A opens the control, the D-pad
 // changes it, A keeps the choice and B puts the old one back. Closed, the control is
 // passed over like any other, so a row of them never traps sideways movement.
 type Adjustable = HTMLSelectElement | HTMLInputElement;
 let editing: { control: Adjustable; original: string } | null = null;
 
 function adjustable(el: Element | null): el is Adjustable {
-  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'number' && !el.readOnly);
+  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && (el.type === 'number' || el.type === 'range') && !el.readOnly);
 }
 
 /** React tracks an input's value, so write through the native setter and report it as typed. */
@@ -176,7 +184,8 @@ function changeNumber(input: HTMLInputElement, direction: Direction) {
   const max = input.max === '' ? Infinity : Number(input.max);
   const steps = (max - min) / step;
   const wide = Number.isFinite(steps) && steps > 200;
-  const large = wide ? 10 ** Math.floor(Math.log10((max - min) / 50)) : steps > 20 ? step * 5 : step;
+  // Scale in whole input steps so a converted wage always stays on its grid.
+  const large = wide ? step * 10 ** Math.floor(Math.log10(steps / 50)) : steps > 20 ? step * 5 : step;
   const small = wide ? Math.max(step, large / 10) : step;
   const size = direction === 'up' || direction === 'down' ? large : small;
   const sign = direction === 'up' || direction === 'right' ? 1 : -1;
@@ -242,18 +251,38 @@ function cyclePage(step: number) {
 
 /** Menu/Start: open settings, or close whichever dialog is open. */
 function toggleMenu() {
-  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  const dialog = currentDialog();
   if (dialog) { dialog.close(); return; }
   const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
 
-/** Y / Triangle: jump to the page's main "continue" action (Advance One Day, Go to match day); A then
- *  confirms it. An action marked "press" (play and pause in a live match) is pressed straight away. */
-function focusPrimary() {
+/** The Settings key closes only Settings: an open question or report is not thrown away by a stray key. */
+function toggleSettings() {
+  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  if (dialog && !dialog.matches('.gm-settings-dialog')) return false;
+  const trigger = document.querySelector('[data-controller-menu]');
+  if (!dialog && !trigger) return false;
+  toggleMenu();
+  return true;
+}
+
+function openPhone() {
+  const phone = document.querySelector<HTMLButtonElement>('.gm-phone-launch');
+  if (!phone || !usable(phone) || document.querySelector('dialog:modal')) return false;
+  phone.click();
+  return true;
+}
+
+/** Y / Triangle: jump to the page's main "continue" action; A then confirms it. The Continue button
+ *  (marked "continue") wins when it is shown; otherwise the page's first marked action is used, such as
+ *  the next playoff game. An action marked "press" (play and pause in a live match) is pressed straight away. */
+function focusPrimary(pressIfThere = false) {
   if (document.querySelector('dialog:modal')) return false;
-  const target = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).find(usable);
+  const marked = Array.from(document.querySelectorAll<HTMLElement>('[data-controller-primary]')).filter(usable);
+  const target = marked.find((control) => control.dataset.controllerPrimary === 'continue') ?? marked[0];
   if (!target) return false;
+  if (pressIfThere && target === document.activeElement) { target.click(); return true; }
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'center', behavior: 'instant' });
   if (target.dataset.controllerPrimary === 'press') target.click();
@@ -264,7 +293,7 @@ function focusPrimary() {
 function scrollContent(pad: Gamepad) {
   const y = pad.axes?.[3] ?? 0;
   if (Math.abs(y) < .25) return false;
-  const target = document.querySelector<HTMLElement>('dialog:modal') ?? document.querySelector<HTMLElement>('body.controller-input .live-match-workspace') ?? document.scrollingElement;
+  const target = currentDialog() ?? document.querySelector<HTMLElement>('body.controller-input .live-match-workspace') ?? document.scrollingElement;
   target?.scrollBy({ top: Math.sign(y) * (Math.abs(y) - .2) * 30, behavior: 'instant' });
   return true;
 }
@@ -278,6 +307,30 @@ function controllerLost() {
   document.body.dataset.controllerLost = 'paused';
 }
 
+/** A sticky bar stays where it is while the match scrolls, so it cannot mark a place in it. */
+function pinned(el: Element, area: Element) {
+  for (let node: Element | null = el; node && node !== area; node = node.parentElement) {
+    if (getComputedStyle(node).position === 'sticky') return true;
+  }
+  return false;
+}
+
+/** Show or hide the pad prompts. While they show, a live match scrolls inside its own area so the
+ *  prompts sit below it; without them the page scrolls. Either way the same part of the match stays in view. */
+function showPadPrompts(show: boolean, keep?: Element | null) {
+  const body = document.body;
+  if (body.classList.contains('controller-input') === show) return;
+  const area = document.querySelector<HTMLElement>('.live-match-workspace');
+  // Something that scrolls with the match: what was pressed or focused, or whatever is mid-screen.
+  const mark = area && [keep, document.elementFromPoint(innerWidth / 2, innerHeight / 2)]
+    .find(el => el && el !== area && area.contains(el) && !pinned(el, area));
+  const top = mark?.getBoundingClientRect().top;
+  body.classList.toggle('controller-input', show);
+  if (!mark || top === undefined) return;
+  const moved = mark.getBoundingClientRect().top - top;
+  if (moved) (show ? area : document.scrollingElement)?.scrollBy({ top: moved, behavior: 'instant' });
+}
+
 function padFace(id: string) {
   // Steam Input presents every pad (including Steam Deck) as a Valve virtual pad: A/B faces, L1/R1 shoulders.
   if (/28de|steam|valve/i.test(id)) return 'steam';
@@ -286,12 +339,14 @@ function padFace(id: string) {
 }
 
 function back(fromPad: boolean) {
-  const dialog = document.querySelector<HTMLDialogElement>('dialog:modal');
+  const dialog = currentDialog();
   if (dialog) {
     if (fromPad) dialog.close();
     return fromPad;
   }
-  const target = document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
+  // Several bids can have draft replies open. Cancel the one being edited first.
+  const target = document.activeElement?.closest('[data-controller-step]')?.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
+    document.querySelector<HTMLButtonElement>('button[data-controller-back]') ??
     (fromPad ? document.querySelector<HTMLButtonElement>('button[data-controller-dashboard]') : null);
   if (!target || target.disabled || target.closest('[hidden],[inert]') || !target.getClientRects().length) return false;
   target.click();
@@ -309,7 +364,8 @@ export function enableControllerFocus() {
   let eraseHeld = false;
   let heldDirection: Direction | null = null;
   let nextRepeat = 0;
-  const hideHints = () => { stopEditing(); document.body.classList.remove('controller-input'); };
+  let directionSamples = 0;
+  const hideHints = () => { stopEditing(); showPadPrompts(false); };
 
   function poll(now: number) {
     frame = 0;
@@ -332,13 +388,16 @@ export function enableControllerFocus() {
     const erase = Boolean(pad.buttons[2]?.pressed) && controllerKeyboardOpen();
     const direction = padDirection(pad, heldDirection);
     const firstMove = direction !== heldDirection;
-    const move = direction && (firstMove || now >= nextRepeat);
+    // A long render between the press and the next sample is not evidence
+    // that a tap was intended to repeat. Require one more held sample.
+    directionSamples = !direction ? 0 : firstMove ? 1 : directionSamples + 1;
+    const move = direction && (firstMove || (directionSamples >= 3 && now >= nextRepeat));
     const scrolled = document.hasFocus() && scrollContent(pad);
     if (document.hasFocus() && (scrolled || move || (confirm && !confirmHeld) || (cancel && !backHeld) || (bumper && !bumperHeld)
       || (trigger && !triggerHeld) || (menu && !menuHeld) || (primary && !primaryHeld) || (erase && !eraseHeld))) {
-      document.body.classList.add('controller-input');
-      document.body.dataset.controllerFace = padFace(pad.id ?? '');
       const active = document.activeElement;
+      showPadPrompts(true, active);
+      document.body.dataset.controllerFace = padFace(pad.id ?? '');
       // Focus moved by mouse, or the page re-rendered: the dropdown is no longer open.
       if (editing && editing.control !== active) stopEditing();
       let handled = Boolean(editing);
@@ -383,6 +442,35 @@ export function enableControllerFocus() {
     frame = requestAnimationFrame(poll);
   }
   const clearLost = () => { delete document.body.dataset.controllerLost; };
+  // A press that starts on a live match with pad prompts showing finishes on that layout. Hiding the
+  // prompts as the button goes down would move the match under the pointer and the click would be lost.
+  let leaving: (() => void) | null = null;
+  function pointer(event: PointerEvent) {
+    clearLost();
+    stopEditing();
+    if (leaving) return;
+    if (!document.body.classList.contains('controller-input') || !document.querySelector('.live-match-workspace')) {
+      showPadPrompts(false);
+      return;
+    }
+    const pressed = event.target instanceof Element ? event.target : null;
+    let timer = 0;
+    // A press that ends without a click (a drag, a scroll by touch) still hides the prompts.
+    const released = () => { window.clearTimeout(timer); timer = window.setTimeout(leave, 350); };
+    const leave = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('click', leave, true);
+      document.removeEventListener('pointerup', released);
+      document.removeEventListener('pointercancel', released);
+      leaving = null;
+      showPadPrompts(false, pressed);
+    };
+    leaving = leave;
+    // By now the browser has chosen what was clicked, so the layout can change before the click is handled.
+    document.addEventListener('click', leave, true);
+    document.addEventListener('pointerup', released);
+    document.addEventListener('pointercancel', released);
+  }
   const start = () => { clearLost(); if (!frame) frame = requestAnimationFrame(poll); };
   // TV remotes report arrow keys. Native fields and scrolling tables keep their own keys.
   function arrow(event: KeyboardEvent) {
@@ -396,17 +484,15 @@ export function enableControllerFocus() {
     }
     // PC keys that mirror the pad. Typing in a field, and the pad keyboard, keep every key.
     if (!event.repeat && !event.isComposing && !event.target.closest('input, select, textarea, [contenteditable], dialog.hd-osk')) {
-      const letter = event.key.toLowerCase();
-      // Q and E are LT and RT: the previous and next page.
-      if (letter === 'q' || letter === 'e') {
-        if (cyclePage(letter === 'q' ? -1 : 1)) event.preventDefault();
-        return;
-      }
-      // Space is Y: jump to the day's main action, or play and pause a live match. A focused
-      // button, tick box or scrolling table keeps its own Space.
-      if (event.key === ' ' && event.target === document.body && focusPrimary()) {
-        event.preventDefault();
-        return;
+      // A focused button, tick box or scrolling table keeps its own Space.
+      const action = event.key === ' ' && event.target !== document.body ? undefined : actionForKey(event.key);
+      if (action) {
+        // The pages are LT and RT, the main action Y and Settings the Menu button. The main action is found by
+        // one press and pressed by the next; Space does the second part by itself, as the button's own key.
+        const done = action === 'previousPage' ? cyclePage(-1) : action === 'nextPage' ? cyclePage(1)
+          : action === 'mainAction' ? focusPrimary(event.key !== ' ') : action === 'settings' ? toggleSettings() : openPhone();
+        if (done) event.preventDefault();
+        if (done || event.key !== ' ') return;
       }
     }
     if (event.target.closest('input, select, textarea, [contenteditable], [role="tablist"], .table-scroll')) return;
@@ -417,8 +503,7 @@ export function enableControllerFocus() {
     }
   }
   document.addEventListener('keydown', arrow);
-  document.addEventListener('pointerdown', hideHints);
-  document.addEventListener('pointerdown', clearLost);
+  document.addEventListener('pointerdown', pointer);
   window.addEventListener('gamepadconnected', start);
   // A pad can already be connected when returning to the title screen after a reload.
   if (navigator.getGamepads) {
@@ -426,8 +511,8 @@ export function enableControllerFocus() {
   }
   return () => {
     document.removeEventListener('keydown', arrow);
-    document.removeEventListener('pointerdown', hideHints);
-    document.removeEventListener('pointerdown', clearLost);
+    document.removeEventListener('pointerdown', pointer);
+    leaving?.();
     window.removeEventListener('gamepadconnected', start);
     cancelAnimationFrame(frame);
   };

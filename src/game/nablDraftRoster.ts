@@ -1,6 +1,8 @@
 import type { NablLotteryWeights } from './nablCouncil';
 import { draftComplete, draftRookie, type NABLDraftSelection, type NABLDraftState } from './nablDraft';
-import { getPlayerContract } from './contracts';
+import { returningTeam } from './loanReturns';
+import { getPlayerContract, getTeamAnnualWages } from './contracts';
+import { rivalWageBudget } from './rivalRollover';
 import { ageCareerPlayer, playerRetiresThisOffseason } from './careerPipeline';
 import { applyRivalRosters } from './rivalMarket';
 import type { Player, Team } from '../types/basketball';
@@ -75,6 +77,7 @@ export function placeRivalRookies(history:CareerHistory, clubs:Team[], managed:T
   const rights=history.nablRookieRights ?? [];
   const active=applyRivalRosters(clubs.map(club=>club.id===managed.id?managed:club),history,season,managed.id);
   const rosters=new Map(active.map(club=>[club.id,new Set(club.roster.map(p=>p.id))]));
+  const payroll = new Map(active.map(club => [club.id, getTeamAnnualWages(club)]));
   const signings: RivalSigning[]=[];
   const left:RookieRights[]=[];
   const proIds=new Set([...rosters.values()].flatMap(ids=>[...ids]));
@@ -84,15 +87,21 @@ export function placeRivalRookies(history:CareerHistory, clubs:Team[], managed:T
     const roster=rosters.get(row.teamId);
     const club=clubs.find(c=>c.id===row.teamId);
     if(row.teamId===managed.id || !roster || !club || roster.size>=NABL_ROSTER_LIMIT){left.push(row);continue;}
-    const years=getPlayerContract(player,club).yearsRemaining;
+    const { yearsRemaining: years, annualWage } = getPlayerContract(player,club);
+    const committed = (payroll.get(row.teamId) ?? 0) + annualWage;
+    // A completed rival plan reserves wages before the market. Unaffordable picks remain unsigned.
+    if(history.rivalRollover?.season === season && committed > rivalWageBudget(club, history)){left.push(row);continue;}
+    payroll.set(row.teamId, committed);
     roster.add(row.player.id);proIds.add(row.player.id);
-    signings.push({teamId:row.teamId,player,startsIn:season,endsAfter:season+years-1});
+    signings.push({teamId:row.teamId,source:'draft',player,startsIn:season,endsAfter:season+years-1});
   }
   return {...history,nablRookieRights:left,rivalSignings:[...(history.rivalSignings??[]),...signings]};
 }
 
 export function claimRookie(history:CareerHistory, team:Team, playerId:string, currentSeason:number) {
   if(team.roster.length>=NABL_ROSTER_LIMIT||team.roster.some(p=>p.id===playerId))return null;
+  const returning = returningTeam(team);
+  if (returning.roster.length >= NABL_ROSTER_LIMIT || returning.roster.some(p => p.id === playerId)) return null;
   const right = history.nablRookieRights?.find(r=>r.player.id===playerId&&r.teamId===team.id&&r.season<currentSeason);
   if(!right)return null;
   const player = unsignedPlayerForSeason(right,currentSeason);

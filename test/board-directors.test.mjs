@@ -6,10 +6,12 @@ const vite=await createServer({configFile:false,appType:'custom',optimizeDeps:{n
   server:{middlewareMode:true,watch:null,ws:false}});
 after(()=>vite.close());
 const load=path=>vite.ssrLoadModule('/src/'+path+'.ts');
-const { boardRelationshipEffect, bookDirectorMeeting, directorFor, directorOffice, directorMeetingEvidence,
+const { boardRelationshipEffect, bookDirectorMeeting, directorFor, directorOffice, directorMeetingEvidence, directorSlots,
   resolveDirectorMeeting, meetingTrainingRoutine }=await load('game/boardDirectors');
 const { defaultRoutine }=await load('game/managerRoutine');
-const { runDatedPrepStep }=await load('game/teamTrainingTimeline');
+const { runDatedPrepStep, trainingPrepDays }=await load('game/teamTrainingTimeline');
+const { competitions, leagueKeys, fixturesForLeague }=await load('data/competitions');
+const { scheduledRoundDay, fixtureDate }=await load('game/fixtureCalendar');
 const { buildClubCalendar }=await load('game/clubCalendar');
 const { startBoardEmployment }=await load('game/boardEmployment');
 const { createEmptyCareerHistory }=await load('types/careerSave');
@@ -88,4 +90,50 @@ test('calendar and portable save keep the booking and independently preserve oth
   assert.deepEqual(loaded,history.boardDirectors);
   assert.equal(boardRelationshipEffect(loaded[other.id]),0);
   assert.equal(directorOffice({trust:{finance:101,development:-1},pending:{...slot,role:'bad'},recent:[null]}).pending,undefined);
+});
+
+test('a meeting slot is dated by the club calendar in every league and never lands on or behind a game',()=>{
+  const scope={season:1,fixtureId:'next'};
+  // Britain plays weekly: the two slots stay the Tuesday and Thursday before a Sunday game.
+  const sunday=scheduledRoundDay('BSBL',1,2);
+  assert.equal(fixtureDate(sunday,true).slice(0,3),'Sun');
+  assert.deepEqual(directorSlots(scope,sunday,trainingPrepDays(sunday,sunday-7),true),
+    [{...scope,day:1,date:sunday-5},{...scope,day:3,date:sunday-3}]);
+  assert.deepEqual(directorSlots(scope,sunday,trainingPrepDays(sunday,sunday-7),true).map(s=>fixtureDate(s.date,true).slice(0,3)),['Tue','Thu']);
+  // Two clear days after a Thursday game: each slot takes one of them, in order.
+  assert.deepEqual(directorSlots(scope,20830,[20828,20829],false).map(s=>[s.day,s.date]),[[1,20828],[3,20829]]);
+  // One clear day is shared, a back-to-back has none, and a missing fixture date offers nothing.
+  assert.deepEqual(directorSlots(scope,20830,[20829],false).map(s=>s.date),[20829,20829]);
+  assert.deepEqual(directorSlots(scope,20830,[],false),[]);
+  assert.deepEqual(directorSlots(scope,20830,undefined,false),[]);
+  assert.deepEqual(directorSlots(scope,undefined,[20829],false),[]);
+  assert.deepEqual(directorSlots(scope,undefined,undefined,true),[]);
+  // A date on or after the game, or a malformed one, is never offered.
+  assert.deepEqual(directorSlots(scope,20830,[20830,20831,-4,1.5],false),[]);
+
+  let offered=0, none=0;
+  for (const league of leagueKeys) {
+    const weekly=league==='BSBL', all=fixturesForLeague(league,1);
+    for (const club of competitions[league].teams) {
+      const games=all.filter(f=>f.homeTeamId===club.id||f.awayTeamId===club.id)
+        .map(f=>({id:f.id,day:scheduledRoundDay(league,1,f.round)})).sort((a,b)=>a.day-b.day);
+      const gameDays=new Set(games.map(g=>g.day));
+      games.forEach((game,index)=>{
+        const prior=games[index-1]?.day, clear=trainingPrepDays(game.day,prior);
+        const slots=directorSlots({season:1,fixtureId:game.id},game.day,clear,weekly);
+        if (!slots.length) { none++; assert.equal(clear.length,0,`${league} ${club.id} ${game.id}: clear days but no slot`); return; }
+        offered+=slots.length;
+        assert.deepEqual(slots.map(s=>s.day),[1,3],`${league} ${club.id} ${game.id}`);
+        assert.ok(slots[0].date<=slots[1].date);
+        for (const item of slots) {
+          assert.ok(item.date<game.day && (prior===undefined||item.date>prior) && !gameDays.has(item.date),
+            `${league} ${club.id} ${game.id}: slot ${item.day} dated ${item.date}, game ${game.day}, previous ${prior}`);
+          // The same date the game clock shows when that prep slot is the current one.
+          if (!weekly) assert.equal(item.date,clear[Math.floor(clear.length*item.day/6)]);
+          assert.ok(bookDirectorMeeting(undefined,'finance',item,0),`${league} ${club.id} ${game.id}: slot cannot be booked`);
+        }
+      });
+    }
+  }
+  assert.ok(offered>10000 && none>0,`${offered} slots offered, ${none} fixtures without one`);
 });

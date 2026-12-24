@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { managedClubForSeason } from '../game/careerRollover';
+import { leagueForRules } from '../data/competitions';
 import { SeasonStatLine } from './SeasonStatLine';
 import type { ArchivedGame, CareerHistory } from '../types/careerSave';
 
@@ -8,13 +10,14 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
 
   return (
     <article className="panel season-summary-panel">
-      <p className="eyebrow">Franchise history</p>
+      <p className="eyebrow">Manager history</p>
       <h3>Past seasons</h3>
       <p>{record.seasonsCompleted} archived · {record.regularSeasonWins}–{record.regularSeasonLosses} league · {record.playoffWins}–{record.playoffLosses} playoffs{record.playInWins !== undefined && ` · ${record.playInWins}–${record.playInLosses ?? 0} Play-In`} · {record.championships} {record.championships === 1 ? 'title' : 'titles'}</p>
       {[...history.champions].reverse().map((champion) => {
         const table = history.standingsArchive.find((entry) => entry.seasonNumber === champion.seasonNumber)?.standings ?? [];
         const games = history.resultArchive.find((entry) => entry.seasonNumber === champion.seasonNumber);
-        const position = table.findIndex((row) => row.teamId === teamId);
+        const managedId = managedClubForSeason(history, champion.seasonNumber, teamId);
+        const position = table.findIndex((row) => row.teamId === managedId);
         const club = table[position];
         const name = (id: string) => table.find(({ teamId: rowId }) => rowId === id)?.teamName ?? id;
         const showScores = (list: ArchivedGame[]) => list.map((game, i) => (
@@ -24,7 +27,9 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
         ));
         return (
           <ArchivedSeason key={champion.seasonNumber}
-            summary={<>Season {champion.seasonNumber} · {club ? `${club.wins}–${club.losses}, placed ${position + 1} · ` : ''}Champion: {champion.championTeamName}</>}>
+            summary={<>Season {champion.seasonNumber} · {club && <>{club.teamName} · </>}
+              {games?.competitionRulesId && <>{leagueForRules(games.competitionRulesId)} · </>}
+              {club && <>{club.wins}–{club.losses}, placed {position + 1} · </>}{champion.championTeamName} won the title</>}>
             {history.retiredPlayers?.filter(({ season }) => season === champion.seasonNumber).map((entry) => <p key={entry.playerId}>
               <strong>{entry.name}</strong> retired at {entry.age}.{entry.staffRole ? ` Entered the staff market as a ${entry.staffRole}.` : ''}
             </p>)}
@@ -37,7 +42,7 @@ export function CareerHistoryPanel({ history, teamId }: { history: CareerHistory
               <details>
                 <summary>Squad performance</summary>
                 {(games.playInResults ? ['league', 'playIn', 'playoffs'] as const : ['league', 'playoffs'] as const).map((stage) => {
-                  const managed = games.managedClubPlayers?.[stage]?.filter((row) => row.teamId === teamId) ?? [];
+                  const managed = games.managedClubPlayers?.[stage]?.filter((row) => row.teamId === managedId) ?? [];
                   return <section key={stage} aria-label={stage === 'league' ? 'Archived league performance' : stage === 'playIn' ? 'Archived Play-In performance' : 'Archived playoff performance'}>
                     <h4>{stage === 'league' ? 'League' : stage === 'playIn' ? 'Play-In' : 'Playoffs'}</h4>
                     {managed.length

@@ -1,7 +1,7 @@
 // Smoke test of the PACKAGED game (the folder a player or Steam depot gets), with a
 // disposable, fictional career. Build it first, then from desktop/:
 //   node test/packaged-smoke.mjs                      (finds release/<platform>-unpacked)
-//   node test/packaged-smoke.mjs "path/to/Hardwood Dynasty.exe"
+//   node test/packaged-smoke.mjs "path/to/Hardwood Champions.exe"
 // On Linux run it under xvfb-run, and as root add ELECTRON_EXTRA_ARGS=--no-sandbox.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,8 +15,8 @@ const require = createRequire(import.meta.url);
 const { _electron } = require(process.env.PLAYWRIGHT_MODULE ?? 'playwright-core');
 const desktopDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const defaults = {
-  win32: path.join(desktopDir, 'release', 'win-unpacked', 'Hardwood Dynasty.exe'),
-  linux: path.join(desktopDir, 'release', 'linux-unpacked', 'hardwood-dynasty'),
+  win32: path.join(desktopDir, 'release', 'win-unpacked', 'Hardwood Champions.exe'),
+  linux: path.join(desktopDir, 'release', 'linux-unpacked', 'hardwood-champions'),
 };
 const executable = path.resolve(process.argv[2] ?? defaults[process.platform] ?? '');
 assert.ok(fs.existsSync(executable), `No packaged game at ${executable}. Build it with npm run pack:win or pack:linux.`);
@@ -80,13 +80,16 @@ assert.equal(info.packaged, true, 'this is the packaged build');
 assert.equal(info.platform, process.platform);
 assert.equal(info.savesPath, path.join(dataDir, 'Saves'));
 assert.match(info.version, /^\d+\.\d+\.\d+/);
+// The licences of everything inside travel with it: the game's own list, readable in Settings, and Electron's beside the program.
+assert.match(await page.evaluate(() => fetch('app://hardwood/legal/open-source-licences.txt').then(file => file.text())), /react-dom \d[\s\S]*interface-fonts\/OFL-Inter\.txt/);
+for (const file of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) assert.ok(fs.existsSync(path.join(path.dirname(executable), file)), file);
 assert.equal(await page.evaluate(() => location.origin + location.pathname), 'app://hardwood/index.html');
 const shell = await app.evaluate(({ app: electronApp, BrowserWindow, Menu }) => {
   const win = BrowserWindow.getAllWindows()[0];
   return { name: electronApp.getName(), fullscreen: win.isFullScreen(), menu: Menu.getApplicationMenu() !== null,
     title: win.getTitle(), devTools: win.webContents.isDevToolsOpened() };
 });
-assert.equal(shell.name, 'Hardwood Dynasty');
+assert.equal(shell.name, 'Hardwood Champions');
 assert.equal(shell.title, 'Hardwood Champions');
 assert.equal(shell.fullscreen, true, 'a first start of the packaged game is fullscreen');
 assert.equal(shell.menu, false, 'no application menu bar');

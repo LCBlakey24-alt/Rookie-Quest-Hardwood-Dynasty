@@ -7,7 +7,7 @@ import { liveTime, mergeLivePeriods, quarterScores, startLiveCoaching, tickLiveC
 import type { LiveTeamFouls } from './liveTeamFouls';
 import type { PostgameLead } from './postgameStaff';
 import { mergeShotLines, type ShotLine } from './playerSkills';
-import { LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
+import { isPossessionEngine, LATEST_POSSESSION_ENGINE, playPossessionPeriod, type PossessionEngineVersion } from './possessionEngine';
 import type { PracticeEffect, PreparationEdge } from './managerRoutine';
 import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
@@ -17,6 +17,10 @@ import type { Player, RotationPlan, Team } from '../types/basketball';
 export type PlayerBoxScore = {
   playerId: string;
   playerName: string;
+  // Only the managed game's final box carries the match-day portrait.
+  position?: Player['position'];
+  age?: number;
+  appearance?: Player['appearance'];
   teamId: string;
   teamName: string;
   minutes: number;
@@ -30,7 +34,9 @@ export type PlayerBoxScore = {
 };
 
 export type SimulatedGameResult = {
+  pressReply?: { teamId: string; line: import("./broadcast").PressLine; quote?: string };
   kits?: import('./fixtureUniforms').KitPair;
+  presentation?: import('./matchPresentation').MatchPresentation;
   arenaNight?: import('./arenaOperations').ArenaReceipt;
   fixtureId?: string;
   neutralVenue?: true;
@@ -48,6 +54,7 @@ export type SimulatedGameResult = {
   summary: string;
   playByPlay?: string[];
   liveReplay?: LiveReplay;
+  recording?: import('./replayArchive').PackedRecording;
   managerPreparation?: PracticeEffect[];
   // Captured from the prepared routine, so a later appointment does not rewrite this report.
   postgameLead?: PostgameLead | null;
@@ -112,6 +119,7 @@ type MatchSide = {
 
 export type MatchAtBreak = {
   kits?: import('./fixtureUniforms').KitPair;
+  presentation?: import('./matchPresentation').MatchPresentation;
   onCourtFatigue?: true; // Saved fixtures opt in at tip-off and keep their original rules on reload.
   neutralVenue?: true;
   quickClock?: LiveCoaching; // Only newly started BSBL Quick Sim fixtures use the shared clock.
@@ -247,9 +255,9 @@ export function finishMatch(match: MatchAtBreak, rng: () => number, adjustment?:
   const { firstHalf } = match;
   const legacyFullRosterFit = match.engineVersion === undefined;
   const version = match.engineVersion;
-  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && (version === 3 || version === 4 || version === 5 || version === 6);
-  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => version === 3 || version === 4 || version === 5 || version === 6
-    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, version === 6 ? { gameScore: period === 'second' ? { home: firstHalf.homeScore, away: firstHalf.awayScore } : { home: 0, away: 0 } } : undefined, match.collectImpact && version >= 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
+  const repeatedOvertime = usesCompetitionClock(match.competitionRulesId) && isPossessionEngine(version);
+  const nextPeriod = (period: 'second' | 'overtime', draw = rng) => isPossessionEngine(version)
+    ? playPossessionPeriod(periodSide(home, period, match.onCourtFatigue, firstHalf.homeBoxScore), periodSide(away, period, match.onCourtFatigue, firstHalf.awayBoxScore), draw, period === 'overtime', version, match.collectShotQuality !== false, version >= 6 ? { gameScore: period === 'second' ? { home: firstHalf.homeScore, away: firstHalf.awayScore } : { home: 0, away: 0 } } : undefined, match.collectImpact && version >= 5 ? {} : undefined, match.collectSpots, match.collectPlaybook, match.rareHands === true, match.physicalMatchups === true, match.rimFinishes === true, !repeatedOvertime)
     : playPeriod(home, away, rng, period, legacyFullRosterFit);
   const secondHalf = nextPeriod('second');
   const homeScore = firstHalf.homeScore + secondHalf.homeScore;
@@ -304,6 +312,7 @@ export function assembleMatchResult(match: MatchAtBreak, home: MatchSide, away: 
   return {
     homeTeamId: home.team.id, awayTeamId: away.team.id,
     ...(match.kits ? {kits:match.kits} : {}),
+    ...(match.presentation && { presentation: match.presentation }),
     ...(match.neutralVenue ? { neutralVenue: true } : {}),
     homeScore, awayScore, winnerTeamId, matchupLabel, homeBoxScore, awayBoxScore, topPerformers,
     ...(usesCompetitionClock(match.competitionRulesId) ? { competitionRulesId: match.competitionRulesId } : {}),

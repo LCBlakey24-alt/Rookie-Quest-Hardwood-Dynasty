@@ -7,8 +7,8 @@
   min-width: 0;
   padding: .35rem .75rem;
   border-inline-start: 2px solid var(--league-accent, var(--club-trim-rule, #b59462));
-  background: #101923;
-  color: #dce4ea;
+  background: var(--ui-2);
+  color: var(--ui-10);
 }
 .sponsor-lockup small {
   font: 650 .72rem/1.2 system-ui, sans-serif;
@@ -51,20 +51,11 @@
   }
   :root:not([data-high-contrast="true"]) .club-branded :is(.hero-card.gm-club-header, .offer-masthead) {
     background:
-      linear-gradient(93deg, color-mix(in srgb, var(--club-secondary) 42%, #0a101b) 0%,
+      linear-gradient(93deg, color-mix(in srgb, var(--club-secondary) 42%, var(--ui-1)) 0%,
         color-mix(in srgb, var(--club-hero-primary) 82%, transparent) 36%,
         rgb(9 16 29 / .42) 63%, rgb(8 16 28 / .90) 100%),
-      var(--club-arena) center 44% / cover no-repeat !important;
+      var(--room-image, var(--venue-image, var(--club-arena))) 75% 38% / cover no-repeat !important;
     border-block-end: 2px solid var(--club-trim-rule) !important;
-  }
-  .gm-fixture-pairing .gm-fixture-club {
-    border-inline-start: 3px solid var(--club-accent);
-    padding: .45rem .7rem;
-    background: linear-gradient(100deg, var(--club-hero-primary), transparent 90%);
-  }
-  .gm-fixture-pairing .gm-fixture-club:last-child {
-    border-inline-start: 0; border-inline-end: 3px solid var(--club-accent);
-    background: linear-gradient(260deg, var(--club-hero-primary), transparent 90%);
   }
 }
 @media (min-width: 850px) and (min-height: 740px) {
@@ -72,15 +63,12 @@
   .club-offer .offer-masthead { min-height: 8.8rem; }
   .club-branded .gm-club-header > img:first-child { width: 4.8rem !important; height: 4.8rem !important; }
 }
-@media (max-width: 700px) {
-  .gm-fixture-pairing .gm-fixture-club { padding: .35rem; }
-}
 
 @media not (forced-colors: active) {
   :root:not([data-high-contrast="true"]) .college-conference-select {
     padding: .55rem .75rem;
     border-inline-start: 3px solid var(--conference-ink);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--conference-ink) 13%, #15212c), transparent 72%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--conference-ink) 13%, var(--ui-4)), transparent 72%);
   }
 }
 .college-conference-select[data-conference="appalachian"] { --conference-ink: #ea8777; font-family: "HD Conference appalachian", system-ui; font-weight: 765; }
@@ -108,7 +96,7 @@
     border-top-color: var(--club-trim-rule);
     background:
       linear-gradient(116deg, transparent 70%, rgb(235 241 246 / .055) 70% 71%, transparent 71% 75%, rgb(235 241 246 / .035) 75%),
-      linear-gradient(104deg, color-mix(in srgb, var(--club-primary) 32%, #101922), var(--club-hero-secondary) 78%);
+      linear-gradient(104deg, color-mix(in srgb, var(--club-primary) 32%, var(--ui-2)), var(--club-hero-secondary) 78%);
   }
   :root:not([data-high-contrast="true"]) .team-select-card-header::after {
     content: "";
@@ -124,4 +112,18 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   body:not(.reduced-motion) .team-select-card-header > img { transition: transform 180ms ease; }
   body:not(.reduced-motion) .team-select-card:is(:focus-within, :hover) .team-select-card-header > img { transform: scale(1.055); }
+}
+
+@media not (forced-colors: active) {
+  :root:not([data-high-contrast="true"]) .gm-club-header[style*="--room-image"] {
+    background-size: cover, max(48%, 25rem) auto !important;
+    background-position: center, right 76% !important;
+    background-color: var(--club-ink) !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) .match-venue[data-venue-grade] {
+    animation: venue-reveal .38s ease-out;
+  }
+  @keyframes venue-reveal { from { background-position: 75% 30%; } to { background-position: 75% 34%; } }
 }

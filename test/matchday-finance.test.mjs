@@ -65,12 +65,12 @@ test('reinvestment is one season, never negative, capped, club-scoped, and prese
   const gate = runGate(fixture,1,club,opponent,18);
   const ledger = Array.from({ length: 11 },(_,i) => ({ ...gate, fixtureId: `fixture-${i}` }));
   const withReceipts = { ...history, matchdayReceipts: ledger };
-  const rolled = rollMatchdaySeason(withReceipts,1,club.id,true);
+  const rolled = rollMatchdaySeason(withReceipts,1,club.id);
   assert.equal(gateReinvestment(-10),0);
   assert.equal(rolled.matchdayWageAward.amount,35_000);
   assert.equal(gateReinvestment(gateTotals([gate]).net),3564);
   assert.equal(activeClubBudget(club,rolled).modelLimit,activeClubBudget(club,withReceipts).modelLimit+35_000);
   assert.equal(activeClubBudget(opponent,rolled).matchdayAllowance,0);
-  assert.equal(rollMatchdaySeason(rolled,2,club.id,true).matchdayWageAward,undefined);
-  assert.equal(rollMatchdaySeason({...withReceipts,clubBudgetVersion:undefined},1,club.id,true).matchdayWageAward,undefined);
+  assert.equal(rollMatchdaySeason(rolled,2,club.id).matchdayWageAward,undefined);
+  assert.equal(rollMatchdaySeason({...withReceipts,clubBudgetVersion:undefined},1,club.id).matchdayWageAward,undefined);
 });

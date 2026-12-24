@@ -1,5 +1,5 @@
 .landing-screen {
-  min-height: 100vh;
+  min-height: 100vh; min-height: round(down, 100vh, 1px);
   padding: 1.5rem;
   color: #f8fafc;
   background:
@@ -253,7 +253,7 @@
 
 @media (max-width: 640px) {
   .landing-screen {
-    min-height: 100svh;
+    min-height: 100svh; min-height: round(down, 100svh, 1px);
     padding: 0.85rem;
     background: #050a12;
   }
@@ -364,7 +364,7 @@ body:has(.gm-employment-page) { overflow-y: auto; }
   display: grid;
   padding: 0;
   color: var(--launch-ink);
-  min-height: 100svh;
+  min-height: 100svh; min-height: round(down, 100svh, 1px);
   animation: none;
 }
 body:has(.gm-title-screen) { overflow-y: auto; }
@@ -382,7 +382,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   width: min(100%, 110rem);
   justify-self: center;
   padding: clamp(1.2rem, 4.2vh, 3.2rem) clamp(1.5rem, 6.5vw, 7rem) clamp(1rem, 2.6vh, 2rem);
-  min-height: 100svh;
+  min-height: 100svh; min-height: round(down, 100svh, 1px);
   display: flex;
   flex-direction: column;
 }
@@ -488,7 +488,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 }
 .hd-career-footnote p { margin: .2rem 0; }
 .hd-title-footer {
-  border-top: 1px solid var(--launch-rule); display: flex; align-items: center; gap: .5rem; padding-top: .3rem;
+  border-top: 1px solid var(--launch-rule); display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6rem; padding-top: .3rem;
 }
 .hd-feedback-action, .hd-skip {
   display: inline-flex; align-items: center; gap: .58rem; min-height: 2.75rem;
@@ -496,6 +496,11 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   font: 650 .85rem/1.2 system-ui, sans-serif; cursor: pointer;
 }
 .hd-feedback-action:hover, .hd-skip:hover { text-decoration: underline; }
+.hd-credits dl { display: grid; margin: .5rem 0 1rem; }
+.hd-credits dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1.5rem; padding: .55rem 0; border-top: 1px solid var(--launch-rule); }
+.hd-credits dt { color: #c7d3d7; }
+.hd-credits dd { margin: 0; color: #fff; font-weight: 650; }
+.hd-credits small { color: #c7d3d7; font-weight: 400; }
 .hd-title-subpage::before { opacity: .2; }
 .hd-title-subpage .gm-title-frame { padding-bottom: 2rem; }
 .hd-subpage-brand { padding-block: 1.3rem 1.1rem; }
@@ -652,11 +657,15 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 
 @media (min-width: 47.01rem) {
   .density-tv .gm-title-menu { width: min(100%, 30rem); }
-  .density-tv .gm-title-menu .gm-menu-button { min-height: 3.5rem; font-size: 1.14rem; }
+  .density-tv .gm-title-menu .gm-menu-button { min-height: min(3.5rem, 6vh); padding-block: 0; font-size: 1.14rem; }
+  .density-tv .gm-title-menu .hd-continue { padding-block: .6rem; }
+  /* With a career to continue, the logo gives way so the whole menu stays on the screen. */
+  .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 16vh; width: auto; }
+  .hd-launch-layout:has(.gm-menu-career) { padding-block: .8vh; }
   .density-tv .hd-continue #hd-career-summary, .density-tv .hd-career-footnote { font-size: 1rem; }
 }
 @media (max-height: 50rem) and (min-width: 47.01rem) {
-  .density-tv .gm-title-menu .gm-menu-button { min-height: 2.7rem; font-size: 1rem; }
+  .density-tv .gm-title-menu .gm-menu-button { min-height: min(2.7rem, 6.2vh); font-size: 1rem; }
   .density-tv .hd-continue #hd-career-summary, .density-tv .hd-career-footnote { font-size: .84rem; }
   .density-tv .hd-title-footer .hd-feedback-action { min-height: 2.1rem; }
   .density-tv .hd-wordmark { font-size: clamp(4.75rem, 14vh, 6.7rem); }
@@ -665,6 +674,16 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .gm-title-menu { margin-top: .9rem; }
 }
 @media (max-height: 50rem) and (min-width: 47.01rem) {
-  .density-tv .hd-launch-layout:has(.gm-menu-career) { padding-block: .4rem; }
-  .density-tv .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 17vh; width: auto; }
+  .hd-launch-layout:has(.gm-menu-career) { padding-block: .4rem; }
+}
+.hd-resume-detail { display: block; margin-top: .18rem; font-variant-numeric: tabular-nums; }
+/* The desktop game adds Quit. It shares the last row, so the menu is as tall as it is without it. */
+.hd-menu-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; }
+.hd-menu-pair:has(#hd-title-quit) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+/* Very large text on a very narrow screen: the words matter more than the icons beside them. */
+.gm-title-menu { container-type: inline-size; }
+@container (max-width: 12rem) {
+  .gm-title-menu .gm-menu-button:not(.hd-continue) { grid-template-columns: minmax(0, 1fr); padding-inline-start: .7rem; overflow-wrap: anywhere; }
+  .gm-title-menu .gm-menu-button:not(.hd-continue) > svg { display: none; }
+  .hd-menu-pair:has(#hd-title-quit) { grid-template-columns: minmax(0, 1fr); }
 }

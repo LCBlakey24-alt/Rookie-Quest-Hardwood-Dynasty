@@ -1,3 +1,4 @@
+import { venueImage } from './venueArt';
 import { useState } from 'react';
 import type { Arena } from '../game/arenaOperations';
 import { arenaBoard, arenaTerms, changeVenueProject, confidenceReason, fundsReason, planningBoard, venueClasses, type Delivery, type VenueSite } from '../game/arenaDevelopment';
@@ -20,7 +21,7 @@ export function VenueProjectPanel({ arena, site, team, league, today, confidence
   return <section className="venue-project" aria-label="Arena development">
     <p>{date(today)} · {arenaBoard(team,league)}</p>
     {site.opened && <p>{current.name} opened on {date(site.opened)}.</p>}
-    {next ? <><img className="venue-project-photo" src={import.meta.env.BASE_URL+'art/arena-interior/seating-'+next.cap+'.webp'} alt={next.name + ' seating concept'}/><h3>{current.name} → {next.name}</h3>
+    {next ? <><img className="venue-project-photo" src={venueImage(site.grade + 1)} alt={next.name + ' concept'}/><h3>{current.name} → {next.name}</h3>
       <p>Upgrade cap: level {current.cap} → {next.cap} · {next.seats.toLocaleString()} additional permanent seats</p>
       {!project && <button disabled={locked} onClick={() => act('discuss')}>Meet the venue director</button>}
       {project?.stage === 'discussion' && <><h4>Planning meeting</h4>

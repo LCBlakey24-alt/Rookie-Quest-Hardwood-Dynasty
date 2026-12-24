@@ -38,6 +38,31 @@ export const PRACTICE_SLOTS = [
   { slot: 'tuesday', day: 1, label: 'Tuesday' },
   { slot: 'thursday', day: 3, label: 'Thursday' },
 ] as const;
+/** Britain plays one game a week, so its calendar names weekdays. Every other league counts numbered prep slots to its next game. */
+export type CalendarMode = 'weekly' | 'fixture';
+
+/** One step of the build-up to a game, as the club calendar names it. */
+export function prepDayLabel(day: number, mode: CalendarMode = 'weekly') {
+  if (mode === 'fixture') return day === MATCH_DAY ? 'Match day' : `Prep slot ${day + 1}`;
+  return WEEK_DAYS[day] ?? `Day ${day + 1}`;
+}
+
+/** The calendar's name for a practice: Tuesday and Thursday in Britain, prep slots 2 and 4 elsewhere.
+ *  Saves keep the slot ids, whatever the calendar calls them. */
+export function practiceSlotLabel(slot: PracticeSlot, mode: CalendarMode = 'weekly') {
+  return prepDayLabel(PRACTICE_SLOTS.find((entry) => entry.slot === slot)?.day ?? MATCH_DAY, mode);
+}
+
+/** When something happened, in the calendar's own terms. Outside Britain a week can hold several games,
+ *  so the date counts prep slots to a numbered game. */
+export function clockLabel(clock: { season: number; day: number; clubGamesPlayed: number }, mode: CalendarMode = 'weekly') {
+  const game = clock.clubGamesPlayed + 1;
+  if (mode === 'fixture') {
+    return clock.day === MATCH_DAY ? `Season ${clock.season} · Game ${game} match day`
+      : `Season ${clock.season} · Prep slot ${clock.day + 1} before game ${game}`;
+  }
+  return `Season ${clock.season} · Week ${game} · ${prepDayLabel(clock.day)}`;
+}
 export const FOCUS_LABELS: Record<TrainingFocus, string> = {
   Balanced: 'Balanced', Offense: 'Attack', Defense: 'Defence', Conditioning: 'Recovery',
 };

@@ -3,7 +3,7 @@
 .staff-market-nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .staff-market-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; }
 .staff-market-filters label:not(.staff-market-check) { display: grid; gap: .25rem; }
-.staff-market-filters input[type=number] { max-width: 8rem; }
+.staff-market-filters input[type=number] { width: 12rem; max-width: 100%; }
 .staff-market-check { display: flex; align-items: center; gap: .35rem; min-height: 2.4rem; }
 .staff-market-scroll { overflow-x: auto; width: 100%; }
 .staff-market-table { width: 100%; min-width: 42rem; border-collapse: collapse; }
@@ -18,9 +18,9 @@
 /* Outranks the stacked td layout above, which turns direct spans into blocks. */
 .staff-market-table td:first-child > .staff-candidate-id { display: flex; align-items: center; gap: .55rem; }
 .staff-candidate-id strong { margin: 0; }
-.staff-candidate-id .player-portrait { flex: 0 0 auto; width: 2.4rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }
+.staff-candidate-id .player-portrait { flex: 0 0 auto; width: 2.4rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: var(--ui-7); }
 .staff-offer-heading { display: flex; align-items: center; gap: .55rem; }
-.staff-offer-heading .player-portrait { width: 2.5rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: #647587; }
+.staff-offer-heading .player-portrait { width: 2.5rem; height: auto; aspect-ratio: 5 / 6; border-radius: 2px; border-color: var(--ui-7); }
 
 
 /* Broadcast-style scouting desk. Keep the candidate's role, wage and hiring
@@ -60,8 +60,8 @@
   max-height: min(72dvh, 48rem);
   border: 1px solid rgba(148, 163, 184, .22);
   border-radius: .5rem;
-  background: #0f1928;
-  scrollbar-color: #657a92 #142033;
+  background: var(--ui-3);
+  scrollbar-color: var(--ui-7) var(--ui-3);
   overscroll-behavior: contain;
 }
 .staff-market-table {
@@ -73,9 +73,9 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #192637;
-  border-bottom: 2px solid #64778d;
-  color: #eaf1f9;
+  background: var(--ui-4);
+  border-bottom: 2px solid var(--ui-7);
+  color: var(--ui-11);
   font-size: .76rem;
   letter-spacing: .03em;
   line-height: 1.35;
@@ -87,8 +87,8 @@
   box-shadow: inset 3px 0 0 var(--club-accent, #f59e0b);
 }
 .staff-market-table td { padding: .7rem .65rem; line-height: 1.42; }
-.staff-market-table td:first-child strong { color: #f5f8fd; }
-.staff-market-table td small { color: #b8c9d9; font-size: .78rem; }
+.staff-market-table td:first-child strong { color: var(--ui-11); }
+.staff-market-table td small { color: var(--ui-9); font-size: .78rem; }
 .staff-market-table td > :is(button, .secondary-action) { margin: .13rem 0; }
 .staff-market-scroll:focus-visible,
 .staff-market :is(button, summary, input, select):focus-visible {
