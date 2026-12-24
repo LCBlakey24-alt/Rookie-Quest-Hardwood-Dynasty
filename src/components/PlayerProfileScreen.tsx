@@ -119,9 +119,9 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
           {room?.blocked && <p>Finish the game to hold a one-to-one.</p>}
         </div>
         <div className="gm-profile-summary">
-          <div className="gm-profile-ratings" aria-label="Overall and potential">
+          <div className="gm-profile-ratings" aria-label="Overall and expected peak">
             <div><span>Overall</span><strong>{player.overall}</strong></div>
-            <div><span>Potential</span><strong>{player.potential}</strong></div>
+            <div><span>Expected Peak</span><strong>{player.potential}</strong></div>
           </div>
           {room && <button type="button" className="gm-profile-button gm-profile-action" disabled={room.blocked}
             onClick={() => room.onTalk(player.id)}><MessagesSquare size={17} aria-hidden="true" /> One-to-one</button>}

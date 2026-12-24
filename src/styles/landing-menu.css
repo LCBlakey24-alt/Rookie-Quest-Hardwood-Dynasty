@@ -689,3 +689,17 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .gm-title-menu .gm-menu-button:not(.hd-continue) > svg { display: none; }
   .hd-menu-pair:has(#hd-title-quit) { grid-template-columns: minmax(0, 1fr); }
 }
+.gm-difficulty-choice { display:grid; grid-template-columns:auto minmax(7.5rem,1fr); align-items:center; gap:.2rem .5rem; min-width:0; max-width:min(100%,32rem); }
+.gm-difficulty-choice select { min-width:0; min-height:36px; }
+.gm-difficulty-choice small { grid-column:1/-1; color:var(--ui-10); font-size:.75rem; overflow-wrap:anywhere; }
+@media (orientation:landscape) and (max-height:500px) { .gm-difficulty-choice select { min-height:44px; } }
+@media (min-width:981px) {
+  .gm-difficulty-choice { grid-template-columns:auto minmax(7.5rem,auto) minmax(0,1fr); max-width:min(100%,36rem); }
+  .gm-difficulty-choice small { grid-column:auto; line-height:1.15; }
+}
+.gm-difficulty-choice select { color:var(--ui-11,#f3f4f7); background:var(--ui-3,#17202d); border:1px solid var(--ui-7,#60738d); color-scheme:dark; padding-inline:.5rem; }
+.gm-difficulty-choice select:focus-visible { outline:2px solid var(--ui-11,#f3f4f7); outline-offset:2px; }
+/* Leave the extra difficulty field inside the existing short-console viewport budget. */
+@media (min-width:981px) and (max-height:680px) {
+  body.density-console .gm-setup-page { padding-bottom:.4rem; }
+}

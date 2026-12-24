@@ -10,8 +10,9 @@ export type SoundPreferences = {
   /** Percentages, as shown on the sliders. */
   master: number; music: number; effects: number; crowd: number;
   muteInBackground: boolean;
+  matchMusic?: boolean;
 };
-export const defaultSound: SoundPreferences = { on: true, master: 80, music: 45, effects: 70, crowd: 65, muteInBackground: true };
+export const defaultSound: SoundPreferences = { on: true, master: 80, music: 45, effects: 70, crowd: 65, muteInBackground: true, matchMusic: true };
 export type PresentationPreferences = {
   currency: CurrencyChoice;
   brightness: typeof brightnessLevels[number];
@@ -35,7 +36,7 @@ function readSound(stored: unknown): SoundPreferences {
     return typeof value === 'number' && value >= 0 && value <= 100 ? Math.round(value) : defaultSound[name];
   };
   return {
-    on: saved.on !== false, muteInBackground: saved.muteInBackground !== false,
+    on: saved.on !== false, muteInBackground: saved.muteInBackground !== false, matchMusic: saved.matchMusic !== false,
     master: volume('master'), music: volume('music'), effects: volume('effects'), crowd: volume('crowd'),
   };
 }

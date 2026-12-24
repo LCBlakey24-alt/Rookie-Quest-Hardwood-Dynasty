@@ -74,3 +74,34 @@ test('reinvestment is one season, never negative, capped, club-scoped, and prese
   assert.equal(rollMatchdaySeason(rolled,2,club.id).matchdayWageAward,undefined);
   assert.equal(rollMatchdaySeason({...withReceipts,clubBudgetVersion:undefined},1,club.id).matchdayWageAward,undefined);
 });
+
+test('custom whole-pound ticket prices survive the ledger, react to demand and remain bounded', () => {
+  const custom = 21;
+  const plan = confirmTicketPrice(history,fixture,1,club.id,fixture.id,custom);
+  assert.equal(ticketPriceFor(plan.matchdayTicket,key),custom);
+  for (const invalid of [0,-5,151,Infinity,NaN,12.5,'21']) {
+    assert.equal(confirmTicketPrice(history,fixture,1,club.id,fixture.id,invalid),history);
+    assert.equal(runGate(fixture,1,club,opponent,invalid),undefined);
+  }
+  const low = runGate(fixture,1,club,opponent,custom,1,0,'BSBL',0);
+  const high = runGate(fixture,1,club,opponent,custom,1,0,'BSBL',1);
+  assert.ok(high.attendance > low.attendance);
+  assert.equal(gateAmounts(high).income, high.attendance*custom);
+  assert.ok(runGate(fixture,1,club,opponent,150).attendance < high.attendance / 10);
+  const ledger = settleGate(undefined,low);
+  assert.equal(settleGate(ledger,high),ledger);
+  const save = makeLocalSeasonSave([],defaultTactics,[],club.id,'Balanced',null,club,[],[],813,0,
+    {currentSeason:1,careerPhase:'Regular Season',careerHistory:{ ...plan, matchdayReceipts:ledger }},defaultRoutine);
+  const restored = decodeLocalSeasonSave(encodeLocalSeasonSave(save));
+  assert.equal(ticketPriceFor(restored.careerHistory.matchdayTicket,key),custom);
+  assert.deepEqual(readGateLedger(restored.careerHistory),ledger);
+});
+
+test('relative attendance changes with fictional league prestige and club reputation', () => {
+  const price = 21;
+  const basic = runGate(fixture,1,club,opponent,price,1,0,'BSBL');
+  const major = runGate(fixture,1,club,opponent,price,1,0,'NABL');
+  const popular = runGate(fixture,1,{...club,reputation:95},opponent,price);
+  assert.ok(major.attendance/major.seats > basic.attendance/basic.seats);
+  assert.ok(popular.attendance/basic.seats > basic.attendance/basic.seats);
+});

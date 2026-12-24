@@ -1,3 +1,5 @@
+import { ownerFinanceLetters, ownerLetterBody } from './ownerFinance';
+import { recurringMessages, type RecurringContact } from './recurringConversations';
 import { pressNotes, type PressNote } from './postgamePress';
 import { roomMessages, type RoomState } from './dressingRoom';
 import { contractEmail } from './contractNegotiation';
@@ -32,6 +34,7 @@ export type OutboundContact = { id:string; clubId:string; personId:string; name:
 export type GMCommunications = {
   welcome?: { clubId:string; season:number; targetWins?:number; wageBudget?:number; staff:{id:string;name:string;role:string}[] };
   outbound?: OutboundContact[];
+  recurring?: RecurringContact[];
   room?: RoomState;
   press?: { version: 1; notes: PressNote[] };
   read?: string[];
@@ -119,6 +122,11 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
     out.unshift({id:record.id+(arrived?':reply':':sent'),channel:'Texts',sender:record.name,playerId:record.personId,date:clockLabel(record.sentAt,mode),subject:contactTopics[record.topic],body:arrived?record.reply:'Waiting for reply',outboundText:record.text,awaitingOutbound:!arrived,quiet:!arrived});
   }
 
+  for (const letter of ownerFinanceLetters(history).filter(row => row.clubId === team.id && row.season < clock.season)) {
+    out.unshift({ id: `owner-finance:${team.id}:${letter.season}`, channel: 'Email', sender: `${team.name} Board`,
+      date: clockLabel({ season: letter.season + 1, day: 0, clubGamesPlayed: 0 }, mode),
+      subject: `Season ${letter.season} financial review and new budget`, body: ownerLetterBody(letter, money) });
+  }
   const correspondence = tradeEmail(history, clock);
   if (correspondence) out.unshift(correspondence);
   const contract = contractEmail(history, team, clock, money);
@@ -147,7 +155,7 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
       playerId: reaction.playerId, date: `Season ${note.season} · Game ${note.game}`, subject: `Club TV · ${note.opponent}`,
       body: reaction.message, interviewTrust: reaction.change, archived: !team.roster.some(p => p.id === reaction.playerId) });
   }
-  return [...roomMessages(history, team), ...out];
+  return [...recurringMessages(history, team, clock, staffReview?.department), ...roomMessages(history, team), ...out];
 }
 
 export function hasReadGMMessage(history: CareerHistory, id: string) {

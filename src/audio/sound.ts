@@ -6,12 +6,14 @@ import { desktopBridge } from '../game/gameStorage';
 // missing or refused (no sound card, a blocked page, a damaged file): the game then plays on in silence.
 
 export type MenuSound = 'ui-press' | 'ui-page' | 'ui-confirm' | 'ui-back' | 'ui-award';
-export type MusicScene = 'menu' | 'office' | 'none';
+export type MusicScene = 'menu' | 'office' | 'match' | 'none';
 type Channel = 'effects' | 'crowd';
 
 const playlists: Record<Exclude<MusicScene, 'none'>, string[]> = {
   menu: ['music-tip-off'],
   office: ['music-front-office', 'music-film-room', 'music-road-trip'],
+  // Reuse the game's existing authored assets; no new audio synthesized.
+  match: ['music-tip-off','music-road-trip'],
 };
 /** Quiet between tracks, so an evening with the squad list is not wall-to-wall music. */
 const restBetweenTracks = 14000;
@@ -86,7 +88,15 @@ function start(name: MenuSound | MatchSound, channel: Channel, volume: number, d
   });
 }
 
-export const playMenuSound = (name: MenuSound) => start(name, 'effects', 1);
+export function playMenuSound(name: MenuSound) {
+  start(name, 'effects', 1);
+  // Warm the remaining short UI clips after a permitted user gesture. Do not
+  // play on page load, and keep late match cues suppressed as before.
+  const audio = output();
+  if (audio && channelLevel('effects')) {
+    for (const cue of ['ui-press', 'ui-page', 'ui-confirm', 'ui-back', 'ui-award']) void load(audio, cue);
+  }
+}
 
 export function playMatchSounds(cues: SoundCue[]) {
   for (const { sound, volume, delay } of cues) start(sound, sound === 'cheer' || sound === 'groan' ? 'crowd' : 'effects', volume, delay);
@@ -101,13 +111,14 @@ export function preloadMatchSounds() {
 export function startCrowd(grade = 2) {
   const audio = output();
   if (!audio || !channels) return undefined;
-  const full = .28 + .11 * Math.max(0, Math.min(4, grade));
+  // Keep a small-hall crowd softly audible at tip-off; leave the largest hall maximum unchanged.
+  const full = .34 + .095 * Math.max(0, Math.min(4, grade));
   const gain = audio.createGain();
   gain.gain.value = 0;
   gain.connect(channels.crowd);
   let source: AudioBufferSourceNode | undefined;
   let stopped = false;
-  let share = .45;
+  let share = .55;
   void load(audio, 'crowd').then(buffer => {
     if (!buffer || stopped) return;
     source = audio.createBufferSource();
@@ -119,7 +130,7 @@ export function startCrowd(grade = 2) {
   });
   return {
     settle(playing: boolean) {
-      share = playing ? 1 : .45;
+      share = playing ? 1 : .55;
       if (source && !stopped) gain.gain.setTargetAtTime(full * share, audio.currentTime, .4);
     },
     stop() {
@@ -132,14 +143,15 @@ export function startCrowd(grade = 2) {
 
 const music = {
   scene: 'none' as MusicScene,
-  next: { menu: 0, office: 0 },
+  next: { menu: 0, office: 0, match: 0 },
   player: undefined as HTMLAudioElement | undefined,
   playing: 'none' as MusicScene,
   fade: 0,
   heard: 0,
   rest: 0 as ReturnType<typeof setTimeout> | 0,
   timer: 0 as ReturnType<typeof setInterval> | 0,
-  target: () => audible() ? level(settings.master) * level(settings.music) : 0,
+  target: () => audible() && (music.scene !== 'match' || settings.matchMusic !== false)
+    ? level(settings.master) * level(settings.music) * (music.scene === 'match' ? .4 : 1) : 0,
 
   /** Bring what is playing into line with the scene, the sliders and whether the game is in front. */
   follow() {
@@ -161,7 +173,7 @@ const music = {
       music.player = undefined;
       music.rest = setTimeout(() => { music.rest = 0; music.follow(); }, pause);
     };
-    player.addEventListener('ended', () => done(restBetweenTracks));
+    player.addEventListener('ended', () => done(music.playing === 'match' ? 1500 : restBetweenTracks));
     player.addEventListener('error', () => done(60000));
     // Pausing a track that has not started yet also lands here, and is not a fault.
     void player.play().catch(error => { if (error?.name !== 'AbortError') done(60000); });

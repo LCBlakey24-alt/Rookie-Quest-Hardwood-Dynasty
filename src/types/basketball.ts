@@ -53,6 +53,8 @@ export type Player = {
   archetype: PlayerArchetype;
   overall: number;
   potential: number;
+  /** Present only once versioned Expected Peak evidence has been gathered. */
+  peakForecast?: import('../game/peakForecast').PeakForecastEvidence;
   skills?: Partial<PlayerSkills>;
   morale: number;
   form: number;

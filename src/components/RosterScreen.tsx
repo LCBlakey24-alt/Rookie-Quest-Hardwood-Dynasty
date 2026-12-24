@@ -117,7 +117,7 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
 
       <section className="roster-summary-grid">
         <SummaryCard label="Avg Overall" value={averageOverall.toString()} helper="Current squad level" />
-        <SummaryCard label="Avg Potential" value={averagePotential.toString()} helper="Future squad ceiling" />
+        <SummaryCard label="Avg Expected Peak" value={averagePotential.toString()} helper="Current squad forecast" />
         <SummaryCard label="Availability flags" value={watchList.size.toString()} helper={`${tiredPlayers.length} tired · ${injuredPlayers.length} injured`} />
         <SummaryCard label="Close to next rating gain" value={readyToGrow.length.toString()} helper="75%+ development" />
       </section>
@@ -161,7 +161,7 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
             <span>Squad role</span>
             <span title="Planned minutes">Plan</span>
             <span>OVR</span>
-            <span>POT</span>
+            <span title="Expected Peak forecast">Peak</span>
             <span>Development</span>
             <span>Form</span>
             <span>PTS / REB / AST per game</span>
@@ -202,8 +202,8 @@ export function RosterScreen({ team, results, profileData, room, academy, onChan
               <span>{squadLeader.name} leads the roster at {squadLeader.overall} OVR.</span>
             </div>
             <div className="assistant-note">
-              <strong>Highest potential</strong>
-              <span>{bestProspect.name} has the highest ceiling at {bestProspect.potential} POT.</span>
+              <strong>Highest expected peak</strong>
+              <span>{bestProspect.name} has the highest current forecast at {bestProspect.potential}.</span>
             </div>
           </div>
         </article>
@@ -338,7 +338,7 @@ function RosterRow({ player, team, slot, line, transferRequested, onSelectPlayer
       <span className={`role-pill role-${player.role.toLowerCase()}`}>{player.role}</span>
       <span className="roster-slot" data-starter={slot.isStarter}>{slot.isStarter ? 'Start' : 'Bench'} · {slot.minutes} min</span>
       <strong data-label="OVR">{player.overall}</strong>
-      <strong data-label="POT">{player.potential}</strong>
+      <strong data-label="Peak">{player.potential}</strong>
       <Meter label="Development" value={player.developmentProgress ?? 0} />
       <Meter label="Form" value={player.form} />
       <span data-label="PTS / REB / AST">{line

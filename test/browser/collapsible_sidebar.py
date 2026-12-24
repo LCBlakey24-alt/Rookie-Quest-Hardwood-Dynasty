@@ -1,0 +1,30 @@
+"""Real campaign navigation verifies collapsed sections and saved preference; no user saves."""
+import os
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
+    for w,h,mobile in [(1280,720,False),(915,412,True)]:
+        context=browser.new_context(viewport={'width':w,'height':h},is_mobile=mobile,has_touch=mobile,reduced_motion='reduce')
+        page=context.new_page();page.set_default_timeout(30000)
+        page.goto(os.environ.get('GAME_URL','http://127.0.0.1:4268'))
+        button=lambda name:page.get_by_role('button',name=name,exact=True)
+        for name in ['New GM Career','View club offer: Bristol Breakers','Accept job']:button(name).click()
+        if mobile:button('Career menu').click()
+        nav=page.get_by_role('navigation',name='Main navigation')
+        group=nav.get_by_role('button',name='Squad',exact=True)
+        expect(group).to_have_attribute('aria-expanded','true')
+        group.click();expect(group).to_have_attribute('aria-expanded','false')
+        expect(nav.get_by_role('button',name='Roster',exact=True)).to_be_hidden()
+        group.click();expect(nav.get_by_role('button',name='Roster',exact=True)).to_be_visible()
+        nav.get_by_role('button',name='Roster',exact=True).click()
+        expect(page.get_by_role('heading',name='Bristol Breakers squad')).to_be_visible()
+        if mobile:button('Career menu').click()
+        club=nav.get_by_role('button',name='Club',exact=True);club.click()
+        expect(nav.get_by_role('button',name='Staff',exact=True)).to_be_hidden()
+        page.reload();button('Continue').click()
+        if mobile:button('Career menu').click()
+        expect(nav.get_by_role('button',name='Club',exact=True)).to_have_attribute('aria-expanded','false')
+        expect(nav.get_by_role('button',name='Staff',exact=True)).to_be_hidden()
+        print(f'{w}x{h}: groups collapse, expand, navigate and persist after reload.',flush=True)
+        context.close()
+    browser.close()

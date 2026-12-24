@@ -1,0 +1,31 @@
+"""Check real career development labels and actual persisted camp assessment."""
+import os
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
+ p=b.new_page(viewport={'width':1280,'height':720},reduced_motion='reduce')
+ p.set_default_timeout(60000)
+ errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ p.goto(os.getenv('GAME_URL','http://127.0.0.1:4259'),wait_until='domcontentloaded')
+ btn=lambda name:p.get_by_role('button',name=name,exact=True)
+ btn('Load Game').click()
+ p.get_by_label('Import a save file').set_input_files(os.environ['HARDWOOD_PEAK_FIXTURE'])
+ p.get_by_label('Career name').fill('Peak and camp QA')
+ btn('Import and continue').click()
+ btn('Development').click()
+ expect(p.get_by_role('columnheader',name='Expected Peak',exact=True)).to_be_visible()
+ camp=p.get_by_label('Offseason camp reports')
+ expect(camp).to_contain_text('Elite finishing camp')
+ expect(camp).to_contain_text('Pre-season assessment')
+ expect(camp).to_contain_text('Expected Peak')
+ expect(camp).to_contain_text('Fatigue')
+ expect(camp).to_contain_text('Morale')
+ btn('Roster').click()
+ expect(p.get_by_text('Avg Expected Peak',exact=True)).to_be_visible()
+ p.locator('[data-profile-player]').first.click()
+ expect(p.get_by_label('Overall and expected peak')).to_contain_text('Expected Peak')
+ p.reload();btn('Continue').click();btn('Development').click()
+ expect(camp).to_contain_text('Pre-season assessment')
+ assert not errors,errors
+ print('Expected Peak labels and real paid pre-season camp assessment survive actual career import and reload.',flush=True)
+ b.close()

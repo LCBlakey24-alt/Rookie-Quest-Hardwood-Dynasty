@@ -1,7 +1,9 @@
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
+import {seedForecastEvidence} from './peakForecast';
 import { careerRng } from './careerPipeline';
 import { projectOffseasonRoster } from './contractOffseason';
+import {handSkills} from './courtSkills';
 import { weakHandCampCandidate } from './individualDevelopment';
 import { playerSkills, skillLabels, type Skill } from './playerSkills';
 import { dutyLead, type StaffDepartment } from './staffDepartment';
@@ -14,6 +16,7 @@ export const campProviders = {
   handle: { label: 'Handle Lab · dribbling specialist', baseline: 82, fee: 16000, fatigue: 18, focus: ['weakHand'] },
   offense: { label: 'Offence camp · shooting and passing', baseline: 76, fee: 22000, fatigue: 22, focus: ['corner','freeThrow','pass'] },
   defense: { label: 'Defence camp · stops and boards', baseline: 76, fee: 22000, fatigue: 22, focus: ['perimeter','protect','defensiveBoard'] },
+  finishing: { label: 'Elite finishing camp · rim and paint specialist', baseline: 84, fee: 28000, fatigue: 28, focus: ['finish','paint','mid'] },
 } satisfies Record<string, Provider>;
 export type CampProviderId = keyof typeof campProviders;
 export type CampPlan = { season: number; playerId: string; provider?: CampProviderId; focus?: CampSkill[] };
@@ -21,6 +24,7 @@ export type CampResult = {
   season: number; playerId: string; playerName: string; provider: string; fee: number;
   status: 'attended' | 'no-show'; fatigue: number; moraleChange: number;
   changes: { skill: CampSkill; label: string; before: number; after: number }[];
+  assessment?: { before:{overall:number;expectedPeak:number;fatigue:number;morale:number}; after:{overall:number;expectedPeak:number;fatigue:number;morale:number}; outcome:'Exceptional camp'|'Setback'|'Improved'|'No measurable gain'|'Did not attend' };
 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 export function campPersonality(player: Pick<Player, 'id'>) {
@@ -89,7 +93,8 @@ export function completeDevelopmentCamp(input: {
   const attended = careerRng(`${context}:attendance`)() < acceptance;
   const moraleHit = nature === 'Protects their time off' ? (home ? 2 : 5) : 0;
   const recordedMorale = Math.max(1, player.morale - moraleHit);
-  const updated: Player = { ...player, fatigue: attended ? provider.fatigue : 0, morale: recordedMorale };
+  const observed=history.peakForecastVersion===1?seedForecastEvidence(player,season+1):player;
+  const updated: Player = { ...observed, fatigue: attended ? provider.fatigue : 0, morale: recordedMorale };
   const changes: CampResult['changes'] = [];
   if (attended) for (const key of focus) {
     const [roll, gainRoll] = (() => {
@@ -113,8 +118,33 @@ export function completeDevelopmentCamp(input: {
       changes.push({ skill: key, label: campSkills[key], before, after: before + gain });
     }
   }
+  // Opt-in version only. Paying does not purchase OVR. A rare exceptional
+  // result requires actual skill progress; a poor, strenuous camp may set
+  // the player back by a rating point. Never rewrite a prior season's results.
+  let overallOutcome: 'Exceptional camp'|'Setback'|undefined;
+  if(history.peakForecastVersion===1&&attended&&!home){
+    const gains=changes.reduce((total,change)=>total+Math.max(0,change.after-change.before),0);
+    const roll=careerRng(context+':overall-outcome-v1')();
+    const fit=campBaseline(id,department);
+    if(gains>=4&&fit>=76&&player.age<=27&&player.overall<player.potential&&roll<.25){
+      updated.overall=Math.min(99,player.overall+1);overallOutcome='Exceptional camp';
+    }else if(gains<=1&&provider.fatigue>=22&&player.overall>45&&roll<((nature==='Protects their time off'||player.age>=30) ? .30 : .15)){
+      updated.overall=player.overall-1;overallOutcome='Setback';
+    }
+    // OVR feeds some technical ratings. Show the final actual selected skill
+    // values, not a pre-adjustment promise or falsely unchanged attributes.
+    if(overallOutcome){
+      const ratings=playerSkills(updated);
+      const hands=handSkills(updated,ratings.handle);
+      for(const change of changes)change.after=change.skill==='weakHand'
+        ?(weakHandCampCandidate(player).hand==='left'?hands.left:hands.right):ratings[change.skill];
+    }
+  }
+  const snapshot=(p:Player)=>({overall:p.overall,expectedPeak:p.potential,fatigue:p.fatigue??0,morale:p.morale});
+  const assessment:NonNullable<CampResult['assessment']>={before:snapshot(player),after:snapshot(updated),
+    outcome:overallOutcome??(!attended?'Did not attend':changes.some(change=>change.after>change.before)?'Improved':'No measurable gain')};
   const result: CampResult = { season, playerId: player.id, playerName: player.name, provider: coach, fee: provider.fee,
-    status: attended ? 'attended' : 'no-show', fatigue: updated.fatigue ?? 0, moraleChange: recordedMorale - player.morale, changes };
+    status: attended ? 'attended' : 'no-show', fatigue: updated.fatigue ?? 0, moraleChange: recordedMorale - player.morale, changes,assessment };
   updated.lastDevelopmentCamp = { season, provider: coach, status: result.status, changes };
   return { team: { ...returning, roster: returning.roster.map((p) => p.id === player.id ? updated : p) },
     history: { ...history, developmentFund: { season, balance: budget - provider.fee },

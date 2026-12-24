@@ -25,3 +25,9 @@
 .ts-knowledge { border:1px solid var(--ui-6);background:var(--ui-3);padding:.6rem;display:grid;gap:.35rem; }
 .ts-knowledge p,.ts-knowledge dl { margin:0; }
 @media(max-width:760px){.regional-scouting-layout {grid-template-columns:minmax(0,1fr)} }
+.regional-brief { border:1px solid var(--ui-6);padding:.45rem; }
+.regional-brief summary { cursor:pointer;font-weight:650; }
+.regional-brief-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.45rem; margin:.45rem 0; }
+.regional-range { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.3rem; }
+.regional-brief input { min-width:0;width:100%; }
+.regional-brief small { display:block; }

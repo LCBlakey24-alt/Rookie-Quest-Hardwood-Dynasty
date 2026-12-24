@@ -1,3 +1,4 @@
+import { readGateLedger, isTicketPrice, standardTicketPrice } from '../game/matchdayFinance';
 import { transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import { useState } from 'react';
@@ -18,6 +19,9 @@ export function GMFanFeed({ history, games, teamId, season }: {
     .filter((trade) => trade?.season === season).slice(-3).reverse();
   const { exact } = useCurrency();
   const plan = currentFanConsultation(history, season);
+  const ticket = history.matchdayTicket;
+  const confirmed = ticket?.clubId === teamId && ticket.season === season && isTicketPrice(ticket.price)
+    && !(readGateLedger(history) ?? []).some(gate => gate.clubId === teamId && gate.season === season && gate.fixtureId === ticket.fixtureId) ? ticket : undefined;
   return <>
     <h3>Fan feed</h3>
     <p className="gm-phone-muted">Supporter opinions · Season {season}</p>
@@ -48,10 +52,15 @@ export function GMFanFeed({ history, games, teamId, season }: {
             post={{ author: 'Depth Chart Dan', body: move.kind === 'signed' ? 'Interested to see where the new signing fits into the rotation.'
               : 'That opens a roster spot. I’m curious whether we bring someone in or give our bench a chance.' }} />)}
       </> : <p className="gm-phone-muted">No confirmed trades, signings or releases this season.</p> :
-      plan ? <>
+      <>{confirmed && <FanComment headline={`Confirmed home ticket price · ${exact(confirmed.price)}`} post={{
+        author: 'Two Seats and a Snack',
+        body: confirmed.price < standardTicketPrice ? 'That is more affordable than the usual ticket. I might bring the family.'
+          : confirmed.price > standardTicketPrice ? 'Tickets are above the usual price. I hope the basketball is worth it.'
+          : 'The usual price is fine by me, especially for a close game.'
+      }} />}{plan ? <>
         <p className="gm-phone-muted">Proposed: {exact(plan.ticket)} · {parkingOptions[plan.parking]} · {eventOptions[plan.event]}. Not confirmed.</p>
         {consultationPosts(plan, exact).map((post) => <FanComment post={post} key={post.author} />)}
-      </> : <p className="gm-phone-muted">Run a fan consultation from Board &amp; Finance to see feedback here.</p>}
+      </> : <p className="gm-phone-muted">Run a fan consultation from Board &amp; Finance to see feedback here.</p>}</>}
   </>;
 }
 

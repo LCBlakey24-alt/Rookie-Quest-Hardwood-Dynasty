@@ -1,3 +1,4 @@
+import { ownerScoutingGrant } from './ownerFinance';
 import type { CareerHistory } from '../types/careerSave';
 import type { Nation, Player, Position, Team } from '../types/basketball';
 import type { StaffDepartment } from './staffDepartment';
@@ -9,6 +10,7 @@ import type { TransferClub } from './transferWorld';
 import {observeAttributes,regionalAttributeKeys,physicalObservation,type AttributeBand,type PhysicalObservation} from './scoutingAttributes';
 import { getPlayerContract, getTeamAnnualWages } from './contracts';
 import { transferAsk } from './transferAgents';
+import { hasScoutBrief, validateScoutBrief, scoutBriefEvidence, type ScoutBrief, type BriefEvidence } from './regionalScoutBrief';
 
 export const continents = ['Europe', 'North America', 'South America', 'Asia', 'Oceania', 'Africa'] as const;
 export type ScoutContinent = typeof continents[number];
@@ -19,11 +21,11 @@ const byContinent: Partial<Record<Nation, ScoutContinent>> = {
   China:'Asia', Japan:'Asia', 'South Korea':'Asia', Australia:'Oceania', 'New Zealand':'Oceania',
 };
 export const continentForNation = (nation: Nation): ScoutContinent => byContinent[nation] ?? 'Europe';
-export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string; category?: string; annualWage?: number; estimatedFee?: number; attributes?:AttributeBand[]; physical?:PhysicalObservation };
+export type RegionalFinding = { playerId: string; clubId: string; name: string; club: string; age: number; position: Position; low: number; high: number; role: string; category?: string; annualWage?: number; estimatedFee?: number; attributes?:AttributeBand[]; physical?:PhysicalObservation; briefEvidence?:BriefEvidence };
 export type RegionalScoutMission = {
   id: string; clubId: string; season: number; scoutId: string; scout: string; country: Nation;
   weeks: ScoutingWeeks; startDay: number; dueDay: number; wages: number; travel: number;
-  quality: number; findings?: RegionalFinding[]; completedDay?: number;
+  quality: number; brief?:ScoutBrief; findings?: RegionalFinding[]; completedDay?: number;
 };
 export function missionsFor(history: CareerHistory, clubId: string): RegionalScoutMission[] {
   return (Array.isArray(history.regionalScouting) ? history.regionalScouting : [])
@@ -35,17 +37,19 @@ export function scoutingCountries(world: readonly TransferClub[], teamId: string
 }
 /** An earmarked scouting operations allowance: supplements, not existing base payroll. */
 export function scoutingAllowance(team: Team, history: CareerHistory, season: number) {
-  const limit = Math.round(calculateStaffBudget(team).annualBudget * .15 / 100) * 100;
+  const ownerGrant = ownerScoutingGrant(history, team.id, season);
+  const limit = Math.round(calculateStaffBudget(team).annualBudget * .15 / 100) * 100 + ownerGrant;
   const committed = missionsFor(history, team.id).filter(m => m.season === season).reduce((sum, m) => sum + m.wages + m.travel, 0);
-  return { limit, committed, remaining: Math.max(0, limit - committed) };
+  return { limit, committed, remaining: Math.max(0, limit - committed), ownerGrant };
 }
 export function scoutTripCost(team: Team, scout: StaffMember, country: Nation, weeks: ScoutingWeeks) {
   const wages = Math.ceil(scout.salary * .5 / 52 * weeks / 10) * 10;
   const travel = team.nation === country ? 100 + 75 * weeks : continentForNation(team.nation) === continentForNation(country) ? 500 + 175 * weeks : 1300 + 300 * weeks;
   return { wages, travel, total: wages + travel };
 }
-export function regionalScoutQuote(args: { team: Team; history: CareerHistory; department?: StaffDepartment; world: readonly TransferClub[]; country: Nation; scoutId: string; weeks: ScoutingWeeks; season: number; today: number; busy?: boolean }) {
+export function regionalScoutQuote(args: { team: Team; history: CareerHistory; department?: StaffDepartment; world: readonly TransferClub[]; country: Nation; scoutId: string; weeks: ScoutingWeeks; season: number; today: number; busy?: boolean; brief?:ScoutBrief }) {
   const { team, history, department, world, country, scoutId, weeks, season, today, busy } = args;
+  if(!validateScoutBrief(args.brief))return {ok:false as const,reason:'Check the scouting brief ranges and positions.'};
   const scout = recruitmentScouts(department).find(s => s.id === scoutId);
   if (!scout || !scoutingWeeks.includes(weeks) || !scoutingCountries(world, team.id).includes(country) || !Number.isSafeInteger(today) || !Number.isSafeInteger(season) || season < 1) return { ok:false as const, reason:'Choose an available scout, a represented country and a valid duration.' };
   const cost = scoutTripCost(team, scout, country, weeks);
@@ -60,7 +64,8 @@ export function launchRegionalScout(args: Parameters<typeof regionalScoutQuote>[
   if (!q.ok || !('scout' in q) || !q.scout || !q.cost || !q.dueDay) return args.history;
   const m: RegionalScoutMission = { id:`${args.team.id}:${args.today}:${q.scout.id}`, clubId:args.team.id, season:args.season,
     scoutId:q.scout.id, scout:q.scout.name, country:args.country, weeks:args.weeks, startDay:args.today, dueDay:q.dueDay,
-    wages:q.cost.wages, travel:q.cost.travel, quality:Math.round((q.scout.scouting + q.scout.evaluation) / 2) };
+    wages:q.cost.wages, travel:q.cost.travel, quality:Math.round((q.scout.scouting + q.scout.evaluation) / 2),
+    ...(hasScoutBrief(args.brief)?{brief:{...args.brief}}:{}) };
   return { ...args.history, regionalScouting:[...(args.history.regionalScouting ?? []),m] };
 }
 function noise(key: string, span: number) {
@@ -83,17 +88,19 @@ export function settleRegionalScouts(history: CareerHistory, clubId: string, tod
     const scored=players.flatMap(row=>{
       const deal=getPlayerContract(row.player,row.club);
       if(deal.annualWage<=0||deal.yearsRemaining<1)return [];
+      const evidence=m.brief?scoutBriefEvidence(row.player,deal.annualWage,m.weeks,m.brief):undefined;
+      if(m.brief&&!evidence)return [];
       const fee=transferAsk(row.player,row.club,'permanent');
       const rank=row.player.overall+noise(m.id+row.player.id,Math.max(3,15-Math.floor(m.quality/8)));
       const cost=deal.annualWage+fee, value=rank-19*Math.log2(1+cost/reference);
-      return [{...row,rank,value,wage:deal.annualWage,fee,cost}];
+      return [{...row,rank,value,wage:deal.annualWage,fee,cost,evidence}];
     });
     type Candidate=typeof scored[number];
     const seen=new Set<string>(), selected:{row:Candidate;category:string}[]=[];
     const cap=Math.min(12,m.weeks*3,scored.length);
     function pick(category:string,filter:(r:Candidate)=>boolean,compare:(a:Candidate,b:Candidate)=>number){
       if(selected.length>=cap)return;
-      const row=scored.filter(r=>!seen.has(r.player.id)&&filter(r)).sort((a,b)=>compare(a,b)||a.player.id.localeCompare(b.player.id))[0];
+      const row=scored.filter(r=>!seen.has(r.player.id)&&filter(r)).sort((a,b)=>(a.evidence?.status==='possible'?1:0)-(b.evidence?.status==='possible'?1:0)||compare(a,b)||a.player.id.localeCompare(b.player.id))[0];
       if(row){seen.add(row.player.id);selected.push({row,category});}
     }
     const byCost=(a:Candidate,b:Candidate)=>a.cost-b.cost||b.rank-a.rank;
@@ -108,9 +115,9 @@ export function settleRegionalScouts(history: CareerHistory, clubId: string, tod
     pick('Value target',()=>true,byValue);
     pick('Standout',()=>true,(a,b)=>b.rank-a.rank);
     while(selected.length<cap){const before=selected.length;pick('Value target',()=>true,byValue);if(selected.length===before)break;}
-    const findings: RegionalFinding[]=selected.map(({row:{player,club,wage,fee},category})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype,category,annualWage:wage,estimatedFee:fee,
+    const findings: RegionalFinding[]=selected.map(({row:{player,club,wage,fee,evidence},category})=>({playerId:player.id, clubId:club.id, name:player.name, club:club.name, age:player.age, position:player.position,...ratingBand(player,radius,m.id+player.id),role:player.archetype,category,annualWage:wage,estimatedFee:fee,
       attributes:observeAttributes(player,regionalAttributeKeys(player,m.weeks),radius+2,m.id+player.id),
-      ...(m.weeks>=4?{physical:physicalObservation(player)}:{})}));
+      ...(m.weeks>=4?{physical:physicalObservation(player)}:{}),...(evidence?{briefEvidence:evidence}:{})}));
     return {...m, findings, completedDay:today};
   });
   return {...history,regionalScouting:missions};

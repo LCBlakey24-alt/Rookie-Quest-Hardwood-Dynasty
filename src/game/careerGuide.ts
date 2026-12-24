@@ -10,7 +10,7 @@ export function setGuidePreference(value: GuidePreference) { writeLocalPreferenc
 
 export type GuideScreen = 'Dashboard' | 'Inbox' | 'GM Office' | 'Roster' | 'Dressing room' | 'Development' | 'Training' | 'Tactics' |
   'Transfer market' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contracts' | 'Contract Offers' |
-  'Board & Finance' | 'Staff' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Analytics';
+  'Board & Finance' | 'Arena Management' | 'Staff' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Analytics';
 
 type Topic = { title: string; screen?: GuideScreen; description: string; next: string; nablOnly?: boolean };
 export const helpTopics: readonly Topic[] = [
@@ -30,6 +30,7 @@ export const helpTopics: readonly Topic[] = [
   { title: 'Contracts', screen: 'Contracts', description: 'Manage current player deals, expiry dates, wages and eligible renewals or releases. A contract decision changes both payroll and squad planning.', next: 'Identify expiring contracts and decide who is worth retaining.' },
   { title: 'Contract Offers', screen: 'Contract Offers', description: 'Review active negotiations and terms. An offer is not a signed contract until it has been agreed and completed.', next: 'Read the response and confirm only when the deal fits your plans.' },
   { title: 'Board & Finance', screen: 'Board & Finance', description: 'Review club budgets, payroll, transfer finances, board decisions and available arena or sponsor opportunities. Revenue and costs matter over the whole season.', next: 'Check committed wages and available funds before signing players or upgrading facilities.' },
+  { title: 'Arena Management', screen: 'Arena Management', description: 'Review your home venue, permanent upgrades, event nights, funding and staged construction; manage club kits in the adjacent tab. Large projects take time and budget.', next: 'Choose facilities that suit the venue class, compare construction costs and timelines before committing.' },
   { title: 'Staff', screen: 'Staff', description: 'Review employees, vacancies, candidates and staff responsibilities. Your appointments affect preparation, scouting and player support.', next: 'Compare staff strengths, responsibilities and wage costs before hiring.' },
   { title: 'Schedule', screen: 'Schedule', description: 'See the fixture calendar and upcoming opponents. Training and recovery can be planned between games.', next: 'Identify congested weeks and schedule rest when needed.' },
   { title: 'Results', screen: 'Results', description: 'Review finished games, scores, player statistics and available replays or coach reports. These help you diagnose what happened in the simulation.', next: 'After your first match, inspect the result and see where your team struggled.' },

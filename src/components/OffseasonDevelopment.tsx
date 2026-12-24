@@ -39,7 +39,7 @@ export function OffseasonDevelopment({ team, season, history, department, choose
     {providerId && selected ? <>
       <p>
         {providerId === 'club' ? coach.name : selected.label} · <strong>{campBaseline(providerId, department)}% baseline per focus</strong> if attended.
-        {' '}Player fit, age and a broader workload change the result.
+        {' '}Player fit, age and a broader workload change the result. No improvement is guaranteed, and the report will show actual before/after ratings and fatigue.
       </p>
       <p>
         {selected.fee ? `${formatMoney(selected.fee)} charged when the season advances, even for a no-show.` : 'No additional fee for club staff.'}

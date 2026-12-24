@@ -1,13 +1,17 @@
 import type { Player, PlayerDevelopmentChange, RotationPlan, Team } from '../types/basketball';
+import {reviewPeakForecast} from './peakForecast';
+import type { PlayerBoxScore } from './simulateGame';
 import { getRotationEntry, normaliseRotation } from './rotation';
 
-export function applyPostGameDevelopment(team: Team, rotation: RotationPlan): { team: Team; changes: PlayerDevelopmentChange[] } {
+export function applyPostGameDevelopment(team: Team, rotation: RotationPlan, evidence?:{season:number;fixtureId:string;box?:readonly PlayerBoxScore[]}): { team: Team; changes: PlayerDevelopmentChange[] } {
   const normalisedRotation = normaliseRotation(team, rotation);
   const changes: PlayerDevelopmentChange[] = [];
 
   const roster = team.roster.map((player) => {
-    const minutes = getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0;
-    const { progressGain, overallAfter, nextProgress } = developmentAfterGame(player, minutes);
+    const line=evidence?.box?.find(row=>row.playerId===player.id&&row.teamId===team.id);
+    const minutes = evidence?line?.minutes??0:getRotationEntry(normalisedRotation, player.id)?.minutes ?? 0;
+    const observed=evidence?reviewPeakForecast(player,{...evidence,line}):player;
+    const { progressGain, overallAfter, nextProgress } = developmentAfterGame(observed, minutes);
 
     changes.push({
       playerId: player.id,
@@ -17,12 +21,12 @@ export function applyPostGameDevelopment(team: Team, rotation: RotationPlan): { 
       nextProgress,
       overallBefore: player.overall,
       overallAfter,
-      potential: player.potential,
-      note: createDevelopmentNote(player, minutes, progressGain, overallAfter),
+      potential: observed.potential,
+      note: observed.potential!==player.potential?`Expected Peak revised ${player.potential} → ${observed.potential}. ${observed.peakForecast?.lastChange?.reason??''}.`:createDevelopmentNote(observed, minutes, progressGain, overallAfter),
     });
 
     return {
-      ...player,
+      ...observed,
       overall: overallAfter,
       developmentProgress: nextProgress,
     };
@@ -109,7 +113,7 @@ function calculateProgressGain(player: Player, minutes: number) {
 
 function createDevelopmentNote(player: Player, minutes: number, progressGain: number, overallAfter: number) {
   if (overallAfter > player.overall) return `${player.name} improved to ${overallAfter} OVR after strong development progress.`;
-  if (player.overall >= player.potential) return `${player.name} is currently at their projected ceiling.`;
+  if (player.overall >= player.potential) return `${player.name} is currently at their Expected Peak; further sustained evidence can revise the forecast.`;
   if (player.injury) return `${player.name}'s development was slowed by injury management.`;
   if ((player.fatigue ?? 0) >= 75) return `${player.name}'s high fatigue slowed development.`;
   if (minutes >= 18 && progressGain > 0) return `${player.name} gained useful development from meaningful minutes.`;

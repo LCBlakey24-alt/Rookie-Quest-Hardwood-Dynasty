@@ -73,3 +73,8 @@ Build one playable month of My Career first, then one Story Career chapter. See 
 - [Tactical playbook roadmap](docs/TACTICAL_PLAYBOOK_ROADMAP.md), [academy navigation / affiliate roadmap](docs/YOUTH_ACADEMY.md).
 - [Private cloud account foundation](docs/CLOUD_ACCOUNTS_BETA.md) (disabled beta; existing offline careers do not need accounts).
 - [Recurring manager conversations roadmap](docs/MANAGER_CONVERSATIONS_ROADMAP.md).
+- [New GM opening squad depth](docs/OPENING_ROSTER_DEPTH.md), [recurring club conversations](docs/RECURRING_CLUB_CONVERSATIONS.md) and [career difficulty](docs/CAREER_DIFFICULTY.md).
+- [Manager career market roadmap](docs/GM_CAREER_MARKET_ROADMAP.md), [player development roadmap](docs/GM_CAREER_AND_DEVELOPMENT_ROADMAP.md) and [match audio](docs/MATCH_AUDIO_ROADMAP.md).
+- [Expected Peak and specialist camps](docs/DYNAMIC_EXPECTED_PEAK.md), [calendar advance](docs/GM_CALENDAR_ADVANCE.md), [targeted regional scout briefs](docs/REGIONAL_SCOUT_BRIEF_IMPLEMENTATION.md), and [arena management](docs/ARENA_MANAGEMENT.md) (see each document for implemented scope and remaining work).
+- [British competition formats](docs/BRITISH_COMPETITIONS_ROADMAP.md), [playoff balance and clutch roadmap](docs/PLAYOFF_BALANCE_ROADMAP.md), and [detailed scout brief expansion](docs/SCOUT_BRIEF_ROADMAP.md) are researched future work, not current game modes.
+- [Private account provider setup](docs/CLOUD_PROVIDER_SETUP.md): recovery and Google OAuth remain feature-gated and unconfigured in public builds. Local and desktop play need no account.

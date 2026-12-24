@@ -23,6 +23,7 @@ import { useCurrency } from './useCurrency';
 import { WageInput } from './WageInput';
 import { RegionalScouting } from './RegionalScouting';
 import { StaffDirectory } from './StaffDirectory';
+import type { ScoutBrief } from '../game/regionalScoutBrief';
 import type { ScoutingWeeks } from '../game/regionalScouting';
 import type { StaffDepartment } from '../game/staffDepartment';
 import './transfer-market.css';
@@ -31,7 +32,7 @@ type Props = {
   context: TradeContext; initialPlayer?: string;
   recruitmentFor: (entries: FreeAgentEntry[]) => RecruitmentControls;
   publicGames: PublicRecruitmentGames;
-  regional?: { department?: StaffDepartment; today: number; onBook: (country: Nation, scoutId: string, weeks: ScoutingWeeks) => void };
+  regional?: { department?: StaffDepartment; today: number; onBook: (country: Nation, scoutId: string, weeks: ScoutingWeeks, brief?:ScoutBrief) => void };
   onAction: (action: TransferAction) => Pick<TradeContext, 'team' | 'history'> | null;
   onSwaps: () => void; onTactics: () => void; onStaff: () => void;
 };
