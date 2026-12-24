@@ -1,7 +1,7 @@
 import { playerSignature } from './courtBroadcast';
 import { linesFor, perMetre, type Lines } from './courtLines';
 import type { CourtSpotId } from './courtSkills';
-import { isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
+import { endsInTheNet, isPause, throwsMade, type CourtAction, type CourtFrame } from './courtTape';
 import type { ShotZone } from './playerSkills';
 import { drawnPlay, drawnScene, drawnScript, latestScript, reaching, scriptClock, scriptPoint, type Board, type Script } from './courtScript';
 import { usablePlay } from './courtActions';
@@ -224,7 +224,7 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene, lin
   // for the foul is the defender and must not receive the ball.
   const focus = ordered.find(t => a.kind === 'foul' ? t.side === attack && t.id === actor
     : t.side === a.side && t.id === a.playerId)?.at ?? orient(focal,right);
-  const ball: Point = a.kind === 'make' || (line && a.points) ? orient(rim,right)
+  const ball: Point = endsInTheNet(a) ? orient(rim,right)
     : a.kind === 'miss' || line ? orient([884,273 - sign*36],right)
     : a.kind === 'turnover' ? orient(space([focal[0]+90, focal[1]+sign*58],tokens),right)
     : atHand(focus, a.side !== attack && a.kind !== 'foul' ? !right : right);
@@ -533,8 +533,8 @@ export function crowdedTransition(from: Scene, to: Scene) {
 /** One play as a court shows it: where everyone was, where they set off from and where they end up. Unrelated plays are cut
  * together, and then `from` is a setup for this play and not where the last one left everybody. */
 export type Transition = { last: Scene; from: Scene; scene: Scene; cut: boolean };
-const transitions = new WeakMap<CourtFrame, { after?: CourtFrame; next: boolean; half: number; lines?: Lines; fives: string; value: Transition }>();
-export function transition(frames: readonly CourtFrame[], position: number, previous: number, fives: Fives, half: number, lines?: Lines): Transition {
+const transitions = new WeakMap<CourtFrame, { after?: CourtFrame; next: boolean; half: number; lines: Lines; fives: string; value: Transition }>();
+export function transition(frames: readonly CourtFrame[], position: number, previous: number, fives: Fives, half: number, lines: Lines): Transition {
   const frame = frames[position], prior = frames[previous], next = previous === position - 1;
   const opening = prior ? '' : [...fives.home, '/', ...fives.away].join(' ');
   const known = frame && transitions.get(frame);

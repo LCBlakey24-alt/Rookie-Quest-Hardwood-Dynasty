@@ -427,6 +427,8 @@ function direct(agenda: Agenda, opening?: Start, budget?: number, known?: Run, u
         wait(Math.max(0, spend()));
       } else wait(.3, () => settled());
     }
+    // After a throw-in the ball is with the lead. If the play starts in somebody else's hands, it is passed to them.
+    if (holder !== start) pass(start);
     if (budget !== undefined && now < budget) wait(budget - now);
   } else {
     // The picture a play is cut to: everybody in the set, the defence where the ball says.

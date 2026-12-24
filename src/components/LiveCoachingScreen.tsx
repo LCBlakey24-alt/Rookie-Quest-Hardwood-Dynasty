@@ -2,6 +2,8 @@ import { LiveCourt } from './LiveCourt';
 import { MatchView } from './MatchView';
 import { chooseDimension, openingDimension, type CourtView } from './courtDimension';
 import { realTime } from './realTime';
+import { competitionAt } from '../data/competitions';
+import { linesFor } from '../game/courtLines';
 import { transition } from '../game/courtMotion';
 import { usePlayClock } from './usePlayClock';
 import { courtFrames } from '../game/courtTape';
@@ -109,6 +111,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
   const animating = hidden > 0;
   const inFlight = animating && cursor.inFlight;
   const watching = playback === 'playing' || (playback === 'minute' && animating);
+  // The result is settled as soon as the last minute is worked out. Nothing may show it before that minute has been watched.
+  const over = time.finished && !animating;
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const atBreak = warning && !animating;
   // ---- Timeouts. One asked for while a minute is on is taken at the end of it, like a request at the scorer's table.
@@ -136,7 +140,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
   // Only what has been shown counts: a run is mentioned when the player has seen it.
   const run = useMemo(() => book && !book.staff ? gameSoFar(frames.filter(({ index }) => index < visibleCount)).run : undefined, [book, frames, visibleCount]);
   const urged = mayCall && !theirs && !!run && run.side === rival && run.points >= 7;
-  const pips = (end: 'home' | 'away') => book && !time.finished ? { left: left[end], of: timeoutsLeft([], now) } : undefined;
+  const pips = (end: 'home' | 'away') => book && !over ? { left: left[end], of: timeoutsLeft([], now) } : undefined;
   const periodPrefix = periodName(shown) + ' ';
   // A separate text filter lets a GM see the whole log while the court
   // plays highlights. Keep coaching and period messages without court frames.
@@ -181,7 +185,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
   const starters = live.starters.home.length ? live.starters : { home: selectLiveFive(match, live, 'home'), away: selectLiveFive(match, live, 'away') };
   // A play keeps its own length while it is shown, so whoever is still moving after it, such as a referee, keeps the same pace.
   const shownClock = (running || speed === 'Real time') && timed[cursor.position]
-    ? realTime(transition(timed, cursor.position, cursor.previous, starters, regulationPeriods(live.rules) / 2)) : undefined;
+    ? realTime(transition(timed, cursor.position, cursor.previous, starters, regulationPeriods(live.rules) / 2, linesFor(competitionAt(match.home.team.id, live.rules)))) : undefined;
   const playClock = inFlight ? shownClock : undefined;
   const beat = animating ? nextCourtBeat(cursor, timed, live.feed.length - length, length, coverage, speed, live.rules, playClock?.seconds) : null;
   // The last play shown, or the one on the floor now, says what the clock reads.
@@ -220,16 +224,16 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
       </MatchScoreboard>
       <div className="live-clock-controls">
         <div className="option-row">
-          {time.finished && !animating ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
+          {over ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
             : <button className="primary-action" data-controller-primary="press" onClick={watching ? () => setPlayback('paused') : start}>
               {watching ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
               {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : stopped ? 'Back to Play' : time.total ? 'Resume Play' : 'Tip Off'}
             </button>}
-          {!(atBreak && time.finished) && <button className="secondary-action" disabled={watching}
+          {!over && <button className="secondary-action" disabled={watching}
             onClick={() => animating ? setPlayback('minute') : advance()}>
             <SkipForward aria-hidden="true" /> {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
           </button>}
-          {book && !book.staff && time.total > 0 && !atBreak && !time.finished && <button type="button" className="timeout-button" aria-pressed={calling} data-urged={urged && !calling}
+          {book && !book.staff && time.total > 0 && !atBreak && <button type="button" className="timeout-button" aria-pressed={calling} data-urged={urged && !calling}
             disabled={!mayCall || theirs} title={mayCall ? undefined : left[live.sides] ? 'The period is about to end.' : 'No timeouts left to use now.'}
             onClick={() => {
               setAsked(!calling);
@@ -248,7 +252,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
         <MatchAudio frames={frames} shown={quiet ? undefined : frames[cursor.position]} visibleCount={visibleCount} watching={watching}
           minute={time.total} atBreak={atBreak} finished={time.finished} home={displayed.home} away={displayed.away} grouped={quiet}
           neutral={match.neutralVenue} grade={match.presentation?.grade} sound={sound} onSound={onSound} />
-        {!(time.finished && !animating) && <nav className="coaching-hint" aria-label="Coaching controls">{watching
+        {!over && <nav className="coaching-hint" aria-label="Coaching controls">{watching
           ? <span role={calling || urged ? 'status' : undefined}>{calling ? 'Timeout at the end of this minute.' : urged ? `They are on a ${run!.points}–0 run. A timeout would settle your team.` : 'Pause to make substitutions or change tactics.'}</span>
           : <><a href="#live-lineup" aria-label="lineup"><UsersRound aria-hidden="true" /> Lineup</a>
             <a href="#live-tactics" aria-label="tactics"><SlidersHorizontal aria-hidden="true" /> Tactics</a></>}</nav>}
@@ -261,7 +265,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
     <LiveCourt match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
       coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
-      locked={watching || animating || time.finished} quiet={quiet}
+      locked={watching || animating || over} quiet={quiet}
       duration={movementTime(frames[cursor.position], coverage, speed, shownClock?.seconds)} pause={() => setPlayback('paused')} />
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
@@ -298,7 +302,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
       <LivePeriodScores live={live} totals={time} displayed={displayed} home={match.home.team} away={match.away.team} />
     </div>
     <div className="result-grid">
-      <fieldset className="panel" disabled={watching || time.finished}>
+      <fieldset className="panel" disabled={watching || over}>
         <legend id="live-lineup" tabIndex={-1}>Lineup for the next minute</legend>
         <p className="muted">{live.manualFive ? 'Manual five' : 'Automatic rotation'} · Match only</p>
         {five.map((id, i) => {
@@ -342,7 +346,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
           <p role="status" className="muted" key={`${row.playerId}-${row.cause}-${row.cap}`}>{row.cause}: {row.playerName} played {row.minutes} minutes on a {row.cap}-minute limit.</p>)}
         <button className="secondary-action" disabled={!live.manualFive} onClick={() => onFive(null)}>Use Auto-Rotation</button>
       </fieldset>
-      <fieldset className="panel" disabled={watching || time.finished}>
+      <fieldset className="panel" disabled={watching || over}>
         <legend id="live-tactics" tabIndex={-1}>Tactics for the next minute</legend>
         {live.adjustment && <p className="muted" role="status" aria-label="Plan familiarity">
           {adjustment.attack || adjustment.defence
@@ -367,7 +371,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onT
           <option value="">No set play</option>
           {setPlays.map((name) => <option key={name}>{name}</option>)}
         </select><span className="muted">{play ? playNotes[play].fit : coach ? `${coach.name} favours ${coach.preferredPlay}.` : 'Use your standard offence.'}</span></label>}
-        {match.playbookEnabled && play && !watching && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
+        {match.playbookEnabled && play && !watching && !over && <p className="muted" role="status" aria-label="Set-play lineup fit">
           {pair ? `Pair on court next minute: ${pair.handler.name} → ${pair.receiver.name}.`
             : `No matching pair in this five. Look for ${playNotes[play].fit}.`}
         </p>}

@@ -15,7 +15,7 @@ import { ballPath, framing, huddle, jumpPath, playerPath, releaseAt, throwsLand,
 import { linesFor } from '../game/courtLines';
 import { lastPlay, playMeaning } from '../game/playMeaning';
 import { gameSoFar } from '../game/courtSummary';
-import { isPause, throwsMade, type CourtAction, type CourtFrame } from '../game/courtTape';
+import { endsInTheNet, isPause, throwsMade, type CourtAction, type CourtFrame } from '../game/courtTape';
 import type { KitPair } from '../game/fixtureUniforms';
 import type { PlayerBoxScore } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -143,7 +143,7 @@ function useMovement(frame: CourtFrame | undefined, last: Scene, before: Scene, 
     }
     move('[data-trace]',[{strokeDashoffset:1,opacity:0},{offset:releaseAt(before,scene),strokeDashoffset:1,opacity:.85},
       {offset:ball.at(-1)?.offset ?? .94,strokeDashoffset:0,opacity:.8},{offset:1,strokeDashoffset:0,opacity:.8}]);
-    if (frame.action.points) move('[data-flash]',[
+    if (endsInTheNet(frame.action)) move('[data-flash]',[
       {opacity:0,offset:0},{opacity:0,offset:.9},{opacity:1,offset:.95},{opacity:0,offset:1},
     ]);
     active.current = animations;
@@ -381,7 +381,7 @@ export function TacticalCourt(props: Props) {
                     pathLength={1} data-trace="" fill="none" stroke="#243040" strokeWidth="4" strokeLinecap="round" strokeDasharray="1" opacity=".8"/>}
                   {markers(scene)}
                   {!(solid && drawn) && <CourtCrew fixture={crew} moment={moment} progress={progress} pending={pending} paused={paused} quiet={quiet} duration={props.duration} clock={props.clock} iteration={props.iteration}/>}
-                  {a?.points ? <circle data-flash="" cx={ball[0]} cy={ball[1]} r="30" stroke="#ffed98" fill="#ffac51" opacity="0" strokeWidth="5"/> : null}
+                  {a && endsInTheNet(a) ? <circle data-flash="" cx={ball[0]} cy={ball[1]} r="30" stroke="#ffed98" fill="#ffac51" opacity="0" strokeWidth="5"/> : null}
                   <ellipse data-shadow="" style={{transform:translate(ball)}} cy="7" rx="11" ry="8" fill="#312311" opacity=".5"/>
                   <g data-ball="" style={{transform:translate(ball)}} stroke="#411e0c" strokeWidth="1.4">
                     <circle r="12" fill={'url(#'+uid+'ball)'} strokeWidth="2.5" />

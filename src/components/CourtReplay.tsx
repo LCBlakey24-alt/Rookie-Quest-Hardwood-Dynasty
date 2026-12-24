@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Film, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ShotReel } from '../game/shotFilm';
+import { linesFor } from '../game/courtLines';
 import { isScoring, transition } from '../game/courtMotion';
 import { regulationPeriods } from '../game/competitionRules';
 import { isCourtHighlight } from '../game/courtHighlights';
@@ -15,6 +16,7 @@ import { savedCourtGame } from './savedCourtGame';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
 import { TacticalCourt, type CourtGame } from './TacticalCourt';
+import { competitionAt } from '../data/competitions';
 import { sponsorFor } from '../data/sponsors';
 import { useReplayPartner } from './partnerDeals';
 import { ReplayPartnerCard } from './ReplayPartner';
@@ -93,7 +95,7 @@ export function Replay({ game, instant, reduced, coverage, close, reel, view }: 
   const prior = choices[current-1];
   // Players on the 3D court move at their real speed. The 2D board is quicker to read, so it keeps its shorter plays.
   const clock = pending && shown[0] === '3d'
-    ? realTime(transition(frames, position, prior ?? -1, frames[position], regulationPeriods(rules)/2)) : undefined;
+    ? realTime(transition(frames, position, prior ?? -1, frames[position], regulationPeriods(rules)/2, linesFor(competitionAt(game.home.id, rules)))) : undefined;
   // A rebound follows its miss without a wait.
   const flows = shown[0] === '3d' && next === position+1 && frames[next].action.kind === 'rebound';
   const duration = (clock ? clock.seconds*1000 : movementTime(frames[position], 'highlights', 'Medium')) / rate;

@@ -310,7 +310,9 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   const sourceVersion = Number.isInteger(save.version) ? Number(save.version) : 0;
   if (sourceVersion > SAVE_VERSION) return null;
   if (sourceVersion >= SAVE_VERSION && !isCareerHistory(save.careerHistory)) return null;
-  const history = isCareerHistory(save.careerHistory) ? save.careerHistory : { ...createEmptyCareerHistory(), formatsFrom: undefined };
+  const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
+  // A save with no history is an old one. It finishes its season on the schedule it began with.
+  if (history !== save.careerHistory) delete history.formatsFrom;
   const currentSeason = normaliseSeasonNumber(save.currentSeason);
   if (history.replayArchive !== undefined) {
     history.replayArchive = normaliseRecordingArchive(history.replayArchive, currentSeason);

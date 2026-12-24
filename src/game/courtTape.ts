@@ -45,6 +45,10 @@ export function throwsMade(a: Pick<CourtAction, 'attempts' | 'points' | 'made'>)
   return Array.from({ length: taken }, (_, i) => i < points);
 }
 
+/** Whether the ball is dropping through the ring as the action ends. Points alone cannot say: a trip to the line may score
+ * and still end with a miss. */
+export const endsInTheNet = (a: CourtAction) => a.kind === 'freeThrows' ? !!throwsMade(a).at(-1) : a.kind === 'make';
+
 type Lineups = { home: string[]; away: string[] };
 type Play = { index: number; action: CourtAction };
 export type CourtFrame = Lineups & Play & { period: number; homeScore: number; awayScore: number;

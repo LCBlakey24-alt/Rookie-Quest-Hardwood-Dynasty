@@ -302,3 +302,27 @@ test('in three dimensions recorded plays join up, nobody skates or spins, and th
   }
   assert.ok(held > 20000); assert.ok(stretched / planted < .0002, `${stretched} of ${planted} planted feet were out of reach`);
 });
+
+test('the ball only changes hands with a pass, even when a second chance restarts from a throw-in', () => {
+  const handed = (script, name) => script.touches.forEach((touch, i) => {
+    const next = script.touches[i + 1];
+    if (next && next.id !== touch.id) assert.ok(script.throws.some(t => t.by === touch.id && t.to === next.id && t.from >= touch.to - .1 && t.until <= next.from + .1), `${name}: ${touch.id} to ${next.id}`);
+  });
+  for (const { frame, script } of drawn) handed(script, `${frame.action.play.id} ${frame.index}`);
+  // The second try is fouled before the shot, so the same trip carries on from the side.
+  const put = recorded('putback', 0, 'rimCentre', 'rim', { kind: 'make', points: 2 }, { when: 'again' });
+  const foul = { side: 'away', kind: 'foul', playerId: guards[0], secondaryId: put.playerId, play: { id: 'putback', five, guards, when: 'again' } };
+  for (const seconds of [7, 9, 12]) {
+    const frames = [{ ...base, action: foul, beat: { from: 60, to: 57, whistle: 0 } }, { ...base, index: 1, homeScore: 2, action: put, beat: { from: 57, to: 57 - seconds, whistle: 0 } }];
+    const { from, scene: to } = transition(frames, 1, 0, frames[0], 2), script = drawnScript(from, to);
+    assert.notEqual(script.touches[0].id, put.playerId);
+    assert.equal(script.touches.at(-1).id, put.playerId);
+    handed(script, `after a throw-in, ${seconds} s`);
+  }
+});
+
+test('a trip to the line ends in the net only when the last throw goes in', () => {
+  const line = made => scene({ side: 'home', kind: 'freeThrows', playerId: 'a', attempts: made.length, points: made.filter(Boolean).length, made });
+  for (const made of [[true], [false, true], [true, true]]) assert.deepEqual(line(made).ball, orient(rim, true));
+  for (const made of [[false], [true, false], [true, true, false]]) assert.notDeepEqual(line(made).ball, orient(rim, true), made.join());
+});
