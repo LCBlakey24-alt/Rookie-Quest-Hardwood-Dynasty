@@ -64,7 +64,7 @@ test('longer world reports cover ages and costs, not just expensive star players
 test('regional coverage is saved at observation: four/eight/broad/full attributes and no exact ratings', async()=>{
  const {fullAttributeKeys,regionalAttributeKeys,observeAttributes}=await vite.ssrLoadModule('/src/game/scoutingAttributes.ts');
  const p=team.roster[0];
- for(const [weeks,size] of [[1,4],[2,8],[4,27],[8,45]]){
+ for(const [weeks,size] of [[1,4],[2,8],[4,30],[8,48]]){
   const keys=regionalAttributeKeys(p,weeks);
   assert.equal(keys.length,size);
   const bands=observeAttributes(p,keys,8,'test');
@@ -76,7 +76,8 @@ test('regional coverage is saved at observation: four/eight/broad/full attribute
  const restored=JSON.parse(JSON.stringify(done));
  assert.deepEqual(missionsFor(restored,team.id)[0].findings,original);
  assert.ok(original.every(f=>f.attributes.length===8));
- assert.equal(fullAttributeKeys.length,45);
+ assert.equal(fullAttributeKeys.length,48);
+ assert.equal(fullAttributeKeys.filter(k=>k.startsWith('tendency:')).length,3);
 });
 
 test('targeted regional assignment snapshots filters, preserves cost and capacity and reports only matching actual registrations',()=>{

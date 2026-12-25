@@ -402,6 +402,7 @@ export const courtPlans = {
       {id:'pop',by:'link',from:'lead',zones:{above:7,mid:3},beats:['tag','drop'],weight:27,moves:[['link',0,'shot','run'],['big',0,S.rblk,'cut']],passes:[['lead',.3,'link']]},
       {id:'pullUp',by:'lead',zones:{mid:5,above:5},beats:['under'],weight:20,moves:[['lead',0,'shot','dribble'],['big',0,S.ldunk,'cut']]},
       {id:'drive',by:'lead',zones:{rim:7,paint:3},beats:['switch','late'],weight:18,moves:[['lead',0,'shot','drive'],['big',0,S.ldunk,'run']]},
+      {id:'reject',by:'lead',zones:{rim:5,paint:3,mid:2},beats:['cheat'],weight:10,improvised:true,at:1.5,moves:[['lead',0,'shot','drive',[738,250]],['link',.2,S.rslot,'run'],['big',0,S.ldunk,'cut']]},
     ],
   },
   staggerScreen: {
@@ -444,7 +445,7 @@ export const courtPlans = {
     name:'5-out pass, cut and replace',note:'Five perimeter spots; the passer cuts, adjacent players fill vacated spots, then the cutter fills the opposite corner.',
     starts:{lead:S.top,big:S.rwing,wing:S.lwing,corner:S.rcor,link:S.lcor},
     moves:[['lead',.45,[805,273],'cut'],['wing',.45,[640,273],'run'],['link',.65,S.lwing,'run'],['lead',1.45,S.lcor,'run',[892,160]],['corner',.1,[868,485],'jog']],
-    passes:[['lead',.22,'big']],screens:[],read:1.3,reader:'big',looks:{trail:26,overplay:20,tag:22,single:20,late:12},weight:0,
+    passes:[['lead',.22,'big']],screens:[],read:1.3,reader:'big',looks:{trail:26,overplay:20,tag:22,single:20,late:12,collapse:12},weight:0,
     options:[
       {id:'giveBack',by:'lead',from:'big',zones:{rim:8,paint:2},beats:['trail','overplay','late'],weight:37,at:1.15,moves:[['lead',0,'shot','cut'],['wing',.1,S.top,'run']],passes:[['big',.2,'lead','bounce']]},
       {id:'swing',by:'wing',from:'big',zones:{above:1},beats:['tag','collapse'],weight:26,moves:[['wing',0,'shot','run'],['lead',0,S.lcor,'run']],passes:[['big',.3,'wing']]},
@@ -486,6 +487,7 @@ export const courtPlans = {
       {id:'drive',by:'wing',zones:{rim:6,paint:4},beats:['switch','late'],weight:24,moves:[['wing',0,'shot','drive'],['link',0,S.ldunk,'cut']]},
       {id:'pullUp',by:'wing',zones:{above:6,mid:4},beats:['drop','under'],weight:24,moves:[['wing',0,'shot','dribble'],['link',0,S.lblk,'cut']]},
       {id:'kick',by:'corner',from:'wing',zones:{corner:1},beats:['tag'],weight:19,moves:[['wing',0,[788,248],'drive'],['corner',0,'shot','jog']],passes:[['wing',.35,'corner']]},
+      {id:'reject',by:'wing',zones:{rim:5,paint:3,mid:2},beats:['cheat'],weight:11,improvised:true,at:2.1,moves:[['wing',0,'shot','drive',[765,150]],['link',.2,S.lelb,'run']]},
     ],
   },
   putback: {
