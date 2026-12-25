@@ -62,6 +62,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/startup_intro.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/title_practice.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/expanded_playbook.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/rotation_timeline.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/report_issue.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/sponsor_fixed_terms.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/theme_nights.py
@@ -127,6 +128,13 @@ jobs:
           path: /tmp/hardwood-practice-previews/*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Keep rotation previews
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Hardwood-Rotation-Previews
+          path: /tmp/hardwood-rotation-previews/*.png
+          if-no-files-found: ignore
       - name: Keep playbook previews
         if: always()
         uses: actions/upload-artifact@v4

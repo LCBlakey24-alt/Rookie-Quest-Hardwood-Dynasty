@@ -1,3 +1,4 @@
+import { athleticLoss, preCurveOverall } from './careerAging';
 import { teamTrainingBonus } from './teamTrainingProgress';
 import type { Player } from '../types/basketball';
 import type { PlayerSkills, ShotZone } from './playerSkills';
@@ -140,18 +141,18 @@ export function detailedSkills(player: Player, base: PlayerSkills): DetailedSkil
   const big = player.position === 'C' || player.position === 'PF';
   const guard = player.position === 'PG' || player.position === 'SG';
   const score = (key: keyof DetailedSkills, value: number) => clamp(Math.round(value + (stableNumber(player.id, key) % 15 - 7) + teamTrainingBonus(player, key)), 25, 99);
-  const ovr = player.overall;
+  const ovr = preCurveOverall(player), loss=athleticLoss(player);
   return {
-    speedWithBall: score('speedWithBall', .6 * ovr + .4 * base.handle + (guard ? 4 : big ? -4 : 0)),
-    speedOffBall: score('speedOffBall', ovr + (guard ? 5 : big ? -4 : 0)),
-    acceleration: score('acceleration', ovr + (guard ? 4 : big ? -3 : 0) + (player.archetype === 'Slasher' ? 5 : 0)),
-    vertical: score('vertical', ovr + (player.archetype === 'Rim Protector' || player.archetype === 'Slasher' ? 6 : 0)),
-    strength: score('strength', ovr + (big ? 9 : guard ? -6 : 0)),
-    lateral: score('lateral', .5 * ovr + .5 * base.perimeter + (guard ? 4 : big ? -4 : 0)),
-    insideDefence: score('insideDefence', .35 * ovr + .65 * base.protect + (big ? 3 : 0)),
-    postDefence: score('postDefence', .3 * ovr + .7 * base.protect + (big ? 8 : -5)),
+    speedWithBall: score('speedWithBall', .6 * (ovr-loss) + .4 * base.handle + (guard ? 4 : big ? -4 : 0)),
+    speedOffBall: score('speedOffBall', ovr-loss + (guard ? 5 : big ? -4 : 0)),
+    acceleration: score('acceleration', ovr-loss + (guard ? 4 : big ? -3 : 0) + (player.archetype === 'Slasher' ? 5 : 0)),
+    vertical: score('vertical', ovr-loss + (player.archetype === 'Rim Protector' || player.archetype === 'Slasher' ? 6 : 0)),
+    strength: score('strength', ovr-.55*loss + (big ? 9 : guard ? -6 : 0)),
+    lateral: score('lateral', .5 * (ovr-loss) + .5 * base.perimeter + (guard ? 4 : big ? -4 : 0)),
+    insideDefence: score('insideDefence', .35 * (ovr-loss) + .65 * base.protect + (big ? 3 : 0)),
+    postDefence: score('postDefence', .3 * (ovr-.55*loss) + .7 * base.protect + (big ? 8 : -5)),
     blocking: score('blocking', base.protect + (player.archetype === 'Rim Protector' ? 6 : 0)),
-    stealing: score('stealing', .45 * ovr + .55 * base.perimeter + (player.archetype === 'Lockdown Defender' ? 5 : 0)),
+    stealing: score('stealing', .45 * (ovr-loss) + .55 * base.perimeter + (player.archetype === 'Lockdown Defender' ? 5 : 0)),
     shortPass: score('shortPass', base.pass + 2),
     longPass: score('longPass', base.pass + (player.archetype === 'Floor General' ? 7 : 0)),
     bouncePass: score('bouncePass', base.pass + (player.archetype === 'Playmaking Big' ? 7 : 0)),

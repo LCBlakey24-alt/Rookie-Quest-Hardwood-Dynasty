@@ -12,7 +12,7 @@ export function projectOffseasonRoster(current: Team) {
     if (playerRetiresThisOffseason(player)) { retiring.push(player); return []; }
     const contract = nextSeasonDeal(player, team);
     if (!contract) { departing.push(player); return []; }
-    const { nextSeasonContract: _agreed, ...carry } = ageCareerPlayer(player);
+    const { nextSeasonContract: _agreed, ...carry } = ageCareerPlayer(player,true);
     return [{ ...carry, contract, fatigue: 0 }];
   });
   const nextTeam = { ...team, roster };

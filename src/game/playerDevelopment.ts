@@ -1,4 +1,5 @@
 import type { Player, PlayerDevelopmentChange, RotationPlan, Team } from '../types/basketball';
+import {ageCurveDevelopmentMultiplier} from './careerAging';
 import {reviewPeakForecast} from './peakForecast';
 import type { PlayerBoxScore } from './simulateGame';
 import { getRotationEntry, normaliseRotation } from './rotation';
@@ -62,7 +63,7 @@ function applyProgress(player: Player, progressGain: number) {
 function calculateProgressGain(player: Player, minutes: number) {
   if (player.overall >= player.potential) return 0;
 
-  const ageMultiplier = player.age <= 20
+  const ageMultiplier = ageCurveDevelopmentMultiplier(player) ?? (player.age <= 20
     ? 1.45
     : player.age <= 23
       ? 1.25
@@ -70,7 +71,7 @@ function calculateProgressGain(player: Player, minutes: number) {
         ? 0.9
         : player.age <= 30
           ? 0.45
-          : 0.15;
+          : 0.15);
   const potentialGap = Math.max(0, player.potential - player.overall);
   const potentialMultiplier = 1 + Math.min(0.55, potentialGap / 35);
   const minutesMultiplier = minutes >= 28

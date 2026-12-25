@@ -1,0 +1,40 @@
+name: Scouting public evidence browser
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  scout-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'playwright==1.62.0'
+          python -m playwright install --with-deps chromium
+      - name: Verify actual stock player's public and contradictory scout profile
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/scout-profile-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/scout-profile-preview.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+          GAME_URL=http://127.0.0.1:4173 SCOUT_EVIDENCE_SCREENSHOT_DIR=/tmp/scout-evidence-previews python -u test/browser/scouting_public_evidence.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Scouting-Public-Evidence-Previews
+          path: /tmp/scout-evidence-previews/*.png
+          if-no-files-found: warn
+          retention-days: 7

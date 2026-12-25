@@ -1,3 +1,4 @@
+import { athleticLoss, technicalLoss, preCurveOverall } from './careerAging';
 import type { Player } from '../types/basketball';
 
 export type PlayerAttributes = {
@@ -41,7 +42,12 @@ const archetypeAdjustments: Partial<Record<Player['archetype'], Partial<PlayerAt
 };
 
 export function derivePlayerAttributes(player: Player): PlayerAttributes {
-  const base = createBaseAttributes(player.overall, player.form, player.morale);
+  const base = createBaseAttributes(preCurveOverall(player), player.form, player.morale);
+  const a=athleticLoss(player), t=technicalLoss(player);
+  for(const key of ['finishing','rebounding','interiorDefence','perimeterDefence','athleticism','stamina'] as const)base[key]-=a;
+  for(const key of ['shooting','passing'] as const)base[key]-=t;
+  base.ballHandling-=.65*a+.35*t;
+  for(const key of ['basketballIq','discipline','clutch'] as const)base[key]-=.25*t;
   const combinedAdjustments = mergeAdjustments(
     positionAdjustments[player.position],
     archetypeAdjustments[player.archetype],

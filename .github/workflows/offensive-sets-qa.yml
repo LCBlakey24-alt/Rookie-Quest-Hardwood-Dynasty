@@ -1,0 +1,44 @@
+name: Additional offensive sets QA
+on:
+  pull_request:
+    paths:
+      - 'src/game/tactics.ts'
+      - 'src/game/playbook.ts'
+      - 'src/game/courtActions.ts'
+      - 'src/game/courtReads.ts'
+      - 'test/browser/expanded_playbook.py'
+      - '.github/workflows/offensive-sets-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  set-play-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test test/court-plays.test.mjs test/expanded-playbook.test.mjs
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Actual career playbook all desktop and landscape viewports
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/hardwood-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/hardwood-preview.log' EXIT
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/expanded_playbook.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Additional-Playbook-Previews
+          path: /tmp/hardwood-playbook-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7

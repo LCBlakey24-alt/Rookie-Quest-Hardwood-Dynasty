@@ -3,18 +3,18 @@
 .lineup-board-heading h3,.lineup-bench h4,.lineup-reserves h4 {margin:0;}
 .lineup-hint {margin:.3rem 0;color:var(--ui-10);}
 .lineup-board-grid {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:.5rem;align-items:start;}
-.lineup-full-court {position:relative;aspect-ratio:1.65;min-width:0;max-height:17rem;}
+.lineup-full-court {position:relative;min-width:0;width:min(100%,31rem);justify-self:center;align-self:start;box-shadow:0 .4rem 1rem #0005;border-radius:.35rem;}
 .lineup-full-court svg {width:100%;height:100%;display:block;position:absolute;inset:0;}
-.lineup-court-players {position:absolute;inset:.25rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,1fr);gap:.25rem;align-items:center;}
-.lineup-court-players [data-slot="0"] {grid-area:1/2;}
-.lineup-court-players [data-slot="1"] {grid-area:2/1;}
-.lineup-court-players [data-slot="2"] {grid-area:2/3;}
-.lineup-court-players [data-slot="3"] {grid-area:3/1;}
-.lineup-court-players [data-slot="4"] {grid-area:3/3;}
+.lineup-court-players {position:absolute;inset:0;pointer-events:none;}.lineup-court-players>div{position:absolute;transform:translate(-50%,-50%);width:19%;pointer-events:auto;}
+.lineup-court-players [data-slot="0"] {left:55%;top:50%;}
+.lineup-court-players [data-slot="1"] {left:69%;top:20%;}
+.lineup-court-players [data-slot="2"] {left:69%;top:80%;}
+.lineup-court-players [data-slot="3"] {left:82%;top:37%;}
+.lineup-court-players [data-slot="4"] {left:82%;top:64%;}
 .lineup-board button {min-width:0;background:var(--ui-3);color:var(--ui-11);border:1px solid var(--ui-7);border-radius:.3rem;padding:.24rem .35rem;font:inherit;cursor:pointer;}
 .lineup-board button[aria-pressed=true] {border-color:var(--club-accent);outline:2px solid var(--club-accent);}
 .lineup-board button:disabled {opacity:.45;cursor:default;}
-.lineup-court-players button {width:100%;background:#0b1424e8;text-align:center;color:white;}
+ .lineup-court-players button {width:100%;background:#111b2ae8;text-align:center;color:white;border:1px solid #ffffff8a;box-shadow:0 2px 5px #0006;padding:.1rem .2rem;}.lineup-court-players button b{font-size:clamp(.6rem,1.08vw,.85rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lineup-court-players button small{font-size:clamp(.60rem,.95vw,.75rem);white-space:nowrap}.lineup-slot-position{color:#f9c77f;font-weight:800!important}.lineup-pages{display:flex;align-items:center;gap:.3rem;justify-content:center}
 .lineup-board button small {display:block;font-size:.72rem;font-weight:400;}
 .lineup-board button b {display:block;font-size:.85rem;overflow-wrap:anywhere;}
 .lineup-bench {display:grid;gap:.2rem;}
@@ -31,7 +31,7 @@
  :root[data-text-size="100"] .gm-club-title p {margin-top:.12rem;}
  :root[data-text-size="100"] .tactics-screen {gap:.35rem;}
  :root[data-text-size="100"] .tactics-screen .screen-heading {padding-block:.2rem;}
- :root[data-text-size="100"] .lineup-full-court {max-height:15rem;}
+ :root[data-text-size="100"] .lineup-full-court {width:min(100%,27rem);}
 }
 @media(max-width:700px){.lineup-board-grid{grid-template-columns:1fr}.lineup-full-court{max-height:unset;}}
 /* Keep Continue in the calendar, not floating on top of a bench or sponsor tile. */
@@ -50,4 +50,39 @@
   }
   :root[data-text-size="100"] body:not(.density-tv) .app-shell .content-area:has(.gm-continue-dock) {padding-bottom:1rem;}
   :root[data-text-size="100"] body:not(.density-tv) .gm-calendar-strip .gm-calendar-days {grid-template-columns:repeat(7,minmax(0,1fr));}
+}
+
+@media(max-height:500px) and (orientation:landscape){.lineup-board-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.lineup-full-court{width:min(100%,22rem)}.lineup-court-players>div{width:21%}.lineup-board button{padding:.1rem .2rem}.lineup-bench-row{grid-template-columns:1.5rem minmax(0,1fr) auto auto auto}.lineup-board button b{font-size:.72rem}.lineup-board button small{font-size:.62rem}.lineup-court-players button b{font-size:.66rem}.lineup-court-players button small{font-size:.60rem}.lineup-hint{font-size:.72rem}.lineup-board-heading h3{font-size:.84rem}.lineup-board-grid{gap:.35rem}}
+.lineup-side{display:grid;gap:.2rem;min-width:0}.lineup-side-tabs{display:flex;gap:.25rem;align-items:center}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+ :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .lineup-board{padding:.25rem .4rem;gap:.2rem;margin:0}
+ :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .lineup-board button{min-height:44px;padding:.1rem .25rem}
+ :root[data-text-size="100"] .tactics-screen[data-tactics-focus] .lineup-board-heading{gap:.25rem}
+ :root[data-text-size="100"] .tactics-screen[data-tactics-focus] .lineup-hint{margin:0;line-height:1.1}
+ .lineup-side .lineup-bench,.lineup-side .lineup-reserves{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.15rem;margin:0}
+ .lineup-side :is(.lineup-bench,.lineup-reserves)>h4{grid-column:1;grid-row:1}
+ .lineup-side :is(.lineup-bench,.lineup-reserves)>.lineup-pages{grid-column:2;grid-row:1;justify-content:end}
+ .lineup-side :is(.lineup-bench-row,.lineup-reserves>div){grid-column:1/-1}
+ .lineup-side .lineup-pages button{min-width:44px}
+ .lineup-side .lineup-bench-row>button:not(:first-of-type),.lineup-side .lineup-reserves>div>button:last-child{min-width:44px}
+ .lineup-court-players button{min-width:44px}
+}
+
+/* Keep the instructional hint on the same row as the existing lineup header
+   on short landscapes; every action remains visible and 44px high. */
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+ :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .lineup-board{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-content:start;align-items:center;gap:.15rem .35rem}
+ .lineup-board-heading{grid-column:1;grid-row:1}
+ .lineup-hint{grid-column:2;grid-row:1}
+ .lineup-board-grid{grid-column:1/-1}
+}
+
+/* A short landscape uses 44px-high cards: distribute the five lineup
+   slots across the court instead of overlapping adjacent frontcourt roles. */
+@media(max-height:500px) and (orientation:landscape){
+ .lineup-court-players [data-slot="0"] {left:40%;top:50%;}
+ .lineup-court-players [data-slot="1"] {left:63%;top:18%;}
+ .lineup-court-players [data-slot="2"] {left:63%;top:82%;}
+ .lineup-court-players [data-slot="3"] {left:86%;top:33%;}
+ .lineup-court-players [data-slot="4"] {left:86%;top:67%;}
 }

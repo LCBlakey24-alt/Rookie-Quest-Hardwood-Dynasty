@@ -133,6 +133,7 @@ export type CareerHistory = {
   fixtureUniforms?: import('../game/fixtureUniforms').FixtureUniforms;
   matchdayTicket?: TicketSelection;
   arenas?: Record<string, import('../game/arenaOperations').Arena>;
+  rivalVenueDevelopment?: import('../game/rivalVenueDevelopment').RivalVenueLedger;
   matchdayReceipts?: GateReceipt[];
   ownerFinance?: import('../game/ownerFinance').OwnerFinanceLetter[];
   matchdayWageAward?: { clubId: string; amount: number };
@@ -154,6 +155,8 @@ export type CareerHistory = {
   prospectIntakeSeason?: number;
   talentSeed?: number;
   peakForecastVersion?: 1;
+  /** First season in which the pro aging curve was actually applied. */
+  agingCurveStartSeason?: number;
   postseasonConditionVersion?: 1;
   retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];
   marketDecisions?: MarketDecision[];

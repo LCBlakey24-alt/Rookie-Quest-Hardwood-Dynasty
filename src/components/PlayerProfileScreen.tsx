@@ -1,3 +1,4 @@
+import { peakAgeEstimate } from '../game/careerAging';
 import { transferAgent } from '../game/transferAgents';
 import { clubPlayerTotals, nextTarget } from '../game/clubStory';
 import { activePair, otherMember, playerPersonality, playerTrust, roomState } from '../game/dressingRoom';
@@ -96,6 +97,7 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
   const slot = data.rotation.find((entry) => entry.playerId === player.id);
   const role = resolvedRole(player, data.playerRoles?.[player.id],true);
   const style = offensiveFitReport(player);
+  const expectedAge=peakAgeEstimate(player,team.roster.some(p=>p.id===player.id));
   const fitness = player.injury ? `${player.injury.severity}: ${player.injury.type}` : (player.fatigue ?? 0) >= 65 ? 'Tired' : 'Available';
 
   return (
@@ -124,7 +126,7 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
         <div className="gm-profile-summary">
           <div className="gm-profile-ratings" aria-label="Overall and expected peak">
             <div><span>Overall</span><strong>{player.overall}</strong></div>
-            <div><span>Expected Peak</span><strong>{player.potential}</strong></div>
+            <div><span>Expected Peak{expectedAge?' · '+expectedAge:''}</span><strong>{player.potential}</strong></div>
           </div>
           {room && <button type="button" className="gm-profile-button gm-profile-action" disabled={room.blocked}
             onClick={() => room.onTalk(player.id)}><MessagesSquare size={17} aria-hidden="true" /> One-to-one</button>}

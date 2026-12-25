@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  button=lambda n:p.get_by_role('button',name=n,exact=True)
  for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
  panel=p.locator('.match-view')
- select3d=panel.get_by_role('button',name='3D match')
+ select3d=panel.get_by_role('button',name='3D Court')
  expect(select3d).to_be_disabled()
  button('Retry 3D check').click();expect(select3d).to_be_disabled();expect(p.get_by_text('WebGL 2 is still unavailable',exact=False)).to_be_visible()
  p.evaluate('window.blockGraphics=false');button('Retry 3D check').click();expect(select3d).to_be_enabled()

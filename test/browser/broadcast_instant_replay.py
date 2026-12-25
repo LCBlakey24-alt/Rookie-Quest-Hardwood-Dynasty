@@ -21,7 +21,7 @@ def check(browser, width, height, force_flat):
     open_match(page)
     stage=page.get_by_role('region',name='Tactical court',exact=True).locator('.court-stage')
     if not force_flat:
-        stage.get_by_role('button',name='3D Lite court').click()
+        stage.get_by_role('button',name='Reduce 3D effects').click()
         expect(stage).to_have_attribute('data-dimension','3d',timeout=60000)
         stage.get_by_label('Court camera').select_option('tactical')
     else:

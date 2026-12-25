@@ -1,3 +1,4 @@
+import {validCurve} from './careerAging';
 import type { Player } from '../types/basketball';
 import type { PlayerBoxScore } from './simulateGame';
 
@@ -37,10 +38,11 @@ export function reviewPeakForecast(player:Player,{season,fixtureId,line}:Context
  if(next.observations<8)return {...player,peakForecast:next};
  const training=Math.max(0,points(player)-prior.trainingBaseline);
  const adjusted=next.signal+Math.min(4,training*.75);
- const agePenalty=player.age>=32?2:player.age>=28?1:0;
+ const curve=validCurve(player);
+ const agePenalty=curve?(player.age>=curve.peakAge+1?2:player.age>=curve.peakAge-2?1:0):(player.age>=32?2:player.age>=28?1:0);
  const ceiling=Math.min(99,prior.original+12);
  let peak=player.potential;
- if(adjusted>=7+agePenalty&&next.injuryObservations<=2&&player.age<33)peak=Math.max(peak,Math.min(ceiling,peak+1));
+ if(adjusted>=7+agePenalty&&next.injuryObservations<=2&&player.age<(curve?curve.peakAge+3:33))peak=Math.max(peak,Math.min(ceiling,peak+1));
  else if(adjusted<=-6||next.injuryObservations>=5)peak=Math.max(player.overall,peak-1);
  const updated={...next,observations:0,signal:0,injuryObservations:0,trainingBaseline:points(player),
   ...(peak!==player.potential?{lastChange:{season,from:player.potential,to:peak,

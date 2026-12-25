@@ -53,18 +53,18 @@ with sync_playwright() as pw:
     stage, speed, coverage = page.locator('.court-panel .court-stage'), page.get_by_label('Playback speed'), page.get_by_label('Court coverage')
 
     # This machine draws in software, so the 2D court opens, and the 3D choice says it may be slow. Nothing is saved yet.
-    pressed('2D court'); pressed('3D match', False); pressed('Highlights'); pressed('Every play', False)
-    expect(choice('3D match')).to_contain_text('may be slow')
+    pressed('2D Court'); pressed('3D Court', False); pressed('Highlights'); pressed('Every play', False)
+    expect(choice('3D Court')).to_contain_text('may be slow')
     expect(speed).to_have_value('Medium')
     assert page.evaluate(SAVED) == [None, None, None]
     quick = minutes(panel, 'Every play'), minutes(panel, 'Highlights')
     assert quick[0] > quick[1] * 2, quick
 
     # The 3D match brings real time with it for someone who never picked a speed. The switch above the court agrees.
-    choice('3D match').click()
+    choice('3D Court').click()
     expect(stage).to_have_attribute('data-dimension', '3d', timeout=60000)
-    pressed('3D match'); pressed('2D court', False)
-    expect(stage.get_by_role('button', name='3D court')).to_have_attribute('aria-pressed', 'true')
+    pressed('3D Court'); pressed('2D Court', False)
+    expect(stage.get_by_role('button', name='3D Court')).to_have_attribute('aria-pressed', 'true')
     expect(speed).to_have_value('Real time')
     real = minutes(panel, 'Every play'), minutes(panel, 'Highlights')
     assert real[0] > quick[0] * 1.6 and 15 < real[0] < 40, (quick, real)
@@ -90,8 +90,8 @@ with sync_playwright() as pw:
     assert abs(ball['progress'] - ball['time'] / ball['duration']) > .0001, 'time does not bend: ' + str(ball)
     score = page.locator('.broadcast-board').inner_text()
     # Changing the speed or the view keeps the very same moment of the play.
-    for change in (lambda: speed.select_option('Fast'), lambda: speed.select_option('Real time'), lambda: stage.get_by_role('button', name='2D court').click(),
-                   lambda: speed.select_option('Slow'), lambda: speed.select_option('Real time'), lambda: stage.get_by_role('button', name='3D court').click()):
+    for change in (lambda: speed.select_option('Fast'), lambda: speed.select_option('Real time'), lambda: stage.get_by_role('button', name='2D Court').click(),
+                   lambda: speed.select_option('Slow'), lambda: speed.select_option('Real time'), lambda: stage.get_by_role('button', name='3D Court').click()):
         change()
         page.wait_for_timeout(150)
         now = page.evaluate(BALL)

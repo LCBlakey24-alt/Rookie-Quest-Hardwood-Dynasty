@@ -7,11 +7,13 @@ import type { Fixture, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import type { CollegeGame } from './collegeCompetition';
 import type { IberianMove } from './iberianPyramid';
-import { quarterLength, regulationPeriods, seededDrawKey } from './competitionRules';
-import { createSeededRng } from './rng';
+import { seededDrawKey } from './competitionRules';
+import { stockStrength, worldFixtureScore } from './worldScoreModel';
+import { supportFacilities, venueClasses } from './arenaDevelopment';
+import { fixtureDate } from './fixtureCalendar';
 
 type WorldNewsHistory = Pick<CareerHistory, 'iberianLastMovement' | 'iberianPyramid' |
-  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket' | 'portraitCohort' | 'worldSocial'>;
+  'collegeBasketball' | 'nablDraftArchive' | 'formerManagedClubs' | 'nablCouncil' | 'transferMarket' | 'portraitCohort' | 'worldSocial' | 'arenas' | 'rivalVenueDevelopment'>;
 
 type WorldScore = {
   id: string; league: LeagueKey; competition: string; region: string; round: number; season: number;
@@ -51,11 +53,6 @@ const headlineLeagues: readonly (readonly LeagueKey[])[] = [
   ['NABL', 'BPL', 'APL'], ['FPL', 'GBL', 'TSL'], ['JPL', 'KPL', 'CPL'], ['OPS'],
 ];
 
-function stockStrength(team: Team) {
-  const scores = team.roster.map(({ overall }) => overall).filter(Number.isFinite).sort((a, b) => b - a).slice(0, 8);
-  return scores.length ? scores.reduce((sum, grade) => sum + grade, 0) / scores.length : 70;
-}
-
 /** This isolated score model cannot consume managed match RNG, record results,
  * award trophies, move players, or generate an outside league table. */
 export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: number | undefined, progress: number | undefined): WorldScore[] {
@@ -80,18 +77,7 @@ export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: 
     const home = competition.teams.find(team => team.id === fixture.homeTeamId);
     const away = competition.teams.find(team => team.id === fixture.awayTeamId);
     if (!home || !away) return [];
-    const rng = createSeededRng(seededDrawKey(`${seed}:${season}:${league}`, `world-score:${fixture.id}`));
-    const time = quarterLength(competition.id) * regulationPeriods(competition.id);
-    const tempo = time * 2.06 + (rng() - .5) * 14;
-    const edge = Math.max(-18, Math.min(18, (stockStrength(home) - stockStrength(away)) * .9))
-      + (fixture.neutralVenue ? 0 : 3);
-    const points = (advantage: number) => Math.max(48, Math.round(tempo + advantage + (rng() + rng() - 1) * 18));
-    let homeScore = points(edge / 2), awayScore = points(-edge / 2);
-    if (homeScore === awayScore) {
-      const homeWin = rng() < Math.max(.2, Math.min(.8, .5 + edge / 100));
-      if (homeWin) homeScore += 2;
-      else awayScore += 2;
-    }
+    const { homeScore, awayScore } = worldFixtureScore(league, season, seed, fixture, stockStrength(home), stockStrength(away));
     return [{ id: fixture.id, league, competition: competition.title, region: competition.region, round, season,
       home: home.name, away: away.name, homeScore, awayScore }];
   });
@@ -101,6 +87,20 @@ export function worldScoreboard(managedLeague: LeagueKey, season: number, seed: 
 export function worldNews({ history, team, league, season, eligibleMarket = [], collegeSeed, worldSeed, worldProgress }: WorldNewsInput): WorldNews {
   const news: WorldNews = { scoreboard: worldScoreboard(league, season, worldSeed, worldProgress),
     movements: [], marketLeads: [], collegeLeads: [], stories: socialState(history).stories.filter(s=>s.season<=season).slice(0,80) };
+  // Announcements are derived only from actual signed AI projects, not predicted results.
+  const venueLedger=history.rivalVenueDevelopment;
+  if(venueLedger?.version===1 && venueLedger.through===season-1) {
+    const announcements:SocialStory[]=Object.entries(venueLedger.clubs).flatMap(([clubId,record])=>{
+      const project=history.arenas?.[clubId]?.site?.project;
+      const name=history.formerManagedClubs?.[clubId]?.name??clubsById.get(clubId)?.name;
+      if(!name||record.lastProjectSeason!==venueLedger.through||project?.stage!=='building'||!venueClasses[project.target]||!Number.isSafeInteger(project.deadline)||project.deadline<0||project.deadline>3_000_000)return [];
+      const details=(project.quote?.facilities??[]).map(key=>supportFacilities[key]?.name).filter(Boolean).join(', ');
+      const planned=project.retrofit?details:venueClasses[project.target].name+(details?' with '+details:'');
+      if(!planned)return [];
+      return [{id:`venue:${season}:${clubId}`,season,kind:'official' as const,clubId,title:`${name} announce venue investment`,author:`${name} · Club news`,body:`The board has signed a project for ${planned.toLowerCase()}. Construction is scheduled to finish ${fixtureDate(project.deadline,true)}; the current venue remains in use until then.`}];
+    }).slice(0,8);
+    if(announcements.length)news.stories=[...announcements,...(news.stories??[])].slice(0,80);
+  }
   // A connected fictional reporter can hear that a club has made an approach.
   // Never publish its private terms, status, medical information or final consent.
   const offer=history.transferMarket?.offer;

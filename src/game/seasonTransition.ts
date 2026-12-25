@@ -1,3 +1,4 @@
+import { advanceRivalVenues } from './rivalVenueDevelopment';
 import { openingReputation, seasonReputations, storeReputations, withReputation } from './clubReputation';
 import { transferBook, transferMoves, type LoanReport } from './transferBook';
 import { earnedDevelopment, loanTraining } from './loanDevelopment';
@@ -131,7 +132,8 @@ export function startNextSeason(input: SeasonFinish) {
   if (isNabl && history.nablDraft?.season === season && !draftComplete(history.nablDraft)) return null;
   const loans = team.loanedOut?.length || team.roster.some(p => p.loan) ? settleLoans(input) : undefined;
   const projection = projectOffseasonRoster(loans?.managed ?? team);
-  const rights = isNabl ? availableRookieRights(history,season) : [];
+  const agingCurveStartSeason=history.agingCurveStartSeason??season+1;
+  const rights = isNabl ? availableRookieRights({...history,agingCurveStartSeason},season) : [];
   // A departing GM is not forced to renew their former employer's contracts.
   const leavingClub = input.dismissed === true;
   if (!leavingClub && rosterWithRookies(projection.team,rights,season+1).roster.length < MIN_ROSTER_SIZE) return null;
@@ -140,11 +142,15 @@ export function startNextSeason(input: SeasonFinish) {
     season, seed: input.talentSeed ?? history.talentSeed ?? 0, clubId: team.id, standings,
     seasonComplete: true, advice: 'No recommendation',
   }) : retained;
+  // Recorded boundary prevents replaying a new curve over old foreign seasons.
+  // Copy retained state instead of mutating the restored career.
+  const agingHistory={...settledHistory,agingCurveStartSeason};
+  if(agingHistory.nablRookieRights)agingHistory.nablRookieRights=agingHistory.nablRookieRights.map(r=>({...r,agingCurveStartSeason}));
   const collegeRecap = recapCollegeSeason(collegeBasketball);
-  if (collegeRecap) settledHistory.lastCollegeBasketball = collegeRecap;
-  else if (collegeBasketball) settledHistory.collegeBasketball = collegeBasketball;
+  if (collegeRecap) agingHistory.lastCollegeBasketball = collegeRecap;
+  else if (collegeBasketball) agingHistory.collegeBasketball = collegeBasketball;
   const plan = offseasonCamp?.season === season ? offseasonCamp : undefined;
-  const consolidated = { ...settledHistory, developmentFund: { season, balance: budgetForCamp(settledHistory, season) } };
+  const consolidated = { ...agingHistory, developmentFund: { season, balance: budgetForCamp(agingHistory, season) } };
   const camp = plan ? completeDevelopmentCamp({ team, returning: projection.team,
     plan: plan.provider ? plan : { ...plan, provider: 'club', focus: ['weakHand'] },
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })
@@ -202,8 +208,10 @@ export function startNextSeason(input: SeasonFinish) {
     ...seasonReputations(season, judged, moved?.companionStandings ?? [])];
   const ours = reputations.find(({ clubId }) => clubId === team.id);
   const nextTeam = ours ? { ...returning, openingReputation: openingReputation(team), reputation: ours.after } : returning;
+  const withVenues=advanceRivalVenues(withPublicStats,history,season,team,history.talentSeed??input.talentSeed??0,standings,
+    moved?{league:moved.companionLeague,table:moved.companionStandings}:undefined,input.clubs);
   const completedHistory = {
-    ...storeReputations(pruneRoom(withPublicStats, returning, season + 1), judged, reputations, team.id),
+    ...storeReputations(pruneRoom(withVenues, returning, season + 1), judged, reputations, team.id),
     ...(book && { transferMarket: book }),
     rivalWorkload: loans?.workload,
     ...(moved ? { iberianPyramid: moved.membership,

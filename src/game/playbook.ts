@@ -23,6 +23,12 @@ const sources = {
   post: {name:'USA Basketball — post entry',url:'https://www.usab.com/news/2014/01/point-guards-guide-to-feeding-the-post'},
   clinics: {name:'FIBA WABC — coaching clinics',url:'https://about.fiba.basketball/en/wabc-videos'},
   zone: {name:'USA Basketball — zone attack guidance',url:'https://www.usab.com/news/2014/07/ask-the-expert-reducing-turnovers'},
+  chicago: {name:'Denver Nuggets — Chicago action',url:'https://www.nba.com/nuggets/news/julian-strawther-is-a-name-to-watch-there-are-a-lot-more-layers-to-my-game-2'},
+  iverson: {name:'NBA Film Study — Iverson cut into pick-and-roll',url:'https://www.nba.com/news/film-study-sixers-hawks-game-7-preview'},
+  pistol: {name:'NBA Film Study — sideline pistol action',url:'https://www.nba.com/news/film-study-jimmy-butler-shooting-good-combination-miami-heat'},
+  ghost: {name:'Orlando Magic — ghost screen and pop',url:'https://www.nba.com/magic/news/orlando-magic-came-through-in-the-clutch-in-victory-over-milwaukee-bucks-20250309'},
+  ucla: {name:'NBA Power Rankings Notebook — UCLA cut',url:'https://www.nba.com/news/power-rankings-notebook-2021-22-week-12'},
+  wedge: {name:'NBA Film Study — wedge screen',url:'https://www.nba.com/news/film-study-ja-morant-grizzlies-paint'},
   advance: {name:'USA Basketball — leading the receiver',url:'https://www.usab.com/news/2014/01/3-tips-for-passing-with-touch'},
 } as const;
 type Note = { description: string; fit: string; plan: CourtPlanId; when: string; risk: string; source: typeof sources[keyof typeof sources] };
@@ -49,6 +55,12 @@ export const playNotes: Record<SetPlay, Note> = {
   'Stagger Screens': {description:'A shooter uses two successive off-ball screens before catching or curling.',fit:'Passer, shooter and two screeners',plan:'staggerScreen',when:'The shooter’s defender trails the first screen.',risk:'Switching and denying the route can remove the catch.',source:sources.stagger},
   'High-Low Post': {description:'Pass through the high post and look for a low-post seal.',fit:'Passing frontcourt player and strong interior finisher',plan:'highLow',when:'The interior defender is behind a teammate with position.',risk:'Fronting or crowded help can intercept the entry.',source:sources.post},
   'Hammer': {description:'Drive baseline while a weak-side screen opens the opposite corner.',fit:'Baseline creator and corner shooter',plan:'hammer',when:'Help collapses on a baseline drive.',risk:'The cross-court pass is difficult under pressure.',source:sources.hammer},
+  'Chicago Action': {description:'A wing climbs off a down screen, then takes a hand-off from the big.',fit:'Shooting wing with a passing big',plan:'chicagoAction',when:'A trailing defender has to navigate a second action.',risk:'Switching both exchanges can stop the shooter; read the cutter or roll.',source:sources.chicago},
+  'Iverson Cut': {description:'A guard crosses the elbows off two off-ball screens before receiving into a ball screen.',fit:'Mobile scoring guard, two usable screeners',plan:'iversonCut',when:'Ball denial makes a stationary wing catch difficult.',risk:'Switching or top-locking the cross-court cut can disrupt the entry.',source:sources.iverson},
+  'Pistol': {description:'A guard-to-guard side exchange leads to a quick sideline ball screen.',fit:'Two creators or a guard and moving wing',plan:'pistolAction',when:'Early offence has a clear side of the floor.',risk:'A sideline trap or defender under the screen reduces the drive.',source:sources.pistol},
+  'Ghost Screen': {description:'A perimeter spacer approaches as if screening, then slips outside without contact.',fit:'Creator and credible perimeter shooter',plan:'ghostScreen',when:'Switch-heavy coverage anticipates a real ball screen.',risk:'Disciplined defenders can stay attached; the handler may need to reset.',source:sources.ghost},
+  'UCLA Cut': {description:'Pass to the wing, then the passer cuts off an elbow back-screen toward the rim.',fit:'Mobile lead guard and passing wing',plan:'uclaCut',when:'Defenders watch the wing entry rather than the cutter.',risk:'A low help defender can close the lane before the return pass.',source:sources.ucla},
+  'Wedge Screen': {description:'A teammate screens the big’s defender before the big runs up to screen for the ball.',fit:'Creator, rolling big and second screener',plan:'wedgeScreen',when:'An aggressive big wants to arrive early to contain the ball.',risk:'Poor timing lets defenders switch or recover before the roll.',source:sources.wedge},
   'Press Break': {description:'Advance with a central outlet and wide passing options.',fit:'Secure passer and fast guard/wing',plan:'pressBreak',when:'Against pressure defence only; use available space.',risk:'Holding the ball or forcing a pass toward a trap is costly.',source:sources.advance},
 };
 
@@ -73,6 +85,10 @@ export function coachPlayProfile(department?: StaffDepartment): CoachPlayProfile
 }
 
 function receiverFits(play: SetPlay, role: OffensiveRole, position: Position) {
+  if (play === 'Ghost Screen') return role==='Corner Spacer'||position==='SG'||position==='SF';
+  if (play === 'Wedge Screen') return role==='Roll Big';
+  if (play === 'Chicago Action'||play==='Iverson Cut') return position==='SG'||position==='SF';
+  if (play === 'Pistol'||play==='UCLA Cut') return position==='PG'||position==='SG'||position==='SF';
   if (play === 'Corner Kickout') return role === 'Corner Spacer';
   if (play === 'High Pick-and-Roll') return role === 'Roll Big';
   if (play === 'Side Pick-and-Roll' || play === 'Spain Pick-and-Roll' || play === 'Double Drag') return role === 'Roll Big';
@@ -82,6 +98,10 @@ function receiverFits(play: SetPlay, role: OffensiveRole, position: Position) {
   return position === 'PG' || position === 'SG' || position === 'SF';
 }
 function zoneFits(play: SetPlay, zone: ShotZone) {
+  if (play === 'Chicago Action'||play==='Iverson Cut') return zone==='above'||zone==='mid';
+  if (play === 'Ghost Screen') return zone==='above'||zone==='corner';
+  if (play === 'Pistol') return zone==='rim'||zone==='above';
+  if (play === 'UCLA Cut'||play==='Wedge Screen') return zone==='rim'||zone==='paint';
   if (play === 'Corner Kickout' || play === 'Hammer') return zone === 'corner';
   if (play === 'High Pick-and-Roll') return zone === 'rim' || zone === 'paint';
   if (play === 'Early Outlet') return zone === 'rim' || zone === 'above';

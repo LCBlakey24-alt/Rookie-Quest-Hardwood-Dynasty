@@ -3,12 +3,13 @@ import { draftComplete, draftRookie, type NABLDraftSelection, type NABLDraftStat
 import { returningTeam } from './loanReturns';
 import { getPlayerContract, getTeamAnnualWages } from './contracts';
 import { rivalWageBudget } from './rivalRollover';
+import { agingEnabledAt } from './careerAging';
 import { ageCareerPlayer, playerRetiresThisOffseason } from './careerPipeline';
 import { applyRivalRosters } from './rivalMarket';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry, RivalSigning } from '../types/careerSave';
 
-export type RookieRights = { teamId:string; player:Player; number:number; season:number };
+export type RookieRights = { teamId:string; player:Player; number:number; season:number; agingCurveStartSeason?:number };
 export type DraftArchive = { season:number; lotteryWeights?:NablLotteryWeights; entryDepartures?:string[]; selections:(NABLDraftSelection & { name:string; school:string })[] };
 export const NABL_ROSTER_LIMIT = 14;
 
@@ -20,7 +21,7 @@ export function unsignedPlayerForSeason(right: RookieRights, season: number): Pl
   let player = right.player;
   for (let elapsed = 0; elapsed < season - right.season - 1; elapsed++) {
     if (playerRetiresThisOffseason(player)) return undefined;
-    player = ageCareerPlayer(player);
+    player = ageCareerPlayer(player,agingEnabledAt(right.agingCurveStartSeason,right.season+elapsed+2));
   }
   return player;
 }
@@ -28,11 +29,12 @@ export function unsignedPlayerForSeason(right: RookieRights, season: number): Pl
 const orderRights = (rows: RookieRights[]) => [...rows].sort((a,b) => b.season-a.season || a.number-b.number);
 
 export function availableRookieRights(history:CareerHistory, season:number):RookieRights[] {
-  const existing = (history.nablRookieRights ?? []).filter(row => unsignedPlayerForSeason(row, season + 1));
+  const withCurve=(row:RookieRights)=>history.agingCurveStartSeason?{...row,agingCurveStartSeason:history.agingCurveStartSeason}:row;
+  const existing = (history.nablRookieRights ?? []).map(withCurve).filter(row => unsignedPlayerForSeason(row, season + 1));
   const draft = validDraft(history.nablDraft,season);
   return draft ? [...existing, ...draft.selections.flatMap(selection=>{
     const player = draftRookie(draft,selection);
-    return player?[{season,teamId:selection.teamId,number:selection.number,player}]:[];
+    return player?[withCurve({season,teamId:selection.teamId,number:selection.number,player})]:[];
   })] : existing;
 }
 
@@ -104,7 +106,7 @@ export function claimRookie(history:CareerHistory, team:Team, playerId:string, c
   if (returning.roster.length >= NABL_ROSTER_LIMIT || returning.roster.some(p => p.id === playerId)) return null;
   const right = history.nablRookieRights?.find(r=>r.player.id===playerId&&r.teamId===team.id&&r.season<currentSeason);
   if(!right)return null;
-  const player = unsignedPlayerForSeason(right,currentSeason);
+  const player = unsignedPlayerForSeason({...right,agingCurveStartSeason:history.agingCurveStartSeason??right.agingCurveStartSeason},currentSeason);
   if (!player) return null;
   return {team:{...team,roster:[...team.roster,player]},history:{...history,
     nablRookieRights:history.nablRookieRights?.filter(r=>r!==right),
