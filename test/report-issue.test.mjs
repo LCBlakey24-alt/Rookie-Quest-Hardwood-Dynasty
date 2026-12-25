@@ -34,3 +34,37 @@ test('upload only confirms a durable receipt; gated service, origin, rate limit 
   assert.equal((await handleBugReport(request,{...deps,store:async()=> 'limited'})).status,429);
   assert.equal((await handleBugReport(request,{...deps,store:async()=>{throw Error('secret');}})).status,503);
 });
+
+test('Vercel gateway uses only the report token server-side and confirms the returned receipt', async () => {
+  const { default: handler } = await import('../api/report-issue.mjs');
+  const keys = ['HARDWOOD_REPORT_DB_URL','HARDWOOD_REPORT_EDGE_TOKEN','HARDWOOD_REPORT_RATE_KEY','HARDWOOD_REPORT_INBOX_ENABLED'];
+  const previous = Object.fromEntries(keys.map(key=>[key,process.env[key]]));
+  const oldFetch=globalThis.fetch;
+  const msg={};
+  const res={setHeader(){},status(status){msg.status=status;return this;},json(body){msg.body=body;}};
+  try {
+    process.env.HARDWOOD_REPORT_DB_URL='https://test-project.supabase.co';
+    process.env.HARDWOOD_REPORT_EDGE_TOKEN='f'.repeat(64);
+    process.env.HARDWOOD_REPORT_RATE_KEY='temporary-test-key-not-real-secret';
+    process.env.HARDWOOD_REPORT_INBOX_ENABLED='true';
+    globalThis.fetch=async(url,options)=>{
+      assert.equal(url,'https://test-project.supabase.co/functions/v1/hardwood-report-intake');
+      assert.equal(options.headers['x-hardwood-report-token'],'f'.repeat(64));
+      assert.equal(options.headers.Authorization,undefined);
+      const body=JSON.parse(options.body);
+      assert.deepEqual(body.report,payload);
+      assert.match(body.rateKey,/^[a-f0-9]{64}$/);
+      return Response.json({outcome:'accepted'});
+    };
+    await handler({method:'GET',headers:{}},res);
+    assert.deepEqual(msg.body,{available:true});
+    await handler({method:'POST',headers,body:payload},res);
+    assert.deepEqual(msg,{status:201,body:{receipt:payload.id}});
+    process.env.HARDWOOD_REPORT_INBOX_ENABLED='false';
+    await handler({method:'POST',headers,body:payload},res);
+    assert.equal(msg.status,503);
+  } finally {
+    globalThis.fetch=oldFetch;
+    for(const key of keys) {if(previous[key]===undefined)delete process.env[key];else process.env[key]=previous[key];}
+  }
+});

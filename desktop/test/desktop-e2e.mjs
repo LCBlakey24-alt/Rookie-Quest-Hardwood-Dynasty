@@ -246,7 +246,7 @@ await page.evaluate(() => {
 await faultTarget.click();
 await page.locator('main.hd-crash').waitFor();
 assert.deepEqual(await page.locator('.hd-crash-actions button').allTextContents(),
-  ['Restart Game', 'Copy Problem Report', 'Open Saves Folder', 'Quit to Desktop']);
+  ['Restart Game', 'Report', 'Copy Problem Report', 'Open Saves Folder', 'Quit to Desktop']);
 await page.getByText('A problem report was saved to ' + problemsFile).waitFor();
 assert.ok(await page.locator('#hd-crash-restart').evaluate(button => button === document.activeElement), 'Restart is focused');
 const logged = fs.readFileSync(problemsFile, 'utf8');
@@ -255,6 +255,10 @@ assert.match(logged, /Problem: Error: Test fault: number display/);
 assert.ok(!logged.includes('Recovery Test Career') && !logged.includes(faultDir), 'the report holds no career name or local path');
 assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched, 'the fault wrote nothing to the career');
 if (shots) await page.screenshot({ path: path.join(shots, 'desktop-recovery-screen.png') });
+await page.getByRole('button', { name: 'Report an issue', exact: true }).click();
+await page.getByRole('dialog', { name: 'Report an issue', exact: true }).waitFor();
+await page.getByRole('button', { name: 'Close report', exact: true }).click();
+assert.equal(fs.readFileSync(faultCareerFile(), 'utf8'), untouched, 'opening the reporter after a crash did not rewrite the career');
 await page.locator('#hd-crash-restart').click();
 await titleScreen(page);
 await page.getByRole('button', { name: /Continue/ }).first().click();

@@ -122,8 +122,8 @@ export function ReportIssueOverlay() {
         body: JSON.stringify({ ...metadata(), attachments }) });
       const result = await response.json().catch(() => null);
       if (response.ok && result?.receipt === id) { setReceipt(true); replaceEvidence([]); setNotice(`Report received: ${id}. Thank you.`); }
-      else setNotice(response.status === 429 ? 'Report limit reached. Try again later or use email.' : 'The report inbox is unavailable. Download or email your report instead. Nothing was sent.');
-    } catch { setNotice('Could not reach the report inbox. Download or email your report instead.'); }
+      else setNotice(response.status === 429 ? 'Report limit reached. Try again later or use email.' : 'No receipt was returned. Try again, or download/email the report instead.');
+    } catch { setNotice('No receipt was returned. Try again, or download/email the report instead.'); }
     finally { setBusy(false); }
   }
   function email() {

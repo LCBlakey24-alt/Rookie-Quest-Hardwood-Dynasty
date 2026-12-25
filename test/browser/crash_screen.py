@@ -43,7 +43,7 @@ def recovery(browser, width, height, layout):
     expect(crash).to_contain_text('wrote nothing to your career')
     expect(crash).to_contain_text('Recover previous checkpoint')
     # A browser build has no desktop to quit to and no saves folder.
-    expect(crash.get_by_role('button')).to_have_text(['Restart Game', 'Copy Problem Report'])
+    expect(crash.get_by_role('button')).to_have_text(['Restart Game', 'Report', 'Copy Problem Report'])
 
     # It fits the screen, the main action is focused, and a pad reaches every control.
     box = page.locator('.hd-crash-card').bounding_box()

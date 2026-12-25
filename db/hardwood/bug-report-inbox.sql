@@ -36,5 +36,19 @@ end;
 $$;
 revoke all on function public.hardwood_submit_report(jsonb,text) from public, anon, authenticated;
 grant execute on function public.hardwood_submit_report(jsonb,text) to service_role;
--- Schedule daily using the project's approved retention mechanism BEFORE activation:
--- delete from public.hardwood_bug_reports where created_at < now() - interval '30 days';
+
+-- Report-only service-to-service authentication. Provision the token hash
+-- separately; no plaintext secret is stored in this table or committed.
+create table if not exists public.hardwood_report_gateway (
+  id text primary key check (id in ('production','preview')),
+  token_digest text not null check (token_digest ~ '^[0-9a-f]{64}$')
+);
+alter table public.hardwood_report_gateway enable row level security;
+revoke all on public.hardwood_report_gateway from public, anon, authenticated;
+grant select on public.hardwood_report_gateway to service_role;
+
+-- Run hourly on the dedicated table. The extra hour ensures the 30-day limit
+-- when the scheduled job succeeds. Only this report table is affected.
+create extension if not exists pg_cron;
+select cron.schedule('hardwood-report-retention','0 * * * *',
+  $job$delete from public.hardwood_bug_reports where created_at < now() - interval '30 days' + interval '1 hour';$job$);

@@ -13,7 +13,7 @@ export const releaseNotes = [
         'Local holiday markers in the in-game calendar help plan promotions.',
         'Theme nights cost money and may lose money if attendance or merchandise sales disappoint.',
         'Report issues from the main menu, club screens and match screens; optionally preview a locally captured clip or attachment.',
-        'Report download and email fallback are available; direct private inbox requires separate activation. Special-edition kits and 3D arena dressing remain planned.',
+        'Send reports to the private studio inbox where enabled, with download and email fallback. Special-edition kits and 3D arena dressing remain planned.',
       ],
     }],
   },
