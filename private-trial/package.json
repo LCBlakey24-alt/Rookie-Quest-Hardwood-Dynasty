@@ -1,0 +1,13 @@
+{
+  "name": "hardwood-private-trial",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pg": "8.16.3"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node start.mjs"
+  }
+}

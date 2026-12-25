@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dueSharedLeagueJobs,createSharedLeagueDeadlinePoller} from '../server/sharedLeagueDeadlinePoller.mjs';
-import {privateLeaguePoolOptions,createPrivateLeagueRequestGuard,createPrivateLeagueService,verifyPrivateLeagueRole} from '../server/sharedLeaguePrivateService.mjs';
+import {privateLeaguePoolOptions,privateLeagueLogin,createPrivateLeagueRequestGuard,createPrivateLeagueService,verifyPrivateLeagueRole} from '../server/sharedLeaguePrivateService.mjs';
 const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const ref='abcdefghijklmnopqrst';
 const db={host:'db.'+ref+'.supabase.co',database:'postgres',user:'hardwood_private_login',password:'synthetic-only',ca:'-----BEGIN CERTIFICATE-----\nsynthetic-only\n-----END CERTIFICATE-----'};
@@ -81,4 +81,20 @@ test('enabled service requires explicit exact canonical HTTPS origin before crea
  for(const serviceOrigin of [undefined,'http://beta.invalid','https://beta.invalid/','https://beta.invalid/path','https://user@beta.invalid','https://beta.invalid?x=1','https://beta.invalid#x'])
   assert.throws(()=>createPrivateLeagueService({enabled:true,basePath:'/private',serviceOrigin,Pool,database:db,auth,applyCommand(){},projectWorld(){},advanceExpired(){}}),/canonical HTTPS/);
  assert.equal(created,0);
+});
+
+test('explicit official session pooler on 5432 binds username to the configured project; rejects transaction mode and wrong project/role',()=>{
+ const session={...db,transport:'session-pooler',host:'aws-0-synthetic-region.pooler.supabase.com',port:5432,user:db.user+'.'+ref};
+ const opts=privateLeaguePoolOptions(session,ref);assert.equal(opts.host,session.host);assert.equal(opts.port,5432);assert.equal(opts.user,session.user);assert.equal(opts.ssl.rejectUnauthorized,true);
+ assert.equal(privateLeagueLogin(session,ref),db.user);
+ for(const change of [{port:6543},{port:undefined},{host:'evil.invalid'},{host:'aws-0-synthetic-region.pooler.supabase.com.evil.invalid'},{user:db.user},{user:db.user+'.differentprojectxxxx'},{user:'postgres.'+ref},{user:'hardwood_shared_server.'+ref},{transport:'transaction-pooler'},{transport:'direct'}])
+  assert.throws(()=>privateLeaguePoolOptions({...session,...change},ref));
+});
+test('session pooler composite transport username still verifies the actual base database role',async()=>{
+ const session={...db,transport:'session-pooler',host:'aws-0-synthetic-region.pooler.supabase.com',port:5432,user:db.user+'.'+ref};
+ let loginChecked=false;
+ class Pool{constructor(opts){assert.equal(opts.user,session.user)}on(){}async connect(){return {async query(sql){if(sql.includes('FROM pg_roles')){loginChecked=true;return {rows:[{login:db.user,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,server_member:true,provisioner_member:false,world_insert:false,world_delete:false,world_select:true,identity_update:false,ledger_mutation:false}]}}return {rows:[]}},release(){}}}async end(){}}
+ const service=createPrivateLeagueService({enabled:true,basePath:'/private',serviceOrigin:'https://beta.invalid',Pool,database:session,auth,applyCommand(){},projectWorld(){},advanceExpired(){}});
+ const r=await service.handle(new Request('https://beta.invalid/private/worlds',{headers:{Authorization:'Bearer synthetic'}}),{trustedPeerKey:'peer'});
+ assert.equal(r.status,200);assert.ok(loginChecked);await service.stop();
 });

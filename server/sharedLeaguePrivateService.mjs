@@ -3,14 +3,27 @@
 import {createPrivateSharedLeagueRuntime} from './sharedLeagueBetaRuntime.mjs';
 import {createSharedLeagueDeadlinePoller} from './sharedLeagueDeadlinePoller.mjs';
 const reply=(status,message,extra={})=>new Response(JSON.stringify({error:message}),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...extra}});
-/** Explicit direct dedicated project host. Never inherit DATABASE_URL or PG*
- * settings, use privileged credentials, or disable TLS verification. */
+/** Operator supplies the exact dashboard session-pooler hostname. Project-ref
+ * suffix binds the restricted role to the correct Supavisor tenant. Direct TLS
+ * remains available only on hosts with IPv6 connectivity; transaction port
+ * 6543, arbitrary URLs/hosts and privileged logins are never accepted. */
+export function privateLeagueLogin(database,projectRef){
+ if(!database||typeof projectRef!=='string'||!/^[a-z0-9]{20}$/.test(projectRef)||database.database!=='postgres'||typeof database.user!=='string')
+  throw Error('Reviewed project-specific restricted database configuration required');
+ const session=database.transport==='session-pooler';
+ if(session){
+  if(database.port!==5432||typeof database.host!=='string'||!/^aws-[0-9]+-[a-z0-9-]{3,60}\.pooler\.supabase\.com$/.test(database.host)||!database.user.endsWith('.'+projectRef))
+   throw Error('Exact dashboard session pooler and project-bound login required');
+ }else if((database.transport!==undefined&&database.transport!=='direct')||database.host!=='db.'+projectRef+'.supabase.co'||(database.port!==undefined&&database.port!==5432))
+  throw Error('Reviewed project-specific restricted database configuration required');
+ const login=session?database.user.slice(0,-projectRef.length-1):database.user;
+ if(!/^hardwood_[a-z0-9_]{3,48}$/.test(login)||['hardwood_shared_server','hardwood_shared_provisioner'].includes(login))
+  throw Error('Reviewed project-specific restricted database configuration required');
+ return login;
+}
 export function privateLeaguePoolOptions(database,projectRef){
- if(!database||typeof projectRef!=='string'||!/^[a-z0-9]{20}$/.test(projectRef)||
-   database.host!=='db.'+projectRef+'.supabase.co'||database.database!=='postgres'||
-   typeof database.user!=='string'||!/^hardwood_[a-z0-9_]{3,48}$/.test(database.user)||
-   ['hardwood_shared_server','hardwood_shared_provisioner'].includes(database.user)||
-   typeof database.password!=='string'||!database.password||typeof database.ca!=='string'||!database.ca.includes('BEGIN CERTIFICATE'))
+ privateLeagueLogin(database,projectRef);
+ if(typeof database.password!=='string'||!database.password||typeof database.ca!=='string'||!database.ca.includes('BEGIN CERTIFICATE'))
   throw Error('Reviewed project-specific restricted database configuration required');
  return {host:database.host,port:5432,database:'postgres',user:database.user,password:database.password,
   ssl:{rejectUnauthorized:true,ca:database.ca},application_name:'hardwood-private-beta',
@@ -66,7 +79,7 @@ export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin
  if(typeof basePath!=='string'||!/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+$/i.test(basePath)||typeof Pool!=='function'||
    typeof applyCommand!=='function'||typeof projectWorld!=='function'||typeof advanceExpired!=='function'||typeof now!=='function')throw Error('Explicit private server configuration required');
  let origin;try{const parsed=new URL(serviceOrigin);if(parsed.protocol!=='https:'||parsed.origin!==serviceOrigin||parsed.pathname!=='/'||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error('invalid origin');origin=parsed.origin;}catch{throw Error('Explicit canonical HTTPS service origin required');}
- const opts=privateLeaguePoolOptions(database,auth?.projectRef);
+ const opts=privateLeaguePoolOptions(database,auth?.projectRef),expectedLogin=privateLeagueLogin(database,auth?.projectRef);
  const guard=createPrivateLeagueRequestGuard({...rateLimits,now});
  let pool,runtime,poller;
  try{
@@ -81,7 +94,7 @@ export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin
  let closed=false,verifiedUntil=-1,checking;
  const restricted=async()=>{
   const at=now();if(Number.isSafeInteger(at)&&at>=0&&at<verifiedUntil)return true;
-  if(!checking)checking=verifyPrivateLeagueRole(pool,opts.user).then(()=>{verifiedUntil=now()+60000;return true},()=>false).finally(()=>{checking=undefined});
+  if(!checking)checking=verifyPrivateLeagueRole(pool,expectedLogin).then(()=>{verifiedUntil=now()+60000;return true},()=>false).finally(()=>{checking=undefined});
   return checking;
  };
  return {

@@ -1,0 +1,10 @@
+html,body,#root{margin:0;min-height:100%;background:#14202c;color:#f3f4f6;font-family:system-ui,sans-serif}
+.private-trial-login{box-sizing:border-box;min-height:100dvh;display:grid;place-items:center;padding:.8rem}
+.private-trial-login section{box-sizing:border-box;max-width:37rem;width:100%;padding:.8rem;border:1px solid #65788b;border-radius:.6rem;background:#192a3b}
+.private-trial-login h1,.private-trial-login h2,.private-trial-login p{margin:.2rem 0;line-height:1.25}
+.private-trial-login h1{font-size:1.4rem}.private-trial-login h2{font-size:1.05rem}
+.private-trial-login form{display:grid;gap:.35rem;margin:.4rem 0}.private-trial-login label{display:grid;gap:.2rem}
+.private-trial-login input,.private-trial-login button{box-sizing:border-box;min-height:44px;border:1px solid #8292a3;background:#263748;color:white;border-radius:.35rem;padding:.35rem .5rem;font:inherit;width:100%}
+.private-trial-login button{font-weight:700}.private-trial-login button:disabled{opacity:.5}.private-trial-login :is(button,input):focus-visible{outline:3px solid #ffde91;outline-offset:2px}
+.trial-eyebrow{font-size:.7rem;color:#ffce81;letter-spacing:.06em}.trial-note{color:#c8d4e0;font-size:.8rem}
+@media(max-height:500px) and (orientation:landscape){.private-trial-login{padding:.3rem}.private-trial-login section{padding:.45rem}.private-trial-login form{grid-template-columns:1fr 1fr;align-items:end}.private-trial-login form button{grid-column:1/-1}.private-trial-login p{font-size:.86rem}.private-trial-login h1{font-size:1.2rem}}

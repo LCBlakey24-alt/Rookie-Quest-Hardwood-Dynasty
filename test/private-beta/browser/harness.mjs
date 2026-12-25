@@ -5,11 +5,12 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {build,createServer as viteServer} from 'vite';
 import {createSharedLeagueRequestAdapter} from '../../../server/sharedLeagueRequestAdapter.mjs';
+import {makeUntimedTrialEngine} from '../../../private-trial/hostCore.mjs';
 if(process.env.HC_PRIVATE_BROWSER_QA!=='1')throw Error('Explicit loopback browser QA opt-in required');
 const port=Number(process.env.HC_PRIVATE_BROWSER_PORT??'4197');
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid local test port');
 const output=mkdtempSync(join(tmpdir(),'hc-private-ui-'));
-await build({configFile:false,publicDir:false,esbuild:{jsx:'automatic'},logLevel:'warn',build:{outDir:output,emptyOutDir:true,rollupOptions:{input:resolve('test/private-beta/browser/harness.html')}}});
+await build({configFile:false,publicDir:false,esbuild:{jsx:'automatic'},logLevel:'warn',build:{outDir:output,emptyOutDir:true,rollupOptions:{input:[resolve('test/private-beta/browser/harness.html'),resolve('test/private-beta/browser/trial-harness.html')]}}});
 const vite=await viteServer({configFile:false,esbuild:{jsx:'automatic'},appType:'custom',server:{middlewareMode:true,watch:null,ws:false},optimizeDeps:{noDiscovery:true,include:[]}});
 const {newSharedWorld,applySharedWorldCommand,projectSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
 const host='11111111-1111-4111-8111-111111111111',friend='22222222-2222-4222-8222-222222222222';
@@ -19,10 +20,12 @@ const reset=()=>{if(releaseHeld)releaseHeld();releaseHeld=undefined;held=false;h
 const verifyIdentity=async token=>token==='local-test-host'?{accountId:host}:token==='local-test-friend'?{accountId:friend}:null;
 const store={async transact(id,cb){const result=cb(records.has(id)?structuredClone(records.get(id)):undefined);if(result.next)records.set(id,structuredClone(result.next));return result.response}};
 const adapter=createSharedLeagueRequestAdapter({verifyIdentity,store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld});
+const trialAdapter=createSharedLeagueRequestAdapter({verifyIdentity,store,...makeUntimedTrialEngine({applySharedWorldCommand,projectSharedWorld})});
 const json=(res,status,body)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body))};
 const server=http(async(req,res)=>{try{
  if(req.headers.host!=='127.0.0.1:'+port)return json(res,403,{error:'Local test only'});
  const url=new URL(req.url,'http://127.0.0.1:'+port);
+ const trial=url.pathname.startsWith('/api/private-league/');if(trial)url.pathname=url.pathname.slice('/api/private-league'.length);
  if(url.pathname==='/__qa/reset'&&req.method==='POST'){reset();return json(res,200,{ok:true})}
  if(url.pathname==='/__qa/hold'&&req.method==='POST'){holdArmed=true;return json(res,200,{ok:true})}
  if(url.pathname==='/__qa/release'&&req.method==='POST'){if(releaseHeld)releaseHeld();return json(res,200,{ok:true})}
@@ -36,12 +39,12 @@ const server=http(async(req,res)=>{try{
  if(url.pathname.startsWith('/worlds/')){
   const parts=[];let length=0;for await(const part of req){length+=part.length;if(length>16384)return json(res,400,{error:'Too large'});parts.push(part)}
   const body=Buffer.concat(parts);const request=new Request(url,{method:req.method,headers:req.headers,...(body.length?{body}:{})});
-  const response=await adapter(request);
+  const response=await (trial?trialAdapter:adapter)(request);
   if(holdArmed&&url.pathname==='/worlds/'+first&&req.method==='GET'&&req.headers.authorization==='Bearer local-test-host'){holdArmed=false;held=true;await new Promise(resolve=>{releaseHeld=()=>{releaseHeld=undefined;held=false;resolve()}})}
   if(dropDay&&req.method==='POST'&&url.pathname.endsWith('/action')&&req.headers.authorization==='Bearer local-test-host'&&response.ok&&JSON.parse(body.toString()).command.kind==='day-ready'){dropDay=false;return json(res,503,{error:'Synthetic lost acknowledgement'})}
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));return;
  }
- if(url.pathname==='/test/private-beta/browser/harness.html'||/^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)$/.test(url.pathname)){
+ if(url.pathname==='/test/private-beta/browser/harness.html'||url.pathname==='/test/private-beta/browser/trial-harness.html'||/^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)$/.test(url.pathname)){
   const file=join(output,url.pathname);const type=url.pathname.endsWith('.html')?'text/html':url.pathname.endsWith('.css')?'text/css':'text/javascript';
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(readFileSync(file));return;
  }
