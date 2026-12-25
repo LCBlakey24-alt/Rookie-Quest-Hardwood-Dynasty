@@ -68,6 +68,13 @@ function sign(s:MarketTrial,index:number,agent:Agent,terms:ContractTerms):Market
  return {...s,clubs:replace(s,index,team),market:s.market.filter(p=>p.player.id!==agent.player.id),
  changes:withChange(s,{clubId:team.id,playerId:agent.player.id,kind:'signed',annualWage:terms.annualWage,term:terms.yearsRemaining,season:s.season})};
 }
+/** The projected next roster can omit a deterministic retirement, while
+ * the conservative register retains already signed commitments. Validate
+ * both views before accepting or changing a next-season deal. */
+function renewalRegisterFits(row:ClubRow,p:Player,terms:ContractTerms){
+ const team:Team={...row.team,roster:row.team.roster.map(x=>x.id===p.id?{...x,nextSeasonContract:{...terms,status:x.role==='Prospect'?'Youth Deal':'Secure'}}:x)};
+ return scenarioPayrollRegister(team,row.policy).years.every(y=>y.room>=0&&y.players<=row.policy.rosterLimit);
+}
 function renew(s:MarketTrial,index:number,playerId:string,terms:ContractTerms):MarketTrial{
  const row=s.clubs[index],p=row.team.roster.find(p=>p.id===playerId);
  if(!p?.contract||p.contract.yearsRemaining!==1||p.nextSeasonContract||playerRetiresThisOffseason(p))throw Error('Not an eligible expiring contract');
@@ -75,6 +82,7 @@ function renew(s:MarketTrial,index:number,playerId:string,terms:ContractTerms):M
  if(agent.overall<50)throw Error('Outside current trial professional range');
  const approval=policyOffer(agent,projected,terms,{policy:row.policy,lastWage:p.contract.annualWage});
  if(!approval.approved)throw Error(approval.reason);
+ if(!renewalRegisterFits(row,p,terms))throw Error('Renewal exceeds commitments');
  const signed=policySign(agent,projected,terms,{policy:row.policy,lastWage:p.contract.annualWage}).roster.find(x=>x.id===p.id);
  if(!signed?.contract)throw Error('Renewal did not settle');
  const team={...row.team,roster:row.team.roster.map(x=>x.id===p.id?{...x,nextSeasonContract:signed.contract}:x)};
@@ -167,7 +175,7 @@ function settle(s:MarketTrial):MarketTrial{
    const terms=policyDemand(unsigned(ageCareerPlayer(p)),projectOffseasonRoster(current.team).team,current.policy,p.contract.annualWage);
    // Rejected bids are a normal outcome; don't truncate wage or override.
    const decision=policyOffer(unsigned(ageCareerPlayer(p)),projectOffseasonRoster(current.team).team,terms,{policy:current.policy,lastWage:p.contract.annualWage});
-   if(decision.approved)work=renew(work,i,p.id,terms);
+   if(decision.approved&&renewalRegisterFits(current,p,terms))work=renew(work,i,p.id,terms);
   }
  }
  const cash=work.clubs.map(row=>{
