@@ -1,0 +1,41 @@
+// Player-facing release notes for the content included in this build.
+// Newest release first. Add a page (or pages) when batching verified changes;
+// never describe a locked or experimental feature as playable.
+export const releaseNotes = [
+  {
+    version: '0.1.1',
+    title: 'Christmas GM update',
+    date: '2026-12-25',
+    pages: [
+      {
+        title: 'GM & club management',
+        changes: [
+          'A GM profile with starting backgrounds, custom skills, experience and progression.',
+          'A compact GM Office, Inbox and searchable staff directory with affordability filters.',
+          'Player role preferences affect morale and performance; persuade players to adapt.',
+          'Youth academy guardians can discuss players with you or your youth coach.',
+          'Kit and court sponsorships have binding season-long or multi-season contracts.',
+        ],
+      },
+      {
+        title: 'Match day & broadcast',
+        changes: [
+          'Optional quarter and half-time team talks; rule-based timeouts in supported leagues.',
+          'League-specific matchday squad limits and local result-balance tracking.',
+          'Venue-specific backboards and hoop mounts, including opaque sports-hall boards.',
+          'Install arena cameras through the board to unlock additional replay angles.',
+          'Automatic key-moment replays and player-specific highlights in match reports.',
+        ],
+      },
+      {
+        title: 'Presentation & future modes',
+        changes: [
+          'Recorded match highlights can appear in fictional club and fan social posts.',
+          'GM Mode is playable; five planned game modes are clearly marked Coming Soon.',
+          'Private shared-league testing now includes invitations, manager contacts and timed days. Online multiplayer is not available publicly yet.',
+          'The main menu now shows the game version and this update history.',
+        ],
+      },
+    ],
+  },
+] as const;

@@ -9,3 +9,6 @@ Start at [README](README.md), then read the [product specification and prioritie
 5. Keep published status honest; update the relevant README/spec section only when status changes. Separate implemented locally, verified in a candidate, and verified live. Do not publish, merge, deploy or alter production data solely because this file describes future work; follow the maintainer's specific instruction.
 
 Example brief: “Read README.md, AGENTS.md and docs/PRODUCT_SPEC.md. Inspect the target branch and existing changes. Advance the highest-priority unfinished GM slice relevant to my request. Keep saves compatible, verify the result, and tell me exactly what changed and what still needs a test.”
+
+## Release notes
+When preparing a new public update batch, increment the shared app version in the root and desktop package manifests and their lockfile root entries. Add a new dated entry at the top of `src/data/releaseNotes.ts`, with short, player-readable notes split into pages (up to five bullets each). Include only features delivered by that batch; explicitly mark private or unavailable work. Do not change save schema versions just to increment the app version. Verify the main-menu version, update-page navigation, and preserved careers using the browser checks before merging.

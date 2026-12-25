@@ -12,6 +12,7 @@ import { GameSettingsControls, LicenceNotices, type GameSettingsProps } from './
 import { AchievementList } from './Achievements';
 import { desktopBridge } from '../game/gameStorage';
 import { cloudEnabled, cloudReturnMode } from '../game/cloudConfig';
+import { releaseNotes } from '../data/releaseNotes';
 
 const CloudCareers = lazy(async () => ({ default: (await import('./CloudCareers')).CloudCareers }));
 // Keep the unfinished player-career implementation and saves for private QA.
@@ -19,8 +20,8 @@ const CloudCareers = lazy(async () => ({ default: (await import('./CloudCareers'
 const soloCareerAvailable = import.meta.env.MODE === 'solo-qa';
 const SoloCareerScreen = soloCareerAvailable ? lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen })) : null;
 
-export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits';
-const normalTitlePages = new Set<TitlePage>(['title', 'load', 'settings', 'playtest', 'achievements', 'credits']);
+export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits' | 'updates';
+const normalTitlePages = new Set<TitlePage>(['title', 'load', 'settings', 'playtest', 'achievements', 'credits', 'updates']);
 function canOpenTitlePage(page: TitlePage) {
   return normalTitlePages.has(page) || (page === 'solo' && soloCareerAvailable);
 }
@@ -94,6 +95,9 @@ export function LandingScreen(props: LandingProps) {
   const [cards, setCards] = useState<CareerCard[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [name, setName] = useState('');
+  const [updatePage, setUpdatePage] = useState(0);
+  const updatePages = releaseNotes.flatMap(release => release.pages.map(section => ({ ...section, version: release.version, releaseTitle: release.title, date: release.date })));
+  const update = updatePages[updatePage]!;
   const [notice, setNotice] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -143,6 +147,7 @@ export function LandingScreen(props: LandingProps) {
     if (!canOpenTitlePage(to)) return;
     if (page === 'title' && to !== 'title') {
       titleReturn.current = to;
+      if (to === 'updates') setUpdatePage(0);
       choiceReturn.current = null;
     }
     setNotice(null);
@@ -215,7 +220,7 @@ export function LandingScreen(props: LandingProps) {
   </Suspense>;
 
   return (
-    <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}`} onKeyDown={event => {
+    <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}${page === 'updates' ? ' hd-updates-screen' : ''}`} onKeyDown={event => {
       if (intro && event.key === 'Escape') { event.preventDefault(); setIntro(false); }
     }}>
       {intro && <div className="hd-opening">
@@ -418,6 +423,28 @@ export function LandingScreen(props: LandingProps) {
             <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
           </section>
         )}
+        {page === 'updates' && (
+          <section className="gm-menu-pane hd-updates" aria-labelledby="updates-heading">
+            <div className="hd-update-heading">
+              <h2 ref={node => { focus.current = node; }} id="updates-heading" tabIndex={-1}>What's new</h2>
+              <span>Version {__HARDWOOD_VERSION__} · Playtest</span>
+            </div>
+            <div className="hd-update-content" aria-live="polite">
+              <div className="hd-update-meta">
+                <strong>{update.releaseTitle}</strong>
+                <span>v{update.version} · <time dateTime={update.date}>{new Date(update.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</time></span>
+              </div>
+              <h3>{update.title}</h3>
+              <ul>{update.changes.map(change => <li key={change}>{change}</li>)}</ul>
+            </div>
+            <div className="hd-update-controls">
+              <button className="gm-menu-button" disabled={updatePage === 0} onClick={() => setUpdatePage(p => Math.max(0, p - 1))}>Previous</button>
+              <span aria-label="Update page">{updatePage + 1} / {updatePages.length}</span>
+              <button className="gm-menu-button" disabled={updatePage === updatePages.length - 1} onClick={() => setUpdatePage(p => Math.min(updatePages.length - 1, p + 1))}>Next</button>
+              <button className="gm-menu-button" data-controller-back onClick={() => navigate('title')}>Back to main menu</button>
+            </div>
+          </section>
+        )}
         {page === 'credits' && (
           <section className="gm-menu-pane hd-credits" aria-labelledby="credits-heading">
             <h2 ref={(node) => { focus.current = node; }} id="credits-heading" tabIndex={-1}>Credits</h2>
@@ -434,6 +461,9 @@ export function LandingScreen(props: LandingProps) {
           </section>
         )}
         {page === 'title' && <footer className="hd-title-footer">
+          <button id="hd-title-updates" className="hd-feedback-action hd-update-badge" onClick={() => navigate('updates')}>
+            <Info size={15} aria-hidden="true" />v{__HARDWOOD_VERSION__} · What's new
+          </button>
           <button id="hd-title-credits" className="hd-feedback-action" onClick={() => navigate('credits')}>
             <Info size={15} aria-hidden="true" />Credits
           </button>
