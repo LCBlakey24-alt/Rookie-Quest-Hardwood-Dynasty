@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { sponsorFor, type SponsorId } from '../data/sponsors';
 import { clubStrip } from '../game/clubVisuals';
-import { activeDeals, askForMore, declineOffer, endDeal, exitFee, gamesToNextRound, offersFor, requestLine, signOffer, spotNames, sponsorNegotiations,
+import { activeDeals, askForMore, declineOffer, gamesToNextRound, offerEndSeason, offerTerm, offersFor, renewalOf, requestLine, signOffer, spotNames, sponsorNegotiations,
   type Market, type PartnerBook } from '../game/sponsorDeals';
 import { fixtureDate } from '../game/fixtureCalendar';
 import type { Arena } from '../game/arenaOperations';
@@ -45,7 +45,6 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
   team: Team; market: Market; book?: PartnerBook; balance: number; locked: boolean; money: (amount: number) => string; update: (change: (arena: Arena) => Arena) => void;
 }) {
   const [said, setSaid] = useState('');
-  const [leaving, setLeaving] = useState('');
   const held = useHeld(team.id), offers = offersFor(book, market), deals = activeDeals(book, market.season);
   const played = market.played >= market.total, wait = gamesToNextRound(market);
   const negotiations=sponsorNegotiations(book,market);
@@ -60,19 +59,20 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
       const answer = negotiation?.reply??book?.answers[offer.id], name = nameOf(offer.sponsor);
       return <article key={offer.id} data-spot={offer.spot} aria-label={name}>
         <PlacePicture team={team} market={market} spot={offer.spot} sponsor={offer.sponsor} held={held} />
-        <h4>{name}</h4>
+        <h4>{name}{renewalOf(book,market.season,offer.sponsor,offer.spot) && <small> · Renewal offer</small>}</h4>
         <p>{requestLine(offer)}</p>
         <dl>
           <div><dt>On signing</dt><dd>{money(offer.signing)}</dd></div>
           <div><dt>Each home game</dt><dd>{money(offer.perGame)}</dd></div>
           {offer.winBonus > 0 && <div><dt>Home win bonus</dt><dd>{money(offer.winBonus)}</dd></div>}
-          <div><dt>Runs for</dt><dd>{offer.seasons === 1 ? 'This season' : `${offer.seasons} seasons`}</dd></div>
+          <div><dt>Term</dt><dd>{offerTerm(offer,market)}</dd></div>
+          <div><dt>Ends</dt><dd>Season {offerEndSeason(offer,market)}</dd></div>
         </dl>
         {answer && <small>{answer === 'improved' ? 'They raised their offer.' : 'This is their final offer.'}</small>}
         <div className="partner-answers">
           <button type="button" className="venue-buy" disabled={locked} onClick={() => {
             update(arena => signOffer(arena, market, offer.id));
-            setSaid(`Signed. ${name} is now on ${spotNames[offer.spot]}. ${money(offer.signing)} went into the arena fund.`);
+            setSaid(`Signed. ${name} is now on ${spotNames[offer.spot]}. ${money(offer.signing)} went into the arena fund. Committed until the end of season ${offerEndSeason(offer,market)}.`);
           }}>Sign</button>
           <button type="button" disabled={locked || Boolean(answer)} onClick={() => {
             // Work out the answer from the same facts the save will use.
@@ -100,25 +100,21 @@ export function PartnersPanel({ team, market, book, balance, locked, money, upda
           row.reply==='firm'?'Sponsor held to its original terms. Review and sign or decline above.':'Awaiting reply. Advance the game calendar; no agreement yet.'}</p>
         {!row.closed&&(row.reply==='improved'||row.reply==='firm')&&<small>Available through {fixtureDate(row.expiresDay,true)}, unless the regular season ends first.</small>}
       </li>)}</ul></section>}
-    <p className="venue-note">{!played && `New companies get in touch after ${wait === 1 ? 'your next game' : `${wait} more games`}. `}You can ask each one for more money once. Replies arrive after two to four game-calendar days; no terms are signed automatically.</p>
+    <p className="venue-note">{!played && `New companies get in touch after ${wait === 1 ? 'your next game' : `${wait} more games`}. `}You can ask each one for more money once. Replies arrive after two to four game-calendar days; no terms are signed automatically. Shirt and floor placements run for at least one full season. Every agreement is fixed once signed.</p>
 
     <h3>Your sponsors</h3>
-    {deals.length ? <><table><thead><tr><th scope="col">Company</th><th scope="col">Place</th><th scope="col">Each home game</th><th scope="col">Until</th><th scope="col">End the deal</th></tr></thead>
+    {deals.length ? <><table><thead><tr><th scope="col">Company</th><th scope="col">Place</th><th scope="col">Each home game</th><th scope="col">From</th><th scope="col">Until</th></tr></thead>
       <tbody>{deals.map(deal => <tr key={deal.id}>
         <th scope="row"><img src={sponsorFor(team.id, deal.sponsor).artwork} alt={nameOf(deal.sponsor)} width="98" height="25" /></th>
         <td>{spotNames[deal.spot][0].toUpperCase() + spotNames[deal.spot].slice(1)}</td>
         <td>{money(deal.perGame)}{deal.winBonus > 0 && ` + ${money(deal.winBonus)} for a win`}</td>
-        <td>End of season {deal.until}</td>
-        <td>{leaving === deal.id ? <>
-          <button type="button" disabled={locked || exitFee(deal) > balance} onClick={() => {
-            update(arena => endDeal(arena, market, deal.id));
-            setLeaving('');
-            setSaid(`Your deal with ${nameOf(deal.sponsor)} is over. You paid ${money(exitFee(deal))}.`);
-          }}>{exitFee(deal) > balance ? `You need ${money(exitFee(deal))}` : `Pay ${money(exitFee(deal))} to end it`}</button>
-          <button type="button" onClick={() => setLeaving('')}>Keep it</button>
-        </> : <button type="button" disabled={locked} aria-label={`End the deal with ${nameOf(deal.sponsor)}`} onClick={() => setLeaving(deal.id)}>End early</button>}</td>
+        <td>{deal.agreed?.signedDay !== undefined ? fixtureDate(deal.agreed.signedDay,true) : `Season ${deal.from}`}</td>
+        <td>End of season {deal.until}<br/><small>Fixed term</small></td>
       </tr>)}</tbody></table>
-      <p>Together they pay {money(nightly)} into the arena fund for each home game.</p></> : <p>No company has bought a place yet.</p>}
+      <p>Together they pay {money(nightly)} into the arena fund for each home game. No early replacement; expired places return to market.</p></> : <p>No company has bought a place yet.</p>}
+    {!!book?.deals.some(deal=>deal.ended||deal.until<market.season) && <details className="venue-history"><summary>Previous sponsorships</summary>
+      <ul>{book.deals.filter(deal=>deal.ended||deal.until<market.season).slice(-8).reverse().map(deal=><li key={deal.id}>{nameOf(deal.sponsor)} · {spotNames[deal.spot]} · {deal.ended ? `Ended in season ${deal.ended.season}` : `Expired at end of season ${deal.until}`}</li>)}</ul>
+    </details>}
     <p className="venue-note">{free.length ? `Still to sell: ${free.map(spot => spotNames[spot]).join(', ')}. Local partners fill these for now and pay nothing.` : 'Every place is sold.'}</p>
   </section>;
 }

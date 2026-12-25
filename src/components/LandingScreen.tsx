@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Info, UserRound, LockKeyhole, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Info, UserRound, LockKeyhole, BriefcaseBusiness, UsersRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -20,6 +20,18 @@ const soloCareerAvailable = import.meta.env.MODE === 'solo-qa';
 const SoloCareerScreen = soloCareerAvailable ? lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen })) : null;
 
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits';
+const normalTitlePages = new Set<TitlePage>(['title', 'load', 'settings', 'playtest', 'achievements', 'credits']);
+function canOpenTitlePage(page: TitlePage) {
+  return normalTitlePages.has(page) || (page === 'solo' && soloCareerAvailable);
+}
+
+const futureModes = [
+  { id: 'player', title: 'Player Mode', Icon: UserRound },
+  { id: 'gm-career', title: 'GM Career Mode', Icon: BriefcaseBusiness },
+  { id: 'solo', title: 'Player Career Mode', Icon: UserRound },
+  { id: 'gm-multiplayer', title: 'GM Multiplayer', Icon: UsersRound },
+  { id: 'player-multiplayer', title: 'Player Multiplayer', Icon: UsersRound },
+] as const;
 declare const __HARDWOOD_BUILD__: string;
 declare const __HARDWOOD_VERSION__: string;
 type LandingProps = GameSettingsProps & {
@@ -77,7 +89,7 @@ function GameWordmark({ tagline = false }: { tagline?: boolean }) {
 }
 
 export function LandingScreen(props: LandingProps) {
-  const [page, setPage] = useState<TitlePage>(()=>cloudReturnMode()?'load':props.initialPage === 'solo' && !soloCareerAvailable ? 'title' : props.initialPage);
+  const [page, setPage] = useState<TitlePage>(()=>cloudReturnMode()?'load':canOpenTitlePage(props.initialPage) ? props.initialPage : 'title');
   const [legacy] = useState(() => ({ current: readCareerSlot('current'), backup: readCareerSlot('backup') }));
   const [cards, setCards] = useState<CareerCard[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -128,7 +140,7 @@ export function LandingScreen(props: LandingProps) {
   }, [page]);
 
   function navigate(to: TitlePage) {
-    if (to === 'solo' && !soloCareerAvailable) return;
+    if (!canOpenTitlePage(to)) return;
     if (page === 'title' && to !== 'title') {
       titleReturn.current = to;
       choiceReturn.current = null;
@@ -230,6 +242,7 @@ export function LandingScreen(props: LandingProps) {
           <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
             <GameWordmark tagline />
             <section className="gm-title-menu" aria-label="Main menu">
+              <h2 className="hd-mode-heading">GM Mode <small>Available now</small></h2>
               {props.current && <aside className="gm-menu-career" aria-label="Current career">
                 <button ref={node => { focus.current = node; }} className="gm-menu-button gm-menu-primary hd-continue" onClick={props.onContinue}
                   aria-label="Continue" aria-describedby="hd-career-club hd-career-summary">
@@ -266,12 +279,6 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-settings" className="gm-menu-button" onClick={() => navigate('settings')}>
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
               </button>
-              <button id="hd-title-solo" className="gm-menu-button" disabled={!soloCareerAvailable} onClick={() => navigate('solo')}
-                aria-label={soloCareerAvailable ? 'Solo Player Career' : 'Solo Player Career — Coming Soon'}
-                title={!soloCareerAvailable ? 'Player Career is still in development. Existing saves are preserved.' : undefined}>
-                <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">{soloCareerAvailable ? 'Preview' : 'Coming Soon'}</small></span>
-                {soloCareerAvailable ? <ChevronRight aria-hidden="true" size={20} /> : <LockKeyhole aria-hidden="true" size={20} />}
-              </button>
               <div className="hd-menu-pair">
                 <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>
                   <Trophy aria-hidden="true" size={18} />Achievements<ChevronRight aria-hidden="true" size={20} />
@@ -282,7 +289,21 @@ export function LandingScreen(props: LandingProps) {
               </div>
             </section>
           </div>
-
+          <section className="hd-future-modes" aria-label="Upcoming game modes">
+            <h2>Coming Soon</h2>
+            <div className="hd-mode-grid">
+              {futureModes.map(({ id, title, Icon }) => {
+                const qa = id === 'solo' && soloCareerAvailable;
+                return <button key={id} id={`hd-title-${id}`} type="button" className="hd-mode-card"
+                  disabled={!qa} aria-label={qa ? 'Solo Player Career' : `${title} — Coming Soon`}
+                  onClick={qa ? () => navigate('solo') : undefined}>
+                  <Icon size={20} aria-hidden="true" />
+                  <span><strong>{title}</strong><small>{qa ? 'Private QA preview' : 'Coming Soon'}</small></span>
+                  {qa ? <ChevronRight size={18} aria-hidden="true" /> : <LockKeyhole size={18} aria-hidden="true" />}
+                </button>;
+              })}
+            </div>
+          </section>
         </div> : <div className="hd-subpage-brand"><GameWordmark /></div>}
         {page === 'load' && (
           <section className="gm-menu-pane" aria-labelledby="load-career-heading" aria-busy={busy}>
