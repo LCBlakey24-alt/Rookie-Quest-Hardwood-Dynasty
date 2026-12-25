@@ -7,3 +7,5 @@
 **Console:** Prove controller-only navigation on the TV layout first: club choice, D-pad focus, lineups, live pause/changes, confirm/cancel, save/reload, controller reconnect and suspend/resume. Assess Xbox Series X|S first, then PS5. A browser or Electron bundle is not a console build. Decide supported runtime/porting approach after platform onboarding and before investing in parallel UIs. Keep seeded game tests and data model portable. [ID@Xbox onboarding](https://learn.microsoft.com/en-us/gaming/game-publishing/onboarding/overview) · [PlayStation developer onboarding](https://sonyinteractive.com/en/news/blog/showing-your-game-to-playstation/).
 
 No store pages, account applications, payments, product ratings or release dates are implied by this roadmap. Keep official branding rights and third-party asset notices separate from platform approval.
+
+**Xbox preparation:** see [Xbox readiness gates, controller safety and cross-game reuse](XBOX_READINESS.md). This is web/desktop groundwork; native runtime and actual hardware validation remain separate.
