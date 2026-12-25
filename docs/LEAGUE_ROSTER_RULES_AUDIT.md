@@ -46,3 +46,32 @@ up to 12 eligible for a game, five on court. The current 2026 official rules wer
    reserves; verify legal rotation, all 17 leagues, limits and multi-season simulation.
 5. Present league rules and matchday selection visibly; no claim of full real-world CBA or registration
    compliance until each rule has source, in-game representation, and coverage tests.
+
+## Matchday list v1 — implementation (25 December)
+
+The fictional competition rules apply a maximum of 12 players to new FIBA-based
+fixture lists, and 15 to NABL active lists. These are game-day ceilings, **not**
+limits on first-team contracts, licences, or seasonal registrations. FIBA's
+[2026 rule interpretations, Article 7](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-interpretations-v1-1.pdf#page=13)
+confirm the 12-player list (v1.1 effective January 2027); the active ceiling
+is also supported by the 2024 official rules Article 4. NBA By-Laws 6.02–6.03
+provide the NABL inspiration. The simulation does not claim each fictional
+competition implements every rule of its real-world counterpart.
+
+At tip-off the engine freezes the list, prioritising usable players, starting
+slots, positive minutes, then the ranked bench. Injury and prescribed workload
+are considered before the cutoff. A zero-minute dressed reserve can provide
+emergency cover; an undressed player cannot be substituted. Manager and rival
+teams receive the same limits and both Quick Sim and Live Coach share the
+frozen selection. Planned roster/contract counts and salaries remain unchanged.
+Club settlement records zero minutes for omitted reserves; no players are
+released or lost. Old paused fixtures have no version marker and retain their
+original selections. Old careers start with this policy only when starting a new
+fixture governed by a known competition rules ID. College/unknown rules are
+not assigned an invented cap. Tactics contains an independently selectable
+Game-day list tab reporting provisional selection and the players omitted.
+
+Not implemented: citizenship, locally trained status, import quotas, rights
+to work, seasonal registrations and special contract slots. No nationality
+or eligibility is inferred from current club or name. Establish those explicit
+data fields and check current rules before enforcement.

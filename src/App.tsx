@@ -1,3 +1,4 @@
+import { completeMatchdayRotation } from './game/matchdayList';
 import { pageWindow, useRosterPageCapacity } from './singleScreen';
 import { ViewportPages } from './components/ViewportPages';
 import { CalendarAdvance } from './components/CalendarAdvance';
@@ -1522,10 +1523,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     if (!preparedRoutine) return { result, state };
     const { team, rotation: plan } = match[side];
     const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
-    const lineup = liveResult || match.quickClock ? plan.map((row) => ({
+    const playingLineup = liveResult || match.quickClock ? plan.map((row) => ({
       ...row, minutes: Math.min(4 * quarterLength(match.competitionRulesId), played?.find((p) => p.playerId === row.playerId)?.minutes ?? 0),
       isStarter: played?.some((p) => p.playerId === row.playerId && p.isStarter) ?? false,
     })) : plan;
+    const lineup = match.matchdayListVersion === 1 ? completeMatchdayRotation(team, playingLineup) : playingLineup;
     const practice = preparedRoutine.completed;
     const prepDates = detailedTraining?.enabled ? trainingFixtureWindows.get(fixtureId) : undefined;
     const datedRecovery = prepDates?.length ? new Set(state.trainingLog.filter(row =>
@@ -2781,6 +2783,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Tactics' && (
           <>
           <TacticsScreen
+            rules={rules}
             team={selectedTeam}
             tactics={tactics}
             rotationPlan={rotation}
