@@ -38,3 +38,6 @@ export function shortRestExposure(minutes: number, clearDays: number | undefined
   const congestion = clearDays === 0 ? .064 : clearDays === 1 ? .042 : clearDays === 2 ? .020 : 0;
   return congestion * bounded((minutes - 16) / 22, 1);
 }
+
+/** Match exertion uses the actual engine's capped strain; not a fabricated physical stamina percentage. */
+export function remainingMatchEnergy(strain:number){return Math.round((1-bounded(strain,70)/70)*100);}

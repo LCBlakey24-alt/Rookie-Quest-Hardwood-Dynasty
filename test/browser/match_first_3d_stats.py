@@ -26,7 +26,7 @@ with sync_playwright() as pw:
  p.screenshot(path='../hardwood-audit-evidence/match-first-live-stats.png')
  button('Close panel').click()
  tabs.get_by_role('button',name='View',exact=True).click()
- p.locator('.match-view').get_by_role('button',name='3D match',exact=False).click()
+ p.locator('.match-view').get_by_role('button',name='3D Court',exact=False).click()
  button('Close panel').click()
  expect(stage).to_have_attribute('data-dimension','3d',timeout=120000)
  canvas=stage.locator('canvas');expect(canvas).to_be_visible()

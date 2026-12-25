@@ -142,3 +142,10 @@ body:has(.live-coaching[data-focus-match="true"]) {overflow:hidden}
 .live-shot-list {font-size:.8rem}
 .live-coaching[data-focus-match="true"] > .court-panel .live-shot-chart {flex:1;min-height:0}
 @media (orientation:landscape) and (max-height:540px) {.live-coaching[data-focus-match="true"] .live-shot-map h3 {font-size:.82rem}.live-coaching[data-focus-match="true"] .live-shot-chart-controls select {min-height:36px}}
+.match-stat-summary {display:flex;justify-content:space-between;gap:.35rem;padding:.15rem .45rem;color:#eef4f9;background:#0d1b28;font-size:clamp(.68rem,1.1vw,.9rem);font-variant-numeric:tabular-nums}
+.live-energy-meter {display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}.live-energy-meter meter {width:3.5rem;min-width:2.5rem;height:.9rem;accent-color:#63d4a1}.live-energy-meter small {font-size:.72rem}
+.box-only-panel {overflow:auto;min-height:0}.live-coaching[data-focus-match="true"]>.box-only-panel {overflow:auto;display:block}
+@media (orientation:landscape) and (max-height:540px) { .match-stat-summary {font-size:.68rem;padding:.1rem .3rem} .live-coaching[data-focus-match="true"] .box-only-panel .match-live-numbers {margin:.25rem} }
+@media (orientation:landscape) and (max-width:1000px) and (max-height:540px) {
+ .live-coaching[data-focus-match="true"] .live-clock-controls,.live-coaching[data-focus-match="true"] .match-overlay-tabs {top:5.15rem}
+}

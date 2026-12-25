@@ -72,7 +72,7 @@ with sync_playwright() as pw:
   expect(replay).to_have_attribute('data-player-moment-position',str(expected[-1]))
   if render_3d:
    stage=replay.locator('.court-stage')
-   lite=stage.get_by_role('button',name='3D Lite',exact=False)
+   lite=stage.get_by_role('button',name='Reduce 3D effects',exact=False)
    expect(lite).to_be_enabled();lite.click()
    expect(stage).to_have_attribute('data-dimension','3d',timeout=60000)
    canvas=stage.locator('.court-3d canvas')
@@ -86,7 +86,7 @@ with sync_playwright() as pw:
     assert len(im.getcolors())>12,'blank 3D recorded moment'
     expect(replay).to_have_attribute('data-player-moment-position',str(expected[-1]))
    assert len(pictures)==1, 'Base venue records only the main camera'
-   stage.get_by_role('button',name='2D court',exact=True).click()
+   stage.get_by_role('button',name='2D Court',exact=True).click()
    expect(stage).to_have_attribute('data-dimension','flat')
   p.keyboard.press('Escape');expect(replay).to_have_count(0);expect(launch).to_be_focused()
   print(f'Checked {kind}: {len(expected)} exact moments.',flush=True)

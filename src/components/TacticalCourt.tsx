@@ -198,7 +198,7 @@ export function TacticalCourt(props: Props) {
     if(!solid||drawn)return;
     const timer=window.setTimeout(()=>{
       changeDimensionRef.current('flat',false);
-      setNotice('3D took too long to load. The match is still available in 2D. Try 3D Lite.');
+      setNotice('3D took too long to load. The match is still available in 2D. Try reducing 3D effects.');
     },45000);
     return()=>window.clearTimeout(timer);
   },[solid,drawn,lite]);
@@ -302,7 +302,7 @@ export function TacticalCourt(props: Props) {
   return <div className="court-stage" data-quiet={quiet} data-paused={paused} data-phase={pending ? 'playing' : 'settled'} data-dimension={solid && drawn ? '3d' : 'flat'}>
     <div className="court-visual">
       <div className="court-hud">
-        <span className="court-bug" data-replay={!!replay}><Radio size={16} aria-hidden="true"/>{replay ? 'Replay' : solid ? '3D match' : '2D court'}</span>
+        <span className="court-bug" data-replay={!!replay}><Radio size={16} aria-hidden="true"/>{replay ? 'Replay' : solid && drawn ? '3D Court' : solid ? '2D Court · loading 3D' : '2D Court'}</span>
         {teams.map(side => <span key={side} title={props[side].name}>
           <i data-side={side} style={{background:colours[side].body}}/>{props[side].shortName}
           {replay && <b>{score(side)}</b>}
@@ -321,12 +321,11 @@ export function TacticalCourt(props: Props) {
         </button>
         {!props.fixedReplayDimension && canDraw3D(false) && <div className="court-dimension" role="group" aria-label="View">
           {([['flat','2D'],['3d','3D']] as const).map(([value,label]) =>
-            <button key={value} type="button" aria-pressed={dimension === value && (value==='flat'||!lite)} aria-label={label + ' court'} onClick={() => {
-              if (value==='3d')setLite(false);
+            <button key={value} type="button" aria-pressed={dimension === value} aria-label={label + ' Court'} onClick={() => {
               if (dimension !== value) setDimension(value,true);
             }}>{label}</button>)}
-          <button type="button" aria-pressed={solid&&lite} aria-label="3D Lite court" onClick={()=>{setLite(true);setDimension('3d',true)}}>3D Lite</button>
         </div>}
+        {!props.fixedReplayDimension && canDraw3D(false) && <button type="button" aria-pressed={solid&&lite} aria-label="Reduce 3D effects" onClick={()=>{setLite(!lite);setDimension('3d',true)}}>Reduce effects</button>}
         {!props.fixedReplayDimension && !canDraw3D(false)&&<button type="button" className="court-retry" onClick={()=>{if(retry3DCheck()){setNotice('3D graphics are available.');setDimension('3d',true)}else setNotice('WebGL 2 is still unavailable; the 2D court remains playable.')}}>Retry 3D</button>}
       </div>
       <div className="court-view">
@@ -383,7 +382,7 @@ export function TacticalCourt(props: Props) {
           nameOf={nameOf} subSide={props.subSide} onSelect={onSelect} onReady={() => setDrawn(true)} onFail={goFlat}/>
       </Suspense></FlatOnError>}
       </div>
-      {solid&&!drawn&&<p className="court-notice" role="status">Loading {lite?'3D Lite':'3D'} court. The 2D view stays visible while it loads. {lite?'':'Choose 3D Lite if this takes too long.'}</p>}
+      {solid&&!drawn&&<p className="court-notice" role="status">Loading {lite?'reduced-effects 3D':'3D'} court. The 2D view stays visible while it loads. {lite?'':'Reduce effects if this takes too long.'}</p>}
       {notice && <p className="court-notice" role="status">{notice}</p>}
       <div className="court-strip">
         {teams.map(side => <div key={side}>

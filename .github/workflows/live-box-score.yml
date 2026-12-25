@@ -31,6 +31,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:4233/ >/dev/null
           GAME_URL=http://127.0.0.1:4233 LIVE_BOX_SCREENSHOT_DIR=/tmp/live-box-previews python -u test/browser/live_box_coordinates.py
+          GAME_URL=http://127.0.0.1:4233 LIVE_BOX_SCREENSHOT_DIR=/tmp/live-box-previews python -u test/browser/match_presentation_modes.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

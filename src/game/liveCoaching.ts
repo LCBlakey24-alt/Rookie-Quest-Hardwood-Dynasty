@@ -17,7 +17,7 @@ type End = 'home' | 'away';
 type Side = MatchAtBreak[End];
 export type LiveQuarter = MatchPeriod & { minutes: number };
 type MinuteEvent = { line: string; side?: End; points?: number };
-export type LiveMinute = { fromHome: number; fromAway: number; events: MinuteEvent[] };
+export type LiveMinute = { fromHome: number; fromAway: number; events: MinuteEvent[]; strainBefore?: Record<End,CourtStrain> };
 export type LiveReplay = { periods: number; lines: string[]; court?: CourtTape };
 
 export function revealedScore(minute: LiveMinute, count: number) {
@@ -391,7 +391,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   return { ...state, manualFive, ...(exceptions.length ? { workloadExceptions: exceptions } : {}), ...(strain ? { strain } : {}), ...(penalty ? { nablPenalty: penalty } : {}), ...(personal ? { personalFouls: personal.counts } : {}), ...(teamFouls ? { teamFouls } : {}), ...(state.adjustment ? { adjustment: recoverPlanAdjustment(adjustment) } : {}), starters, periods, appliedPlan: finalPlan,
     ...(silent ? {} : {
       ...(plays && { court: recordMinute(state.court, { period: index, home: homeFive, away: awayFive, fromHome: time.home, fromAway: time.away, plays }) }),
-      lastMinute: { fromHome: time.home, fromAway: time.away, events }, feed: [...state.feed, ...events.map(({ line }) => line)],
+      lastMinute: { fromHome: time.home, fromAway: time.away, events, ...(strainAtTip && {strainBefore:strainAtTip}) }, feed: [...state.feed, ...events.map(({ line }) => line)],
     }) };
 }
 
@@ -445,6 +445,7 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     !Number.isFinite(live.lastMinute.fromAway) || !live.lastMinute.events.every((event) => event && typeof event.line === 'string'
       && (event.side === undefined || ['home', 'away'].includes(event.side))
       && (event.points === undefined || ([0, 1, 2, 3].includes(event.points) && !!event.side))))) return false;
+  if(live.lastMinute?.strainBefore && (!match.onCourtFatigue || !(['home','away'] as const).every(side=>validCourtStrain(live.lastMinute?.strainBefore?.[side],new Set(match[side].team.roster.map(p=>p.id))))))return false;
   if (live.strain !== undefined && (!match.onCourtFatigue ||
     !(['home','away'] as const).every((side) => validCourtStrain(live.strain?.[side], new Set(match[side].team.roster.map((p) => p.id)))))) return false;
   if (live.adjustment !== undefined && (!live.adjustment ||
