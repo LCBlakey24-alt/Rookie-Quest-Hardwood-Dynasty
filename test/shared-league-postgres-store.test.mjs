@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createServer as createViteServer} from 'vite';
 import {createSharedLeaguePostgresStore} from '../server/sharedLeaguePostgresStore.mjs';
-import {createSharedLeagueRequestAdapter} from '../server/sharedLeagueRequestAdapter.mjs';
+import {createSharedLeagueRequestAdapter,createSharedLeagueDeadlineProcessor} from '../server/sharedLeagueRequestAdapter.mjs';
 const host='00000000-0000-4000-8000-000000000011',friend='00000000-0000-4000-8000-000000000012',world='00000000-0000-4000-8000-000000000013';
 const json=v=>JSON.parse(JSON.stringify(v));
 /** Strict query-client fake: models transaction snapshot/rollback, row lock serialization,
@@ -177,5 +177,58 @@ test('authenticated private manager contacts are isolated, atomic and retry safe
   await act('f','new-day',msg(clubs[2].id,'A new day'));
   assert.equal((await req('f')).body.managerContact.messages.at(-1).day,day+1);
   assert.deepEqual((await req('h')).body.managerContact.messages,[]);
+ }finally{await vite.close();}
+});
+
+
+test('timed deadline worker uses server clock, locked exact day and revision; rolls back deadline and settlement together', {timeout:120000},async()=>{
+ const vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+ try{
+  const {newSharedWorld,applySharedWorldCommand,projectSharedWorld,advanceExpiredSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+  const pool=mockPool(newSharedWorld(world,host,[],89,'balanced-v1',['BSBL'])),store=createSharedLeaguePostgresStore(pool);
+  let clock=100000;
+  const deps={verifyIdentity:async t=>t==='h'?{accountId:host}:t==='f'?{accountId:friend}:null,store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld,now:()=>clock};
+  const handler=createSharedLeagueRequestAdapter(deps);
+  const worker=createSharedLeagueDeadlineProcessor({store,advanceExpired:advanceExpiredSharedWorld,now:()=>clock});
+  const req=async(t,op='',body)=>{const r=await handler(new Request('https://test.invalid/worlds/'+world+(op?'/'+op:''),{method:op?'POST':'GET',headers:{Authorization:'Bearer '+t,...(op?{'Content-Type':'application/json'}:{})},...(op?{body:JSON.stringify(body)}:{})}));return {status:r.status,body:await r.json()};};
+  const rev=()=>Number(pool.read().world.revision);
+  const act=async(t,actionId,command,status=200)=>{const r=await req(t,'action',{actionId,expectedRevision:rev(),command});assert.equal(r.status,status,JSON.stringify(r.body.error));return r.body.view;};
+  assert.equal((await worker(world)).advanced,false);
+  const invite=await req('h','invite',{expectedRevision:0,expiresInSeconds:60});assert.equal(invite.status,201);
+  assert.equal((await req('f','redeem',{token:invite.body.token})).status,200);
+  const clubs=(await req('h')).body.clubs;
+  await act('h','claim-h',{kind:'claim',clubId:clubs[0].id});await act('f','claim-f',{kind:'claim',clubId:clubs[1].id});
+  await act('f','cannot-set',{kind:'timed-days',enabled:true},409);
+  await act('h','five-min',{kind:'timed-days',enabled:true,minutes:5});
+  await act('h','ready-h',{kind:'ready',ready:true});await act('f','ready-f',{kind:'ready',ready:true});
+  const started=await act('h','start',{kind:'start'});
+  const day=started.calendar.day,deadlineAt=started.timedDays.deadlineAt;
+  assert.equal(deadlineAt,clock+300000);
+  const stale={revision:started.revision,day,deadlineAt};
+  await act('h','day-h',{kind:'day-ready',day,ready:true});
+  const job={revision:rev(),day,deadlineAt};
+  const before=pool.read(),writes=pool.writes();
+  clock=deadlineAt-1;assert.equal((await worker(world,job)).advanced,false);
+  clock=deadlineAt;assert.equal((await worker(world,stale)).advanced,false);
+  await act('f','late',{kind:'day-ready',day,ready:true},409);
+  await act('h','forged-tick',{kind:'deadline-tick',expectedDeadline:deadlineAt},409);
+  assert.deepEqual(pool.read(),before);assert.equal(pool.writes(),writes);
+  pool.failNext('UPDATE hardwood_private.worlds');
+  await assert.rejects(worker(world,job),/injected transaction failure/);
+  assert.deepEqual(pool.read(),before);assert.equal(pool.writes(),writes);
+  const contended=await Promise.all([worker(world,job),worker(world,job)]);
+  assert.equal(contended.filter(x=>x.advanced).length,1);assert.equal(pool.writes(),writes+1);
+  const after=pool.read();assert.equal(Number(after.world.revision),job.revision+1);
+  assert.equal(after.world.snapshot.calendar.day,day+1);
+  assert.equal(after.world.snapshot.timedDays.deadlineAt,clock+300000);
+  assert.equal(after.world.snapshot.timedDays.lastAdvance.reason,'deadline');
+  assert.ok(after.fixtures.length>0);assert.equal(after.fixtures.length,after.world.snapshot.settled.length);
+  assert.ok(after.world.snapshot.plans.every(p=>!p.ready));
+  const reopened=createSharedLeagueDeadlineProcessor({store:createSharedLeaguePostgresStore(pool),advanceExpired:advanceExpiredSharedWorld,now:()=>clock});
+  assert.equal((await reopened(world,job)).advanced,false);
+  assert.equal((await reopened(world)).advanced,false);
+  assert.deepEqual(pool.read(),after);
+  assert.deepEqual((await req('h')).body.results,(await req('f')).body.results);
+  await assert.rejects(store.transact(world,record=>{record.state.lobby.revision++;record.state.timedDays.deadlineAt++;return {response:'bad',next:record};}),/Cannot change current deadline/);
  }finally{await vite.close();}
 });

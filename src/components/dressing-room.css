@@ -97,3 +97,24 @@
   .room-links button { min-height: 44px; }
   .room-slots span { padding: .45rem; }
 }
+
+.room-style-dialog {color:var(--ui-11);background:var(--ui-3);border:1px solid var(--ui-7);border-radius:.5rem;width:min(38rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1rem);padding:.7rem}
+.room-style-dialog[open] {display:flex;flex-direction:column;gap:.35rem}
+.room-style-dialog::backdrop {background:#08101ec4}
+.room-style-dialog h3 {font-size:1.1rem}
+.room-style-content {min-height:0;overflow:auto}
+.room-style-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.room-style-tabs button[aria-pressed=true] {border-color:var(--room-accent);color:var(--room-accent)}
+.room-style-dialog footer {display:flex;justify-content:flex-end}
+@media (orientation:landscape) and (max-height:540px) {
+  .room-style-dialog {font-size:.82rem;padding:.45rem}
+  .room-style-dialog p {font-size:.8rem;margin:.1rem 0}
+  .room-style-dialog h3 {font-size:1rem}
+}
+.room-play-style p {color:var(--ui-10);font-size:.92rem;line-height:1.4;margin:.5rem 0}
+.room-style-ratings,.room-style-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.room-style-ratings div {display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;padding:.4rem;background:var(--ui-2)}
+.room-style-actions button {width:100%}
+.room-play-style .room-style-warning {color:#f5c992}
+.room-play-style label {display:grid;gap:.4rem;margin-top:.5rem}
+.room-play-style select {min-height:44px;width:100%}

@@ -8,6 +8,7 @@ import { recruitmentScouts } from './recruitment';
 import type { StaffDepartment } from './staffDepartment';
 import { leagueForClub, type LeagueKey } from '../data/competitions';
 import { academyName } from './peopleNames';
+import { guardianEligible, guardianReviewHistory, progressGuardianDevelopment, type GuardianLedger } from './academyGuardians';
 
 export const ACADEMY_SENIOR_MIN_AGE = 18;
 export const ACADEMY_FINAL_AGE = 19;
@@ -26,6 +27,7 @@ export type BritishAcademyState = {
   prospects: AcademyProspect[];
   reports: AcademyReport[];
   promotions: { playerId: string; name: string; season: number }[];
+  guardians?: GuardianLedger;
 };
 
 /** First and last names an academy draws on, plus full names already taken in the league. */
@@ -94,12 +96,15 @@ export function academyFor(state: BritishAcademyState | undefined, team: Team, s
     ? [...past.prospects.flatMap((prospect) => {
       if (!prospect?.player?.id || ownedIds.has(prospect.player.id)) return [];
       const age = prospect.player.age + season - past.season;
-      return age <= ACADEMY_FINAL_AGE ? [{ ...prospect, player: { ...prospect.player, age } }] : [];
+      return age <= ACADEMY_FINAL_AGE ? [{ ...prospect, player: { ...progressGuardianDevelopment(prospect.player, past, season), age } }] : [];
     }), ...(past.season < season ? clubIntake(team, season, seed, portraits, names) : [])]
     : clubIntake(team, season, seed, portraits, names);
   const available = prospects.filter(({ player }) => !ownedIds.has(player.id));
   const activeIds = new Set(available.map(({ player }) => player.id));
+  const minorIds = new Set(available.filter(({ player }) => guardianEligible(player)).map(({ player }) => player.id));
+  const reviews = past?.guardians ? guardianReviewHistory(past).filter((row) => minorIds.has(row.playerId)) : [];
   return { clubId: team.id, season, prospects: available, promotions,
+    ...(reviews.length ? { guardians: { version: 1, reviews } } : {}),
     reports: (past?.reports ?? []).filter((row) => row?.season === season && activeIds.has(row.playerId)) };
 }
 

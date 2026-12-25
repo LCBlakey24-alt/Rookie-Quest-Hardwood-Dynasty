@@ -1,14 +1,15 @@
 import { recordMinute, type CourtAction, type CourtMinute, type CourtTape } from './courtTape';
 import { normaliseWorkload, workloadLimit, type FixtureWorkload, type WorkloadException } from './fixtureWorkload';
 import { newPersonalFouls, newTeamFouls, personalFoulLimit, playerFoulCount, teamFoulBucket, validPersonalFouls, validTeamFouls, type LivePersonalFouls, type LiveTeamFouls, type PersonalFoulWindow } from './liveTeamFouls';
-import { BSBL_RULES, NABL_RULES, isCollegeRules, regulationPeriods, isNABLRules, usesCompetitionClock, quarterLength, type CompetitionRulesId } from './competitionRules';
+import { BSBL_RULES, NABL_RULES, isBSBLRules, isCollegeRules, regulationPeriods, isNABLRules, usesCompetitionClock, quarterLength, type CompetitionRulesId } from './competitionRules';
 import { adjustmentPrepPenalty, maxAdjustment, nextPlanAdjustment, noAdjustment, recoverPlanAdjustment, type PlanAdjustment } from './liveMatchSettings';
 import { mergePlaybookReports } from './playbookReport';
 import { mergeImpact } from './playerImpact';
 import { isPossessionEngine, playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
-import { breakStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
+import { breakStrain, timeoutStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
 import { describeIntervalTalk, intervalSharpness, makeIntervalTalk, talkOptions, validIntervalTalks, type IntervalTalk, type IntervalTone } from './intervalTalks';
+import { openingTimeouts, requestTimeout, resolveTimeout, cancelTimeout, endTimeout, validTimeouts, type LiveTimeouts } from './liveTimeouts';
 import type { GMCommunications } from './gmCommunications';
 import type { TacticalSettings } from './tactics';
 
@@ -49,6 +50,7 @@ export type LiveCoaching = {
   personalFouls?: LivePersonalFouls;
   adjustment?: PlanAdjustment;
   intervalTalks?: IntervalTalk[];
+  timeouts?: LiveTimeouts;
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
 };
 
@@ -79,6 +81,21 @@ export function setIntervalTalk(match: MatchAtBreak, state: LiveCoaching, afterP
   const rows = state.periods[time.index][box(side)];
   const talk = makeIntervalTalk(match[side].team, afterPeriod, tone, margin, rows, communications);
   return { ...state, intervalTalks: [...(state.intervalTalks ?? []), talk] };
+}
+
+export type TimeoutControl = 'request' | 'boundary' | 'cancel' | 'end';
+export function controlLiveTimeout(match: MatchAtBreak, live: LiveCoaching, action: TimeoutControl, revealed = false): LiveCoaching {
+  if (!isBSBLRules(match.competitionRulesId) || !live.timeouts) return live;
+  const ledger = live.timeouts, time = liveTime(live);
+  const next = action === 'request' ? requestTimeout(ledger,time,live.sides,revealed,live.court)
+    : action === 'boundary' && revealed ? resolveTimeout(ledger,time,live.sides,live.court)
+    : action === 'cancel' ? cancelTimeout(ledger)
+    : action === 'end' ? endTimeout(ledger) : ledger;
+  if (next === ledger) return live;
+  const rest = (strain: CourtStrain) => Object.fromEntries(Object.entries(strain).map(([id,value])=>[id,timeoutStrain(value)]));
+  const strain = !ledger.active && next.active && live.strain
+    ? {home:rest(live.strain.home),away:rest(live.strain.away)} : live.strain;
+  return {...live,timeouts:next,...(strain && {strain})};
 }
 
 export const foulOutAt = (live: LiveCoaching) => isNABLRules(live.rules) ? NABL_RULES.personalFoulLimit : personalFoulLimit;
@@ -176,8 +193,9 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
   return managed?.five ?? ordered.slice(0, 5);
 }
 
-export function startLiveCoaching(match: MatchAtBreak, sides: End): LiveCoaching {
+export function startLiveCoaching(match: MatchAtBreak, sides: End, enableTimeouts = false): LiveCoaching {
   return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment,
+    ...(enableTimeouts && isBSBLRules(match.competitionRulesId) ? {timeouts:openingTimeouts()} : {}),
     ...((isNABLRules(match.competitionRulesId) || isCollegeRules(match.competitionRulesId)) ? { rules: match.competitionRulesId } : {}),
     ...(usesCompetitionClock(match.competitionRulesId) ? { teamFouls: newTeamFouls(), personalFouls: newPersonalFouls() } : {}) };
 }
@@ -214,6 +232,12 @@ export function previewLiveAdjustment(match: MatchAtBreak, live: LiveCoaching) {
 }
 
 export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: () => number, silent = false): LiveCoaching {
+  if (state.timeouts?.active) return state;
+  if (state.timeouts?.queued) {
+    const next = controlLiveTimeout(match,state,'boundary',true);
+    if (next.timeouts?.active) return next;
+    state = next;
+  }
   const time = liveTime(state);
   if (time.finished) return state;
   if ((match.engineVersion ?? 0) >= 6 && match.home.form === undefined) {
@@ -270,6 +294,8 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   };
   const appliedPlan = { five: state.sides === 'home' ? homeFive : awayFive, manual: manualApplied, tactics: state.tactics };
   if (!silent) {
+    const timeout = state.timeouts?.grants.at(-1);
+    if (timeout?.total === time.total) report({line:`${mark} · Charged timeout completed · ${timeout.reason}; no playing time elapsed.`});
     const talk = !time.remaining && state.intervalTalks?.find(row => row.afterPeriod === time.index);
     if (talk && talk.tone !== 'skip') report({line: `${mark} · Team talk: ${talkOptions[talk.tone].label} · ${describeIntervalTalk(talk)}.`});
     const prior = state.appliedPlan;
@@ -388,6 +414,7 @@ export function finishLiveCoaching(match: MatchAtBreak, live: LiveCoaching) {
   return {
     ...result,
     secondHalfPace: undefined,
+    ...(live.timeouts?.grants.length ? { timeoutGrants: live.timeouts.grants } : {}),
     ...(live.intervalTalks?.length ? { intervalTalks: live.intervalTalks } : {}),
     ...(live.workloadExceptions?.length ? { workloadExceptions: live.workloadExceptions } : {}),
     ...(live.teamFouls ? { teamFouls: live.teamFouls, quarterScores: quarterScores(live) } : {}),
@@ -450,5 +477,6 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
   if (!validPeriods) return false;
   const clock = liveTime(live);
   const completed = clock.index + Number(clock.remaining === 0 && !clock.finished);
+  if (live.timeouts !== undefined && (!isBSBLRules(match.competitionRulesId) || !validTimeouts(live.timeouts,clock,live.sides,live.court))) return false;
   return live.intervalTalks === undefined || validIntervalTalks(live.intervalTalks, match[live.sides].team, completed);
 }

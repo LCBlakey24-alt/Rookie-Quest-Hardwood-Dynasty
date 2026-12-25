@@ -44,7 +44,7 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
   }
   const clock = value.match.quickClock;
   if (clock !== undefined) {
-    if (value.live || clock?.intervalTalks?.length || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
+    if (value.live || clock?.intervalTalks?.length || clock?.timeouts || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
       clock.manualFive !== null || !validLiveCoaching(clock, value.match, home.team.id)) return null;
     const time = liveTime(clock);
     const halfway = regulationPeriods(value.match.competitionRulesId) / 2;

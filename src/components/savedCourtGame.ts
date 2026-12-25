@@ -1,4 +1,5 @@
 import { recordedCourt } from '../game/replayArchive';
+import { captureCameras, historicalCameraCapture } from '../game/broadcastEquipment';
 import { reportClub } from '../game/matchPresentation';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { Team } from '../types/basketball';
@@ -13,6 +14,6 @@ export function savedCourtGame(result: SimulatedGameResult, teams: readonly Team
   if (!home || !away) return;
   return {
     frames, lines, home:reportClub(home,game.presentation,'home'), away:reportClub(away,game.presentation,'away'),
-    kits:game.kits, neutral:game.neutralVenue, grade:game.presentation?.grade, fittings:game.presentation?.fittings, rules:game.competitionRulesId, box:[...(game.homeBoxScore ?? []), ...(game.awayBoxScore ?? [])],
+    kits:game.kits, neutral:game.neutralVenue, grade:game.presentation?.grade, fittings:game.presentation?.fittings, cameraCapture:game.neutralVenue?captureCameras():historicalCameraCapture(game.presentation?.grade,game.presentation?.fittings?.cameras,game.presentation?.cameraCapture), rules:game.competitionRulesId, box:[...(game.homeBoxScore ?? []), ...(game.awayBoxScore ?? [])],
   };
 }

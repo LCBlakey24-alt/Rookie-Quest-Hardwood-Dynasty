@@ -1,6 +1,7 @@
 import { contactTopics, gmContactAvailable, type ContactTopic } from '../game/gmCommunications';
 import { useCurrency } from './useCurrency';
 import { GMFanFeed } from './GMFanFeed';
+import { SocialHighlights } from './SocialHighlights';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import { useImperativeHandle, useEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, BatteryFull, BellRing, ChevronRight, ContactRound, Mail, MessageSquareText, Newspaper, Signal, Smartphone, Users, Wifi, X } from 'lucide-react';
@@ -49,9 +50,9 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ homeRef, messages, history, team, games, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, tradeConversation, onTradeAction }: {
+export function GMPhone({ homeRef, messages, history, team, games, replayTeams, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, tradeConversation, onTradeAction }: {
   homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
-  messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
+  messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; replayTeams?: readonly Team[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
   onOpenTransfers?: (id?: string) => void;
   onOpenTalk?: (playerId: string) => void;
@@ -277,12 +278,12 @@ export function GMPhone({ homeRef, messages, history, team, games, staff, clock,
               {(['Club stories', 'Fan feed', 'World news'] as const).map((pane) => <button key={pane} type="button"
                 aria-pressed={newsPane === pane} onClick={() => setNewsPane(pane)}>{pane}</button>)}
             </div>
-            {newsPane === 'World news' ? <GMWorldNews news={worldNews({ history, team, league: leagueForRules(history.competitionRulesId),
+            {newsPane === 'World news' ? <>{replayTeams && <SocialHighlights games={games} teamId={team.id} teamName={team.name} teams={replayTeams} season={clock.season} source="club"/>}<GMWorldNews news={worldNews({ history, team, league: leagueForRules(history.competitionRulesId),
               season: clock.season, eligibleMarket: market, collegeSeed, worldSeed: history.talentSeed ?? collegeSeed, worldProgress })}
               onOpenRecruitment={onOpenRecruitment && ((name) => { dialog.current?.close(); onOpenRecruitment(name); })}
               onOpenCollege={onOpenCollege && (() => { dialog.current?.close(); onOpenCollege(); })}
-              disputes={teamRivalries(history,team)} onResolveRivalry={onResolveRivalry} /> : newsPane === 'Fan feed'
-              ? <GMFanFeed history={history} games={games} teamId={team.id} season={clock.season} />
+              disputes={teamRivalries(history,team)} onResolveRivalry={onResolveRivalry} /></> : newsPane === 'Fan feed'
+              ? <GMFanFeed history={history} games={games} teamId={team.id} teamName={team.name} teams={replayTeams} season={clock.season} />
               : <GMNews item={media} available={Boolean(media && team.roster.some(({ id }) => id === media.playerId))} mode={calendarModeFor(history.competitionRulesId)}
                 onVerify={onVerifyMedia} onReply={onMediaReply} />}
           </> : view === 'Contacts' ? currentContact ? <ContactCard person={currentContact} team={team} heading={heading}

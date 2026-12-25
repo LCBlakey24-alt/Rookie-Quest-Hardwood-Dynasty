@@ -1,3 +1,4 @@
+import { managerCoachingPractice } from './managerProfile';
 import type { CoachPlayProfile } from './playbook';
 import { normaliseReportLead } from './postgameStaff';
 import { dutyLead, normaliseDepartment, type StaffDepartment } from './staffDepartment';
@@ -284,11 +285,10 @@ export function prepareForMatch(team: Team, routine: ManagerRoutine, manualFocus
   return prepared;
 }
 
-export function getPreparationEdge(completed: PracticeEffect[]): PreparationEdge {
-  return {
-    attack: completed.filter(({ focus }) => focus === 'Offense').length * 0.75,
-    defence: completed.filter(({ focus }) => focus === 'Defense').length * 0.75,
-  };
+export function getPreparationEdge(completed: PracticeEffect[], managerProfile?: unknown): PreparationEdge {
+  const total = (focus: TrainingFocus) => completed.filter(row=>row.focus===focus)
+    .reduce((sum,row)=>sum+(row.owner==='manager'?managerCoachingPractice(managerProfile):.75),0);
+  return { attack:total('Offense'), defence:total('Defense') };
 }
 
 export function describePractice(effect: PracticeEffect) {

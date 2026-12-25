@@ -15,7 +15,7 @@ import { StaffMatchReviews } from './StaffMatchReviews';
 import type { StaffDepartment } from '../game/staffDepartment';
 import { PlaybookReportPanel } from './PlaybookReportPanel';
 import { ResultScorecard, ResultShotMaps } from './ResultScorecard';
-import { TeamBoxScorePanel } from './TeamBoxScorePanel';
+import { PlayerBoxReport } from './PlayerBoxReport';
 import { PlayerPortrait } from './PlayerPortrait';
 import { shotZones, zoneLabels } from '../game/playerSkills';
 import { describePractice, PRACTICE_SLOTS, practiceSlotLabel } from '../game/managerRoutine';
@@ -53,7 +53,7 @@ export function MatchResultScreen({ clubBook, history, season, onPressReply, foc
 
   const feedLines = latestResult?.playByPlay ?? [];
   const recording = useMemo(() => latestLiveResult ? savedCourtGame(latestLiveResult, teams) : undefined, [latestLiveResult, teams]);
-  const currentFilm = latestLiveResult === latestResult ? recording : undefined;
+  const currentFilm = useMemo(()=>latestLiveResult===latestResult ? recording : latestResult ? savedCourtGame(latestResult,teams) : undefined,[latestLiveResult,latestResult,recording,teams]);
   const currentReplay = hasReplay(latestResult) ? latestResult : null;
   const priorReplay = hasReplay(latestLiveResult) && latestLiveResult !== currentReplay &&
     (!latestLiveResult.fixtureId || latestLiveResult.fixtureId !== latestResult?.fixtureId) ? latestLiveResult : null;
@@ -108,10 +108,7 @@ export function MatchResultScreen({ clubBook, history, season, onPressReply, foc
       <PostgameInterview book={clubBook} history={history} season={season} game={latestResult}
         team={homeTeam.id === selectedTeamId ? homeTeam : awayTeam} opponent={homeTeam.id === selectedTeamId ? awayTeam : homeTeam}
         onAnswer={line => onPressReply(latestResult, line)} />
-      <section className="result-grid result-report-section" id="report-box" tabIndex={-1} aria-label="Player box scores">
-        <TeamBoxScorePanel boxScore={homeBoxScore} team={homeTeam} partial={!latestResult.homeBoxScore} />
-        <TeamBoxScorePanel boxScore={awayBoxScore} team={awayTeam} partial={!latestResult.awayBoxScore} />
-      </section>
+      <PlayerBoxReport game={latestResult} home={homeTeam} away={awayTeam} recording={currentFilm} id="report-box" />
 
       <div className="report-columns">
         <div className="result-report-section" id="report-scoring" tabIndex={-1}>
@@ -131,6 +128,8 @@ export function MatchResultScreen({ clubBook, history, season, onPressReply, foc
               body={`${homeTeam.shortName} ${latestResult.firstHalf.homeScore}–${latestResult.firstHalf.awayScore} ${awayTeam.shortName}`} />}
             {latestResult.secondHalf && <ResultNote title="Second-half score"
               body={`${homeTeam.shortName} ${latestResult.secondHalf.homeScore}–${latestResult.secondHalf.awayScore} ${awayTeam.shortName}`} />}
+            {latestResult.timeoutGrants?.length ? <ResultNote title="Charged timeouts"
+              body={latestResult.timeoutGrants.map(g=>`${livePeriodLabel(g.period,latestResult.competitionRulesId)} · ${g.remaining}:00 (${g.reason})`).join(' / ')} /> : null}
             {latestResult.intervalTalks?.map(talk => <ResultNote key={talk.afterPeriod}
               title={`Team talk after ${livePeriodLabel(talk.afterPeriod, latestResult.competitionRulesId)} · ${talkOptions[talk.tone].label}`}
               body={describeIntervalTalk(talk)} />)}

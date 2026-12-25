@@ -226,3 +226,18 @@ dialog.court-replay::backdrop { background:#02070dea; }
   font-size:clamp(1.05rem,2.6cqi,2rem); line-height:1; background:linear-gradient(90deg,#0a121bf2 70%,#0a121b00);
 }
 .court-notice { margin:0; padding:.4rem .85rem; color:#ffe1b4; background:#2a2114; font-size:.82rem; }
+
+/* The short automatic insert is a full picture, not the film review desk.
+   Transport remains in the header on short landscape screens. */
+dialog.broadcast-instant-replay { width:min(76rem,96vw); overflow:hidden; }
+.broadcast-instant-replay header { flex-wrap:nowrap; padding:.25rem .5rem; }
+.broadcast-instant-replay header label { display:flex; align-items:center; gap:.3rem; font-size:.76rem; white-space:nowrap; }
+.broadcast-instant-replay .court-stage { display:flex; flex-direction:column; }
+.broadcast-instant-replay .court-studio,.broadcast-instant-replay .court-strip,.broadcast-instant-replay .court-benches { display:none; }
+.broadcast-instant-replay .court-view { width:min(100%,calc((96dvh - 9rem) * 1.83)); margin-inline:auto; }
+.broadcast-instant-replay .court-hud { padding:.25rem .5rem; }
+@media (max-height:550px) {
+ .broadcast-instant-replay .court-hud > span:not(.court-bug) {display:none}
+ .broadcast-instant-replay .court-hud { gap:.2rem; padding:.15rem .25rem }
+ .broadcast-instant-replay .court-view {width:min(100%,calc((96dvh - 7.6rem) * 1.83))}
+}

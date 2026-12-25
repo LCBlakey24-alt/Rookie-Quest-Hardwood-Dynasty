@@ -1,3 +1,5 @@
+import { ManagerProfileOfficeButton } from './ManagerProfilePanel';
+import type { ManagerProfile, ManagerSkill } from '../game/managerProfile';
 import type { clubConfidence } from '../game/clubConfidence';
 import { SavedCourtReplay } from './CourtReplay';
 import { useRef, useState, type CSSProperties } from 'react';
@@ -21,11 +23,12 @@ type Props = {
   team: Team; league: LeagueKey; season: number; grade: number; balance: number;
   champions: SeasonChampionRecord[]; championId?: string;
   confidence?: ReturnType<typeof clubConfidence>; bounded?: boolean;
+  profile?:ManagerProfile; profileLocked?:boolean; onProfileCreate:(profile:ManagerProfile)=>void; onProfileAllocate:(skill:ManagerSkill,expectedSpent:number)=>void;
   clubs: Team[]; last: SimulatedGameResult | null; next?: Team; playoff: boolean;
   navigate: (view: Destination) => void; matchDay: () => void; phone: (trigger: HTMLButtonElement) => void;
 };
 
-export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone, confidence, bounded }: Props) {
+export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone, confidence, bounded, profile, profileLocked, onProfileCreate,onProfileAllocate }: Props) {
   const money = useCurrency(league);
   const dialog = useRef<HTMLDialogElement>(null);
   const [channel, setChannel] = useState<Channel>('Club TV');
@@ -72,6 +75,7 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
     <footer>
       <div><small>{venueClasses[grade].name} · Arena fund</small><strong>{money.exact(balance)}</strong></div>
       <div><small>{next ? 'Next opponent' : 'Club record'}</small><strong>{next?.name ?? (titles + ' league titles')}</strong></div>
+      <ManagerProfileOfficeButton profile={profile} season={season} disabled={profileLocked} onCreate={onProfileCreate} onAllocate={onProfileAllocate}/>
       {next && <button className="primary-action" onClick={matchDay}>{playoff ? 'Playoff preview' : 'Match preview'}</button>}
     </footer>
     <dialog ref={dialog} className="office-dialog" aria-label={channel}>

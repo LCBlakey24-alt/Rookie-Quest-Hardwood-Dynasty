@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { after,test } from 'node:test';
+import { createServer } from 'vite';
+const vite=await createServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+after(()=>vite.close());
+const load=name=>vite.ssrLoadModule('/src/'+name+'.ts');
+const profile=await load('game/managerProfile');
+const {createManagerProfile,managerBackgrounds,availableManagerPoints,allocateManagerPoint,creditManagerFixture,
+  creditManagerSeason,profileSkills,readManagerProfile,managerRank,managerSkills,managerTalkTrust}=profile;
+const {getPreparationEdge}=await load('game/managerRoutine');
+const {createEmptyCareerHistory}=await load('types/careerSave');
+const {decodeLocalSeasonSave,encodeLocalSeasonSave}=await load('game/localSave');
+const {competitions}=await load('data/competitions');
+const {lockRosterContracts}=await load('game/contracts');
+const {establishMarketBaseline}=await load('game/freeAgentMarket');
+const {holdTalk,playerTrust,playerPersonality}=await load('game/dressingRoom');
+const {applyRenewal}=await load('game/renewalTalks');
+const {archiveCompletedSeason}=await load('game/careerRollover');
+const {calculateStandings}=await load('game/calculateStandings');
+const club=lockRosterContracts(competitions.BSBL.teams.find(t=>t.id==='bristol-breakers'));
+const away=competitions.BSBL.teams[1];
+const history=establishMarketBaseline({...createEmptyCareerHistory(),competitionRulesId:competitions.BSBL.id,clubBudgetVersion:1},club);
+const setup=(background='rookie',base=managerBackgrounds[background].base)=>({name:'Coach Lane',age:35,background,base});
+const create=(background='rookie')=>createManagerProfile(setup(background),1);
+const win={homeTeamId:club.id,awayTeamId:away.id,homeScore:86,awayScore:82,winnerTeamId:club.id};
+const loss={...win,homeScore:80,winnerTeamId:away.id};
+const mock=(p)=>({...history,managerProfile:p});
+
+test('all backgrounds share a bounded nine-point budget; custom and malformed profiles are validated',()=>{
+ const variants=Object.keys(managerBackgrounds).map(create);
+ assert.ok(variants.every(p=>p.version===1&&managerSkills.reduce((sum,key)=>sum+p.base[key],0)===9&&p.experience===0));
+ assert.deepEqual(profileSkills(create('rookie')),profileSkills(undefined));
+ assert.equal(createManagerProfile({...setup('player'),age:20},1),undefined);
+ assert.equal(createManagerProfile({...setup(),name:'  '},1),undefined);
+ assert.equal(createManagerProfile({...setup('rookie'),base:{communication:5,coaching:2,negotiation:2}},1),undefined);
+ assert.ok(createManagerProfile(setup('custom',{communication:6,coaching:2,negotiation:1}),1));
+ assert.equal(createManagerProfile(setup('custom',{communication:7,coaching:1,negotiation:1}),1),undefined);
+ assert.equal(createManagerProfile(setup('custom',{communication:4,coaching:4,negotiation:4}),1),undefined);
+ assert.equal(readManagerProfile({...create(),growth:{communication:1,coaching:0,negotiation:0}}),undefined);
+});
+test('only settled managed fixtures earn XP, losses still count, duplicates and past seasons cannot be replayed',()=>{
+ let p=create(); const original=structuredClone(p);
+ p=creditManagerFixture(p,1,club.id,'fixture-one',win);
+ assert.equal(p.experience,6);
+ assert.equal(creditManagerFixture(p,1,club.id,'fixture-one',win),p);
+ assert.equal(creditManagerFixture(p,1,'other','fixture-two',win),p);
+ assert.equal(creditManagerFixture(p,1,club.id,'fixture-two',{...loss,winnerTeamId:club.id}),p);
+ p=creditManagerFixture(p,1,club.id,'fixture-two',loss);
+ assert.equal(p.experience,10);
+ p=creditManagerSeason(p,1,true);
+ assert.equal(p.experience,55);
+ assert.equal(creditManagerSeason(p,1,true),p);
+ assert.equal(creditManagerFixture(p,1,club.id,'fixture-unused',win),p);
+ p=creditManagerFixture(p,2,club.id,'fixture-one',win);
+ assert.equal(p.experience,61);assert.equal(p.credited.length,1);
+ assert.deepEqual(original,create());
+});
+test('earned points spend once; stale click, invalid key and maximum ceilings never bypass budget',()=>{
+ let p=create('owner');
+ for(let n=0;n<20;n++)p=creditManagerFixture(p,1,club.id,'g'+n,win);
+ assert.equal(p.experience,120);assert.equal(availableManagerPoints(p),2);assert.equal(managerRank(p),'Sophomore GM');
+ assert.equal(allocateManagerPoint(p,'not-real',0),undefined);
+ p=allocateManagerPoint(p,'negotiation',0);
+ assert.equal(profileSkills(p).negotiation,7);assert.equal(availableManagerPoints(p),1);
+ assert.equal(allocateManagerPoint(p,'negotiation',0),undefined);
+ p=allocateManagerPoint(p,'negotiation',1);
+ assert.equal(profileSkills(p).negotiation,8);assert.equal(availableManagerPoints(p),0);
+ assert.equal(allocateManagerPoint(p,'negotiation',2),undefined);
+ for(let n=20;n<180;n++)p=creditManagerFixture(p,1,club.id,'g'+n,win);
+ assert.equal(availableManagerPoints(p),13);
+ assert.equal(allocateManagerPoint(p,'negotiation',2),undefined);
+});
+test('real communication choices gain or lose bounded trust according to background; adverse challenge never becomes positive',()=>{
+ const person=club.roster.find(p=>['loyalty','security'].includes(playerPersonality(p).priority));
+ const base=holdTalk(club,history,1,0,person.id,'check-in',0,true);
+ const better=holdTalk(club,mock(create('player')),1,0,person.id,'check-in',0,true);
+ const weaker=holdTalk(club,mock(create('owner')),1,0,person.id,'check-in',0,true);
+ assert.equal(playerTrust(base.history,person.id),3);
+ assert.equal(playerTrust(better.history,person.id),4);
+ assert.equal(playerTrust(weaker.history,person.id),2);
+ assert.ok(managerTalkTrust({...create('player'),experience:300,growth:{communication:4,coaching:0,negotiation:0}},-2)<0);
+ assert.equal(holdTalk(club,better.history,1,0,person.id,'check-in',0,true),null);
+});
+test('coaching affects real preparation only for manager-led sessions; delegated staff and neutral legacy unchanged',()=>{
+ const completed=[{owner:'manager',focus:'Offense'},{owner:'staff',focus:'Defense'},{owner:'manager',focus:'Balanced'}];
+ const neutral=getPreparationEdge(completed);
+ assert.deepEqual(getPreparationEdge(completed,create()),neutral);
+ assert.equal(neutral.attack,.75);assert.equal(neutral.defence,.75);
+ assert.ok(getPreparationEdge(completed,create('player')).attack>neutral.attack);
+ assert.ok(getPreparationEdge(completed,create('manager')).attack<neutral.attack);
+ assert.equal(getPreparationEdge(completed,create('owner')).defence,neutral.defence);
+});
+test('negotiation skill changes actual renewal counteroffer; budget/terms still checked',()=>{
+ const offer={kind:'offer',playerId:'bristol-9',round:0,terms:{annualWage:55000,yearsRemaining:2,promisedMinutes:8}};
+ const reply=h=>applyRenewal(club,h,1,offer).history.renewalTalk.counter.annualWage;
+ const neutral=reply(history), better=reply(mock(create('owner'))), weaker=reply(mock(create('player')));
+ assert.ok(better<neutral);assert.ok(weaker>neutral);
+ assert.equal(reply(mock(create())),neutral);
+ assert.equal(applyRenewal(club,mock(create('owner')),1,{...offer,terms:{...offer.terms,annualWage:999999}}),null);
+});
+test('profile, credited fixtures and allocation survive save/reload; archive awards title XP once; malformed or old profile does not rewrite rest of save',()=>{
+ let p=create('manager');
+ for(let n=0;n<10;n++)p=creditManagerFixture(p,1,club.id,'g'+n,win);
+ p=allocateManagerPoint(p,'coaching',0);
+ const restore=h=>decodeLocalSeasonSave(encodeLocalSeasonSave(decodeLocalSeasonSave(JSON.stringify({version:12,selectedTeamId:club.id,currentSeason:1,tactics:{},careerHistory:h,results:[]})))).careerHistory;
+ const saved=restore(mock(p));
+ assert.deepEqual(saved.managerProfile,p);
+ assert.equal(creditManagerFixture(saved.managerProfile,1,club.id,'g0',win),saved.managerProfile);
+ const bad=restore(mock({...p,experience:-1}));
+ assert.equal(bad.managerProfile,undefined);assert.deepEqual(bad.managerRecord,history.managerRecord);
+ assert.equal(restore(history).managerProfile,undefined);
+ const input={currentSeason:1,history:saved,championRecord:{seasonNumber:1,championTeamId:club.id,championTeamName:club.name},
+  standings:calculateStandings([club,away],[win]),regularSeasonResults:[win],playoffResults:[win],selectedTeamId:club.id};
+ const archived=archiveCompletedSeason(input);
+ assert.equal(archived.managerProfile.experience,105);
+ assert.equal(archiveCompletedSeason({...input,history:archived}),archived);
+});

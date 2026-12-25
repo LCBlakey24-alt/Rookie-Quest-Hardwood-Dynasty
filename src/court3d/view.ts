@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ballRadius, metre, planStage, rimHeight, type Build, type Handover, type Stage, type StagePlan, type Vec } from '../game/courtStage';
 import type { Scene, Side } from '../game/courtMotion';
+import type { CameraCapture } from '../game/broadcastEquipment';
 import type { CourtCamera } from '../game/courtBroadcast';
 import type { Take } from '../game/courtDirector';
 import { clubStrip, hash, type KitSide } from '../game/clubVisuals';
@@ -26,11 +27,11 @@ import type { HallClock } from '../game/hallClock';
 import { crewFor, type Fixture, type Official } from '../game/officials';
 import { apronTexture, bannerTexture, boardTexture, floorTexture, hairTexture, kitSheet, lettering, partnerArt, ClockFace, ScoreFace, shirtTexture, signTexture, wallTexture, type KitSheet } from './textures';
 
-export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; /** What the hall is fitted with, if the match recorded it. */ fittings?: Partial<Fittings>; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
+export type MatchLook = { home: Team; away: Team; kits: Record<Side, KitSide>; neutral?: boolean; grade?: number; /** What the hall is fitted with, if the match recorded it. */ fittings?: Partial<Fittings>; cameraCapture?: CameraCapture; competition?: Competition; held?: Record<Side, Held>; crew: Fixture; floor: SVGSVGElement };
 export type Scoreline = Parameters<ScoreFace['draw']>[0];
 export type Shot = { camera: CourtCamera; follow: boolean; /** What the television camera is on. */ take?: Take };
 
-const lens: Record<Exclude<CourtCamera, 'corner' | 'television'>, { fov: number; follow: number }> = { broadcast: { fov: 20.5, follow: 15 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 31, follow: 22 }, basket: { fov: 52, follow: 36 } };
+const lens: Record<Exclude<CourtCamera, 'corner' | 'television'>, { fov: number; follow: number }> = { broadcast: { fov: 20.5, follow: 15 }, tactical: { fov: 36, follow: 23 }, courtside: { fov: 31, follow: 22 }, basket: { fov: 52, follow: 36 }, reverse: { fov: 23, follow: 17 }, backboard: { fov: 67, follow: 50 } };
 
 export class CourtView {
   private readonly renderer: THREE.WebGLRenderer;
@@ -123,7 +124,9 @@ export class CourtView {
     const grade = match.neutral ? 3 : match.grade ?? 1;
     if(this.lowPower) this.light.plain(this.scene);
     else this.light.furnish(this.renderer, this.scene, '#c98f55', blend(match.neutral ? '#1b2c46' : strip.body, '#39424e', .55), grade < 2);
-    this.hall = buildHall({ grade, fittings: fittingsOf(grade, match.neutral ? undefined : match.fittings), code, ring: boardsAllRound(competition), crowd, colours: { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
+    const fittings=fittingsOf(grade,match.neutral?undefined:match.fittings);
+    if(match.cameraCapture)fittings.cameras=match.cameraCapture.level;
+    this.hall = buildHall({ grade, fittings, code, ring: boardsAllRound(competition), crowd, colours: { body: match.neutral ? '#1b2c46' : strip.body, motif: strip.motif, trim: strip.trim, away: other.body, awayTrim: other.trim },
       prints: { ribbon, table, screen: this.score.texture, clock: this.clock.texture, banner, signs, wall: this.own(wallTexture()), apron: this.own(apronTexture(blend(match.neutral ? '#1b2c46' : strip.body, '#10161e', .5))) } });
     this.owned.push(this.hall);
     const boardMaterial=this.own(new THREE.MeshStandardMaterial({map:this.own(floor),color:'#d8d0c8',roughness:.6,envMapIntensity:.3}));
@@ -309,6 +312,14 @@ export class CourtView {
       // Someone kneeling by the near touchline.
       want.set(bound(x, 12), follow ? Math.max(1.2, y * .8) : 1.2 + Math.max(0, y - 2) * .4, bound(z, 6) * (follow ? .8 : .4) - .8);
       from.set(bound(x, 12) * .66, 2.1, 12.2);
+    } else if (camera === 'reverse') {
+      want.set(bound(x,13)*(follow ? .85 : .55),1.2,bound(z,6)*.35);
+      from.set(want.x*.5,8,-22.6);
+    } else if (camera === 'backboard') {
+      // Behind the board, above the hoop, looking down the endline into play.
+      if (x * this.end < (this.settled ? -2 : 0)) { this.end=-this.end; this.settled=false; }
+      want.set(this.end*8.2+(bound(x,13)-this.end*8.2)*.4,1.5,bound(z,6)*.4);
+      from.set(this.end*16.1,4.35,0);
     } else if (camera === 'basket') {
       // Beside the stanchion. It changes ends with the play, and a cut is clearer than a dash across the hall.
       if (x * this.end < (this.settled ? -2 : 0)) { this.end = -this.end; this.settled = false; }

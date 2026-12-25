@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRight, HeartHandshake, MessagesSquare, Target, Users } from 'lucide-react';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { activePair, canPair, otherMember, playerPersonality, playerTrust, roleTarget, talkCooldown,
   type RoomState, type TalkAction } from '../game/dressingRoom';
 import { PlayerPortrait } from './PlayerPortrait';
+import { offensiveRoles, resolvedRole, registeredOffensivePreference, preferenceMismatchCost, type OffensiveRole } from '../game/playerSkills';
+import { offensiveFitReport, preferenceLabel, roleFitEvidence, persuasionApproaches, type StyleApproach } from '../game/playerRoleFit';
 import { TeamLogo } from './TeamLogo';
 import './dressing-room.css';
 
 type Props = {
   team: Team; history: CareerHistory; room: RoomState; selectedId?: string; onSelect: (id: string) => void; blocked: boolean; canPlay: boolean;
+  onStyleTalk: (id:string,target:OffensiveRole,approach:StyleApproach,serial:number)=>void;
+  assignedRoles?: Record<string,OffensiveRole>;
   onTalk: (id: string, action: TalkAction, serial: number, partner?: string) => void;
   onContracts: () => void; onTactics: () => void; onTrade?: (id: string) => void; onMarket?: (id: string) => void;
 };
@@ -52,7 +56,7 @@ export function DressingRoom(props: Props) {
   </section>;
 }
 
-function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onContracts, onTactics, onTrade, onMarket }: Props & {player: Player}) {
+function Meeting({ team, player: p, room, history, onTalk, onStyleTalk, assignedRoles, blocked, canPlay, onContracts, onTactics, onTrade, onMarket }: Props & {player: Player}) {
   const profile = playerPersonality(p);
   const row = room.players[p.id];
   const minutes = row?.recent ?? [];
@@ -126,6 +130,8 @@ function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onC
         {request && !canMove && <p className="room-hint">A trade is unavailable. You can review the contract and release rules or rebuild the player’s trust on court.</p>}
       </>}
     </section>
+    <PlayStyleDiscussion player={p} assigned={assignedRoles?.[p.id]} blocked={blocked||Boolean(pledge||request||cooldown)||p.contract?.yearsRemaining===0}
+      wait={cooldown} room={room} onTalk={onStyleTalk} />
     <section className="room-pair">
       <div className="room-heading"><Users size={18}/><h4>Teammate partnership</h4></div>
       {partner && pair ? <div className="room-partner"><PlayerPortrait player={partner} team={team} compact decorative />
@@ -147,4 +153,61 @@ function Meeting({ team, player: p, room, history, onTalk, blocked, canPlay, onC
         <p>{e.partnerId === p.id ? 'With ' + (team.roster.find(x => x.id === e.playerId)?.name ?? 'a former teammate') : e.body}</p>
       </div>)}</section>}
   </article>;
+}
+
+
+function PlayStyleDiscussion({player,assigned,blocked,wait,room,onTalk}:{
+  player:Player; assigned?:OffensiveRole; blocked:boolean;wait:number;room:RoomState;onTalk:Props['onStyleTalk']
+}){
+  const report=offensiveFitReport(player),actual=resolvedRole(player,assigned,true);
+  const [tab,setTab]=useState<'fit'|'discussion'>('fit');
+  const dialog=useRef<HTMLDialogElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const alternatives=report.ratings.filter(row=>row.role!==report.preferred);
+  const [wanted,setWanted]=useState<OffensiveRole>(alternatives[0].role);
+  const target=alternatives.find(row=>row.role===wanted)??alternatives[0];
+  const difference=target.fit-report.ratings.find(row=>row.role===report.preferred)!.fit;
+  const last=room.events.find(event=>event.kind==='style-review'&&event.playerId===player.id);
+  const friction=preferenceMismatchCost(player,assigned);
+  return <section className="room-play-style" aria-label="Offensive play style">
+    <button ref={trigger} type="button" aria-label="Discuss offensive play style" onClick={()=>{setTab('fit');dialog.current?.showModal()}}>
+      Preferred style · {preferenceLabel(report.preferred)} · Role fit
+    </button>
+    <dialog ref={dialog} onClose={()=>trigger.current?.focus({preventScroll:true})} className="room-style-dialog" aria-labelledby="room-style-heading">
+      <header><h3 id="room-style-heading">Offensive play style · {player.name}</h3></header>
+      <nav className="room-style-tabs" aria-label="Play style sections">
+        <button type="button" aria-pressed={tab==='fit'} onClick={()=>setTab('fit')}>Role fit</button>
+        <button type="button" aria-pressed={tab==='discussion'} onClick={()=>setTab('discussion')}>Discussion</button>
+      </nav>
+      <div className="room-style-content">
+      {tab==='fit'?<>
+      <div className="room-style-summary">
+        <p><strong>Player prefers:</strong> {preferenceLabel(report.preferred)} · <strong>Current assignment:</strong> {preferenceLabel(actual)}</p>
+        <p><strong>Strongest estimated fit:</strong> {preferenceLabel(report.best.role)} ({Math.round(report.best.fit)}/99).
+          {report.mismatch?' Actual ratings suggest a different role from the player’s preference.':' Several approaches may still work.'}</p>
+        {friction>0&&<p className="room-style-warning">Your assigned role conflicts with this player's specialist preference. Unfamiliar execution has a small shot/ball-handling cost in future fixtures.</p>}
+        {!registeredOffensivePreference(player)&&<p>This player follows the existing profile unless they agree to a different preference.</p>}
+      </div>
+      <div className="room-style-ratings" aria-label="Estimated role fit">
+        {report.ratings.map(({role,fit})=><div key={role}><span>{preferenceLabel(role)}</span><b>{Math.round(fit)}/99</b></div>)}
+      </div>
+      <p className="room-hint">Role fit is a coaching estimate, not a guarantee. Automatic respects the agreed preference in future managed fixtures; manual assignments remain your choice.</p>
+      </>:<>
+      {last&&<p role="status"><strong>{last.subject}</strong> · {signed(last.trust)} trust · {signed(last.morale)} morale. {last.body}</p>}
+      <p>Discuss fit without rewriting ability or formation. The player may refuse; even a logical change can carry relationship costs.</p>
+      <label>Propose a style<select aria-label="Proposed offensive style" value={target.role} disabled={blocked} onChange={e=>setWanted(e.target.value as OffensiveRole)}>
+        {offensiveRoles.filter(role=>role!==report.preferred).map(role=><option key={role} value={role}>{preferenceLabel(role)}</option>)}
+      </select></label>
+      <p>Estimated fit {difference>=0?'+':''}{Math.round(difference)} points versus current preference; key strengths: {roleFitEvidence(player,target.role).map(row=>`${row.label} ${row.rating}`).join(' · ')}.</p>
+      {blocked?<p>{wait? `Next conversation in ${games(wait)}.`:'Resolve existing commitments or finish the current match before discussing style.'}</p>:<div className="room-style-actions">
+        {(Object.keys(persuasionApproaches) as StyleApproach[]).map(approach=><div key={approach}>
+          <button type="button" onClick={()=>onTalk(player.id,target.role,approach,room.serial)}>{persuasionApproaches[approach].label}</button>
+          <p>{persuasionApproaches[approach].description}</p>
+        </div>)}
+      </div>}
+      </>}
+      </div>
+      <footer><button type="button" onClick={()=>dialog.current?.close()}>Close style discussion</button></footer>
+    </dialog>
+  </section>;
 }

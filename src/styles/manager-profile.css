@@ -1,0 +1,19 @@
+.manager-profile-setup { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; justify-content:space-between; }
+.manager-profile-setup button,.gm-office footer .office-profile-action { margin:0; width:auto; min-height:44px; padding:.45rem .65rem; }
+.manager-profile-dialog { box-sizing:border-box; max-height:90dvh; width:min(48rem,94vw); overflow:auto; padding:1rem; color:#f6f7fa; background:#152331; border:1px solid #5d738a; border-radius:.5rem; }
+.manager-profile-dialog::backdrop { background:#000a; }
+.manager-profile-dialog header { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:space-between; padding-bottom:.55rem; border-bottom:1px solid #5d738a; }
+.manager-profile-dialog :is(h2,h3,p) { margin:.2rem 0; }
+.manager-profile-dialog header h2 { font-size:1.3rem; }
+.manager-profile-fields { display:grid; gap:.65rem; padding-top:.65rem; }
+.manager-profile-fields label { display:grid; gap:.2rem; }
+.manager-profile-fields :is(input,select) { width:100%; box-sizing:border-box; }
+.manager-profile-identity {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:.7rem}
+.manager-profile-fields progress { width:100%; }
+.manager-profile-skills { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem; }
+.manager-profile-skills article { display:grid; align-content:start; gap:.5rem; min-width:0; padding:.65rem; background:#22384a; border:1px solid #546d85; border-radius:.3rem; }
+.manager-profile-skills article strong { display:flex; justify-content:space-between; gap:.35rem; flex-wrap:wrap; }
+.manager-profile-skills article small { color:#d5e0ec; }
+.manager-profile-controls { display:flex; gap:.5rem; }
+.manager-profile-controls button { flex:1; }
+@media(max-width:600px){.manager-profile-skills{grid-template-columns:1fr}.manager-profile-identity{grid-template-columns:1fr}}

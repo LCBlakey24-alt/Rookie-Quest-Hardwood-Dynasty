@@ -29,7 +29,7 @@ import type { StaffDepartment } from '../game/staffDepartment';
 import './transfer-market.css';
 
 type Props = {
-  context: TradeContext; initialPlayer?: string;
+  context: TradeContext; initialPlayer?: string; pageCapacity?:number;
   recruitmentFor: (entries: FreeAgentEntry[]) => RecruitmentControls;
   publicGames: PublicRecruitmentGames;
   regional?: { department?: StaffDepartment; today: number; onBook: (country: Nation, scoutId: string, weeks: ScoutingWeeks, brief?:ScoutBrief) => void };
@@ -42,7 +42,7 @@ const tabs = [['Recruit players', Search], ['Player directory', Globe2], ['All s
 const label = (kind: TransferKind) => kind === 'loan' ? 'Loan' : 'Transfer';
 const games = (n: number) => n + (n === 1 ? ' game' : ' games');
 
-export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTactics, onStaff, recruitmentFor, publicGames, regional }: Props) {
+export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTactics, onStaff, recruitmentFor, publicGames, regional, pageCapacity=0 }: Props) {
   const desk = transferDesk(context);
   const { team, clock, history } = context;
   const { exact } = useCurrency();
@@ -126,7 +126,7 @@ export function TransferMarket({ context, onAction, initialPlayer, onSwaps, onTa
     {tab === 'Recruit players' && <TransferSearch publicGames={publicGames} desk={desk} onAction={send} targetId={target}
       onShortlist={player => recruitmentFor([{ player }]).onShortlist(player.id)}/>}
     {tab === 'Player directory' && <WorldPlayerDirectory/>}
-    {tab === 'All staff' && <StaffDirectory team={team} department={regional?.department} history={history} season={clock.season} onRecruit={onStaff}/>}
+    {tab === 'All staff' && <StaffDirectory pageCapacity={pageCapacity} team={team} department={regional?.department} history={history} season={clock.season} onRecruit={onStaff}/>}
     {tab === 'Scouting' && regional && <RegionalScouting team={team} history={history} world={desk.world}
       department={regional.department} season={clock.season} today={regional.today} busy={context.busy}
       onBook={regional.onBook} onPlayer={id=>{setTarget(id);setTab('Recruit players');}}/>}

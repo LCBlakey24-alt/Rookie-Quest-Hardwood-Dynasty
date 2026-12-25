@@ -96,6 +96,7 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  managerProfile?: import('../game/managerProfile').ManagerProfile;
   difficulty?: import('../game/careerDifficulty').CareerDifficulty;
   worldSocial?: import('../game/worldSocial').WorldSocialState;
   transferMarket?: import('../game/transferRegistry').TransferBook;
