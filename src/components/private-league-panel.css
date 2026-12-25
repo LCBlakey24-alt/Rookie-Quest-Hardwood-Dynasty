@@ -40,3 +40,5 @@
 @media(max-height:500px) and (orientation:landscape){.private-rotation>div>span{font-size:.8rem}.private-rotation label{font-size:.72rem}}
 
 .private-club-head{justify-content:space-between}
+
+.private-rotation-actions{display:flex;gap:.35rem;align-items:center;justify-content:space-between;flex-wrap:wrap}.private-rotation-actions>nav{flex:1 1 auto}.private-rotation-actions>button{flex:0 0 auto}

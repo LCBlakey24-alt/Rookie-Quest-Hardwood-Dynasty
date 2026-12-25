@@ -57,6 +57,12 @@ def run(browser,w,h):
  expect(btn(a,'Save rotation')).to_be_enabled()
  click(a,'Save rotation');expect(a.get_by_role('status')).to_contain_text('Decision saved')
  fits(a,'rotation saved')
+ while a.get_by_role('combobox',name='Promote ',exact=False).count()==0:
+  click(a,'Next rotation')
+ fits(a,'rotation bench page')
+ swap=a.get_by_role('combobox',name='Promote ',exact=False).first
+ choice=swap.locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')[0]
+ swap.select_option(choice);click(a,'Save rotation');expect(a.get_by_role('status')).to_contain_text('Decision saved');fits(a,'rotation promoted')
  view=a.request.get(URL+'/api/private-league/worlds/'+FIRST,headers={'Authorization':'Bearer local-test-host'}).json()
  other=b.request.get(URL+'/api/private-league/worlds/'+FIRST,headers={'Authorization':'Bearer local-test-friend'}).json()
  assert view['own']['rotation'][0]['playerId'] not in [r['playerId'] for r in other['own']['rotation']]
@@ -77,5 +83,5 @@ def run(browser,w,h):
  print(f'{w}x{h}: existing-account synthetic Auth gate, tampered timer/chat denial, private rotation, untimed Ready/signout/rejoin and strict viewport passed',flush=True)
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
- for w,h in ((1280,720),(844,390)):run(browser,w,h)
+ for w,h in ((1280,720),(1920,1080),(844,390)):run(browser,w,h)
  browser.close()
