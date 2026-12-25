@@ -36,6 +36,7 @@ export function discardOlderLiveReplay(game: ReturnType<typeof assembleMatchResu
 export type LiveCoaching = {
   sides: End;
   rules?: CompetitionRulesId;
+  developmentalRules?: 1; // Private reserve quick engine; not a public coaching/save mode.
   nablPenalty?: { period: number; counts: Record<End, number>; late: Record<End, number> };
   periods: LiveQuarter[];
   tactics: TacticalSettings;
@@ -65,10 +66,13 @@ const permitted = (side: Side) => {
 export function liveTime(live: LiveCoaching) {
   const index = live.periods.length - 1;
   const minutes = live.periods[index].minutes;
-  const remaining = (index < regulationPeriods(live.rules) ? quarterLength(live.rules) : BSBL_RULES.overtimeMinutes) - minutes;
+  const target = live.developmentalRules===1 && index>=regulationPeriods(live.rules)
+    ? live.periods.slice(0,regulationPeriods(live.rules)).reduce((n,p)=>n+p.homeScore,0)+7 : undefined;
+  let remaining = (index < regulationPeriods(live.rules) ? quarterLength(live.rules) : BSBL_RULES.overtimeMinutes) - minutes;
   const total = live.periods.reduce((sum, p) => sum + p.minutes, 0);
   const home = live.periods.reduce((score, p) => score + p.homeScore, 0);
   const away = live.periods.reduce((score, p) => score + p.awayScore, 0);
+  if(target!==undefined)remaining=Math.max(home,away)>=target?0:1; // continuation sentinel, not a game-clock countdown
   return { index, remaining, total, home, away, finished: !remaining && index >= regulationPeriods(live.rules) - 1 && home !== away };
 }
 
@@ -200,6 +204,7 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
 
 export function startLiveCoaching(match: MatchAtBreak, sides: End, enableTimeouts = false): LiveCoaching {
   return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment,
+    ...(match.developmentalRules===1?{developmentalRules:1 as const}:{}),
     ...(enableTimeouts && isBSBLRules(match.competitionRulesId) ? {timeouts:openingTimeouts()} : {}),
     ...((isNABLRules(match.competitionRulesId) || isCollegeRules(match.competitionRulesId)) ? { rules: match.competitionRulesId } : {}),
     ...(usesCompetitionClock(match.competitionRulesId) ? { teamFouls: newTeamFouls(), personalFouls: newPersonalFouls() } : {}) };
@@ -332,7 +337,8 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     counts: { home: startPenalty?.counts.home ?? 0, away: startPenalty?.counts.away ?? 0 },
     late: { home: startPenalty?.late.home ?? 0, away: startPenalty?.late.away ?? 0 },
   } : undefined;
-  const inLastTwo = (index < 4 ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes) - periods[index].minutes <= 2;
+  const targetScore=state.developmentalRules===1&&index>=4?periods.slice(0,4).reduce((n,p)=>n+p.homeScore,0)+7:undefined;
+  const inLastTwo = targetScore===undefined&&(index < 4 ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes) - periods[index].minutes <= 2;
   const personal: PersonalFoulWindow | undefined = beforeFouls && state.personalFouls ? {
     limit: foulOutAt(state),
     counts: { home: { ...state.personalFouls.home }, away: { ...state.personalFouls.away } },
@@ -342,6 +348,7 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   const part = playPossessionPeriod(home, away, rng, false, isPossessionEngine(match.engineVersion) && match.engineVersion >= 5 ? match.engineVersion : 4, match.collectShotQuality !== false, {
     possessionsPerSide, neutralVenue: match.neutralVenue, fouls: foulWindow, personal, collegeFouls: isCollegeRules(state.rules),
     gameScore: { home: time.home, away: time.away },
+    ...(state.developmentalRules===1?{weightedFreeThrow:index<4&&(index<3||periods[index].minutes<10),...(targetScore===undefined?{}:{targetScore})}:{}),
     penalty: penalty ? (side) => {
       const due = penalty.counts[side] >= (index < 4 ? 4 : 3) || (inLastTwo && penalty.late[side] >= 1);
       penalty.counts[side]++;

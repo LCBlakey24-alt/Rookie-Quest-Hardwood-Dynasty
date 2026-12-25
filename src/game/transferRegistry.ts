@@ -12,6 +12,7 @@ import { returningTeam } from './loanReturns';
 import { rivalCoreRoster, rivalWageBudget } from './rivalRollover';
 import { transferWorld, type TransferClub } from './transferWorld';
 import { transferInterest, transferResponse, type TransferKind } from './transferAgents';
+import { applyArgentineRegistration, argentineTransferApproval } from './argentineRegistration';
 import { squadForRound, swappedThisSeason, transferBook, transferFinances, validTerms, type Terms, type TransferBook, type TransferMove } from './transferBook';
 
 export { transferBook, validTerms, type Approach, type Bid, type ClubBid, type Terms, type TransferBook, type TransferMove } from './transferBook';
@@ -111,6 +112,14 @@ export function registrationBlock(d: TransferDesk, seller: TransferClub, buyer: 
   if (departure) return departure;
   if (d.world.filter(e => e.club.roster.some(row => row.id === p.id)).length !== 1
     || seller.club.roster.filter(row => row.id === p.id).length !== 1) return 'Player registrations do not match.';
+  // Draft-only opt-in: legacy careers have no verified season policy and keep
+  // their existing engine semantics. Never activate this from an estimated date.
+  const adc=d.context.history.argentineRegistration?.[d.season];
+  if(buyer.league==='APL'&&adc){
+    const verdict=argentineTransferApproval(adc,d.context.clock,{playerId:p.id,clubId:buyer.club.id,sourceClubId:seller.club.id,sourceLeague:seller.league,kind});
+    if('reason' in verdict)return verdict.reason;
+    if(buyer.club.roster.some(row=>row.id===verdict.proof.replacedPlayerId))return 'The outgoing Argentine registration is still active.';
+  }
   return buyerBlock(d, buyer, p, getPlayerContract(p, seller.club).annualWage, kind, t);
 }
 
@@ -164,6 +173,15 @@ export function registerMove(d: TransferDesk, book: TransferBook, seller: Transf
   if (registrationBlock(d, seller, buyer, p, kind, t) || healthBlocked(d, seller, p)) return null;
   const { team, history, clock } = d.context;
   const from = seller.club, to = buyer.club;
+  let argentineRegistration=history.argentineRegistration;
+  const adc=argentineRegistration?.[d.season];
+  if(buyer.league==='APL'&&adc){
+    const verdict=argentineTransferApproval(adc,clock,{playerId:p.id,clubId:to.id,sourceClubId:from.id,sourceLeague:seller.league,kind});
+    if('reason' in verdict)return null;
+    const applied=applyArgentineRegistration(adc,verdict.proof,verdict.today);
+    if(!applied.decision.ok)return null;
+    argentineRegistration={...argentineRegistration,[d.season]:applied.season};
+  }
   const contract = getPlayerContract(p, from);
   const borrowed = kind === 'loan';
   const arrival: Player = { ...p, injury: null, plannedMinutes: t.minutes,
@@ -196,5 +214,6 @@ export function registerMove(d: TransferDesk, book: TransferBook, seller: Transf
   return reconcileRivalBids(d.context, { team: managed, history: { ...pruneRoom(history, managed), rivalRosters,
     clubTradeOffer: afterTransfer(d.context, p.id),
     freeAgentMarket: availableMarket(history, team).filter(entry => entry.player.id !== p.id),
-    replacementWageLimit: baseReplacementWageLimit(history, team), transferMarket } });
+    replacementWageLimit: baseReplacementWageLimit(history, team), transferMarket,
+    ...(argentineRegistration?{argentineRegistration}:{}) } });
 }
