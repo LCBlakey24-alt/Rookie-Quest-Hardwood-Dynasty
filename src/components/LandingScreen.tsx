@@ -5,6 +5,7 @@ import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNa
 
 import { clubThemeProperties } from '../game/clubTheme';
 import { ReportIssueButton } from './ReportIssue';
+import { PracticeMenuBackground, type PracticeVenue } from './PracticeMenuBackground';
 import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
@@ -39,7 +40,7 @@ declare const __HARDWOOD_VERSION__: string;
 type LandingProps = GameSettingsProps & {
   initialPage: TitlePage;
   fromSetup: boolean;
-  current: { team: Team; season: number; phase: string; resumeDetail?: string; record?: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
+  current: { team: Team; practice?: PracticeVenue; season: number; phase: string; resumeDetail?: string; record?: string; savedAt: string | null; saving?: boolean; warning?: string } | null;
   activeName: string | null;
   activeId?: string;
   storageNotice?: string;
@@ -248,6 +249,9 @@ export function LandingScreen(props: LandingProps) {
     <main className={`landing-screen gm-title-screen ${page === 'title' ? 'hd-launch' : 'hd-title-subpage'}${page === 'updates' ? ' hd-updates-screen' : ''}`} onKeyDown={event => {
       if (intro && event.key === 'Escape') { event.preventDefault(); setIntro(false); }
     }}>
+      {page === 'title' && props.current?.practice && props.current.savedAt && <PracticeMenuBackground
+        team={props.current.team} venue={props.current.practice} preference={props.presentation.practiceBackground ?? 'Auto'}
+        quiet={intro || props.motion === 'Reduced'} />}
       {intro && <div className="hd-opening">
         <div className="hd-opening-studio">
           <svg className="hd-opening-court" viewBox="0 0 600 330" fill="none" aria-hidden="true">

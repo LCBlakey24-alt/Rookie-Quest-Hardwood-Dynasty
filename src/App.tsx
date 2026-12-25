@@ -138,6 +138,7 @@ import { InboxScreen } from './components/InboxScreen';
 import { ManagerSetupScreen } from './components/ManagerProfilePanel';
 import { ControllerHints, ControllerPromptBar } from './components/ControllerHints';
 import { ReportIssueButton } from './components/ReportIssue';
+import { fittedWith } from './game/arenaFittings';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
@@ -2128,6 +2129,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     }
     return <LandingScreen initialPage={titlePage} fromSetup={titleFromSetup.current}
       current={hasCareer ? { team: selectedTeam, season: currentSeason, resumeDetail,
+        practice: { rotation, grade: arena.site.grade, fittings: fittedWith(arena.levels, 0) },
         record: userStanding?.played ? `${userStanding.wins}–${userStanding.losses}` : undefined,
         phase: pendingMatch ? 'Paused match' : careerPhase, savedAt: saveWarning?.unsaved ? null : savedAt,
         saving: savingCareer, warning: saveWarning?.message } : null}
