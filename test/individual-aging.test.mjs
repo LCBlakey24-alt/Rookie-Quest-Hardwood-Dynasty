@@ -104,3 +104,18 @@ test('the actual possession simulator responds to aged skills on equal seeds, no
  }
  assert.ok(changes>=4,'aged attributes affect actual outcomes');
 });
+
+test('actual untouched foreign roster projection preserves every pre-activation season and survives cache switching',async()=>{
+ const {transferWorld}=await load('transferWorld');
+ const {createEmptyCareerHistory}=await server.ssrLoadModule('/src/types/careerSave.ts');
+ const history={...createEmptyCareerHistory(),talentSeed:27};
+ const marker={...history,agingCurveStartSeason:8};
+ const foreign=competitions.NABL.teams[0].id;
+ const get=(h,season)=>transferWorld(club,h,season).find(x=>x.club.id===foreign).club.roster;
+ assert.deepEqual(get(marker,7),get(history,7));
+ const upgraded=get(marker,8),legacy=get(history,8);
+ assert.ok(upgraded.some(p=>p.careerAging?.version===1));
+ assert.ok(legacy.every(p=>!p.careerAging));
+ assert.deepEqual(get(marker,8),upgraded);
+ const snap=JSON.stringify(marker);get(marker,9);assert.equal(JSON.stringify(marker),snap);
+});

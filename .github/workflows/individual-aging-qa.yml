@@ -22,3 +22,22 @@ jobs:
       - run: npm ci
       - run: node --test test/individual-aging.test.mjs test/peak-forecast.test.mjs test/team-training-effects.test.mjs test/development-camps.test.mjs test/first-match.test.mjs
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Actual aged career profile with private scouting fog
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/hardwood-aging.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/hardwood-aging.log' EXIT
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/individual_aging.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Aging-Curve-Profile-Previews
+          path: /tmp/hardwood-aging-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7

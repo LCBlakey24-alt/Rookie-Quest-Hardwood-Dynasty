@@ -68,6 +68,9 @@ export function WorldPlayerProvider({context,market,recruitmentFor,publicGames,c
     for(const {player} of market)if(!byId.has(player.id))byId.set(player.id,{player,league:'Free agents'});
     return [...byId.values()].sort((a,b)=>a.player.name.localeCompare(b.player.name)||a.player.id.localeCompare(b.player.id));
   },[team,history,clock.season,clubs,market]);
+  const [smallLandscape,setSmallLandscape]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches);
+  useEffect(()=>{const q=window.matchMedia('(orientation: landscape) and (max-height: 500px)');const update=()=>setSmallLandscape(q.matches);q.addEventListener('change',update);return()=>q.removeEventListener('change',update)},[]);
+  const profileCapacity=smallLandscape?1:viewportCapacity;
   const [id,setId]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
   const origin=useRef<HTMLElement|null>(null);
@@ -75,9 +78,9 @@ export function WorldPlayerProvider({context,market,recruitmentFor,publicGames,c
   function open(next:string,control:HTMLElement){origin.current=control;setId(next)}
   useEffect(()=>{if(id&&dialog.current&&!dialog.current.open)dialog.current.showModal()},[id]);
   function close(){setId('');requestAnimationFrame(()=>origin.current?.focus({preventScroll:true}))}
-  return <DirectoryContext.Provider value={{rows,open,viewportCapacity}}>{children}{id&&<dialog className="world-player-profile" data-paged={viewportCapacity>0||undefined} ref={dialog} aria-label="Player profile" onCancel={e=>{e.preventDefault();close()}}>
+  return <DirectoryContext.Provider value={{rows,open,viewportCapacity}}>{children}{id&&<dialog className="world-player-profile" data-paged={profileCapacity>0||undefined} ref={dialog} aria-label="Player profile" onCancel={e=>{e.preventDefault();close()}}>
     <button className="secondary-action" type="button" onClick={close} data-controller-back autoFocus>Back to previous screen</button>
-    {row?<DirectoryPlayerProfile key={id} row={row} context={context} publicGames={publicGames} viewportCapacity={viewportCapacity} recruitment={recruitmentFor([{player:row.player}])}/>:<p>This player is not in the current registration database. Archived profiles are not available yet.</p>}
+    {row?<DirectoryPlayerProfile key={id} row={row} context={context} publicGames={publicGames} viewportCapacity={profileCapacity} recruitment={recruitmentFor([{player:row.player}])}/>:<p>This player is not in the current registration database. Archived profiles are not available yet.</p>}
   </dialog>}</DirectoryContext.Provider>;
 }
 export function DirectoryPlayerProfile({row,context,publicGames,recruitment,viewportCapacity=0}:{viewportCapacity?:number;row:Entry;context:TradeContext;publicGames:PublicRecruitmentGames;recruitment:RecruitmentControls}) {
