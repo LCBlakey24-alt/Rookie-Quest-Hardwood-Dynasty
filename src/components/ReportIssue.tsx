@@ -84,7 +84,7 @@ export function ReportIssueOverlay() {
       await capture.current.start();
       recordingRef.current = true; setRecording(true);
       dialog.current?.close();
-    } catch (err) { setNotice(err instanceof Error ? err.message : 'Screen sharing was cancelled.'); }
+    } catch (err) { setNotice(err instanceof DOMException && err.name === 'NotSupportedError' ? 'Recording is not supported on this device. Attach a screenshot or short clip instead.' : err instanceof Error ? err.message : 'Screen sharing was cancelled.'); }
     finally { setBusy(false); }
   }
   function stopCapture() { capture.current?.discard(); recordingRef.current = false; setRecording(false); }
