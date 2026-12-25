@@ -112,7 +112,14 @@ const first = JSON.parse(fs.readFileSync(file, 'utf8'));
 assert.equal(first.name, 'Packaged Smoke Career');
 await page.getByRole('button', { name: 'Quick Sim My Next Game', exact: true }).click();
 await waitFor(() => JSON.parse(fs.readFileSync(file, 'utf8')).revision > first.revision, 'The played game was not checkpointed to disk.');
+// A disk revision can become visible before the renderer acknowledges its queued write.
+// Closing in that interval correctly triggers the native unsaved-career warning, which
+// a headless smoke runner cannot dismiss. Wait for the real UI's durable-save signal;
+// a failed save remains a test failure, not permission to bypass the quit guard.
+await page.locator('.saving-note').waitFor({ state: 'hidden', timeout: 30000 });
+assert.equal(await page.locator('.save-status[role="alert"]').count(), 0, 'career save completed without an unsaved warning');
 const played = JSON.parse(fs.readFileSync(file, 'utf8'));
+console.log(`Packaged checkpoint ${played.revision} confirmed; closing for cold relaunch.`);
 if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, `packaged-${process.platform}-dashboard.png`) });
 await app.close();
 
