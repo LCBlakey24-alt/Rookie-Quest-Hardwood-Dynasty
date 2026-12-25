@@ -46,17 +46,30 @@ with sync_playwright() as pw:
         tap(0,0)
         expect(page.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_focused()
         button('Accept job').click()
+        # The integrated Dashboard now keeps the opening decision on its own page.
+        tabs=page.get_by_role('navigation',name='Dashboard sections')
+        expect(tabs).to_be_visible()
+        tabs.get_by_role('button',name='Opening lineup',exact=False).click()
         expect(page.locator('[data-opening-decision]')).to_be_visible()
-        # Collapse the front office while on Roster: B must still navigate to Dashboard.
         nav=page.get_by_role('navigation',name='Main navigation')
-        nav.get_by_role('button',name='Roster',exact=True).click()
+        def open_roster():
+            group=nav.get_by_role('button',name='Squad',exact=True)
+            expect(group).to_be_visible()
+            if group.get_attribute('aria-expanded')=='false': group.click()
+            expect(group).to_have_attribute('aria-expanded','true')
+            nav.get_by_role('button',name='Roster',exact=True).click()
+            expect(nav.get_by_role('button',name='Roster',exact=True)).to_have_attribute('aria-current','page')
+        # On paged Roster the accordion already folds Front office; verify B still
+        # navigates to Dashboard, independently of whether a hidden child is rendered.
+        open_roster()
         front=nav.get_by_role('button',name='Front office',exact=True)
-        front.click(); expect(front).to_have_attribute('aria-expanded','false')
+        if front.get_attribute('aria-expanded')=='true': front.click()
+        expect(front).to_have_attribute('aria-expanded','false')
         expect(nav.get_by_role('button',name='Dashboard',exact=True)).to_be_hidden()
         tap(0,1)
         expect(nav.get_by_role('button',name='Dashboard',exact=True)).to_have_attribute('aria-current','page')
         # LB while current page is folded must focus a visible group toggle.
-        nav.get_by_role('button',name='Roster',exact=True).click()
+        open_roster()
         squad=nav.get_by_role('button',name='Squad',exact=True)
         squad.click(); expect(squad).to_have_attribute('aria-expanded','false')
         tap(0,4); expect(squad).to_be_focused()

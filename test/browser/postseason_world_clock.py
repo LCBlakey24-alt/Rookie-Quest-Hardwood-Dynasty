@@ -18,13 +18,21 @@ with sync_playwright() as pw:
         page.wait_for_function(f'async()=>((await ({READ})()).playoffResults||[]).length>={n}',timeout=90000)
         wait_save(page)
         return page.evaluate(READ)
+    nav=page.get_by_role('navigation',name='Main navigation')
+    def route(group, label):
+        toggle=nav.get_by_role('button',name=group,exact=True)
+        expect(toggle).to_be_visible()
+        if toggle.get_attribute('aria-expanded')=='false': toggle.click()
+        expect(toggle).to_have_attribute('aria-expanded','true')
+        target=nav.get_by_role('button',name=label,exact=True)
+        expect(target).to_be_visible();target.click()
     def show_arena():
-        click('Arena Management');click('Arena development')
+        route('Club','Arena Management');click('Arena development')
         return page.get_by_role('region',name='Arena development')
     # Simulate all real regular games before the bracket. No player identity or actual user account is used.
     page.get_by_text('Simulation shortcuts',exact=True).click()
     click('Finish Regular Season')
-    click('Playoffs')
+    route('Competition','Playoffs')
     sim=page.locator('.playoffs-screen').get_by_role('button',name=re.compile(r'^Simulate '))
     expect(sim).to_be_visible(timeout=90000)
     sim.click()
@@ -35,11 +43,11 @@ with sync_playwright() as pw:
     expect(show_arena()).to_contain_text(date_label(qf_day))
     page.reload();click('Continue')
     expect(show_arena()).to_contain_text(date_label(qf_day))
-    click('Playoffs');sim.click();save=read_after(6)
+    route('Competition','Playoffs');sim.click();save=read_after(6)
     semi_day=max(g['postseasonCondition']['day'] for g in save['playoffResults'])
     assert semi_day==qf_day+7,(qf_day,semi_day)
     expect(show_arena()).to_contain_text(date_label(semi_day))
-    click('Playoffs');sim.click();save=read_after(7)
+    route('Competition','Playoffs');sim.click();save=read_after(7)
     final_day=max(g['postseasonCondition']['day'] for g in save['playoffResults'])
     assert final_day==semi_day+7
     # The next editable offseason block starts after the final (35-day rest in this weekly league).
