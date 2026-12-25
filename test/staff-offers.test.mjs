@@ -57,11 +57,11 @@ test('counter survives a portable save, requires explicit confirmation, pays exa
   const hired=confirmStaffOffer({...ctx,department:restored},restored.offer);
   assert.equal(hired.offer,undefined);
   const returned=reload(hired);
-  assert.deepEqual(returned.contracts[id],{role:scout.role,salary:18000,startsIn:1,endsAfter:2});
+  assert.deepEqual(returned.contracts[id],{role:scout.role,salary:offered.offer.counter.salary,startsIn:1,endsAfter:2});
   const member=departmentMembers(returned).find(row=>row.id===id);
   assert.equal(member.role,scout.role);
   assert.deepEqual(staffRatings(member),staffRatings(elin));
-  assert.equal(calculateUsedStaffBudget(departmentMembers(returned))-calculateUsedStaffBudget(departmentMembers()),18000);
+  assert.equal(calculateUsedStaffBudget(departmentMembers(returned))-calculateUsedStaffBudget(departmentMembers()),offered.offer.counter.salary);
   assert.ok(recruitmentScouts(returned).some(c=>c.id===id));
   assert.ok(medicalProviders(returned).every(c=>c.id!==id));
   assert.ok(dutyOptions(returned,'training').every(c=>c.id!==id));

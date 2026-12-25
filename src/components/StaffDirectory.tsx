@@ -6,6 +6,7 @@ import type { Team } from '../types/basketball';
 import type { StaffDepartment } from '../game/staffDepartment';
 import { directoryStaffRating, worldStaffDirectory, type StaffDirectoryStatus, type StaffDirectoryRow } from '../game/worldStaffDirectory';
 import { staffRatings, staffRatingLabels, type StaffSkill } from '../game/staffRatings';
+import { staffRoleRank } from '../game/staffWages';
 import { useCurrency } from './useCurrency';
 import './staff-directory.css';
 
@@ -27,7 +28,7 @@ export function StaffDirectory({team,department,history,season,onRecruit,pageCap
  useEffect(()=>{if(profileId && dialog.current&&!dialog.current.open)dialog.current.showModal()},[profileId]);
  function openProfile(row:StaffDirectoryRow,control:HTMLElement){origin.current=control;setProfileId(row.member.id)}
  function closeProfile(){setProfileId(undefined);requestAnimationFrame(()=>origin.current?.focus({preventScroll:true}))}
- const summary=(row:StaffDirectoryRow)=><><strong>{row.member.name}</strong><span>{row.member.role} · {row.club??'Free agent'} · {money(row.member.salary)}/year · Fit {directoryStaffRating(row,'fit')}</span></>;
+ const summary=(row:StaffDirectoryRow)=><><strong>{row.member.name}</strong><span>{row.member.role} · {row.club??'Free agent'} · {money(row.member.salary)}/year · Fit {directoryStaffRating(row,'fit')} · {staffRoleRank(row.member).rank}</span></>;
  const details=(row:StaffDirectoryRow)=><>
    <p>{row.source}{row.canHire?' · within current allowance':row.status==='available'?' · not currently affordable/eligible':''}</p>
    <div className="staff-directory-ratings">{Object.entries(staffRatings(row.member)).map(([skill,value])=><span key={skill}>{staffRatingLabels[skill as StaffSkill]}: <b>{value}</b></span>)}</div>
@@ -51,7 +52,7 @@ export function StaffDirectory({team,department,history,season,onRecruit,pageCap
    {profile&&<dialog className="staff-directory-profile" ref={dialog} aria-label="Staff profile" onCancel={event=>{event.preventDefault();closeProfile()}}>
      <button type="button" className="secondary-action" data-controller-back onClick={closeProfile} autoFocus>Back to staff directory</button>
      <h3>{profile.member.name}</h3>
-     <p>{profile.member.role} · {profile.club??'Free agent'} · {money(profile.member.salary)}/year · Fit {directoryStaffRating(profile,'fit')}</p>
+     <p>{profile.member.role} · {profile.club??'Free agent'} · {money(profile.member.salary)}/year · Fit {directoryStaffRating(profile,'fit')} · {staffRoleRank(profile.member).rank}</p>
      {details(profile)}
    </dialog>}
  </section>;

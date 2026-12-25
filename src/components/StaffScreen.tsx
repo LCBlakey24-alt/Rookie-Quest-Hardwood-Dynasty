@@ -1,3 +1,4 @@
+import { staffMarketRows } from '../game/staffMarket';
 import { StaffOverview } from './StaffOverview';
 import { StaffDirectory } from './StaffDirectory';
 import type { CareerHistory } from '../types/careerSave';
@@ -174,7 +175,7 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
       {children}
 
       <StaffOutfitCollection team={team}/>
-      <StaffRatingsPanel members={staff} available={staffCandidates.filter(({ id }) => !routine.department?.hires.includes(id) && !employedElsewhere?.has(id))} />
+      <StaffRatingsPanel members={staff} available={staffMarketRows(team,routine.department,{season,employedElsewhere}).map(row=>row.candidate)} />
 
       <section className="result-grid">
         <article className="panel staff-panel">

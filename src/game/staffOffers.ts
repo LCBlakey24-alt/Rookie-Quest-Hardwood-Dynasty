@@ -1,10 +1,11 @@
 import { candidatesForDepartment, departmentMembers, employedStaffCandidates, expireStaffContracts, normaliseDepartment, staffTermsValid,
   type StaffCandidate, type StaffDepartment, type StaffNegotiation, type StaffTerms } from './staffDepartment';
 import { calculateStaffBudget, canHireStaffMember } from './staffManagement';
+import { staffOpeningDemand } from './staffWages';
 import { roleFit, roleInterest, staffRatings, staffRoleProfiles } from './staffRatings';
 import type { Team } from '../types/basketball';
 
-export function offerLike(candidate:StaffCandidate,terms:StaffTerms) {
+export function offerLike(candidate:StaffCandidate,terms:StaffTerms,market?:{team:Team;renewal?:true}) {
   const fit=roleFit(candidate,terms.role).score;
   const interest=roleInterest(candidate,terms.role);
   const sameRole=candidate.role===terms.role;
@@ -23,8 +24,10 @@ export function offerLike(candidate:StaffCandidate,terms:StaffTerms) {
     const fitCredit=!sameRole&&fit>=78 ? 1250 : 0;
     const security=length>=2?(conservative?1000:350):0;
     const winNow=length===3&&candidate.personality==='Win Now'?1000:0;
-    const floor=candidate.salary+move-fitCredit-security+winNow;
-    return Math.max(10000,sameRole&&length===1?candidate.salary:Math.ceil(floor/250)*250);
+    const quoted=market?staffOpeningDemand(candidate,market.team,terms.role):candidate.salary;
+    const starting=market?.renewal?Math.max(quoted,Math.ceil(candidate.salary*.94/250)*250):quoted;
+    const floor=starting+move-fitCredit-security+winNow;
+    return Math.min(250000,Math.max(10000,sameRole&&length===1?starting:Math.ceil(floor/250)*250));
   };
   if (terms.years>=minYears&&terms.salary>=wageFor(terms.years)) return {reply:'Accepted' as const,
     reason:sameRole?'I’m happy with your terms.':'I’m ready to take on the new role.'};
@@ -69,7 +72,7 @@ export function submitStaffOffer(ctx:Context,candidateId:string,terms:StaffTerms
   const candidate=targetFor(ctx,candidateId);
   if (!candidate||!staffTermsValid(terms)||!Number.isSafeInteger(ctx.season)||ctx.season<1||ctx.season+terms.years>7000||
     !staffOfferApproval(ctx.team,ctx.department,candidate,terms,ctx.season,ctx.renewal).ok) return undefined;
-  const offer:StaffNegotiation={candidateId,season:ctx.season,terms,...offerLike(candidate,terms),...(ctx.renewal?{renewal:true}:{})};
+  const offer:StaffNegotiation={candidateId,season:ctx.season,terms,...offerLike(candidate,terms,ctx),wageModel:'role-demand-v1',...(ctx.renewal?{renewal:true}:{})};
   return normaliseDepartment({...ctx.department,hires:ctx.department?.hires??[],offer});
 }
 
@@ -79,7 +82,7 @@ export function confirmStaffOffer(ctx:Context, expected:StaffNegotiation):StaffD
   const terms=offer.reply==='Counter'?offer.counter:offer.terms;
   const target=targetFor(ctx,offer.candidateId);
   if (!target||!staffTermsValid(terms)||!staffOfferApproval(ctx.team,ctx.department,target,terms,ctx.season,ctx.renewal).ok||
-    offerLike(target,terms).reply!=='Accepted') return undefined;
+    offerLike(target,terms,offer.wageModel?ctx:undefined).reply!=='Accepted') return undefined;
   const contract={role:terms.role,salary:terms.salary,startsIn:ctx.season,endsAfter:ctx.season+terms.years-1};
   return ctx.renewal
     ? normaliseDepartment({...ctx.department,hires:ctx.department?.hires??[],offer:undefined,

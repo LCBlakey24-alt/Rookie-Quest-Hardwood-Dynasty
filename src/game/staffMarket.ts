@@ -1,5 +1,6 @@
 import { candidatesForDepartment, departmentMembers, expireStaffContracts, type StaffCandidate, type StaffDepartment } from './staffDepartment';
 import { calculateStaffBudget, canHireStaffMember, type StaffRole } from './staffManagement';
+import { staffOpeningDemand } from './staffWages';
 import { roleFit, staffRatings, type StaffSkill } from './staffRatings';
 import type { Team } from '../types/basketball';
 
@@ -22,7 +23,8 @@ export function staffMarketRows(team: Team, department?: StaffDepartment, filter
   const hired = new Set(staff.map(({ id }) => id));
   const budget = calculateStaffBudget(team);
   const term = filters.query?.trim().toLocaleLowerCase('en-GB');
-  const rows = candidatesForDepartment(department, filters.season).flatMap((candidate) => {
+  const rows = candidatesForDepartment(department, filters.season).flatMap((source) => {
+    const candidate=filters.season===undefined?source:{...source,salary:staffOpeningDemand(source,team)};
     if (hired.has(candidate.id) || filters.employedElsewhere?.has(candidate.id) || (filters.department && filters.department !== candidate.department)
       || (filters.role && filters.role !== candidate.role)
       || (term && ![candidate.name, candidate.role, candidate.department].join(' ').toLocaleLowerCase('en-GB').includes(term))) return [];

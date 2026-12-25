@@ -3,6 +3,7 @@ import { WageInput } from './WageInput';
 import { useEffect, useRef, useState } from 'react';
 import { StaffPortrait } from './StaffPortrait';
 import { hiringRoles, type HiringRole, type StaffCandidate, type StaffDepartment, type StaffNegotiation, type StaffTerms } from '../game/staffDepartment';
+import { staffOpeningDemand,staffRoleRank } from '../game/staffWages';
 import { staffOfferApproval } from '../game/staffOffers';
 import { roleFit, roleInterest } from '../game/staffRatings';
 import type { Team } from '../types/basketball';
@@ -17,7 +18,7 @@ export function StaffOfferPanel({ team, department, candidate, offer, season, re
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>heading.current?.focus(),[]);
   const [role,setRole]=useState<HiringRole>(offer?.terms.role??candidate.role as HiringRole);
-  const [salary,setSalary]=useState(offer?.terms.salary??candidate.salary);
+  const [salary,setSalary]=useState(offer?.terms.salary??(season===undefined?candidate.salary:renewal?Math.max(candidate.salary,staffOpeningDemand(candidate,team)):staffOpeningDemand(candidate,team)));
   const [length,setLength]=useState(offer?.terms.years??1);
   const terms={role,salary,years:length};
   const approval=staffOfferApproval(team,department,candidate,terms,season,renewal);
@@ -28,7 +29,7 @@ export function StaffOfferPanel({ team, department, candidate, offer, season, re
     <h4 ref={heading} tabIndex={-1} className="staff-offer-heading">
       <StaffPortrait member={candidate} team={renewal ? team : undefined} />
       {renewal?'Renew contract:':'Offer a contract:'} {candidate.name}</h4>
-    <p>{renewal?'Current job:':'Listed job:'} {candidate.role} · {money(candidate.salary)} a year.{season && ` The term starts in Season ${season}.`}</p>
+    <p>{renewal?'Current job:':'Listed job:'} {candidate.role} · {money(renewal||season===undefined?candidate.salary:staffOpeningDemand(candidate,team))} a year.{season && ` The term starts in Season ${season}.`}</p>
     <div className="staff-market-filters">
       <label>Offered job <select aria-label="Offered job" value={role} onChange={e=>setRole(e.target.value as HiringRole)}>
         {hiringRoles.map(item=><option key={item}>{item}</option>)}</select></label>
@@ -37,7 +38,8 @@ export function StaffOfferPanel({ team, department, candidate, offer, season, re
       <label>Contract term <select aria-label="Contract term" value={length} onChange={e=>setLength(Number(e.target.value))}>
         {[1,2,3].map(item=><option value={item} key={item}>{contractYears(item)}</option>)}</select></label>
     </div>
-    <p><strong>{roleFit(candidate,role).score}/100 fit</strong> · {interest.level}. {interest.reason}</p>
+    <p><strong>{roleFit(candidate,role).score}/100 fit · {staffRoleRank(candidate,role).rank}</strong> · {interest.level}. {interest.reason}</p>
+    {season!==undefined&&<p className="muted">Indicative opening demand for this job: {money(staffOpeningDemand(candidate,team,role))}/year before term and role-change negotiations. Your offered terms remain your choice.</p>}
     {!approval.ok && <p className="warning">{approval.reason}</p>}
     <div className="action-row">
       <button type="button" className="primary-action" disabled={blocked||!approval.ok} onClick={()=>onSubmit(terms)}>Submit staff offer</button>

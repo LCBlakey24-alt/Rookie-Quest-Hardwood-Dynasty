@@ -1,3 +1,4 @@
+import { staffRoleRank } from '../game/staffWages';
 import { useCurrency } from './useCurrency';
 import { useState } from 'react';
 import { roleFit, roleInterest, staffRatingGroups, staffRatingLabels, staffRatings, staffRoles, type StaffSkill } from '../game/staffRatings';
@@ -40,8 +41,8 @@ export function StaffRatingsPanel({ members, available }: { members: StaffMember
           <h4>{member.name}</h4>
           <p className="muted">{member.role} · {member.personality} · {money(member.salary)}/yr</p>
           <dl className="staff-rating-list">
-            <div><dt>Primary role fit</dt><dd>{main.score}/100</dd></div>
-            <div><dt>{targetRole} fit</dt><dd>{target.score}/100</dd></div>
+            <div><dt>Primary role fit</dt><dd>{main.score}/100 · {staffRoleRank(member).rank}</dd></div>
+            <div><dt>{targetRole} fit</dt><dd>{target.score}/100 · {staffRoleRank(member,targetRole).rank}</dd></div>
             <div><dt>Interest in this role</dt><dd>{interest.level}</dd></div>
             <div><dt>Career flexibility</dt><dd>{interest.flexibility}/100</dd></div>
           </dl>
@@ -75,7 +76,7 @@ export function StaffRatingsPanel({ members, available }: { members: StaffMember
       </details>
       <details className="staff-card">
         <summary>Compare the market for {targetRole}</summary>
-        <p className="muted">The annual listing is for their current profession. A different job could cost more or be declined. Cross-role hiring is not active yet.</p>
+        <p className="muted">The annual listing is for their current profession. A different job could cost more or be declined. Negotiate the proposed role through Staff Recruitment.</p>
         <label>Sort by <select value={sort} onChange={(event) => setSort(event.target.value === 'wage' ? 'wage' : 'fit')}>
           <option value="fit">Best fit</option><option value="wage">Lowest listed wage</option>
         </select></label>
