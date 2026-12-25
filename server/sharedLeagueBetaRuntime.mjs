@@ -21,8 +21,7 @@ function allowlist(ids){
  * The ref + HTTPS URL are provisioned solely by the operator, never from clients.
  * Synthetic fetch injection is for isolated runtime tests only.
  */
-export function createHardwoodBetaIdentityVerifier({projectRef,projectUrl,publishableKey,allowedAccountIds,fetchImpl=globalThis.fetch}={}){
-  const permitted=allowlist(allowedAccountIds);
+function verifiedAuthClient({projectRef,projectUrl,publishableKey,fetchImpl=globalThis.fetch}={}){
   if(typeof projectRef!=='string'||!/^[a-z0-9]{20}$/.test(projectRef))throw new Error('Dedicated Hardwood project ref required');
   const url=new URL(projectUrl);
   if(url.origin!=='https://'+projectRef+'.supabase.co'||url.pathname!=='/'||url.search||url.hash||url.username||url.password)
@@ -30,15 +29,32 @@ export function createHardwoodBetaIdentityVerifier({projectRef,projectUrl,publis
   if(typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{20,200}$/.test(publishableKey))
     throw new Error('Use a Supabase publishable key, never a privileged key');
   if(typeof fetchImpl!=='function')throw new Error('Server fetch required');
-  const authClient=createClient(url.origin,publishableKey,{
+  return createClient(url.origin,publishableKey,{
     auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
     global:{fetch:(input,init={})=>fetchImpl(input,{...init,signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)})},
   });
-  const verify=createSupabaseIdentityVerifier(authClient);
+}
+export function createHardwoodBetaIdentityVerifier(config={}){
+  const permitted=allowlist(config.allowedAccountIds);
+  const verify=createSupabaseIdentityVerifier(verifiedAuthClient(config));
   return async token=>{
     const identity=await verify(token);
     return identity&&permitted.has(identity.accountId)?identity:null;
   };
+}
+
+/** Explicit distinct early-public-beta policy. Supabase verifies the actual user
+ * on every request. Operators admit adults via service-side app_metadata; an
+ * editable user_metadata declaration is never trusted as permission. */
+export function createHardwoodPublicBetaIdentityVerifier(config={}){
+ if(config.authorization!=='verified-approved-invite-v1'||config.allowedAccountIds!==undefined)throw Error('Explicit public beta identity policy required');
+ const authClient=verifiedAuthClient(config);
+ return async token=>{
+  const {data,error}=await authClient.auth.getUser(token);const user=data?.user;
+  if(error||!user||!uuid.test(user.id)||user.is_anonymous!==false||!user.email_confirmed_at||
+     user.app_metadata?.hardwood_beta_admission!=='approved-adult-v1')return null;
+  return {accountId:user.id};
+ };
 }
 
 /** Paginate only the requesting account's membership rows. No raw snapshots,
@@ -74,7 +90,7 @@ export function createPrivateSharedLeagueRuntime({enabled=false,auth,pool,applyC
   // No configuration or auth network calls when disabled.
   if(enabled!==true)return async()=>error(404,'Private league unavailable');
   if(typeof pool?.connect!=='function')throw new Error('Restricted server PostgreSQL pool required');
-  const verifyIdentity=createHardwoodBetaIdentityVerifier(auth);
+  const verifyIdentity=auth?.authorization==='verified-approved-invite-v1'?createHardwoodPublicBetaIdentityVerifier(auth):createHardwoodBetaIdentityVerifier(auth);
   const memberEndpoint=createSharedLeagueRequestAdapter({
     verifyIdentity,store:createSharedLeaguePostgresStore(pool),applyCommand,projectWorld,now,
   });

@@ -1,0 +1,4 @@
+.private-trial-login input[type="checkbox"]{width:auto;min-height:1.25rem;min-width:1.25rem;vertical-align:middle;margin-inline-end:.45rem}
+.private-trial-login a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+.private-trial-login button{min-height:44px}
+.private-trial-login .trial-note{overflow-wrap:anywhere}

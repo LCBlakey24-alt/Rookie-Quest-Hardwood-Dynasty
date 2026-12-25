@@ -95,13 +95,14 @@ async function boundedBody(req){
  * Node receives local proxy HTTP; exact configured hostname/origin are checked,
  * and service handle receives canonical HTTPS Requests. Direct socket peer is
  * conservative; arbitrary forwarded IP headers are never trusted. */
-export function createPrivateTrialHost({origin,publicConfig,uiDir,service}={}){
+export function createPrivateTrialHost({origin,publicConfig,uiDir,service,publicBeta=false}={}){
  const u=new URL(origin);
  if(u.origin!==origin||u.protocol!=='https:'||typeof uiDir!=='string'||typeof service?.handle!=='function'||
    !publicConfig||!validWriteMode(publicConfig.writeMode)||typeof publicConfig.supabaseUrl!=='string'||!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(publicConfig.supabaseUrl)||
    typeof publicConfig.publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{20,200}$/.test(publicConfig.publishableKey))throw Error('Explicit private host configuration required');
  // Exact projection. Even accidental extra keys in configuration cannot leak.
- const safeConfig={supabaseUrl:publicConfig.supabaseUrl,publishableKey:publicConfig.publishableKey,apiBasePath,timedDaysAvailable:false,writeMode:publicConfig.writeMode};
+ if(publicBeta&&(publicConfig.accountMode!=='verified-approved-invite-v1'||publicConfig.writeMode==='live'||typeof publicConfig.admissionsOpen!=='boolean'||typeof publicConfig.supportEmail!=='string'||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(publicConfig.supportEmail)||publicConfig.supportEmail.length>254))throw Error('Explicit approved public beta configuration required');
+ const safeConfig={supabaseUrl:publicConfig.supabaseUrl,publishableKey:publicConfig.publishableKey,apiBasePath,timedDaysAvailable:false,writeMode:publicConfig.writeMode,...(publicBeta?{accountMode:publicConfig.accountMode,admissionsOpen:publicConfig.admissionsOpen,supportEmail:publicConfig.supportEmail}:{})};
  const headers=security(safeConfig.supabaseUrl);
  const send=(res,status,body,type='application/json',extra={})=>{if(res.destroyed||res.headersSent)return;res.writeHead(status,{...headers,'Content-Type':type,...extra});res.end(body)};
  const deny=(res,status=404)=>send(res,status,JSON.stringify({error:generic}));
@@ -129,8 +130,8 @@ export function createPrivateTrialHost({origin,publicConfig,uiDir,service}={}){
     return send(res,result.status,Buffer.from(await result.arrayBuffer()),'application/json',extra);
    }
    if(req.method!=='GET'||url.search)return deny(res,404);
-   if(url.pathname==='/private-trial-config.json')return send(res,200,JSON.stringify(safeConfig));
-   if(url.pathname==='/'||url.pathname==='/index.html')return send(res,200,await readFile(join(uiDir,'private-trial/index.html')),'text/html; charset=utf-8');
+   if(url.pathname===(publicBeta?'/public-beta-config.json':'/private-trial-config.json'))return send(res,200,JSON.stringify(safeConfig));
+   if(url.pathname==='/'||url.pathname==='/index.html')return send(res,200,await readFile(join(uiDir,publicBeta?'public-beta/index.html':'private-trial/index.html')),'text/html; charset=utf-8');
    if(/^\/assets\/[A-Za-z0-9_-]+\.(?:js|css)$/.test(url.pathname)){
     const type=url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8';
     return send(res,200,await readFile(join(uiDir,url.pathname)),type);
