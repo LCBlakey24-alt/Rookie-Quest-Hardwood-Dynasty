@@ -1,0 +1,43 @@
+name: Private beta runtime native PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'src/game/sharedLeague*.ts'
+      - 'db/hardwood/**'
+      - 'test/private-beta/beta-runtime-native.test.mjs'
+      - 'test/shared-league-beta-runtime.test.mjs'
+      - '.github/workflows/private-beta-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-runtime-ci-test-only
+          POSTGRES_DB: hardwood_runtime_disposable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_runtime_disposable_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test test/shared-league-beta-runtime.test.mjs
+      - name: Install pinned QA-only PostgreSQL driver
+        run: npm install --prefix "$RUNNER_TEMP/hc-runtime-qa" --no-audit --no-fund pg@8.16.3
+      - name: Verify private SDK, restricted roles and account campaign discovery
+        run: |
+          HC_PRIVATE_RUNTIME_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-runtime-qa/node_modules/pg/lib/index.js" node --test test/private-beta/beta-runtime-native.test.mjs
