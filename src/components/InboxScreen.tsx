@@ -1,5 +1,6 @@
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { pageWindow } from '../singleScreen';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { PlayerConditionChange, PlayerDevelopmentChange, Standing, Team } from '../types/basketball';
 
@@ -17,6 +18,7 @@ type InboxMessage = {
 
 type InboxScreenProps = {
   transferDecisions?: ReactNode;
+  pageCapacity?: number;
   boardConfidence: number;
   currentRound: number;
   focusMode: 'My Team' | 'League';
@@ -35,6 +37,7 @@ type InboxScreenProps = {
 
 export function InboxScreen({
   transferDecisions,
+  pageCapacity = 0,
   boardConfidence,
   currentRound,
   focusMode,
@@ -70,6 +73,12 @@ export function InboxScreen({
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Pinned' | 'Hidden'>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'Any' | InboxMessageType>('Any');
+  const [section,setSection] = useState<'Messages'|'Transfers'>('Messages');
+  const [requestedPage,setRequestedPage] = useState(0);
+  const filterGroup = useRef<HTMLDivElement>(null);
+  const bounded = pageCapacity > 0;
+  const resetPage = () => setRequestedPage(0);
+  const focusFilter = () => requestAnimationFrame(()=>filterGroup.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus());
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -119,11 +128,17 @@ export function InboxScreen({
   };
   const types = [...new Set(visibleMessages.map((message) => message.type))];
   const listed = typeFilter === 'Any' ? visibleMessages : visibleMessages.filter((message) => message.type === typeFilter);
+  const page = pageWindow(listed.length, requestedPage, Math.max(1,Math.floor(pageCapacity/2)));
+  const shown = bounded ? listed.slice(page.start,page.end) : listed;
   const nextAction = getRecommendedAction(inboxMessages);
   const toggle = (setter: typeof setReadIds, id: string) => setter((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+  function changeMessage(setter:typeof setReadIds,id:string,mayRemove:boolean) {
+    toggle(setter,id);
+    if(bounded && mayRemove) { resetPage(); focusFilter(); }
+  }
 
   return (
-    <section className="match-result-screen gm-inbox">
+    <section className="match-result-screen gm-inbox" data-paged={bounded || undefined}>
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Manager Inbox</p>
@@ -132,7 +147,10 @@ export function InboxScreen({
         <span className="chip">{highPriorityMessages.length ? `${highPriorityMessages.length} urgent` : 'No urgent decisions'}</span>
       </div>
 
-      {nextAction && <article className="panel gm-inbox-next" data-priority={nextAction.priority}>
+      {bounded && <nav className="viewport-sections inbox-sections" aria-label="Inbox sections">
+        {(['Messages','Transfers'] as const).map(tab=><button type="button" key={tab} className="option-button" aria-pressed={section===tab} onClick={()=>setSection(tab)}>{tab}</button>)}
+      </nav>}
+      {(!bounded || section==='Messages') && nextAction && <article className="panel gm-inbox-next" data-priority={nextAction.priority}>
         <div>
           <p className="eyebrow">Recommended action</p>
           <strong>{nextAction.title}</strong>
@@ -141,22 +159,25 @@ export function InboxScreen({
         </div>
       </article>}
 
-      {transferDecisions}
-      <article className="panel gm-inbox-panel">
+      {(!bounded || section==='Transfers') && transferDecisions}
+      {(!bounded || section==='Messages') && <article className="panel gm-inbox-panel">
         <div className="gm-inbox-toolbar">
-          <div className="gm-inbox-filters" role="group" aria-label="Show messages">
+          <div className="gm-inbox-filters" role="group" aria-label="Show messages" ref={filterGroup}>
             {(['All', 'Unread', 'Pinned', 'Hidden'] as const).map((option) => (
-              <button type="button" className="option-button" aria-pressed={filter === option} key={option} onClick={() => setFilter(option)}>
+              <button type="button" className="option-button" aria-pressed={filter === option} key={option} onClick={() => {setFilter(option);setTypeFilter('Any');resetPage();}}>
                 {option} <span className="gm-inbox-count">{counts[option]}</span>
               </button>
             ))}
           </div>
           <input className="gm-inbox-search" type="search" aria-label="Search inbox messages" value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search messages" />
+            onChange={(event) => {setSearchTerm(event.target.value);resetPage();}} placeholder="Search messages" />
         </div>
-        {types.length > 1 && <div className="gm-inbox-types" role="group" aria-label="Message type">
+        {bounded ? <label className="gm-inbox-select">Message type
+          <select aria-label="Message type" value={typeFilter} onChange={event=>{setTypeFilter(event.target.value as 'Any'|InboxMessageType);resetPage();}}>
+            {(['Any','Result','Medical','Board','Fixture','Squad','Development'] as const).map(type=><option key={type} value={type}>{type==='Any'?'All types':type}</option>)}
+          </select></label> : types.length > 1 && <div className="gm-inbox-types" role="group" aria-label="Message type">
           {(['Any', ...types] as const).map((type) => (
-            <button type="button" className="gm-inbox-type" aria-pressed={typeFilter === type} key={type} onClick={() => setTypeFilter(type)}>
+            <button type="button" className="gm-inbox-type" aria-pressed={typeFilter === type} key={type} onClick={() => {setTypeFilter(type);resetPage();}}>
               {type === 'Any' ? 'All types' : type}
             </button>
           ))}
@@ -164,8 +185,8 @@ export function InboxScreen({
 
         {listed.length === 0 ? (
           <p className="gm-inbox-empty">No matching messages. Try a different filter or clear your search.</p>
-        ) : <ul className="gm-inbox-list" aria-label={`${listed.length} message${listed.length === 1 ? '' : 's'}`}>
-          {listed.map((message) => {
+        ) : <ul className="gm-inbox-list" aria-label={`${shown.length} message${shown.length === 1 ? '' : 's'}`}>
+          {shown.map((message) => {
             const unread = !readSet.has(message.id);
             return <li key={message.id} className="gm-inbox-item" data-unread={unread || undefined} data-priority={message.priority}>
               <span className="gm-inbox-dot" aria-hidden="true" />
@@ -183,21 +204,26 @@ export function InboxScreen({
               </div>
               <div className="gm-inbox-actions">
                 {getMessageAction(message, onNavigate)}
-                <button type="button" className="gm-inbox-link" onClick={() => toggle(setReadIds, message.id)}>{unread ? 'Mark read' : 'Mark unread'}</button>
-                <button type="button" className="gm-inbox-link" onClick={() => toggle(setPinnedIds, message.id)}>{pinnedSet.has(message.id) ? 'Unpin' : 'Pin'}</button>
-                <button type="button" className="gm-inbox-link" onClick={() => toggle(setSnoozedIds, message.id)}>{snoozedSet.has(message.id) ? 'Restore' : 'Hide'}</button>
+                <button type="button" className="gm-inbox-link" onClick={() => changeMessage(setReadIds, message.id, filter==='Unread')}>{unread ? 'Mark read' : 'Mark unread'}</button>
+                <button type="button" className="gm-inbox-link" onClick={() => changeMessage(setPinnedIds, message.id, true)}>{pinnedSet.has(message.id) ? 'Unpin' : 'Pin'}</button>
+                <button type="button" className="gm-inbox-link" onClick={() => changeMessage(setSnoozedIds, message.id, true)}>{snoozedSet.has(message.id) ? 'Restore' : 'Hide'}</button>
               </div>
             </li>;
           })}
         </ul>}
 
+        {bounded && <nav className="viewport-pages" aria-label="Inbox message pages">
+          <button type="button" className="option-button" disabled={page.page===0} onClick={()=>setRequestedPage(page.page-1)}>Previous messages</button>
+          <span role="status">{listed.length ? page.start+1 : 0}–{page.end} of {listed.length} messages</span>
+          <button type="button" className="option-button" disabled={page.page+1>=page.count} onClick={()=>setRequestedPage(page.page+1)}>Next messages</button>
+        </nav>}
         <div className="gm-inbox-bulk">
-          <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => [...new Set([...current, ...listed.map((message) => message.id)])])}>Mark all shown as read</button>
-          <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => current.filter((id) => !listed.some((message) => message.id === id)))}>Mark all shown as unread</button>
+          <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => [...new Set([...current, ...listed.map((message) => message.id)])])}>{bounded?'Mark filtered as read':'Mark all shown as read'}</button>
+          <button type="button" className="gm-inbox-link" onClick={() => setReadIds((current) => current.filter((id) => !listed.some((message) => message.id === id)))}>{bounded?'Mark filtered as unread':'Mark all shown as unread'}</button>
           {counts.Pinned > 0 && <button type="button" className="gm-inbox-link" onClick={() => setPinnedIds([])}>Clear pins</button>}
           {counts.Hidden > 0 && <button type="button" className="gm-inbox-link" onClick={() => setSnoozedIds([])}>Restore all ({counts.Hidden})</button>}
         </div>
-      </article>
+      </article>}
     </section>
   );
 }

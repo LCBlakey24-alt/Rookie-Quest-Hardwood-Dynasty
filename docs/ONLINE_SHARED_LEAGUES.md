@@ -76,3 +76,58 @@ Run `node --test test/shared-league-auth-adapter.test.mjs`. The fake Auth verifi
 `node --test test/shared-league-postgres-store.test.mjs` uses a strict query-client fake to exercise the same authenticated invite/claim/day-ready flow and simulated world locks, parameter lists, exact revision, duplicate ready requests and mirrored writes. It injects a failure after receipt and fixture writes but before final world update; the snapshot, receipt and fixture rows must all roll back, then a retry commits once. It also rejects a callback attempting to rewrite settled results. This environment has no native PostgreSQL server/client or pg driver. The optional PGlite (PostgreSQL WASM) test below validates SQL syntax, schema execution, role grants/RLS and rollback in one disposable engine, but production driver serialization, network commit ambiguity, true multi-process contention, performance and database crash recovery remain **not verified**. Run on an isolated native PostgreSQL/Supabase test database with synthetic identities, a real pg pool, concurrency and failure injection before considering deployment. Full snapshot/result mirroring currently prioritizes integrity over scale and must be profiled before any larger league release.
 
 Optional SQL verification: install the official `@electric-sql/pglite@0.6.4` package into a separate temporary prefix (never this project), then run `HC_TEST_PGLITE_MODULE=/absolute/temp/prefix/node_modules/@electric-sql/pglite/dist/index.js node --test test/shared-league-pglite.test.mjs`. It creates a disposable in-memory PostgreSQL WASM instance, stub auth schema and two synthetic UUIDs, applies the actual existing account foundation and unapplied server-role migration, verifies anon/authenticated reads and writes fail, verifies the server role cannot delete worlds or rewrite receipts/results, then executes the real store SQL using that role. Injected failure at final snapshot update rolls back all receipts/fixtures; retry settles once (revision 11, six fixtures, seven receipts in the tested world); reconnect and duplicate replay agree. This was verified locally in PGlite, not against live Supabase or a native PostgreSQL server. It is skipped in ordinary project tests unless explicitly enabled.
+
+### Private manager contact candidate (server-only)
+
+After a shared league starts and each club is assigned, the existing authenticated command
+adapter accepts `send-message` with a claimed recipient club, a fictional in-game phone/email
+channel and up to 500 characters of plain text. Sender club is derived from the verified session.
+The same strict revision and action-ID receipt rules apply. Only sender and recipient see the
+message history in their world projection; a host receives no special read access. Managers can
+block/unblock a specific peer; blocking prevents future contact in both directions while leaving
+existing history unchanged, and others cannot see the recipient's block list. Messages neither
+execute a trade nor change tactics, readiness, the calendar or any settled game.
+
+The message history and contact preferences are optional fields in the existing private snapshot;
+older shared worlds load with an empty contact history. The transaction store keeps prior
+messages immutable and uses the same row lock, revision and receipt commit, so a failed write
+rolls back both message and receipt. The store rejects changes to the started world's club ownership; future manager replacement
+must migrate contact history to account-bound authorization instead of exposing it to a new manager.
+Social commands use the common revision, so a concurrent ready command may need to refresh,
+and they share the current prototype's bounded 1,024-action receipt ledger.
+The prototype limits messages to eight per sender per
+shared date and 256 per world; these are development bounds, not a final abuse-control design.
+No schema/role migration, listener, production account, public flag or new service is needed for
+these local tests. There is no player-facing messaging UI or real email/SMS integration.
+
+The expanded `test/shared-league-postgres-store.test.mjs` uses three independently authenticated
+synthetic managers plus an outsider: it checks private visibility including host exclusion,
+spoof/reject paths, duplicate requests, stale revisions, blocked contact, message limit, rollback
+and reload, and the daily ready barrier remaining independent. It validates the existing
+parameterized transaction contract with a mock pool, not a live database. Before beta, repeat on
+isolated native PostgreSQL, add report/moderation controls, per-account real-time rate
+limits, retention/export/deletion policy, secure plain-text rendering, actual sign-in/transport
+and two-device UI tests. Trade offers remain a separate explicit consent workflow.
+
+### Recoverable invitation acceptance candidate (server-only)
+
+The private authenticated adapter now returns an additional non-secret `inviteId` with issuance.
+If the host loses the response containing the one-time secret, `GET /worlds/:id/invites`
+returns the lobby revision and pending/expired/redeemed metadata only. The identifier is a
+domain-separated hash of the stored redemption hash, not a redeemable token; neither raw token,
+redemption hash nor redeemed account identity is returned in this list. The host can revoke an
+unredeemed invitation by its management ID (or the original secret for older clients), then
+issue a new secret. Only the authenticated lobby host has list or revoke permission; no new
+database column or access grant is needed. Pending invitations still expire and are single-use.
+Redemption after a successful transaction is retryable by the same verified member, including
+after expiry or season start, returning that member's existing world view without creating a
+duplicate membership or changing revision. Other accounts still receive the same unavailable
+response whether an invitation is absent, expired, revoked or used. Repeated acceptance is
+recovery of an existing membership, not extension of a token's authority.
+
+The adapter and PostgreSQL-store contract tests cover lost issuance response recovery,
+host-only metadata, missing/foreign membership, stale revocation, failed redemption rollback,
+simultaneous identical redemption, other-account rejection, and after-start/restart retries.
+They use synthetic identities and a private in-memory/transactional mock store; no live token,
+Supabase database, real email delivery, public invite page or account UI is configured. A native
+database concurrency test and production invitation UX remain necessary before beta.

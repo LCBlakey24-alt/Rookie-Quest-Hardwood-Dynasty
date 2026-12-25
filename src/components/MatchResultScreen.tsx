@@ -8,6 +8,7 @@ import type { ClubBook } from '../game/clubStory';
 import type { CareerHistory } from '../types/careerSave';
 import { PostgameInterview } from './PostgameInterview';
 import { ChartColumn, MessagesSquare, Table2 } from 'lucide-react';
+import { describeIntervalTalk, talkOptions } from '../game/intervalTalks';
 import { livePeriodLabel } from '../game/liveCoaching';
 import { MatchAnalysisPanel } from './MatchAnalysisPanel';
 import { StaffMatchReviews } from './StaffMatchReviews';
@@ -130,6 +131,9 @@ export function MatchResultScreen({ clubBook, history, season, onPressReply, foc
               body={`${homeTeam.shortName} ${latestResult.firstHalf.homeScore}–${latestResult.firstHalf.awayScore} ${awayTeam.shortName}`} />}
             {latestResult.secondHalf && <ResultNote title="Second-half score"
               body={`${homeTeam.shortName} ${latestResult.secondHalf.homeScore}–${latestResult.secondHalf.awayScore} ${awayTeam.shortName}`} />}
+            {latestResult.intervalTalks?.map(talk => <ResultNote key={talk.afterPeriod}
+              title={`Team talk after ${livePeriodLabel(talk.afterPeriod, latestResult.competitionRulesId)} · ${talkOptions[talk.tone].label}`}
+              body={describeIntervalTalk(talk)} />)}
             {latestResult.secondHalfPace && <ResultNote title="Second-half pace"
               body={`${homeTeam.shortName} · ${latestResult.secondHalfPace.home} / ${awayTeam.shortName} · ${latestResult.secondHalfPace.away}`} />}
             {teamFouls && <ResultNote title={`Team fouls (${homeTeam.shortName}–${awayTeam.shortName})`}

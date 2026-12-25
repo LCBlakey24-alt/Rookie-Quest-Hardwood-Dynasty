@@ -17,6 +17,12 @@ export type WorldOpening = {
   clubs:WorldClub[];fixtures:WorldFixture[];
 };
 export type SharedMatchPlan = {accountId:string;tactics:TacticalSettings;ready:boolean};
+type MessageChannel = 'phone' | 'email';
+type ManagerMessage = {id:string;fromClubId:string;toClubId:string;channel:MessageChannel;text:string;day:number|null};
+type ManagerBlock = {byClubId:string;blockedClubId:string};
+// Prototype limits bound storage and abuse pending a production messaging service.
+const MESSAGE_LIMIT = 256;
+const DAILY_MESSAGE_LIMIT = 8;
 type WorldCommand =
   | {kind:'claim';clubId:string}
   | {kind:'release'}
@@ -25,7 +31,9 @@ type WorldCommand =
   | {kind:'start'}
   | {kind:'tactics';tactics:TacticalSettings}
   | {kind:'match-ready';ready:boolean}
-  | {kind:'day-ready';day:number;ready:boolean};
+  | {kind:'day-ready';day:number;ready:boolean}
+  | {kind:'send-message';toClubId:string;channel:MessageChannel;text:string}
+  | {kind:'block-manager';clubId:string;blocked:boolean};
 type WorldReceipt = {actorId:string;actionId:string;signature:string};
 type SettledFixture = {fixture:WorldFixture;result:SimulatedGameResult;homeTactics:TacticalSettings;awayTactics:TacticalSettings};
 export type SharedWorld = {
@@ -35,6 +43,9 @@ export type SharedWorld = {
   // Missing on older opener-only snapshots. A calendar world starts on the first
   // scheduled date and uses one barrier per UTC day, including idle days.
   calendar?: {day:number;lastDay:number};
+  // Optional for old snapshots. Only fixed, claimed clubs may contact one another.
+  managerMessages?: ManagerMessage[];
+  managerBlocks?: ManagerBlock[];
 };
 type Result = {ok:true;state:SharedWorld;duplicate?:true}|{ok:false;reason:string;state:SharedWorld};
 const difficulties:readonly SharedDifficulty[] = ['rookie','standard','veteran'];
@@ -50,6 +61,15 @@ export function parseWorldCommand(input:unknown):WorldCommand|undefined {
     case 'day-ready': return exactKeys(input,'kind','day','ready')&&typeof input.day==='number'&&Number.isSafeInteger(input.day)&&typeof input.ready==='boolean'?{kind:'day-ready',day:input.day,ready:input.ready}:undefined;
     case 'match-ready': return exactKeys(input,'kind','ready')&&typeof input.ready==='boolean'?{kind:'match-ready',ready:input.ready}:undefined;
     case 'difficulty': return exactKeys(input,'kind','difficulty')&&difficulties.includes(input.difficulty as SharedDifficulty)?{kind:'difficulty',difficulty:input.difficulty as SharedDifficulty}:undefined;
+    case 'send-message': {
+      if(!exactKeys(input,'kind','toClubId','channel','text')||typeof input.toClubId!=='string'||!input.toClubId||input.toClubId.length>128||
+        (input.channel!=='phone'&&input.channel!=='email')||typeof input.text!=='string')return;
+      const text=input.text.trim();
+      // Plain text only in future UI; no hidden control characters or multiline headers.
+      if(!text||text.length>500||[...text].some(c=>{const code=c.codePointAt(0)!;return code<=31||code>=127&&code<=159||code>=0x202a&&code<=0x202e||code>=0x2066&&code<=0x2069;}))return;
+      return {kind:'send-message',toClubId:input.toClubId,channel:input.channel,text};
+    }
+    case 'block-manager': return exactKeys(input,'kind','clubId','blocked')&&typeof input.clubId==='string'&&!!input.clubId&&input.clubId.length<=128&&typeof input.blocked==='boolean'?{kind:'block-manager',clubId:input.clubId,blocked:input.blocked}:undefined;
     case 'tactics': {
       const t=input.tactics;
       if(!exactKeys(input,'kind','tactics')||!plainObject(t)||!exactKeys(t,'pace','offensiveFocus','defensiveStyle','reboundingFocus','usageFocus'))return;
@@ -152,7 +172,29 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
   if(state.receipts.length>=1024)return reject('Prototype action limit reached');
   if(expectedRevision!==state.lobby.revision)return reject('Refresh the league before continuing');
   let next:SharedWorld={...state,lobby:{...state.lobby,revision:state.lobby.revision+1}};
-  if(command.kind==='difficulty'){
+  if(command.kind==='send-message'||command.kind==='block-manager'){
+    // Club ownership is immutable after start. Before start, club IDs could be
+    // reclaimed by another account, so messaging must remain unavailable.
+    if(state.phase==='lobby')return reject('Start the shared league before contacting managers');
+    const ownClub=state.lobby.managers.find(m=>m.accountId===actorId)?.clubId;
+    const target=command.kind==='send-message'?command.toClubId:command.clubId;
+    if(!ownClub||ownClub===target||!state.lobby.managers.some(m=>m.clubId===target))return reject('Manager unavailable');
+    const blocks=state.managerBlocks??[];
+    if(command.kind==='block-manager'){
+      const exists=blocks.some(b=>b.byClubId===ownClub&&b.blockedClubId===target);
+      if(exists===command.blocked)return reject('Contact preference already set');
+      next={...next,managerBlocks:command.blocked?[...blocks,{byClubId:ownClub,blockedClubId:target}]:blocks.filter(b=>b.byClubId!==ownClub||b.blockedClubId!==target)};
+    }else{
+      // Use the same unavailable response for either direction of a block.
+      if(blocks.some(b=>b.byClubId===ownClub&&b.blockedClubId===target||b.byClubId===target&&b.blockedClubId===ownClub))return reject('Manager unavailable');
+      const day=state.calendar?.day??null,messages=state.managerMessages??[];
+      if(messages.length>=MESSAGE_LIMIT||messages.filter(m=>m.fromClubId===ownClub&&m.day===day).length>=DAILY_MESSAGE_LIMIT)return reject('Prototype message limit reached');
+      const message:ManagerMessage={id:'message-'+next.lobby.revision,fromClubId:ownClub,toClubId:target,channel:command.channel,text:command.text,day};
+      next={...next,managerMessages:[...messages,message]};
+    }
+    // Messages are social only, not a transfer, tactic or ready action. Preserve
+    // current day readiness and fixture results; they can never advance time.
+  }else if(command.kind==='difficulty'){
     if(state.phase!=='lobby'||actorId!==state.lobby.hostId)return reject('Only the host may change lobby difficulty');
     next={...next,difficulty:command.difficulty,lobby:{...next.lobby,managers:state.lobby.managers.map(m=>({...m,ready:false}))}};
   }else if(command.kind==='claim'||command.kind==='release'||command.kind==='ready'||command.kind==='start'){
@@ -216,6 +258,12 @@ export function projectSharedWorld(state:SharedWorld,actorId:string){
     clubs:state.opening.clubs.map(({league,club})=>({id:club.id,league,name:club.name,nation:club.nation,claimed:state.lobby.managers.some(m=>m.clubId===club.id)})),
     managers:state.lobby.managers.map(m=>({clubId:m.clubId,lobbyReady:m.ready,matchReady:state.plans.find(p=>p.accountId===m.accountId)?.ready??false,isSelf:m.accountId===actorId})),
     own:own?{clubId:own.club.id,roster:own.club.roster.map(p=>({id:p.id,name:p.name,position:p.position,overall:p.overall,potential:p.potential})),tactics:plan?.tactics,ready:plan?.ready??false}:null,
+    // Do not reveal third-party messages, account IDs, other managers' blocks
+    // outside the two participants (the shared revision remains common).
+    managerContact:manager.clubId&&state.phase!=='lobby'?{
+      messages:(state.managerMessages??[]).filter(m=>m.fromClubId===manager.clubId||m.toClubId===manager.clubId).map(({id,fromClubId,toClubId,channel,text,day})=>({id,fromClubId,toClubId,channel,text,day})),
+      blockedClubIds:(state.managerBlocks??[]).filter(b=>b.byClubId===manager.clubId).map(b=>b.blockedClubId),
+    }:null,
     fixtures:state.managedFixtures.map(f=>({league:f.league,rulesId:f.rulesId,...f.game,day:worldFixtureDay(state.opening,f)})),
     results:state.settled.map(({fixture,result})=>({fixtureId:fixture.game.id,day:worldFixtureDay(state.opening,fixture),league:fixture.league,rulesId:fixture.rulesId,homeTeamId:result.homeTeamId,awayTeamId:result.awayTeamId,homeScore:result.homeScore,awayScore:result.awayScore,winnerTeamId:result.winnerTeamId,summary:result.summary})),
   };

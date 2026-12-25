@@ -13,6 +13,7 @@ import type { PracticeEffect, PreparationEdge } from './managerRoutine';
 import { defaultTactics, type Pace, type TacticalSettings } from './tactics';
 import { calculateWinProbability } from './winProbability';
 import { resolveGameRotation } from './rotation';
+import { matchdayListLimit, matchdayTeam, selectFixtureRotation } from './matchdayList';
 import type { Player, RotationPlan, Team } from '../types/basketball';
 
 export type PlayerBoxScore = {
@@ -71,6 +72,7 @@ export type SimulatedGameResult = {
   teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
   workloadExceptions?: WorkloadException[];
+  intervalTalks?: import('./intervalTalks').IntervalTalk[];
   secondHalfPace?: { home: Pace; away: Pace };
 };
 
@@ -111,6 +113,7 @@ export type MatchPeriod = {
 };
 
 type MatchSide = {
+  talkSharpness?: Readonly<Record<string, number>>;
   workload?: FixtureWorkload;
   strain?: CourtStrain;
   team: Team;
@@ -122,6 +125,7 @@ type MatchSide = {
 
 export type MatchAtBreak = {
   postseasonCondition?: import('./postseasonCondition').PostseasonCondition;
+  matchdayListVersion?: 1; // Frozen by tip-off; old pending fixtures remain unchanged.
   kits?: import('./fixtureUniforms').KitPair;
   presentation?: import('./matchPresentation').MatchPresentation;
   onCourtFatigue?: true; // Saved fixtures opt in at tip-off and keep their original rules on reload.
@@ -163,9 +167,9 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     ?? (options.homeWorkload !== undefined || options.awayWorkload !== undefined ? BSBL_RULES.id : undefined);
   const regulation = quarterLength(effectiveRules) * regulationPeriods(effectiveRules);
   for (const [side, supplied] of [[home, options.homeWorkload], [away, options.awayWorkload]] as const) {
-    if (supplied === undefined) continue;
-    side.workload = normaliseWorkload(supplied, side.team, regulation);
-    side.rotation = workloadRotation(side.team, side.rotation, side.workload, regulation);
+    if (supplied !== undefined) side.workload = normaliseWorkload(supplied, side.team, regulation);
+    side.rotation = selectFixtureRotation(side.team, side.rotation, effectiveRules, side.workload);
+    if (side.workload !== undefined) side.rotation = workloadRotation(side.team, side.rotation, side.workload, regulation);
   }
   // New workload-aware fixtures always use the shared minute clock. An older
   // in-progress fixture, already snapshotted, still finishes by its original rules.
@@ -194,7 +198,8 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
       options.collectShotQuality !== false, engineVersion >= 6 ? { gameScore: { home: 0, away: 0 } } : undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
   const match: MatchAtBreak = { engineVersion, home, away, firstHalf,
     ...(options.onCourtFatigue ? { onCourtFatigue: true } : {}),
-    matchupLabel: getOdds(home, away, false, options.neutralVenue).matchupLabel,
+    matchupLabel: getOdds({ ...home, team: matchdayTeam(home.team, home.rotation) }, { ...away, team: matchdayTeam(away.team, away.rotation) }, false, options.neutralVenue).matchupLabel,
+    ...(matchdayListLimit(effectiveRules) ? { matchdayListVersion: 1 as const } : {}),
     ...(options.neutralVenue ? { neutralVenue: true } : {}),
     ...(usesCompetitionClock(effectiveRules) ? { competitionRulesId: effectiveRules } : {}),
     ...(collectImpact ? { collectImpact: true } : {}),

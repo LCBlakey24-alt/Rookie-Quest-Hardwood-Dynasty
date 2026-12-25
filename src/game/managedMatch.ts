@@ -1,3 +1,4 @@
+import { validMatchdayRotation } from './matchdayList';
 import { validPostseasonCondition } from './postseasonCondition';
 import { normaliseGateReceipt, type GateReceipt } from './matchdayFinance';
 import { isVersionedFixture, quarterLength, regulationPeriods } from './competitionRules';
@@ -28,9 +29,22 @@ export function restorePendingMatch(value: PendingMatch | null | undefined, sele
   if (!validBox(firstHalf.homeScore, firstHalf.homeBoxScore) || !validBox(firstHalf.awayScore, firstHalf.awayBoxScore)) return null;
   if (!Array.isArray(value.preparedRoutine?.completed) || !value.preparedRoutine.completed.every((item) => isFocus(item?.focus))) return null;
   if (value.match.postseasonCondition !== undefined && (!value.playoff || !validPostseasonCondition(value.match.postseasonCondition))) return null;
+  if (value.match.matchdayListVersion !== undefined) {
+    if (value.match.matchdayListVersion !== 1 || ![home, away].every(side =>
+      validMatchdayRotation(side.team, side.rotation, value.match.competitionRulesId))) return null;
+    const homeIds = new Set(home.rotation.map(row => row.playerId)), awayIds = new Set(away.rotation.map(row => row.playerId));
+    const validDressedBox = (period: Pick<MatchAtBreak['firstHalf'], 'homeBoxScore' | 'awayBoxScore'>) =>
+      Array.isArray(period.homeBoxScore) && Array.isArray(period.awayBoxScore)
+      && period.homeBoxScore.every(row => row && homeIds.has(row.playerId))
+      && period.awayBoxScore.every(row => row && awayIds.has(row.playerId));
+    if (!validDressedBox(firstHalf)) return null;
+    for (const live of [value.live, value.match.quickClock]) {
+      if (live && (!Array.isArray(live.periods) || !live.periods.every(period => period && validDressedBox(period)))) return null;
+    }
+  }
   const clock = value.match.quickClock;
   if (clock !== undefined) {
-    if (value.live || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
+    if (value.live || clock?.intervalTalks?.length || !clock?.teamFouls || !clock.personalFouls || clock.sides !== 'home' ||
       clock.manualFive !== null || !validLiveCoaching(clock, value.match, home.team.id)) return null;
     const time = liveTime(clock);
     const halfway = regulationPeriods(value.match.competitionRulesId) / 2;

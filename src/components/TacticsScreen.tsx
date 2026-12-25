@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { matchdayListLimit, selectFixtureRotation } from '../game/matchdayList';
+import type { CompetitionRulesId } from '../game/competitionRules';
 import { LineupCourt } from './LineupCourt';
 import { PlayerPortrait } from './PlayerPortrait';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
@@ -18,6 +20,7 @@ import type { RotationPlan, Team } from '../types/basketball';
 
 type TacticsScreenProps = {
   team: Team;
+  rules?: CompetitionRulesId;
   playCoach?: CoachPlayProfile;
   tactics: TacticalSettings;
   rotationPlan: RotationPlan;
@@ -53,13 +56,17 @@ const tacticalGroups = [
   },
 ] as const;
 
-export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, onTacticsChange, playCoach }: TacticsScreenProps) {
+export function TacticsScreen({ team, rules, tactics, rotationPlan, onRotationChange, onTacticsChange, playCoach }: TacticsScreenProps) {
   const rotation = normaliseRotation(team, rotationPlan);
-  const [tab,setTab]=useState<'Lineup'|'Manual minutes'|'Instructions'>('Lineup');
+  const [tab,setTab]=useState<'Lineup'|'Manual minutes'|'Instructions'|'Game-day list'>('Lineup');
   const warnings = getRotationWarnings(team, rotation);
   const maxMinutes = regulationRotationMinutes(team);
   const targetTeamMinutes = maxMinutes * STARTER_COUNT;
   const totalMinutes = getTotalRotationMinutes(rotation);
+  const listLimit = matchdayListLimit(rules);
+  const preview = selectFixtureRotation(team, rotation, rules);
+  const dressedIds = new Set(preview.map(row => row.playerId));
+  const omitted = team.roster.filter(p => !dressedIds.has(p.id));
   const play = playbookCall(tactics.setPlay);
   const pair = play && findPlayPair(play, team.roster, tactics, rotation);
 
@@ -81,8 +88,16 @@ export function TacticsScreen({ team, tactics, rotationPlan, onRotationChange, o
         <span className="chip">{team.playStyle}</span>
       </div>
 
-      <nav className="tactics-view-tabs" aria-label="Tactics tabs">{(['Lineup','Manual minutes','Instructions'] as const).map(name=><button type="button" className={tab===name?'option-button active':'option-button'} key={name} aria-pressed={tab===name} onClick={()=>setTab(name)}>{name}</button>)}</nav>
+      <nav className="tactics-view-tabs" aria-label="Tactics tabs">{(['Lineup','Manual minutes','Instructions',...(listLimit === undefined ? [] : ['Game-day list'] as const)] as const).map(name=><button type="button" className={tab===name?'option-button active':'option-button'} key={name} aria-pressed={tab===name} onClick={()=>setTab(name)}>{name}</button>)}</nav>
       {tab==='Lineup'&&<LineupCourt team={team} rotation={rotation} onChange={onRotationChange}/>}
+      {tab==='Game-day list' && listLimit !== undefined && <article className="panel" aria-label="Fixture list preview">
+        <div className="panel-header"><div><p className="eyebrow">Provisional game-day list</p><h3>{preview.length}/{listLimit} places · {omitted.length} not dressed</h3></div><span className="chip">{team.roster.length} current squad</span></div>
+        <p>For new fixtures in this fictional competition. This limit applies to the game-day list, not your contracted roster. Staff selection, injury and workload are finalised at tip-off.</p>
+        {omitted.length > 0 ? <ul>{omitted.map(p => <li key={p.id}>{p.name} · not in this provisional game-day list</li>)}</ul> : <p>All current squad members fit the provisional game-day list.</p>}
+        <p>Players not dressed cannot come off the bench. Rank the bench, adjust minutes or swap the starting lineup to change the provisional list. Zero-minute dressed players provide emergency cover.</p>
+        <p className="muted">Nationality, licence quotas and other federation approvals are not modelled here.</p>
+        <button type="button" className="secondary-action" onClick={()=>setTab('Lineup')}>Back to lineup</button>
+      </article>}
       {tab==='Manual minutes'&&<article className="panel tactics-panel">
         <div className="panel-header">
           <div>
