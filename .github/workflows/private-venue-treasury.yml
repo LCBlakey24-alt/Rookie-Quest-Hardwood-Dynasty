@@ -1,0 +1,25 @@
+name: Private venue treasury trial
+on:
+  pull_request:
+    paths:
+      - 'src/game/privateVenueTreasury.ts'
+      - 'src/game/venueCommercial.ts'
+      - 'test/private-venue-treasury.test.mjs'
+      - 'test/venue-commercial.test.mjs'
+      - '.github/workflows/private-venue-treasury.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test test/private-venue-treasury.test.mjs test/venue-commercial.test.mjs
+      - run: npm run build
