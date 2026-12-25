@@ -96,6 +96,8 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  /** Unactivated until official dates and registration proofs are available. */
+  argentineRegistration?: Record<number, import('../game/argentineRegistration').ArgentineRegistrationSeason>;
   managerProfile?: import('../game/managerProfile').ManagerProfile;
   difficulty?: import('../game/careerDifficulty').CareerDifficulty;
   worldSocial?: import('../game/worldSocial').WorldSocialState;
