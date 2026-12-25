@@ -10,9 +10,11 @@ export function scoringPriority(value:unknown):ScoringPriority{return scoringPri
 export function selectedScoringIds(value:unknown):string[]{return Array.isArray(value)?[...new Set(value.filter((v):v is string=>typeof v==='string'))].slice(0,5):[];}
 export type UsageFocus = 'Balanced' | 'Star Player' | 'Guards' | 'Bigs';
 
-export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet', 'Side Pick-and-Roll', 'Pick-and-Pop',
+export const legacySetPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet', 'Side Pick-and-Roll', 'Pick-and-Pop',
   'Dribble Hand-off', 'Give-and-Go', 'Pin-down', 'Flare Screen', 'Backdoor Cut', 'Post Split', 'Isolation', 'Horns',
   'Zone Flash', 'Zone Overload', 'Press Break', 'Spain Pick-and-Roll', 'Double Drag', 'Stagger Screens', 'High-Low Post', 'Hammer'] as const;
+export const addedSetPlays = ['Chicago Action','Iverson Cut','Pistol','Ghost Screen','UCLA Cut','Wedge Screen'] as const;
+export const setPlays = [...legacySetPlays,...addedSetPlays] as const;
 export type SetPlay = typeof setPlays[number];
 
 export const offensiveRotations=['Balanced read & react','5-Out Pass, Cut & Replace','5-Out Screen Away','4-Out 1-In Motion','Continuity Ball Screen'] as const;
