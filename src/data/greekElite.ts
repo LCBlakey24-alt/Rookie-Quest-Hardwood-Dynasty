@@ -30,7 +30,7 @@ export function greekEliteOpeningClubs(seed:number):Team[]{
     position:positions[j%5],age,role:j<5?'Starter':j<10?'Rotation':'Prospect',archetype:styles[j],
     overall,potential:Math.min(91,overall+(age<24?7+n('potential')%12:1+n('potential')%7)),morale:69+n('morale')%13,form:64+n('form')%12,fatigue:0});
   });
-  return {id,name:city+' '+nickname,city,nickname,shortName:'HE'+String(i+1).padStart(2,'0'),nation:'Greece',
+  return {id,name:city+' '+nickname,city,shortName:'HE'+String(i+1).padStart(2,'0'),nation:'Greece',
    primaryColor:colours[i%colours.length],secondaryColor:'#EEEDE6',reputation:43+base*3,roster,
    identity:'Fictional Hellenic second-tier club',playStyle:'Balanced Team Basketball',
    foundedYear:1980+i*2,championships:0,historicPlayers:[],legacyStory:'Original fictional second-tier programme',
