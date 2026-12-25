@@ -50,6 +50,8 @@ type Props = CourtGame & {
   subSide?: Side; onSelect?: (id: string, side: Side) => void;
   /** The play after this one, where only a whole recording has it. The referees need it to know what a foul leads to. */
   follows?: CourtFrame;
+  /** A broadcast clip owns its camera and GPU readiness, separately from the live court. */
+  replayCamera?: CourtCamera; onViewReady?: (ready: boolean) => void; fixedReplayDimension?: boolean;
 };
 const translate = ([x,y]: Point) => `translate(${x}px,${y}px)`;
 // Restrict the pan near the baseline so the ball and the backboard stay
@@ -169,7 +171,7 @@ export function TacticalCourt(props: Props) {
   const soldHome = useHeld(home.id), soldAway = useHeld(away.id);
   const held = useMemo(() => ({ home: soldHome, away: soldAway }), [soldHome, soldAway]);
   const [closeUp,setCloseUp] = useState(false);
-  const [camera,setCamera] = useState<CourtCamera>(() => courtCamera(readLocalPreference(cameraPreference)));
+  const [camera,setCamera] = useState<CourtCamera>(() => props.replayCamera ?? courtCamera(readLocalPreference(cameraPreference)));
   const uid = useId();
   const [drawn,setDrawn] = useState(false);
   const [notice,setNotice] = useState('');
@@ -195,6 +197,8 @@ export function TacticalCourt(props: Props) {
     },45000);
     return()=>window.clearTimeout(timer);
   },[solid,drawn,lite]);
+  const ready = !solid || drawn;
+  useEffect(() => { props.onViewReady?.(ready); }, [props.onViewReady, ready]);
   const frame = frames[position];
   const pending = props.pending;
   const reaction = courtReaction(frame,pending,props.rules);
@@ -302,14 +306,14 @@ export function TacticalCourt(props: Props) {
         <select aria-label="Court camera" value={solid ? camera : flatCamera(camera)} onChange={event => {
           const value = courtCamera(event.target.value);
           setCamera(value);
-          writeLocalPreference(cameraPreference,value);
+          if (!props.replayCamera) writeLocalPreference(cameraPreference,value);
         }}>
           {Object.entries(solid ? {...closeCameras,...courtCameras} : courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Crosshair size={15} aria-hidden="true"/> Follow ball
         </button>
-        {canDraw3D(false) && <div className="court-dimension" role="group" aria-label="View">
+        {!props.fixedReplayDimension && canDraw3D(false) && <div className="court-dimension" role="group" aria-label="View">
           {([['flat','2D'],['3d','3D']] as const).map(([value,label]) =>
             <button key={value} type="button" aria-pressed={dimension === value && (value==='flat'||!lite)} aria-label={label + ' court'} onClick={() => {
               if (value==='3d')setLite(false);
@@ -317,7 +321,7 @@ export function TacticalCourt(props: Props) {
             }}>{label}</button>)}
           <button type="button" aria-pressed={solid&&lite} aria-label="3D Lite court" onClick={()=>{setLite(true);setDimension('3d',true)}}>3D Lite</button>
         </div>}
-        {!canDraw3D(false)&&<button type="button" className="court-retry" onClick={()=>{if(retry3DCheck()){setNotice('3D graphics are available.');setDimension('3d',true)}else setNotice('WebGL 2 is still unavailable; the 2D court remains playable.')}}>Retry 3D</button>}
+        {!props.fixedReplayDimension && !canDraw3D(false)&&<button type="button" className="court-retry" onClick={()=>{if(retry3DCheck()){setNotice('3D graphics are available.');setDimension('3d',true)}else setNotice('WebGL 2 is still unavailable; the 2D court remains playable.')}}>Retry 3D</button>}
       </div>
       <div className="court-view">
       {/* The flat court stays in place under the 3D one. It keeps the time for both and is ready if 3D ever stops. */}

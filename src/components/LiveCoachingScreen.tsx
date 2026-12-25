@@ -33,6 +33,8 @@ import '../styles/match-first.css';
 import { IntervalTeamTalk } from './IntervalTeamTalk';
 import type { IntervalTone } from '../game/intervalTalks';
 import { MatchLiveNumbers } from './MatchLiveNumbers';
+import { BroadcastInstantReplay } from './BroadcastInstantReplay';
+import { broadcastMoment, broadcastReplayPreference, type BroadcastMoment } from '../game/broadcastReplay';
 
 export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, onTeamTalk, exportSave, onFinal, reducedMotion, sound, onSound }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
@@ -148,7 +150,22 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const hidden = length - revealed;
   const animating = hidden > 0;
   const inFlight = animating && cursor.inFlight;
-  const watching = playback === 'playing' || (playback === 'minute' && animating);
+  const [autoReplay,setAutoReplay] = useState(()=>readLocalPreference(broadcastReplayPreference)==='true');
+  const [instant,setInstant] = useState<BroadcastMoment|null>(null);
+  const [seenMinute,setSeenMinute] = useState(time.total);
+  const [lastReplay,setLastReplay] = useState<number|null>(null);
+  // Only select a freshly revealed whole minute while watching continuously.
+  // A restored save, paused interval, coaching overlay or chart never interrupts.
+  const newMinute = !animating && time.total > seenMinute;
+  const eligible = newMinute && autoReplay && !quiet && !chart && overlay === 'none' && playback === 'playing' && !warning;
+  const offered = eligible ? broadcastMoment(frames,live.feed.length-length,live.feed.length,time.total,lastReplay,live.rules) : null;
+  useLayoutEffect(()=>{
+    if (!newMinute) return;
+    setSeenMinute(time.total);
+    if (offered) {setInstant(offered);setLastReplay(time.total);}
+  },[newMinute,time.total,offered]);
+  const replaying = !!instant || !!offered;
+  const watching = !replaying && (playback === 'playing' || (playback === 'minute' && animating));
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const atBreak = warning && !animating;
   let periodTitle = periodName(time.index);
@@ -234,7 +251,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         animateScores={!quiet}>
         <h1 id="live-game-title">{periodTitle}</h1>
         {shownBeat && !atBreak ? <RunningClock beat={shownBeat} moving={inFlight} ticking={watching} gone={gone} /> : <strong aria-label={`${clock} on the game clock`}>{clock}</strong>}
-        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
+        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : replaying ? 'Replay' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
       </MatchScoreboard>
       <div className="live-clock-controls">
         <button type="button" className="secondary-action" aria-pressed={chart} onClick={()=>setChart(old=>!old)}>{chart?'Return to match view':'Shot chart'}</button>
@@ -251,6 +268,9 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           </button>}
         </div>
         {atBreak && !time.finished && <IntervalTeamTalk key={time.index} match={match} live={live} onChoose={onTeamTalk} />}
+        <label title="Automatically replay occasional major recorded plays">
+          <input type="checkbox" checked={autoReplay} disabled={quiet} onChange={e=>{setAutoReplay(e.target.checked);writeLocalPreference(broadcastReplayPreference,String(e.target.checked));}}/> Broadcast replays
+        </label>
         <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
           const next = playbackSpeed(e.target.value);
           setPicked(next);
@@ -273,11 +293,16 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     {focusMatch && overlay!=='none' && <button type="button" className="match-overlay-close" onClick={closeOverlay}>Close panel</button>}
     {(waiting || (focusMatch && overlay==='view')) && <MatchView dimension={dimension} quality={quality} chart={chart} onChart={()=>setChart(true)} onDimension={next => {setChart(false);view[1](next, true)}}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
-    <LiveCourt chart={chart} onCourt={()=>setChart(false)} match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
+    <LiveCourt chart={chart} onCourt={()=>setChart(false)} match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={replaying || playback === 'paused'}
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
       coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
-      locked={watching || animating || time.finished} quiet={quiet}
+      locked={replaying || watching || animating || time.finished} quiet={quiet}
       duration={movementTime(frames[cursor.position], coverage, speed, shownClock?.seconds)} pause={() => setPlayback('paused')} />
+    {instant && <BroadcastInstantReplay key={instant.index} moment={instant} dimension={dimension} lite={lite}
+      game={{home:match.home.team,away:match.away.team,kits:match.kits,neutral:match.neutralVenue,
+        grade:match.presentation?.grade,fittings:match.presentation?.fittings,rules:live.rules,
+        frames:frames.filter(frame=>frame.index<=instant.index),lines:told.slice(0,instant.index+1)}}
+      close={()=>setInstant(null)}/>}
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
         points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),
