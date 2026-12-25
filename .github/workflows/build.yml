@@ -77,6 +77,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Keep recruitment viewport captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Recruitment-Viewport-Previews
+          path: /tmp/hardwood-recruitment-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   desktop:
     # Steam build: package the shell around the web build and prove saves survive
     # a restart, a full disk and a damaged file (desktop/test/desktop-e2e.mjs).

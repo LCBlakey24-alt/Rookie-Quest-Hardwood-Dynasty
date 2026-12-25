@@ -385,14 +385,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const rosterPageCapacity = useRosterPageCapacity(presentation.textSize);
   const pagedRoster = activeView === 'Roster' && rosterPageCapacity > 0;
   const pagedDashboard = activeView === 'Dashboard' && rosterPageCapacity > 0;
-  const boundedNavigation = pagedRoster || pagedDashboard;
+  const pagedRecruitment = ['Free Agents','Transfer market'].includes(activeView) && rosterPageCapacity > 0;
+  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment;
   const [dashboardPage,setDashboardPage] = useState<DashboardPage>('Match day');
   const dashboardShows = (page: DashboardPage) => activeView === 'Dashboard' && (!pagedDashboard || dashboardPage === page);
   const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
   useLayoutEffect(()=>{
-    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : 'Front office');
+    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : 'Front office');
     if(activeView==='Dashboard')setDashboardPage('Match day');
-  },[activeView,boundedNavigation]);
+  },[activeView,boundedNavigation,pagedRecruitment]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'match' : 'office');
@@ -2229,8 +2230,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   return (
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
-    <WorldPlayerProvider context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2625,7 +2626,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, collegeYear), id, collegePrograms) }))}
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
-        {activeView === 'Free Agents' && <FreeAgentsScreen key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
+        {activeView === 'Free Agents' && <FreeAgentsScreen viewportCapacity={rosterPageCapacity} key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
           market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive} approvedWageLimit={replacementWageLimit(careerHistory,selectedTeam)}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
