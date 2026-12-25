@@ -16,6 +16,12 @@ export function PlayerRolesPanel({ team, tactics, onChange }: {
   const players = team.roster;
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
+  const [view,setView]=useState<'Compare'|'Set roles'>('Compare');
+  const [groupIndex,setGroupIndex]=useState(0);
+  const [rolePlayer,setRolePlayer]=useState('');
+  const comparisonPages=comparisonGroups.flatMap(group=>Array.from({length:Math.ceil(group.keys.length/3)},(_,i)=>({title:group.title,keys:group.keys.slice(i*3,i*3+3)})));
+  const group=comparisonPages[groupIndex];
+
   const first = players.find((player) => player.id === left) ?? players[0];
   const second = players.find((player) => player.id === right && player.id !== first?.id) ?? players.find((player) => player.id !== first?.id);
   if (!first || !second) return null;
@@ -24,8 +30,9 @@ export function PlayerRolesPanel({ team, tactics, onChange }: {
   return (
     <article className="panel player-rating-panel" aria-label="Player ratings and roles">
       <h3>Offensive roles and player comparison</h3>
-      <details>
-        <summary>Compare squad players</summary>
+      <nav className="playbook-tabs" aria-label="Player roles views">{(['Compare','Set roles'] as const).map(v=><button className={view===v?'option-button active':'option-button'} type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</button>)}</nav>
+      {view==='Compare'&&<div className="role-comparison">
+
         <div className="option-row">
           <label>First player <select value={first.id} onChange={(e) => setLeft(e.target.value)}>
             {players.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.overall} OVR</option>)}
@@ -40,19 +47,20 @@ export function PlayerRolesPanel({ team, tactics, onChange }: {
             <th scope="col"><strong>{first.name}</strong><small>{first.position} · {first.overall} OVR</small></th>
             <th scope="col"><strong>{second.name}</strong><small>{second.position} · {second.overall} OVR</small></th>
           </tr></thead>
-          {comparisonGroups.map((group) => <tbody key={group.title}>
+          {<tbody key={group.title}>
             <tr className="player-rating-group"><th scope="rowgroup" colSpan={3}>{group.title}</th></tr>
             {group.keys.map((key) => (
               <tr key={key}><th scope="row">{skillLabels[key]}</th><td className={one[key] > two[key] ? 'rating-leader' : ''}>{one[key]}</td><td className={two[key] > one[key] ? 'rating-leader' : ''}>{two[key]}</td></tr>
             ))}
-          </tbody>)}
+          </tbody>}
         </table>
-      </details>
-      <details>
-        <summary>Set offensive roles for {team.name}</summary>
+        <nav className="playbook-choices" aria-label="Attribute comparison pages"><button type="button" className="option-button" disabled={groupIndex===0} onClick={()=>setGroupIndex(i=>i-1)}>Previous ratings</button><span>{groupIndex+1} / {comparisonPages.length}</span><button type="button" className="option-button" disabled={groupIndex===comparisonPages.length-1} onClick={()=>setGroupIndex(i=>i+1)}>Next ratings</button></nav>
+      </div>}
+      {view==='Set roles'&&<div className="role-editor">
+        <label>Choose player <select aria-label="Choose role player" value={players.find(p=>p.id===rolePlayer)?.id??first.id} onChange={e=>setRolePlayer(e.target.value)}>{players.map(p=><option key={p.id} value={p.id}>{p.name} · {p.position}</option>)}</select></label>
         <p>Corner Spacer looks for corner threes. Lead Creator handles more possessions. Roll Big looks to finish at the rim. Auto respects the player's agreed preference. See the dressing room for a possible style discussion. All ratings are coaching evidence.</p>
         <div className="assistant-notes">
-          {team.roster.map((player) => {
+          {[players.find(p=>p.id===rolePlayer)??first].map((player) => {
             const assigned = tactics.playerRoles?.[player.id] ?? 'Automatic';
             const coach = resolvedRole(player,undefined,true);
             const fit = offensiveFitReport(player);
@@ -73,7 +81,7 @@ export function PlayerRolesPanel({ team, tactics, onChange }: {
             );
           })}
         </div>
-      </details>
+      </div>}
     </article>
   );
 }

@@ -44,11 +44,12 @@ export function PlaybookPanel({play,onChoose,frequency,onFrequency,rotation,onRo
  const [view,setView]=useState<'Overview'|'Diagram'|'Reads'|'Default rotation'>('Overview'), [option,setOption]=useState(0);
  const selected=play??'High Pick-and-Roll',note=playNotes[selected], plan=courtPlan(note.plan), i=Math.min(option,plan.options.length-1), chosen=plan.options[i];
  return <article className="panel detailed-playbook" aria-label="Basketball playbook">
-  <div className="playbook-heading"><label>Featured set play <select aria-label="Playbook set play" value={play??''} onChange={e=>{setOption(0);onChoose(playbookCall(e.target.value));}}>
+  <div className="playbook-toolbar"><div className="playbook-heading"><label>Featured set play <select aria-label="Playbook set play" value={play??''} onChange={e=>{setOption(0);onChoose(playbookCall(e.target.value));}}>
    <option value="">No set play</option>{setPlays.map(p=><option key={p}>{p}</option>)}
   </select></label><span className="chip">{setPlays.length} calls</span></div>
   <nav aria-label="Playbook details" className="playbook-tabs">{(['Overview','Diagram','Reads','Default rotation'] as const).map(t=><button key={t} type="button" className={view===t?'option-button active':'option-button'} aria-pressed={view===t} onClick={()=>setView(t)}>{t}</button>)}</nav>
-  {view!=='Default rotation'&&<h3>{selected}{!play&&' · example'}</h3>}
+  </div>
+  {view!=='Default rotation'&&view!=='Diagram'&&<h3>{selected}{!play&&' · example'}</h3>}
   {view==='Default rotation'&&<OffensiveRotation value={rotation} onChange={onRotation}/> }
   {view==='Overview'&&<div className="playbook-copy">
    <PlayFrequency value={frequency} disabled={!play} onChange={onFrequency}/>
@@ -56,13 +57,17 @@ export function PlaybookPanel({play,onChoose,frequency,onFrequency,rotation,onRo
    <p className="muted">A preferred call increases the chance of running the set. The players still read the defence.</p>
    <a href={note.source.url} target="_blank" rel="noreferrer">Coaching reference: {note.source.name}</a>
   </div>}
-  {view==='Diagram'&&<div className="playbook-visual"><PlayDiagram plan={plan} option={i}/><p className="muted">Original schematic: 1 lead · 5 big · 2 wing · 3 corner · 4 link. S = screen; solid routes and dashed passes/answer. Illustrative, not a predicted result.</p></div>}
+  {view==='Diagram'&&<div className="playbook-visual"><PlayDiagram plan={plan} option={i}/><aside className="playbook-caption">
+    <h3>{selected}{!play&&' · example'}</h3><p className="muted">1 lead · 5 big · 2 wing · 3 corner · 4 link. S = screen; solid routes, dashed passes. Original illustrative schematic.</p>
+    <strong>{answers[chosen.id]}</strong>
+    <nav className="playbook-choices" aria-label="Play alternatives"><button type="button" className="option-button" disabled={i===0} onClick={()=>setOption(i-1)}>Previous read</button><span>{i+1} / {plan.options.length}</span><button type="button" className="option-button" disabled={i===plan.options.length-1} onClick={()=>setOption(i+1)}>Next read</button></nav>
+  </aside></div>}
   {view==='Reads'&&<div className="playbook-copy">
     <strong>{answers[chosen.id]} · {i+1}/{plan.options.length}</strong>
     <p><strong>Read:</strong> {chosen.beats.map(v=>looks[v]).join('; ')}.</p>
     <p><strong>Shot areas:</strong> {(Object.keys(chosen.zones) as ShotZone[]).map(z=>zoneLabels[z]).join(', ')}.</p>
     <p className="muted">A good decision creates an opportunity; player skill and defence determine whether it scores.</p>
   </div>}
-  {(view==='Diagram'||view==='Reads')&&<nav className="playbook-choices" aria-label="Play alternatives"><button type="button" className="option-button" disabled={i===0} onClick={()=>setOption(i-1)}>Previous read</button><span>{i+1} / {plan.options.length}</span><button type="button" className="option-button" disabled={i===plan.options.length-1} onClick={()=>setOption(i+1)}>Next read</button></nav>}
+  {view==='Reads'&&<nav className="playbook-choices" aria-label="Play alternatives"><button type="button" className="option-button" disabled={i===0} onClick={()=>setOption(i-1)}>Previous read</button><span>{i+1} / {plan.options.length}</span><button type="button" className="option-button" disabled={i===plan.options.length-1} onClick={()=>setOption(i+1)}>Next read</button></nav>}
  </article>;
 }
