@@ -43,7 +43,6 @@ export type CourtGame = {
   box?: PlayerBoxScore[];
 };
 type Props = CourtGame & {
-  replayCamera?: CourtCamera; onViewReady?: (ready: boolean) => void;
   position: number; starters?: Pick<CourtFrame, Side>; quiet: boolean;
   paused: boolean; duration: number; replay?: boolean; iteration?: number; controls?: ReactNode;
   previous: number; pending: boolean; coverageControl?: ReactNode; view: CourtView;
@@ -178,8 +177,6 @@ export function TacticalCourt(props: Props) {
   const [drawn,setDrawn] = useState(false);
   const [notice,setNotice] = useState('');
   const solid = dimension === '3d';
-  const ready = !solid || drawn;
-  useEffect(() => { props.onViewReady?.(ready); }, [props.onViewReady, ready]);
   // Live tactical analysis may use a freely reconstructed view. Replays only
   // offer the fixture's recorded entitlement (2D diagram remains analytical).
   const availableCamera=replay?allowedRecordedCamera(props.cameraCapture,solid,solid?camera:flatCamera(camera)):solid?camera:flatCamera(camera);
