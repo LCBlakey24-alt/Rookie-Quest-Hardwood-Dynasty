@@ -53,8 +53,20 @@ with sync_playwright() as pw:
  import_career(save,'Registered public evidence')
  d=profile();broad(d,'Public career context');p.screenshot(path=str(out/'aaron-public-profile.png'))
  d.get_by_role('button',name='Core skills',exact=True).click()
- expect(value(d,'Passing')).to_contain_text('public assist proxy')
- expect(value(d,'Free throws')).to_have_text('Unknown')
+ # The bounded attribute pages must be traversed at 720p; neither rating may be skipped.
+ found=set()
+ for _ in range(12):
+  for label,expected in [('Passing','public assist proxy'),('Free throws','Unknown')]:
+   rating=value(d,label)
+   if rating.count():
+    if label=='Passing':expect(rating).to_contain_text(expected)
+    else:expect(rating).to_have_text(expected)
+    found.add(label)
+  if len(found)==2:break
+  next_page=d.get_by_role('button',name='Next attributes',exact=True)
+  assert next_page.is_enabled(),f'Bounded traversal ended before finding both required ratings: {found}'
+  next_page.click()
+ assert found=={'Passing','Free throws'}
  p.screenshot(path=str(out/'aaron-public-skill-proxies.png'))
  d.get_by_role('button',name='Overview',exact=True).click()
  knowledge=transfer();expect(knowledge).to_contain_text('Public profile');expect(knowledge).to_contain_text('Estimated overall');p.screenshot(path=str(out/'aaron-public-transfer.png'))
