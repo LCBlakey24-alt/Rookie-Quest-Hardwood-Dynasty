@@ -91,3 +91,17 @@ test('public host serves only separately projected configuration and no token-be
   assert.match(config.headers['referrer-policy'],/^no-referrer$/);assert.match(config.headers['content-security-policy'],/frame-ancestors 'none'/);
  }finally{server.closeAllConnections();await new Promise(ok=>server.close(ok));rmSync(dir,{force:true,recursive:true})}
 });
+
+test('public namespace maps only authored SQL names, never parameter values; missing catalog objects or forbidden grants fail closed',async()=>{
+ const {scopePublicLeaguePool,verifyPublicLeagueIsolation}=await import('../server/publicLeagueNamespace.mjs');
+ const calls=[];const raw={async connect(){return {query:async(sql,params)=>{calls.push({sql,params});return {rows:[{login:'hardwood_public_beta_test',private_schema:false,relation_count:6,role_count:7,forbidden_data:false,forbidden_roles:false}]}},release(){}}}};
+ const c=await scopePublicLeaguePool(raw).connect();
+ const params=['hardwood_private','hardwood_shared_server'];await c.query('SELECT * FROM hardwood_private.worlds WHERE id=$1',params);c.release();
+ assert.equal(calls[0].sql,'SELECT * FROM hardwood_public_beta.worlds WHERE id=$1');assert.deepEqual(calls[0].params,params);
+ assert.equal(await verifyPublicLeagueIsolation(raw,'hardwood_public_beta_test'),true);
+ assert.match(calls[1].sql,/pg_catalog.pg_class/);assert.doesNotMatch(calls[1].sql,/has_any_column_privilege\([^)]*hardwood_private/);
+ for(const bad of [{relation_count:5},{role_count:6},{forbidden_data:true},{forbidden_roles:true},{private_schema:true}]){
+  const fake={async connect(){return {async query(){return{rows:[{login:'hardwood_public_beta_test',private_schema:false,relation_count:6,role_count:7,forbidden_data:false,forbidden_roles:false,...bad}]}},release(){}}}};
+  await assert.rejects(verifyPublicLeagueIsolation(fake,'hardwood_public_beta_test'),/Isolated public role verification failed/);
+ }
+});

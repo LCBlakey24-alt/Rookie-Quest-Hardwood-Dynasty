@@ -74,6 +74,13 @@ jobs:
           for path in / /public-beta-config.json /private-trial-config.json /api/private-league/worlds; do
             test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4199$path")" = 404
           done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.57.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Actual built account UI with synthetic browser-only provider
+        run: python -u test/public-beta/browser_account_ui.py
       - name: Stop disposable stack
         if: always()
         run: |

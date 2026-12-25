@@ -13,19 +13,27 @@ export function scopePublicLeaguePool(pool){
   },release:error=>client.release(error)};
  }};
 }
-/** Verify the actual raw login, not its name or claimed config. Public server must
- * not have any access to existing private league role/schema or solo checkpoints. */
+/** Query catalog OIDs, not textual relation names: correctly isolated callers
+ * lack USAGE on forbidden schemas, and must still be able to examine whether
+ * ACLs were misgranted. Missing/ambiguous objects or any unknown result fail closed.
+ * No table contents are read, only PostgreSQL privilege booleans. */
 export async function verifyPublicLeagueIsolation(rawPool,expectedUser){
  const c=await rawPool.connect();let discard;
  try{
-  const {rows}=await c.query(`SELECT current_user AS login,
-   has_schema_privilege(current_user,'hardwood_private','USAGE') AS private_schema,
-   has_any_column_privilege(current_user,'hardwood_private.worlds','SELECT,INSERT,UPDATE') OR has_table_privilege(current_user,'hardwood_private.worlds','DELETE') AS private_worlds,
-   has_any_column_privilege(current_user,'public.hc_career_checkpoints','SELECT,INSERT,UPDATE') OR has_table_privilege(current_user,'public.hc_career_checkpoints','DELETE') AS solo,
-   pg_has_role(current_user,'hardwood_shared_server','MEMBER') OR pg_has_role(current_user,'hardwood_shared_provisioner','MEMBER') AS private_roles,
-   pg_has_role(current_user,'anon','MEMBER') OR pg_has_role(current_user,'authenticated','MEMBER') AS public_client_roles`);
+  const {rows}=await c.query(`WITH forbidden_relations AS (
+     SELECT c.oid,n.nspname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+     WHERE (n.nspname='hardwood_private' AND c.relname IN ('worlds','memberships','invites','action_receipts','fixture_settlements'))
+       OR (n.nspname='public' AND c.relname='hc_career_checkpoints')
+   ), forbidden_roles AS (
+     SELECT oid FROM pg_catalog.pg_roles WHERE rolname IN ('hardwood_shared_server','hardwood_shared_provisioner','anon','authenticated','authenticator','service_role','supabase_auth_admin')
+   ) SELECT current_user AS login,
+   (SELECT pg_catalog.has_schema_privilege(n.oid,'USAGE,CREATE') FROM pg_catalog.pg_namespace n WHERE n.nspname='hardwood_private') AS private_schema,
+   (SELECT count(*)::int FROM forbidden_relations) AS relation_count,
+   (SELECT bool_or(pg_catalog.has_any_column_privilege(oid,'SELECT,INSERT,UPDATE,REFERENCES') OR pg_catalog.has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER')) FROM forbidden_relations) AS forbidden_data,
+   (SELECT count(*)::int FROM forbidden_roles) AS role_count,
+   (SELECT bool_or(pg_catalog.pg_has_role(oid,'MEMBER')) FROM forbidden_roles) AS forbidden_roles`);
   const r=rows?.[0];
-  if(rows?.length!==1||r.login!==expectedUser||['private_schema','private_worlds','solo','private_roles','public_client_roles'].some(k=>r[k]!==false))throw Error('Isolated public role verification failed');
+  if(rows?.length!==1||r.login!==expectedUser||r.private_schema!==false||r.relation_count!==6||r.role_count!==7||r.forbidden_data!==false||r.forbidden_roles!==false)throw Error('Isolated public role verification failed');
   return true;
  }catch(e){discard=e;throw Error('Isolated public role verification failed')}finally{c.release(discard)}
 }

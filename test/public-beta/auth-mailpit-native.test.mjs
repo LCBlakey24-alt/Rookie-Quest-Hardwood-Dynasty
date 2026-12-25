@@ -80,6 +80,15 @@ test('actual disposable Supabase verifies two emails, resets across devices, adm
   runtimePool=new pg.Pool({host:'127.0.0.1',port:54322,user:'hardwood_public_beta_runtime',password:'runtime-test-only',database:'postgres',ssl:false,max:3});
   provisionPool=new pg.Pool({host:'127.0.0.1',port:54322,user:'hardwood_public_beta_provision',password:'provision-test-only',database:'postgres',ssl:false,max:2});
   assert.equal(await verifyPublicLeagueIsolation(runtimePool,'hardwood_public_beta_runtime'),true);
+  // Detect privileges even if the DB login cannot resolve the forbidden schema's names.
+  await admin.query('GRANT SELECT ON hardwood_private.memberships TO hardwood_public_beta_runtime');
+  await assert.rejects(verifyPublicLeagueIsolation(runtimePool,'hardwood_public_beta_runtime'),/Isolated public role verification failed/);
+  await admin.query('REVOKE SELECT ON hardwood_private.memberships FROM hardwood_public_beta_runtime');
+  await admin.query('GRANT USAGE ON SCHEMA hardwood_private TO hardwood_public_beta_runtime');
+  await assert.rejects(verifyPublicLeagueIsolation(runtimePool,'hardwood_public_beta_runtime'),/Isolated public role verification failed/);
+  await admin.query('REVOKE USAGE ON SCHEMA hardwood_private FROM hardwood_public_beta_runtime');
+  assert.equal(await verifyPublicLeagueIsolation(runtimePool,'hardwood_public_beta_runtime'),true);
+
   await assert.rejects(runtimePool.query('SELECT snapshot FROM hardwood_private.worlds'),/permission denied/);
   await assert.rejects(runtimePool.query('SELECT payload FROM public.hc_career_checkpoints'),/permission denied/);
   await admin.query("CREATE ROLE hardwood_privateqa_runtime LOGIN PASSWORD 'private-test-only' NOSUPERUSER NOBYPASSRLS; GRANT hardwood_shared_server TO hardwood_privateqa_runtime");
