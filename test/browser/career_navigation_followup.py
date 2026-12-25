@@ -31,7 +31,11 @@ with sync_playwright() as pw:
     button('Accept job').click()
     nav = page.get_by_role('navigation', name='Main navigation')
     for label, field in [('Inbox', 'Search inbox messages'), ('Free Agents', 'Search free agents'), ('Staff', 'Search staff'), ('Transfer market', 'Search players and clubs')]:
-        nav.get_by_role('button', name=label, exact=True).click()
+        target = nav.get_by_role('button', name=label, exact=True)
+        if not target.is_visible():
+            group = {'Inbox':'Front office','Free Agents':'Recruitment','Staff':'Club','Transfer market':'Recruitment'}[label]
+            nav.get_by_role('button', name=group, exact=True).click()
+        target.click()
         if label == 'Staff':
             button('Staff Recruitment').click()
         elif label == 'Transfer market':

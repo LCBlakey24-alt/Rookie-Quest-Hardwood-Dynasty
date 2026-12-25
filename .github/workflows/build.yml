@@ -68,6 +68,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Keep dashboard viewport captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Dashboard-Viewport-Previews
+          path: /tmp/hardwood-dashboard-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   desktop:
     # Steam build: package the shell around the web build and prove saves survive
     # a restart, a full disk and a damaged file (desktop/test/desktop-e2e.mjs).

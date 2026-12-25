@@ -142,6 +142,8 @@ await pressNative('F11');
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: /Continue/ }).first().click();
 await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
+if (!(await page.getByRole('button', { name: 'Board & Finance', exact: true }).isVisible()))
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Club', exact: true }).click();
 await page.getByRole('button', { name: 'Board & Finance', exact: true }).click();
 await page.getByText(/Amounts in EUR/).waitFor();
 await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
@@ -227,6 +229,8 @@ await page.evaluate(() => {
   Number.prototype.toLocaleString = fail;
   Intl.NumberFormat.prototype.format = fail;
 });
+if (!(await page.getByRole('button', { name: 'Board & Finance', exact: true }).isVisible()))
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Club', exact: true }).click();
 await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Board & Finance', exact: true }).click();
 await page.locator('main.hd-crash').waitFor();
 assert.deepEqual(await page.locator('.hd-crash-actions button').allTextContents(),

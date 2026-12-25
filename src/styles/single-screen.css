@@ -48,3 +48,33 @@
 .app-shell:has(.roster-screen[data-paged]) .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
 /* Preserve hit targets and use 100%-type cards, not transform-based page shrinking. */
 .roster-screen[data-paged] .roster-table .roster-row > .position-pill select { min-height:2.25rem; }
+
+/* Dashboard navigation uses a compact masthead and a single selected page. Nothing
+   clips the document: oversized details retain natural reflow until individually converted. */
+.app-shell[data-paged-dashboard] { align-items:start; }
+.app-shell[data-paged-dashboard] .content-area { padding-block:.35rem .55rem; }
+.controller-input .app-shell[data-paged-dashboard] .content-area { padding-block-end:4.25rem; }
+.app-shell[data-paged-dashboard] .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell[data-paged-dashboard] .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell[data-paged-dashboard] .sidebar .nav-item { padding-block:.38rem; }
+.app-shell[data-paged-dashboard] .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell[data-paged-dashboard] .sidebar-quick-help { margin-block:.35rem; }
+.app-shell[data-paged-dashboard] .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell[data-paged-dashboard] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+.dashboard-sections { gap:.3rem; margin-bottom:.45rem; }
+.dashboard-sections .option-button { font-size:.9rem; padding:.3rem .55rem; }
+.app-shell[data-paged-dashboard] .panel.match-day-panel { margin:0; padding:.6rem .75rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .gm-fixture-club { padding:.4rem .6rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .gm-fixture-club > :first-child { width:3.8rem!important; height:3.8rem!important; }
+.app-shell[data-paged-dashboard] .match-day-panel .gm-fixture-identity > .club-wordmark { font-size:clamp(1.25rem,2.25cqi,1.9rem); }
+.app-shell[data-paged-dashboard] .match-day-panel h2.gm-fixture-pairing { margin-bottom:.35rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .match-day-actions { margin-block:.4rem; gap:.35rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .match-day-actions button { min-height:2.5rem; padding:.35rem .6rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .tactics-summary-row { flex-basis:100%; margin:0; }
+.app-shell[data-paged-dashboard] .match-day-panel .match-day-footer { gap:.3rem .8rem; }
+.app-shell[data-paged-dashboard] .gm-career-view .gm-dashboard > .panel { padding:.5rem .75rem!important; min-height:0; }
+.app-shell[data-paged-dashboard] .gm-dashboard > :is(.gm-dashboard-objective,.gm-dashboard-tasks,.gm-dashboard-standings,.gm-dashboard-result) { grid-column:1/-1; }
+.app-shell[data-paged-dashboard] .gm-dashboard .gm-task-list { margin:.25rem 0; }
+.app-shell[data-paged-dashboard] .gm-dashboard .gm-task-list button { padding:.45rem .6rem; }
+.app-shell[data-paged-dashboard] .gm-dashboard-standings .nabl-table :is(th,td) { padding:.3rem .45rem; }
+.app-shell[data-paged-dashboard] .gm-career-view .gm-today { padding:.6rem .75rem!important; gap:.35rem; }

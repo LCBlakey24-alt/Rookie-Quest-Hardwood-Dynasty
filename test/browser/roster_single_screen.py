@@ -28,6 +28,7 @@ def exercise(browser,w,h,density):
     button=lambda name:page.get_by_role('button',name=name,exact=True)
     for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'): button(name).click()
     nav=page.get_by_role('navigation',name='Main navigation')
+    nav.get_by_role('button',name='Squad',exact=True).click()
     nav.get_by_role('button',name='Roster',exact=True).click()
     screen=page.locator('.roster-screen[data-paged]');expect(screen).to_be_visible()
     tabs=page.get_by_role('navigation',name='Roster sections')
