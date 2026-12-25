@@ -3,8 +3,9 @@ import { GameReportButton } from './GameReportButton';
 import { useRef, useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
 import { fixtureDate, fixtureIsoDate, restBetweenFixtures, scheduledRoundDay } from '../game/fixtureCalendar';
+import { fixtureCalendarPurposes } from '../game/calendarEventPurpose';
 import { coversFixture } from '../game/seasonProgress';
-import { FullMonthCalendar } from './FullMonthCalendar';
+import { FullMonthCalendar, type DatedCalendarEvent } from './FullMonthCalendar';
 import { CompetitionHeading } from './LeagueIdentity';
 import { FixtureBriefing } from './FixtureBriefing';
 import { TeamLogo } from './TeamLogo';
@@ -27,11 +28,14 @@ type ScheduleScreenProps = {
   leagueName: LeagueKey;
   season: number;
   today?: number;
+  calendarEvents?: readonly DatedCalendarEvent[];
+  calendarActivities?: (day: number) => readonly DatedCalendarEvent[];
+  calendarUndated?: readonly string[];
   onPlanTraining?: (day: number) => void;
   onPlanFixture?: (id: string) => void;
 };
 
-export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focusMode, results, standings, selectedTeamId, teams, totalRounds, leagueName, season, today, onPlanTraining, onPlanFixture }: ScheduleScreenProps) {
+export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focusMode, results, standings, selectedTeamId, teams, totalRounds, leagueName, season, today, calendarEvents, calendarActivities, calendarUndated, onPlanTraining, onPlanFixture }: ScheduleScreenProps) {
   const [mode, setMode] = useState<'list' | 'month'>('list');
   const nextRow = useRef<HTMLDivElement | null>(null);
   const groupedFixtures = groupFixturesByRound(fixtures);
@@ -63,9 +67,11 @@ export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focus
         <button type="button" className="secondary-action" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Month view</button>
       </div>
       {mode === 'month' ? <FullMonthCalendar key={leagueName + ':' + season} fixtures={fixtures} teams={teams}
-        selectedTeamId={selectedTeamId} nextFixture={nextFixture} dateFor={dated} resultFor={resultFor} today={today} onPlanTraining={onPlanTraining} onPlanFixture={onPlanFixture} /> : <>
+        selectedTeamId={selectedTeamId} nation={teams.find(team => team.id === selectedTeamId)?.nation} nextFixture={nextFixture} dateFor={dated} resultFor={resultFor} today={today}
+        additionalEvents={calendarEvents} activitiesForDay={calendarActivities} undatedNotes={calendarUndated}
+        onPlanTraining={onPlanTraining} onPlanFixture={onPlanFixture} onClose={() => setMode('list')} /> : <>
       {nextFixture ? <section className="schedule-fixture-preview" aria-label="Fixture preview">
-        <h3>Next fixture</h3>
+        <h3>Next fixture · {fixtureCalendarPurposes(nextFixture, 'league').map(p => p.label).join(' + ')}</h3>
         <FixtureBriefing fixture={nextFixture} {...fixtureArenaInfo(nextFixture)} home={findTeam(nextFixture.homeTeamId, teams)} away={findTeam(nextFixture.awayTeamId, teams)}
           day={nextDate} standings={standings} results={results} />
         <div className="briefing-actions">
@@ -117,7 +123,7 @@ export function ScheduleScreen({ fixtureArenaInfo, currentRound, fixtures, focus
                         role={fixture.id === nextFixture?.id ? 'region' : undefined} tabIndex={fixture.id === nextFixture?.id ? -1 : undefined}
                         aria-label={fixture.id === nextFixture?.id ? `Next fixture · Round ${round} · ${homeTeam.name} vs ${awayTeam.name}` : undefined}>
                         <TeamLabel team={homeTeam} />
-                        <FixtureScore result={result} teams={teams} />
+                        <FixtureScore result={result} teams={teams} purpose={fixtureCalendarPurposes(fixture, 'league').map(p => p.label).join(' + ')} />
                         <TeamLabel team={awayTeam} align="right" />
                       </div>
                     );
@@ -151,13 +157,14 @@ function TeamLabel({ align = 'left', team }: TeamLabelProps) {
 type FixtureScoreProps = {
   teams: Team[];
   result: SimulatedGameResult | undefined;
+  purpose: string;
 };
 
-function FixtureScore({ result, teams }: FixtureScoreProps) {
+function FixtureScore({ result, teams, purpose }: FixtureScoreProps) {
   if (!result) {
     return (
       <div className="fixture-score pending">
-        <span>Scheduled</span>
+        <span>{purpose} · Scheduled</span>
       </div>
     );
   }
@@ -165,7 +172,7 @@ function FixtureScore({ result, teams }: FixtureScoreProps) {
   return (
     <GameReportButton className="fixture-score final" game={result} teams={teams}>
       <strong>{result.homeScore}</strong>
-      <span>FINAL <ChevronRight aria-hidden="true" size={14} /></span>
+      <span title={purpose}>FINAL <ChevronRight aria-hidden="true" size={14} /></span>
       <strong>{result.awayScore}</strong>
     </GameReportButton>
   );

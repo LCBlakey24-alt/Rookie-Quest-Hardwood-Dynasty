@@ -105,6 +105,8 @@ import { matchDayScrollTop, readSidebarCollapsed, writeSidebarCollapsed, readSid
 import { ManagedKits } from './components/ClubBrandEditor';
 import { normalizeClubKit } from './game/clubVisuals';
 import { ClubCalendar } from './components/ClubCalendar';
+import type { DatedCalendarEvent } from './components/FullMonthCalendar';
+import { fixtureCalendarPurposes } from './game/calendarEventPurpose';
 import { buildClubCalendar } from './game/clubCalendar';
 import { clubFixtureTurnarounds, fixtureDate, restBetweenFixtures, scheduledRoundDay } from './game/fixtureCalendar';
 import { prepareRival, recordRivalWorkload, rivalInjuryForStaff } from './game/rivalWorkload';
@@ -940,7 +942,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
     fixture: pendingMatch
       ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
-          homeTeamId: pendingMatch.match.home.team.id, awayTeamId: pendingMatch.match.away.team.id, neutralVenue: pendingMatch.match.neutralVenue }
+          homeTeamId: pendingMatch.match.home.team.id, awayTeamId: pendingMatch.match.away.team.id, neutralVenue: pendingMatch.match.neutralVenue,
+          calendarPurpose: (nextFixture ?? nextPlayoffFixture)?.calendarPurpose }
       : nextFixture ?? nextPlayoffFixture,
     previousFixture: nextFixture && clubFixtures.filter((fixture) => fixture.round < nextFixture.round).at(-1),
     followingFixture: futureClubFixtures[1],
@@ -951,6 +954,55 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     inProgress: Boolean(pendingMatch), staffDeadlineCount,
     postseason: playoffToday !== undefined ? {today:playoffToday,fixtureDay:pendingMatch?.playoff ? pendingMatch.match.postseasonCondition?.day : nextPostseasonCondition?.day} : undefined,
   });
+  // Read-only calendar: existing ledger dates and booked actions, not a fabricated bracket or new simulation state.
+  const calendarEvents: DatedCalendarEvent[] = [];
+  const calendarUndated: string[] = [];
+  const purposeMatchTitle = (game: { homeTeamId: string; awayTeamId: string }) =>
+    `${effectiveTeams.find(t => t.id === game.homeTeamId)?.name ?? game.homeTeamId} vs ${effectiveTeams.find(t => t.id === game.awayTeamId)?.name ?? game.awayTeamId}`;
+  if (activeView === 'Schedule') {
+    for (const [index, result] of playoffResults.entries()) {
+      if ((focusMode === 'League' || involvesClub(result)) && validPostseasonCondition(result.postseasonCondition)) {
+        calendarEvents.push({ id: 'playoff-result-' + (result.fixtureId ?? index), day: result.postseasonCondition.day,
+          purposes: fixtureCalendarPurposes({}, 'playoff'), title: purposeMatchTitle(result),
+          result, detail: `${result.homeScore}–${result.awayScore} Final` });
+      }
+    }
+    if (nextPlayoffFixture && nextPostseasonCondition && !playoffResults.some(result => coversFixture(result,nextPlayoffFixture))) {
+      calendarEvents.push({ id: 'playoff-next-' + nextPlayoffFixture.id, day: nextPostseasonCondition.day,
+        purposes: fixtureCalendarPurposes(nextPlayoffFixture, 'playoff'), title: purposeMatchTitle(nextPlayoffFixture),
+        detail: 'Confirmed next postseason fixture' });
+    } else if ((nextPlayoffFixture && !nextPostseasonCondition) || playoffResults.some(game => !validPostseasonCondition(game.postseasonCondition))) {
+      calendarUndated.push('Undated playoff fixtures remain in Playoffs and Results.');
+    }
+    const deadlineDay = deadlineRound > 0 && deadlineRound <= totalRounds ? scheduledRoundDay(leagueName,currentSeason,deadlineRound) : undefined;
+    if (deadlineDay !== undefined) calendarEvents.push({ id:'trade-deadline', day:deadlineDay,
+      purposes:[{kind:'admin',label:'Transfer window'}], title:'Final eligible trade / transfer round',
+      detail:`Round ${deadlineRound}. Registration and transfer rules govern eligibility; no clock time is assumed.` });
+    if (nextBoardMeeting) calendarEvents.push({id:'board-meeting',day:nextBoardMeeting.date,
+      purposes:[{kind:'admin',label:'Board meeting'}],title:directorFor(selectedTeam.id,nextBoardMeeting.role).name,detail:'Booked board appointment'});
+    if (upcomingBriefing) calendarEvents.push({id:'governor-briefing',day:upcomingBriefing.date,
+      purposes:[{kind:'admin',label:'Governor briefing'}],title:governorFor(selectedTeam.id).name,detail:'Booked governor briefing'});
+    if (staffDeadlineCount > 0) {
+      if (champion && seasonEndDay !== undefined) calendarEvents.push({id:'staff-expiry',day:seasonEndDay,
+        purposes:[{kind:'admin',label:'Staff contracts'}],title:`${staffDeadlineCount} staff deal(s) end at season end`});
+      else calendarUndated.push('Staff deals ending this season; date depends on the season finish.');
+    }
+    if (isNabl) calendarUndated.push(draftState && draftComplete(draftState) ? 'NABL draft completed; no recorded calendar date.'
+      : draftState ? 'NABL draft in progress; no recorded calendar date.' : 'NABL draft opens after the Finals; exact date not confirmed.');
+  }
+  const calendarActivities = (day: number): DatedCalendarEvent[] => {
+    if (matchesOnTrainingCalendar.has(day)) return [];
+    const routineDay = calendar.days.find(entry => entry.date === day && (entry.kind === 'practice' || entry.kind === 'recovery'));
+    const booked = day >= trainingMin && day <= trainingMax && detailedTraining?.enabled
+      && (day < lastRegularDay || Boolean(champion && offseasonBlock && day >= offseasonBlock.start && day <= offseasonBlock.end))
+      ? Object.keys(trainingForDay(detailedTraining, day)).length : 0;
+    const reports = detailedTrainingLog.filter(entry => entry.day === day && !entry.playerId);
+    if (reports.length || booked || routineDay) return [{ id:'training-'+day, day,
+      purposes:[{kind:'training',label:'Training / recovery'}],
+      title: reports.length ? 'Completed team training' : booked ? `${booked} planned team session(s)` : routineDay!.label,
+      detail: reports.length ? reports.map(report => report.title).join(' · ') : undefined }];
+    return [];
+  };
   const arenaDay = careerPhase === 'Offseason' && (offseasonBlock || datedPostseason) ? trainingToday
     : careerPhase === 'Regular Season' && nextFixture && boardFixtureDate !== undefined ? trainingToday
     : playoffToday ?? calendar.days[0]?.date ?? lastRegularDay;
@@ -2916,7 +2968,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             totalRounds={totalRounds}
             leagueName={leagueName}
             season={currentSeason}
-            today={calendar.days[0]?.date}
+            today={trainingToday}
+            calendarEvents={calendarEvents} calendarActivities={calendarActivities} calendarUndated={calendarUndated}
             onPlanTraining={openTrainingDay}
             onPlanFixture={(id) => { setWorkloadFixtureFocus(id); setActiveView('Staff'); }}
           />

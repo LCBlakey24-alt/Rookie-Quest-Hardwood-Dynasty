@@ -1,3 +1,4 @@
+import { fixtureCalendarPurposes } from './calendarEventPurpose';
 import type { LeagueKey } from '../data/competitions';
 import { themesOnDate, themeNights, nextThemeDate } from './themeNights';
 import { fixtureDate, scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
@@ -5,7 +6,7 @@ import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
 import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, prepDayLabel, resolveTraining, WEEK_DAYS, type CalendarMode, type ManagerRoutine } from './managerRoutine';
 
-type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'> & { id?: string };
+type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue' | 'calendarPurpose'> & { id?: string };
 type CalendarInput = {
   season: number;
   today?: number;
@@ -68,6 +69,7 @@ export function buildClubCalendar({ season, today, league, phase, routine, train
       weekday: prepDayLabel(day, datedPostseason?'fixture':mode),
       shortLabel: datedPostseason || mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
+      purposes: kind === 'fixture' && scheduled ? fixtureCalendarPurposes(scheduled, phase === 'Playoffs' ? 'playoff' : 'league') : [],
       meeting: hasMeeting ? meeting.name : undefined,
       meetingTitle: meeting?.title,
     };
