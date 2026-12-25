@@ -51,3 +51,9 @@
  :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-continue-dock{position:relative;inset:auto;box-shadow:none;grid-area:continue}
  :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-continue-dock .primary-action{min-height:44px;width:auto;max-width:14rem}
 }
+
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-career-view .argentine-cup-workbench{padding:.2rem .4rem;gap:.1rem;margin:0}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-career-view .cup-fixture-row{padding-block:0}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-career-view .argentine-cup-workbench button{min-height:44px}
+}

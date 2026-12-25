@@ -16,7 +16,7 @@ READ="""() => new Promise((resolve,reject)=>{
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=browser.new_page(viewport={'width':1280,'height':720},reduced_motion='reduce');p.set_default_timeout(60000)
- errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ errors=[];layout_errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  b=lambda name:p.get_by_role('button',name=name,exact=True)
  panel=p.get_by_role('region',name='Argentine Midseason Cup')
  def import_save(page,name,path):
@@ -39,13 +39,18 @@ with sync_playwright() as pw:
   assert s['playoffResults']==[] and s['careerHistory']['champions']==[]
   assert not s['careerHistory'].get('matchdayReceipts'),s['careerHistory'].get('matchdayReceipts')
  def fit(label):
+  p.locator('.achievement-notice').wait_for(state='hidden')
   for w,h in [(1920,1080),(1280,720),(844,390)]:
-   p.set_viewport_size({'width':w,'height':h});p.evaluate('scrollTo(0,0)');p.wait_for_timeout(120)
+   p.set_viewport_size({'width':w,'height':h});p.evaluate('scrollTo(0,0)');p.wait_for_timeout(160)
    expect(panel).to_be_visible();p.screenshot(path=str(shots/f'{label}-{w}x{h}.png'))
-   bounds=panel.bounding_box();assert bounds and bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=w+1 and bounds['y']+bounds['height']<=h+1,(label,w,h,bounds)
-   assert p.evaluate('document.documentElement.scrollHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1'),(label,w,h)
-   for c in panel.get_by_role('button').all():
-    r=c.bounding_box();assert r and r['x']>=-1 and r['y']>=-1 and r['x']+r['width']<=w+1 and r['y']+r['height']<=h+1,(label,w,h,r)
+   try:
+    bounds=panel.bounding_box();assert bounds and bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=w+1 and bounds['y']+bounds['height']<=h+1,(label,w,h,bounds)
+    assert p.evaluate('document.documentElement.scrollHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1'),(label,w,h,p.evaluate('document.documentElement.scrollHeight'))
+    for c in panel.get_by_role('button').all():
+     r=c.bounding_box();assert r and r['x']>=-1 and r['y']>=-1 and r['x']+r['width']<=w+1 and r['y']+r['height']<=h+1,(label,w,h,r)
+     if c.is_enabled():assert c.evaluate('el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)}'),(label,w,h,c.inner_text())
+   except AssertionError as err:
+    layout_errors.append(str(err));print('LAYOUT FAILURE',err,flush=True)
   p.set_viewport_size({'width':1280,'height':720})
  import_save(p,'Cup QA',fixtures/'new-cup.json')
  b('Go to Argentine Cup').click()
@@ -114,12 +119,13 @@ with sync_playwright() as pw:
  import_save(touch,'Touch APL QA',fixtures/'new-cup.json')
  touch.get_by_role('button',name='Go to Argentine Cup',exact=True).tap()
  touch_panel=touch.get_by_role('region',name='Argentine Midseason Cup')
- expect(touch_panel).to_be_visible();touch.evaluate('scrollTo(0,0)')
+ expect(touch_panel).to_be_visible();touch.locator('.achievement-notice').wait_for(state='hidden');touch.evaluate('scrollTo(0,0)')
  touch.screenshot(path=str(shots/'touch-844x390.png'))
  assert touch.evaluate('document.documentElement.scrollHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1')
  for control in touch_panel.get_by_role('button').all():
   r=control.bounding_box();assert r and r['height']>=43.5 and r['y']>=-1 and r['y']+r['height']<=391,r
   if control.is_enabled():assert control.evaluate('el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)}')
  assert not errors,errors
+ assert not layout_errors,layout_errors
  print('APL workbench: actual managed live match, native pending reload, CPU semifinal/final, separate scores/box/honour, bounded layouts, regular progression and legacy protection passed.',flush=True)
  browser.close()
