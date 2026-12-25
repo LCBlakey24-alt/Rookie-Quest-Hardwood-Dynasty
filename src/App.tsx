@@ -2349,7 +2349,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {userStanding && <dl className="gm-club-record">
             <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
+          <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]} replayTeams={effectiveTeams}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={calendarMode === 'weekly' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
             onOpenRecruitment={(name) => {

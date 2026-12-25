@@ -42,6 +42,7 @@ export type CourtGame = {
   box?: PlayerBoxScore[];
 };
 type Props = CourtGame & {
+  replayCamera?: CourtCamera; onViewReady?: (ready: boolean) => void;
   position: number; starters?: Pick<CourtFrame, Side>; quiet: boolean;
   paused: boolean; duration: number; replay?: boolean; iteration?: number; controls?: ReactNode;
   previous: number; pending: boolean; coverageControl?: ReactNode; view: CourtView;
@@ -169,11 +170,13 @@ export function TacticalCourt(props: Props) {
   const soldHome = useHeld(home.id), soldAway = useHeld(away.id);
   const held = useMemo(() => ({ home: soldHome, away: soldAway }), [soldHome, soldAway]);
   const [closeUp,setCloseUp] = useState(false);
-  const [camera,setCamera] = useState<CourtCamera>(() => courtCamera(readLocalPreference(cameraPreference)));
+  const [camera,setCamera] = useState<CourtCamera>(() => props.replayCamera ?? courtCamera(readLocalPreference(cameraPreference)));
   const uid = useId();
   const [drawn,setDrawn] = useState(false);
   const [notice,setNotice] = useState('');
   const solid = dimension === '3d';
+  const ready = !solid || drawn;
+  useEffect(() => { props.onViewReady?.(ready); }, [props.onViewReady, ready]);
   const [localLite,setLocalLite] = useState(savedLite);
   const lite = props.view[2]?.lite ?? localLite;
   const setLite = (value:boolean)=>{if(props.view[2]) props.view[2].setLite(value);else {saveLite(value);setLocalLite(value);}};
@@ -302,7 +305,7 @@ export function TacticalCourt(props: Props) {
         <select aria-label="Court camera" value={solid ? camera : flatCamera(camera)} onChange={event => {
           const value = courtCamera(event.target.value);
           setCamera(value);
-          writeLocalPreference(cameraPreference,value);
+          if (!props.replayCamera) writeLocalPreference(cameraPreference,value);
         }}>
           {Object.entries(solid ? {...closeCameras,...courtCameras} : courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
