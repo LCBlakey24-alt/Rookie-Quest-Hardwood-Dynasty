@@ -24,6 +24,15 @@ with sync_playwright() as pw:
   page.get_by_label('Import a save file').set_input_files(str(path))
   page.get_by_label('Career name').fill(name)
   page.get_by_role('button',name='Import and continue',exact=True).click()
+ def nav(page,name,group):
+  menu=page.get_by_role('navigation',name='Main navigation')
+  desired=menu.get_by_role('button',name=name,exact=True)
+  toggle=menu.get_by_role('button',name=group,exact=True)
+  if not desired.is_visible():
+   expect(toggle).to_be_visible()
+   if toggle.get_attribute('aria-expanded')!='true':toggle.click()
+  expect(desired).to_be_visible()
+  desired.click()
  def read_until(test):
   for _ in range(100):
    try:
@@ -92,17 +101,17 @@ with sync_playwright() as pw:
  done=read_until(lambda s:len(games(s))==3);unchanged(done)
  expect(panel.get_by_role('status')).to_contain_text('won the cup')
  fit('completed')
- p.reload();b('Continue').click();b('Argentine cup').click()
+ p.reload();b('Continue').click();nav(p,'Argentine cup','Competition')
  expect(panel.get_by_role('status')).to_contain_text('won the cup')
  after_reload=read_until(lambda s:len(games(s))==3);unchanged(after_reload)
  assert archive(after_reload)==archive(done)
- b('Dashboard').click();b('Quick Sim My Next Game').click()
+ nav(p,'Dashboard','Front office');b('Quick Sim My Next Game').click()
  next_save=read_until(lambda s:len(s['results'])>metadata['regularCount'])
  assert archive(next_save)==archive(done)
  # Legacy careers do not retroactively acquire a cup or block their regular calendar.
  legacy=browser.new_page(viewport={'width':1280,'height':720})
  import_save(legacy,'Legacy APL QA',fixtures/'legacy.json')
- expect(legacy.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Argentine cup',exact=True)).to_have_count(0)
+ expect(legacy.locator('button[aria-label="Argentine cup"]')).to_have_count(0)
  assert not legacy.evaluate(READ)['careerHistory'].get('argentineCupVersion')
  # Genuine new-career creation enables the new format, never later legacy saves.
  fresh=browser.new_page(viewport={'width':1280,'height':720})
@@ -112,7 +121,7 @@ with sync_playwright() as pw:
  fresh.get_by_role('searchbox',name='Search all clubs').fill(metadata['clubName'])
  fresh.get_by_role('button',name='View club offer: '+metadata['clubName'],exact=True).click()
  fresh.get_by_role('button',name='Accept job',exact=True).click()
- expect(fresh.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Argentine cup',exact=True)).to_be_visible()
+ nav(fresh,'Argentine cup','Competition');expect(fresh.get_by_role('region',name='Argentine Midseason Cup')).to_contain_text('Awaiting first-half results')
  assert fresh.evaluate(READ)['careerHistory']['argentineCupVersion']==1
  # Real mobile pointer/tap in the imported due cup.
  touch=browser.new_page(viewport={'width':844,'height':390},has_touch=True,reduced_motion='reduce')
