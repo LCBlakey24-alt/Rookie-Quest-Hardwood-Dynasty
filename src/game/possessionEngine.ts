@@ -25,8 +25,8 @@ type Side = { rolePreferenceVersion?: 1; talkSharpness?: Readonly<Record<string,
 type Rng = () => number;
 type PlayObserver = (text: string, scoring: { teamId: string; points: number } | undefined, action: CourtAction) => void;
 type FoulWindow = { home: number; away: number };
-type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean };
-type MatchWindow = { possessionsPerSide?: number; neutralVenue?: true; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean; gameScore?: { home: number; away: number } };
+type DefensiveFoulCounter = { counts: FoulWindow; end: keyof FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean; weightedFreeThrow?: boolean; targetReached?: () => boolean };
+type MatchWindow = { possessionsPerSide?: number; neutralVenue?: true; observe?: PlayObserver; trackOnCourtPair?: boolean; fouls?: FoulWindow; personal?: PersonalFoulWindow; collegeFouls?: boolean; penalty?: (side: keyof FoulWindow) => boolean; gameScore?: { home: number; away: number }; weightedFreeThrow?: boolean; targetScore?: number };
 type ImpactOptions = { previous?: ImpactLoss };
 type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
@@ -254,7 +254,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
       attempts = college?.attempts ?? call.attempts;
       oneAndOne = college?.oneAndOne ?? false;
       if (!inAct) taker = handler;
-      const label = oneAndOne ? 'Bonus: one-and-one free throws.' : call.penalty === 'bonus' ? 'Bonus: two free throws.'
+      const label = foul.weightedFreeThrow && attempts>1 ? `One free throw worth ${attempts} points.` : oneAndOne ? 'Bonus: one-and-one free throws.' : call.penalty === 'bonus' ? 'Bonus: two free throws.'
         : call.penalty === 'shooting' ? `Shooting foul: ${attempts} free throws.` : 'Throw-in; the offence keeps the ball.';
       const personal = foul.personal;
       const id = defender.line.playerId;
@@ -277,17 +277,23 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     if (attempts) {
       const chance = freeThrowChance(taker.skills, version) - taker.wear * .0018;
       const before = taker.line.points;
+      const weighted = foul?.weightedFreeThrow && !oneAndOne && attempts>1;
+      const value = weighted ? attempts : 1;
+      if(weighted && taker.line.shooting.freeThrowPoints===undefined)taker.line.shooting.freeThrowPoints=taker.line.shooting.ft[0];
       let taken = 0, lastMade = false;
-      for (let i = 0; i < attempts; i++) {
+      for (let i = 0; i < (weighted ? 1 : attempts); i++) {
         taken++;
         taker.line.shooting.ft[1]++;
         lastMade = rng() < chance;
-        if (lastMade) { taker.line.shooting.ft[0]++; taker.line.points++; }
+        if (lastMade) { taker.line.shooting.ft[0]++; taker.line.points+=value;
+          if(taker.line.shooting.freeThrowPoints!==undefined)taker.line.shooting.freeThrowPoints+=value;
+          if(foul?.targetReached?.())break;
+        }
         else if (oneAndOne && i === 0) break;
       }
       if (evidence) evidence.points = taker.line.points - before;
       const points = taker.line.points - before;
-      observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${points}/${taken} free throws.`, { teamId: taker.line.teamId, points },
+      observe?.(weighted ? `${taker.line.playerName} (${taker.line.teamName}) ${lastMade?'makes':'misses'} one free throw worth ${value}.` : `${taker.line.playerName} (${taker.line.teamName}) makes ${points}/${taken} free throws.`, { teamId: taker.line.teamId, points },
         { kind: 'freeThrows', side: off.end, playerId: taker.line.playerId, attempts: taken, points, ...(lastMade && { stoppage: 'last-free-throw-made' as const }) });
       trip.next = 'basket';
       return false;
@@ -413,6 +419,7 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
   const hPlan = configured(h,a), aPlan = configured(a,h);
   const carried = window?.gameScore ? window.gameScore.home - window.gameScore.away : 0;
   const totals = (court: Court) => court.rows.reduce((sum, p) => sum + p.line.points, 0);
+  const targetReached=()=>window?.targetScore!==undefined&&((window.gameScore?.home??0)+totals(h)>=window.targetScore||(window.gameScore?.away??0)+totals(a)>=window.targetScore);
   let origin: Origin = 'start';
   const runTrip = (side: 'home' | 'away', offence: Court, defence: Court, advantage: number, plan: typeof hPlan) => {
     const trip: TripEvidence | undefined = collector || playbook ? {
@@ -426,14 +433,16 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
     const sink = window?.observe;
     const observe: PlayObserver | undefined = sink && ((text, score, action) =>
       sink(text, score, { ...action, defence: defence.tactics.defensiveStyle }));
-    origin = possession(offence, defence, advantage, rng, version, collectShotQuality, origin, observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty } : undefined, side === 'home' ? margin : -margin, selected);
+    origin = possession(offence, defence, advantage, rng, version, collectShotQuality, origin, observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty, weightedFreeThrow:window.weightedFreeThrow, targetReached:window.targetScore===undefined?undefined:targetReached } : undefined, side === 'home' ? margin : -margin, selected);
     if (trip) collector?.record(side, trip);
     if (playbook && trip?.play) recordPlayTrip(playbook[side], chosenPlan.call,
       trip.points, trip.loss?.kind === 'turnover', trip.play, chosenPlan.pairAvailable);
   };
   for (let i = 0; i < n; i++) {
+    if(targetReached())break;
     if (h.players.length && a.players.length) {
       runTrip('home', h, a, window?.neutralVenue ? 0 : .016, window?.personal ? configured(h,a) : hPlan);
+      if(targetReached())break;
       if (a.players.length && h.players.length) runTrip('away', a, h, 0, window?.personal ? configured(a,h) : aPlan);
     }
   }

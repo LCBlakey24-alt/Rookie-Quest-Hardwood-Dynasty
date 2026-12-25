@@ -5,12 +5,14 @@ import {simulateGame,type SimulatedGameResult} from './simulateGame';
 import type {Fixture} from '../types/basketball';
 type Stage='tipoff'|'showcase-quarter'|'showcase-semi'|'showcase-consolation'|'showcase-other'|'showcase-final'|'regular'|'playoff-first'|'playoff-semi'|'playoff-conference'|'playoff-final';
 export type DevelopmentFixture=Fixture&{stage:Stage;countsRegular:boolean};
-export type DevelopmentResult={fixture:DevelopmentFixture;homeScore:number;awayScore:number;winnerId:string;homeBox?:SimulatedGameResult['homeBoxScore'];awayBox?:SimulatedGameResult['awayBoxScore']};
-export type DevelopmentSeason={version:typeof DEVELOPMENT_FORMAT_VERSION;seed:number;season:number;games:DevelopmentResult[]};
+export type DevelopmentResult={fixture:DevelopmentFixture;homeScore:number;awayScore:number;winnerId:string;homeBox?:SimulatedGameResult['homeBoxScore'];awayBox?:SimulatedGameResult['awayBoxScore'];courtRules?:'developmental-2026-v1'|'nabl-approximation';targetOvertime?:SimulatedGameResult['targetOvertime']};
+export type DevelopmentSeason={version:typeof DEVELOPMENT_FORMAT_VERSION;seed:number;season:number;games:DevelopmentResult[];courtRecipe?:'developmental-2026-v1'};
 const fixture=(id:string,stage:Stage,round:number,h:string,a:string,countsRegular=false,neutral=false):DevelopmentFixture=>({id,stage,round,homeTeamId:h,awayTeamId:a,countsRegular,...(neutral?{neutralVenue:true}:{})});
 export function newDevelopmentSeason(seed:number,season:number):DevelopmentSeason{
  developmentClubs(seed,season);return {version:DEVELOPMENT_FORMAT_VERSION,seed,season,games:[]};
 }
+/** Separate opt-in recipe; legacy reserve seasons still replay with the NBA approximation. */
+export const newDevelopmentRulesSeason=(seed:number,season:number):DevelopmentSeason=>({...newDevelopmentSeason(seed,season),courtRecipe:'developmental-2026-v1'});
 const idOrder=(clubs:DevelopmentClub[])=>clubs.map(c=>c.id);
 function ring(ids:string[],offset:number){return ids.map((h,i)=>[h,ids[(i+offset)%ids.length]] as const);}
 function circle(ids:string[]):Array<Array<readonly [string,string]>>{
@@ -74,7 +76,8 @@ export function developmentShowcaseField(clubs:DevelopmentClub[],results:Develop
 }
 type Overview={next:DevelopmentFixture[];showcaseChampion:string|null;champion:string|null;phase:string;playoffField:string[]};
 export function developmentOverview(state:DevelopmentSeason):Overview{
- if(state.version!==DEVELOPMENT_FORMAT_VERSION)throw Error('Unknown development season version');
+ if(state.version!==DEVELOPMENT_FORMAT_VERSION||state.courtRecipe!==undefined&&state.courtRecipe!=='developmental-2026-v1')throw Error('Unknown development season version');
+ if(state.games.some(g=>state.courtRecipe ? g.courtRules!==((g.fixture.stage==='tipoff'||g.fixture.stage==='regular')?'developmental-2026-v1':'nabl-approximation') : g.courtRules!==undefined))throw Error('Cannot change developmental court recipe after results');
  const clubs=developmentClubs(state.seed,state.season),g=new Map(state.games.map(x=>[x.fixture.id,x]));
  const prefix='dev-'+state.season+'-',next:DevelopmentFixture[]=[];let showcaseChampion:string|null=null,champion:string|null=null,playoffField:string[]=[];
  const finish=(phase:string)=>({next,showcaseChampion,champion,phase,playoffField});
@@ -122,8 +125,8 @@ export function developmentOverview(state:DevelopmentSeason):Overview{
  throw Error('Finals did not resolve');
 }
 /** Stage result is actual game simulation, not caller-supplied score.
- * Interim on-court approximation: existing NABL 48-minute engine, not
- * weighted free throws or untimed target-score developmental overtime. */
+ * Explicit court recipe uses developmental one-throw and target overtime in verified
+ * regional/ordinary regular games. Showcase/playoff special procedures not yet verified. */
 export function simulateDevelopmentStage(state:DevelopmentSeason):DevelopmentSeason{
  const overview=developmentOverview(state);
  if(!overview.next.length)return state;
@@ -131,8 +134,11 @@ export function simulateDevelopmentStage(state:DevelopmentSeason):DevelopmentSea
  const results=overview.next.map(f=>{
   const home=clubs.get(f.homeTeamId),away=clubs.get(f.awayTeamId);
   if(!home||!away||home.id===away.id)throw Error('Invalid fixture');
-  const g=simulateGame(home,away,{competitionRulesId:NABL_RULES.id,neutralVenue:f.neutralVenue,rng:createSeededRng(seededDrawKey(state.seed+':'+state.season,f.id))});
-  return {fixture:f,homeScore:g.homeScore,awayScore:g.awayScore,winnerId:g.winnerTeamId,homeBox:g.homeBoxScore,awayBox:g.awayBoxScore};
+  const developmental=state.courtRecipe==='developmental-2026-v1'&&(f.stage==='tipoff'||f.stage==='regular');
+  const g=simulateGame(home,away,{competitionRulesId:NABL_RULES.id,neutralVenue:f.neutralVenue,
+    ...(developmental?{developmentalRules:1 as const}:{}),rng:createSeededRng(seededDrawKey(state.seed+':'+state.season,f.id))});
+  return {fixture:f,homeScore:g.homeScore,awayScore:g.awayScore,winnerId:g.winnerTeamId,homeBox:g.homeBoxScore,awayBox:g.awayBoxScore,
+    ...(state.courtRecipe?{courtRules:developmental?'developmental-2026-v1' as const:'nabl-approximation' as const,...(g.targetOvertime?{targetOvertime:g.targetOvertime}:{})}:{})};
  });
  return {...state,games:[...state.games,...results]};
 }

@@ -19,7 +19,7 @@ export const zoneLabels: Record<ShotZone, string> = {
 };
 type ShotQuality = { expectedMakes: number; coveredAttempts: number };
 export type ShotSpots = Partial<Record<CourtSpotId, [number, number]>>;
-export type ShotLine = { spots?: ShotSpots; quality?: Partial<Record<ShotZone, ShotQuality>>; zones: Record<ShotZone, [number, number]>; ft: [number, number]; used: number; turnovers: number; oreb: number };
+export type ShotLine = { spots?: ShotSpots; quality?: Partial<Record<ShotZone, ShotQuality>>; zones: Record<ShotZone, [number, number]>; ft: [number, number]; freeThrowPoints?: number; used: number; turnovers: number; oreb: number };
 
 export function newShotLine(trackSpots = false): ShotLine {
   return { ...(trackSpots ? { spots: {} } : {}), zones: { rim: [0, 0], paint: [0, 0], mid: [0, 0], corner: [0, 0], above: [0, 0] }, ft: [0, 0], used: 0, turnovers: 0, oreb: 0 };
@@ -67,6 +67,7 @@ export function mergeShotLines(a: ShotLine | undefined, b: ShotLine | undefined)
     };
   }
   merged.ft = [a.ft[0] + b.ft[0], a.ft[1] + b.ft[1]];
+  if(a.freeThrowPoints!==undefined||b.freeThrowPoints!==undefined)merged.freeThrowPoints=(a.freeThrowPoints??a.ft[0])+(b.freeThrowPoints??b.ft[0]);
   merged.used = a.used + b.used;
   merged.turnovers = a.turnovers + b.turnovers;
   merged.oreb = a.oreb + b.oreb;
