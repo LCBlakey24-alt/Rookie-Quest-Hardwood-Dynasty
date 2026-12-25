@@ -131,10 +131,30 @@ export function playerSkills(player: Player): PlayerSkills {
   return map;
 }
 
-export function resolvedRole(player: Player, configured?: OffensiveRole): OffensiveRole {
+/** Malformed or older saves keep the legacy role rather than inventing a preference. */
+export function registeredOffensivePreference(player: Player): OffensiveRole | undefined {
+  const stored=player.offensivePreference;
+  return stored?.version===1 && offensiveRoles.includes(stored.role) ? stored.role : undefined;
+}
+export function preferredOffensiveRole(player: Player): OffensiveRole {
+  return registeredOffensivePreference(player) ?? resolvedRole(player);
+}
+
+export function resolvedRole(player: Player, configured?: OffensiveRole, respectPreference = false): OffensiveRole {
   if (configured && offensiveRoles.includes(configured) && configured !== 'Automatic') return configured;
+  const preference=respectPreference ? registeredOffensivePreference(player) : undefined;
+  if(preference!==undefined)return preference;
   if (player.archetype === 'Sharpshooter' || player.archetype === 'Stretch Big') return 'Corner Spacer';
   if (player.position === 'PG' || player.archetype === 'Floor General') return 'Lead Creator';
   if (['Rim Protector', 'Glass Cleaner'].includes(player.archetype)) return 'Roll Big';
   return 'Automatic';
+}
+
+/** An explicit unfamiliar role is still followed. It has a small execution cost
+ * until a specialist accepts the new preference. Balanced preferences are adaptable.
+ * This modifies execution only, never the displayed ability ratings. */
+export function preferenceMismatchCost(player: Player, configured?: OffensiveRole) {
+  const preference=registeredOffensivePreference(player);
+  if (!preference||preference==='Automatic'||!configured||configured==='Automatic'||!offensiveRoles.includes(configured)||configured===preference)return 0;
+  return Math.min(.012,.006+Math.max(0,70-player.morale)*.00015);
 }

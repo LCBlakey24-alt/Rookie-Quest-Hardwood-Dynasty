@@ -6,7 +6,7 @@ import type { CompetitionRulesId } from './competitionRules';
 export const cameraPreference = 'hardwood-court-camera';
 export const courtCameras = { tactical:'Overhead', broadcast:'Sideline', corner:'Corner' };
 /** Down among the players, where only the 3D court has anything to show. The first one cuts between them as a broadcast does. */
-export const closeCameras = { television:'TV broadcast', courtside:'Courtside', basket:'Under the basket' };
+export const closeCameras = { television:'TV broadcast', courtside:'Courtside', basket:'Under the basket', reverse:'Reverse sideline', backboard:'Backboard' };
 export type CourtCamera = keyof typeof courtCameras | keyof typeof closeCameras;
 
 export function courtCamera(value: string | null): CourtCamera {

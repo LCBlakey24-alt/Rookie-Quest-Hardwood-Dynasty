@@ -22,6 +22,7 @@ import { PlayerAbilityBadges } from './PlayerAbilityBadges';
 import { PlayerImpactCard } from './PlayerImpactCard';
 import { GameShotChart } from './GameShotChart';
 import '../styles/player-profile.css';
+import { offensiveFitReport, preferenceLabel } from '../game/playerRoleFit';
 
 export type ProfileData = {
   communications?: GMCommunications;
@@ -92,7 +93,8 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
   const frame = physicalProfile(player, detailedSkills(player, ratings));
   const contract = getPlayerContract(player, team);
   const slot = data.rotation.find((entry) => entry.playerId === player.id);
-  const role = resolvedRole(player, data.playerRoles?.[player.id]);
+  const role = resolvedRole(player, data.playerRoles?.[player.id],true);
+  const style = offensiveFitReport(player);
   const fitness = player.injury ? `${player.injury.severity}: ${player.injury.type}` : (player.fatigue ?? 0) >= 65 ? 'Tired' : 'Available';
 
   return (
@@ -186,7 +188,7 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
             <article className="gm-profile-card">
               <h3>Rotation &amp; fitness</h3>
               <Metrics items={[
-                ['Squad role', player.role], ['Offensive role', role === 'Automatic' ? 'Automatic · no specialist role' : role], ['Planned rotation', slot ? `${slot.minutes} min${slot.isStarter ? ' · Starting five' : ''}` : 'Not in rotation'],
+                ['Squad role', player.role], ['Offensive role', `${preferenceLabel(role)}${role!==style.preferred?' · prefers '+preferenceLabel(style.preferred):''}`], ['Planned rotation', slot ? `${slot.minutes} min${slot.isStarter ? ' · Starting five' : ''}` : 'Not in rotation'],
                 ['Status', fitness], ['Fatigue', `${player.fatigue ?? 0} / 100`], ['Form', `${player.form} / 100`], ['Morale', `${player.morale} / 100`],
               ]} />
               <button type="button" className="gm-profile-button gm-profile-action" onClick={data.openTactics}>Open tactics &amp; rotation <ChevronRight size={17} aria-hidden="true" /></button>

@@ -67,7 +67,10 @@ with sync_playwright() as pw:
     # Pausing even the last play must allow resuming, not rewind the replay.
     expect(button('Play replay')).to_be_visible()
     replay_camera = dialog.get_by_label('Court camera')
-    expect(replay_camera).to_have_value('corner')
+    # Live analysis chose Corner, but the opening venue has only the main
+    # recording feed. An uninstalled camera cannot become a replay angle.
+    expect(replay_camera).to_have_value('broadcast')
+    expect(replay_camera.locator('option[value=corner]')).to_have_count(0)
     replay_camera.select_option('tactical')
     expect(dialog.locator('.court-broadcast')).to_have_attribute('data-camera','tactical')
     expect(dialog.locator('[data-bench][data-response=rest]')).to_have_count(2)

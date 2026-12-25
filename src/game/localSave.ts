@@ -1,3 +1,4 @@
+import { readManagerProfile } from './managerProfile';
 import { normaliseLastReputation, normaliseReputations } from './clubReputation';
 import { currentClubIdentity } from './legacyClubIdentity';
 import { normaliseRecordingArchive, restoreSeasonResults } from './replayArchive';
@@ -312,6 +313,11 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (sourceVersion >= SAVE_VERSION && !isCareerHistory(save.careerHistory)) return null;
   const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
   const currentSeason = normaliseSeasonNumber(save.currentSeason);
+  if(history.managerProfile!==undefined){
+    const profile=readManagerProfile(history.managerProfile);
+    if(profile && profile.startSeason<=currentSeason && profile.ledgerSeason<=currentSeason) history.managerProfile=profile;
+    else delete history.managerProfile;
+  }
   if (history.replayArchive !== undefined) {
     history.replayArchive = normaliseRecordingArchive(history.replayArchive, currentSeason);
   }

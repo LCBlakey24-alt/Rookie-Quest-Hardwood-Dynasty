@@ -68,7 +68,7 @@ export function TacticsScreen({ team, rules, tactics, rotationPlan, onRotationCh
   const dressedIds = new Set(preview.map(row => row.playerId));
   const omitted = team.roster.filter(p => !dressedIds.has(p.id));
   const play = playbookCall(tactics.setPlay);
-  const pair = play && findPlayPair(play, team.roster, tactics, rotation);
+  const pair = play && findPlayPair(play, team.roster, tactics, rotation, true);
 
   function handleStarterToggle(playerId: string, shouldStart: boolean) {
     onRotationChange(updateRotationStarter(team, rotation, playerId, shouldStart));

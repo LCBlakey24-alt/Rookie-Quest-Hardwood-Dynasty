@@ -7,7 +7,7 @@ import type { Team } from '../types/basketball';
 import { ReplayButton } from './CourtReplay';
 import { ResultScorecard } from './ResultScorecard';
 import { savedCourtGame } from './savedCourtGame';
-import { TeamBoxScorePanel } from './TeamBoxScorePanel';
+import { PlayerBoxReport } from './PlayerBoxReport';
 
 type Match = { game: SimulatedGameResult; teams: readonly Team[] };
 
@@ -52,12 +52,7 @@ function PastReport({ game: result, teams, home, away, close }: Match & { home: 
       <ResultScorecard game={game} home={home} away={away} recording={recording} />
       {recording && <ReplayButton game={recording} />}
       {game.recording && !recording && <p role="status">Recording unavailable. Only saved match details are shown.</p>}
-      <section className="result-grid result-report-section" aria-label="Player box scores">
-        <TeamBoxScorePanel team={home} partial={!game.homeBoxScore}
-          boxScore={game.homeBoxScore ?? game.topPerformers.filter(row => row.teamId === home.id)} />
-        <TeamBoxScorePanel team={away} partial={!game.awayBoxScore}
-          boxScore={game.awayBoxScore ?? game.topPerformers.filter(row => row.teamId === away.id)} />
-      </section>
+      <PlayerBoxReport game={game} home={home} away={away} recording={recording} />
     </div>
   </dialog>;
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CourtFrame } from '../game/courtTape';
 import type { NaturalClock } from '../game/courtClock';
+import { captureCameras, historicalCameraCapture } from '../game/broadcastEquipment';
 import { courtCoverage, type Coverage } from '../game/courtPlayback';
 import { followed } from '../game/officials';
 import { selectLiveFive, type LiveCoaching } from '../game/liveCoaching';
@@ -23,7 +24,7 @@ export function LiveCourt({ match, live, onFive, visibleCount, paused, locked, q
   const [slot,setSlot] = useState(-1);
   // Never expose an unfinished shot to the replay, its timeline or commentary.
   const game = {
-    home:match.home.team, away:match.away.team, kits:match.kits, neutral:match.neutralVenue, grade:match.presentation?.grade, fittings:match.presentation?.fittings,
+    home:match.home.team, away:match.away.team, kits:match.kits, neutral:match.neutralVenue, grade:match.presentation?.grade, fittings:match.presentation?.fittings, cameraCapture:match.neutralVenue?captureCameras():historicalCameraCapture(match.presentation?.grade,match.presentation?.fittings?.cameras,match.presentation?.cameraCapture),
     rules:live.rules, frames:frames.filter(frame => frame.index < visibleCount), lines:told.slice(0,visibleCount),
   };
   if (locked && slot !== -1) setSlot(-1);

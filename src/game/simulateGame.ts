@@ -72,6 +72,7 @@ export type SimulatedGameResult = {
   teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
   workloadExceptions?: WorkloadException[];
+  timeoutGrants?: import('./liveTimeouts').TimeoutGrant[];
   intervalTalks?: import('./intervalTalks').IntervalTalk[];
   secondHalfPace?: { home: Pace; away: Pace };
 };
@@ -91,6 +92,8 @@ type SimulateGameOptions = {
   physicalMatchups?: false;
   rimFinishes?: false;
   tipOffOnly?: boolean;
+  homeRolePreferences?: true;
+  awayRolePreferences?: true;
   homeTactics?: TacticalSettings;
   awayTactics?: TacticalSettings;
   homeWorkload?: FixtureWorkload;
@@ -116,6 +119,8 @@ export type MatchPeriod = {
 };
 
 type MatchSide = {
+  /** Opt-in for new managed fixtures; absent in old pending snapshots and AI sides. */
+  rolePreferenceVersion?: 1;
   talkSharpness?: Readonly<Record<string, number>>;
   workload?: FixtureWorkload;
   strain?: CourtStrain;
@@ -156,12 +161,14 @@ type PaceAdjustment = { side: 'home' | 'away'; pace: Pace };
 export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGameOptions = {}): MatchAtBreak {
   const home: MatchSide = {
     team: homeTeam,
+    ...(options.homeRolePreferences ? {rolePreferenceVersion:1 as const} : {}),
     rotation: resolveGameRotation(homeTeam, options.homeRotation),
     tactics: options.homeTactics ?? defaultTactics,
     preparation: options.homePreparation,
   };
   const away: MatchSide = {
     team: awayTeam,
+    ...(options.awayRolePreferences ? {rolePreferenceVersion:1 as const} : {}),
     rotation: resolveGameRotation(awayTeam, options.awayRotation),
     tactics: options.awayTactics ?? defaultTactics,
     preparation: options.awayPreparation,

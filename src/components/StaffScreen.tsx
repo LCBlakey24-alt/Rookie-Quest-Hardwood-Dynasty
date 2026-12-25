@@ -31,9 +31,10 @@ type StaffScreenProps = {
   blocked?: boolean;
   employedElsewhere?: ReadonlySet<string>;
   history: CareerHistory;
+  pageCapacity?:number;
 };
 
-export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, currentSeason, blocked, history }: StaffScreenProps) {
+export function StaffScreen({ team, routine, onChange, children, employedElsewhere, season, currentSeason, blocked, history, pageCapacity=0 }: StaffScreenProps) {
   const { exact: money } = useCurrency();
   const [recruiting, setRecruiting] = useState(false);
   const [directory,setDirectory]=useState(false);
@@ -63,7 +64,7 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
     <button type="button" className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting&&!directory} onClick={() => {setRecruiting(true);setDirectory(false)}}>Staff Recruitment</button>
     <button type="button" className={directory?"option-button active":"option-button"} aria-pressed={directory} onClick={()=>{setDirectory(true);setRecruiting(false)}}>All Staff</button>
   </nav>;
-  if(directory)return <section className="staff-screen">{staffNavigation}<StaffDirectory team={team} department={routine.department} history={history} season={season} onRecruit={()=>{setDirectory(false);setRecruiting(true)}}/></section>;
+  if(directory)return <section className="staff-screen">{staffNavigation}<StaffDirectory pageCapacity={pageCapacity} team={team} department={routine.department} history={history} season={season} onRecruit={()=>{setDirectory(false);setRecruiting(true)}}/></section>;
 
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}

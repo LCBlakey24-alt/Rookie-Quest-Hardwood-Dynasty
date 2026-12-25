@@ -3,6 +3,7 @@ import { openingReputation } from './clubReputation';
 import type { LeagueKey } from '../data/competitions';
 import type { Team } from '../types/basketball';
 import type { Arena } from './arenaOperations';
+import { cameraProjectAt } from './broadcastEquipment';
 import { directorFor } from './boardDirectors';
 import { governorFor } from './nablGovernor';
 
@@ -66,6 +67,9 @@ export function startingGrade(team: Team, league: LeagueKey) {
 
 // Resolve against the simulation date, including during batch simulation and after a season rollover.
 export function venueAt(arena: Arena, team: Team, league: LeagueKey, day: number): Arena & { site: VenueSite } {
+  return cameraProjectAt(venueBuildingAt(arena,team,league,day),day);
+}
+function venueBuildingAt(arena: Arena, team: Team, league: LeagueKey, day: number): Arena & { site: VenueSite } {
   const old = arena.site;
   if (!old) {
     const highest = Math.max(...Object.values(arena.levels));

@@ -1,0 +1,46 @@
+.gm-social-highlights { margin-block:.55rem; }
+.gm-social-highlights h4 { margin:.4rem 0; }
+.gm-clip-card { display:grid; gap:.3rem; }
+.gm-clip-card p { margin:0; }
+.gm-clip-cover { width:100%; display:flex; align-items:center; text-align:left; justify-content:space-between; gap:.75rem; color:#fff; padding:.75rem; min-height:5rem; border:1px solid #6d879c; border-radius:.55rem; background:linear-gradient(145deg,#213b4e,#0a1826); }
+.gm-clip-card[data-source=fan] .gm-clip-cover { background:linear-gradient(150deg,#423b58,#1f2337); }
+.gm-clip-cover span { flex:1; display:grid; gap:.25rem; }
+.gm-clip-cover small { font-size:.72rem; }
+dialog.gm-social-clip-dialog { overflow:auto; color:#eff5fa; }
+dialog.gm-social-clip-dialog[data-source=fan] { width:min(35rem,96vw); border-radius:1rem; }
+.gm-social-clip-caption { display:grid; gap:.2rem; padding:.55rem 1rem; overflow-wrap:anywhere; }
+.gm-social-clip-caption p { margin:0; font-size:.82rem; color:#c4d0df; }
+.gm-social-clip-dialog[data-source=fan] .gm-social-clip-picture .court-stage { grid-template-columns:minmax(0,1fr); }
+.gm-social-clip-dialog[data-source=fan] .court-studio { padding:.55rem .8rem; border-left:0; }
+.gm-social-clip-dialog[data-source=fan] .court-feature h2 { font-size:1.35rem; }
+.gm-social-clip-dialog[data-source=fan] .court-identity .player-portrait { width:2.5rem; }
+.gm-social-clip-dialog [aria-label="Court camera"] { display:none; }
+.gm-social-clip-controls { position:sticky; bottom:0; z-index:1; display:flex; align-items:center; gap:.7rem; padding:.5rem .8rem; background:#101b28; }
+.gm-social-clip-controls span { font-size:.85rem; }
+/* Phone-shaped replay viewport: the 3D renderer widens its lens to the narrow
+   canvas rather than cropping the court. 2D stays centred and letterboxed. */
+.gm-social-clip-dialog[data-source=fan] .court-view {
+  display:grid;
+  align-items:center;
+  width:min(100%,31dvh,18rem);
+  aspect-ratio:9/16;
+  margin:.45rem auto;
+  overflow:hidden;
+  border:3px solid #29384b;
+  border-radius:.65rem;
+  background:#05090e;
+}
+.gm-social-clip-dialog[data-source=fan] .court-view::after {
+  content:"FAN VIEW";
+  position:absolute;
+  top:.4rem;
+  right:.45rem;
+  z-index:2;
+  pointer-events:none;
+  padding:.15rem .35rem;
+  background:#111a29db;
+  color:#fff;
+  border-radius:.25rem;
+  font:700 .7rem/1.2 system-ui,sans-serif;
+  letter-spacing:.08em;
+}

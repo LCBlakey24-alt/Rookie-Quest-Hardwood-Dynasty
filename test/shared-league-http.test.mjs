@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {setTimeout as wait} from 'node:timers/promises';
 import { createServer as createViteServer } from 'vite';
 import { createPrivateLeagueTestService } from '../server/privateLeagueTestService.mjs';
 
@@ -217,5 +218,110 @@ test('a third linked manager blocks date settlement even when host and opponent 
   act('h',{kind:'day-ready',day,ready:false});act('g',{kind:'day-ready',day,ready:true});
   assert.equal(state.calendar.day,day);assert.equal(state.settled.length,0);
   act('h',{kind:'day-ready',day,ready:true});assert.equal(state.calendar.day,day+1);assert.equal(state.settled.length,due);assert.ok(state.plans.every(p=>!p.ready));
+ }finally{await vite.close();}
+});
+
+
+test('actual local timer advances expired shared dates without a client and survives durable restart; early advance requires everyone', {timeout:180000},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'hardwood-timed-calendar-'));
+ let service,clock=100000;
+ const opts={dataDir:dir,allowLocalTest:true,now:()=>clock,deadlinePollMs:25};
+ const until=async condition=>{const end=Date.now()+10000;while(!condition()){assert.ok(Date.now()<end,'deadline timer did not settle');await wait(25);}};
+ try{
+  service=await createPrivateLeagueTestService(opts);
+  const world=service.provisionTestWorld({worldId:'timed-calendar',leagues:['BSBL'],seed:71});
+  let a=client(service,world.worldId,world.hostToken),b=client(service,world.worldId,world.friendToken);
+  let view=(await a.get()).body;
+  assert.equal(view.timedDays,null);
+  const initialDay=view.calendar.day,first=view.fixtures;
+  assert.deepEqual(first,[]);
+  const due=view.schedule.filter(f=>f.day===initialDay);
+  const act=async(c,id,command,status=200)=>{const v=(await c.get()).body,r=await c.action(id,v.revision,command);assert.equal(r.status,status,JSON.stringify(r.body.error));return r.body.view;};
+  await act(b,'host-only',{kind:'timed-days',enabled:true},409);
+  await act(a,'bad-range',{kind:'timed-days',enabled:true,minutes:4},409);
+  await act(a,'invalid-clock',{kind:'timed-days',enabled:true,minutes:5,now:99999999},409);
+  await act(a,'claim-a',{kind:'claim',clubId:due[0].homeTeamId});
+  await act(b,'claim-b',{kind:'claim',clubId:due[0].awayTeamId});
+  await act(a,'ready-before-mode',{kind:'ready',ready:true});
+  view=await act(a,'custom',{kind:'timed-days',enabled:true,minutes:15});
+  assert.equal(view.timedDays.minutes,15);assert.ok(view.managers.every(m=>!m.lobbyReady));
+  view=await act(a,'untimed',{kind:'timed-days',enabled:false});assert.equal(view.timedDays,null);
+  view=await act(a,'default-timer',{kind:'timed-days',enabled:true});assert.deepEqual(view.timedDays,{minutes:10,deadlineAt:null});
+  await act(a,'ready-a',{kind:'ready',ready:true});await act(b,'ready-b',{kind:'ready',ready:true});
+  view=await act(a,'start',{kind:'start'});assert.equal(view.timedDays.deadlineAt,clock+600000);
+  await act(a,'cannot-change-duration',{kind:'timed-days',enabled:false},409);
+  await act(a,'cannot-tick',{kind:'deadline-tick',day:initialDay,now:clock+600000},409);
+  await act(a,'host-tactics',{kind:'tactics',tactics:plan});
+  view=await act(a,'host-day-ready',{kind:'day-ready',day:initialDay,ready:true});
+  assert.equal(view.calendar.day,initialDay);assert.equal(view.results.length,0);
+  const deadline=view.timedDays.deadlineAt,revision=view.revision;
+  clock=deadline-1;await wait(100);
+  assert.equal(readRecord(dir,world.worldId).state.calendar.day,initialDay);
+  clock=deadline;
+  // Real timer task checks injected authoritative time, reads/writes disk without HTTP.
+  await until(()=>readRecord(dir,world.worldId).state.calendar.day===initialDay+1);
+  const settled=readRecord(dir,world.worldId).state;
+  assert.equal(settled.lobby.revision,revision+1);
+  assert.equal(settled.settled.length,due.length);
+  assert.equal(settled.timedDays.deadlineAt,clock+600000);
+  assert.deepEqual(settled.timedDays.lastAdvance,{day:initialDay,deadlineAt:deadline,advancedAt:clock,reason:'deadline'});
+  const match=settled.settled.find(x=>x.fixture.game.id===due[0].id);
+  assert.deepEqual(match.homeTactics,plan);assert.deepEqual(match.awayTactics,settled.plans.find(p=>p.accountId==='synthetic-friend').tactics);
+  assert.deepEqual((await a.get()).body.own.tactics,plan);
+  assert.ok((await a.get()).body.managers.every(m=>!m.matchReady));
+  assert.deepEqual((await a.get()).body.results,(await b.get()).body.results);
+  assert.equal((await b.action('stale-late',revision,{kind:'day-ready',day:initialDay,ready:true})).status,409);
+  await wait(100);assert.equal(readRecord(dir,world.worldId).state.lobby.revision,revision+1);
+  // Restart after two missed wall-clock windows: exactly one day advances.
+  const nextDeadline=settled.timedDays.deadlineAt;
+  await service.close();service=undefined;
+  clock=nextDeadline+1200000;
+  service=await createPrivateLeagueTestService(opts);
+  await until(()=>readRecord(dir,world.worldId).state.calendar.day===initialDay+2);
+  const recovered=readRecord(dir,world.worldId).state;
+  assert.equal(recovered.lobby.revision,revision+2);
+  assert.equal(recovered.timedDays.deadlineAt,clock+600000);
+  assert.equal(recovered.timedDays.lastAdvance.reason,'deadline');
+  await wait(100);assert.equal(readRecord(dir,world.worldId).state.calendar.day,initialDay+2);
+  a=client(service,world.worldId,world.hostToken);b=client(service,world.worldId,world.friendToken);
+  assert.deepEqual((await a.get()).body.own.tactics,plan);
+  const currentDay=recovered.calendar.day;
+  view=await act(a,'early-a',{kind:'day-ready',day:currentDay,ready:true});
+  assert.equal(view.calendar.day,currentDay);
+  clock+=30000;
+  view=await act(b,'early-b',{kind:'day-ready',day:currentDay,ready:true});
+  assert.equal(view.calendar.day,currentDay+1);
+  assert.equal(view.timedDays.lastAdvance.reason,'all-ready');
+  assert.equal(view.timedDays.deadlineAt,clock+600000);
+  const ids=view.results.map(x=>x.league+':'+x.fixtureId);assert.equal(new Set(ids).size,ids.length);
+ }finally{if(service)await service.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('timed final-date transition closes the deadline, old worlds remain untimed, and invalid custom values cannot start a timer',{timeout:120000},async()=>{
+ const vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+ try{
+  const {newSharedWorld,applySharedWorldCommand,advanceExpiredSharedWorld,parseWorldCommand}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+  const {scheduledRoundDay}=await vite.ssrLoadModule('/src/game/fixtureCalendar.ts');
+  const legacy=newSharedWorld('legacy-timed','h',['f'],10,'balanced-v1',['BSBL'],'legacy-opener');
+  assert.equal(applySharedWorldCommand(legacy,'h','timed',0,{kind:'timed-days',enabled:true},100000).ok,false);
+  assert.equal(advanceExpiredSharedWorld(legacy,0,0,0,99999999).ok,false);
+  for(const minutes of [0,4,61,10.5,'10'])assert.equal(parseWorldCommand({kind:'timed-days',enabled:true,minutes}),undefined);
+  for(const minutes of [5,10,15,20,60])assert.deepEqual(parseWorldCommand({kind:'timed-days',enabled:true,minutes}),{kind:'timed-days',minutes});
+  let state=newSharedWorld('last-timed','h',['f'],10,'balanced-v1',['BSBL']);
+  let id=0;
+  const act=(actor,command,now=100000)=>{const r=applySharedWorldCommand(state,actor,'last-'+(++id),state.lobby.revision,command,now);assert.equal(r.ok,true,r.reason);state=r.state;};
+  act('h',{kind:'claim',clubId:state.opening.clubs[0].club.id});
+  act('f',{kind:'claim',clubId:state.opening.clubs[1].club.id});
+  act('h',{kind:'timed-days',enabled:true,minutes:20});act('h',{kind:'ready',ready:true});act('f',{kind:'ready',ready:true});act('h',{kind:'start'});
+  assert.equal(state.timedDays.deadlineAt,1300000);
+  // A synthetic final-day checkpoint, with genuine last-date fixtures, isolates
+  // closure without simulating an entire season in this focused test.
+  const day=state.calendar.lastDay;
+  state={...state,calendar:{...state.calendar,day},managedFixtures:state.opening.fixtures.filter(f=>scheduledRoundDay(f.league,state.opening.season,f.game.round)===day)};
+  assert.ok(state.managedFixtures.length>0);
+  const result=advanceExpiredSharedWorld(state,state.lobby.revision,day,state.timedDays.deadlineAt,state.timedDays.deadlineAt);
+  assert.equal(result.ok,true);assert.equal(result.state.phase,'complete');assert.equal(result.state.timedDays.deadlineAt,null);
+  assert.equal(result.state.timedDays.lastAdvance.day,day);assert.equal(result.state.settled.length,state.managedFixtures.length);
+  assert.equal(advanceExpiredSharedWorld(result.state,result.state.lobby.revision,day,1300000,2000000).ok,false);
  }finally{await vite.close();}
 });

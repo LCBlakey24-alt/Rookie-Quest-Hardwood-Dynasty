@@ -1,3 +1,4 @@
+import { managerRenewalFactor } from './managerProfile';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import { quarterLength, regulationPeriods } from './competitionRules';
@@ -56,7 +57,7 @@ function askingWage(player: Player, team: Team, history: CareerHistory, terms: C
   const termValue = priority === 'winning'
     ? (team.reputation - 70) * .002 - years * .025
     : years * (priority === 'security' ? .05 : .015);
-  const factor = Math.max(.8, 1 - trustValue - courtValue - termValue);
+  const factor = Math.max(.8, (1 - trustValue - courtValue - termValue) * managerRenewalFactor(history.managerProfile));
   return Math.ceil(standard.annualWage * factor / 1000) * 1000;
 }
 

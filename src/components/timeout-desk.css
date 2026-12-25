@@ -1,0 +1,15 @@
+.timeout-desk {width:min(40rem,calc(100vw - 1.5rem))}
+.timeout-tabs,.timeout-plan {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.timeout-tabs button[aria-pressed=true] {background:#ffcc80;color:#182131}
+.timeout-plan label {display:grid;min-width:0;gap:.15rem}
+.timeout-plan select {width:100%;min-width:0;min-height:44px;background:#172c40;color:#fff;border:1px solid #7794af;border-radius:.25rem;padding:.25rem}
+.timeout-desk footer {margin-top:.15rem}
+.match-timeout-button {min-height:44px}
+.match-timeout-status {color:#f0cc8c;font-size:.8rem}
+@media (orientation:landscape) and (max-height:540px) {
+  .timeout-desk {gap:.3rem;padding:.5rem}
+  .timeout-desk p {margin:.1rem 0}
+  .timeout-desk h2 {font-size:1rem}
+  .timeout-plan {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .timeout-tabs button {min-height:44px}
+}

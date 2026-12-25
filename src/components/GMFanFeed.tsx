@@ -2,13 +2,15 @@ import { readGateLedger, isTicketPrice, standardTicketPrice } from '../game/matc
 import { transferMoves } from '../game/transferBook';
 import { useCurrency } from './useCurrency';
 import { useState } from 'react';
+import type { Team } from '../types/basketball';
+import { SocialHighlights } from './SocialHighlights';
 import { consultationPosts, currentFanConsultation, defaultFanProposal, eventOptions, matchFanFeed, parkingOptions, recentFanMoves,
   ticketOptions, type FanPost, type FanProposal } from '../game/fanFeed';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import type { CareerHistory } from '../types/careerSave';
 
-export function GMFanFeed({ history, games, teamId, season }: {
-  history: CareerHistory; games: readonly SimulatedGameResult[]; teamId: string; season: number;
+export function GMFanFeed({ history, games, teamId, teamName, teams, season }: {
+  history: CareerHistory; games: readonly SimulatedGameResult[]; teamId: string; teamName?: string; teams?: readonly Team[]; season: number;
 }) {
   const [section, setSection] = useState<'Games' | 'Roster' | 'Matchday'>('Games');
   const gamesFeed = matchFanFeed(games, teamId);
@@ -29,6 +31,7 @@ export function GMFanFeed({ history, games, teamId, season }: {
       {(['Games', 'Roster', 'Matchday'] as const).map((topic) =>
         <button key={topic} type="button" aria-pressed={section === topic} onClick={() => setSection(topic)}>{topic}</button>)}
     </div>
+    {section === 'Games' && teams && <SocialHighlights games={games} teamId={teamId} teamName={teamName ?? 'Club'} teams={teams} season={season} source="fan"/>}
     {section === 'Games' ? gamesFeed.length ? gamesFeed.map((row, index) =>
       <FanComment key={index} post={row.post} second={row.statsPost} headline={`${row.result} · ${row.label} · ${row.score}`} />
     ) : <p className="gm-phone-muted">Match comments appear after your club plays.</p> :

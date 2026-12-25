@@ -6,7 +6,7 @@
  */
 import { createServer as createHttpServer } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createServer as createViteServer } from 'vite';
 
@@ -64,7 +64,7 @@ function openStore(directory) {
     const d=openSync(dir,'r');
     try{fsyncSync(d);}finally{closeSync(d);}
   }
-  return {read,write,close(){if(!closed){closed=true;closeSync(lock);unlinkSync(lockPath);}}};
+  return {read,write,worldIds(){return readdirSync(dir).filter(name=>/^[A-Za-z0-9_-]{1,64}\.json$/.test(name)).map(name=>name.slice(0,-5));},close(){if(!closed){closed=true;closeSync(lock);unlinkSync(lockPath);}}};
 }
 
 function actorFor(record,authorization){
@@ -83,13 +83,14 @@ async function readBody(req){
   return JSON.parse(Buffer.concat(parts).toString('utf8'));
 }
 
-export async function createPrivateLeagueTestService({dataDir,allowLocalTest=false,port=0}={}){
+export async function createPrivateLeagueTestService({dataDir,allowLocalTest=false,port=0,now=Date.now,deadlinePollMs=1000}={}){
   if(!allowLocalTest||typeof dataDir!=='string')throw new Error('Private league service is local test only; explicit opt-in required');
+  if(typeof now!=='function'||!Number.isSafeInteger(deadlinePollMs)||deadlinePollMs<20||deadlinePollMs>60_000)throw new Error('Invalid local test clock');
   const store=openStore(dataDir);
-  let vite,server;
+  let vite,server,deadlineTimer;
   try {
     vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
-    const {newSharedWorld,applySharedWorldCommand,projectSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+    const {newSharedWorld,applySharedWorldCommand,projectSharedWorld,advanceExpiredSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
     server=createHttpServer(async(req,res)=>{
       try{
         if(req.headers.host!=='127.0.0.1:'+server.address().port||req.headers.origin)return send(res,403,{error:'Local test client required'});
@@ -110,7 +111,7 @@ export async function createPrivateLeagueTestService({dataDir,allowLocalTest=fal
         const current=store.read(id);
         const freshActor=actorFor(current,req.headers.authorization);
         if(!freshActor||freshActor!==actor)return send(res,401,{error:'Invalid test session'});
-        const result=applySharedWorldCommand(current.state,actor,body.actionId,body.expectedRevision,body.command);
+        const result=applySharedWorldCommand(current.state,actor,body.actionId,body.expectedRevision,body.command,now());
         if(!result.ok)return send(res,409,{error:result.reason,view:projectSharedWorld(current.state,actor)});
         if(!result.duplicate)store.write({...current,state:result.state});
         return send(res,200,{duplicate:!!result.duplicate,view:projectSharedWorld(result.state,actor)});
@@ -122,6 +123,20 @@ export async function createPrivateLeagueTestService({dataDir,allowLocalTest=fal
     });
     server.requestTimeout=15_000;server.headersTimeout=10_000;
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);});
+    // LOCAL TEST ONLY: actual process timer, no client request or host needed.
+    // Synchronous read/compute/atomic replace shares the same exclusive directory
+    // lock as HTTP actions, and discovers persisted worlds after restart.
+    deadlineTimer=setInterval(()=>{
+      try{
+        for(const id of store.worldIds()){
+          const record=store.read(id),state=record?.state;
+          if(!state||state.phase!=='match'||!state.calendar||state.timedDays?.deadlineAt==null)continue;
+          const result=advanceExpiredSharedWorld(state,state.lobby.revision,state.calendar.day,state.timedDays.deadlineAt,now());
+          if(result.ok)store.write({...record,state:result.state});
+        }
+      }catch(error){console.error('Private league LOCAL TEST deadline failed:',error.message);}
+    },deadlinePollMs);
+    deadlineTimer.unref();
     const baseUrl='http://127.0.0.1:'+server.address().port;
     return {
       baseUrl,
@@ -137,11 +152,13 @@ export async function createPrivateLeagueTestService({dataDir,allowLocalTest=fal
         return {worldId,hostToken:rawTokens[0],friendToken:rawTokens[1]};
       },
       async close(){
+        clearInterval(deadlineTimer);
         await new Promise((ok,fail)=>{server.close(error=>error?fail(error):ok());server.closeAllConnections();});
         try{await vite.close();}finally{store.close();}
       },
     };
   }catch(error){
+    clearInterval(deadlineTimer);
     if(server?.listening)await new Promise(ok=>server.close(ok));
     try{await vite?.close();}finally{store.close();}
     throw error;

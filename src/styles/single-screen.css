@@ -169,3 +169,16 @@
 .gm-inbox[data-paged] .viewport-pages { margin:0; }
 
 .gm-inbox[data-paged] .market-decisions .viewport-pages .option-button { width:auto; display:inline-flex; padding:.35rem .7rem; }
+
+/* Staff directory fits while unconverted Club Staff/negotiation views retain reflow. */
+.app-shell[data-paged-staff] { align-items:start; }
+.app-shell[data-paged-staff] .content-area { padding-block:.35rem .55rem; }
+.controller-input .app-shell[data-paged-staff] .content-area { padding-block-end:4.25rem; }
+.app-shell[data-paged-staff] .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell[data-paged-staff] .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell[data-paged-staff] .sidebar .nav-item { padding-block:.38rem; }
+.app-shell[data-paged-staff] .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell[data-paged-staff] .sidebar-quick-help { margin-block:.35rem; }
+.app-shell[data-paged-staff] .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell[data-paged-staff] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+.app-shell[data-paged-staff] .staff-screen:has(.staff-directory[data-paged]) .staff-market-nav { margin-bottom:.35rem; }

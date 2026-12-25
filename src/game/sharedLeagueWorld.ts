@@ -23,11 +23,16 @@ type ManagerBlock = {byClubId:string;blockedClubId:string};
 // Prototype limits bound storage and abuse pending a production messaging service.
 const MESSAGE_LIMIT = 256;
 const DAILY_MESSAGE_LIMIT = 8;
+export const DEFAULT_TIMED_DAY_MINUTES=10;
+const validTimedMinutes=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=5&&v<=60;
+const validClock=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER-60*60_000;
+type TimedDays = {minutes:number;deadlineAt:number|null;lastAdvance?:{day:number;deadlineAt:number;advancedAt:number;reason:'all-ready'|'deadline'}};
 type WorldCommand =
   | {kind:'claim';clubId:string}
   | {kind:'release'}
   | {kind:'ready';ready:boolean}
   | {kind:'difficulty';difficulty:SharedDifficulty}
+  | {kind:'timed-days';minutes:number|null}
   | {kind:'start'}
   | {kind:'tactics';tactics:TacticalSettings}
   | {kind:'match-ready';ready:boolean}
@@ -43,6 +48,9 @@ export type SharedWorld = {
   // Missing on older opener-only snapshots. A calendar world starts on the first
   // scheduled date and uses one barrier per UTC day, including idle days.
   calendar?: {day:number;lastDay:number};
+  // No clock on legacy/untimed worlds. Deadlines are server UTC milliseconds,
+  // not dates submitted by managers or their device's elapsed timers.
+  timedDays?: TimedDays;
   // Optional for old snapshots. Only fixed, claimed clubs may contact one another.
   managerMessages?: ManagerMessage[];
   managerBlocks?: ManagerBlock[];
@@ -61,6 +69,11 @@ export function parseWorldCommand(input:unknown):WorldCommand|undefined {
     case 'day-ready': return exactKeys(input,'kind','day','ready')&&typeof input.day==='number'&&Number.isSafeInteger(input.day)&&typeof input.ready==='boolean'?{kind:'day-ready',day:input.day,ready:input.ready}:undefined;
     case 'match-ready': return exactKeys(input,'kind','ready')&&typeof input.ready==='boolean'?{kind:'match-ready',ready:input.ready}:undefined;
     case 'difficulty': return exactKeys(input,'kind','difficulty')&&difficulties.includes(input.difficulty as SharedDifficulty)?{kind:'difficulty',difficulty:input.difficulty as SharedDifficulty}:undefined;
+    case 'timed-days': {
+      if(exactKeys(input,'kind','enabled')&&typeof input.enabled==='boolean')return {kind:'timed-days',minutes:input.enabled?DEFAULT_TIMED_DAY_MINUTES:null};
+      if(exactKeys(input,'kind','enabled','minutes')&&input.enabled===true&&validTimedMinutes(input.minutes))return {kind:'timed-days',minutes:input.minutes};
+      return;
+    }
     case 'send-message': {
       if(!exactKeys(input,'kind','toClubId','channel','text')||typeof input.toClubId!=='string'||!input.toClubId||input.toClubId.length>128||
         (input.channel!=='phone'&&input.channel!=='email')||typeof input.text!=='string')return;
@@ -161,7 +174,37 @@ function resolveFixtures(world:SharedWorld):SettledFixture[] {
   });
 }
 
-export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionId:string,expectedRevision:number,input:unknown):Result {
+/** Both the final Ready and the trusted deadline worker settle through the same
+ * engine and world revision. Missing submissions keep the existing manager plan.
+ * Restart/late polling gives the next day its own full decision window. */
+function settleStage(state:SharedWorld,next:SharedWorld,serverNow:unknown,reason:'all-ready'|'deadline'):SharedWorld {
+  const settled=[...state.settled,...resolveFixtures(next)];
+  let advancing:SharedWorld;
+  if(state.calendar&&state.calendar.day<state.calendar.lastDay){
+    const day=state.calendar.day+1;
+    advancing={...next,settled,calendar:{...state.calendar,day},managedFixtures:dayFixtures(state,day),plans:next.plans.map(p=>({...p,ready:false}))};
+  }else advancing={...next,settled,phase:'complete'};
+  if(state.timedDays){
+    if(!state.calendar||state.timedDays.deadlineAt===null||!validClock(serverNow))throw new Error('Invalid server deadline');
+    advancing={...advancing,timedDays:{...state.timedDays,deadlineAt:advancing.phase==='complete'?null:serverNow+state.timedDays.minutes*60_000,
+      lastAdvance:{day:state.calendar.day,deadlineAt:state.timedDays.deadlineAt,advancedAt:serverNow,reason}}};
+  }
+  return advancing;
+}
+
+/** Trusted scheduler operation only: no client command or host override. Recheck
+ * the locked world's exact day/revision/deadline on every attempt. Repeated timer
+ * ticks cannot settle the same day twice even on dates without fixtures. */
+export function advanceExpiredSharedWorld(state:SharedWorld,expectedRevision:number,expectedDay:number,expectedDeadline:number,serverNow:unknown):Result{
+  const reject=(reason:string):Result=>({ok:false,reason,state});
+  if(state.phase!=='match'||!state.calendar||!state.timedDays||state.timedDays.deadlineAt===null)return reject('No timed day open');
+  if(expectedRevision!==state.lobby.revision||expectedDay!==state.calendar.day||expectedDeadline!==state.timedDays.deadlineAt)return reject('Timed day changed');
+  if(!validClock(serverNow)||serverNow<expectedDeadline)return reject('Deadline not reached');
+  const next={...state,lobby:{...state.lobby,revision:state.lobby.revision+1}};
+  return {ok:true,state:settleStage(state,next,serverNow,'deadline')};
+}
+
+export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionId:string,expectedRevision:number,input:unknown,serverNow?:number):Result {
   const reject=(reason:string):Result=>({ok:false,reason,state});
   if(!state.lobby.managers.some(m=>m.accountId===actorId))return reject('Not a member');
   if(typeof actionId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(actionId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)return reject('Invalid action');
@@ -171,6 +214,9 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
   if(receipt)return receipt.signature===signature?{ok:true,state,duplicate:true}:reject('Action ID already used');
   if(state.receipts.length>=1024)return reject('Prototype action limit reached');
   if(expectedRevision!==state.lobby.revision)return reject('Refresh the league before continuing');
+  // A late submission must never accidentally become the next day's decision.
+  // Duplicate committed actions are handled above; only new actions are denied.
+  if(state.phase==='match'&&state.timedDays&&(!validClock(serverNow)||state.timedDays.deadlineAt===null||serverNow>=state.timedDays.deadlineAt))return reject('Timed day expired; reconnect after the server advances');
   let next:SharedWorld={...state,lobby:{...state.lobby,revision:state.lobby.revision+1}};
   if(command.kind==='send-message'||command.kind==='block-manager'){
     // Club ownership is immutable after start. Before start, club IDs could be
@@ -194,6 +240,10 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
     }
     // Messages are social only, not a transfer, tactic or ready action. Preserve
     // current day readiness and fixture results; they can never advance time.
+  }else if(command.kind==='timed-days'){
+    if(state.phase!=='lobby'||actorId!==state.lobby.hostId||!state.calendar)return reject('Only the host may choose timing for a calendar lobby');
+    const timedDays=command.minutes===null?undefined:{minutes:command.minutes,deadlineAt:null};
+    next={...next,timedDays,lobby:{...next.lobby,managers:state.lobby.managers.map(m=>({...m,ready:false}))}};
   }else if(command.kind==='difficulty'){
     if(state.phase!=='lobby'||actorId!==state.lobby.hostId)return reject('Only the host may change lobby difficulty');
     next={...next,difficulty:command.difficulty,lobby:{...next.lobby,managers:state.lobby.managers.map(m=>({...m,ready:false}))}};
@@ -205,7 +255,9 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
     if(command.kind==='start'){
       const managed=new Set(result.state.managers.map(m=>m.clubId!));
       if(state.calendar){
-        next={...next,phase:'match',managedFixtures:dayFixtures(state,state.calendar.day),plans:result.state.managers.map(m=>({accountId:m.accountId,tactics:{...defaultTactics},ready:false}))};
+        if(state.timedDays&&!validClock(serverNow))return reject('Server clock unavailable');
+        next={...next,phase:'match',managedFixtures:dayFixtures(state,state.calendar.day),plans:result.state.managers.map(m=>({accountId:m.accountId,tactics:{...defaultTactics},ready:false})),
+          ...(state.timedDays?{timedDays:{minutes:state.timedDays.minutes,deadlineAt:serverNow!+state.timedDays.minutes*60_000}}:{})};
         return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
       }
       // Legacy opener-only prototype advances only the earliest scheduled fixture for each managed club.
@@ -231,13 +283,7 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
       if(command.kind==='tactics'&&plan.ready)return reject('Cancel readiness before editing tactics');
     }else if(command.kind==='day-ready')return reject('Legacy opener world has no shared calendar');
     next={...next,plans:state.plans.map(p=>p.accountId!==actorId?p:command.kind==='tactics'?{...p,tactics:command.tactics,ready:false}:{...p,ready:command.ready})};
-    if(next.plans.every(p=>p.ready)){
-      const settled=[...state.settled,...resolveFixtures(next)];
-      if(state.calendar&&state.calendar.day<state.calendar.lastDay){
-        const day=state.calendar.day+1;
-        next={...next,settled,calendar:{...state.calendar,day},managedFixtures:dayFixtures(state,day),plans:next.plans.map(p=>({...p,ready:false}))};
-      }else next={...next,settled,phase:'complete'};
-    }
+    if(next.plans.every(p=>p.ready))next=settleStage(state,next,serverNow,'all-ready');
   }
   return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
 }
@@ -253,6 +299,7 @@ export function projectSharedWorld(state:SharedWorld,actorId:string){
     worldId:state.lobby.worldId,phase:state.phase,revision:state.lobby.revision,difficulty:state.difficulty,
     recipe:state.opening.recipe,season:state.opening.season,engineVersion:state.opening.engineVersion,
     isHost:actorId===state.lobby.hostId,
+    timedDays:state.timedDays?structuredClone(state.timedDays):null,
     calendar:state.calendar?{...state.calendar,date:fixtureIsoDate(state.calendar.day),lastDate:fixtureIsoDate(state.calendar.lastDay)}:null,
     schedule:state.calendar?state.opening.fixtures.map(f=>({league:f.league,...f.game,day:worldFixtureDay(state.opening,f),date:fixtureIsoDate(worldFixtureDay(state.opening,f))})):undefined,
     clubs:state.opening.clubs.map(({league,club})=>({id:club.id,league,name:club.name,nation:club.nation,claimed:state.lobby.managers.some(m=>m.clubId===club.id)})),

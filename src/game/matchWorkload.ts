@@ -15,6 +15,10 @@ export function strainAfterMinute(player: Player, strain: number, minutes: numbe
   return Math.round(bounded(strain + (minutes > 0 ? workRate(player, pace) : -1.7), 70) * 100) / 100;
 }
 
+/** One actual charged timeout provides a minute of rest to both sides.
+ * It does not remove pre-game fatigue or add playing minutes. */
+export function timeoutStrain(strain: number) { return Math.max(0,Math.round((strain-2)*100)/100); }
+
 export function breakStrain(strain: number, halftime: boolean) {
   return Math.max(0, strain - (halftime ? 8 : 4));
 }

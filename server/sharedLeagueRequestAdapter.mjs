@@ -99,7 +99,7 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
         if(!op)return response(200,projectWorld(state,actor));
         if(op==='action'){
           if(!exact(body,'actionId','expectedRevision','command'))return response(400,{error:'Invalid action envelope'});
-          const result=applyCommand(state,actor,body.actionId,body.expectedRevision,body.command);
+          const result=applyCommand(state,actor,body.actionId,body.expectedRevision,body.command,now());
           if(!result.ok)return response(409,{error:result.reason,view:projectWorld(state,actor)});
           return response(200,{duplicate:!!result.duplicate,view:projectWorld(result.state,actor)},result.duplicate?undefined:{...record,state:result.state});
         }
@@ -132,5 +132,28 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
       // No raw storage, auth tokens or server diagnostics leak into a response.
       return fail(503,'Private league unavailable; reconnect before retrying');
     }
+  };
+}
+
+
+/** Internal durable deadline worker, NOT an HTTP endpoint or a production schedule.
+ * The caller supplies a trusted clock and world id. Lock/recheck current snapshot,
+ * settle at most one date per invocation, then commit via the same transaction
+ * path used by member readiness. An expired/stale/untimed job is a no-op.
+ * A real scheduler must select due world IDs, retry errors and monitor lag. */
+export function createSharedLeagueDeadlineProcessor({store,advanceExpired,now=Date.now}={}){
+  if(typeof store?.transact!=='function'||typeof advanceExpired!=='function'||typeof now!=='function')throw new Error('Deadline worker dependencies required');
+  return async (worldId,expected)=>{
+    return store.transact(worldId,record=>{
+      if(!record)return {response:{advanced:false,reason:'World unavailable'}};
+      const state=record.state,deadline=state.timedDays?.deadlineAt;
+      if(state.phase!=='match'||!state.calendar||deadline==null)return {response:{advanced:false,reason:'No timed day open'}};
+      // Optional exact scheduled job envelope from a trusted queue; a polling
+      // worker may omit it and use the locked current identity instead.
+      const job=expected??{revision:state.lobby.revision,day:state.calendar.day,deadlineAt:deadline};
+      const result=advanceExpired(state,job.revision,job.day,job.deadlineAt,now());
+      if(!result.ok)return {response:{advanced:false,reason:result.reason}};
+      return {response:{advanced:true,revision:result.state.lobby.revision,day:result.state.calendar.day},next:{...record,state:result.state}};
+    });
   };
 }

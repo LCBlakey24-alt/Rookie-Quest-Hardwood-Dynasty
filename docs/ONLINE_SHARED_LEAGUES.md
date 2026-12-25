@@ -7,7 +7,7 @@ Lewis's 24 December request: multiple managers should link their games and leagu
 - A manager signs in with their Rookie Quest account (guest career remains separate), creates a **private shared world** and selects leagues/rules, starting season, fictional roster balance version, game speed, advance deadline and maximum managers. Invite friends via revocable, expiring links; invited users select distinct unclaimed clubs, either in the same league or different leagues within one world.
 - All human and CPU teams share one global player registry, one calendar, one seed, fixtures, injuries, tables, market, budgets and player/staff movement. A player cannot exist at two clubs or receive two conflicting contracts; transfers, trades and loans involving two human managers need consent from both and league eligibility checks. AI fills vacant teams.
 - Each manager sees their club office and private scouting evidence, messages, finances and tactical decisions. Public league tables, fixtures, completed results and allowed news are common. A manager cannot read another's private scouting or edit their roster.
-- Asynchronous first: each manager makes decisions on their own device and explicitly selects Ready for that shared calendar date. The default private league advances only after every active human manager is ready for the same revision; an absent manager blocks advancement, and no host can silently force or skip a date. The host may pause and send optional reminders. Any future deadline or idle-manager substitution must be a separately agreed league rule, not the default. Support reconnect, host transfer, leave/rejoin and replacement manager without losing world history.
+- Asynchronous first: each manager makes decisions on their own device and explicitly selects Ready for that shared calendar date. The default private league advances only after every active human manager is ready for the same revision; an absent manager blocks advancement, and no host can silently force or skip a date. The host may pause and send optional reminders. The optional Timed Days candidate below is a separately agreed lobby rule; idle-manager replacement remains future work, never the default. Support reconnect, host transfer, leave/rejoin and replacement manager without losing world history.
 - Human-v-human scheduled games use the same engine on the server. First version resolves tactics submitted by both sides at the agreed deadline and streams recorded highlights to both. Later optional live coaching at legal stoppages, clock synchronization, spectators and notifications. Avoid forcing every player to be simultaneously online for an ordinary calendar day.
 - Different independent single-player saves may be imported as **separate new shared worlds**, with explicit owner consent, validated versions and no duplicating players. Never silently merge two divergent calendars, player IDs or championships. For separate leagues joining the same universe, start from one chosen world snapshot and invite others to take clubs; later investigate a carefully validated migration or inter-world exhibition.
 
@@ -33,7 +33,7 @@ The prototype uses one immutable opening snapshot per world, capturing its recip
 
 A lobby starts only with two distinct claimed clubs and both managers Ready. The host may choose one common difficulty before start; switching it clears everyone's readiness. Difficulty is a genuine CPU-only coaching rule, not a rating or luck bonus: Rookie uses balanced CPU tactics, Standard chooses a legal preset based on the CPU roster's archetypes, Veteran compares approved presets with the existing win-probability engine against fixed default opposition tactics. It never consults private human tactical submissions; human-v-human matches retain the same engine and rules across all difficulties. New test worlds now use the existing regular-season fixture calendar across their selected leagues. The common date starts at the earliest scheduled fixture; every calendar day, including idle days, requires all managers to mark Ready for that exact date. All fixtures due that day, including CPU-v-CPU fixtures, settle in one transaction. This version covers first-season regular fixtures only using frozen opening rosters: standings, transfer/contract database, club/medical/financial progression, offseason, playoffs, and live coaching remain separate implementation work. Older opener-only snapshots retain their existing behavior.
 
-After start, each manager submits (or accepts the defaults for) five normal tactical choices, then independently sets Day Ready with the exact shared date. A ready manager must cancel readiness before editing tactics; stale dates and new action IDs for duplicate readiness are rejected. Final Ready simulates all scheduled games for that day once with the real basketball engine and deterministic server seed, advances by one calendar day, and resets everyone’s readiness. Only the final regular-season date closes the phase. No timer or host override advances a date. With a revision mismatch, refresh the world and reuse the same action ID for an unsuccessful command; successful command replays return the current projection without rerolling; conflicting reuse rejects. All commands are serialized in a single process; each committed state, receipt ledger and result is written to a temporary file, synced, atomically renamed, and directory-synced. A directory lock prevents two instances from writing the same store. Reconnection/restart returns the persisted result and idempotency receipt. A failed/crashed writer needs explicit operator lock recovery, and production requires a transactional database, durability/backup tests and concurrency/load validation.
+After start, each manager submits (or accepts the defaults for) five normal tactical choices, then independently sets Day Ready with the exact shared date. A ready manager must cancel readiness before editing tactics; stale dates and new action IDs for duplicate readiness are rejected. Final Ready simulates all scheduled games for that day once with the real basketball engine and deterministic server seed, advances by one calendar day, and resets everyone’s readiness. Only the final regular-season date closes the phase. In untimed mode, no timer or host override advances a date. With a revision mismatch, refresh the world and reuse the same action ID for an unsuccessful command; successful command replays return the current projection without rerolling; conflicting reuse rejects. All commands are serialized in a single process; each committed state, receipt ledger and result is written to a temporary file, synced, atomically renamed, and directory-synced. A directory lock prevents two instances from writing the same store. Reconnection/restart returns the persisted result and idempotency receipt. A failed/crashed writer needs explicit operator lock recovery, and production requires a transactional database, durability/backup tests and concurrency/load validation.
 
 Only authenticated local test sessions can read the world. The host is not allowed to act on another manager's behalf. The API projects public club identity, claims, fixture IDs/status/rules, shared results and own club's roster/plan, current date and common dated schedule. It intentionally does not return the seed, raw save, account IDs, session hashes or private opponent tactics. Tokens are generated at random, returned once from the trusted test harness and stored only as hashes; there is no HTTP provisioning endpoint, no production user creation, no invites and no external/public listener. The exact test uses independent HTTP clients, checks cross-world token denial, simultaneous claims and Ready writes, one durable legacy human-v-human result and a multi-day calendar world with cross-league club claims, CPU fixtures, idle days, exact-date rejection, duplicate/parallel submissions and reconnect/restart; separate legacy/balanced worlds and different league rule IDs.
 
@@ -55,7 +55,7 @@ transaction. Do not allow free-form chat to execute trades automatically. Shared
 must remain server-authoritative, with per-user message access checks and abuse/rate controls.
 
 ## Strict daily ready barrier (24 December refinement)
-One authoritative date per world. Broadcast each manager’s displayed ready status with the server revision; do not reveal their private tactical or recruitment plans. A valid Ready is idempotent for that exact date, manager and revision. A changed decision clears the relevant readiness. Only the final human Ready triggers one server transaction to settle date-specific fixtures and other scheduled events, update standings and market once, advance the date, reset readiness, and publish the same snapshot to all members. Reconnect returns the current world date and readiness; stale commands are rejected. Single-player fast-forward remains separate. Invite users into one jointly selected new world/career, never merge two divergent careers implicitly. Test disconnected wait, two simultaneous last-ready actions, duplicate/replayed commands, same results, private scouting, transfer consent, calendar rollovers and permission isolation before private release.
+One authoritative date per world. Broadcast each manager’s displayed ready status with the server revision; do not reveal their private tactical or recruitment plans. A valid Ready is idempotent for that exact date, manager and revision. A changed decision clears the relevant readiness. In the untimed default, only the final human Ready triggers one server transaction to settle date-specific fixtures and other scheduled events, update standings and market once, advance the date, reset readiness, and publish the same snapshot to all members. Reconnect returns the current world date and readiness; stale commands are rejected. Single-player fast-forward remains separate. Invite users into one jointly selected new world/career, never merge two divergent careers implicitly. Test disconnected wait, two simultaneous last-ready actions, duplicate/replayed commands, same results, private scouting, transfer consent, calendar rollovers and permission isolation before private release.
 
 ### Authenticated server adapter candidate (no listener or deployment)
 
@@ -131,3 +131,54 @@ simultaneous identical redemption, other-account rejection, and after-start/rest
 They use synthetic identities and a private in-memory/transactional mock store; no live token,
 Supabase database, real email delivery, public invite page or account UI is configured. A native
 database concurrency test and production invitation UX remain necessary before beta.
+
+### Optional Timed Days candidate (server-only and local durable timer)
+
+Untimed shared leagues keep the strict all-manager barrier by default. In a calendar
+lobby, the authenticated host can choose Timed Days alongside the CPU difficulty:
+`{kind:'timed-days',enabled:true}` defaults to ten real minutes per in-game day;
+`minutes` optionally specifies a whole number from 5 to 60 (including the proposed
+5/10/15/20 presets), and `enabled:false` returns to untimed mode. Changing it clears
+lobby readiness so everyone must agree to start. It cannot change once started and
+legacy opener-only worlds cannot use it. No client time or client-supplied deadline
+is accepted.
+
+On start, the server stores an authoritative UTC millisecond deadline in the private
+world snapshot and exposes it with the duration in the authorized view. Every
+manager has the same decision window. A final Ready before expiry progresses early
+through the existing settlement engine; at/after the deadline, new late actions
+are rejected pending the server advance. The trusted deadline worker settles
+exactly the current date once, using submitted/current tactics and prior settings
+for missing decisions, then resets readiness and starts a fresh full-duration
+decision window. The last advance stores its date, reason, old deadline and
+server time. Old commands, stale scheduled jobs and duplicate actions cannot
+settle the same date again. A restarted worker processes one overdue date then
+grants the next full window, rather than burning an entire offline season.
+
+`createSharedLeagueDeadlineProcessor` is a server-only transaction operation;
+it locks the same world, checks day/revision/deadline, preserves private state
+and commits results and timer together. It accepts an optional expected job
+identity from a trusted scheduler; a stale job is rejected, so a real scheduler
+must refresh/retry the current due world (polling can omit the old identity
+and recheck current state under lock). No new browser command can force a tick.
+No database schema, role, hosted service, provider flags, or public API route
+are changed.
+
+The actual local-only loopback service also runs a process timer that discovers
+persisted world files, independently of client requests, and uses its existing
+exclusive directory lock and atomic fsync/rename. The test advances an injected
+server clock (rather than waiting ten real minutes), observes the real timer
+settle on disk without a client, closes/restarts the service after an overdue
+deadline, and verifies a single advancement and fresh window. The transaction
+contract test injects a failed final compare-and-set write, retries concurrently
+and verifies one committed deadline plus fixture settlement, no duplicate fixture settlement
+or extra date, and rejects altered deadlines. Test commands:
+`node --test test/shared-league-http.test.mjs test/shared-league-postgres-store.test.mjs`.
+
+This remains a local/server candidate for the frozen first-season calendar
+simulation. Before beta, schedule durable due-world polling on the actual
+backend with bounded retry/lag monitoring and a native PostgreSQL concurrency
+test; provide a visible host consent/duration setting and countdown,
+reconnect/stale-decision UX, and explicit offline-manager policy for every
+future market and finance decision. No live scheduler, countdown screen, public
+online league or production deployment is implied.

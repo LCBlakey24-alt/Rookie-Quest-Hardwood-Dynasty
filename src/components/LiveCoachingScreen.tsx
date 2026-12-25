@@ -1,3 +1,4 @@
+import { captureCameras, historicalCameraCapture } from '../game/broadcastEquipment';
 import { LiveCourt } from './LiveCourt';
 import { MatchView } from './MatchView';
 import { chooseDimension, openingDimension, savedLite, saveLite, type CourtView } from './courtDimension';
@@ -24,20 +25,25 @@ import { collegeBonus, playerFoulCount, teamFoulBucket, teamFoulLimit } from '..
 import { displayMatchClock, matchRates, playbackPreference, playbackSpeed, playbackSpeeds } from '../game/liveMatchSettings';
 import { readLocalPreference, writeLocalPreference } from '../game/localSave';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type LiveCoaching } from '../game/liveCoaching';
+import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, livePeriodLabel, liveStrainForNextMinute, liveTime, previewLiveAdjustment, revealedScore, selectLiveFive, setLiveFive, type TimeoutControl, type LiveCoaching } from '../game/liveCoaching';
 import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 import '../styles/match-first.css';
+import { availableTimeouts } from '../game/liveTimeouts';
+import { TimeoutDesk } from './TimeoutDesk';
 import { IntervalTeamTalk } from './IntervalTeamTalk';
 import type { IntervalTone } from '../game/intervalTalks';
 import { MatchLiveNumbers } from './MatchLiveNumbers';
+import { BroadcastInstantReplay } from './BroadcastInstantReplay';
+import { broadcastMoment, broadcastReplayPreference, type BroadcastMoment } from '../game/broadcastReplay';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, onTeamTalk, exportSave, onFinal, reducedMotion, sound, onSound }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, onTeamTalk, onTimeout, exportSave, onFinal, reducedMotion, sound, onSound }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
   onFinal: () => void; reducedMotion: boolean;
   sound: SoundPreferences; onSound: (value: SoundPreferences) => void;
+  onTimeout: (action: TimeoutControl, revealed: boolean) => void;
   onTeamTalk: (period: number, tone: IntervalTone) => void;
   onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
@@ -125,7 +131,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
   const five = selectLiveFive(match, live, live.sides);
-  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
+  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics, match[live.sides].rolePreferenceVersion===1) : undefined;
   const candidates = eligibleLivePlayers(match, live);
   const limits = activeWorkload(match, live, live.sides);
   const minutes = limits ? liveMinutesPlayed(live, live.sides) : null;
@@ -148,7 +154,34 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const hidden = length - revealed;
   const animating = hidden > 0;
   const inFlight = animating && cursor.inFlight;
-  const watching = playback === 'playing' || (playback === 'minute' && animating);
+  const timeoutActive = live.timeouts?.active === true;
+  const timeoutQueued = live.timeouts?.queued;
+  const timeoutsLeft = live.timeouts ? availableTimeouts(time,live.timeouts.grants) : 0;
+  const justReturned = useRef(false);
+  useLayoutEffect(()=>{
+    if (timeoutQueued && !animating) onTimeout('boundary',true);
+  },[timeoutQueued,animating,time.total,onTimeout]);
+  useLayoutEffect(()=>{
+    if(timeoutActive){setPlayback('paused');setOverlay('none');justReturned.current=true}
+    else if(justReturned.current){justReturned.current=false;desk.current?.querySelector<HTMLButtonElement>('[data-controller-primary]')?.focus({preventScroll:true})}
+  },[timeoutActive]);
+  const [autoReplay,setAutoReplay] = useState(()=>readLocalPreference(broadcastReplayPreference)==='true');
+  const [instant,setInstant] = useState<BroadcastMoment|null>(null);
+  const [seenMinute,setSeenMinute] = useState(time.total);
+  const [lastReplay,setLastReplay] = useState<number|null>(null);
+  // Only select a freshly revealed whole minute while watching continuously.
+  // A restored save, paused interval, coaching overlay or chart never interrupts.
+  const newMinute = !animating && time.total > seenMinute;
+  const eligible = newMinute && autoReplay && !quiet && !chart && overlay === 'none' && playback === 'playing' && !warning && !timeoutActive && !timeoutQueued;
+  const offered = eligible ? broadcastMoment(frames,live.feed.length-length,live.feed.length,time.total,lastReplay,live.rules) : null;
+  useLayoutEffect(()=>{
+    if (!newMinute) return;
+    setSeenMinute(time.total);
+    if (offered) {setInstant(offered);setLastReplay(time.total);}
+  },[newMinute,time.total,offered]);
+  const replaying = !!instant || !!offered;
+  const watching = !timeoutActive && !replaying && (playback === 'playing' || (playback === 'minute' && animating));
+
   const displayed = batch && animating ? revealedScore(batch, revealed) : time;
   const atBreak = warning && !animating;
   let periodTitle = periodName(time.index);
@@ -193,6 +226,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   }, [visibleCount, quiet]);
 
   function advance(mode: 'playing' | 'minute' = 'minute') {
+    if(timeoutActive)return;
     setPlayback(time.remaining === 1 ? 'minute' : mode);
     setCursor({ ...cursor, minute: time.total + 1, count: 0, inFlight: false });
     onTick();
@@ -222,6 +256,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   }, [waiting]);
 
   function start() {
+    if(timeoutActive)return;
     setPeriodView(-1);
     if (atBreak || !time.total) advance('playing');
     else setPlayback(warning ? 'minute' : 'playing');
@@ -233,24 +268,36 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         away={{ team: match.away.team, score: displayed.away }}
         animateScores={!quiet}>
         <h1 id="live-game-title">{periodTitle}</h1>
-        {shownBeat && !atBreak ? <RunningClock beat={shownBeat} moving={inFlight} ticking={watching} gone={gone} /> : <strong aria-label={`${clock} on the game clock`}>{clock}</strong>}
-        <span className="broadcast-state" data-playing={watching}>{time.finished && atBreak ? 'Final score' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
+        {shownBeat && !atBreak && !timeoutActive ? <RunningClock beat={shownBeat} moving={inFlight} ticking={watching} gone={gone} /> : <strong aria-label={`${clock} on the game clock`}>{clock}</strong>}
+        <span className="broadcast-state" data-playing={watching}>{timeoutActive ? 'Charged timeout' : time.finished && atBreak ? 'Final score' : replaying ? 'Replay' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
+
       </MatchScoreboard>
       <div className="live-clock-controls">
         <button type="button" className="secondary-action" aria-pressed={chart} onClick={()=>setChart(old=>!old)}>{chart?'Return to match view':'Shot chart'}</button>
         <button ref={focusToggle} type="button" className="secondary-action match-focus-toggle" aria-pressed={focusMatch} onClick={toggleFocus}>{focusMatch?'Exit full court':'Full court'}</button>
         <div className="option-row">
           {time.finished && !animating ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
-            : <button className="primary-action" data-controller-primary="press" onClick={watching ? () => setPlayback('paused') : start}>
+            : <button className="primary-action" data-controller-primary="press" disabled={timeoutActive} onClick={watching ? () => setPlayback('paused') : start}>
               {watching ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
               {watching ? 'Pause and Coach' : atBreak ? `Start ${periodName(time.index + 1)}` : time.total ? 'Resume Play' : 'Tip Off'}
             </button>}
-          {!(atBreak && time.finished) && <button className="secondary-action" disabled={watching}
+          {!(atBreak && time.finished) && <button className="secondary-action" disabled={watching||timeoutActive}
             onClick={() => animating ? setPlayback('minute') : advance()}>
             <SkipForward aria-hidden="true" /> {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
           </button>}
         </div>
+        {live.timeouts && !atBreak && !time.finished && time.total>0 && <button type="button" className="secondary-action match-timeout-button"
+          disabled={timeoutActive || (!timeoutQueued && (!timeoutsLeft || !time.remaining))} onClick={()=>onTimeout(timeoutQueued?'cancel':'request',!animating)}>
+          {timeoutQueued ? 'Cancel timeout request' : `Request timeout · ${timeoutsLeft} left`}
+        </button>}
+        {timeoutQueued && <span role="status" className="match-timeout-status">Waiting for a legal stoppage at a minute boundary</span>}
+        {!live.timeouts && !time.total && <small className="muted">Charged timeouts currently available only in new BSBL matches.</small>}
+        {timeoutActive && <TimeoutDesk key={live.timeouts?.grants.length} match={match} live={live}
+          onTactics={onTactics} onFive={onFive} exportSave={exportSave} onEnd={()=>onTimeout('end',true)} />}
         {atBreak && !time.finished && <IntervalTeamTalk key={time.index} match={match} live={live} onChoose={onTeamTalk} />}
+        <label title="Automatically replay occasional major recorded plays">
+          <input type="checkbox" checked={autoReplay} disabled={quiet} onChange={e=>{setAutoReplay(e.target.checked);writeLocalPreference(broadcastReplayPreference,String(e.target.checked));}}/> Broadcast replays
+        </label>
         <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
           const next = playbackSpeed(e.target.value);
           setPicked(next);
@@ -273,11 +320,16 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     {focusMatch && overlay!=='none' && <button type="button" className="match-overlay-close" onClick={closeOverlay}>Close panel</button>}
     {(waiting || (focusMatch && overlay==='view')) && <MatchView dimension={dimension} quality={quality} chart={chart} onChart={()=>setChart(true)} onDimension={next => {setChart(false);view[1](next, true)}}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
-    <LiveCourt chart={chart} onCourt={()=>setChart(false)} match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={playback === 'paused'}
+    <LiveCourt chart={chart} onCourt={()=>setChart(false)} match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={replaying || playback === 'paused'}
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
       coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
-      locked={watching || animating || time.finished} quiet={quiet}
+      locked={replaying || watching || animating || time.finished} quiet={quiet}
       duration={movementTime(frames[cursor.position], coverage, speed, shownClock?.seconds)} pause={() => setPlayback('paused')} />
+    {instant && <BroadcastInstantReplay key={instant.index} moment={instant} dimension={dimension} lite={lite}
+      game={{home:match.home.team,away:match.away.team,kits:match.kits,neutral:match.neutralVenue,
+        grade:match.presentation?.grade,fittings:match.presentation?.fittings,cameraCapture:match.neutralVenue?captureCameras():historicalCameraCapture(match.presentation?.grade,match.presentation?.fittings?.cameras,match.presentation?.cameraCapture),rules:live.rules,
+        frames:frames.filter(frame=>frame.index<=instant.index),lines:told.slice(0,instant.index+1)}}
+      close={()=>setInstant(null)}/>}
     {time.total === 0 ? <TipOff match={match} live={live} /> :
       <LeadTrack home={match.home.team} away={match.away.team}
         points={margins(live.periods.slice(0,-1).map((period,i) => ({ ...period, label: periodName(i) })),

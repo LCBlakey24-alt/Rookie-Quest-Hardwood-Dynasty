@@ -1,3 +1,4 @@
+import { allocateManagerPoint, creditManagerFixture, readManagerProfile, type ManagerProfile, type ManagerSkill } from './game/managerProfile';
 import { completeMatchdayRotation } from './game/matchdayList';
 import { pageWindow, useRosterPageCapacity } from './singleScreen';
 import { ViewportPages } from './components/ViewportPages';
@@ -18,7 +19,7 @@ import { advanceTransfers, applyTransfer, transferBook, transferEmails } from '.
 import { squadForRound } from './game/transferBook';
 import { returningTeam } from './game/loanReturns';
 import { DressingRoom } from './components/DressingRoom';
-import { holdTalk, roomState, settleRoom, type TalkAction } from './game/dressingRoom';
+import { discussOffensiveStyle, holdTalk, roomState, settleRoom, type TalkAction } from './game/dressingRoom';
 import { applyRenewal, type RenewalAction } from './game/renewalTalks';
 import { Globe2, ArrowLeftRight, MessagesSquare, Armchair, FastForward, Play, Timer } from 'lucide-react';
 import { GMOffice } from './components/GMOffice';
@@ -65,6 +66,7 @@ import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
 import { IberianPyramidPanel } from './components/IberianPyramidPanel';
 import { BritishAcademy } from './components/BritishAcademy';
+import { reviewAcademyGuardian } from './game/academyGuardians';
 import { academyFor, academyNamesFor, academyPathway, promoteAcademyProspect, scoutAcademyProspect } from './game/britishAcademy';
 import { iberianMembership } from './game/iberianPyramid';
 import { iberianPromotion } from './game/iberianPromotion';
@@ -115,7 +117,7 @@ import { MatchScoreboard } from './components/MatchScoreboard';
 import { intervalSettlement, type IntervalTone } from './game/intervalTalks';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { compactRecording } from './game/replayArchive';
-import { finishLiveCoaching, livePeriodLabel, liveTime, setIntervalTalk, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { controlLiveTimeout, type TimeoutControl, finishLiveCoaching, livePeriodLabel, liveTime, setIntervalTalk, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -140,6 +142,8 @@ import { ReplayLibrary } from './components/ReplayLibrary';
 import { MatchResultScreen } from './components/MatchResultScreen';
 import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { LeagueLeadersPanel } from './components/LeagueLeadersPanel';
+import { openingManagedPreferences, type StyleApproach } from './game/playerRoleFit';
+import type { OffensiveRole } from './game/playerSkills';
 import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
@@ -390,14 +394,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const pagedRecruitment = ['Free Agents','Transfer market'].includes(activeView) && rosterPageCapacity > 0;
   const pagedOffice = activeView === 'GM Office' && rosterPageCapacity > 0;
   const pagedInbox = activeView === 'Inbox' && rosterPageCapacity > 0;
-  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox;
+  const pagedStaff = activeView === 'Staff' && rosterPageCapacity > 0;
+  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox || pagedStaff;
   const [dashboardPage,setDashboardPage] = useState<DashboardPage>('Match day');
   const dashboardShows = (page: DashboardPage) => activeView === 'Dashboard' && (!pagedDashboard || dashboardPage === page);
   const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
   useLayoutEffect(()=>{
-    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : 'Front office');
+    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : pagedStaff ? 'Club' : 'Front office');
     if(activeView==='Dashboard')setDashboardPage('Match day');
-  },[activeView,boundedNavigation,pagedRecruitment]);
+  },[activeView,boundedNavigation,pagedRecruitment,pagedStaff]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'match' : 'office');
@@ -1013,7 +1018,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     ? lineupForOpeningChoice(preparedTeam, normalPreview, nextFixture.id, weekChoice, routine.department, rotation)
     : normalPreview;
   const chooseFirstWeek = (firstWeek: FirstWeekChoice) => setCareerHistory((current) => ({ ...current, firstWeek }));
-  const preparationEdge = getPreparationEdge(preparedForOdds?.routine.completed ?? []);
+  const preparationEdge = getPreparationEdge(preparedForOdds?.routine.completed ?? [],careerHistory.managerProfile);
   const nextMatchup = nextHomeTeam && nextAwayTeam
     ? calculateWinProbability(
       nextHomeTeam.id === selectedTeam.id ? preparedTeam : nextHomeTeam,
@@ -1163,19 +1168,20 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     await loadFromMenu(save, name);
   }
 
-  async function confirmNewClub(team: Team, openingRoutine: ManagerRoutine, name: string) {
+  async function confirmNewClub(team: Team, openingRoutine: ManagerRoutine, name: string, managerProfile:ManagerProfile) {
     if (setupLock.current) return;
     setupLock.current = true;
     setSetupSaving(true);
     setSetupError(null);
     const seed = generateSeed() || 1;
+    team = openingManagedPreferences(team);
     // New careers draw from the widened third-donor face bank. Resumed careers
     // keep the cohort they were saved with, so established faces never change.
     const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1, openingNames: 2, talentBalance: 2 };
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: recordAppointmentWelcome(openingBoardHistory(establishMarketBaseline({
-        ...createEmptyCareerHistory(), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, postseasonConditionVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
+        ...createEmptyCareerHistory(), managerProfile:readManagerProfile(managerProfile), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, postseasonConditionVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
         competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),team,1,openingRoutine.department),
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
@@ -1201,6 +1207,20 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setOfferTeam(lockRosterContracts(getTeam(teamId)));
   }
 
+  function handleCreateManagerProfile(profile:ManagerProfile){
+    if(pendingMatch||simulationLock.current)return;
+    const valid=readManagerProfile(profile);
+    if(!valid||valid.startSeason!==currentSeason||valid.background!=='rookie'||valid.experience!==0)return;
+    setCareerHistory(history=>readManagerProfile(history.managerProfile)?history:{...history,managerProfile:valid});
+  }
+  function handleAllocateManagerPoint(skill:ManagerSkill,spent:number){
+    if(pendingMatch||simulationLock.current)return;
+    setCareerHistory(history=>{
+      const next=allocateManagerPoint(history.managerProfile,skill,spent);
+      return next?{...history,managerProfile:next}:history;
+    });
+  }
+
   function handleRenewContract(action: RenewalAction) {
     if (pendingMatch || simulationLock.current) return;
     const next = applyRenewal(selectedTeam, careerHistory, currentSeason, action);
@@ -1214,6 +1234,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const next = holdTalk(selectedTeam, careerHistory, currentSeason, phoneClock.clubGamesPlayed, id,
       action, serial, preparationDue, partner);
     if (!next) return;
+    setSelectedTeamState(next.team);
+    setCareerHistory(next.history);
+  }
+
+  function handlePlayerStyleTalk(id:string,target:OffensiveRole,approach:StyleApproach,serial:number) {
+    if(pendingMatch||simulationLock.current)return;
+    const next=discussOffensiveStyle(selectedTeam,careerHistory,currentSeason,phoneClock.clubGamesPlayed,id,target,approach,serial);
+    if(!next)return;
     setSelectedTeamState(next.team);
     setCareerHistory(next.history);
   }
@@ -1439,7 +1467,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const prepared = homeIsUser || awayIsUser ? prepareDatedMatch({ team: state.managedTeam, routine: state.routine,
       manualFocus: trainingFocus, clearDays: fixtureRest, recoveryFixture: recoveryFor(fixture.id),
       dates, plan: detailedTraining, log: state.trainingLog }) : null;
-    const edge = { ...getPreparationEdge(prepared?.routine.completed ?? []),
+    const edge = { ...getPreparationEdge(prepared?.routine.completed ?? [],state.marketHistory.managerProfile),
       ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
@@ -1455,6 +1483,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         awayTactics: awayIsUser ? tactics : careerCpuTactics(state.marketHistory.difficulty,away.team,home.team,away.rotation),
         homeRotation: home.rotation,
         awayRotation: away.rotation,
+        homeRolePreferences: homeIsUser ? true : undefined,
+        awayRolePreferences: awayIsUser ? true : undefined,
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
         competitionRulesId: rules,
@@ -1524,6 +1554,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       }
     }
     if (!preparedRoutine) return { result, state };
+    const profile=creditManagerFixture(state.marketHistory.managerProfile,currentSeason,selectedTeam.id,fixtureId,result);
+    if(profile && profile!==state.marketHistory.managerProfile)state={...state,marketHistory:{...state.marketHistory,managerProfile:profile}};
     const { team, rotation: plan } = match[side];
     const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
     const playingLineup = liveResult || match.quickClock ? plan.map((row) => ({
@@ -1627,7 +1659,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       if (directorOffice && directorOffice!==state.directorOffice) updateDirectorOffice(directorOffice);
       if (governor && governor!==state.governorOffice) setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,governor));
       setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine, ...(gate ? { gate } : {}),
-        ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
+        ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away', true) } : {}) });
     });
   }
 
@@ -1683,12 +1715,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       const directorChanged = state.directorOffice && state.directorOffice!==previous.boardDirectors?.[selectedTeam.id];
       const governorChanged = state.governorOffice && state.governorOffice!==previous.nablGovernors?.[selectedTeam.id];
       return (!directorChanged && !governorChanged && previous.gmCommunications === state.communications
+      && previous.managerProfile === state.marketHistory.managerProfile
       && previous.worldSocial === state.marketHistory.worldSocial
       && previous.transferMarket === state.marketHistory.transferMarket
       && previous.rivalWorkload === state.rivalWorkload
       && previous.arenas === state.arenas && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
-      : { ...previous, worldSocial: state.marketHistory.worldSocial, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
+      : { ...previous, managerProfile:state.marketHistory.managerProfile, worldSocial: state.marketHistory.worldSocial, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
         clubTradeOffer: state.marketHistory.clubTradeOffer,
         freeAgentMarket: state.marketHistory.freeAgentMarket, replacementWageLimit: state.marketHistory.replacementWageLimit,
         gmCommunications: state.communications, arenas: state.arenas, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
@@ -2104,7 +2137,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           boardBrief={startBoardEmployment(offerTeam, 1,
             fixturesForLeague(offerLeague, 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
             undefined, openingClubBudget(offerTeam, competitions[offerLeague].id).limit)}
-          accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
+          accept={(openingRoutine, name, profile) => { void confirmNewClub(offerTeam, openingRoutine, name,profile); }}
           back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
         <div className="career-market-layout" hidden={Boolean(offerTeam)}>
           <TeamSelectScreen consoleMode={displayDensity === 'Console'} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
@@ -2139,8 +2172,29 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       {saveStatus}
       {arenaLine}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
-        onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
-        onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
+        onWorkload={(plan) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || liveTime(current.live).finished) return;
+          const next={...current,live:setLiveWorkload(current.match,current.live,plan)};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
+        onFive={(five) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || liveTime(current.live).finished) return;
+          const next={...current,live:setLiveFive(current.match,current.live,five)};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
+        onTimeout={(action: TimeoutControl, revealed: boolean) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || simulationLock.current) return;
+          const nextLive=controlLiveTimeout(current.match,current.live,action,revealed);
+          if(nextLive===current.live)return;
+          const next={...current,live:nextLive};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
         onTeamTalk={(period: number, tone: IntervalTone) => {
           const current = livePendingRef.current;
           if (!current?.live || current.fixtureId !== pendingMatch.fixtureId || simulationLock.current) return;
@@ -2251,6 +2305,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           academy={clubAcademy(careerHistory)} team={selectedTeam}
           season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
           blocked={isSimulating || Boolean(pendingMatch || champion)}
+          onGuardianReview={(id, plan, lead) => {
+            if (simulationLock.current || pendingMatch || champion) return;
+            setCareerHistory(previous => {
+              const academy = clubAcademy(previous);
+              const updated = reviewAcademyGuardian(academy, selectedTeam, id, currentSeason, plan, lead, routine.department);
+              return updated === academy ? previous : { ...previous, britishAcademy: updated };
+            });
+          }}
           onScout={(id, scoutId) => {
             if (simulationLock.current || pendingMatch || champion) return;
             setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(
@@ -2269,7 +2331,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
     <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-paged-staff={pagedStaff || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2349,7 +2411,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {userStanding && <dl className="gm-club-record">
             <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]}
+          <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]} replayTeams={effectiveTeams}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={calendarMode === 'weekly' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
             onOpenRecruitment={(name) => {
@@ -2389,6 +2451,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {saveStatus}
         <div className="gm-career-view" data-office={!['Dashboard', 'Results', 'Playoffs'].includes(activeView) || undefined} ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
         {activeView === 'GM Office' && <GMOffice team={selectedTeam} clubs={effectiveTeams} league={leagueName} season={currentSeason}
+          profile={readManagerProfile(careerHistory.managerProfile)} profileLocked={Boolean(pendingMatch)||isSimulating}
+          onProfileCreate={handleCreateManagerProfile} onProfileAllocate={handleAllocateManagerPoint}
           bounded={pagedOffice} confidence={clubConfidence(selectedTeam,careerHistory,currentSeason,[...results,...playoffResults],boardConfidence)}
           grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} championId={champion?.standing.teamId}
           last={latestResult} next={opponent ?? (nextPlayoffFixture ? getTeam(nextPlayoffFixture.homeTeamId === selectedTeam.id
@@ -2600,7 +2664,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Dressing room' && <DressingRoom
           key={selectedTeam.id} team={selectedTeam} history={careerHistory} room={room}
           selectedId={talkTarget} onSelect={setTalkTarget} blocked={Boolean(pendingMatch) || isSimulating} canPlay={preparationDue}
-          onTalk={handlePlayerTalk} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
+          onTalk={handlePlayerTalk} onStyleTalk={handlePlayerStyleTalk} assignedRoles={tactics.playerRoles} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
           onMarket={tradeWindowOpen(tradeContext) ? openTransferMarket : undefined}
           onTrade={tradeWindowOpen(tradeContext) ? id => {
             setTradePrefill({ outgoingId: id, incomingId: '', rivalId: '', offerNumber: 0 });
@@ -2692,7 +2756,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Transfer market' && <TransferMarket context={tradeContext}
+        {activeView === 'Transfer market' && <TransferMarket context={tradeContext} pageCapacity={pagedRecruitment ? rosterPageCapacity : 0}
           recruitmentFor={recruitmentFor} publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
           regional={{ department: routine.department, today: trainingToday, onBook: bookRegionalScout }}
           key={selectedTeam.id + '-' + (marketLink?.visit ?? 0)} initialPlayer={marketLink?.playerId}
@@ -2776,7 +2840,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           }}/>}
         </>}
         {activeView === 'Staff' && (<>
-          <StaffScreen key={selectedTeam.id} history={careerHistory} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
+          <StaffScreen pageCapacity={pagedStaff ? rosterPageCapacity : 0} key={selectedTeam.id} history={careerHistory} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}

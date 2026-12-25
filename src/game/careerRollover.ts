@@ -1,3 +1,4 @@
+import { creditManagerSeason } from './managerProfile';
 import { transferMoves } from './transferBook';
 import { archiveRecordings } from './replayArchive';
 import { publicBoxScoreStints } from './publicRecruitment';
@@ -117,6 +118,7 @@ export function archiveCompletedSeason(input: {
   const replayArchive = archiveRecordings(input.currentSeason, input.regularSeasonResults, input.playoffResults, input.history.replayArchive);
   return {
     ...input.history,
+    ...(input.history.managerProfile && { managerProfile: creditManagerSeason(input.history.managerProfile,input.currentSeason,wonChampionship) }),
     ...(replayArchive.length ? { replayArchive } : {}),
     champions: input.championRecord
       ? [...input.history.champions.filter((record) => record.seasonNumber !== input.currentSeason), input.championRecord]

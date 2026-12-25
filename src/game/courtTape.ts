@@ -22,6 +22,8 @@ export type CourtAction = {
   spot?: CourtSpotId;
   /** How a shot at the rim was taken, made or not. Plays recorded before this existed simply lack it. */
   finish?: RimFinish;
+  /** Explicit dead-ball evidence for optional coach timeouts; older recordings lack it. */
+  stoppage?: 'whistle' | 'last-free-throw-made';
   points?: number;
   attempts?: number;
   offensive?: boolean;
@@ -70,6 +72,8 @@ function validPlay(a: CourtAction, same: string[], other: string[]) {
   } else if (a.kind === 'freeThrows') {
     if (!a.attempts || ![1,2,3].includes(a.attempts) || a.points === undefined || !count(a.points) || a.points > a.attempts) return false;
   } else if (a.points !== undefined) return false;
+  if (a.stoppage !== undefined && !(a.stoppage === 'whistle' && ['foul','turnover'].includes(a.kind) ||
+    a.stoppage === 'last-free-throw-made' && a.kind === 'freeThrows' && (a.points ?? 0) > 0)) return false;
   if (a.defence !== undefined && !tacticOptions.defensiveStyle.includes(a.defence)) return false;
   if (a.zone !== undefined && !shotZones.includes(a.zone)) return false;
   if (a.finish !== undefined && !(a.zone === 'rim' && Object.hasOwn(rimFinishLabels, a.finish))) return false;
