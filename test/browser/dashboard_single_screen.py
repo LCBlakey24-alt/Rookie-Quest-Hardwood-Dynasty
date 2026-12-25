@@ -10,7 +10,16 @@ FITS="""() => {
  const root=document.scrollingElement;
  if (!document.querySelector('[data-paged-dashboard=true]') || root.scrollHeight>innerHeight+1 || root.scrollWidth>innerWidth+1 || root.scrollTop>1)
    return {actual:[root.scrollWidth,root.scrollHeight],viewport:[innerWidth,innerHeight],scroll:root.scrollTop,tab:document.querySelector('.dashboard-sections [aria-pressed=true]')?.textContent};
- const els=[...document.querySelectorAll('.gm-career-view :is(button,select,summary,input),.gm-continue-dock button,.sidebar .gm-nav-group-toggle')].filter(e=>!e.disabled&&e.getClientRects().length);
+ // Chromium may return layout rectangles for descendants of a closed details element.
+ // Only its visible summary participates in this page's hit-target check.
+ const exposed=e=>{
+   if(e.disabled||!e.getClientRects().length||e.closest('[hidden],dialog:not([open])'))return false;
+   for(let parent=e.parentElement;parent;parent=parent.parentElement){
+     if(parent.matches('details:not([open])')&&!parent.querySelector(':scope > summary')?.contains(e))return false;
+   }
+   return true;
+ };
+ const els=[...document.querySelectorAll('.gm-career-view :is(button,select,summary,input),.gm-continue-dock button,.sidebar .gm-nav-group-toggle')].filter(exposed);
  const failures=els.flatMap(e=> {
    const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
    return r.top<0||r.left<0||r.bottom>innerHeight+1||r.right>innerWidth+1||!(e===hit||e.contains(hit)) ? [e.getAttribute('aria-label')||e.textContent.trim()] : [];
@@ -46,6 +55,9 @@ def exercise(browser,w,h,density):
  fits('Match day')
  for name in ('Opening lineup','Routine','Club status','Tasks','Standings','Kits'):
   select(name);fits(name)
+ select('Advance date')
+ page.locator('.gm-career-view summary',has_text='Advance calendar').click()
+ expect(button('Advance one week')).to_be_visible();fits('Advance date')
  select('Standings')
  pages=page.get_by_role('navigation',name='Teams pages')
  rows=page.get_by_role('table',name='League standings').locator('tbody tr th')
