@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {request as httpRequest} from 'node:http';
 import {createServer as viteServer} from 'vite';
-import {parseTrialConfig,makeUntimedTrialEngine,createPrivateTrialHost} from '../private-trial/hostCore.mjs';
+import {parseTrialConfig,makeUntimedTrialEngine,createPrivateTrialHost,createDisabledTrialHost} from '../private-trial/hostCore.mjs';
 const host='11111111-1111-4111-8111-111111111111',friend='22222222-2222-4222-8222-222222222222',world='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ref='abcdefghijklmnopqrst',origin='https://private-test.invalid',key='sb_publishable_synthetic_test_key_123456789';
 const env={HC_PRIVATE_TRIAL_ENABLED:'1',HC_PRIVATE_TRIAL_ORIGIN:origin,HC_PRIVATE_TRIAL_PROJECT_REF:ref,HC_PRIVATE_TRIAL_PUBLISHABLE_KEY:key,
@@ -86,4 +86,14 @@ test('actual loopback HTTP host serves isolated assets, exact origin only; rejec
   assert.equal(ok.status,200);assert.deepEqual(seen[0],{url:origin+'/api/private-league/worlds',peer:'127.0.0.1',auth:'Bearer synthetic',spoof:friend,cookie:null});
   assert.equal((await req('/healthz',{headers:{Host:'internal-probe.invalid'}})).status,204);
  }finally{server.closeAllConnections();await new Promise(ok=>server.close(ok));rmSync(dir,{recursive:true,force:true})}
+});
+
+test('disabled host exposes only process liveness, all private paths inaccessible and clean shutdown',async()=>{
+ const server=createDisabledTrialHost();
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)});
+ const base='http://127.0.0.1:'+server.address().port;
+ try{assert.equal((await fetch(base+'/healthz')).status,204);
+  for(const path of ['/','/index.html','/assets/trial.js','/private-trial-config.json','/api/private-league/worlds','/api/private-league/worlds/'+world])assert.equal((await fetch(base+path)).status,404);
+  assert.equal((await fetch(base+'/healthz',{method:'POST'})).status,404);
+ }finally{server.closeAllConnections();await new Promise(ok=>server.close(ok))}
 });

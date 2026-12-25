@@ -7,6 +7,12 @@ import {privateLeaguePoolOptions} from '../server/sharedLeaguePrivateService.mjs
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const apiBasePath='/api/private-league';
 const generic='Private trial unavailable';
+export function trialPort(value='10000'){const p=Number(value);if(!Number.isSafeInteger(p)||p<1024||p>65535)throw Error('Invalid private trial port');return p;}
+/** Disabled Render process: health-only, no project, SDK, engine, auth or database configuration consulted. */
+export function createDisabledTrialHost(){const server=createServer((req,res)=>{
+ const healthy=req.method==='GET'&&req.url==='/healthz';res.writeHead(healthy?204:404,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'X-Robots-Tag':'noindex, nofollow'});res.end(healthy?'':JSON.stringify({error:generic}));
+ });server.requestTimeout=10000;server.headersTimeout=5000;server.keepAliveTimeout=5000;server.maxHeadersCount=32;return server;}
+
 /** Explicit operator configuration, no fallback to public project/env. */
 export function parseTrialConfig(env={}){
  if(env.HC_PRIVATE_TRIAL_ENABLED!=='1')return {enabled:false};
@@ -17,7 +23,7 @@ export function parseTrialConfig(env={}){
   if(typeof projectRef!=='string'||!/^[a-z0-9]{20}$/.test(projectRef)||typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{20,200}$/.test(key))throw Error();
   const allowedAccountIds=JSON.parse(env.HC_PRIVATE_TRIAL_ALLOWED_ACCOUNT_IDS??'[]');
   if(!Array.isArray(allowedAccountIds)||!allowedAccountIds.length||allowedAccountIds.length>16||new Set(allowedAccountIds).size!==allowedAccountIds.length||allowedAccountIds.some(id=>typeof id!=='string'||!uuid.test(id)))throw Error();
-  const port=Number(env.PORT??'10000');if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error();
+  const port=trialPort(env.PORT??'10000');
   const transport=env.HC_PRIVATE_TRIAL_DB_TRANSPORT;
   if(transport!=='direct'&&transport!=='session-pooler')throw Error();
   const database={transport,host:transport==='session-pooler'?env.HC_PRIVATE_TRIAL_DB_POOLER_HOST:'db.'+projectRef+'.supabase.co',port:5432,database:'postgres',user:env.HC_PRIVATE_TRIAL_DB_USER,password:env.HC_PRIVATE_TRIAL_DB_PASSWORD,ca:env.HC_PRIVATE_TRIAL_DB_CA};

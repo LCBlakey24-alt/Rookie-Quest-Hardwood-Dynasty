@@ -28,7 +28,15 @@ jobs:
           node private-trial/build.mjs
           test -f private-trial/.build/ui/private-trial/index.html
           test -f private-trial/.build/engine/sharedLeagueWorld.js
-          if node private-trial/start.mjs; then echo "Disabled entry unexpectedly started"; exit 1; fi
+          HC_PRIVATE_TRIAL_ENABLED=0 PORT=4198 node private-trial/start.mjs > "$RUNNER_TEMP/disabled-host.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat "$RUNNER_TEMP/disabled-host.log"' EXIT
+          for attempt in $(seq 1 20); do curl -fsS http://127.0.0.1:4198/healthz >/dev/null && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4198/healthz)" = 204
+          for path in / /private-trial-config.json /api/private-league/worlds; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4198$path")" = 404
+          done
+          kill "$pid"; wait "$pid"; trap - EXIT
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

@@ -10,7 +10,7 @@ import {build} from 'vite';
 import {createSharedLeagueRequestAdapter} from '../../server/sharedLeagueRequestAdapter.mjs';
 import {createSharedLeaguePostgresStore} from '../../server/sharedLeaguePostgresStore.mjs';
 import {createSharedLeagueDeadlinePoller} from '../../server/sharedLeagueDeadlinePoller.mjs';
-import {verifyPrivateLeagueRole} from '../../server/sharedLeaguePrivateService.mjs';
+import {verifyPrivateLeagueRole,createVerifiedSessionTimeoutPool} from '../../server/sharedLeaguePrivateService.mjs';
 const enabled=process.env.HC_PRIVATE_TIMER_QA==='1';
 const host=randomUUID(),friend=randomUUID(),a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const sql=name=>readFileSync(new URL('../../db/hardwood/'+name,import.meta.url),'utf8');
@@ -31,6 +31,9 @@ test('native timer: two workers race final Ready, rollback/restart, corrupt row 
   await admin.query("CREATE ROLE hardwood_timer_ci LOGIN PASSWORD 'timer-role-test-only' NOSUPERUSER NOBYPASSRLS; GRANT hardwood_shared_server TO hardwood_timer_ci;");
   pool=new pg.Pool({...cfg,user:'hardwood_timer_ci',password:'timer-role-test-only',max:6,lock_timeout:250,statement_timeout:5000,query_timeout:6000});
   assert.equal(await verifyPrivateLeagueRole(pool,'hardwood_timer_ci'),true);
+  const session=await createVerifiedSessionTimeoutPool(pool).connect();
+  try{const settings=await session.query("SELECT current_setting('statement_timeout') AS statement,current_setting('lock_timeout') AS lock,current_setting('idle_in_transaction_session_timeout') AS idle");assert.deepEqual(settings.rows[0],{statement:'15s',lock:'2500ms',idle:'1min'});}
+  finally{await session.query("SELECT set_config('statement_timeout','5000ms',false),set_config('lock_timeout','250ms',false),set_config('idle_in_transaction_session_timeout','0',false)");session.release();}
   await assert.rejects(verifyPrivateLeagueRole(admin,'postgres'),/restricted/);
   await build({configFile:false,publicDir:false,logLevel:'warn',build:{ssr:'src/game/sharedLeagueWorld.ts',outDir:temp,emptyOutDir:true}});
   const {newSharedWorld,applySharedWorldCommand,projectSharedWorld,advanceExpiredSharedWorld}=await import(pathToFileURL(join(temp,'sharedLeagueWorld.js')).href);

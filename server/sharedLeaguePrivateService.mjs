@@ -27,8 +27,29 @@ export function privateLeaguePoolOptions(database,projectRef){
   throw Error('Reviewed project-specific restricted database configuration required');
  return {host:database.host,port:5432,database:'postgres',user:database.user,password:database.password,
   ssl:{rejectUnauthorized:true,ca:database.ca},application_name:'hardwood-private-beta',
-  max:6,connectionTimeoutMillis:5000,statement_timeout:15000,query_timeout:20000,lock_timeout:2500,
-  idle_in_transaction_session_timeout:60000,idleTimeoutMillis:30000,keepAlive:true};
+  max:6,connectionTimeoutMillis:5000,query_timeout:20000,
+  ...(database.transport==='session-pooler'?{}:{statement_timeout:15000,lock_timeout:2500,idle_in_transaction_session_timeout:60000}),
+  idleTimeoutMillis:30000,keepAlive:true};
+}
+/** Supavisor session connections may not honor startup parameters. Each
+ * checked-out lease explicitly applies and verifies server-side timeouts using
+ * the session mode documented by Supabase. Refuse the lease on any mismatch. */
+const durationMs=value=>{
+ const m=/^(\d+(?:\.\d+)?)\s*(ms|s|min|h)?$/.exec(String(value??''));
+ return m?Number(m[1])*({ms:1,s:1000,min:60000,h:3600000}[m[2]??'ms']):NaN;
+};
+export function createVerifiedSessionTimeoutPool(pool){
+ if(typeof pool?.connect!=='function')throw Error('Session pool required');
+ return {async connect(){
+  const c=await pool.connect();
+  try{
+   await c.query("SELECT set_config('statement_timeout','15000ms',false),set_config('lock_timeout','2500ms',false),set_config('idle_in_transaction_session_timeout','60000ms',false)");
+   const {rows}=await c.query("SELECT current_setting('statement_timeout') AS statement,current_setting('lock_timeout') AS lock,current_setting('idle_in_transaction_session_timeout') AS idle");
+   const r=rows?.[0];
+   if(rows?.length!==1||durationMs(r?.statement)!==15000||durationMs(r?.lock)!==2500||durationMs(r?.idle)!==60000)throw Error('Private session timeout verification failed');
+   return c;
+  }catch(e){c.release(e);throw Error('Private session timeout verification failed')}
+ }};
 }
 /** Single-process beta guard. trusted peer comes from host transport, never
  * arbitrary HTTP headers. Bounded memory, global quota and concurrent work.
@@ -81,12 +102,13 @@ export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin
  let origin;try{const parsed=new URL(serviceOrigin);if(parsed.protocol!=='https:'||parsed.origin!==serviceOrigin||parsed.pathname!=='/'||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error('invalid origin');origin=parsed.origin;}catch{throw Error('Explicit canonical HTTPS service origin required');}
  const opts=privateLeaguePoolOptions(database,auth?.projectRef),expectedLogin=privateLeagueLogin(database,auth?.projectRef);
  const guard=createPrivateLeagueRequestGuard({...rateLimits,now});
- let pool,runtime,poller;
+ let pool,activePool,runtime,poller;
  try{
   pool=new Pool(opts);
+  activePool=database.transport==='session-pooler'?createVerifiedSessionTimeoutPool(pool):pool;
   pool.on?.('error',()=>{try{onMetrics({databasePoolError:true})}catch{/* metrics only */}});
-  runtime=createPrivateSharedLeagueRuntime({enabled:true,auth,pool,applyCommand,projectWorld,now});
-  poller=createSharedLeagueDeadlinePoller({pool:{async connect(){if(!await restricted())throw Error('Private role verification unavailable');return pool.connect()}},advanceExpired,now,onMetrics});
+  runtime=createPrivateSharedLeagueRuntime({enabled:true,auth,pool:activePool,applyCommand,projectWorld,now});
+  poller=createSharedLeagueDeadlinePoller({pool:{async connect(){if(!await restricted())throw Error('Private role verification unavailable');return activePool.connect()}},advanceExpired,now,onMetrics});
  }catch{
   if(pool?.end)try{void Promise.resolve(pool.end()).catch(()=>{})}catch{/* no raw driver errors */}
   throw Error('Invalid private service configuration');
@@ -94,7 +116,7 @@ export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin
  let closed=false,verifiedUntil=-1,checking;
  const restricted=async()=>{
   const at=now();if(Number.isSafeInteger(at)&&at>=0&&at<verifiedUntil)return true;
-  if(!checking)checking=verifyPrivateLeagueRole(pool,expectedLogin).then(()=>{verifiedUntil=now()+60000;return true},()=>false).finally(()=>{checking=undefined});
+  if(!checking)checking=verifyPrivateLeagueRole(activePool,expectedLogin).then(()=>{verifiedUntil=now()+60000;return true},()=>false).finally(()=>{checking=undefined});
   return checking;
  };
  return {
