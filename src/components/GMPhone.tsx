@@ -1,3 +1,5 @@
+import { privatePlayerContactAllowed,YOUTH_CONTACT_NOTICE,type YouthReviewTopic } from '../game/youthContactPolicy';
+import { YouthReviewActions } from './YouthReviewActions';
 import { ReportIssueButton } from './ReportIssue';
 import { contactTopics, gmContactAvailable, type ContactTopic } from '../game/gmCommunications';
 import { useCurrency } from './useCurrency';
@@ -9,7 +11,7 @@ import { ArrowLeft, BatteryFull, BellRing, ChevronRight, ContactRound, Mail, Mes
 import { followUpId, hasReadGMMessage, replyState, type Channel, type GMClock, type GMMessage, type Reply } from '../game/gmCommunications';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
-import { visibleMediaCase, type MediaReply } from '../game/gmMedia';
+import { visibleAdultMediaCase, type MediaReply } from '../game/gmMedia';
 import { GMNews, GMWorldNews } from './GMNews';
 import { leagueForRules } from '../data/competitions';
 import { calendarModeFor } from '../game/competitionRules';
@@ -51,7 +53,7 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ reportScreen, homeRef, messages, history, team, games, replayTeams, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, tradeConversation, onTradeAction }: {
+export function GMPhone({ reportScreen, homeRef, messages:incomingMessages, history, team, games, replayTeams, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, onYouthReview, tradeConversation, onTradeAction }: {
   reportScreen?: string;
   homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; replayTeams?: readonly Team[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
@@ -63,9 +65,12 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
   onOpenCollege?: () => void;
   onResolveRivalry?: (a:string,b:string,method:'manager'|'staff') => void;
   onContact?: (id:string,topic:ContactTopic)=>void;
+  onYouthReview?: (id:string,topic:YouthReviewTopic)=>void;
   onVerifyMedia: () => void; onMediaReply: (reply: MediaReply) => void;
   onRead: (ids: string[]) => void; onReply: (message: GMMessage, choice: Reply) => void;
 }) {
+  const protectedIds=new Set(team.roster.filter(p=>!privatePlayerContactAllowed(p)).map(p=>p.id));
+  const messages=incomingMessages.filter(m=>!(m.channel==='Texts'&&m.playerId&&protectedIds.has(m.playerId))&&!(m.meetingLink&&protectedIds.has(m.meetingLink)));
   const [newsPane, setNewsPane] = useState<'Club stories' | 'Fan feed' | 'World news'>('Club stories');
   const [view, setView] = useState<PhoneView>('Email');
   const [emailId, setEmailId] = useState<string | null>(null);
@@ -136,7 +141,8 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
   };
   const currentPerson = chatId ? personFor(chatId) : undefined;
   const currentContact = contactId ? personFor(contactId) : undefined;
-  const thread = chatId ? [...(chats.get(chatId) ?? [])].reverse() : [];
+  const protectedChat=!!currentPerson?.player&&!privatePlayerContactAllowed(currentPerson.player);
+  const thread = chatId&&!protectedChat ? [...(chats.get(chatId) ?? [])].reverse() : [];
   const textRows = [...chats].map(([id, items]) => {
     const latest = items[0];
     const reply = replyFor(latest);
@@ -155,7 +161,7 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
     { label: 'Needs reply', count: actionCount },
   ];
   const shownTexts = textRows.filter((row) => textFilter === 'All' || (textFilter === 'Unread' ? row.unreadCount > 0 : row.needsReply));
-  const media = visibleMediaCase(history, clock);
+  const media = visibleAdultMediaCase(history,team,clock);
   const emailCount = unread('Email'), textCount = unread('Texts');
   const total = emailCount + textCount;
   // One message can be both unread and awaiting a reply; count it once, as a real badge would.
@@ -163,6 +169,8 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
   const navKey = view === 'Texts' && chatId ? chatId : view === 'Contacts' && contactId ? `contact-${contactId}` : currentEmail?.id ?? view;
   const switchView = (next: PhoneView) => { setView(next); setEmailId(null); setChatId(null); setContactId(null); setTypingId(null); };
   function selectChat(id: string) {
+    const player=team.roster.find(p=>p.id===id);
+    if(player&&!privatePlayerContactAllowed(player)){openContact(id);return;}
     const items = [...(chats.get(id) ?? [])].reverse();
     const fresh = items.flatMap(unreadIds);
     // A reply that arrived since the GM last looked is "typed" in briefly, as a real thread would show it.
@@ -221,7 +229,7 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
       <span className="gm-phone-launch-label" aria-hidden="true">Phone</span>
       {Math.max(total, actionCount) > 0 && <b className="gm-phone-launch-badge" aria-hidden="true">{Math.max(total, actionCount)}</b>}
     </button>
-    {toast && createPortal(<div className="gm-phone-toast" role="status">
+    {toast && messages.some(m=>m.id===toast.id) && createPortal(<div className="gm-phone-toast" role="status">
       <button type="button" className="gm-phone-toast-open" onClick={() => openMessage(toast)}
         aria-label={`New ${toast.channel === 'Email' ? 'email' : 'text'} from ${splitSender(toast.sender).name}: ${toast.subject}. Open`}>
         <span className={`gm-phone-toast-icon gm-app-${toast.channel.toLowerCase()}`} aria-hidden="true">
@@ -291,8 +299,8 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
                 onVerify={onVerifyMedia} onReply={onMediaReply} />}
           </> : view === 'Contacts' ? currentContact ? <ContactCard person={currentContact} team={team} heading={heading}
               hasThread={chats.has(currentContact.id)} back={() => { setContactId(null); title.current?.focus(); }}
-              onTalk={onOpenTalk && currentContact.player ? closeThen(() => onOpenTalk(currentContact.id)) : undefined}
-              onMessage={() => selectChat(currentContact.id)} />
+              onTalk={onOpenTalk && currentContact.player && privatePlayerContactAllowed(currentContact.player) ? closeThen(() => onOpenTalk(currentContact.id)) : undefined}
+              onMessage={() => selectChat(currentContact.id)} history={history} season={clock.season} onYouthReview={onYouthReview?topic=>onYouthReview(currentContact.id,topic):undefined} />
           : <>
             <h3 className="gm-app-title">Contacts</h3>
             <label className="gm-sr-only" htmlFor="gm-contact-search">Find a contact</label>
@@ -303,7 +311,7 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
               <ul className="gm-phone-list">
                 {group.map((person) => <li key={person.id}><button type="button" onClick={() => openContact(person.id)}>
                   <PhoneAvatar person={person} team={team} />
-                  <span className="gm-row-main"><strong>{person.name}</strong><small>{person.role}</small></span>
+                  <span className="gm-row-main"><strong>{person.name}</strong><small>{person.role}{person.player&&!privatePlayerContactAllowed(person.player)?' · Protected contact':''}</small></span>
                   <ChevronRight size={15} aria-hidden="true" className="gm-row-chevron" />
                 </button></li>)}
               </ul>
@@ -328,7 +336,7 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
               {currentEmail.agentOffer && currentEmail.agentOffer === history.transferMarket?.offer?.id && onOpenTransfers &&
                 <button type="button" className="gm-media-verify"
                   onClick={closeThen(() => onOpenTransfers())}>Review negotiation</button>}
-              {meetingId && onOpenTalk && team.roster.some(p => p.id === meetingId) &&
+              {meetingId && onOpenTalk && team.roster.some(p => p.id === meetingId&&privatePlayerContactAllowed(p)) &&
                 <button type="button" className="gm-media-verify" onClick={closeThen(() => onOpenTalk(meetingId))}>Open one-to-one</button>}
               {currentEmail.staffLink && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenStaff)}>Open Club Staff</button>}
               {currentEmail.contractLink && <button type="button" className="gm-media-verify" onClick={closeThen(onOpenContract)}>Open Contract Offers</button>}
@@ -367,8 +375,8 @@ export function GMPhone({ reportScreen, homeRef, messages, history, team, games,
               <button type="button" className="gm-phone-icon-command gm-thread-info" onClick={() => openContact(currentPerson.id)}
                 aria-label={`View contact: ${currentPerson.name}`}><ContactRound size={15} aria-hidden="true" /></button>
             </div>
-            {thread.length === 0 && <p className="gm-phone-muted gm-thread-empty">No messages yet. Start a conversation below.</p>}
-            {onContact&&people.some(p=>p.id===currentPerson.id)&&<div className="gm-reply-options" role="group" aria-label="Start conversation">
+            {protectedChat?<p className="gm-phone-muted">{YOUTH_CONTACT_NOTICE}</p>:thread.length === 0 && <p className="gm-phone-muted gm-thread-empty">No messages yet. Start a conversation below.</p>}
+            {onContact&&!protectedChat&&people.some(p=>p.id===currentPerson.id)&&<div className="gm-reply-options" role="group" aria-label="Start conversation">
               {(Object.keys(contactTopics) as ContactTopic[]).map(topic=><button type="button" key={topic} disabled={!gmContactAvailable(history,team.id,clock,currentPerson.id)} onClick={()=>{onContact(currentPerson.id,topic);requestAnimationFrame(()=>chatEnd.current?.scrollIntoView({block:'nearest'}));}}>{contactTopics[topic]}</button>)}
             </div>}
             {thread.map((message, index) => {
@@ -485,32 +493,33 @@ function MailText({ message }: { message: GMMessage }) {
   </>;
 }
 
-function ContactCard({ person, team, heading, hasThread, back, onMessage, onTalk }: {
+function ContactCard({ person, team, heading, hasThread, back, onMessage, onTalk,history,season,onYouthReview }: {
   person: Person; team: Team; heading: RefObject<HTMLHeadingElement | null>; hasThread: boolean; back: () => void; onMessage: () => void;
-  onTalk?: () => void;
+  onTalk?: () => void; history:CareerHistory; season:number;onYouthReview?:(topic:YouthReviewTopic)=>void;
 }) {
   const { compact: formatMoney } = useCurrency();
   const player = person.player;
   const contract = player?.contract;
+  const protectedPlayer=!!player&&!privatePlayerContactAllowed(player);
   const rows: [string, string][] = player ? [
-    ['Age', String(player.age)],
+    ['Age', Number.isInteger(player.age)?String(player.age):'Unverified'],
     ...(contract ? [['Contract', `${formatMoney(contract.annualWage)} a year · ${contract.yearsRemaining} ${contract.yearsRemaining === 1 ? 'year' : 'years'} left`] as [string, string]] : []),
   ] : [['Role', person.role]];
   return <article className="gm-contact-card" aria-labelledby="gm-contact-name">
     <PhoneBack label="Contacts" back={back} />
     <div className="gm-contact-hero">
-      <PhoneAvatar person={person} team={team} large />
+      <PhoneAvatar person={person} team={team} large={!protectedPlayer} />
       <h3 ref={heading} tabIndex={-1} id="gm-contact-name">{person.name}</h3>
-      <small>{player ? `${player.position} · ${team.name}` : `${person.role} · ${team.name}`}</small>
+      <small>{player ? `${player.position} · ${team.name}${protectedPlayer?' · Age '+(Number.isInteger(player.age)?player.age:'unverified'):''}` : `${person.role} · ${team.name}`}</small>
     </div>
-    <div className="gm-contact-actions">
+    {protectedPlayer?<YouthReviewActions history={history} playerId={person.id} clubId={team.id} season={season} onReview={onYouthReview}/>:<div className="gm-contact-actions">
       <button type="button" onClick={onMessage}><MessageSquareText size={17} aria-hidden="true" /><span>View conversation</span></button>
       {onTalk && <button type="button" onClick={onTalk}><Users size={17} aria-hidden="true" /><span>One-to-one</span></button>}
-    </div>
-    {!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. Open the conversation to send a message.</p>}
-    <dl className="gm-contact-details">
+    </div>}
+    {!protectedPlayer&&!hasThread && <p className="gm-phone-muted gm-contact-note">No messages yet. Open the conversation to send a message.</p>}
+    {!protectedPlayer&&<dl className="gm-contact-details">
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-    </dl>
+    </dl>}
   </article>;
 }
 

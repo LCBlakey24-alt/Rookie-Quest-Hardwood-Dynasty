@@ -6,11 +6,12 @@ import { dutyLead, departmentMembers, type StaffDepartment } from './staffDepart
 import { coachPlayProfile, findPlayPair, playbookCall } from './playbook';
 import { getScoutReport, recruitmentScouts, requestRecruitmentReport, scoutReportArrived, shortlistIds, toggleRecruitmentShortlist, SHORTLIST_LIMIT, type ScoutFocus } from './recruitment';
 import { setPlays, type SetPlay, type TacticalSettings } from './tactics';
+import { adultAtRecordedSeason,privatePlayerContactAllowed } from './youthContactPolicy';
 import { staffReviewStyle } from './staffTemperament';
 
 type Base = {id:string;clubId:string;personId:string;name:string;season:number;game:number;subject:string;body:string;options:Record<Reply,string>};
 export type RecurringContact = Base & (
-  {kind:'player';topic:'morale'|'form'|'role'|'positive'} |
+  {kind:'player';topic:'morale'|'form'|'role'|'positive';adultContactVerified?:true} |
   {kind:'coach';play:SetPlay} |
   {kind:'scout';targetId:string;targetName:string;focus:ScoutFocus}
 );
@@ -32,7 +33,7 @@ export function recurringContacts({team,department,tactics,rotation,market,histo
   const base=(id:string,name:string,subject:string,body:string,options:Record<Reply,string>):Base=>({id:`recurring:${team.id}:${season}:${game}:${id}`,clubId:team.id,personId:id,name,season,game,subject,body,options});
   const playerContact=():RecurringContact|undefined=>{
     const room=roomState(comm,team,season);
-    const ranked=team.roster.filter(p=>!p.injury&&allowed(p.id)&&!room.players[p.id]?.pledge&&!room.players[p.id]?.request)
+    const ranked=team.roster.filter(p=>privatePlayerContactAllowed(p)&&!p.injury&&allowed(p.id)&&!room.players[p.id]?.pledge&&!room.players[p.id]?.request)
       .map(p=>{
         const recent=room.players[p.id]?.recent??[],avg=recent.length?recent.reduce((s,n)=>s+n,0)/recent.length:undefined;
         const priority=playerPersonality(p).priority;
@@ -50,7 +51,7 @@ export function recurringContacts({team,department,tactics,rotation,market,histo
       priority==='loyalty'?'Just checking in, boss. How do you think I’m fitting in with the group?':
       'I want to keep improving. Anything you want me focusing on over the next few games?';
     const options={support:'I hear you. Keep working and let’s review how things go.',accountability:'I need you to show me consistency. Earn the opportunity through your performances.'};
-    return {...base(p.id,p.name,topic==='role'?'My role':topic==='morale'?'Checking in':topic==='form'?'My recent form':'Looking ahead',body,options),kind:'player',topic};
+    return {...base(p.id,p.name,topic==='role'?'My role':topic==='morale'?'Checking in':topic==='form'?'My recent form':'Looking ahead',body,options),kind:'player',topic,adultContactVerified:true};
   };
   const coachContact=():RecurringContact|undefined=>{
     const member=dutyLead(department,'lineup').member;
@@ -83,7 +84,7 @@ export function recurringContacts({team,department,tactics,rotation,market,histo
 }
 export function recurringMessages(history:CareerHistory,team:Team,clock:GMClock,department?:StaffDepartment):GMMessage[] {
   const staff=new Set(departmentMembers(department).map(s=>s.id));
-  return records(history.gmCommunications).filter(c=>c.clubId===team.id&&c.season<=clock.season).map(c=>{
+  return records(history.gmCommunications).filter(c=>c.clubId===team.id&&c.season<=clock.season&&(c.kind!=='player'||(team.roster.some(p=>p.id===c.personId)?adultAtRecordedSeason(team.roster.find(p=>p.id===c.personId),clock.season,c.season):c.adultContactVerified===true))).map(c=>{
     const present=c.kind==='player'?team.roster.some(p=>p.id===c.personId):staff.has(c.personId);
     return {id:c.id,channel:'Texts',sender:c.name,playerId:c.personId,date:`Season ${c.season} · Game ${c.game}`,subject:c.subject,body:c.body,archived:!present||expired(c,clock),quiet:!present||expired(c,clock),options:c.options};
   });
@@ -95,7 +96,7 @@ export function replyToRecurring(ctx:Context,messageId:string,choice:Reply){
   let nextHistory=history,nextTeam=team,nextTactics=tactics,trustChange=0,moraleChange=0,body='';
   const support=choice==='support';
   if(c.kind==='player'){
-    const p=team.roster.find(p=>p.id===c.personId);if(!p)return null;
+    const p=team.roster.find(p=>p.id===c.personId);if(!p||!adultAtRecordedSeason(p,clock.season,c.season))return null;
     const priority=playerPersonality(p).priority,close=priority==='loyalty'||priority==='security';
     const positive=close===support,old=playerTrust(history,p.id),next=cap(old+(positive?2:close?-2:1),-30,30);
     const mood=cap(p.morale+(positive?2:close?-1:1),1,99);

@@ -1,3 +1,5 @@
+import { adultAtRecordedSeason,privatePlayerContactAllowed,type YouthReviewTopic } from '../game/youthContactPolicy';
+import { YouthReviewActions } from './YouthReviewActions';
 import { useRef, useState } from 'react';
 import { ArrowRight, HeartHandshake, MessagesSquare, Target, Users } from 'lucide-react';
 import type { Player, Team } from '../types/basketball';
@@ -15,6 +17,7 @@ type Props = {
   onStyleTalk: (id:string,target:OffensiveRole,approach:StyleApproach,serial:number)=>void;
   assignedRoles?: Record<string,OffensiveRole>;
   onTalk: (id: string, action: TalkAction, serial: number, partner?: string) => void;
+  onYouthReview?: (id:string,topic:YouthReviewTopic)=>void;
   onContracts: () => void; onTactics: () => void; onTrade?: (id: string) => void; onMarket?: (id: string) => void;
 };
 const signed = (value: number) => value > 0 ? '+' + value : String(value);
@@ -40,7 +43,7 @@ export function DressingRoom(props: Props) {
       <aside aria-label="Team directory" className="room-directory">
         <h3>Players <span>{team.roster.length}</span></h3>
         {team.roster.map(p => <button type="button" key={p.id} aria-pressed={focused.id === p.id}
-          aria-label={'Meet ' + p.name} onClick={() => select(p.id)}>
+          aria-label={(privatePlayerContactAllowed(p)?'Meet ':'Review protected contact: ') + p.name} onClick={() => select(p.id)}>
           <PlayerPortrait team={team} player={p} decorative compact />
           <span>{p.name}<small data-urgent={room.players[p.id]?.request || undefined}>{status(p)}</small></span>
           <b>{p.position}</b>
@@ -56,7 +59,7 @@ export function DressingRoom(props: Props) {
   </section>;
 }
 
-function Meeting({ team, player: p, room, history, onTalk, onStyleTalk, assignedRoles, blocked, canPlay, onContracts, onTactics, onTrade, onMarket }: Props & {player: Player}) {
+function Meeting({ team, player: p, room, history, onTalk, onStyleTalk, assignedRoles, blocked, canPlay, onContracts, onTactics, onTrade, onMarket,onYouthReview }: Props & {player: Player}) {
   const profile = playerPersonality(p);
   const row = room.players[p.id];
   const minutes = row?.recent ?? [];
@@ -70,7 +73,7 @@ function Meeting({ team, player: p, room, history, onTalk, onStyleTalk, assigned
   const eligible = team.roster.filter(m => canPair(room, p, m));
   const [partnerId, setPartner] = useState('');
   const mate = eligible.find(x => x.id === partnerId) ?? eligible[0];
-  const entries = room.events.filter(e => e.playerId === p.id || e.partnerId === p.id);
+  const entries = room.events.filter(e => adultAtRecordedSeason(p,room.season,e.season)&&(e.playerId === p.id || e.partnerId === p.id));
   const direct = entries.find(e => e.playerId === p.id);
   const canMove = request && onTrade && !p.loan && !p.nextSeasonContract && p.contract?.yearsRemaining !== 0;
   const inactive = !canPlay || Boolean(p.injury) || p.contract?.yearsRemaining === 0;
@@ -79,6 +82,11 @@ function Meeting({ team, player: p, room, history, onTalk, onStyleTalk, assigned
     : direct?.body ?? profile.voice;
   const historyEntries = entries.filter(e => e.body !== say);
   const act = (kind: TalkAction) => onTalk(p.id, kind, room.serial, kind === 'paired' ? mate?.id : undefined);
+  if(!privatePlayerContactAllowed(p))return <article className="room-meeting" aria-label={'Protected contact: '+p.name}>
+    <h3>{p.name} · supervised review</h3>
+    <YouthReviewActions history={history} playerId={p.id} clubId={team.id} season={room.season} onReview={!blocked&&onYouthReview?topic=>onYouthReview(p.id,topic):undefined}/>
+    <div className="room-links"><button type="button" onClick={onTactics}>Open Tactics <ArrowRight size={15}/></button><button type="button" onClick={onContracts}>Review contracts <ArrowRight size={15}/></button></div>
+   </article>;
   return <article className="room-meeting" aria-label={'One-to-one with ' + p.name}>
     <div className="room-hero">
       <div className="room-emblem"><TeamLogo club={team} teamId={team.id} teamName={team.name} size={190} decorative /></div>

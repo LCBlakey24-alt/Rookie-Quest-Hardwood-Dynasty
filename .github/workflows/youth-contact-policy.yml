@@ -1,0 +1,41 @@
+name: Youth contact safeguarding browser
+on:
+  pull_request:
+    paths:
+      - 'src/game/youthContactPolicy.ts'
+      - 'src/game/gmCommunications.ts'
+      - 'src/game/recurringConversations.ts'
+      - 'src/components/GMPhone.tsx'
+      - 'src/components/DressingRoom.tsx'
+      - 'src/components/YouthReviewActions.tsx'
+      - 'test/browser/youth_contact_policy.py'
+      - '.github/workflows/youth-contact-policy.yml'
+jobs:
+  protected-contact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'playwright==1.62.0'
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify protected player, neutral referral and adult messages
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/youth-contact-preview.log 2>&1 &
+          for attempt in {1..40}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/youth_contact_policy.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Youth-contact-previews
+          path: /tmp/youth-contact-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,3 +1,4 @@
+import { privatePlayerContactAllowed } from './youthContactPolicy';
 import type { Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import type { GMClock, GMMessage } from './gmCommunications';
@@ -112,11 +113,13 @@ export function contractEmail(history: CareerHistory, team: Team, clock: GMClock
   if (!offer || offer.closed === 'withdrawn' || !visibleContractReply(offer, clock)) return;
   const expired = !contractNegotiationOpen(offer, clock, availableMarket(history, team)) && offer.closed !== 'signed';
   const status = offer.closed === 'signed' ? 'signed' : expired ? 'expired' : offer.reply.kind;
+  const contact=team.roster.find(p=>p.id===offer.playerId)??availableMarket(history,team).find(e=>e.player.id===offer.playerId)?.player;
+  const safeguarded=!privatePlayerContactAllowed(contact);
   const subject = status === 'signed' ? 'Contract signed' : status === 'expired' ? 'Contract offer expired'
     : offer.reply.kind === 'accept' ? 'Contract terms accepted' : offer.reply.kind === 'counter' ? 'Contract counteroffer' : 'Contract offer declined';
   return { id: `contract-offer-${offer.number}-${status}`, channel: 'Email', contractLink: true,
-    sender: offer.playerName, date: `Season ${offer.sent.season} · Contract correspondence`, subject,
-    body: status === 'signed' ? `${describe(offer.terms, money)}. Starts Season ${offer.startsSeason}.`
+    sender: safeguarded?'Club registration office':offer.playerName, date: `Season ${offer.sent.season} · Contract correspondence`, subject,
+    body: safeguarded? `${offer.playerName}: formal registration correspondence via club office. Status: ${subject}. ${describe(offer.terms,money)}.${offer.reply.kind==='counter'?' Counter terms: '+describe(offer.reply.terms,money)+'.':''} Any required guardian/approved representative review must be arranged by the office; this message is not private contact or approval.` : status === 'signed' ? `${describe(offer.terms, money)}. Starts Season ${offer.startsSeason}.`
       : status === 'expired' ? 'This offer is no longer active. No contract was signed with your club.'
         : `${offer.reply.reason} ${offer.reply.kind === 'counter' ? `Counter: ${describe(offer.reply.terms, money)}.` : 'No contract has been signed.'}` };
 }
