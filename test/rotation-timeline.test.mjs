@@ -46,3 +46,4 @@ test('timeline changes the actual live five and falls back when eligibility chan
  assert.equal(liveMinutesPlayed(live,'home').get(incoming),1);
  assert.deepEqual(selectLiveFive(match,live,'home'),swapped.minutes[1]);
 });
+test('lineup drawing uses real league court ratios and three point geometry',async()=>{const {lineupGeometry}=await load('lineupGeometry');const f=lineupGeometry('bristol-breakers'),n=lineupGeometry('nabl-test');assert.equal(f.width,28);assert.equal(f.height,15);assert.equal(f.arc,6.75);assert.ok(Math.abs(n.width-28.6512)<.0001);assert.equal(n.arc,23.75*.3048);assert.equal(n.corner,3*.3048);});

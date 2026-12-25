@@ -19,6 +19,13 @@ with sync_playwright() as pw:
    button('Playbook').click()
    return page.get_by_role('article',name='Basketball playbook')
   box=playbook()
+  button('Lineup').click()
+  court=page.get_by_role('img',name='FIBA regulation basketball court')
+  expect(court).to_be_visible()
+  expect(page.get_by_role('button',name='Starter ',exact=False)).to_have_count(5)
+  rect=court.bounding_box()
+  assert 1.70 < rect['width']/rect['height'] < 1.90,rect
+  page.screenshot(path=f'/tmp/hardwood-rotation-previews/court-{width}x{height}.png')
   button('Manual minutes').click()
   entry=page.get_by_role('spinbutton',name=' expected minutes',exact=False).first
   expect(entry).to_be_visible()
