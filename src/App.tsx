@@ -929,8 +929,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
   const sponsorSeats = arenaCapacity(selectedTeam, leagueName, arena.levels.seating, arena.site.extraSeats);
   const sponsorMarket = useMemo<SponsorMarket>(()=>({ seed: rngSeed, season: currentSeason, clubId: selectedTeam.id, competition: leagueName, reputation: selectedTeam.reputation,
-    seats: sponsorSeats, played: phoneClock.clubGamesPlayed, total: clubGameCount, today: trainingToday }),
-  [rngSeed,currentSeason,selectedTeam.id,leagueName,selectedTeam.reputation,sponsorSeats,phoneClock.clubGamesPlayed,clubGameCount,trainingToday]);
+    seats: sponsorSeats, attendance: arena.last?.attendance, played: phoneClock.clubGamesPlayed, total: clubGameCount, today: trainingToday }),
+  [rngSeed,currentSeason,selectedTeam.id,leagueName,selectedTeam.reputation,sponsorSeats,arena.last?.attendance,phoneClock.clubGamesPlayed,clubGameCount,trainingToday]);
   useEffect(()=>{
     if(!careerOpen||pendingMatch||isSimulating)return;
     const current=careerHistory.arenas?.[selectedTeam.id];

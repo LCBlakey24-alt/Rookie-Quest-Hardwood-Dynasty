@@ -93,13 +93,12 @@ test('partners pay for each home game exactly once, more for a win, and stop whe
   assert.ok(validArena(once));
   assert.equal(night(sold, true, 3).last.partners, undefined, 'a deal that has run out pays nothing');
   assert.deepEqual(deals.heldSpots(sold.partners, 3), {});
-  // Leaving early costs six games, only if the club can pay.
+  // Existing agreed expiry remains binding. No cancellation or replacement before it expires.
   const left = deals.endDeal(sold, at, deal.id);
-  assert.equal(left.balance, sold.balance - 2400);
-  assert.deepEqual(deals.heldSpots(left.partners, 1), {});
-  assert.equal(deals.endDeal(left, at, deal.id), left);
-  assert.equal(deals.endDeal({ ...sold, balance: 2399 }, at, deal.id).balance, 2399);
-  assert.ok(deals.offersFor(left.partners, at).every(({ spot }) => spot !== 'replays'), 'the freed place waits for the next round');
+  assert.equal(left,sold);
+  assert.equal(deals.endDeal({ ...sold, balance: 2399 }, at, deal.id).balance,2399);
+  assert.ok(deals.offersFor(left.partners, at).every(({ spot }) => spot !== 'replays'));
+  assert.ok(deals.offersFor(left.partners, market({season:3})).some(o=>o.spot==='replays'&&o.sponsor===deal.sponsor), 'expired partner gets renewal opportunity');
 });
 
 test('a signed logo is drawn in the place the company asked for, and nowhere else', () => {
@@ -213,4 +212,80 @@ test('dated replies survive market refresh, reserve place, expire without auto-s
     break;
   }
   assert.ok(got);
+});
+
+
+test('late uniform and floor deals include at least one full future season; fixed expiry and payment survive reload',()=>{
+  for(const played of [0,1,6,18,23]) {
+    for (let seed=0;seed<20;seed++) {
+      const at=market({played,seed,today:20700+played*7}), start=openingArena();
+      for(const offer of deals.offersFor(undefined,at)) {
+        const signed=deals.signOffer(start,at,offer.id), row=signed.partners.deals[0], fixed=deals.fullSeasonPlacement(offer.spot);
+        assert.equal(row.until,at.season+offer.seasons-1+(fixed&&played>0?1:0));
+        assert.deepEqual(row.agreed,{version:1,seasons:offer.seasons,gamesPlayed:played,signedDay:at.today});
+        const restored=deals.normalisePartners(JSON.parse(JSON.stringify(signed.partners)));
+        assert.deepEqual(restored,signed.partners);
+        const end=market({season:row.until,played:0});
+        assert.equal(deals.endDeal(signed,end,row.id),signed);
+        assert.equal(deals.heldSpots(restored,row.until)[row.spot],row.sponsor);
+        assert.ok(!deals.offersFor(restored,end).some(o=>o.spot===row.spot));
+        assert.equal(deals.partnerIncome(restored,row.until,false),row.perGame);
+        assert.equal(deals.partnerIncome(restored,row.until+1,true),0);
+        assert.equal(deals.heldSpots(restored,row.until+1)[row.spot],undefined);
+      }
+    }
+  }
+});
+
+test('a delayed counteroffer crosses first game and keeps quoted seasons and price; minimum runs a full season after signing',()=>{
+  for(let seed=0;seed<100;seed++) {
+    const at=market({seed,today:20700}),start=openingArena();
+    const offer=deals.offersFor(undefined,at).find(o=>o.spot==='front');
+    const asked=deals.askForMore(start,at,offer.id),row=asked.partners.negotiations[0];
+    const next={...at,played:1,today:row.dueDay,attendance:1800,reputation:90};
+    const book=deals.settleSponsorNegotiations(asked.partners,next);
+    const returned=deals.offersFor(book,next).find(o=>o.id===offer.id);
+    if(!returned)continue;
+    assert.equal(returned.seasons,offer.seasons);
+    assert.equal(returned.signing,book.negotiations[0].reply==='firm'?offer.signing:Math.max(10,Math.round(offer.signing*1.15/10)*10));
+    const signed=deals.signOffer({...asked,partners:book},next,offer.id);
+    assert.equal(signed.partners.deals[0].until,offer.seasons+1);
+    assert.equal(signed.balance,asked.balance+returned.signing);
+    assert.equal(deals.signOffer(signed,next,offer.id),signed);
+    return;
+  }
+  assert.fail('no returning negotiation');
+});
+
+test('previously signed legacy terms and ended history retain their dates and amounts; malformed new durations are rejected',()=>{
+  const old={id:'1-old',sponsor:'bankshot',spot:'front',from:1,until:1,signing:100,perGame:120,winBonus:10};
+  const at=market({played:12,today:20800}),offer=deals.offersFor(undefined,at).find(o=>o.spot==='front');
+  const newDeal=deals.signOffer(openingArena(),at,offer.id).partners.deals[0];
+  const malformed={...newDeal,id:'invalid',until:newDeal.from};
+  const priorEnded={...old,id:'ended',spot:'leg',ended:{season:1,round:0}};
+  const book=deals.normalisePartners({deals:[old,priorEnded,newDeal,malformed],answers:{}});
+  assert.deepEqual(book.deals,[old,priorEnded,newDeal]);
+  const unchanged={...openingArena(),partners:book};
+  assert.equal(deals.endDeal(unchanged,market(),old.id),unchanged);
+  assert.equal(deals.heldSpots({deals:[old,priorEnded],answers:{}},1).front,'bankshot');
+  assert.equal(deals.heldSpots({deals:[old,priorEnded],answers:{}},2).front,undefined);
+  // Imported overlapping rows cannot duplicate income or visual ownership of one slot.
+  assert.equal(deals.partnerIncome({deals:[old,{...old,id:'duplicate-spot',sponsor:'away-fare'}],answers:{}},1,false),120);
+});
+
+test('season value scales by actual audience, placement and league prestige, without retroactive repricing',()=>{
+  const price=o=>o.signing+o.perGame*12;
+  const at=market({seats:2000,attendance:1000,reputation:60}),first=deals.offersFor(undefined,at).find(o=>o.spot==='front');
+  const same=p=>deals.offersFor(undefined,{...at,...p}).find(o=>o.id===first.id);
+  assert.ok(price(first)>=500&&price(first)<10000);
+  assert.ok(price(same({attendance:1800}))>price(first));
+  assert.equal(price(same({seats:5000})),price(first),'empty seats alone do not increase a known audience');
+  assert.ok(price(same({reputation:85}))>price(first));
+  const major=market({competition:'NABL',seats:20000,attendance:16000,reputation:85,total:82});
+  const pro=deals.offersFor(undefined,major).find(o=>o.spot==='badge');
+  assert.ok(pro.signing+41*pro.perGame>price(first)*10);
+  assert.ok(pro.signing+41*pro.perGame<=2001000);
+  const signed=deals.signOffer(openingArena(),at,first.id);
+  assert.equal(deals.partnerIncome(signed.partners,at.season,false),first.perGame);
+  assert.deepEqual(deals.heldSpots(signed.partners,at.season),{front:first.sponsor});
 });

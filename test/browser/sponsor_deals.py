@@ -28,7 +28,9 @@ with sync_playwright() as pw:
     shot = lambda name, what=page: SHOTS and what.screenshot(path=f'{SHOTS}/{name}.png')
 
     def open_sponsors():
-        button('Board & Finance', menu).click()
+        if not button('Arena Management', menu).is_visible():
+            button('Club', menu).click()
+        button('Arena Management', menu).click()
         button('Sponsors', office).click()
         expect(sponsors).to_be_visible()
 
@@ -95,10 +97,10 @@ with sync_playwright() as pw:
     expect(sponsors.locator('tbody tr')).to_have_count(3)
     expect(sponsors.locator('article')).to_have_count(0)
 
-    # Changing your mind about leaving costs nothing.
-    button(f"End the deal with {names['centre']}", sponsors).click()
-    expect(sponsors).to_contain_text(re.compile('Pay £[\\d,]+ to end it'))
-    button('Keep it', sponsors).click()
+    # Binding printed sponsorship terms cannot be ended or instantly replaced.
+    expect(sponsors.get_by_role('button',name=re.compile('End the deal|End early|to end it'))).to_have_count(0)
+    expect(sponsors.get_by_text('Fixed term',exact=True)).to_have_count(3)
+    expect(sponsors).to_contain_text('No early replacement')
     assert pounds(balance()) == before + fees
 
     # Play a home game. The floor carries the company on both sides of centre court, and the shirt has the other.

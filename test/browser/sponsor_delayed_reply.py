@@ -28,7 +28,9 @@ with sync_playwright() as pw:
     shot = lambda name, what=page: SHOTS and what.screenshot(path=f'{SHOTS}/{name}.png')
 
     def open_sponsors():
-        button('Board & Finance', menu).click()
+        if not button('Arena Management', menu).is_visible():
+            button('Club', menu).click()
+        button('Arena Management', menu).click()
         button('Sponsors', office).click()
         expect(sponsors).to_be_visible()
 
