@@ -30,7 +30,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_role("heading", name="Minutes and starters")).to_be_visible()
     first = page.get_by_role("combobox", name="First player")
     expect(first).not_to_be_visible()
-    page.get_by_text("Compare squad players", exact=True).click()
+    button("Player roles").click()
     expect(first).to_be_visible()
     expect(first.locator('option')).to_have_count(10)
     expect(first.locator('option').filter(has_text="Finn Gallagher")).to_have_count(0)

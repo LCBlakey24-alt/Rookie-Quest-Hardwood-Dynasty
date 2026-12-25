@@ -18,6 +18,7 @@ import { physicalProfile, heightFeetInches } from '../game/physicalProfile';
 import { secondaryPositions } from '../game/positionFamiliarity';
 import { detailedSkills } from '../game/courtSkills';
 import { ProfileAttributes } from './ProfileAttributes';
+import { courtTendencies,tendencyLabels,type TendencyKey } from '../game/courtTendencies';
 import { PlayerAbilityBadges } from './PlayerAbilityBadges';
 import { PlayerImpactCard } from './PlayerImpactCard';
 import { GameShotChart } from './GameShotChart';
@@ -44,7 +45,7 @@ export type ProfileRoom = {
   blocked?: boolean;
 };
 const priorityIcons = { minutes: Clock3, security: ShieldCheck, winning: Trophy, loyalty: Handshake };
-const sections = ['Overview', 'Attributes', 'Badges', 'Stats', 'Game Log'] as const;
+const sections = ['Overview', 'Attributes', 'Tendencies', 'Badges', 'Stats', 'Game Log'] as const;
 export function PlayerProfileScreen({ data, team, player, back, room }: {
   data: ProfileData; team: Team; player: Player; back: () => void; room?: ProfileRoom;
 }) {
@@ -211,6 +212,7 @@ export function PlayerProfileScreen({ data, team, player, back, room }: {
           </div>
         </>
       )}
+      {section==='Tendencies'&&<article className="gm-profile-card" aria-label="Court tendencies"><h3>How they play</h3><dl className="gm-profile-metrics">{(Object.entries(courtTendencies(player)) as [TendencyKey,number][]).map(([key,value])=><div key={key}><dt>{tendencyLabels[key]}</dt><dd>{value}/99</dd></div>)}</dl><p>Commitment favours the coached sequence. Creativity favours improvised reads. Team-first decisions favour passing to available teammates rather than creating a shot alone.</p><p className="muted">These are preferences, not shooting or basketball IQ ratings. They influence the new tactical systems; ability and defence still determine outcomes.</p></article>}
       {section === 'Badges' && <PlayerAbilityBadges player={player} />}
       {section === 'Attributes' && <ProfileAttributes player={player} ratings={ratings} currentRole={role} />}
       {(section === 'Stats' || section === 'Game Log') && <div className="gm-profile-filters">

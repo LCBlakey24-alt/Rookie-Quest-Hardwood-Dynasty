@@ -18,18 +18,20 @@ const old={id:'trip',clubId:team.id,season:1,scoutId:'scout',scout:'Scout',count
 test('older regional confidence is separate from actual coverage and old findings do not fabricate attributes',()=>{
  const markup=render({...history,regionalScouting:[old]});
  assert.match(markup,/82% estimate confidence/);
- assert.match(markup,/0 of 45 individual attributes/);
+ assert.match(markup,/0 of 48 individual attributes/);
  assert.match(markup,/Older regional report recorded only an overall estimate/);
  assert.match(markup,/Left-hand handling<\/dt><dd>Unknown/);
  assert.match(markup,/Left corner three<\/dt><dd>Unknown/);
+ assert.match(markup,/Plan commitment<\/dt><dd>Unknown/);
 });
 test('recorded attributes are current, old named values are stale and unscouted other fields remain unknown',()=>{
  const stored={...history,recruitmentReports:[{playerId:player.id,focus:'Spacing',author:'Scout',season:0,gamesPlayed:2,bands:[{skill:'corner',low:30,high:40}]}]};
  assert.match(render(stored),/30–40 \(Season 0 · stale\)/);
- assert.match(render(stored),/0 of 45 individual attributes/);
+ assert.match(render(stored),/0 of 48 individual attributes/);
  const attributes=observeAttributes(player,fullAttributeKeys,8,'recorded');
  const updated=render({...stored,regionalScouting:[{...old,findings:[{...old.findings[0],attributes}]}]});
- assert.match(updated,/45 of 45 individual attributes/);
+ assert.match(updated,/48 of 48 individual attributes/);
  assert.doesNotMatch(updated,/Left-hand handling<\/dt><dd>Unknown/);
  assert.doesNotMatch(updated,/Left corner three<\/dt><dd>Unknown/);
+ assert.doesNotMatch(updated,/Plan commitment<\/dt><dd>Unknown/);
 });

@@ -4,8 +4,8 @@ import { callDefensiveFoul, collegeBonus, personalFoulLimit, playerFoulCount, ty
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
 import { physicalCourtEffects, physicalProfile } from './physicalProfile';
 import { recordPlayTrip, type PlaybookReport } from './playbookReport';
-import { findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
-import type { SetPlay } from './tactics';
+import { applicableSetPlay, usesPlayPair, findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
+import { chooseFeaturedPlay, validPlayFrequency, type SetPlay } from './tactics';
 import { impactCollector, type ImpactLoss, type TripEvidence } from './playerImpact';
 import { chooseCourtSpot, detailedShotContest, detailedSkills, dribbleDecision, handSkills, passType, spotRatings } from './courtSkills';
 import { newShotLine, playerSkills, preferenceMismatchCost, recordShotQuality, recordShotSpot, resolvedRole, shotZones, type PlayerSkills, type ShotLine, type ShotZone } from './playerSkills';
@@ -15,6 +15,8 @@ import { derivePlayerAttributes } from './playerAttributes';
 import type { PreparationEdge } from './managerRoutine';
 import type { PlayerBoxScore, MatchPeriod } from './simulateGame';
 import type { TacticalSettings } from './tactics';
+import { courtTendencies } from './courtTendencies';
+import { priorityScorers, priorityShotWeight } from './scoringPriority';
 import type { RotationPlan, Team } from '../types/basketball';
 
 import { courtRatingLoss, type CourtStrain } from './matchWorkload';
@@ -30,7 +32,7 @@ type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean, rimFinishes: boolean, benchOrder?: string[]) {
+function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean, rimFinishes: boolean, benchOrder?: string[], activateTendencies=false) {
   const plans = new Map(side.rotation.map((r) => [r.playerId, r]));
   const pool = side.team.roster.flatMap((p) => {
     const plan = plans.get(p.id);
@@ -46,7 +48,7 @@ function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVe
     const body = physicalMatchups && detailed ? physicalProfile(p, detailed.traits) : undefined;
     const physical = body ? physicalCourtEffects(body) : undefined;
     const rim = rimFinishes && body && detailed ? { body, ratings: rimFinishingRatings(p, skills.finish, detailed.traits, body) } : undefined;
-    return [{ id: p.id, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id], side.rolePreferenceVersion===1),
+    return [{ id: p.id, tendencies:version>=7&&activateTendencies ? courtTendencies(p) : undefined, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id], side.rolePreferenceVersion===1),
       wear: side.strain ? courtRatingLoss(p, side.strain[p.id] ?? 0) : 0,
       sharpness: (p.form - 70) * .001 + (side.talkSharpness?.[p.id] ?? 0) - (side.rolePreferenceVersion===1 ? preferenceMismatchCost(p,side.tactics.playerRoles?.[p.id]) : 0) - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
   });
@@ -164,7 +166,7 @@ function callPlay(off: Court, def: Court, trip: Trip, usage: (player: Active) =>
   const attack = teamIq(off.players), defence = teamIq(def.players);
   const second = trip.origin === 'again' && trip.rebounder && trip.rebounder !== lead && rng() < .52 ? trip.rebounder : undefined;
   const cast = castPlay(lead, off.players, usage, rng, second), guards = matchUps(cast, def.players);
-  let when = chooseSituation(trip.origin, off.tactics, def.tactics, rng);
+  let when = chooseSituation(trip.origin, validPlayFrequency(off.tactics.setPlayFrequency)===undefined ? off.tactics : {...off.tactics,setPlay:call}, def.tactics, rng);
   let id = second ? 'putback' as const : choosePlan(cast, when, off.tactics, def.tactics.defensiveStyle, call, rng);
   const opening = chooseOpening(courtPlan(id), when, rng);
   let first: RecordedPlay['first'];
@@ -174,10 +176,10 @@ function callPlay(off: Court, def: Court, trip: Trip, usage: (player: Active) =>
   return { plan, cast, guards, when, first, look, defence, drawn };
 }
 
-function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, trip: Trip, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter, lead = 0) {
-  const play = version >= 5 ? playbookCall(off.tactics.setPlay) : undefined;
-  const star = starPlayer(off);
-  const usage = (p: Active) => p.weight * playShooterWeight(play, p.role, p.position) *
+function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, trip: Trip, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter, lead = 0, play?: SetPlay) {
+  const priorities=version>=5?priorityScorers(off.players,off.tactics):[];
+  const star = priorities.length?null:starPlayer(off);
+  const usage = (p: Active) => p.weight * priorityShotWeight(priorities.includes(p),priorities.length>0) * playShooterWeight(play, p.role, p.position) *
     (off.tactics.offensiveFocus === 'Transition' && p.detailed ? clamp(1 + (p.detailed.traits.speedOffBall + p.detailed.traits.acceleration - 144 - 2 * p.wear) * .006, .55, 1.45) : 1) *
     (p === star ? 1.36 : 1) *
     (off.tactics.usageFocus === 'Guards' && ['PG','SG'].includes(p.position) ? 1.25 : 1) *
@@ -369,10 +371,10 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
   return false;
 }
 
-function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, origin: Origin, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter, lead = 0): Origin {
+function possession(off: Court, def: Court, advantage: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, origin: Origin, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter, lead = 0, play?: SetPlay): Origin {
   const trip: Trip = { origin, next: 'whistle' };
   for (let i = 0; i < 3; i++) {
-    if (!attempt(off, def, advantage, rng, version, collectShotQuality, trip, observe, evidence, foul, lead)) return trip.next;
+    if (!attempt(off, def, advantage, rng, version, collectShotQuality, trip, observe, evidence, foul, lead, play)) return trip.next;
     const offensive = weighted(off.players, (p) => p.weight * (Math.max(10, p.skills.offensiveBoard - p.wear + (p.physical?.boxOut ?? 0))) ** 2, rng);
     const defensive = weighted(def.players, (p) => p.weight * (Math.max(10, p.skills.defensiveBoard - p.wear + (p.physical?.boxOut ?? 0))) ** 2, rng);
     const crash = off.tactics.reboundingFocus === 'Crash Boards' ? .055 : off.tactics.reboundingFocus === 'Get Back' ? -.045 : 0;
@@ -395,20 +397,20 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
 }
 
 export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true, physicalMatchups = false, rimFinishes = false, resolveOvertimeTie = true): MatchPeriod {
-  const h = buildSide('home', home, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.home);
-  const a = buildSide('away', away, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.away);
+  const activateTendencies=[home,away].some(({tactics})=>tactics.offensiveRotation!==undefined||validPlayFrequency(tactics.setPlayFrequency)!==undefined);
+  const h = buildSide('home', home, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.home,activateTendencies);
+  const a = buildSide('away', away, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.away,activateTendencies);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
   const playbook: PlaybookReport | undefined = trackPlaybook && version >= 5 ? { home: {}, away: {} } : undefined;
-  const configured = (court: Court) => {
-    const play = playbookCall(court.tactics.setPlay);
-    const pairAvailable = play && playbook && window?.trackOnCourtPair
+  const configured = (court: Court, opposition: Court, play = applicableSetPlay(playbookCall(court.tactics.setPlay), opposition.tactics.defensiveStyle)) => {
+    const pairAvailable = play && usesPlayPair(play) && playbook && window?.trackOnCourtPair
       ? Boolean(findResolvedPlayPair(play, court.players, ({ line, role, position }) => ({ id: line.playerId, role, position })))
       : undefined;
     return { call: play ?? 'No set play' as const, pairAvailable };
   };
-  const hPlan = configured(h), aPlan = configured(a);
+  const hPlan = configured(h,a), aPlan = configured(a,h);
   const carried = window?.gameScore ? window.gameScore.home - window.gameScore.away : 0;
   const totals = (court: Court) => court.rows.reduce((sum, p) => sum + p.line.points, 0);
   let origin: Origin = 'start';
@@ -418,18 +420,21 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
       ...(playbook ? { play: { fieldGoals: 0, targetShots: 0, coachFitShots: 0 } } : {}),
     } : undefined;
     const margin = version >= 6 ? carried + totals(h) - totals(a) : 0;
+    const candidate = version>=5 && plan.call!=='No set play' ? plan.call : undefined;
+    const selected = chooseFeaturedPlay(candidate,offence.tactics.setPlayFrequency,rng);
+    const chosenPlan = selected===candidate ? plan : {call:'No set play' as const,pairAvailable:undefined};
     const sink = window?.observe;
     const observe: PlayObserver | undefined = sink && ((text, score, action) =>
       sink(text, score, { ...action, defence: defence.tactics.defensiveStyle }));
-    origin = possession(offence, defence, advantage, rng, version, collectShotQuality, origin, observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty } : undefined, side === 'home' ? margin : -margin);
+    origin = possession(offence, defence, advantage, rng, version, collectShotQuality, origin, observe, trip, window?.fouls ? { counts: window.fouls, end: side === 'home' ? 'away' : 'home', personal: window.personal, collegeFouls: window.collegeFouls, penalty: window.penalty } : undefined, side === 'home' ? margin : -margin, selected);
     if (trip) collector?.record(side, trip);
-    if (playbook && trip?.play) recordPlayTrip(playbook[side], plan.call,
-      trip.points, trip.loss?.kind === 'turnover', trip.play, plan.pairAvailable);
+    if (playbook && trip?.play) recordPlayTrip(playbook[side], chosenPlan.call,
+      trip.points, trip.loss?.kind === 'turnover', trip.play, chosenPlan.pairAvailable);
   };
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      runTrip('home', h, a, window?.neutralVenue ? 0 : .016, window?.personal ? configured(h) : hPlan);
-      if (a.players.length && h.players.length) runTrip('away', a, h, 0, window?.personal ? configured(a) : aPlan);
+      runTrip('home', h, a, window?.neutralVenue ? 0 : .016, window?.personal ? configured(h,a) : hPlan);
+      if (a.players.length && h.players.length) runTrip('away', a, h, 0, window?.personal ? configured(a,h) : aPlan);
     }
   }
 

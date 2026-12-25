@@ -60,7 +60,7 @@ import { advanceDraft, draftComplete, startDraft } from './game/nablDraft';
 import { availableRookieRights, claimRookie, NABL_ROSTER_LIMIT, rosterWithRookies } from './game/nablDraftRoster';
 import { CollegeScreen } from './components/CollegeScreen';
 import { collegeTeams } from './data/collegeTeams';
-import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
+import { activeCollegeYear, recapCollegeSeason, collegeOverview, collegeScheduleFor, collegeSeasonFor, reportCollegeProspect, reportDraftProspect, simulateCollegeFixture, toggleCollegeWatch } from './game/collegeCompetition';
 import { MAX_POSTSEASON_PASSES, hasPlayIn, isIB2Rules, isBSBLRules, isEuropeRules, isPlayInGame, quarterLength, regulationPeriods, usesIdentifiedFixtures, calendarModeFor } from './game/competitionRules';
 import { ContractOffers } from './components/ContractOffers';
 import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from './game/contractNegotiation';
@@ -148,7 +148,6 @@ import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { LeagueLeadersPanel } from './components/LeagueLeadersPanel';
 import { openingManagedPreferences, type StyleApproach } from './game/playerRoleFit';
 import type { OffensiveRole } from './game/playerSkills';
-import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
 import { ScheduleScreen } from './components/ScheduleScreen';
@@ -794,7 +793,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     onShortlist: id => setCareerHistory(previous => toggleRecruitmentShortlist(previous, pool, id)),
     onReport: (playerId, scoutId, focus) => setCareerHistory(previous => requestRecruitmentReport(previous, {
       playerId, scoutId, focus, market: pool, department: routine.department, season: currentSeason, gamesPlayed: phoneClock.clubGamesPlayed,
-      requestedAt: !champion && preparationDue ? phoneClock : undefined,
+      requestedAt: !champion && preparationDue ? phoneClock : undefined, comparisonRoster:selectedTeam.roster,
     })),
   });
   const contractContext = { team: selectedTeam, clubs: teams, history: marketHistory, clock: phoneClock,
@@ -1211,7 +1210,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
-      tactics: defaultTactics, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
+      tactics: {...defaultTactics,offensiveRotation:'Balanced read & react'}, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
       managerRoutine: openingRoutine, pendingMatch: null,
     };
     try {
@@ -1927,7 +1926,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setSelectedTeamState(team);
     setRotationPlan(createDefaultRotation(team));
     setRoutine(returningDepartment ? { ...defaultRoutine, department: returningDepartment } : defaultRoutine);
-    setTactics(defaultTactics);
+    setTactics({...defaultTactics,offensiveRotation:'Balanced read & react'});
     setTrainingFocus('Balanced');
     setTrainingMonth(undefined);
     setTrainingSelectedDate(undefined);
@@ -2725,6 +2724,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           lotteryWeights={nablLotteryWeights(careerHistory, currentSeason)}
           proFinished={Boolean(champion)} collegeFinished={collegeDraftFinished} state={draftState} managedId={selectedTeam.id}
           clubNames={new Map(effectiveTeams.map(club=>[club.id,club.name]))} clubs={effectiveTeams} reports={collegeState.reports}
+          scouts={recruitmentScouts(routine.department).map(({id,name})=>({id,name}))} onScout={(playerId,scoutId)=>{if(!draftState)return;const prospect=draftState.prospects.find(p=>p.player.id===playerId&&!draftState.selections.some(x=>x.playerId===playerId));if(!prospect||isSimulating||simulationLock.current)return;setCareerHistory(history=>({...history,collegeBasketball:reportDraftProspect(collegeSeasonFor(history.collegeBasketball,collegeYear),prospect,scoutId,routine.department,selectedTeam.roster)}));}}
           archive={careerHistory.nablDraftArchive ?? []} rights={careerHistory.nablRookieRights ?? []}
           canClaim={selectedTeam.roster.length < NABL_ROSTER_LIMIT && returningTeam(selectedTeam).roster.length < NABL_ROSTER_LIMIT} busy={isSimulating} notice={draftNotice}
           onStart={() => {
@@ -2761,7 +2761,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           watch={(id) => setCareerHistory(history => ({ ...history,
             collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, collegeYear), id, collegePrograms) }))}
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
-            reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
+            reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department, selectedTeam.roster) }))} />}
         {activeView === 'Free Agents' && <FreeAgentsScreen viewportCapacity={rosterPageCapacity} key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
           market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive} approvedWageLimit={replacementWageLimit(careerHistory,selectedTeam)}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
@@ -2901,7 +2901,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onRotationChange={setRotationPlan}
             onTacticsChange={setTactics}
           />
-          <PlayerRolesPanel team={selectedTeam} tactics={tactics} onChange={setTactics} />
           </>
         )}
         {activeView === 'Schedule' && advanceCalendarPanel}

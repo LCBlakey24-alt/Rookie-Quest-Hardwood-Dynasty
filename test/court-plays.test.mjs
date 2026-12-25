@@ -102,7 +102,18 @@ test('the engine runs plays that fit the moment, the defence and the call', () =
   assert.ok(mix({ setPlay: 'Corner Kickout' }, {})('driveAndKick') > plain('driveAndKick') * 1.5);
   assert.ok(mix({ setPlay: 'Early Outlet' }, {})('fastBreak') > plain('fastBreak'));
   assert.ok(mix({ offensiveFocus: 'Inside' }, {})('postUp') > plain('postUp'));
-  assert.deepEqual(courtPlanIds.filter(id => !(plain(id) + zone(id) + press(id))), [], 'every play in the library is used');
+  const preferences=[['Spain Pick-and-Roll','spainPickAndRoll'],['Double Drag','doubleDrag'],['Stagger Screens','staggerScreen'],['High-Low Post','highLow'],['Hammer','hammer']];
+  const rotations=[['5-Out Pass, Cut & Replace','fiveOutCutFill'],['5-Out Screen Away','fiveOutScreenAway'],['4-Out 1-In Motion','fourOutMotion'],['Continuity Ball Screen','continuityScreen']];
+  const extra=new Set([...preferences,...rotations].map(([,id])=>id));
+  assert.deepEqual(courtPlanIds.filter(id => !extra.has(id) && !(plain(id) + zone(id) + press(id))), [], 'every default play in the library is used');
+  for(const [setPlay,id] of preferences){
+    assert.equal(plain(id)+zone(id)+press(id),0,`${id} remains opt-in for old careers`);
+    assert.ok(mix({setPlay,setPlayFrequency:100},{}) (id)>.25,`${id} is run as a real recorded call`);
+  }
+  for(const [offensiveRotation,id] of rotations){
+    assert.equal(plain(id)+zone(id)+press(id),0,`${id} remains opt-in for old careers`);
+    assert.ok(mix({offensiveRotation,setPlayFrequency:0},{}) (id)>.25,`${id} is run as recorded motion`);
+  }
 });
 
 test('each recorded play names the ten on the floor, the shooter, the last passer and what was read', () => {

@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { collegeClassLabels, collegeConferences, type CollegeTeam } from '../data/collegeTeams';
 import { clubCulture } from '../data/clubCulture';
 import { collegeCandidates, collegeOverview, collegeWinner, type CollegeCandidate, type CollegeFixture, type CollegeSeason, type CollegeRecap } from '../game/collegeCompetition';
+import { ScoutAssessmentCard } from './ScoutAssessmentCard';
 import { recruitmentScouts } from '../game/recruitment';
 import type { StaffDepartment } from '../game/staffDepartment';
 
@@ -141,7 +142,7 @@ export function CollegeScreen({teams,schedule,state,department,busy,notice,previ
           <td>{appearances?[row.points,row.rebounds,row.assists].map(n=>(n/appearances).toFixed(1)).join(' / '):'—'}</td>
           <td><button className="secondary-action" aria-label={`${watched?'Unwatch':'Watch'} ${player.name}`} onClick={()=>watch(player.id)}
             disabled={busy||!watched&&state.watch.length>=12}>{watched?'Unwatch':'Watch'}</button></td>
-          <td>{report?<><strong>{report.low}–{report.high}</strong><br/><small>{report.author} · {report.reviewedGames} games</small></>:null}
+          <td>{report?<><strong>{report.low}–{report.high}</strong><br/><small>{report.author} · {report.reviewedGames} games</small><details><summary>Written assessment</summary><ScoutAssessmentCard assessment={report.assessment} author={report.author}/></details></>:null}
             {watched&&availableScout&&appeared(appearances,report?.reviewedGames)&&
               <button className="secondary-action" aria-label={`Scout ${player.name}`} disabled={busy} onClick={()=>scout(row,availableScout)}>{report?'Refresh':'Request'}</button>}</td>
         </tr>;

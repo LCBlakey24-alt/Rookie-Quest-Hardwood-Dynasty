@@ -1,7 +1,9 @@
 import type { Position } from '../types/basketball';
 import { courtPlan, courtPlanIds, parts, type CourtPlan, type CourtPlanId, type Look, type Opening, type Option, type Part, type RecordedPlay, type Situation } from './courtActions';
 import { shotZones, type OffensiveRole, type PlayerSkills, type ShotZone } from './playerSkills';
-import type { SetPlay, TacticalSettings } from './tactics';
+import { offensiveRotation, validPlayFrequency, type SetPlay, type TacticalSettings } from './tactics';
+import { playNotes } from './playbook';
+import { tendencyChoiceWeight, type CourtTendencies } from './courtTendencies';
 
 // How a team decides what to run and how five basketball brains carry it out. The match engine calls these once a trip and
 // records the answers; the court only ever draws what was recorded. Basketball IQ never makes a shot go in by itself. It
@@ -10,7 +12,7 @@ import type { SetPlay, TacticalSettings } from './tactics';
 
 type Rng = () => number;
 /** What these rules need to know about a player who is on the floor. */
-export type Mind = { id: string; position: Position; role: OffensiveRole; iq: number; skills: PlayerSkills };
+export type Mind = { id: string; position: Position; role: OffensiveRole; iq: number; skills: PlayerSkills; tendencies?: CourtTendencies };
 export type Cast<T extends Mind = Mind> = Record<Part, T>;
 /** How the ball came to this team. `start` is a new minute, when nobody told the engine what came before. */
 export type Origin = 'start' | 'basket' | 'board' | 'steal' | 'loose' | 'whistle' | 'again';
@@ -64,6 +66,20 @@ const called: Record<SetPlay, Partial<Record<CourtPlanId, number>>> = {
   'Corner Kickout': { driveAndKick: 4, highPickAndRoll: 1.5, horns: 1.5, zoneOverload: 1.6, zoneFlash: 1.3 },
   'High Pick-and-Roll': { highPickAndRoll: 4.5, sidePickAndRoll: 2, horns: 2 },
   'Early Outlet': { giveAndGo: 1.4, handOff: 1.3, flareScreen: 1.2 },
+  'Side Pick-and-Roll': {sidePickAndRoll:5, highPickAndRoll:1.3},
+  'Pick-and-Pop': {pickAndPop:6, horns:1.4},
+  'Dribble Hand-off': {handOff:5, backdoor:1.3},
+  'Give-and-Go': {giveAndGo:5, backdoor:1.3},
+  'Pin-down': {pinDown:5, flareScreen:1.3},
+  'Flare Screen': {flareScreen:6, pinDown:1.3},
+  'Backdoor Cut': {backdoor:6, giveAndGo:1.2},
+  'Post Split': {postUp:5, horns:1.3},
+  'Isolation': {isolation:5},
+  'Horns': {horns:5, highPickAndRoll:1.3},
+  'Zone Flash': {zoneFlash:5},
+  'Zone Overload': {zoneOverload:5},
+  'Press Break': {pressBreak:5},
+  'Spain Pick-and-Roll': {spainPickAndRoll:5}, 'Double Drag': {doubleDrag:5}, 'Stagger Screens': {staggerScreen:5}, 'High-Low Post': {highLow:5}, 'Hammer': {hammer:5},
 };
 const focus: Record<TacticalSettings['offensiveFocus'], Partial<Record<CourtPlanId, number>>> = {
   Inside: { postUp: 2.2, giveAndGo: 1.3, backdoor: 1.4, flareScreen: .5, pickAndPop: .6 },
@@ -86,13 +102,22 @@ function planWeight(id: CourtPlanId, plan: CourtPlan, cast: Cast, attack: Tactic
     : id === 'driveAndKick' ? share(corner.skills.corner, 52, 20) : 1;
   const usage = attack.usageFocus === 'Star Player' && (id === 'isolation' || id === 'pinDown') ? 1.6 : attack.usageFocus === 'Bigs' && (id === 'postUp' || id === 'horns') ? 1.8
     : attack.usageFocus === 'Guards' && (id === 'highPickAndRoll' || id === 'handOff' || id === 'pinDown') ? 1.2 : 1;
-  return plan.weight * fit * usage * (focus[attack.offensiveFocus][id] ?? 1) * (call ? called[call][id] ?? 1 : 1) * (defence === 'Zone' && !plan.against ? zoned[id] ?? 1 : 1);
+  return (plan.weight || (call && playNotes[call].plan===id ? 5 : 0)) * fit * usage * (focus[attack.offensiveFocus][id] ?? 1) * (call ? called[call][id] ?? 1 : 1) * (defence === 'Zone' && !plan.against ? zoned[id] ?? 1 : 1);
 }
 
 /** The play a team runs with these five, against this defence, at this moment. */
 export function choosePlan(cast: Cast, when: Situation, attack: TacticalSettings, defence: TacticalSettings['defensiveStyle'], call: SetPlay | undefined, rng: Rng): CourtPlanId {
   const roll = rng();
-  if (when === 'break') return defence === 'Press' && roll < .5 ? 'pressBreak' : 'fastBreak';
+  if (call && validPlayFrequency(attack.setPlayFrequency)!==undefined && (when==='set'||when==='early')) {
+    const id=playNotes[call].plan, plan=courtPlan(id);
+    if (id!=='fastBreak' && (!plan.against || plan.against.includes(defence))) return id;
+  }
+  if (when === 'break') return defence === 'Press' && roll < (call === 'Press Break' ? .85 : .5) ? 'pressBreak' : 'fastBreak';
+  if (defence==='Man-to-Man' && (when==='set'||when==='early') && (!call || validPlayFrequency(attack.setPlayFrequency)===undefined)) {
+    const system=offensiveRotation(attack.offensiveRotation);
+    const motion:Partial<Record<ReturnType<typeof offensiveRotation>,CourtPlanId>>={'5-Out Pass, Cut & Replace':'fiveOutCutFill','5-Out Screen Away':'fiveOutScreenAway','4-Out 1-In Motion':'fourOutMotion','Continuity Ball Screen':'continuityScreen'};
+    if(motion[system] && roll < (call ? .5 : .76)) return motion[system]!;
+  }
   const usable = courtPlanIds.filter(id => id !== 'fastBreak' && id !== 'putback' && !(when === 'again' && id === 'pressBreak'));
   return pick(usable, id => planWeight(id, courtPlan(id), cast, attack, defence, call), rng);
 }
@@ -127,13 +152,14 @@ export type Choice = { option: number; zone: ShotZone; seen: boolean; good: bool
 
 /** Reads the defence and picks the shot. `appetite` is how much a player and their tactics want a shot from there. */
 export function chooseOption<T extends Mind>(plan: CourtPlan, cast: Cast<T>, look: Look, defence: number, appetite: (player: T, zone: ShotZone, option: Option) => number, rng: Rng): Choice {
-  const iq = cast[plan.reader].iq, seen = rng() < readChance(iq, defence);
+  const reader=cast[plan.reader];
+  const iq = reader.iq, seen = rng() < readChance(iq, defence);
   // Leaving the script needs somebody who has seen it before.
   const invention = seen ? clamp((iq - 62) / 14, .1, 2) : .1;
   const all = plan.options.flatMap((option, index) => {
     const whole = Object.values(option.zones).reduce((sum, n) => sum + n, 0), good = option.beats.includes(look);
     const sense = seen ? good ? 1 : .16 : good ? .55 : index === 0 ? 1.5 : 1;
-    return shotZones.flatMap(zone => option.zones[zone] ? [{ option: index, zone, good, weight: option.weight * option.zones[zone] / whole * sense * (option.improvised ? invention : 1) * mix[zone] * appetite(cast[option.by], zone, option) }] : []);
+    return shotZones.flatMap(zone => option.zones[zone] ? [{ option: index, zone, good, weight: option.weight * option.zones[zone] / whole * sense * (option.improvised ? invention : 1) * mix[zone] * tendencyChoiceWeight(reader.tendencies,index===0,!!option.improvised,option.by===plan.reader) * appetite(cast[option.by], zone, option) }] : []);
   });
   const { option, zone, good } = pick(all, item => item.weight, rng);
   return { option, zone, good, seen };

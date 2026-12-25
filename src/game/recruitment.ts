@@ -1,6 +1,7 @@
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
 import type { GMClock } from './gmCommunications';
-import type { Position } from '../types/basketball';
+import { scoutAssessment, type ScoutAssessment } from './scoutAssessment';
+import type { Player, Position } from '../types/basketball';
 import {coreAttributeKeys,fullAttributeKeys,observeAttributes,physicalObservation,type AttributeBand,type PhysicalObservation} from './scoutingAttributes';
 import { playerSkills, type Skill } from './playerSkills';
 import { departmentMembers, type StaffDepartment } from './staffDepartment';
@@ -21,6 +22,7 @@ export type ScoutReport = {
   attributes?:AttributeBand[]; physical?:PhysicalObservation;
   overallBand?: { low:number; high:number };
   potentialBand?: { low:number; high:number };
+  assessment?:ScoutAssessment;
   background?: { role: string; club?: string; confidence: 'tentative' | 'moderate' };
   health?: { note: string; confidence: 'tentative' | 'moderate' };
 };
@@ -72,7 +74,7 @@ function bias(key: string, width: number) {
 }
 
 export function requestRecruitmentReport(history: CareerHistory, args: {
-  market: FreeAgentEntry[]; playerId: string; scoutId: string; focus: ScoutFocus; department?: StaffDepartment; season: number; gamesPlayed: number; requestedAt?: GMClock;
+  market: FreeAgentEntry[]; playerId: string; scoutId: string; focus: ScoutFocus; department?: StaffDepartment; season: number; gamesPlayed: number; requestedAt?: GMClock; comparisonRoster?:readonly Player[];
 }): CareerHistory {
   const entry = args.market.find(({ player }) => player.id === args.playerId);
   const player = entry?.player;
@@ -98,9 +100,11 @@ export function requestRecruitmentReport(history: CareerHistory, args: {
   const healthNote = player.injury?.gamesRemaining && availabilityCertainty >= 57
     ? 'The scout flagged a possible current injury concern.'
     : availabilityCertainty >= 67 ? 'No current concern was reported to the scout.' : 'Current fitness could not be verified.';
+  const observed= args.focus==='Complete'?observeAttributes(player,fullAttributeKeys.filter(key=>!coreAttributeKeys.includes(key as Skill)),radius,`${player.id}:${scout.id}:${args.season}:${args.gamesPlayed}:${args.requestedAt?.day??0}`):[];
+  const assessment=scoutAssessment([...bands.map(({skill:key,low,high})=>({key,low,high})),...observed],Math.round((scout.scouting+scout.evaluation)/2),potentialBand,args.comparisonRoster,player);
   const report: ScoutReport = { playerId: player.id, focus: args.focus, author: scout.name,
-    season: args.season, gamesPlayed: args.gamesPlayed, bands, overallBand, potentialBand,
-    ...(args.focus==='Complete'?{attributes:observeAttributes(player,fullAttributeKeys.filter(key=>!coreAttributeKeys.includes(key as Skill)),radius,`${player.id}:${scout.id}:${args.season}:${args.gamesPlayed}:${args.requestedAt?.day??0}`),
+    season: args.season, gamesPlayed: args.gamesPlayed, bands, overallBand, potentialBand, assessment,
+    ...(args.focus==='Complete'?{attributes:observed,
       physical:physicalObservation(player)}:{}),
     ...(args.requestedAt ? { requestedAt: args.requestedAt } : {}),
     background: { role: scout.scouting + bias(`${player.id}:${scout.id}:role`, 9) >= 50 ? player.archetype : 'Role not established', ...(entry?.departure?.club ? { club: entry.departure.club } : {}), confidence },

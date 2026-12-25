@@ -1,0 +1,86 @@
+.detailed-playbook{display:grid;gap:.55rem;min-width:0;align-content:start}
+.playbook-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.playbook-heading,.playbook-tabs,.playbook-choices{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.playbook-heading{justify-content:space-between}.playbook-heading label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;max-width:100%}
+.playbook-heading select{max-width:100%;min-width:min(12rem,100%)}.detailed-playbook h3{margin:0}
+.playbook-copy{display:grid;gap:.35rem}.playbook-copy p,.playbook-visual p{margin:0}.playbook-copy a{color:#ffc58c;text-decoration:underline}
+.playbook-visual{display:grid;grid-template-columns:minmax(0,2fr) minmax(14rem,1fr);align-items:center;gap:.8rem}
+.playbook-caption{display:grid;gap:.5rem;align-content:center;min-width:0}
+.playbook-diagram{width:100%;height:min(37vh,390px);display:block}
+.playbook-choices{justify-content:start}.playbook-tabs button,.playbook-choices button{min-height:2.4rem}
+.role-comparison,.role-editor{display:grid;gap:.4rem;min-width:0}
+.role-comparison .option-row{justify-content:start}
+.role-comparison .player-rating-table{margin:0}
+.role-editor p{margin:0}
+.tactics-scoring .scoring-priority{grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));align-items:start}
+.tactics-scoring .scoring-priority>small,.tactics-scoring .scoring-priority>.option-row{grid-column:1/-1;justify-content:start}
+@media(max-width:700px) and (orientation:portrait){.playbook-visual{grid-template-columns:1fr}.playbook-diagram{height:clamp(170px,35vh,300px)}}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+  /* Match narrow touch/fine-pointer navigation only while in the focused tactics views. */
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]){grid-template-columns:minmax(0,1fr);padding-inline:.5rem}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar{padding:.2rem .4rem;min-height:0}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar:not(.mobile-nav-is-open) .sidebar-nav,
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar-quick-help,
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar-collapse-toggle{display:none}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .gm-mobile-menu{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;padding:.3rem .5rem;color:var(--ui-11);background:var(--ui-4);border:1px solid var(--ui-line-strong)}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar .gm-sidebar-controls{margin:0;justify-content:space-between}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar .sidebar-nav{max-height:min(50dvh,26rem);overflow:auto}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .content-area{padding-block:.2rem!important;padding-inline:0}
+  /* Calendar/Advance are accessible on the explicit Club controls tab, not clipped. */
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .gm-calendar-strip{display:none}
+  :root[data-text-size="100"] .tactics-screen[data-tactics-focus]{gap:.25rem}
+  :root[data-text-size="100"] .tactics-screen[data-tactics-focus]>.screen-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0;margin:0;border:0}
+  :root[data-text-size="100"] .tactics-screen[data-tactics-focus] .tactics-view-tabs{gap:.2rem}
+  :root[data-text-size="100"] .tactics-screen[data-tactics-focus] .tactics-view-tabs button{min-height:44px;padding:.15rem .4rem}
+  :root[data-text-size="100"] .tactics-screen[data-tactics-focus] :is(.detailed-playbook,.tactics-scoring,.player-rating-panel){padding:.35rem;gap:.25rem;margin:0}
+  .playbook-toolbar{gap:.25rem;flex-wrap:nowrap}
+  .playbook-heading{flex:1 1 auto;min-width:0}
+  .playbook-heading label{font-size:.8rem;gap:.15rem}
+  .playbook-heading .chip{display:none}
+  .playbook-heading select{min-width:0;width:min(100%,12rem);min-height:44px}
+  .playbook-tabs,.playbook-choices{gap:.2rem}
+  .playbook-tabs button,.playbook-choices button{min-height:44px;padding:.15rem .4rem}
+  .playbook-diagram{height:min(44vh,205px)}
+  .playbook-visual{grid-template-columns:minmax(0,1.55fr) minmax(12rem,1fr);gap:.35rem}
+  .playbook-caption{gap:.25rem}
+  .playbook-caption p,.playbook-copy p{font-size:.82rem;line-height:1.2}
+  .playbook-copy{grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem .5rem}
+  .playbook-copy .play-frequency{grid-row:span 4}
+  .playbook-copy a{font-size:.8rem}
+  .tactics-scoring .scoring-priority{grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem}
+  .role-comparison .player-rating-table :is(th,td){padding:.1rem .3rem}
+  .role-comparison .player-rating-table th small{font-size:.75rem}
+}
+
+/* Beat the branded office's compact rules explicitly only for this paged workspace.
+   Keep all meaningful control targets at 44px; remove redundant title/signature
+   decoration rather than crop content. */
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+  :root[data-text-size="100"] .club-branded .gm-career-view:has(.tactics-screen[data-tactics-focus]) .gm-game-signature,
+  :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus]>.screen-heading{display:none}
+  :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus]{gap:.25rem;align-content:start}
+  :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] :is(.detailed-playbook,.tactics-scoring,.player-rating-panel){padding:.35rem;gap:.25rem;margin:0}
+  :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .panel>h3{margin:0;line-height:1.1}
+  :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] :is(.playbook-tabs,.playbook-choices,.scoring-priority) button{min-height:44px;padding:.15rem .4rem}
+  :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] select{min-height:44px}
+  :root[data-text-size="100"] .club-branded .gm-career-view .playbook-heading label{flex-wrap:nowrap;white-space:nowrap;font-size:.8rem;gap:.3rem}
+  :root[data-text-size="100"] .club-branded .gm-career-view .playbook-heading select{width:min(12rem,100%);min-width:8rem}
+  :root[data-text-size="100"] .club-branded .gm-career-view .playbook-copy{align-items:start}
+  .tactics-screen[data-tactics-focus] .playbook-diagram{height:min(39vh,205px)}
+  .tactics-screen[data-tactics-focus] .player-rating-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .tactics-screen[data-tactics-focus] .player-rating-panel>.role-comparison,
+  .tactics-screen[data-tactics-focus] .player-rating-panel>.role-editor{grid-column:1/-1}
+  .tactics-screen[data-tactics-focus] .role-comparison{grid-template-columns:minmax(15rem,1fr) minmax(0,1.6fr);grid-template-rows:auto auto;align-items:start}
+  .tactics-screen[data-tactics-focus] .role-comparison>.option-row{display:grid;gap:.2rem;min-width:0}
+  .tactics-screen[data-tactics-focus] .role-comparison>.option-row label{display:grid;gap:.1rem;min-width:0}
+  .tactics-screen[data-tactics-focus] .role-comparison>.option-row select{width:100%;max-width:100%}
+  .tactics-screen[data-tactics-focus] .role-comparison>.player-rating-table{grid-column:2;grid-row:1/3}
+  .tactics-screen[data-tactics-focus] .role-comparison>.playbook-choices{grid-column:1;grid-row:2}
+  .tactics-screen[data-tactics-focus] .role-comparison>.playbook-choices button{min-width:0}
+  .tactics-screen[data-tactics-focus] .role-editor{grid-template-columns:minmax(15rem,1fr) minmax(0,1.5fr)}
+  .tactics-screen[data-tactics-focus] .role-editor>p{grid-column:2;grid-row:1/3;font-size:.88rem}
+}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .sidebar{padding-block:.05rem}
+  :root[data-text-size="100"] .app-shell:has(.tactics-screen[data-tactics-focus]) .content-area{padding-block:0!important}
+}

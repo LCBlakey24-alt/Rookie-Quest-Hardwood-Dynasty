@@ -3,6 +3,22 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version:'0.1.9',
+    title:'Expanded basketball playbook',
+    date:'2026-12-25',
+    pages:[{title:'Coaching depth',changes:[
+      'Choose 21 featured set plays, including screening, cuts, post, isolation, zone attacks and press break.',
+      'New calls change recorded plan selection and shot preferences without guaranteeing a successful possession.',
+      'The Tactics playbook shows original diagrams, alternative defensive reads, personnel fit, risk and coaching references.',
+      'Adjust set-play frequency from 0–100% in Tactics, Coach Live and charged timeouts; Auto retains the original weighting.',
+      'Choose five default offensive systems: balanced, 5-out cut and replace, 5-out screen away, 4-out 1-in motion and continuity ball screen. These control real movement when no set is called.',
+    ]},{title:'Scouting and scoring',changes:[
+      'Player profiles include plan commitment, improvisation and team-first tendencies, with scouting ranges for other clubs and actual effects on the new tactical decisions.',
+      'Scouts record written strengths, concerns and a future-peak projection, including college draft assessments and cautious comparisons with current teammates.',
+      'Choose inside or outside scoring emphasis, top three available scorers or up to five specific targets without forcing bad shots.',
+    ]}],
+  },
+  {
     version: '0.1.8',
     title: 'Your club at practice',
     date: '2026-12-25',
