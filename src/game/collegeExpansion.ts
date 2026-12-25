@@ -73,9 +73,9 @@ export function divisionOverview(teams:DivisionSchool[], schedule:CollegeFixture
     const pairs=ids.slice(-12);
     for(let i=0;i<12;i+=2)openingSlots.push({id:'div-opening-'+label+'-'+i/2,pair:[pairs[i],pairs[i+1]],rank:rank.get(pairs[i])!});
   }
-  const slots=[...fixedSlots,...openingSlots].sort((a,b)=>a.rank-b.rank);
+  const slots:{id:string;rank:number;pair?:[string,string]}[]=[...fixedSlots,...openingSlots].sort((a,b)=>a.rank-b.rank);
   if(slots.length!==64)throw Error('Invalid national bracket');
-  const resolved=slots.map(s=>'pair' in s?match(s.id,s.pair[0],s.pair[1],'opening',1,'National opening round'):s.id);
+  const resolved=slots.map(s=>s.pair?match(s.id,s.pair[0],s.pair[1],'opening',1,'National opening round'):s.id);
   if(next.length)return report('National opening round');
   const bracketOrder=[0,15,7,8,3,12,4,11,1,14,6,9,2,13,5,10];
   let remaining=Array.from({length:4},(_,region)=>bracketOrder.map(i=>resolved[i*4+(i%2===0?region:3-region)]!)).flat();

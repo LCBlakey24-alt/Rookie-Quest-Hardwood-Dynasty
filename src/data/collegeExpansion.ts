@@ -14,7 +14,7 @@ const suffixes = ['Cedar Institute','River Academy','Summit College','Stonebridg
 const positions = ['PG','SG','SF','PF','C'] as const;
 const styles: Player['archetype'][] = ['Floor General','Sharpshooter','Two-Way Wing','Stretch Big','Rim Protector','Sixth Man','Slasher','Lockdown Defender','Glass Cleaner','Playmaking Big'];
 export type DivisionPlayer = CollegePlayer & { birthYear:number; birthBeforeSeptember:boolean; firstEnrollmentYear:number; highSchoolClassYear:number; seasonsUsed:number };
-export type DivisionSchool = CollegeTeam & { divisionConferenceId:string; roster:DivisionPlayer[] };
+export type DivisionSchool = Omit<CollegeTeam,'roster'> & { divisionConferenceId:string; roster:DivisionPlayer[] };
 
 export function collegeEligibilityRemaining(p:Pick<DivisionPlayer,'birthYear'|'birthBeforeSeptember'|'firstEnrollmentYear'|'seasonsUsed'>, year:number, exhaustedBefore2026=false) {
   if (![p.birthYear,p.firstEnrollmentYear,p.seasonsUsed,year].every(Number.isInteger) || p.seasonsUsed<0 || exhaustedBefore2026 || year<p.firstEnrollmentYear) return 0;
