@@ -387,7 +387,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const pagedDashboard = activeView === 'Dashboard' && rosterPageCapacity > 0;
   const pagedRecruitment = ['Free Agents','Transfer market'].includes(activeView) && rosterPageCapacity > 0;
   const pagedOffice = activeView === 'GM Office' && rosterPageCapacity > 0;
-  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice;
+  const pagedInbox = activeView === 'Inbox' && rosterPageCapacity > 0;
+  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox;
   const [dashboardPage,setDashboardPage] = useState<DashboardPage>('Match day');
   const dashboardShows = (page: DashboardPage) => activeView === 'Dashboard' && (!pagedDashboard || dashboardPage === page);
   const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
@@ -2256,7 +2257,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
     <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2560,8 +2561,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         )}
         {activeView === 'Dashboard' && <div hidden={!dashboardShows('Kits')}><ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} /></div>}
         {activeView === 'Inbox' && (
-          <InboxScreen
-            transferDecisions={<TransferDecisions context={tradeContext} book={transfers} onReview={id => {
+          <InboxScreen key={selectedTeam.id} pageCapacity={pagedInbox ? rosterPageCapacity : 0}
+            transferDecisions={<TransferDecisions pageCapacity={pagedInbox ? rosterPageCapacity : 0} context={tradeContext} book={transfers} onReview={id => {
               const read = messages.filter(message => id ? message.transferLink === id : message.agentOffer).map(message => message.id);
               setCareerHistory(previous => read.reduce(readGMMessage, previous));
               openTransferMarket(id);

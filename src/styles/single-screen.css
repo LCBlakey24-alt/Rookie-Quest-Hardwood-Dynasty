@@ -139,3 +139,33 @@
 .app-shell[data-paged-office] .sidebar-quick-help { margin-block:.35rem; }
 .app-shell[data-paged-office] .gm-calendar-strip { margin-bottom:.45rem; }
 .app-shell[data-paged-office] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+
+/* Inbox: one or two full messages per page, separate paginated decisions and
+   aggregate filter actions. No text ellipsis or height clipping. */
+.app-shell[data-paged-inbox] { align-items:start; }
+.app-shell[data-paged-inbox] .content-area { padding-block:.35rem .55rem; }
+.controller-input .app-shell[data-paged-inbox] .content-area { padding-block-end:4.25rem; }
+.app-shell[data-paged-inbox] .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell[data-paged-inbox] .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell[data-paged-inbox] .sidebar .nav-item { padding-block:.38rem; }
+.app-shell[data-paged-inbox] .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell[data-paged-inbox] .sidebar-quick-help { margin-block:.35rem; }
+.app-shell[data-paged-inbox] .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell[data-paged-inbox] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+.gm-inbox[data-paged] { gap:.35rem; }
+.club-branded .gm-career-view .gm-inbox[data-paged] > .screen-heading { margin:0; padding:.25rem .35rem; }
+.gm-inbox[data-paged] .screen-heading h3 { font-size:1.55rem; }
+.gm-inbox[data-paged] .inbox-sections { gap:.35rem; }
+.gm-career-view .gm-inbox[data-paged] .gm-inbox-next { padding:.45rem .7rem; }
+.gm-inbox[data-paged] .gm-inbox-next>div { width:100%; grid-template-columns:minmax(0,1fr) auto; gap:.1rem .75rem; align-items:center; }
+.gm-inbox[data-paged] .gm-inbox-next :is(.eyebrow,strong,.muted) { grid-column:1; }
+.gm-inbox[data-paged] .gm-inbox-next .gm-inbox-open { grid-column:2; grid-row:1/4; width:auto; margin:0; }
+.gm-career-view .gm-inbox[data-paged] .gm-inbox-panel { padding:.45rem .65rem; gap:.35rem; }
+.gm-inbox[data-paged] .gm-inbox-select { gap:.45rem; }
+.gm-inbox[data-paged] .gm-inbox-item { padding:.45rem 0; }
+.gm-inbox[data-paged] .gm-inbox-actions { max-width:14rem; }
+.gm-inbox[data-paged] .gm-inbox-link { font-size:.9rem; min-height:2rem; padding:.2rem .4rem; }
+.gm-inbox[data-paged] .gm-inbox-bulk { gap:.25rem; }
+.gm-inbox[data-paged] .viewport-pages { margin:0; }
+
+.gm-inbox[data-paged] .market-decisions .viewport-pages .option-button { width:auto; display:inline-flex; padding:.35rem .7rem; }
