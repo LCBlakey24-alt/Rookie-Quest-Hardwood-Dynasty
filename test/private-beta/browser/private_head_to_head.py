@@ -7,6 +7,9 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
  a,g=[b.new_page(viewport={'width':1280,'height':720},reduced_motion='reduce') for _ in range(2)]
  errors=[]
+ # Previous browser suites may have started a campaign in this same loopback
+ # harness. Reset synthetic fixtures explicitly, never a hosted endpoint.
+ assert a.request.post(URL+'/__qa/reset').ok
  for p,seat in [(a,'host'),(g,'friend')]:
   p.set_default_timeout(20000);p.on('pageerror',lambda e:errors.append(str(e)))
   p.goto(URL+'/test/private-beta/browser/harness.html?seat='+seat,wait_until='domcontentloaded')

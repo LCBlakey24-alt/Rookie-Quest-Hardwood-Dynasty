@@ -40,11 +40,11 @@ export function parseTrialConfig(env={}){
 export function makeUntimedTrialEngine({applySharedWorldCommand,projectSharedWorld}={}){
  if(typeof applySharedWorldCommand!=='function'||typeof projectSharedWorld!=='function')throw Error('Compiled engine required');
  return {
-  applyCommand(state,actorId,actionId,revision,command,now){
+  applyCommand(state,actorId,actionId,revision,command,now,receiptAuthority){
    if(command?.kind==='send-message'||command?.kind==='block-manager')return {ok:false,reason:'Manager messaging is unavailable in this private trial',state};
    if(command?.kind==='timed-days'||(state.timedDays&&(command?.kind==='start'||state.phase!=='lobby')))
     return {ok:false,reason:'Timed days are unavailable in this private trial',state};
-   return applySharedWorldCommand(state,actorId,actionId,revision,command,now);
+   return applySharedWorldCommand(state,actorId,actionId,revision,command,now,receiptAuthority);
   },
   projectWorld(state,actorId){
    if(state.timedDays&&state.phase!=='lobby')throw Error('Timed world unavailable in untimed trial');

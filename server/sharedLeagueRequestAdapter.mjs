@@ -49,6 +49,9 @@ async function bodyOf(request){
  * no async work inside callback. A DB adapter must update world+membership mirror,
  * invite hashes, receipt and fixture settlements together (unique keys in existing
  * account-foundation.sql); reject conflicting revisions; no raw rows to clients.
+ * The optional third parameter is the verified actor/action lookup. The native
+ * store returns receiptAuthority from its locked immutable ledger; legacy
+ * adapters never provide it and retain their full-history receipt behavior.
  * Treat thrown callbacks, duplicate DB keys, serialization failures or invalid storage
  * as rollback. Never implement this with independent REST writes. Reads use same lock
  * for consistency. The injected fake in tests models serialization, not DB durability.
@@ -73,6 +76,9 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
       if(request.method!==(readOnly?'GET':'POST'))return fail(405,'Unsupported method');
       let body;
       if(!readOnly){try{body=await bodyOf(request);}catch{return fail(400,'Invalid request body');}}
+      // Only this verified actor's action ID is looked up; it is not a posted
+      // account identity. Legacy stores may ignore the optional context.
+      const receiptLookup=op==='action'&&exact(body,'actionId','expectedRevision','command')&&typeof body.actionId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(body.actionId)?{actorId:actor,actionId:body.actionId}:undefined;
       return await store.transact(worldId,record=>{
         const response=(status,value,next)=>({response:reply(status,value),...(next?{next}:{})});
         const denied=()=>response(404,{error:'World or invitation unavailable'});
@@ -99,7 +105,7 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
         if(!op)return response(200,projectWorld(state,actor));
         if(op==='action'){
           if(!exact(body,'actionId','expectedRevision','command'))return response(400,{error:'Invalid action envelope'});
-          const result=applyCommand(state,actor,body.actionId,body.expectedRevision,body.command,now());
+          const result=applyCommand(state,actor,body.actionId,body.expectedRevision,body.command,now(),record.receiptAuthority);
           if(!result.ok)return response(409,{error:result.reason,view:projectWorld(state,actor)});
           return response(200,{duplicate:!!result.duplicate,view:projectWorld(result.state,actor)},result.duplicate?undefined:{...record,state:result.state});
         }
@@ -127,7 +133,7 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
         const invite=record.invites.find(i=>byToken?i.hash===digest(body.token):invitationId(i.hash)===body.inviteId);
         if(!invite||invite.redeemedBy)return denied();
         return response(200,{revision:nextState.lobby.revision},{...record,state:nextState,invites:record.invites.filter(i=>i.hash!==invite.hash)});
-      });
+      },receiptLookup);
     }catch{
       // No raw storage, auth tokens or server diagnostics leak into a response.
       return fail(503,'Private league unavailable; reconnect before retrying');

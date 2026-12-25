@@ -7,8 +7,8 @@ const host='00000000-0000-4000-8000-000000000011',friend='00000000-0000-4000-800
 const json=v=>JSON.parse(JSON.stringify(v));
 /** Strict query-client fake: models transaction snapshot/rollback, row lock serialization,
  * constraints and row counts. SQL syntax, driver encoding and role grants remain DB tests. */
-function mockPool(initial){
- let persisted={world:{id:world,host_id:host,revision:'0',engine_version:String(initial.opening.engineVersion),difficulty:initial.difficulty,phase:initial.phase,snapshot:json(initial)},members:[{account_id:host,club_id:null}],invites:[],receipts:[],fixtures:[]};
+function mockPool(initial,{recordCalls=true}={}){
+ let persisted={world:{id:world,host_id:host,revision:String(initial.lobby.revision),engine_version:String(initial.opening.engineVersion),difficulty:initial.difficulty,phase:initial.phase,snapshot:json(initial)},members:initial.lobby.managers.map(m=>({account_id:m.accountId,club_id:m.clubId??null})),invites:[],receipts:initial.receipts.map((r,i)=>({account_id:r.actorId,action_id:r.actionId,signature:r.signature,revision:String(i+1)})),fixtures:[]};
  let lock=Promise.resolve(),failure='',writes=0;
  const calls=[];
  return {calls,read:()=>structuredClone(persisted),writes:()=>writes,failNext:sql=>{failure=sql;},async connect(){
@@ -16,7 +16,7 @@ function mockPool(initial){
   const result=rows=>({rows:structuredClone(rows),rowCount:rows.length});
   const updated=()=>{dirty=true;return {rows:[],rowCount:1};};
   return {async query(sql,p=[]){
-   calls.push({sql,p});
+   if(recordCalls)calls.push({sql,p});
    if(sql==='BEGIN'){active=true;return result([]);}
    assert.ok(active,'statement outside transaction');
    if(sql.includes('FOR UPDATE')){assert.equal(sql,'SELECT id, host_id, revision, engine_version, difficulty, phase, snapshot FROM hardwood_private.worlds WHERE id=$1 FOR UPDATE');const previous=lock;lock=new Promise(ok=>{unlock=ok;});await previous;transaction=structuredClone(persisted);return result(p[0]===world?[transaction.world]:[]);}
@@ -27,7 +27,11 @@ function mockPool(initial){
    if(failure&&sql.startsWith(failure)){failure='';throw new Error('injected transaction failure');}
    if(sql.startsWith('SELECT account_id, club_id'))return result(transaction.members);
    if(sql.startsWith('SELECT token_hash,'))return result(transaction.invites);
-   if(sql.startsWith('SELECT account_id, action_id,'))return result(transaction.receipts);
+   if(sql.startsWith('SELECT account_id, action_id,')){
+    if(sql.includes('account_id=$2'))return result(transaction.receipts.filter(r=>r.account_id===p[1]&&r.action_id===p[2]));
+    if(sql.includes('LIMIT 128'))return result([...transaction.receipts].sort((a,b)=>Number(b.revision)-Number(a.revision)).slice(0,128));
+    return result(transaction.receipts);
+   }
    if(sql.startsWith('SELECT season, league,'))return result(transaction.fixtures);
    if(sql.startsWith('INSERT INTO hardwood_private.memberships')){assert.ok(!transaction.members.some(m=>m.account_id===p[1]||p[2]&&m.club_id===p[2]));transaction.members.push({account_id:p[1],club_id:p[2]});return updated();}
    if(sql.startsWith('UPDATE hardwood_private.memberships')){const r=transaction.members.find(m=>m.account_id===p[1]);assert.ok(r);assert.ok(!transaction.members.some(m=>m.account_id!==p[1]&&p[2]&&m.club_id===p[2]));r.club_id=p[2];return updated();}
@@ -230,5 +234,87 @@ test('timed deadline worker uses server clock, locked exact day and revision; ro
   assert.deepEqual(pool.read(),after);
   assert.deepEqual((await req('h')).body.results,(await req('f')).body.results);
   await assert.rejects(store.transact(world,record=>{record.state.lobby.revision++;record.state.timedDays.deadlineAt++;return {response:'bad',next:record};}),/Cannot change current deadline/);
+ }finally{await vite.close();}
+});
+
+test('versioned cache migrates the full legacy ledger, ancient retry, cache tamper, conflict and rollback', {timeout:120000},async()=>{
+ const vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+ try{
+  const {newSharedWorld,applySharedWorldCommand,projectSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+  let initial=newSharedWorld(world,host,[friend],42,'balanced-v1',['BSBL']);
+  const history=(actor,id,command)=>{const r=applySharedWorldCommand(initial,actor,id,initial.lobby.revision,command,100000);assert.equal(r.ok,true,r.reason);initial=r.state;};
+  history(host,'old-claim',{kind:'claim',clubId:initial.opening.clubs[0].club.id});
+  history(friend,'old-friend',{kind:'claim',clubId:initial.opening.clubs[1].club.id});
+  for(let i=2;i<1024;i++)history(host,'old-'+i,{kind:'ready',ready:i%2===0});
+  assert.equal(initial.receipts.length,1024);
+  const pool=mockPool(initial,{recordCalls:false});
+  const deps={verifyIdentity:async t=>t==='h'?{accountId:host}:t==='f'?{accountId:friend}:null,store:createSharedLeaguePostgresStore(pool),applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld,now:()=>100000};
+  let handler=createSharedLeagueRequestAdapter(deps),view;
+  const request=async(token,id,revision,command)=>{const r=await handler(new Request('https://test.invalid/worlds/'+world+'/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({actionId:id,expectedRevision:revision,command})}));return {status:r.status,body:await r.json()};};
+  const cmd=async(token,id,command)=>{const r=await request(token,id,view?.revision??initial.lobby.revision,command);assert.equal(r.status,200,JSON.stringify(r.body).slice(0,200));view=r.body.view;return r};
+  await cmd('h','new-1025',{kind:'ready',ready:true});
+  const before=pool.read();
+  assert.equal(before.world.snapshot.receiptPolicy,'ledger-v1');
+  assert.equal(before.world.snapshot.receipts.length,128);
+  assert.equal(before.receipts.length,1025);
+  assert.ok(!before.world.snapshot.receipts.some(r=>r.actionId==='old-2'));
+  handler=createSharedLeagueRequestAdapter({...deps,store:createSharedLeaguePostgresStore(pool)});
+  assert.equal(applySharedWorldCommand(before.world.snapshot,host,'untrusted-cache',view.revision,{kind:'ready',ready:false},100000).ok,false);
+  const writes=pool.writes();
+  const retry=await request('h','old-2',2,{kind:'ready',ready:true});
+  assert.equal(retry.status,200);assert.equal(retry.body.duplicate,true);
+  assert.equal((await request('h','old-2',view.revision,{kind:'ready',ready:false})).status,409);
+  assert.equal(pool.writes(),writes);assert.deepEqual(pool.read(),before);
+  await cmd('f','new-friend-ready',{kind:'ready',ready:true});await cmd('h','new-start',{kind:'start'});
+  const day=view.calendar.day;
+  await cmd('h','new-day-a',{kind:'day-ready',day,ready:true});
+  const pre=pool.read();
+  // Failure after receipt/settlement insert must roll back. Concurrent same-ID
+  // submissions resolve once, despite the recent cache having rolled.
+  pool.failNext('UPDATE hardwood_private.worlds');
+  const pending={kind:'day-ready',day,ready:true};
+  assert.equal((await request('f','new-day-b',view.revision,pending)).status,503);
+  assert.deepEqual(pool.read(),pre);
+  const pair=await Promise.all([request('f','new-day-b',view.revision,pending),request('f','new-day-b',view.revision,pending)]);
+  assert.ok(pair.every(r=>r.status===200));assert.equal(pair.filter(r=>r.body.duplicate===true).length,1);
+  assert.equal(pair[0].body.view.calendar.day,day+1);
+  assert.equal(pool.read().receipts.length,pre.receipts.length+1);
+  assert.equal(pool.read().world.snapshot.receipts.length,128);
+  await assert.rejects(deps.store.transact(world,record=>{record.state.lobby.revision++;delete record.state.receiptPolicy;return {response:'bad',next:record};}),/Cannot downgrade receipt policy/);
+  await assert.rejects(deps.store.transact(world,record=>{record.state.lobby.revision++;record.state.receipts[0].signature='forged';return {response:'bad',next:record};}),/Invalid action receipt append/);
+  console.log('Bounded receipt migration:',pool.read().receipts.length,'immutable receipts; cache',pool.read().world.snapshot.receipts.length);
+ }finally{await vite.close();}
+});
+
+test('actual season date progression crosses 1024 explicit actions with bounded snapshot and immutable retry map', {timeout:120000},async()=>{
+ const vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+ try{
+  const {newSharedWorld,applySharedWorldCommand,projectSharedWorld,parseWorldCommand}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+  const ids=Array.from({length:10},(_,i)=>'manager-'+i),ledger=new Map();
+  let state=newSharedWorld('soak-world',ids[0],ids.slice(1),42,'balanced-v1',['BSBL']),n=0;
+  const invoke=(actor,actionId,revision,command)=>applySharedWorldCommand(state,actor,actionId,revision,command,100000,{actorId:actor,actionId,receipt:ledger.get(actor+':'+actionId)??null});
+  const cmd=(actor,command,actionId='season-'+(++n))=>{const r=invoke(actor,actionId,state.lobby.revision,command);assert.equal(r.ok,true,r.reason);assert.equal(r.duplicate,undefined);state=r.state;ledger.set(actor+':'+actionId,{actorId:actor,actionId,signature:JSON.stringify(parseWorldCommand(command))});assert.ok(state.receipts.length<=128)};
+  const clubs=state.opening.clubs.slice(0,10);
+  for(const [i,c] of clubs.entries())cmd(ids[i],{kind:'claim',clubId:c.club.id});
+  for(const actor of ids)cmd(actor,{kind:'ready',ready:true});
+  cmd(ids[0],{kind:'start'});
+  const original={kind:'tactics',tactics:{...projectSharedWorld(state,ids[0]).own.tactics,pace:'Slow'}};
+  const startRevision=state.lobby.revision;
+  cmd(ids[0],original,'ancient-tactics');
+  let days=0;
+  while(state.phase==='match'&&n<1050){
+   const day=state.calendar.day;
+   for(const actor of ids)cmd(actor,{kind:'day-ready',day,ready:true});
+   state=JSON.parse(JSON.stringify(state));
+   days++;
+  }
+  assert.ok(ledger.size>1024);assert.ok(days>=100);assert.equal(state.receipts.length,128);
+  assert.ok(!state.receipts.some(r=>r.actionId==='ancient-tactics'));
+  const before=state;
+  const retry=invoke(ids[0],'ancient-tactics',startRevision,original);
+  assert.equal(retry.ok,true);assert.equal(retry.duplicate,true);assert.equal(retry.state,before);
+  const conflict=invoke(ids[0],'ancient-tactics',state.lobby.revision,{...original,tactics:{...original.tactics,pace:'Fast'}});
+  assert.equal(conflict.ok,false);assert.equal(conflict.state,before);
+  console.log('Actual season:',days,'days;',ledger.size,'explicit receipts;',state.settled.length,'fixtures;',state.receipts.length,'snapshot receipts');
  }finally{await vite.close();}
 });

@@ -3,6 +3,8 @@
  * Use the accompanying least-privilege migration only after isolated DB validation. */
 import {isDeepStrictEqual} from 'node:util';
 
+const CACHE_SIZE=128;
+const actionIdPattern=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const key=(...parts)=>JSON.stringify(parts);
 const asJson=value=>JSON.parse(JSON.stringify(value));
@@ -27,6 +29,10 @@ function validState(s,id){
  const members=membersOf(s);
  if(members.some(m=>!uuid.test(m.account_id))||!members.some(m=>m.account_id===s.lobby.hostId))throw new Error('Invalid world members');
  keyed(members,memberKey);keyed(members.filter(m=>m.club_id!==null),m=>m.club_id);
+ if(s.receiptPolicy!==undefined&&s.receiptPolicy!=='ledger-v1')throw new Error('Unknown action receipt policy');
+ if(!Array.isArray(s.receipts)||s.receipts.length>(s.receiptPolicy==='ledger-v1'?CACHE_SIZE:1024))throw new Error('Invalid action receipt cache');
+ const memberIds=new Set(members.map(m=>m.account_id));
+ if(s.receipts.some(r=>!memberIds.has(r.actorId)||typeof r.actionId!=='string'||!actionIdPattern.test(r.actionId)||typeof r.signature!=='string'||r.signature.length>16384))throw new Error('Invalid action receipt');
  keyed(receiptsOf(s),receiptKey);keyed(fixturesOf(s),fixtureKey);
  const timer=s.timedDays;
  if(timer!==undefined){
@@ -65,8 +71,8 @@ function validInvites(invites){
 
 export function createSharedLeaguePostgresStore(pool){
  if(typeof pool?.connect!=='function')throw new Error('Server PostgreSQL pool required');
- return {async transact(worldId,callback){
-  if(!uuid.test(worldId)||typeof callback!=='function')throw new Error('Invalid transaction request');
+ return {async transact(worldId,callback,lookup){
+  if(!uuid.test(worldId)||typeof callback!=='function'||(lookup!==undefined&&(!uuid.test(lookup.actorId)||typeof lookup.actionId!=='string'||!actionIdPattern.test(lookup.actionId))))throw new Error('Invalid transaction request');
   const c=await pool.connect();let begun=false,committed=false,discard;
   try{
    await c.query('BEGIN');begun=true;
@@ -79,14 +85,22 @@ export function createSharedLeaguePostgresStore(pool){
    if(rev(row.revision)!==current.lobby.revision||row.host_id!==current.lobby.hostId||row.engine_version!==String(current.opening.engineVersion)||row.difficulty!==current.difficulty||row.phase!==current.phase)throw new Error('World projection mismatch');
    const memberRows=(await c.query('SELECT account_id, club_id FROM hardwood_private.memberships WHERE world_id=$1',[worldId])).rows;
    const inviteRows=(await c.query('SELECT token_hash, expires_at, redeemed_by, redeemed_at FROM hardwood_private.invites WHERE world_id=$1',[worldId])).rows;
-   const receiptRows=(await c.query('SELECT account_id, action_id, signature, revision FROM hardwood_private.action_receipts WHERE world_id=$1',[worldId])).rows;
+   const bounded=current.receiptPolicy==='ledger-v1';
+   // Validate the full legacy mirror before the first bounded commit; after
+   // migration, check only the bounded tail against the immutable ledger.
+   const receiptRows=(await c.query('SELECT account_id, action_id, signature, revision FROM hardwood_private.action_receipts WHERE world_id=$1'+(bounded?' ORDER BY revision DESC, account_id, action_id LIMIT 128':''),[worldId])).rows;
+   const lookupRows=lookup?(await c.query('SELECT account_id, action_id, signature, revision FROM hardwood_private.action_receipts WHERE world_id=$1 AND account_id=$2 AND action_id=$3',[worldId,lookup.actorId,lookup.actionId])).rows:[];
+   if(lookupRows.length>1||lookupRows.some(r=>r.account_id!==lookup.actorId||r.action_id!==lookup.actionId||rev(r.revision)>current.lobby.revision||typeof r.signature!=='string'))throw new Error('Action receipt lookup mismatch');
+   const receiptAuthority=lookup?{...lookup,receipt:lookupRows.length?{actorId:lookupRows[0].account_id,actionId:lookupRows[0].action_id,signature:lookupRows[0].signature}:null}:undefined;
    const fixtureRows=(await c.query('SELECT season, league, fixture_id, result FROM hardwood_private.fixture_settlements WHERE world_id=$1',[worldId])).rows;
    byKeyEqual(memberRows,membersOf(current),memberKey,'Membership projection mismatch');
    if(receiptRows.some(r=>rev(r.revision)>current.lobby.revision))throw new Error('Receipt revision ahead of world');
-   byKeyEqual(receiptRows.map(({account_id,action_id,signature})=>({account_id,action_id,signature})),receiptsOf(current),receiptKey,'Receipt projection mismatch');
+   const sortedReceipts=[...receiptRows].sort((a,b)=>rev(a.revision)-rev(b.revision));
+   if(new Set(sortedReceipts.map(r=>rev(r.revision))).size!==sortedReceipts.length)throw new Error('Receipt revisions are not unique');
+   equal(sortedReceipts.map(({account_id,action_id,signature})=>({account_id,action_id,signature})),receiptsOf(current),'Receipt projection mismatch');
    byKeyEqual(fixtureRows,fixturesOf(current),fixtureKey,'Settlement projection mismatch');
    const invites=inviteRows.map(dates);validInvites(invites);
-   const outcome=callback(structuredClone({state:current,invites}));
+   const outcome=callback(structuredClone({state:current,invites,...(receiptAuthority?{receiptAuthority}:{})}));
    if(!outcome||typeof outcome.then==='function'||!Object.hasOwn(outcome,'response'))throw new Error('Synchronous transaction callback required');
    if(outcome.next){
     const next=outcome.next.state, nextInvites=outcome.next.invites;
@@ -133,9 +147,18 @@ export function createSharedLeaguePostgresStore(pool){
      if(i.redeemedBy)throw new Error('New invite cannot already be redeemed');
      one(await c.query('INSERT INTO hardwood_private.invites(world_id,token_hash,expires_at) VALUES($1,$2,$3)',[worldId,i.hash,new Date(i.expiresAt)]));
     }
-    const oldReceipts=keyed(receiptsOf(current),receiptKey), newReceipts=keyed(receiptsOf(next),receiptKey);
-    for(const old of oldReceipts.values())equal(newReceipts.get(receiptKey(old))??null,old,'Cannot rewrite receipt');
-    for(const r of newReceipts.values())if(!oldReceipts.has(receiptKey(r)))one(await c.query('INSERT INTO hardwood_private.action_receipts(world_id,account_id,action_id,signature,revision) VALUES($1,$2,$3,$4,$5)',[worldId,r.account_id,r.action_id,r.signature,next.lobby.revision]));
+    const oldReceipts=receiptsOf(current),newReceipts=receiptsOf(next);
+    if(bounded&&next.receiptPolicy!=='ledger-v1')throw new Error('Cannot downgrade receipt policy');
+    if(isDeepStrictEqual(oldReceipts,newReceipts)){
+     if(next.receiptPolicy!==current.receiptPolicy)throw new Error('Cannot change receipt policy without a new action');
+    }else{
+     // All new actions come from the authenticated request's exact lookup.
+     // A cached/evicted action cannot be reinserted even by a faulty callback.
+     const appended=newReceipts.at(-1);
+     if(!lookup||receiptAuthority.receipt||!appended||appended.account_id!==lookup.actorId||appended.action_id!==lookup.actionId||next.receiptPolicy!=='ledger-v1')throw new Error('Invalid action receipt append');
+     equal(newReceipts,[...oldReceipts,appended].slice(-CACHE_SIZE),'Cannot rewrite action receipt cache');
+     one(await c.query('INSERT INTO hardwood_private.action_receipts(world_id,account_id,action_id,signature,revision) VALUES($1,$2,$3,$4,$5)',[worldId,appended.account_id,appended.action_id,appended.signature,next.lobby.revision]));
+    }
     const oldFixtures=keyed(fixturesOf(current),fixtureKey),newFixtures=keyed(fixturesOf(next),fixtureKey);
     for(const old of oldFixtures.values())equal(newFixtures.get(fixtureKey(old))??null,old,'Cannot rewrite settlement');
     for(const f of newFixtures.values())if(!oldFixtures.has(fixtureKey(f)))one(await c.query('INSERT INTO hardwood_private.fixture_settlements(world_id,season,league,fixture_id,result) VALUES($1,$2,$3,$4,$5::jsonb)',[worldId,f.season,f.league,f.fixture_id,JSON.stringify(f.result)]));

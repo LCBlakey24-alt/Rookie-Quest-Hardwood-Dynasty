@@ -46,11 +46,21 @@ type WorldCommand =
   | {kind:'send-message';toClubId:string;channel:MessageChannel;text:string}
   | {kind:'block-manager';clubId:string;blocked:boolean};
 type WorldReceipt = {actorId:string;actionId:string;signature:string};
+// Trusted transaction-only lookup. Never serialized in a client request.
+export type WorldReceiptAuthority={actorId:string;actionId:string;receipt:WorldReceipt|null};
+export const WORLD_RECEIPT_CACHE_SIZE=128;
+const committedReceipt=(state:SharedWorld,receipt:WorldReceipt,authority?:WorldReceiptAuthority):SharedWorld=>{
+  const receipts=[...state.receipts,receipt];
+  return authority?{...state,receiptPolicy:'ledger-v1',receipts:receipts.slice(-WORLD_RECEIPT_CACHE_SIZE)}:{...state,receipts};
+};
 type SettledFixture = {fixture:WorldFixture;result:SimulatedGameResult;homeTactics:TacticalSettings;awayTactics:TacticalSettings};
 export type SharedWorld = {
   version:1; seed:number; opening:WorldOpening; lobby:SharedLeagueLobby;
   difficulty:SharedDifficulty; phase:'lobby'|'match'|'complete'; plans:SharedMatchPlan[];
   managedFixtures:WorldFixture[]; settled:SettledFixture[]; receipts:WorldReceipt[];
+  // Missing means the legacy self-contained full-history prototype.
+  // ledger-v1 is exclusively for a locked, immutable durable receipt store.
+  receiptPolicy?:'ledger-v1';
   // Missing on older opener-only snapshots. A calendar world starts on the first
   // scheduled date and uses one barrier per UTC day, including idle days.
   calendar?: {day:number;lastDay:number};
@@ -266,15 +276,20 @@ export function advanceExpiredSharedWorld(state:SharedWorld,expectedRevision:num
   return {ok:true,state:settleStage(state,next,serverNow,'deadline')};
 }
 
-export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionId:string,expectedRevision:number,input:unknown,serverNow?:number):Result {
+export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionId:string,expectedRevision:number,input:unknown,serverNow?:number,authority?:WorldReceiptAuthority):Result {
   const reject=(reason:string):Result=>({ok:false,reason,state});
   if(!state.lobby.managers.some(m=>m.accountId===actorId))return reject('Not a member');
   if(typeof actionId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(actionId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)return reject('Invalid action');
   const command=parseWorldCommand(input);
   if(!command)return reject('Invalid command');
-  const signature=JSON.stringify(command),receipt=state.receipts.find(r=>r.actorId===actorId&&r.actionId===actionId);
+  const signature=JSON.stringify(command),cached=state.receipts.find(r=>r.actorId===actorId&&r.actionId===actionId);
+  if(state.receiptPolicy==='ledger-v1'&&!authority)return reject('Durable action ledger unavailable');
+  if(authority&&(authority.actorId!==actorId||authority.actionId!==actionId||
+    (authority.receipt&&(authority.receipt.actorId!==actorId||authority.receipt.actionId!==actionId))||
+    (cached&&cached.signature!==authority.receipt?.signature)))return reject('Durable action ledger mismatch');
+  const receipt=authority?authority.receipt:cached;
   if(receipt)return receipt.signature===signature?{ok:true,state,duplicate:true}:reject('Action ID already used');
-  if(command.kind!=='fixture-clock'&&state.receipts.length>=1024)return reject('Prototype action limit reached');
+  if(!authority&&command.kind!=='fixture-clock'&&state.receipts.length>=1024)return reject('Prototype action limit reached');
   if(expectedRevision!==state.lobby.revision)return reject('Refresh the league before continuing');
   // A late submission must never accidentally become the next day's decision.
   // Duplicate committed actions are handled above; only new actions are denied.
@@ -341,7 +356,7 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
         if(state.timedDays&&!validClock(serverNow))return reject('Server clock unavailable');
         next={...next,phase:'match',managedFixtures:dayFixtures(state,state.calendar.day),plans:result.state.managers.map(m=>({accountId:m.accountId,tactics:{...defaultTactics},ready:false})),
           ...(state.timedDays?{timedDays:{minutes:state.timedDays.minutes,deadlineAt:serverNow!+state.timedDays.minutes*60_000}}:{})};
-        return {ok:true,state:{...openHeadsUp(next),receipts:[...state.receipts,{actorId,actionId,signature}]}};
+        return {ok:true,state:committedReceipt(openHeadsUp(next),{actorId,actionId,signature},authority)};
       }
       // Legacy opener-only prototype advances only the earliest scheduled fixture for each managed club.
       // A two-human matchup is included once. Full league tables/calendar remain future work.
@@ -382,7 +397,7 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
     if(next.fixtureLive&&command.kind==='day-ready'&&command.ready)next=settleIndependent(next);
     if(next.plans.every(p=>p.ready)&&!pendingHeadsUp(next))next=settleStage(state,next,serverNow,'all-ready');
   }
-  return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
+  return {ok:true,state:committedReceipt(next,{actorId,actionId,signature},authority)};
 }
 
 /** The API never returns the world file, auth IDs, seed or rival tactical plans.
