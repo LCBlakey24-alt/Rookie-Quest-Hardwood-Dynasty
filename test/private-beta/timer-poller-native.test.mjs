@@ -92,5 +92,55 @@ test('native timer: two workers race final Ready, rollback/restart, corrupt row 
   const counts=await admin.query('SELECT count(*)::int AS total_count,count(DISTINCT (season,league,fixture_id))::int AS unique_count FROM hardwood_private.fixture_settlements WHERE world_id=$1',[c]);
   assert.equal(counts.rows[0].total_count,counts.rows[0].unique_count);
   assert.deepEqual(last.settled.length,counts.rows[0].total_count);
+  // A separate untimed live fixture uses the exact same native locked store,
+  // receipt ledger and fixture-settlement ledger; no scheduler or real accounts.
+  const liveId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const opening=newSharedWorld(liveId,host,[friend],42,'balanced-v1',['BSBL']);
+  const fixture=opening.opening.fixtures[0].game;
+  await admin.query('INSERT INTO hardwood_private.worlds(id,host_id,revision,engine_version,difficulty,phase,snapshot) VALUES($1,$2,0,$3,$4,$5,$6::jsonb)',[liveId,host,String(opening.opening.engineVersion),opening.difficulty,opening.phase,JSON.stringify(opening)]);
+  await admin.query('INSERT INTO hardwood_private.memberships(world_id,account_id) VALUES($1,$2),($1,$3)',[liveId,host,friend]);
+  let seq=0,view;
+  const liveAction=async(token,command)=>{const r=await action(liveId,token,'live-'+(++seq),view?.revision??0,command);assert.equal(r.status,200,JSON.stringify(r.body).slice(0,400));view=r.body.view;};
+  for(const [token,command] of [['host',{kind:'claim',clubId:fixture.homeTeamId}],['friend',{kind:'claim',clubId:fixture.awayTeamId}],['host',{kind:'fixture-live',enabled:true}],['host',{kind:'ready',ready:true}],['friend',{kind:'ready',ready:true}],['host',{kind:'start'}]])await liveAction(token,command);
+  const fixtureId=view.liveFixtures[0].fixture;
+  await liveAction('host',{kind:'fixture-ready',fixture:fixtureId});
+  await liveAction('friend',{kind:'fixture-ready',fixture:fixtureId});
+  const firstDue=view.liveFixtures[0].nextStepAt,firstRev=view.revision;
+  const earlyTick=await action(liveId,'host','early-clock',firstRev,{kind:'fixture-clock',fixture:fixtureId,due:firstDue});
+  assert.equal(earlyTick.status,409);now=firstDue;
+  const command={kind:'fixture-clock',fixture:fixtureId,due:firstDue};
+  const collided=await Promise.all([action(liveId,'host','clock-a',firstRev,command),action(liveId,'friend','clock-b',firstRev,command)]);
+  assert.deepEqual(collided.map(r=>r.status).sort(),[200,409]);
+  view=collided.find(r=>r.status===200).body.view;
+  assert.equal(view.liveFixtures[0].clock.total,1);
+  const lateRepeat=await action(liveId,'host','clock-repeat',view.revision,command);assert.equal(lateRepeat.status,409);
+  await liveAction('host',{kind:'fixture-pause',fixture:fixtureId});
+  now+=60000;
+  const pausedSnapshot=await snapshot(liveId);assert.equal(pausedSnapshot.headsUp[0].nextStepAt,null);
+  assert.equal((await action(liveId,'friend','paused-clock',view.revision,command)).status,409);
+  adapter=createSharedLeagueRequestAdapter(deps);
+  await liveAction('host',{kind:'fixture-resume',fixture:fixtureId});await liveAction('friend',{kind:'fixture-resume',fixture:fixtureId});
+  let persisted=await snapshot(liveId),nextDue=persisted.headsUp[0].nextStepAt;
+  assert.equal(nextDue,now+4000);now=nextDue;
+  // Inject a failed final world UPDATE in a transaction. The clock remains
+  // unchanged, then two new requests can safely race the same due identity.
+  let failClock=true;
+  const faultyStore=createSharedLeaguePostgresStore({async connect(){const c=await pool.connect();return {async query(q,args){if(failClock&&q.startsWith('UPDATE hardwood_private.worlds')&&args[0]===liveId){failClock=false;throw Error('Clock rollback QA');}return c.query(q,args);},release(e){c.release(e)}}}});
+  const faulty=createSharedLeagueRequestAdapter({...deps,store:faultyStore});
+  const clockCommand={kind:'fixture-clock',fixture:fixtureId,due:nextDue};
+  assert.equal((await action(liveId,'host','fault-clock',view.revision,clockCommand,faulty)).status,503);
+  assert.deepEqual(await snapshot(liveId),persisted);
+  const receiptsBefore=persisted.receipts.length;
+  await liveAction('friend',clockCommand);
+  assert.equal(view.liveFixtures[0].clock.total,2);
+  for(let i=0;i<100&&view.liveFixtures[0].phase==='playing';i++){
+   now=view.liveFixtures[0].nextStepAt;await liveAction('host',{kind:'fixture-clock',fixture:fixtureId,due:now});
+  }
+  assert.equal(view.liveFixtures[0].phase,'complete');
+  persisted=await snapshot(liveId);assert.equal(persisted.receipts.length,receiptsBefore);
+  const ledger=await admin.query('SELECT count(*)::int AS n FROM hardwood_private.fixture_settlements WHERE world_id=$1 AND fixture_id=$2',[liveId,fixture.id]);
+  assert.equal(ledger.rows[0].n,1);
+  assert.equal(persisted.settled.filter(x=>x.fixture.game.id===fixture.id).length,1);
+
  }finally{if(held){await held.query('ROLLBACK');held.release()}if(pool)await pool.end();await admin.end();rmSync(temp,{recursive:true,force:true})}
 });

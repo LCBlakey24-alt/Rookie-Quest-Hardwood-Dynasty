@@ -39,6 +39,16 @@ function validState(s,id){
     (s.phase==='match'?a.day!==s.calendar.day-1:a.day!==s.calendar.day)||s.phase==='lobby')throw new Error('Invalid timed-day advance receipt');
   }
  }
+ // Older private manual snapshots omit nextStepAt. Automatic due identity
+ // is persisted only for an actually playing fixture.
+ if(s.headsUp!==undefined){
+  if(!Array.isArray(s.headsUp)||s.headsUp.length>16)throw new Error('Invalid live fixture snapshot');
+  keyed(s.headsUp,f=>f.key);
+  for(const f of s.headsUp){
+   if(typeof f.key!=='string'||!['waiting','playing','paused','complete'].includes(f.phase))throw new Error('Invalid live fixture identity');
+   if(f.nextStepAt!==undefined&&(f.phase==='playing'?(!Number.isSafeInteger(f.nextStepAt)||!Number.isSafeInteger(f.lastStepAt)||f.nextStepAt!==f.lastStepAt+4000):f.nextStepAt!==null))throw new Error('Invalid fixture clock');
+  }
+ }
  const claimed=new Set(members.map(m=>m.club_id).filter(Boolean));
  const messages=s.managerMessages??[],blocks=s.managerBlocks??[];
  const participants=(a,b)=>a!==b&&claimed.has(a)&&claimed.has(b);

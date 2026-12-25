@@ -72,6 +72,8 @@ export function parseWorldCommand(input:unknown):WorldCommand|undefined {
   if(!plainObject(input))return;
   switch(input.kind){
     case 'fixture-live':return exactKeys(input,'kind','enabled')&&typeof input.enabled==='boolean'?{kind:'fixture-live',enabled:input.enabled}:undefined;
+    case 'fixture-clock':
+      return exactKeys(input,'kind','fixture','due')&&typeof input.fixture==='string'&&input.fixture.length<=180&&typeof input.due==='number'&&Number.isSafeInteger(input.due)&&input.due>=0?{kind:'fixture-clock',fixture:input.fixture,due:input.due}:undefined;
     case 'fixture-ready':case 'fixture-resume':case 'fixture-pause':case 'fixture-step':
       return exactKeys(input,'kind','fixture')&&typeof input.fixture==='string'&&input.fixture.length<=180?{kind:input.kind,fixture:input.fixture}:undefined;
     case 'fixture-five':return exactKeys(input,'kind','fixture','five')&&typeof input.fixture==='string'&&input.fixture.length<=180&&Array.isArray(input.five)&&input.five.length===5&&input.five.every(id=>typeof id==='string'&&id.length<=128)?{kind:'fixture-five',fixture:input.fixture,five:input.five}:undefined;
@@ -272,7 +274,7 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
   if(!command)return reject('Invalid command');
   const signature=JSON.stringify(command),receipt=state.receipts.find(r=>r.actorId===actorId&&r.actionId===actionId);
   if(receipt)return receipt.signature===signature?{ok:true,state,duplicate:true}:reject('Action ID already used');
-  if(state.receipts.length>=1024)return reject('Prototype action limit reached');
+  if(command.kind!=='fixture-clock'&&state.receipts.length>=1024)return reject('Prototype action limit reached');
   if(expectedRevision!==state.lobby.revision)return reject('Refresh the league before continuing');
   // A late submission must never accidentally become the next day's decision.
   // Duplicate committed actions are handled above; only new actions are denied.
@@ -320,6 +322,7 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
       if(state.settled.some(s=>fixtureKey(s.fixture)===changed.key))return reject('Fixture already settled');
       next={...next,settled:[...state.settled,{fixture,result:changed.result,homeTactics:changed.match!.home.tactics,awayTactics:changed.match!.away.tactics}]};
     }
+    if(command.kind==='fixture-clock')return {ok:true,state:next};
   }else if(command.kind==='timed-days'){
     if(state.phase!=='lobby'||actorId!==state.lobby.hostId||!state.calendar||state.fixtureLive)return reject('Only the host may choose timing for a calendar lobby');
     const timedDays=command.minutes===null?undefined:{minutes:command.minutes,deadlineAt:null};

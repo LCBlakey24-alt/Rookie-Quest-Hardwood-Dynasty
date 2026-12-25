@@ -50,6 +50,27 @@ export function PrivateLeaguePanel({client,initialWorldId='',initialView,timedDa
  const left=deadline?Math.max(0,Math.ceil((deadline-displayClock)/1000)):null;
  const canAct=!busy&&!pending;
  const ownFixture=world?.liveFixtures?.[0];
+ // Automatic requests carry the exact persisted due identity and revision.
+ // No optimistic elapsed-time calculation, accumulation or manual fast-forward.
+ // No in-flight pile-up: background ticks cannot block explicit Pause control.
+ const tickInFlight=useRef(false);
+ useEffect(()=>{
+  if(!world||ownFixture?.phase!=='playing'||ownFixture.nextStepAt==null)return;
+  const id=world.worldId,generation=epoch.current,due=ownFixture.nextStepAt,key=ownFixture.fixture,revision=world.revision;
+  let active=true;
+  const requestTick=async()=>{
+   if(!active||lock.current||tickInFlight.current)return;
+   tickInFlight.current=true;
+   try{
+    const next=await client.action(id,client.newAction(revision,{kind:'fixture-clock',fixture:key,due}));
+    if(active&&generation===epoch.current)show(next);
+   }catch(e){
+    if(active&&generation===epoch.current&&e instanceof SharedLeagueClientError&&e.view)show(e.view);
+   }finally{tickInFlight.current=false;}
+  };
+  const timer=setInterval(()=>void requestTick(),4000);
+  return()=>{active=false;clearInterval(timer)};
+ },[client,world?.worldId,world?.revision,ownFixture?.fixture,ownFixture?.phase,ownFixture?.nextStepAt]);
  const fixtureIncomplete=!!ownFixture&&ownFixture.phase!=='complete';
  const fixturePlanLocked=!!ownFixture&&(ownFixture.phase!=='waiting'||ownFixture.ready[ownFixture.side]);
  const rotationReadOnly=world?.phase!=='match'||!!world?.own?.ready||!canAct||fixturePlanLocked;

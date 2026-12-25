@@ -340,16 +340,20 @@ test('opt-in head-to-head clock is authoritative across two actual loopback clie
   await action(a,{kind:'fixture-live',enabled:true});await action(a,{kind:'ready',ready:true});await action(b,{kind:'ready',ready:true});await action(a,{kind:'start'});
   const key=(await a.get()).body.liveFixtures[0].fixture;
   await action(a,{kind:'fixture-ready',fixture:key});assert.equal((await b.get()).body.liveFixtures[0].phase,'waiting');
-  await action(b,{kind:'fixture-ready',fixture:key});at+=1000;
-  await action(b,{kind:'fixture-step',fixture:key});
+  await action(b,{kind:'fixture-ready',fixture:key});
+  const v=(await a.get()).body,due=v.liveFixtures[0].nextStepAt;
+  at+=4000;
+  const race=await Promise.all([a.action('clock-race-a',v.revision,{kind:'fixture-clock',fixture:key,due}),b.action('clock-race-b',v.revision,{kind:'fixture-clock',fixture:key,due})]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await a.get()).body.liveFixtures[0].clock.total,1);
   await action(a,{kind:'fixture-pause',fixture:key});
   assert.deepEqual((await a.get()).body.liveFixtures[0].clock,(await b.get()).body.liveFixtures[0].clock);
   await service.close();service=await createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true,now:()=>at});
   a=client(service,trial.worldId,trial.hostToken);b=client(service,trial.worldId,trial.friendToken);
   assert.equal((await a.get()).body.liveFixtures[0].phase,'paused');
   await action(a,{kind:'fixture-step',fixture:key},409);
-  await action(a,{kind:'fixture-resume',fixture:key});await action(b,{kind:'fixture-resume',fixture:key});at+=1000;
-  const tick=await action(a,{kind:'fixture-step',fixture:key});
+  await action(a,{kind:'fixture-resume',fixture:key});await action(b,{kind:'fixture-resume',fixture:key});at+=4000;
+  const tick=await action(a,{kind:'fixture-clock',fixture:key,due:(await a.get()).body.liveFixtures[0].nextStepAt});
   assert.equal(tick.body.view.liveFixtures[0].clock.total,2);
   assert.deepEqual((await a.get()).body.liveFixtures[0].clock,(await b.get()).body.liveFixtures[0].clock);
  }finally{if(service)await service.close();rmSync(dir,{recursive:true,force:true});}
