@@ -390,14 +390,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const pagedRecruitment = ['Free Agents','Transfer market'].includes(activeView) && rosterPageCapacity > 0;
   const pagedOffice = activeView === 'GM Office' && rosterPageCapacity > 0;
   const pagedInbox = activeView === 'Inbox' && rosterPageCapacity > 0;
-  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox;
+  const pagedStaff = activeView === 'Staff' && rosterPageCapacity > 0;
+  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox || pagedStaff;
   const [dashboardPage,setDashboardPage] = useState<DashboardPage>('Match day');
   const dashboardShows = (page: DashboardPage) => activeView === 'Dashboard' && (!pagedDashboard || dashboardPage === page);
   const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
   useLayoutEffect(()=>{
-    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : 'Front office');
+    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : pagedStaff ? 'Club' : 'Front office');
     if(activeView==='Dashboard')setDashboardPage('Match day');
-  },[activeView,boundedNavigation,pagedRecruitment]);
+  },[activeView,boundedNavigation,pagedRecruitment,pagedStaff]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'match' : 'office');
@@ -2269,7 +2270,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
     <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-paged-staff={pagedStaff || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2692,7 +2693,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (!contractContext.offseason) setRotationPlan(updateRotationMinutes(next.team, rotation, active.playerId, active.terms.promisedMinutes));
             }
           }} />}
-        {activeView === 'Transfer market' && <TransferMarket context={tradeContext}
+        {activeView === 'Transfer market' && <TransferMarket context={tradeContext} pageCapacity={pagedRecruitment ? rosterPageCapacity : 0}
           recruitmentFor={recruitmentFor} publicGames={{ season: currentSeason, league: results, playoffs: playoffResults }}
           regional={{ department: routine.department, today: trainingToday, onBook: bookRegionalScout }}
           key={selectedTeam.id + '-' + (marketLink?.visit ?? 0)} initialPlayer={marketLink?.playerId}
@@ -2776,7 +2777,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           }}/>}
         </>}
         {activeView === 'Staff' && (<>
-          <StaffScreen key={selectedTeam.id} history={careerHistory} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
+          <StaffScreen pageCapacity={pagedStaff ? rosterPageCapacity : 0} key={selectedTeam.id} history={careerHistory} team={selectedTeam} routine={routine} onChange={setRoutine} currentSeason={currentSeason} season={currentSeason+Number(Boolean(champion))}
             blocked={isSimulating||Boolean(pendingMatch)}
             employedElsewhere={formerClubHireIds(careerHistory, selectedTeam.id, currentSeason)}>
             <WorkloadPlanner team={selectedTeam} fixtures={fixturesToPlan} initialFixtureId={workloadFixtureFocus}
