@@ -44,12 +44,14 @@ def check(browser,w,h):
  const {loadLocalSeasonSave,writeLocalSeason}=await import('/src/game/localSave.ts');
  const {ageCareerPlayer}=await import('/src/game/careerPipeline.ts');
  const {competitions}=await import('/src/data/competitions.ts');
- const s=loadLocalSeasonSave();if(!s?.selectedTeamState)throw Error('No fictional save');
- const own=s.selectedTeamState.roster.find(p=>p.name==='Dante Vale');
+ const s=loadLocalSeasonSave();if(!s)throw Error('No fictional save record');
+ const ownTeam=s.selectedTeamState??competitions.BSBL.teams.find(t=>t.id===s.selectedTeamId);
+ if(!ownTeam)throw Error('No fictional club');
+ const own=ownTeam.roster.find(p=>p.name==='Dante Vale');
  if(!own)throw Error('Expected fictional own player');
  const other=competitions.NABL.teams[0];
  const aged=other.roster.map(p=>ageCareerPlayer(p,true));
- s.selectedTeamState={...s.selectedTeamState,roster:s.selectedTeamState.roster.map(p=>ageCareerPlayer(p,true))};
+ s.selectedTeamState={...ownTeam,roster:ownTeam.roster.map(p=>ageCareerPlayer(p,true))};
  s.currentSeason=2;s.careerHistory={...s.careerHistory,agingCurveStartSeason:2,rivalRosters:{...s.careerHistory.rivalRosters,[other.id]:aged}};
  return {saved:writeLocalSeason(s).primary,external:aged[0].name,externalId:aged[0].id};
  }""")
