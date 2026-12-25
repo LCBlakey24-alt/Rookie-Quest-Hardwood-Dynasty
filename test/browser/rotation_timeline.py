@@ -65,6 +65,29 @@ with sync_playwright() as pw:
   rect=court.bounding_box()
   assert 1.70 < rect['width']/rect['height'] < 1.90,rect
   bounded(box,'lineup')
+  # A center-hit alone missed overlapping 44px starter cards. Require every
+  # marker to be within the court, distinct and hit-testable at all quadrants.
+  markers=page.get_by_role('button',name='Starter ',exact=False)
+  marker_errors=markers.evaluate_all("""els=>{
+   const bounds=els[0].closest('.lineup-full-court').getBoundingClientRect()
+   const rs=els.map(el=>el.getBoundingClientRect()),errors=[]
+   rs.forEach((r,i)=>{
+    if(r.left<bounds.left-1||r.right>bounds.right+1||r.top<bounds.top-1||r.bottom>bounds.bottom+1)errors.push(['outside court',i])
+    rs.slice(i+1).forEach((s,j)=>{
+     if(Math.min(r.right,s.right)-Math.max(r.left,s.left)>0.5&&Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)>0.5)errors.push(['overlap',i,i+j+1])
+    })
+    for(const x of [.2,.8])for(const y of [.2,.8]){
+     const hit=document.elementFromPoint(r.left+x*r.width,r.top+y*r.height)
+     if(hit!==els[i]&&!els[i].contains(hit))errors.push(['covered quadrant',i,x,y])
+    }
+   })
+   return errors
+  }""")
+  assert not marker_errors,(width,height,touch,marker_errors)
+  activate(markers.first)
+  expect(markers.first).to_have_attribute('aria-pressed','true')
+  activate(markers.first)
+  expect(markers.first).to_have_attribute('aria-pressed','false')
   if height<500:
    activate(button('Reserves'));bounded(box,'reserves')
    activate(button('Bench'));bounded(box,'bench')

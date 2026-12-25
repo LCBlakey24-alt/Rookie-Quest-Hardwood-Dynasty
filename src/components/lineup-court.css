@@ -76,3 +76,13 @@
  .lineup-hint{grid-column:2;grid-row:1}
  .lineup-board-grid{grid-column:1/-1}
 }
+
+/* A short landscape uses 44px-high cards: distribute the five lineup
+   slots across the court instead of overlapping adjacent frontcourt roles. */
+@media(max-height:500px) and (orientation:landscape){
+ .lineup-court-players [data-slot="0"] {left:40%;top:50%;}
+ .lineup-court-players [data-slot="1"] {left:63%;top:18%;}
+ .lineup-court-players [data-slot="2"] {left:63%;top:82%;}
+ .lineup-court-players [data-slot="3"] {left:86%;top:33%;}
+ .lineup-court-players [data-slot="4"] {left:86%;top:67%;}
+}
