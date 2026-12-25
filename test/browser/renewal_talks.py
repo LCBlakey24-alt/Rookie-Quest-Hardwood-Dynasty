@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     def shot(name):
         if os.getenv('SCREENSHOT_DIR'):
             panel.screenshot(path=Path(os.environ['SCREENSHOT_DIR'])/('renewals-'+name+'.png'))
-    click('New GM Career');click('View club offer: Bristol Breakers');click('Accept job');click('Contracts');click('Negotiate')
+    click('New GM Career'); click('Confirm manager profile');click('View club offer: Bristol Breakers');click('Accept job');click('Contracts');click('Negotiate')
     panel=page.get_by_role('region',name='Renewal talks with Ruben Scott')
     salary=panel.get_by_label('Annual salary (£)')
     send=panel.get_by_role('button',name='Send renewal offer')

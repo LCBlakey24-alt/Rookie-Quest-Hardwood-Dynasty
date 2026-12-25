@@ -14,14 +14,14 @@ const departments = ['Coaching', 'Scouting', 'Performance', 'Front office', 'Med
 const skillOptions = Object.entries(staffRatingLabels) as [StaffSkill, string][];
 const skillLabel = (key: StaffSkill, label: string) => key === 'scouting' ? 'Scouting ability' : label;
 
-export function StaffMarket({ team, department, employedElsewhere, season, blocked, onHire,onOffer,onConfirm,onWithdraw }: {
-  team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; season?:number; blocked?:boolean;
+export function StaffMarket({ team, department, employedElsewhere, season, blocked, initialQuery, onHire,onOffer,onConfirm,onWithdraw }: {
+  team: Team; department?: StaffDepartment; employedElsewhere?: ReadonlySet<string>; season?:number; blocked?:boolean; initialQuery?:string;
   onHire: (candidateId: string) => void;
   onOffer?:(id:string,terms:StaffTerms)=>void; onConfirm?:(offer:StaffNegotiation)=>void; onWithdraw?:(id:string)=>void;
 }) {
   const { exact: money } = useCurrency();
   const [sort, setSort] = useState<StaffMarketSort>('wage');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [area, setArea] = useState<StaffMarketFilters['department']>();
   const [role, setRole] = useState<StaffRole>();
   const [skill, setSkill] = useState<StaffSkill>();

@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(URL)
     button=lambda name,within=p:within.get_by_role('button',name=name,exact=True)
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','Quick Sim My Next Game'):
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Quick Sim My Next Game'):
         button(name).click()
     sponsors=p.get_by_role('region',name='Sponsors')
     office=p.get_by_role('region',name='Arena operations')

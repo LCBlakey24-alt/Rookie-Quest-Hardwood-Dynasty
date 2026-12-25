@@ -19,7 +19,7 @@ with sync_playwright() as pw:
         errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
         p.goto(os.getenv('GAME_URL','http://127.0.0.1:4250'),wait_until='domcontentloaded')
         button=lambda n:p.get_by_role('button',name=n,exact=True)
-        button('New GM Career').click()
+        button('New GM Career').click(); button('Confirm manager profile').click()
         difficulty=p.get_by_role('combobox',name='Career difficulty')
         expect(difficulty).to_have_value('Sixth Man')
         assert difficulty.locator('option').all_text_contents()==['Rookie','Sixth Man','All-Star','MVP','Hall of Fame']

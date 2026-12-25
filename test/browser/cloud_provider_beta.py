@@ -79,7 +79,7 @@ with sync_playwright() as p:
     ctx.route('https://hc-test.supabase.co/**',test_route)
     page=ctx.new_page();page.set_default_timeout(30000);page.on('pageerror',lambda e: print('PAGE ERROR',e,flush=True));page.on('console',lambda m: print('CONSOLE',m.type,m.text,flush=True) if m.type=='error' else None)
     page.goto(URL)
-    page.get_by_role('button',name='New GM Career').click()
+    page.get_by_role('button',name='New GM Career').click(); page.get_by_role('button',name='Confirm manager profile').click()
     page.get_by_role('button',name='View club offer: Bristol Breakers').click()
     page.get_by_label('Career name').fill('Cloud Test Bristol')
     page.get_by_role('button',name='Accept job',exact=True).click()

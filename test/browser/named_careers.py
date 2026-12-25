@@ -47,7 +47,7 @@ def continue_game(page):
     page.get_by_role('button', name='Continue', exact=True).click()
 
 def new_career(page, club, name, league=None):
-    page.get_by_role('button', name='New GM Career').click()
+    page.get_by_role('button', name='New GM Career').click(); page.get_by_role('button', name='Confirm manager profile').click()
     if league:
         page.get_by_role('button', name=league, exact=False).click()
     page.get_by_role('button', name=f'View club offer: {club}').click()

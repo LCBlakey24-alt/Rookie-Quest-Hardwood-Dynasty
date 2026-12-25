@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
 
-    for item in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
+    for item in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
         button(item).click()
     court = page.get_by_role('region', name='Tactical court', exact=True)
     expect(court.locator('[data-runner]')).to_have_count(10)

@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         assert node.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), filename
         page.set_viewport_size({'width': 1512, 'height': 1024})
 
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job',
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job',
                  'Quick Sim My Next Game', 'Results'):
         button(name).click()
     interview = page.locator('.club-interview')

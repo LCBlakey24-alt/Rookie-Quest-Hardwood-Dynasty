@@ -14,7 +14,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)
         page.reload()
         button('Continue').click()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Board & Finance').click()

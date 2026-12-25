@@ -15,7 +15,7 @@ def button(area, label):
 
 async def select_league(page):
     await page.goto(URL)
-    await button(page, 'New GM Career').click()
+    await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
     toggle = button(page, 'Change league')
     if await toggle.is_visible() and await toggle.get_attribute('aria-expanded') != 'true':
         await toggle.click()

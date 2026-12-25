@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ControllerHints } from './ControllerHints';
+import { ReportIssueButton } from './ReportIssue';
 import { allocatedManagerPoints, availableManagerPoints, createManagerProfile, defaultNewProfile, managerBackgrounds, managerCoachingPractice, managerRank,
   managerRenewalFactor, managerSkills, managerTalkTrust, profileSkills, skillDetails, skillLabels, skillMax, startingPointBudget,
   startingSkillMax, xpPerPoint, type ManagerBackground, type ManagerProfile, type ManagerSkill, type ManagerSkills } from '../game/managerProfile';
 import '../styles/manager-profile.css';
 
-function ProfileFields({initial, season, lockedBackground, done}:{
-  initial:ManagerProfile; season:number; lockedBackground?:boolean; done:(profile:ManagerProfile)=>void;
+function ProfileFields({initial, season, lockedBackground, done, firstStep=false}:{
+  initial:ManagerProfile; season:number; lockedBackground?:boolean; firstStep?:boolean; done:(profile:ManagerProfile)=>void;
 }){
   const [name,setName]=useState(initial.name),[age,setAge]=useState(initial.age);
   const [background,setBackground]=useState<ManagerBackground>(initial.background);
@@ -28,8 +30,27 @@ function ProfileFields({initial, season, lockedBackground, done}:{
       </div>}
     </article>)}</div>
     <p className="muted">Starting points {points}/{startingPointBudget}. Ages 18–80; experienced backgrounds start at age 25 or above. Name is a fictional, local career identity.</p>
-    <button type="button" className="primary-action" disabled={!profile} onClick={()=>profile&&done(profile)}>Confirm manager profile</button>
+    <button type="button" className="primary-action" data-controller-primary={firstStep||undefined} disabled={!profile} onClick={()=>profile&&done(profile)}>Confirm manager profile</button>
   </section>;
+}
+
+/** Confirm the manager before choosing a league. Draft identity is not a saved career. */
+export function ManagerSetupScreen({profile,done,back}:{profile:ManagerProfile;done:(next:ManagerProfile)=>void;back:()=>void}){
+  const title=useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(()=>{window.scrollTo(0,0);title.current?.focus({preventScroll:true});},[]);
+  return <main className="gm-setup-page manager-setup-screen">
+    <div className="gm-setup-bar">
+      <button type="button" className="secondary-action" data-controller-back onClick={back}>Back to main menu</button>
+      <ControllerHints back primary="Focus confirm"/>
+      <ReportIssueButton screen="Manager creation"/>
+    </div>
+    <section className="manager-setup-card panel" aria-label="Create manager">
+      <header><p className="muted">Step 1 of 3 · Manager identity</p>
+      <h1 ref={title} tabIndex={-1}>Create your manager</h1>
+      <p>Choose your identity, background and starting abilities before looking at club offers.</p></header>
+      <ProfileFields initial={profile} season={1} firstStep done={done}/>
+    </section>
+  </main>;
 }
 
 export function ManagerProfileSetup({profile,onChange,disabled}:{profile:ManagerProfile;onChange:(p:ManagerProfile)=>void;disabled?:boolean}){

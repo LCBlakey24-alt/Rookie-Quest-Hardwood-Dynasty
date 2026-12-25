@@ -16,7 +16,7 @@ def career(browser, width, height, layout):
     page.add_init_script(PAD)
     page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density', '{layout}')")
     page.goto(URL)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         page.get_by_role('button', name=name, exact=True).click()
     expect(page.locator('[data-opening-decision]')).to_be_visible()
     hit = lambda button: page.evaluate('button => window.padInput(button)', button)

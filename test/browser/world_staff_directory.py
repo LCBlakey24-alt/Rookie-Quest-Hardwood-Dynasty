@@ -5,7 +5,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1280,'height':720});p.set_default_timeout(60000)
  p.goto(os.getenv('GAME_URL','http://127.0.0.1:4220'))
  button=lambda n:p.get_by_role('button',name=n,exact=True)
- for n in ['New GM Career','View club offer: Bristol Breakers','Accept job']:button(n).click()
+ for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job']:button(n).click()
  nav=p.get_by_role('navigation',name='Main navigation')
  if nav.get_by_role('button',name='Club',exact=True).get_attribute('aria-expanded')=='false':nav.get_by_role('button',name='Club',exact=True).click()
  nav.get_by_role('button',name='Staff',exact=True).click();button('All Staff').click()

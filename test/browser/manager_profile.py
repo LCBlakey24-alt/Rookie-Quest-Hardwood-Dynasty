@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(URL)
-    for label in ('New GM Career','View club offer: Bristol Breakers'):button(page,label).click()
+    for label in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers'):button(page,label).click()
     button(page,'Edit manager identity').click()
     setup=page.get_by_role('dialog',name='Create manager profile')
     setup.get_by_label('Manager name').fill('Coach Lane')

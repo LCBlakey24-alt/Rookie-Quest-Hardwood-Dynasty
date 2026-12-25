@@ -35,7 +35,7 @@ with sync_playwright() as pw:
             page.evaluate('document.fonts.ready')
             (area or page).screenshot(path=Path(os.environ['SCREENSHOT_DIR']) / (name + '.png'), animations='disabled')
 
-    click('New GM Career')
+    click('New GM Career'); click('Confirm manager profile')
     click('View club offer: Bristol Breakers')
     page.get_by_label('Career name').fill('Bristol dressing room')
     click('Accept job')

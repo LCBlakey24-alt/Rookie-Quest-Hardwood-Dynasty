@@ -29,7 +29,7 @@ def setup(browser, motion):
     if motion == 'game':
         button(page, 'Reduced').click()
     button(page, 'Back to main menu').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Bristol Breakers').click()
     button(page, 'Accept job').click()
     button(page, 'Coach Live').click()

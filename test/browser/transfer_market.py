@@ -75,7 +75,7 @@ def export(page, destination, name):
 
 
 def recruit(page):
-    click(page, 'New GM Career')
+    click(page, 'New GM Career'); click(page, 'Confirm manager profile')
     click(page, 'View club offer: Bristol Breakers')
     page.get_by_label('Career name').fill(CAREER)
     click(page, 'Accept job')

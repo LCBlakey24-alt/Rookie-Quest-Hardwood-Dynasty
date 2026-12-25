@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         assert entry in licences.locator('pre').inner_text(), entry
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     button('Back to main menu').click()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     expect(page.get_by_role('region', name='Club calendar')).to_be_visible()

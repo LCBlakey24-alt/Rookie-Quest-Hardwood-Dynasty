@@ -25,7 +25,7 @@ def exercise(browser,w,h,density):
  page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density','{density}')")
  page.goto(URL)
  button=lambda name:page.get_by_role('button',name=name,exact=True)
- for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(name).click()
+ for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(name).click()
  nav=page.get_by_role('navigation',name='Main navigation')
  expect(nav).to_be_visible()
  expect(nav.get_by_role('button',name='Dashboard',exact=True)).to_have_attribute('aria-current','page')

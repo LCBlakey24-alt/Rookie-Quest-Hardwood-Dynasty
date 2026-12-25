@@ -39,7 +39,7 @@ def exercise(browser,w,h,density):
   if group_button.get_attribute('aria-expanded')=='false':group_button.click()
   nav.get_by_role('button',name=name,exact=True).click()
  # Enter the real front office, then repeat the same profile via the pad.
- for n in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(n).click()
+ for n in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(n).click()
  page.evaluate('window.samplePad()')
  route('Recruitment','Transfer market');button('All Players').click()
  directory=page.get_by_role('region',name='World player directory')

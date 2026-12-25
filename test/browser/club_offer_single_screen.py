@@ -42,6 +42,7 @@ def exercise(browser,w,h,density):
   if SHOT:page.screenshot(path=str(Path(SHOT)/f'{w}-{name}.png'))
  # No mouse, keyboard or DOM focus intervention for the initial start and accept.
  expect(button('New GM Career')).to_be_focused(timeout=30000);tap(0)
+ expect(page.get_by_role('heading',name='Create your manager')).to_be_focused();tap(3);expect(button('Confirm manager profile')).to_be_focused();tap(0)
  if density=='Console':
   # The console club directory uses one league selector, not the league column.
   expect(page.get_by_role('button',name='View club offer: Bristol Breakers',exact=True)).to_be_visible()

@@ -213,6 +213,7 @@ const loads = [];
 let { app, page } = await launch();
 try {
   await button(page, 'New GM Career').click();
+  await button(page, 'Confirm manager profile').click();
   await button(page, `View club offer: ${club}`).click();
   await page.getByLabel('Career name').fill('Soak Test Career');
   await button(page, 'Accept job').click();

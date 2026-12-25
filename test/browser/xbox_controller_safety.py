@@ -30,6 +30,8 @@ with sync_playwright() as pw:
         page.evaluate('window.samplePad()')
         # The second controller owns navigation because the first controller is idle.
         tap(1,0)
+        expect(page.get_by_role('heading',name='Create your manager')).to_be_focused()
+        tap(1,3);expect(button('Confirm manager profile')).to_be_focused();tap(1,0)
         expect(button('BSBL · Great Britain')).to_be_focused()
         tap(0,0)  # do not choose Britain on the other person's button
         expect(button('BSBL · Great Britain')).to_be_focused()

@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':915,'height':412},is_mobile=True,has_touch=True,reduced_motion='reduce');p.set_default_timeout(90000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(URL);button=lambda n:p.get_by_role('button',name=n,exact=True)
- for n in ['New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
+ for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
  button('Full court').click();tabs=p.get_by_role('navigation',name='Match panels')
  stage=p.locator('.live-coaching > .court-panel .court-stage')
  # Actual game data after a completed minute, not mock numbers.

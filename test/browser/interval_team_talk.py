@@ -13,7 +13,7 @@ def check(browser, width, height, phone):
     page.set_default_timeout(45000)
     page.goto(URL)
     button=lambda name:page.get_by_role('button',name=name,exact=True)
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live'):
         button(name).click()
     page.locator('.match-view').get_by_role('button',name='2D court').click()
     page.get_by_role('combobox',name='Playback speed').select_option('Fast')

@@ -32,6 +32,7 @@ with sync_playwright() as pw:
     expect(skip).to_have_count(0)
     expect(page.get_by_role('button', name='Continue', exact=True)).to_have_count(0)
     new_career.click()
+    page.get_by_role('button',name='Confirm manager profile',exact=True).click()
     page.get_by_role('button', name='View club offer: Bristol Breakers').click()
     page.get_by_role('button', name='Accept job', exact=True).click()
     page.get_by_role('button', name='Main menu', exact=True).click()

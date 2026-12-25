@@ -17,3 +17,17 @@
 .manager-profile-controls { display:flex; gap:.5rem; }
 .manager-profile-controls button { flex:1; }
 @media(max-width:600px){.manager-profile-skills{grid-template-columns:1fr}.manager-profile-identity{grid-template-columns:1fr}}
+
+.manager-setup-screen .manager-setup-card { width:min(100%,60rem); margin-inline:auto; padding:1rem 1.25rem; }
+.manager-setup-card header { border-bottom:1px solid var(--ui-7); padding-bottom:.55rem; }
+.manager-setup-card h1 { margin:.2rem 0; font-size:clamp(1.6rem,3vw,2.4rem); }
+.manager-setup-card p { margin:.25rem 0; }
+.manager-setup-card :is(input,select) { color:var(--ui-11); background:var(--ui-3); color-scheme:dark; border:1px solid var(--ui-7); border-radius:.2rem; min-height:2.5rem; padding:.3rem .5rem; }
+.manager-setup-card .manager-profile-fields > .primary-action { margin:0; min-height:2.8rem; }
+@media (min-width:981px) and (min-height:650px) {
+ :root[data-text-size="100"] .manager-setup-screen .manager-setup-card { padding:.7rem 1rem; }
+ :root[data-text-size="100"] .manager-setup-card .manager-profile-fields {gap:.45rem;padding-top:.45rem;}
+ :root[data-text-size="100"] .manager-setup-card .manager-profile-skills article {padding:.45rem;gap:.25rem;}
+ :root[data-text-size="100"] .manager-setup-screen {padding-bottom:.5rem;}
+}
+.gm-title-celebration-toast {position:fixed;z-index:120;top:1rem;right:1rem;max-width:min(29rem,90vw);padding:.7rem 1rem;border:2px solid #e5bb67;border-radius:.4rem;background:#152331;color:#fff;box-shadow:0 .3rem .9rem #0008;pointer-events:none;}

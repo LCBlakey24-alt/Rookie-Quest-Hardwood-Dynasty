@@ -3,6 +3,28 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.5',
+    title: 'A new manager arrives',
+    date: '2026-12-25',
+    pages: [{
+      title: 'Career opening',
+      changes: [
+        'Create a manager identity, background and skills before choosing a league and club.',
+        'Compare offers using actual wage limits, staff budgets, arena fund, scouting allowance and available transfer allocation.',
+        'Club and league reputation, predicted finish and a venue-tier court preview are visible before acceptance.',
+        'The manager draft carries across club offers without writing a career until you accept.',
+      ],
+    },{
+      title: 'People and honours',
+      changes: [
+        'Staff Overview lists actual staff slots, wages, vacancies and affordable recruitment suggestions.',
+        'Club announcements, fictional fan and player reactions, and welcome messages reflect the actual appointment.',
+        'A confirmed championship records a permanent honour, board and actual coaching congratulations, and a title notification.',
+        'The office cabinet displays original trophy variants with competition and season labels. Other cups remain planned.',
+      ],
+    }],
+  },
+  {
     version: '0.1.4',
     title: 'One-screen job offers',
     date: '2026-12-25',

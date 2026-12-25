@@ -8,7 +8,7 @@ with sync_playwright() as pw:
         page=context.new_page();page.set_default_timeout(30000)
         page.goto(os.environ.get('GAME_URL','http://127.0.0.1:4268'))
         button=lambda name:page.get_by_role('button',name=name,exact=True)
-        for name in ['New GM Career','View club offer: Bristol Breakers','Accept job']:button(name).click()
+        for name in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job']:button(name).click()
         if mobile:button('Career menu').click()
         nav=page.get_by_role('navigation',name='Main navigation')
         group=nav.get_by_role('button',name='Squad',exact=True)

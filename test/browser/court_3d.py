@@ -14,7 +14,7 @@ PLAY = "document.querySelector('.court-stage [data-ball]')?.getAnimations().map(
 def open_match(page):
     page.set_default_timeout(30000)
     page.goto(URL)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
         page.get_by_role('button', name=name, exact=True).click()
     return page.get_by_role('region', name='Tactical court', exact=True).locator('.court-stage')
 

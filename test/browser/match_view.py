@@ -17,7 +17,7 @@ SAVED = """() => ['hardwood-court-dimension', 'hardwood-live-court-coverage', 'h
 def open_match(page):
     page.set_default_timeout(30000)
     page.goto(URL)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
         page.get_by_role('button', name=name, exact=True).click()
     return page.locator('.match-view')
 

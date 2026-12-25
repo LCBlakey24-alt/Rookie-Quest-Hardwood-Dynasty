@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         expect(panel).to_be_visible()
         return panel
     page.goto(URL)
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     panel=open_academy()

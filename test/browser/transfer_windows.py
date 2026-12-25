@@ -44,7 +44,7 @@ async def play(browser, league, destination, limit):
 
         page = await launch()
         try:
-            await button(page, 'New GM Career').click()
+            await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
             await show_leagues(page)
             await button(page, league).click()
             preferred = {'BSBL': 'Sheffield Steel', 'NABL': 'Orlando Comets'}.get(key)
@@ -135,7 +135,7 @@ async def main():
             try:
                 page = await browser.new_page()
                 await page.goto(url)
-                await button(page, 'New GM Career').click()
+                await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
                 await show_leagues(page)
                 leagues = await page.locator('.competition-choice').evaluate_all(
                     '(rows) => rows.map(row => row.getAttribute("aria-label"))')

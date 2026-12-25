@@ -14,28 +14,35 @@ import type { SeasonChampionRecord } from '../types/careerSave';
 import { LeagueMark } from './LeagueIdentity';
 import { useCurrency } from './useCurrency';
 import { AchievementList } from './Achievements';
-import { CrystalAward } from './CrystalAward';
+import { CompetitionAward } from './CrystalAward';
+import { titleCelebrations, type TitleCelebration } from '../game/titleCelebration';
+import { competitions } from '../data/competitions';
 import '../styles/gm-office.css';
 
 type Destination = 'Inbox' | 'Roster' | 'Schedule' | 'Tactics' | 'Board & Finance' | 'Results' | 'Playoffs';
 type Channel = 'Club TV' | 'Trophy cabinet';
 type Props = {
   team: Team; league: LeagueKey; season: number; grade: number; balance: number;
-  champions: SeasonChampionRecord[]; championId?: string;
+  champions: SeasonChampionRecord[]; championId?: string; celebrations?: TitleCelebration[];
   confidence?: ReturnType<typeof clubConfidence>; bounded?: boolean;
   profile?:ManagerProfile; profileLocked?:boolean; onProfileCreate:(profile:ManagerProfile)=>void; onProfileAllocate:(skill:ManagerSkill,expectedSpent:number)=>void;
   clubs: Team[]; last: SimulatedGameResult | null; next?: Team; playoff: boolean;
   navigate: (view: Destination) => void; matchDay: () => void; phone: (trigger: HTMLButtonElement) => void;
 };
 
-export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone, confidence, bounded, profile, profileLocked, onProfileCreate,onProfileAllocate }: Props) {
+export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, celebrations=[], last, next, playoff, navigate, matchDay, phone, confidence, bounded, profile, profileLocked, onProfileCreate,onProfileAllocate }: Props) {
   const money = useCurrency(league);
   const dialog = useRef<HTMLDialogElement>(null);
   const [channel, setChannel] = useState<Channel>('Club TV');
+  const [awardPage,setAwardPage]=useState(0);
   const room = grade < 2 ? 'club' : grade === 2 ? 'regional' : 'executive';
   const titles = clubTitles(team, champions, { seasonNumber: season, championTeamId: championId });
   const wins = champions.filter(record => record.championTeamId === team.id).map(record => record.seasonNumber);
   if (titles > team.championships + wins.length) wins.push(season);
+  const awardPageCount=Math.max(1,Math.ceil(wins.length/3));
+  const currentAwardPage=Math.min(awardPage,awardPageCount-1);
+  const verifiedAwards=titleCelebrations({titleCelebrations:celebrations});
+  const awardFor=(year:number)=>verifiedAwards.find(row=>row.clubId===team.id&&row.season===year);
   const star = last && gameStar(last);
   const quote = last && pressQuote(last, team.id);
   const homeName = last?.homeBoxScore?.[0]?.teamName ?? clubs.find(c => c.id === last?.homeTeamId)?.name;
@@ -43,6 +50,7 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
   const film = last?.liveReplay?.lines.filter(line => /scores|makes|steals|blocks/i.test(line)).slice(-3);
   function tune(to: Channel) {
     setChannel(to);
+    setAwardPage(0);
     dialog.current?.showModal();
   }
   const pins = [
@@ -60,7 +68,7 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
       <div className="office-room-art">
       <img src={import.meta.env.BASE_URL + 'art/office/' + room + '.webp'} alt="" />
       <header><span>{team.city} · Season {season}</span><h2>GM Office</h2></header>
-      {titles > 0 && <div className="office-shelf"><CrystalAward /></div>}
+      {titles > 0 && <div className="office-shelf"><CompetitionAward league={awardFor(wins.at(-1)??0)?.league??league} /></div>}
       </div>
       <div className="office-pin-bank" role="group" aria-label="Office shortcuts">
       {pins.map(({name, icon: Icon, x, y, action}) => <button key={name} type="button" className="office-pin"
@@ -84,8 +92,14 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
       {channel === 'Trophy cabinet' ? <>
         <h3>{team.name} · {titles} league {titles === 1 ? 'title' : 'titles'}</h3>
         <p>Before this career · {team.championships}</p>
-        {wins.length ? <div className="office-awards">{wins.map(year => <figure key={year}><CrystalAward />
-          <figcaption>Season {year}</figcaption></figure>)}</div> : <p>No league title yet for this club during this career.</p>}
+        {team.championships>0&&<div className="office-awards"><figure><CompetitionAward/><figcaption>Historic honours ×{team.championships}</figcaption></figure></div>}
+        {wins.length ? <div className="office-awards">{wins.slice(currentAwardPage*3,currentAwardPage*3+3).map(year => {const award=awardFor(year);return <figure key={year}><CompetitionAward league={award?.league??(year===season?league:undefined)} />
+          <figcaption>Season {year}<br/><small>{award?.competitionName??(year===season?competitions[league].title:'League championship')}</small></figcaption></figure>;})}</div> : <p>No league title yet for this club during this career.</p>}
+        {awardPageCount>1&&<div className="office-tv-controls" aria-label="Trophy cabinet pages">
+          <button className="secondary-action" disabled={currentAwardPage===0} onClick={()=>setAwardPage(currentAwardPage-1)}>Previous</button>
+          <span>{currentAwardPage+1} / {awardPageCount}</span>
+          <button className="secondary-action" disabled={currentAwardPage+1===awardPageCount} onClick={()=>setAwardPage(currentAwardPage+1)}>Next</button>
+        </div>}
         <AchievementList heading="h3" />
       </> : last ? <>
         <p className="eyebrow">Latest final</p>

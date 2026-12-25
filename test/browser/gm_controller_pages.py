@@ -46,7 +46,7 @@ def exercise(browser, width, height, pad_id, face, glyphs, layout=None):
         expect(target).to_be_focused()
 
     # Career setup by mouse (setup by pad is covered by controller_launch_flow).
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     expect(page.locator('[data-opening-decision]')).to_be_visible()

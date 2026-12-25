@@ -78,7 +78,7 @@ def audit(browser, width, height, layout):
     # Title, club choice and club offer.
     expect(page.locator('#hd-title-new')).to_be_visible()
     check('Title', 'main.landing-screen', 3)
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     expect(page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True)).to_be_visible()
     check('Club choice', 'main', 20)
     page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True).click()

@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
 
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
         button(name).click()
     for _ in range(80):
         if button('View Results').count():

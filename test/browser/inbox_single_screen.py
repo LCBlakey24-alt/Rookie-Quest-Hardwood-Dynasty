@@ -28,7 +28,7 @@ def exercise(browser,w,h,density):
   group=nav.get_by_role('button',name='Front office',exact=True)
   if group.get_attribute('aria-expanded')=='false':group.click()
   nav.get_by_role('button',name=name,exact=True).click()
- for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(name).click()
+ for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(name).click()
  route('Inbox')
  inbox=page.locator('.gm-inbox')
  messages=inbox.locator('.gm-inbox-item')

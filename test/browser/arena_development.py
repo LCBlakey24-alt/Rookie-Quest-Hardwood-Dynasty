@@ -16,7 +16,7 @@ with sync_playwright() as pw:
         page.reload()
         button('Continue').click()
         office()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Board & Finance').click()

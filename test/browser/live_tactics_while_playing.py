@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(os.getenv('GAME_URL','http://127.0.0.1:4173'))
  button=lambda n:p.get_by_role('button',name=n,exact=True)
- for n in ['New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
+ for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
  p.get_by_label('Playback speed').select_option('Slow')
  button('Tip Off').click()
  expect(button('Pause and Coach')).to_be_visible()

@@ -32,7 +32,7 @@ with sync_playwright() as p:
     expect(field).to_have_value(original)
     page.get_by_role('button', name='Back to main menu').click()
     expect(page.get_by_role('button', name='Playtest & feedback')).to_be_focused()
-    page.get_by_role('button', name='New GM Career').click()
+    page.get_by_role('button', name='New GM Career').click(); page.get_by_role('button', name='Confirm manager profile').click()
     page.get_by_role('button', name='View club offer: Bristol Breakers').click()
     page.get_by_label('Career name').fill('Browser pilot')
     page.get_by_role('button', name='Accept job', exact=True).click()

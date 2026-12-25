@@ -35,7 +35,7 @@ def fits(browser, width, height, layout, pad, least):
         page.add_init_script(PAD)
     page.goto(URL)
     button = lambda name: page.get_by_role('button', name=name, exact=True)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'Coach Live'):
         button(name).click()
     if pad:
         button('Tip Off').focus()

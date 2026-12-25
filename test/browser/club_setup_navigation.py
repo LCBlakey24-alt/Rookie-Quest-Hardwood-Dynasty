@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(URL)
-        page.get_by_role('button', name='New GM Career', exact=True).click()
+        page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
         search = page.get_by_role('searchbox', name='Search all clubs')
         expect(search).to_be_visible()
         page.evaluate('window.scrollTo(0, 0)')
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
         expect(search).to_have_value('orlando')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
         page.reload()
-        page.get_by_role('button', name='New GM Career', exact=True).click()
+        page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
         expect(search).to_be_visible()
         assert not errors, errors
         page.close()

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
 
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'Main menu', 'Load Game'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'Main menu', 'Load Game'):
         button(name).click()
     with page.expect_download() as download:
         button('Export Bristol Breakers').click()

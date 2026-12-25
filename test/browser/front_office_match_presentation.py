@@ -30,7 +30,7 @@ def exercise(browser, width, height, density, text_size):
     button(page, density).click()
     page.get_by_role('combobox', name='Text size', exact=True).select_option(str(text_size))
     button(page, 'Back to main menu').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Bristol Breakers').click()
     button(page, 'Accept job').click()
 

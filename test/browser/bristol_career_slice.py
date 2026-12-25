@@ -18,7 +18,7 @@ def resume(page):
 
 
 def play_first_season(page):
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Bristol Breakers').click()
     button(page, 'Accept job').click()
     button(page, 'Staff').click()

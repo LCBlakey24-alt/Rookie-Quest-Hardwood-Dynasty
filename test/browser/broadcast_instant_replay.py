@@ -8,7 +8,7 @@ URL=os.getenv('GAME_URL','http://127.0.0.1:4173')
 def open_match(page):
     page.set_default_timeout(45000)
     page.goto(URL)
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live'):
         page.get_by_role('button',name=name,exact=True).click()
 
 def check(browser, width, height, force_flat):

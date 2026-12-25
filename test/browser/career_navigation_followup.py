@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         locked.evaluate("el => el.dispatchEvent(new MouseEvent('click', {bubbles:true}))")
         expect(page.locator('.solo-screen')).to_have_count(0)
         assert page.evaluate("localStorage.getItem('hardwood-solo-v1:locked-save')") == 'original player-career data'
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     search = page.get_by_role('searchbox', name='Search all clubs')
     search.fill('orlando')
     search.press('ArrowDown')

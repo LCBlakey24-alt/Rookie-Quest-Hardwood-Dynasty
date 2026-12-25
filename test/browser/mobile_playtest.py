@@ -21,7 +21,7 @@ with sync_playwright() as pw:
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(URL)
-        page.get_by_role('button', name='New GM Career', exact=True).tap()
+        page.get_by_role('button', name='New GM Career', exact=True).tap(); page.get_by_role('button', name='Confirm manager profile', exact=True).tap()
         assert layout(page)['overflow'] == 'auto', layout(page)
         assert layout(page)['scrollWidth'] == width
         page.get_by_role('button', name='View club offer: Bristol Breakers').tap()
@@ -68,7 +68,7 @@ with sync_playwright() as pw:
 
     page = browser.new_page(viewport={'width':1280,'height':720})
     page.goto(URL)
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     page.get_by_role('button', name='View club offer: Bristol Breakers').click()
     page.get_by_role('button', name='Accept job', exact=True).click()
     expect(page.get_by_role('navigation', name='Main navigation')).to_be_visible()

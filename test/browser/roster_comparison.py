@@ -21,7 +21,7 @@ def audit_roster(browser, layout):
         result = page.evaluate(AUDIT, selector)
         assert result['count'] >= 4 and not result['unreachable'], (selector, layout, result)
 
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     menu = page.get_by_role('navigation', name='Main navigation')

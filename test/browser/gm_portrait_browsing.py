@@ -111,7 +111,7 @@ with sync_playwright() as runner:
         page.add_init_script(SAMPLER)
         page.goto(game)
         if fixture is None:
-            button(page, 'New GM Career').click()
+            button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
             button(page, 'View club offer: Bristol Breakers').click()
             page.get_by_label('Career name').fill('Portrait browsing')
             button(page, 'Accept job').click()

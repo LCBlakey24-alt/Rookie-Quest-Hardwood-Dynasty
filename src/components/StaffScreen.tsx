@@ -1,10 +1,11 @@
+import { StaffOverview } from './StaffOverview';
 import { StaffDirectory } from './StaffDirectory';
 import type { CareerHistory } from '../types/careerSave';
 import { useCurrency } from './useCurrency';
 import { StaffOutfitCollection } from './StaffGarment';
 import { reviewStyles, staffReviewStyle } from '../game/staffTemperament';
 import { reportStaffSnapshot, resolveReportLead } from '../game/postgameStaff';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StaffOfferPanel } from './StaffOfferPanel';
 import { StaffMarket } from './StaffMarket';
 import { StaffPortrait } from './StaffPortrait';
@@ -38,6 +39,9 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
   const { exact: money } = useCurrency();
   const [recruiting, setRecruiting] = useState(false);
   const [directory,setDirectory]=useState(false);
+  const [overview,setOverview]=useState(false);
+  const [recruitQuery,setRecruitQuery]=useState<string>();
+  const recruitmentTab=useRef<HTMLButtonElement>(null);
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const staff = departmentMembers(routine.department);
   const staffCandidates = candidatesForDepartment(routine.department);
@@ -60,15 +64,17 @@ export function StaffScreen({ team, routine, onChange, children, employedElsewhe
     && !routine.department?.renewals?.[member.id]);
 
   const staffNavigation = <nav className="staff-market-nav" aria-label="Staff pages">
-    <button type="button" className={recruiting ? 'option-button' : 'option-button active'} aria-pressed={!recruiting&&!directory} onClick={() => {setRecruiting(false);setDirectory(false)}}>Club Staff</button>
-    <button type="button" className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting&&!directory} onClick={() => {setRecruiting(true);setDirectory(false)}}>Staff Recruitment</button>
-    <button type="button" className={directory?"option-button active":"option-button"} aria-pressed={directory} onClick={()=>{setDirectory(true);setRecruiting(false)}}>All Staff</button>
+    <button type="button" className={!recruiting&&!directory&&!overview?'option-button active':'option-button'} aria-pressed={!recruiting&&!directory&&!overview} onClick={() => {setRecruiting(false);setDirectory(false);setOverview(false)}}>Club Staff</button>
+    <button type="button" ref={recruitmentTab} className={recruiting ? 'option-button active' : 'option-button'} aria-pressed={recruiting&&!directory} onClick={() => {setRecruitQuery(undefined);setRecruiting(true);setDirectory(false);setOverview(false)}}>Staff Recruitment</button>
+    <button type="button" className={directory?"option-button active":"option-button"} aria-pressed={directory} onClick={()=>{setDirectory(true);setRecruiting(false);setOverview(false)}}>All Staff</button>
+    <button type="button" className={overview?'option-button active':'option-button'} aria-pressed={overview} onClick={()=>{setOverview(true);setDirectory(false);setRecruiting(false)}}>Staff Overview</button>
   </nav>;
-  if(directory)return <section className="staff-screen">{staffNavigation}<StaffDirectory pageCapacity={pageCapacity} team={team} department={routine.department} history={history} season={season} onRecruit={()=>{setDirectory(false);setRecruiting(true)}}/></section>;
+  if(overview)return <section className="staff-screen">{staffNavigation}<StaffOverview team={team} department={routine.department} season={season} employedElsewhere={employedElsewhere} pageCapacity={pageCapacity} blocked={blocked} onRecruit={name=>{setRecruitQuery(name);setOverview(false);setRecruiting(true);requestAnimationFrame(()=>recruitmentTab.current?.focus({preventScroll:true}))}}/></section>;
+  if(directory)return <section className="staff-screen">{staffNavigation}<StaffDirectory pageCapacity={pageCapacity} team={team} department={routine.department} history={history} season={season} onRecruit={()=>{setRecruitQuery(undefined);setDirectory(false);setRecruiting(true)}}/></section>;
 
   if (recruiting) return <section className="staff-screen">
     {staffNavigation}
-    <StaffMarket team={team} department={routine.department} employedElsewhere={employedElsewhere} season={season} blocked={blocked}
+    <StaffMarket key={recruitQuery??'staff-market'} initialQuery={recruitQuery} team={team} department={routine.department} employedElsewhere={employedElsewhere} season={season} blocked={blocked}
       onHire={(id) => onChange((current) => blocked ? current : ({ ...current, department: hireStaff(team, current.department, id, employedElsewhere, season) }))}
       onOffer={(id,terms)=>onChange(current=>{
         if (blocked) return current;

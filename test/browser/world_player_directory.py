@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
     p.goto(os.getenv("GAME_URL","http://127.0.0.1:4173"),wait_until="domcontentloaded")
     button=lambda n:p.get_by_role("button",name=n,exact=True)
-    button("New GM Career").click();button("View club offer: Bristol Breakers").click();button("Accept job").click()
+    button("New GM Career").click(); button("Confirm manager profile").click();button("View club offer: Bristol Breakers").click();button("Accept job").click()
     p.get_by_role("navigation",name="Main navigation").get_by_role("button",name="Transfer market",exact=True).click()
     button("All Players").click()
     directory=p.get_by_role("region",name="World player directory")

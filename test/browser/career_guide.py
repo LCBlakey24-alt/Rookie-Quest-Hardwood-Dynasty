@@ -15,7 +15,7 @@ PAD = """(() => {
 
 def new_career(page):
     page.goto(URL)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         page.get_by_role('button',name=name,exact=True).click()
     expect(page.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_visible()
 

@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     page.goto(os.getenv('GAME_URL','http://127.0.0.1:4173'),wait_until='domcontentloaded')
     button=lambda name:page.get_by_role('button',name=name,exact=True)
     nav=lambda name:page.get_by_role('navigation',name='Main navigation').get_by_role('button',name=name,exact=True)
-    button('New GM Career').click();button('View club offer: Bristol Breakers').click();button('Accept job').click()
+    button('New GM Career').click(); button('Confirm manager profile').click();button('View club offer: Bristol Breakers').click();button('Accept job').click()
     nav('Transfer market').click();button('Scouting').click();expect(page.get_by_role('region',name='World scouting assignments')).to_be_visible()
     button('North America').click();expect(page.get_by_role('img',name='North America map')).to_be_visible()
     page.get_by_role('combobox',name='Scouting country').select_option('United States')

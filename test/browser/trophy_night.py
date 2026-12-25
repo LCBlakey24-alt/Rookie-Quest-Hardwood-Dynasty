@@ -19,7 +19,7 @@ def button(page, name):
 def play_season(page):
     page.goto(URL)
     page.locator('.hd-skip').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Glasgow Giants').click()
     button(page, 'Accept job').click()
     page.get_by_text('Simulation shortcuts', exact=True).click()
@@ -107,7 +107,7 @@ with sync_playwright() as playwright:
         assert night.inner_text() == text
         button(page, 'GM Office').click()
         button(page, 'Trophies').click()
-        expect(page.locator('.office-awards figure')).to_have_count(1)
+        expect(page.locator('.office-awards figure',has_text='Season 1')).to_have_count(1)
         button(page, 'Close').click()
         # The club's name grows. What the summary promises is what the new season starts with, before and after a reload.
         button(page, 'Lift the trophy').click()

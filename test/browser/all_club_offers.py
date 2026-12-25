@@ -21,7 +21,7 @@ async def check_league(browser, league, observed, semaphore):
         page.on('pageerror', lambda error: errors.append(str(error)))
         try:
             await page.goto(url)
-            await button(page, 'New GM Career').click()
+            await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
             await show_leagues(page)
             await button(page, league).click()
             grid = page.get_by_role('region', name='Starting clubs')
@@ -49,7 +49,7 @@ async def run():
         try:
             page = await browser.new_page(viewport={'width':1440,'height':900})
             await page.goto(url)
-            await button(page, 'New GM Career').click()
+            await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
             await show_leagues(page)
             league_buttons = await page.locator('.competition-choice').evaluate_all(
                 '(buttons) => buttons.map(b => b.getAttribute("aria-label"))')

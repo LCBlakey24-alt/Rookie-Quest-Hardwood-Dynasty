@@ -16,7 +16,7 @@ def verify_club(browser, club, squad_size):
     page.on('request', lambda req: portrait_requests.append(req.url) if '/art/portraits/' in req.url else None)
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:4173'))
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     if club == 'Orlando Comets':
         button(page, 'NABL · US & Canada').click()
     button(page, f'View club offer: {club}').click()

@@ -13,7 +13,7 @@ def check(browser,w,h):
     page.add_init_script(PAD)
     page.goto(URL)
     button=lambda name:page.get_by_role('button',name=name,exact=True)
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(name).click()
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(name).click()
     def open_room():
         nav=page.get_by_role('navigation',name='Main navigation')
         group=nav.get_by_role('button',name='Squad',exact=True)
