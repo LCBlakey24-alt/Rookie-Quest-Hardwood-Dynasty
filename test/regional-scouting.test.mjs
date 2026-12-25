@@ -26,12 +26,25 @@ test('mission is charged once, blocks concurrent scout, survives reload and comp
  const ref=mission.findings[0],club=world.find(e=>e.club.id===ref.clubId).club,player=club.roster.find(p=>p.id===ref.playerId);
  assert.equal(recruitmentKnowledge(player,club,team.id,complete,{season:1,day:0,clubGamesPlayed:2}).level,'scouted');
 });
-test('unknown younger players expose no rating/role and a star has only bounded estimates',()=>{
- const club=competitions.NABL.teams[0],p=club.roster[0],clock={season:1,day:0,clubGamesPlayed:0};
- const a=recruitmentKnowledge({...p,age:19,overall:45,role:'Depth'},club,team.id,history,clock);
- assert.equal(a.level,'unknown');assert.equal(a.overall,undefined);assert.equal(a.role,undefined);
- const b=recruitmentKnowledge({...p,age:29,overall:95,role:'Starter'},club,team.id,history,clock);
- assert.equal(b.level,'star');assert.ok(b.overall.low<b.overall.high);assert.ok(b.overall.low<=95&&b.overall.high>=95);
+test('public familiarity is independent of hidden ability and wages alone',()=>{
+ const club={...competitions.NABL.teams[0],reputation:65},p=club.roster[0],clock={season:1,day:0,clubGamesPlayed:0};
+ const obscure={...p,age:19,overall:99,role:'Depth',contract:{annualWage:1000,status:'Secure',yearsRemaining:2}};
+ const a=recruitmentKnowledge(obscure,club,team.id,history,clock);
+ assert.equal(a.level,'unknown');assert.equal(a.overall,undefined);assert.equal(a.role,undefined);assert.deepEqual(a.publicAttributes,[]);
+ const expensive={...p,age:29,overall:45,role:'Depth',contract:{annualWage:10000000,status:'Secure',yearsRemaining:2}};
+ assert.equal(recruitmentKnowledge(expensive,club,team.id,history,clock).level,'unknown');
+ const publicLine={playerId:p.id,teamId:club.id,clubName:club.name,season:1,phase:'league',games:10,minutes:220,points:30,rebounds:40,assists:10};
+ const b=recruitmentKnowledge(expensive,club,team.id,history,clock,[publicLine],'NABL');
+ assert.equal(b.level,'star');assert.ok(b.overall.low<b.overall.high);assert.ok(b.overall.low<=45&&b.overall.high>=45);
+ assert.ok(b.publicAttributes.length>0);assert.ok(b.publicAttributes.every(band=>!band.key.includes(':')&&band.high-band.low>=9));
+ assert.equal(recruitmentKnowledge({...obscure,overall:25},club,team.id,history,clock,[publicLine],'NABL').level,b.level);
+ assert.equal(recruitmentKnowledge(expensive,club,team.id,history,{...clock,season:3},[publicLine],'NABL').level,'star');
+ assert.equal(recruitmentKnowledge(expensive,club,team.id,history,{...clock,season:4},[publicLine],'NABL').level,'unknown');
+ const british={...competitions.BSBL.teams[1],reputation:60};
+ const britishPlayer={...expensive,contract:{annualWage:220000,status:'Secure',yearsRemaining:1}};
+ const short={...publicLine,teamId:british.id,games:4,minutes:80};
+ assert.equal(recruitmentKnowledge(britishPlayer,british,team.id,history,clock,[short],'BSBL').level,'known');
+ assert.equal(recruitmentKnowledge(britishPlayer,british,team.id,history,clock,[],'BSBL').level,'unknown');
 });
 
 test('longer world reports cover ages and costs, not just expensive star players',()=>{

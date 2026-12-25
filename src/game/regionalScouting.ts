@@ -1,3 +1,6 @@
+import { leagueForClub, competitions, type LeagueKey } from '../data/competitions';
+import type { PublicRecruitmentLine } from './publicRecruitment';
+import { coreAttributeKeys } from './scoutingAttributes';
 import { scoutAssessment, type ScoutAssessment } from './scoutAssessment';
 import { ownerScoutingGrant } from './ownerFinance';
 import type { CareerHistory } from '../types/careerSave';
@@ -126,17 +129,44 @@ export function settleRegionalScouts(history: CareerHistory, clubId: string, tod
   });
   return {...history,regionalScouting:missions};
 }
-export type RecruitmentKnowledge = { level:'unknown'|'known'|'star'|'scouted'; overall?: {low:number;high:number}; role?:string; author?:string; reports: ScoutReport[] };
+export type PublicFamiliarity = 'unknown'|'known'|'star';
+const wageMedians = new Map<LeagueKey,number>();
+function leagueMedianWage(league:LeagueKey) {
+  const cached=wageMedians.get(league);if(cached!==undefined)return cached;
+  const wages=competitions[league].teams.flatMap(team=>team.roster.map(player=>getPlayerContract(player,team).annualWage)).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+  const median=wages[Math.floor(wages.length/2)]??Infinity;wageMedians.set(league,median);return median;
+}
+/** Earned familiarity only uses appearances actually recorded by publicRecruitmentIndex.
+ * A contract is a supporting signal, not a substitute for playing evidence. */
+export function publicFamiliarity(player:Player,club:Team,lines:readonly PublicRecruitmentLine[], season:number, league:LeagueKey=leagueForClub(club.id)):PublicFamiliarity {
+  const relevant=lines.filter(line=>line.playerId===player.id&&line.season>=season-2&&line.season<=season&&line.games>0&&line.minutes>0);
+  const games=relevant.reduce((n,line)=>n+line.games,0);
+  const minutes=relevant.reduce((n,line)=>n+line.minutes,0);
+  const points=relevant.reduce((n,line)=>n+line.points,0);
+  const wage=player.contract?.annualWage;
+  const prominent=typeof wage==='number'&&wage>=leagueMedianWage(league);
+  const regular=games>=4&&minutes/games>=15;
+  const standout=games>=5&&minutes/games>=23&&points/games>=15;
+  if(regular && (league==='NABL' && games>=8 || standout&&(club.reputation>=68||games>=12)))return 'star';
+  if(regular&&(prominent||club.reputation>=70||games>=8||league==='NABL'))return 'known';
+  // A prominent opening starter can be publicly familiar before the first match.
+  // No ability or potential is used to decide who gets media coverage.
+  if(player.role==='Starter'&&club.reputation>=85&&league==='NABL')return 'known';
+  return 'unknown';
+}
+export type RecruitmentKnowledge = { publicLevel:PublicFamiliarity; publicOverall?:{low:number;high:number}; publicAttributes:AttributeBand[]; level:'unknown'|'known'|'star'|'scouted'; overall?: {low:number;high:number}; role?:string; author?:string; reports: ScoutReport[] };
 /** Reputation is a public familiarity proxy, not a public copy of hidden player skills. */
-export function recruitmentKnowledge(player: Player, club: Team, managedClubId: string, history: CareerHistory, clock: GMClock): RecruitmentKnowledge {
+export function recruitmentKnowledge(player: Player, club: Team, managedClubId: string, history: CareerHistory, clock: GMClock, lines:readonly PublicRecruitmentLine[]=[], league?:LeagueKey): RecruitmentKnowledge {
   const reports=(Array.isArray(history.recruitmentReports)?history.recruitmentReports:[]).filter(r=>r.playerId===player.id&&scoutReportArrived(r,clock));
   const found=missionsFor(history,managedClubId).filter(m=>m.completedDay!==undefined).sort((a,b)=>(b.completedDay??0)-(a.completedDay??0)).find(m=>m.findings?.some(f=>f.playerId===player.id));
   const finding=found?.findings?.find(f=>f.playerId===player.id);
-  if(finding)return {level:'scouted',overall:{low:finding.low,high:finding.high},role:finding.role,author:found?.scout,reports};
-  // Some top players are known worldwide; veteran starters at high-reputation clubs are also familiar.
-  const fame=player.overall + Math.max(0,club.reputation-75)*.18 + Math.min(4,Math.max(0,player.age-23)) + (player.role==='Starter'?2:0);
-  const level=fame>=88?'star':fame>=79?'known':'unknown';
-  const publicBand=level==='unknown'?undefined:ratingBand(player,level==='star'?3:8,`public:${player.id}`);
-  if (reports.length) return { level:'scouted',overall:publicBand,role:reports[0].background?.role,author:reports[0].author,reports };
-  return {level,overall:publicBand,role:level==='unknown'?undefined:player.archetype,reports};
+  const level=club.id===managedClubId?'star':publicFamiliarity(player,club,lines,clock.season,league);
+  const publicBand=level==='unknown'?undefined:ratingBand(player,level==='star'?6:12,`public:${player.id}`);
+  // Broad core ranges only. No exact attributes, potential, detailed techniques,
+  // physical traits or tendencies become public from a contract or reputation.
+  const publicAttributes=level==='unknown'?[]:observeAttributes(player,coreAttributeKeys,level==='star'?14:20,`public:${player.id}`);
+  const background={publicLevel:level,publicOverall:publicBand,publicAttributes};
+  if(finding)return {...background,level:'scouted',overall:{low:finding.low,high:finding.high},role:finding.role,author:found?.scout,reports};
+  if(reports.length)return {...background,level:'scouted',overall:publicBand,role:reports[0].background?.role??(level==='unknown'?undefined:player.archetype),author:reports[0].author,reports};
+  return {...background,level,overall:publicBand,role:level==='unknown'?undefined:player.archetype,reports};
 }

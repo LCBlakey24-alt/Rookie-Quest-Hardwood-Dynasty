@@ -1,3 +1,4 @@
+import { leagueKeys, type LeagueKey } from '../data/competitions';
 import { pageWindow } from '../singleScreen';
 import { ViewportPages } from './ViewportPages';
 import { courtBands,detailGroups,detailedSkills } from '../game/courtSkills';
@@ -5,7 +6,7 @@ import { physicalProfileRows, type PhysicalVisibility } from '../game/physicalPr
 import { ScoutAssessmentCard } from './ScoutAssessmentCard';
 import { tendencyLabels } from '../game/courtTendencies';
 import {attributeRatings,fullAttributeKeys,validAttributeBands,type AttributeKey} from '../game/scoutingAttributes';
-import { combineScoutingBands } from '../game/scoutingEvidence';
+import { combineScoutingBands, currentScoutingEstimate } from '../game/scoutingEvidence';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Player, Team } from '../types/basketball';
 import type { FreeAgentEntry } from '../types/careerSave';
@@ -86,7 +87,8 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const paged=viewportCapacity>0;
   const {player,team}=row;const own=team?.id===context.team.id;
   const {history,clock}=context;
-  const info=team?recruitmentKnowledge(player,team,context.team.id,history,clock):undefined;
+  const stats=publicRecruitmentIndex(history.resultArchive,new Set([player.id]),publicGames)[player.id]??[];
+  const info=team?recruitmentKnowledge(player,team,context.team.id,history,clock,stats,leagueKeys.includes(row.league as LeagueKey)?row.league as LeagueKey:undefined):undefined;
   const reports=(history.recruitmentReports??[]).filter(r=>r.playerId===player.id&&scoutReportArrived(r,clock));
   const findings=missionsFor(history,context.team.id).filter(m=>m.completedDay!==undefined).flatMap(m=>
     m.findings?.filter(f=>f.playerId===player.id).map(f=>({m,f}))??[]);
@@ -96,7 +98,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const namedOverall=currentReports.flatMap(r=>r.overallBand?[r.overallBand]:[]);
   const namedPotential=currentReports.flatMap(r=>r.potentialBand?[r.potentialBand]:[]);
   const evidence=[...regional,...namedOverall];
-  const overall=combineScoutingBands(evidence.length?evidence:info?.level==='known'||info?.level==='star' ? info.overall?[info.overall]:[]:[]);
+  const overall=currentScoutingEstimate(evidence,info?.publicOverall);
   const freshAttributeBands=[
     ...currentFindings.flatMap(({f})=>validAttributeBands(f.attributes)),
     ...currentReports.flatMap(r=>[...validAttributeBands(r.attributes),...validAttributeBands(r.bands.map(b=>({...b,key:b.skill})))]),
@@ -109,7 +111,6 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const oldOverall=findings.filter(({m})=>m.season<clock.season).map(({m,f})=>({season:m.season,low:f.low,high:f.high}))
     .concat(reports.filter(r=>r.season<clock.season&&r.overallBand).map(r=>({season:r.season,...r.overallBand!})))
     .sort((a,b)=>b.season-a.season)[0];
-  const stats=publicRecruitmentIndex(history.resultArchive,new Set([player.id]),publicGames)[player.id]??[];
   const [focus,setFocus]=useState<ScoutFocus>('Spacing');
   const [scoutId,setScoutId]=useState('');
   const scouts=recruitmentScouts(recruitment.department), scout=scouts.find(s=>s.id===scoutId)??scouts[0];
@@ -118,15 +119,17 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const waiting=pending&&!scoutReportArrived(pending,clock);
   const exact=own?attributeRatings(player):undefined;
   const measured = [...currentFindings.map(({f})=>f.physical),...currentReports.map(r=>r.physical)].find((value): value is import('../game/scoutingAttributes').PhysicalObservation => Array.isArray(value));
-  const physicalVisibility: PhysicalVisibility = own ? 'exact' : measured ? 'assessed' : info?.level==='known'||info?.level==='star' ? 'public' : 'unknown';
+  const physicalVisibility: PhysicalVisibility = own ? 'exact' : measured ? 'assessed' : info?.publicLevel==='known'||info?.publicLevel==='star' ? 'public' : 'unknown';
   const measurementRows = physicalProfileRows(player,detailedSkills(player,playerSkills(player)),own?'exact':physicalVisibility==='public'?'public':'unknown');
   const displayBand=(band:ReturnType<typeof combineScoutingBands>)=>band?band.low+'–'+band.high:'Unknown';
   function attributeLabel(key:AttributeKey){
     if(exact)return String(exact[key]);
-    const band=combineScoutingBands(freshAttributeBands.filter(b=>b.key===key));
-    if(band)return displayBand(band);
+    const observed=freshAttributeBands.filter(b=>b.key===key);
+    const publicBand=info?.publicAttributes.find(b=>b.key===key);
+    const band=currentScoutingEstimate(observed,publicBand);
+    if(observed.length&&band)return displayBand(band);
     const stale=datedAttributeBands.filter(b=>b.key===key).sort((a,b)=>b.season-a.season)[0];
-    return stale?stale.low+'–'+stale.high+' (Season '+stale.season+' · stale)':'Unknown';
+    return stale?stale.low+'–'+stale.high+' (Season '+stale.season+' · stale)':publicBand?publicBand.low+'–'+publicBand.high+' (public estimate)':'Unknown';
   }
   const athleticKeys:Record<string,AttributeKey>={
     'Speed without ball':'detail:speedOffBall','Speed with ball':'detail:speedWithBall','Acceleration':'detail:acceleration',
@@ -147,7 +150,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const range=pageWindow(skillItems.length,detailPage,pageSize);
   const physicalRange=pageWindow(physicalItems.length,detailPage,pageSize);
   const statRange=pageWindow(stats.length,detailPage,viewportCapacity);
-  const canReadRecord=own||info?.level!=='unknown'&&!!info||reports.length>0;
+  const canReadRecord=stats.length>0||own||info?.level!=='unknown'&&!!info||reports.length>0;
   const written=reports.find(r=>r.assessment&&r.season===clock.season)??reports.find(r=>r.assessment);
   const regionalWritten=findings.filter(({f})=>f.assessment).sort((a,b)=>b.m.season-a.m.season||(b.m.completedDay??0)-(a.m.completedDay??0))[0];
   const verdict=written?.season===clock.season||!regionalWritten?written:regionalWritten.m.season===clock.season?undefined:written;
@@ -161,7 +164,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
       <div><dt>Expected Peak</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div></dl>;
   const tendencyItems=Object.entries(tendencyLabels).map(([key,title])=>['tendency:'+key,title] as [AttributeKey,string]);
   const tendencyPanel=<section className="world-profile-abilities"><h3>Court tendencies</h3>{grid(tendencyItems)}<p className="muted">Plan commitment, improvisation and team-first preferences. Unknown until observed; a tendency is not a measure of skill.</p></section>;
-  const coverageSummary=<p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' individual attributes covered by current reports.'}</p>;
+  const coverageSummary=<p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' individual attributes covered by current reports. Public estimates are broad and do not count as scouting coverage.'}</p>;
   const measurementSummary=<p className="muted">{physicalVisibility==='exact'?'Club measurements and current athletic ratings.':physicalVisibility==='assessed'?'Recorded current-season scouting estimates, not verified combine tests.':physicalVisibility==='public'?'Publicly familiar height and weight estimates only. Complete a scouting report to learn more.':'Physical details are unknown. Complete a current scouting report to reveal estimated ranges.'}</p>;
   return <article className="world-profile-card" data-paged={paged||undefined}>
     <header className="world-profile-identity">{team&&<PlayerPortrait player={player} team={team} compact decorative/>}
@@ -185,7 +188,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
     {section==='Scouting reports'&&scoutingControls}
     </>:<>
     <div className="world-profile-columns">
-      <section className="world-profile-statistics"><h3>Recorded match statistics</h3>{own||info?.level!=='unknown'&&!!info||reports.length>0?<PublicRecruitmentStats name={player.name} lines={stats} expanded/>:<p>Scout this player to establish their public record and abilities.</p>}
+      <section className="world-profile-statistics"><h3>Recorded match statistics</h3>{canReadRecord?<PublicRecruitmentStats name={player.name} lines={stats} expanded/>:<p>Scout this player to establish their public record and abilities.</p>}
       <p className="muted">Only recorded appearances and available scouting information are displayed.</p></section>
       <section className="world-profile-abilities"><h3>Skills and abilities</h3>
       {coverageSummary}{overviewRatings}{grid(coreItems)}

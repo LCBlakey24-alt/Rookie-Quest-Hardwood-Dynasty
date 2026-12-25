@@ -10,3 +10,14 @@ export function combineScoutingBands(bands: Band[], age=0) {
   const a=Math.min(98,Math.max(25,midpoint-radius)),b=Math.min(99,midpoint+radius);
   return {low:a,high:Math.max(a+1,b),confidence:Math.max(10,Math.min(98,Math.round(100-2*radius-(disagreement?15:0))))};
 }
+
+/** A broad public estimate is a prior, not a second scout. Fresh evidence can
+ * narrow an overlapping range, but conflicting evidence must not invent a
+ * precise intersection. Preserve the scout's existing range in that case. */
+export function currentScoutingEstimate(observed:Band[], prior?:Band) {
+  const measured=combineScoutingBands(observed);
+  if(!measured)return prior?combineScoutingBands([prior]):undefined;
+  if(!prior)return measured;
+  const low=Math.max(measured.low,prior.low),high=Math.min(measured.high,prior.high);
+  return high>low?{...measured,low,high}:measured;
+}

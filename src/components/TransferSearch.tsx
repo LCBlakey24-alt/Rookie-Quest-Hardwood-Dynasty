@@ -231,8 +231,8 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
       : annualWage > desk.wageRoom ? 'Free up ' + exact(annualWage - desk.wageRoom) + ' in annual wages before bidding.'
       : buyer ? buyerBlock(desk, buyer, player, annualWage, kind, { fee, minutes }) : 'This club is no longer registered.');
 
-  const knowledge = recruitmentKnowledge(player, club, context.team.id, context.history, context.clock);
-  const stats = knowledge.level === 'unknown' ? [] : publicRecruitmentIndex(context.history.resultArchive, new Set([player.id]), publicGames)[player.id] ?? [];
+  const stats = publicRecruitmentIndex(context.history.resultArchive, new Set([player.id]), publicGames)[player.id] ?? [];
+  const knowledge = recruitmentKnowledge(player, club, context.team.id, context.history, context.clock, stats, league);
   return <article className="ts-profile" aria-label={'Approach ' + player.name}>
     <div className="ts-hero" style={clubThemeProperties(club)}>
       <div className="ts-photo"><PlayerPortrait player={player} team={club} cutout /></div>
@@ -250,7 +250,7 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
     <section className="ts-knowledge" aria-label="Player knowledge">
       <strong>{knowledge.level === 'unknown' ? 'Not scouted' : knowledge.level === 'star' ? 'Widely known player' : knowledge.level === 'known' ? 'Public profile' : 'Scouted player'}</strong>
       {knowledge.overall ? <p>Estimated overall {knowledge.overall.low}–{knowledge.overall.high}{knowledge.author ? ` · ${knowledge.author}` : ' · public estimate'}</p> : <p>Overall, potential and detailed attributes unknown. Scouting is needed to establish ability.</p>}
-      {knowledge.level !== 'unknown' && <PublicRecruitmentStats name={player.name} lines={stats}/>}
+      {(knowledge.level !== 'unknown' || stats.length>0) && <PublicRecruitmentStats name={player.name} lines={stats}/>}
       {knowledge.reports.slice(0,6).map((report,index) => <p key={report.focus+index}>{report.focus} · {report.author}: {report.bands.map(b=>`${b.skill} ${b.low}–${b.high}`).join(' · ')}</p>)}
       <small>Private ability and potential are estimates, not exact ratings. Public box scores use actual recorded games.</small>
     </section>
