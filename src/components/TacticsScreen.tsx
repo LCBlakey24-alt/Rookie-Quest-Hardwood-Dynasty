@@ -66,8 +66,8 @@ export function TacticsScreen({ team, rules, tactics, rotationPlan, onRotationCh
   const rotation = normaliseRotation(team, rotationPlan);
   const [tab,setTab]=useState<'Lineup'|'Manual minutes'|'Instructions'|'Game-day list'|'Playbook'|'Scoring'|'Timeline'|'Player roles'|'Club controls'>('Lineup');
   const [minutesPage,setMinutesPage]=useState(0);
-  const [pageSize,setPageSize]=useState(()=>typeof window!=='undefined'&&window.innerHeight<500?2:5);
-  useEffect(()=>{const resize=()=>setPageSize(window.innerHeight<500?2:5);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
+  const [pageSize,setPageSize]=useState(()=>typeof window!=='undefined'&&window.innerHeight<500?2:window.innerHeight<850?4:5);
+  useEffect(()=>{const resize=()=>setPageSize(window.innerHeight<500?2:window.innerHeight<850?4:5);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   const advice=playCoach?advisedRotation(team,rotation,playCoach.knowledge):undefined;
   const rows=getSortedRotationPlayers(team,rotation);
   const lastPage=Math.max(0,Math.ceil(rows.length/pageSize)-1),page=Math.min(minutesPage,lastPage);
