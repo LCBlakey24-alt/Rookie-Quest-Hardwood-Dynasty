@@ -4,7 +4,9 @@ import type { clubConfidence } from '../game/clubConfidence';
 import { SavedCourtReplay } from './CourtReplay';
 import { useRef, useState, type CSSProperties } from 'react';
 import { CalendarDays, ClipboardList, Landmark, Laptop, Radio, Smartphone, Trophy, Users } from 'lucide-react';
-import { venueClasses } from '../game/arenaDevelopment';
+import { venueClasses, type VenueSite } from '../game/arenaDevelopment';
+import { officeScene } from '../game/officeScene';
+import { OfficeSceneArt } from './OfficeSceneArt';
 import { gameStar, pressQuote } from '../game/broadcast';
 import { clubTitles } from '../game/clubTitles';
 import type { LeagueKey } from '../data/competitions';
@@ -22,7 +24,7 @@ import '../styles/gm-office.css';
 type Destination = 'Inbox' | 'Roster' | 'Schedule' | 'Tactics' | 'Board & Finance' | 'Results' | 'Playoffs';
 type Channel = 'Club TV' | 'Trophy cabinet';
 type Props = {
-  team: Team; league: LeagueKey; season: number; grade: number; balance: number;
+  team: Team; league: LeagueKey; season: number; grade: number; balance: number; site?: VenueSite; today?:number;
   champions: SeasonChampionRecord[]; championId?: string; celebrations?: TitleCelebration[];
   confidence?: ReturnType<typeof clubConfidence>; bounded?: boolean;
   profile?:ManagerProfile; profileLocked?:boolean; onProfileCreate:(profile:ManagerProfile)=>void; onProfileAllocate:(skill:ManagerSkill,expectedSpent:number)=>void;
@@ -30,12 +32,14 @@ type Props = {
   navigate: (view: Destination) => void; matchDay: () => void; phone: (trigger: HTMLButtonElement) => void;
 };
 
-export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, celebrations=[], last, next, playoff, navigate, matchDay, phone, confidence, bounded, profile, profileLocked, onProfileCreate,onProfileAllocate }: Props) {
+export function GMOffice({ team, clubs, league, season, grade, balance, site, today=0, champions, championId, celebrations=[], last, next, playoff, navigate, matchDay, phone, confidence, bounded, profile, profileLocked, onProfileCreate,onProfileAllocate }: Props) {
   const money = useCurrency(league);
   const dialog = useRef<HTMLDialogElement>(null);
   const [channel, setChannel] = useState<Channel>('Club TV');
   const [awardPage,setAwardPage]=useState(0);
-  const room = grade < 2 ? 'club' : grade === 2 ? 'regional' : 'executive';
+  const [officePage,setOfficePage]=useState<'Room'|'Confidence'|'Club controls'>('Room');
+  const scene=officeScene(team,site??{grade},today);
+  const room=scene.room;
   const titles = clubTitles(team, champions, { seasonNumber: season, championTeamId: championId });
   const wins = champions.filter(record => record.championTeamId === team.id).map(record => record.seasonNumber);
   if (titles > team.championships + wins.length) wins.push(season);
@@ -63,11 +67,13 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
     { name: 'Phone', icon: Smartphone, x: 65, y: 89, action: phone },
     { name: 'Roster', icon: Users, x: 86, y: 81, action: () => navigate('Roster') },
   ];
-  return <section className="gm-office" data-bounded={bounded || undefined} aria-label="GM Office">
+  return <section className="gm-office" data-bounded={bounded || undefined} data-office-page={officePage} aria-label="GM Office">
+    <nav className="office-mobile-tabs" aria-label="Office sections">{(['Room','Confidence','Club controls'] as const).map(page=><button key={page} type="button" className="secondary-action" aria-pressed={officePage===page} onClick={()=>setOfficePage(page)}>{page}</button>)}</nav>
     <div className="office-room" data-room={room}>
       <div className="office-room-art">
-      <img src={import.meta.env.BASE_URL + 'art/office/' + room + '.webp'} alt="" />
+      <OfficeSceneArt scene={scene}/>
       <header><span>{team.city} · Season {season}</span><h2>GM Office</h2></header>
+      <div className="office-scene-caption" title={scene.locationLabel+" · Illustrative location view"}><strong>{scene.facilityLabel}</strong><span>{scene.locationLabel} · Illustrative view</span></div>
       {titles > 0 && <div className="office-shelf"><CompetitionAward league={awardFor(wins.at(-1)??0)?.league??league} /></div>}
       </div>
       <div className="office-pin-bank" role="group" aria-label="Office shortcuts">

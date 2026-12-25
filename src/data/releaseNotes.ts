@@ -3,6 +3,20 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version:'0.1.11',
+    title:'Your club office and protected youth contact',
+    date:'2026-12-25',
+    pages:[{title:'Club office',changes:[
+      'The GM office reflects completed facilities, from a home desk to an executive suite. Pending construction changes nothing until installation finishes.',
+      'Original window illustrations reflect the club’s city and nation, with a neutral view for unmapped locations.',
+      'Compact landscape tabs retain the room, confidence, club controls and eight office shortcuts.',
+    ]},{title:'Protected youth contact',changes:[
+      'Private GM messages and unsupervised one-to-one contact are unavailable for under-18 players or unverified ages.',
+      'Development and wellbeing can be referred to the club office for a supervised guardian or approved youth-coach review. A referral is not permission or a sent private message.',
+      'Protected historical conversations remain saved but are not surfaced. Adult and staff communications remain available.',
+    ]}],
+  },
+  {
     version:'0.1.10',
     title:'Plan every minute',
     date:'2026-12-25',

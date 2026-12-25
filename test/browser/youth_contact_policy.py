@@ -1,0 +1,62 @@
+"""Disposable imported career, desktop and mobile landscape. No real player records."""
+import base64,gzip,json,os,re
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+URL=os.getenv('GAME_URL','http://127.0.0.1:4173')
+out=Path(os.getenv('YOUTH_CONTACT_SCREENSHOT_DIR','/tmp/youth-contact-previews'));out.mkdir(parents=True,exist_ok=True)
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ seed=browser.new_page(viewport={'width':1280,'height':720},accept_downloads=True,reduced_motion='reduce')
+ seed.set_default_timeout(90000);seed_button=lambda n:seed.get_by_role('button',name=n,exact=True)
+ seed.goto(URL)
+ for n in ['New GM Career','Confirm manager profile','View club offer: Bristol Breakers']:seed_button(n).click()
+ seed.get_by_label('Career name').fill('Safeguarding fixture');seed_button('Accept job').click()
+ seed_button('Main menu').click();seed_button('Load Game').click()
+ with seed.expect_download() as d:seed_button('Export Safeguarding fixture').click()
+ data=Path(d.value.path()).read_bytes();seed.close();prefix=b'hardwood-gzip-v1:'
+ save=json.loads(gzip.decompress(base64.b64decode(data[len(prefix):])) if data.startswith(prefix) else data)
+ roster=save['selectedTeamState']['roster'];minor,adult=roster[:2]
+ minor['age']=17;adult['age']=18
+ comm=save['careerHistory'].setdefault('gmCommunications',{})
+ comm['outbound']=[dict(id='legacy-private-minor-fixture',clubId=save['selectedTeamId'],personId=minor['id'],name=minor['name'],role=minor['position'],topic='checkin',sentAt=dict(season=1,day=0,clubGamesPlayed=0),text='Legacy private youth text fixture',reply='Legacy private reply fixture')]
+ for width,height in ([(844,390)] if os.getenv('YOUTH_MOBILE_ONLY') else [(1280,720),(844,390)]):
+  p=browser.new_page(viewport={'width':width,'height':height},has_touch=width<1000,is_mobile=width<1000,accept_downloads=True,reduced_motion='reduce')
+  p.set_default_timeout(90000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  button=lambda n:p.get_by_role('button',name=n,exact=True)
+  p.goto(URL);button('Load Game').click()
+  p.get_by_label('Import a save file').set_input_files({'name':'protected-contact.json','mimeType':'application/json','buffer':json.dumps(save).encode()})
+  p.get_by_label('Career name').fill('Protected contact');button('Import and continue').click()
+  print(f'{width}x{height}: imported protected roster, opening phone.')
+  p.get_by_role('button',name=re.compile(r'^Open phone')).click()
+  phone=p.locator('dialog.gm-phone-dialog');expect(phone).to_be_visible()
+  phone.get_by_role('button',name='Contacts',exact=True).click()
+  phone.get_by_role('searchbox',name='Find a contact').fill(minor['name'])
+  phone.get_by_role('button',name=re.compile(re.escape(minor['name']))).click()
+  expect(phone.get_by_role('region',name='Protected youth contact')).to_be_visible()
+  expect(phone.get_by_text('Private player messages and one-to-one contact',exact=False)).to_be_visible()
+  expect(phone.get_by_role('button',name='View conversation')).to_have_count(0)
+  expect(phone.get_by_role('button',name='One-to-one',exact=True)).to_have_count(0)
+  expect(phone.get_by_text('Legacy private youth text fixture')).to_have_count(0)
+  phone.get_by_role('button',name='Request wellbeing review',exact=True).click()
+  expect(phone.get_by_role('button',name='Wellbeing review requested',exact=True)).to_be_disabled()
+  expect(phone.get_by_role('heading',name=minor['name'],exact=True)).to_be_in_viewport()
+  p.screenshot(path=str(out/f'protected-{width}x{height}.png'))
+  phone.get_by_role('button',name='Home screen').click()
+  phone.get_by_role('button',name=re.compile(r'^Email')).click()
+  phone.get_by_role('button',name=re.compile('Wellbeing review.*'+re.escape(minor['name']))).click()
+  expect(phone.get_by_text('No private contact or approval has been made',exact=False)).to_be_visible()
+  p.screenshot(path=str(out/f'guardian-referral-{width}x{height}.png'))
+  phone.get_by_role('button',name='Home screen').click();phone.get_by_role('button',name='Contacts',exact=True).click()
+  phone.get_by_role('searchbox',name='Find a contact').fill(adult['name'])
+  phone.get_by_role('button',name=re.compile(re.escape(adult['name']))).click()
+  phone.get_by_role('button',name='View conversation').click()
+  expect(phone.get_by_role('group',name='Start conversation')).to_be_visible()
+  phone.get_by_role('button',name='Check in',exact=True).click()
+  expect(phone.get_by_text('How are things going? Anything you want to raise?',exact=True)).to_be_visible()
+  p.screenshot(path=str(out/f'adult-contact-{width}x{height}.png'))
+  phone.get_by_role('button',name='Home screen').click();phone.get_by_role('button',name=re.compile(r'^Texts')).click()
+  expect(phone.get_by_text('Legacy private youth text fixture')).to_have_count(0)
+  expect(phone.get_by_role('button',name=re.compile(re.escape(minor['name'])))).to_have_count(0)
+  assert not errors,errors
+  p.close();print(f'{width}x{height}: protected contact/referral, no old private thread, adult messaging verified.')
+ browser.close()

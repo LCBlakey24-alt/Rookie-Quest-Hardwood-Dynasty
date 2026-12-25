@@ -95,3 +95,65 @@
 .gm-office[data-bounded] .office-confidence article { padding:.45rem; }
 .gm-office[data-bounded] footer { gap:.55rem 1.25rem; padding:.65rem .8rem; }
 .gm-office[data-bounded] footer strong { font-size:1rem; }
+
+/* The original room and SVG window share one layout box, including stretched legacy art.
+   A location caption is within that box, never an extra row in bounded landscapes. */
+.office-scene-composition {position:relative;isolation:isolate;grid-column:1/-1;width:100%}
+.office-scene-window {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.office-room-art {display:block;position:relative;grid-column:1/-1;min-width:0}
+.office-room header {z-index:1}
+.office-scene-caption {position:absolute;bottom:.4rem;left:.45rem;max-width:calc(100% - .9rem);display:flex;gap:.3rem .6rem;align-items:baseline;flex-wrap:wrap;padding:.35rem .55rem;border-radius:.25rem;background:#071321e8;color:#fff;font-size:clamp(.62rem,1.1cqw,.88rem);line-height:1.2;pointer-events:none;}
+.office-scene-caption strong {color:#f3d096}
+.office-scene-caption span {overflow-wrap:anywhere}
+.office-pin {z-index:2}
+.office-room[data-room="home"] .office-shelf {left:2%;top:32%}
+@container (max-width:46rem) {.office-scene-caption{font-size:.7rem}}
+@media(max-width:950px) and (max-height:500px) and (orientation:landscape) {
+ .office-scene-caption {font-size:.65rem;max-width:calc(100% - .65rem);bottom:.2rem;left:.3rem;padding:.2rem .35rem}
+}
+
+.gm-office[data-bounded] .office-room-art {grid-column:auto}
+.office-mobile-tabs {display:none}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape) {
+ /* Scoped to the Office screen. Preserve the calendar, Continue and the same
+    Career menu rather than clipping the long narrow-fine-pointer nav. */
+ :root[data-text-size="100"] .app-shell:has(.gm-office) {grid-template-columns:minmax(0,1fr);padding-inline:.5rem}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .sidebar {padding:.2rem .4rem;min-height:0}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .sidebar:not(.mobile-nav-is-open) .sidebar-nav,
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .sidebar-quick-help,
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .sidebar-collapse-toggle {display:none}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-mobile-menu {display:inline-flex;align-items:center;gap:.25rem;min-height:44px;padding:.3rem .5rem;color:var(--ui-11);background:var(--ui-4);border:1px solid var(--ui-line-strong)}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .sidebar .gm-sidebar-controls {margin:0;justify-content:space-between}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .sidebar .sidebar-nav {max-height:min(50dvh,26rem);overflow:auto}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .content-area {padding-inline:0}
+ :root[data-text-size="100"] .gm-office {max-width:none;margin:0}
+ :root[data-text-size="100"] .gm-office .office-mobile-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;padding:.25rem}
+ :root[data-text-size="100"] .gm-office .office-mobile-tabs button {min-height:44px;white-space:normal;padding:.15rem .35rem}
+ :root[data-text-size="100"] .gm-office .office-mobile-tabs button[aria-pressed="true"] {border-color:var(--club-accent);background:var(--ui-5)}
+ :root[data-text-size="100"] .gm-office:not([data-office-page="Room"]) .office-room,
+ :root[data-text-size="100"] .gm-office:not([data-office-page="Confidence"]) .office-confidence,
+ :root[data-text-size="100"] .gm-office:not([data-office-page="Club controls"]) footer {display:none}
+ :root[data-text-size="100"] .gm-office .office-room {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center;gap:.35rem;padding:.3rem}
+ :root[data-text-size="100"] .gm-office .office-room-art {grid-column:auto;display:block}
+ :root[data-text-size="100"] .gm-office .office-pin-bank {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem}
+ :root[data-text-size="100"] .gm-office .office-pin {position:static;transform:none;min-height:44px;padding:.2rem;font-size:.74rem;gap:.25rem;line-height:1.12;white-space:normal;overflow-wrap:anywhere;border-radius:.35rem;justify-content:center;box-shadow:none}
+ :root[data-text-size="100"] .gm-office .office-pin svg {width:14px;height:14px}
+ :root[data-text-size="100"] .gm-office .office-room header {padding:.35rem .45rem 1.25rem}
+ :root[data-text-size="100"] .gm-office .office-room header h2 {font-size:1.25rem}
+ :root[data-text-size="100"] .gm-office .office-room header span {font-size:.58rem}
+ :root[data-text-size="100"] .gm-office .office-confidence {grid-template-columns:repeat(3,minmax(0,1fr));padding:.35rem}
+}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape) {
+ :root[data-text-size="100"] .app-shell.club-branded:has(.gm-office) .gm-calendar.gm-calendar-strip {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"head days continue" "note note note"}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-continue-dock {position:relative;inset:auto;box-shadow:none;z-index:auto}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-continue-dock .primary-action.gm-continue {min-height:44px;max-width:14rem;width:auto}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .content-area:has(.gm-continue-dock) {padding-bottom:.5rem}
+ :root[data-text-size="100"] .gm-office .office-room {grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr)}
+}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape) {
+ :root[data-text-size="100"] .app-shell.club-branded:has(.gm-office) .gm-calendar.gm-calendar-strip {margin-bottom:.25rem}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-calendar-strip .gm-calendar-header {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.1rem .35rem;max-width:none;padding:.1rem .35rem;align-items:center;align-content:center}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-calendar-strip .gm-calendar-header > strong {grid-column:1;grid-row:1;font-size:.8rem}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-calendar-strip .gm-calendar-fixture-date {grid-column:1;grid-row:2;font-size:.68rem}
+ :root[data-text-size="100"] .app-shell:has(.gm-office) .gm-calendar-strip .gm-calendar-open {grid-column:2;grid-row:1/3;min-height:44px;padding:.2rem;font-size:.72rem}
+}
