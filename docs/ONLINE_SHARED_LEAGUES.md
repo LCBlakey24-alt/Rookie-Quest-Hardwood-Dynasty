@@ -108,3 +108,26 @@ parameterized transaction contract with a mock pool, not a live database. Before
 isolated native PostgreSQL, add report/moderation controls, per-account real-time rate
 limits, retention/export/deletion policy, secure plain-text rendering, actual sign-in/transport
 and two-device UI tests. Trade offers remain a separate explicit consent workflow.
+
+### Recoverable invitation acceptance candidate (server-only)
+
+The private authenticated adapter now returns an additional non-secret `inviteId` with issuance.
+If the host loses the response containing the one-time secret, `GET /worlds/:id/invites`
+returns the lobby revision and pending/expired/redeemed metadata only. The identifier is a
+domain-separated hash of the stored redemption hash, not a redeemable token; neither raw token,
+redemption hash nor redeemed account identity is returned in this list. The host can revoke an
+unredeemed invitation by its management ID (or the original secret for older clients), then
+issue a new secret. Only the authenticated lobby host has list or revoke permission; no new
+database column or access grant is needed. Pending invitations still expire and are single-use.
+Redemption after a successful transaction is retryable by the same verified member, including
+after expiry or season start, returning that member's existing world view without creating a
+duplicate membership or changing revision. Other accounts still receive the same unavailable
+response whether an invitation is absent, expired, revoked or used. Repeated acceptance is
+recovery of an existing membership, not extension of a token's authority.
+
+The adapter and PostgreSQL-store contract tests cover lost issuance response recovery,
+host-only metadata, missing/foreign membership, stale revocation, failed redemption rollback,
+simultaneous identical redemption, other-account rejection, and after-start/restart retries.
+They use synthetic identities and a private in-memory/transactional mock store; no live token,
+Supabase database, real email delivery, public invite page or account UI is configured. A native
+database concurrency test and production invitation UX remain necessary before beta.

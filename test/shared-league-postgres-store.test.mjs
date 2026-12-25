@@ -50,13 +50,23 @@ test('Postgres store query contract atomically mirrors membership, invite, recei
   const pool=mockPool(state),store=createSharedLeaguePostgresStore(pool);
   const deps={verifyIdentity:async t=>({accountId:t==='h'?host:friend}),store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld,now:()=>100000};
   let handler=createSharedLeagueRequestAdapter(deps);
-  const req=async(t,op='',body)=>{const r=await handler(new Request('https://test.invalid/worlds/'+world+(op?'/'+op:''),{method:op?'POST':'GET',headers:{Authorization:'Bearer '+t,...(op?{'Content-Type':'application/json'}:{})},...(op?{body:JSON.stringify(body)}:{})}));return {status:r.status,body:await r.json()};};
+  const req=async(t,op='',body)=>{const post=op&&op!=='invites';const r=await handler(new Request('https://test.invalid/worlds/'+world+(op?'/'+op:''),{method:post?'POST':'GET',headers:{Authorization:'Bearer '+t,...(post?{'Content-Type':'application/json'}:{})},...(post?{body:JSON.stringify(body)}:{})}));return {status:r.status,body:await r.json()};};
   const action=(t,actionId,expectedRevision,command)=>req(t,'action',{actionId,expectedRevision,command});
   const i=await req('h','invite',{expectedRevision:0,expiresInSeconds:60});assert.equal(i.status,201);
   assert.equal(pool.read().invites.length,1);assert.equal(JSON.stringify(pool.read()).includes(i.body.token),false);
   const second=await req('h','invite',{expectedRevision:1,expiresInSeconds:60});assert.equal(second.status,201);
-  assert.equal((await req('h','revoke-invite',{expectedRevision:2,token:second.body.token})).status,200);assert.equal(pool.read().invites.length,1);
-  assert.equal((await req('f','redeem',{token:i.body.token})).status,200);assert.equal(pool.read().invites[0].redeemed_by,friend);assert.equal(pool.read().members.length,2);
+  const current=(await req('h','invites')).body;
+  assert.deepEqual(current.invites.map(x=>x.inviteId),[i.body.inviteId,second.body.inviteId]);
+  const beforeList=pool.writes();
+  assert.equal((await req('h','revoke-invite',{expectedRevision:2,inviteId:current.invites[1].inviteId})).status,200);assert.equal(pool.read().invites.length,1);
+  assert.equal(pool.writes(),beforeList+1);
+  const beforeRedeem=pool.read(),redeemWrites=pool.writes();
+  pool.failNext('UPDATE hardwood_private.worlds');
+  assert.equal((await req('f','redeem',{token:i.body.token})).status,503);
+  assert.deepEqual(pool.read(),beforeRedeem);assert.equal(pool.writes(),redeemWrites);
+  const joined=await Promise.all([req('f','redeem',{token:i.body.token}),req('f','redeem',{token:i.body.token})]);
+  assert.ok(joined.every(x=>x.status===200));assert.deepEqual(joined[0].body,joined[1].body);
+  assert.equal(pool.writes(),redeemWrites+1);assert.equal(pool.read().invites[0].redeemed_by,friend);assert.equal(pool.read().members.length,2);
   const clubs=(await req('h')).body.clubs;
   const claim=await Promise.all([action('h','c',4,{kind:'claim',clubId:clubs[0].id}),action('f','c',4,{kind:'claim',clubId:clubs[0].id})]);
   assert.deepEqual(claim.map(r=>r.status).sort(),[200,409]);
@@ -78,6 +88,8 @@ test('Postgres store query contract atomically mirrors membership, invite, recei
   assert.equal(committed.fixtures.length,committed.world.snapshot.settled.length);assert.equal(committed.receipts.length,committed.world.snapshot.receipts.length);
   handler=createSharedLeagueRequestAdapter({...deps,store:createSharedLeaguePostgresStore(pool)});
   assert.deepEqual((await req('h')).body.results,(await req('f')).body.results);
+  assert.deepEqual((await req('f','redeem',{token:i.body.token})).body,(await req('f')).body);
+  assert.deepEqual(pool.read(),committed);
   assert.equal((await action('f','day',10,{kind:'day-ready',day,ready:true})).body.duplicate,true);assert.deepEqual(pool.read(),committed);
   // Reject a malformed callback attempting to rewrite a settled result/revision.
   await assert.rejects(store.transact(world,record=>{record.state.lobby.revision++;record.state.settled[0].result.homeScore++;return {response:'bad',next:record};}),/Cannot rewrite settlement/);

@@ -27,7 +27,8 @@ test('verified request adapter enforces membership, private invitations, exact d
   const deps={verifyIdentity:createSupabaseIdentityVerifier(mockAuth),store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld,now:()=>time};
   let handle=createSharedLeagueRequestAdapter(deps);
   const req=async(token,op='',body,id=worldId,headers={})=>{
-   const response=await handle(new Request('https://private-test.invalid/worlds/'+id+(op?'/'+op:''),{method:op?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(op?{'Content-Type':'application/json'}:{}),...headers},...(op?{body:JSON.stringify(body)}:{})}));
+   const post=op&&op!=='invites';
+   const response=await handle(new Request('https://private-test.invalid/worlds/'+id+(op?'/'+op:''),{method:post?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(post?{'Content-Type':'application/json'}:{}),...headers},...(post?{body:JSON.stringify(body)}:{})}));
    return {status:response.status,body:await response.json()};
   };
   const action=(token,actionId,expectedRevision,command)=>req(token,'action',{actionId,expectedRevision,command});
@@ -38,14 +39,37 @@ test('verified request adapter enforces membership, private invitations, exact d
   const expired=await req('host','invite',{expectedRevision:0,expiresInSeconds:60});assert.equal(expired.status,201);
   assert.equal(JSON.stringify(store.read(worldId)).includes(expired.body.token),false);
   time+=60001;
+  const expiredView=await req('host','invites');
+  assert.equal(expiredView.status,200);
+  assert.deepEqual(expiredView.body,{revision:1,invites:[{inviteId:expired.body.inviteId,expiresAt:expired.body.expiresAt,status:'expired'}]});
   assert.equal((await req('friend','redeem',{token:expired.body.token})).status,404);
   const revoked=await req('host','invite',{expectedRevision:1,expiresInSeconds:60});assert.equal(revoked.status,201);
-  assert.equal((await req('host','revoke-invite',{expectedRevision:2,token:revoked.body.token})).status,200);
+  // The host could lose the original 201 response. A fresh GET must let them
+  // revoke without ever re-exposing a secret/bearer hash.
+  const lost=(await req('host','invites')).body;
+  assert.deepEqual(lost.invites,[{inviteId:revoked.body.inviteId,expiresAt:revoked.body.expiresAt,status:'pending'}]);
+  const persistedHash=store.read(worldId).invites[0].hash;
+  for(const secret of [revoked.body.token,persistedHash,friend])assert.equal(JSON.stringify(lost).includes(secret),false);
+  assert.equal((await req('friend','invites')).status,404);
+  assert.equal((await req('host','invites',undefined,otherId)).status,404);
+  assert.equal((await req('host','revoke-invite',{expectedRevision:1,inviteId:lost.invites[0].inviteId})).status,409);
+  assert.equal((await req('host','revoke-invite',{expectedRevision:2,inviteId:lost.invites[0].inviteId})).status,200);
+  assert.deepEqual((await req('host','invites')).body.invites,[]);
   assert.equal((await req('friend','redeem',{token:revoked.body.token})).status,404);
+  assert.equal((await req('friend','redeem',{token:revoked.body.inviteId})).status,404);
   const valid=await req('host','invite',{expectedRevision:3,expiresInSeconds:60});assert.equal(valid.status,201);
   assert.equal((await req('friend','redeem',{token:valid.body.token},otherId)).status,404);
-  assert.equal((await req('friend','redeem',{token:valid.body.token})).status,200);
+  const beforeRedemption=store.writes();
+  const simultaneous=await Promise.all([req('friend','redeem',{token:valid.body.token}),req('friend','redeem',{token:valid.body.token})]);
+  assert.ok(simultaneous.every(r=>r.status===200));assert.deepEqual(simultaneous[0].body,simultaneous[1].body);
+  assert.equal(store.writes(),beforeRedemption+1);
   assert.equal((await req('stranger','redeem',{token:valid.body.token})).status,404);
+  assert.equal((await req('friend','invites')).status,403);
+  assert.equal((await req('host','revoke-invite',{expectedRevision:5,inviteId:valid.body.inviteId})).status,404);
+  const used=(await req('host','invites')).body;
+  assert.equal(used.invites[0].status,'redeemed');
+  assert.equal(JSON.stringify(used).includes(friend),false);
+  assert.equal(JSON.stringify(used).includes(valid.body.token),false);
   assert.equal((await req('friend','invite',{expectedRevision:5,expiresInSeconds:60})).status,403);
   const h=(await req('host')).body;assert.equal(h.revision,5);assert.equal(h.managers.length,2);
   assert.equal(JSON.stringify(h).includes(friend),false);assert.equal(JSON.stringify(h).includes(valid.body.token),false);
@@ -59,6 +83,12 @@ test('verified request adapter enforces membership, private invitations, exact d
   assert.equal((await action('friend','start',9,{kind:'start'})).status,409);
   assert.equal((await action('host','start',9,{kind:'start'})).status,200);
   assert.equal((await req('host','invite',{expectedRevision:10,expiresInSeconds:60})).status,403);
+  assert.equal((await req('host','invites')).status,403);
+  time+=60001;handle=createSharedLeagueRequestAdapter(deps);
+  const beforeRecovery=store.writes();
+  assert.deepEqual((await req('friend','redeem',{token:valid.body.token})).body,(await req('friend')).body);
+  assert.equal((await req('stranger','redeem',{token:valid.body.token})).status,404);
+  assert.equal(store.writes(),beforeRecovery);
   const day=(await req('host')).body.calendar.day;
   assert.equal((await action('host','spoof',10,{kind:'day-ready',day,ready:true,accountId:friend})).status,409);
   assert.equal((await action('host','day',10,{kind:'day-ready',day,ready:true})).status,200);
@@ -74,5 +104,24 @@ test('verified request adapter enforces membership, private invitations, exact d
   assert.ok(a.managers.every(m=>!m.matchReady));assert.equal((await action('friend','new-old-day',12,{kind:'day-ready',day,ready:true})).status,409);
   assert.deepEqual(store.read(worldId).state.settled,results);
   assert.equal(store.read(otherId).state.lobby.revision,0);
+  // Two different, verified accounts contend for a single-use invitation in a
+  // separate world. Only one may win and the primary world is unchanged.
+  const primary=store.read(worldId);
+  const contested=await req('stranger','invite',{expectedRevision:0,expiresInSeconds:60},otherId);
+  assert.equal(contested.status,201);
+  const writes=store.writes();
+  const claimants=await Promise.all(['host','friend'].map(t=>req(t,'redeem',{token:contested.body.token},otherId)));
+  assert.deepEqual(claimants.map(r=>r.status).sort(),[200,404]);
+  assert.equal(store.writes(),writes+1);
+  assert.equal(store.read(otherId).state.lobby.managers.length,2);
+  const winner=claimants[0].status===200?'host':'friend',loser=winner==='host'?'friend':'host';
+  assert.equal((await req(winner,'redeem',{token:contested.body.token},otherId)).status,200);
+  assert.equal((await req(loser,'redeem',{token:contested.body.token},otherId)).status,404);
+  assert.deepEqual(store.read(worldId),primary);
+  // The earlier raw-token revoke API remains supported for old clients.
+  const legacy=await req('stranger','invite',{expectedRevision:2,expiresInSeconds:60},otherId);
+  assert.equal(legacy.status,201);
+  assert.equal((await req('stranger','revoke-invite',{expectedRevision:3,token:legacy.body.token},otherId)).status,200);
+  assert.equal((await req(loser,'redeem',{token:legacy.body.token},otherId)).status,404);
  }finally{await vite.close();}
 });
