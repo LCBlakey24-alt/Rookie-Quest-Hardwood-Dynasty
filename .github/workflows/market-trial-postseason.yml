@@ -1,0 +1,23 @@
+name: Market trial native postseason QA
+on:
+  pull_request:
+    paths:
+      - 'src/game/marketTrialCareer.ts'
+      - 'test/market-trial-postseason.test.mjs'
+      - '.github/workflows/market-trial-postseason.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-postseason:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test test/market-trial-career.test.mjs
+      - run: node --test test/market-trial-postseason.test.mjs
+      - run: npm run build
