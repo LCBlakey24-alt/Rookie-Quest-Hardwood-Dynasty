@@ -1,7 +1,8 @@
-export function ControllerHints({ back = false }: { back?: boolean }) {
+export function ControllerHints({ back = false, primary }: { back?: boolean; primary?: string }) {
   return <span className="hd-controller-hints" aria-hidden="true">
     <span><i className="hd-pad-face hd-pad-confirm" />Select</span>
     {back && <span><i className="hd-pad-face hd-pad-back" />Back</span>}
+    {primary && <span><i className="hd-pad-face hd-pad-north" />{primary}</span>}
   </span>;
 }
 

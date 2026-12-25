@@ -1,3 +1,5 @@
+import { pageWindow } from '../singleScreen';
+import { ViewportPages } from './ViewportPages';
 import { ManagerProfileSetup } from './ManagerProfilePanel';
 import { defaultNewProfile, type ManagerProfile } from '../game/managerProfile';
 import { useCurrency } from './useCurrency';
@@ -22,11 +24,12 @@ import { clubCulture } from '../data/clubCulture';
 import { leagueForRules } from '../data/competitions';
 import '../styles/club-offer.css';
 
-export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules = BSBL_RULES.id }: {
+export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules = BSBL_RULES.id, pageCapacity = 0 }: {
   team: Team;
   boardBrief?: BoardEmployment;
   rules?: CompetitionRulesId;
   saving: boolean;
+  pageCapacity?: number;
   accept: (routine: ManagerRoutine, name: string, profile:ManagerProfile) => void;
   back: () => void;
 }) {
@@ -35,6 +38,12 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   const [preset, setPreset] = useState<ManagementPreset>('hands-on');
   const [squadOpen, setSquadOpen] = useState(false);
   const [reviewer, setReviewer] = useState('');
+  const sections = ['Overview', 'Budget', 'Squad', 'Responsibilities', 'Arena', 'Kits'] as const;
+  const [section, setSection] = useState<typeof sections[number]>('Overview');
+  const [rosterPage, setRosterPage] = useState(0);
+  const bounded = pageCapacity > 0;
+  const rosterSize = pageCapacity * 3;
+  const rosterRange = pageWindow(team.roster.length, rosterPage, rosterSize);
   const title = useRef<HTMLHeadingElement>(null);
   const offer = clubOffer(team);
   const culture = clubCulture(team);
@@ -54,7 +63,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   }, []);
 
   return (
-    <section className="gm-job club-branded club-offer" aria-label="Club offer" data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
+    <section className="gm-job club-branded club-offer" aria-label="Club offer" data-offer-paged={bounded||undefined} data-offer-section={bounded?section:undefined} data-arena={league === 'BSBL' ? 'domestic' : undefined} style={clubThemeProperties(team)}>
       <header className="offer-masthead" style={venueArt(startingGrade(team, league))}>
         <div className="offer-club-lockup">
           <TeamLogo club={team} teamId={team.id} teamName={team.name} logoSrc={team.logoUrl} size={136} decorative />
@@ -76,15 +85,19 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
           </>}
         </div>
       </header>
+      {bounded && <nav className="viewport-sections offer-sections" aria-label="Club offer sections">
+        {sections.map(page => <button type="button" key={page} className="option-button"
+          aria-pressed={page === section} disabled={saving} onClick={()=>setSection(page)}>{page}</button>)}
+      </nav>}
       <div className="offer-columns">
-        <div className="offer-club-brief">
-          <section className="offer-panel" aria-label="Opening budget">
+        <div className="offer-club-brief" hidden={bounded&&section==='Responsibilities'}>
+          <section className="offer-panel" aria-label="Opening budget" hidden={bounded&&!['Overview','Budget'].includes(section)}>
             <h2>Opening budget</h2>
             <dl className="offer-allowances">
               <div><dt>Room for new wages</dt><dd>{money(budget.room)} <small>/ yr</small></dd></div>
               <div><dt>Staff hiring budget left</dt><dd>{money(offer.staffHeadroom)}</dd></div>
             </dl>
-            <details className="offer-disclosure"><summary>Budget breakdown</summary>
+            <details className="offer-disclosure" hidden={bounded&&section==='Overview'} open={bounded?section==='Budget':undefined}><summary>Budget breakdown</summary>
               <dl className="gm-job-list">
                 <div><dt>Annual player budget</dt><dd>{money(budget.limit)}</dd></div>
                 <div><dt>Already committed</dt><dd>{money(budget.payroll)} / yr</dd></div>
@@ -98,7 +111,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
               <p className="offer-note">Player wage room covers annual salaries. Signings also depend on roster space and player agreement. Staff have a separate allowance.</p>
             </details>
           </section>
-          <section className="offer-panel" aria-label="Squad in focus">
+          <section className="offer-panel" aria-label="Squad in focus" hidden={bounded&&section!=='Squad'}>
             <h2>Squad in focus</h2>
             <ul className="offer-players">
               {featuredPlayers.map(player => <li key={player.id}>
@@ -107,19 +120,33 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
                 <div className="offer-rating"><b>{player.overall} <small>OVR</small></b></div>
               </li>)}
             </ul>
-            <details className="offer-disclosure" onToggle={event => setSquadOpen(event.currentTarget.open)}>
+            {bounded ? <><h2>Full squad ({team.roster.length})</h2>
+              <ul className="offer-roster">{team.roster.slice(rosterRange.start,rosterRange.end).map(player=><li key={player.id}>
+                <PlayerPortraitName player={player} team={team} position />
+              </li>)}</ul>
+              <ViewportPages label="Squad players" total={team.roster.length} page={rosterRange.page} size={rosterSize} onPage={setRosterPage}/>
+            </> : <details className="offer-disclosure" onToggle={event => setSquadOpen(event.currentTarget.open)}>
               <summary>Full squad ({team.roster.length})</summary>
               {squadOpen && <ul className="offer-roster">{team.roster.map(player => <li key={player.id}>
                 <PlayerPortraitName player={player} team={team} position />
               </li>)}</ul>}
-            </details>
-            {culture && <details className="offer-disclosure"><summary>Home court · {culture.arena}</summary>
+            </details>}
+            {!bounded && culture && <details className="offer-disclosure"><summary>Home court · {culture.arena}</summary>
               <p>{culture.tradition}</p>
             </details>}
-            <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} league={league} /></details>
+            {!bounded && <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} league={league} /></details>}
           </section>
+          {bounded&&section==='Arena'&&<section className="offer-panel" aria-label="Home court">
+            <h2>Home court · {culture?.arena??team.city}</h2>
+            <p>{culture?.tradition??'Your club’s home venue.'}</p>
+            <p className="offer-note">Venue upgrades and facilities are managed in the club office after you accept.</p>
+          </section>}
+          {bounded&&section==='Kits'&&<section className="offer-panel offer-kits" aria-label="Home, away and alternate kits">
+            <h2>Home, away &amp; alternate kits</h2><ClubKits team={team} league={league}/>
+          </section>}
         </div>
-        <section className="offer-panel offer-routine" aria-label="Management responsibilities">
+        <section className="offer-panel offer-routine" aria-label="Management responsibilities" hidden={bounded&&!['Overview','Responsibilities'].includes(section)}>
+          {(!bounded||section==='Responsibilities')&&<>
           <fieldset className="gm-job-controls">
             <legend>{routineWording(calendarModeFor(rules)).calls}</legend>
             {managementPresets.map(choice => <label key={choice.id}>
@@ -135,12 +162,16 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
             </select>
           </label>
           <p className="offer-note">You can change these responsibilities in Staff.</p>
+          </>}
+          {(!bounded||section==='Overview')&&<>
+          {bounded&&<h2>Manager &amp; career</h2>}
           <ManagerProfileSetup profile={profile} onChange={setProfile} disabled={saving}/>
           <label className="gm-career-name">Career name <input maxLength={60} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
+          </>}
         </section>
       </div>
       <div className="offer-signature">
-        <button className="primary-action" disabled={saving} onClick={() => accept(routine, name, profile)}>{saving ? 'Creating career…' : 'Accept job'}</button>
+        <button className="primary-action" data-controller-primary={bounded?true:undefined} disabled={saving} onClick={() => accept(routine, name, profile)}>{saving ? 'Creating career…' : 'Accept job'}</button>
         <div className="offer-signature-info">
           <button className="secondary-action" disabled={saving} data-controller-back onClick={back}>Back to clubs</button>
           <p className="offer-note">The optional first-week guide is available after you accept.</p>

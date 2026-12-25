@@ -2131,12 +2131,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onChange={event=>setSetupDifficulty(careerDifficulty(event.target.value))}>
             {careerDifficulties.map(level=><option key={level}>{level}</option>)}
           </select><small>{difficultyDescriptions[setupDifficulty]} No rating or luck bonuses.</small></label>
-          <ControllerHints back />
+          <ControllerHints back primary={offerTeam && rosterPageCapacity > 0 && ['TV','Console'].includes(displayDensity) ? 'Focus accept' : undefined} />
           <ReportIssueButton screen="Team selection" />
           {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
           {setupError && <p role="alert">{setupError}</p>}
         </div>
-        {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[offerLeague].id} saving={setupSaving}
+        {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[offerLeague].id} pageCapacity={['TV','Console'].includes(displayDensity)?rosterPageCapacity:0} saving={setupSaving}
           boardBrief={startBoardEmployment(offerTeam, 1,
             fixturesForLeague(offerLeague, 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
             undefined, openingClubBudget(offerTeam, competitions[offerLeague].id).limit)}
