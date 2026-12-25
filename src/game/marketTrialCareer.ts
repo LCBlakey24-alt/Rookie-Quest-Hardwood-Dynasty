@@ -252,3 +252,38 @@ export function marketTrialReadiness(s:MarketTrial){
  return s.clubs.map(row=>({clubId:row.team.id,referenceShortfall:row.policy.capScope==='ordinary-reference'?
  Math.max(0,marketPrototypeBands[s.league].min-getTeamAnnualWages(row.team)):0}));
 }
+
+/** Read-only authoritative schedule metadata for the separately enrolled revenue trial.
+ * Older stored Game rows do not encode neutralVenue. Reconstruct actual bracket fixture
+ * metadata from native results; don't assume the listed home club receives a neutral-site gate. */
+export function marketTrialFixtureMetadata(s:MarketTrial){
+ validateTrial(s);
+ if(s.version!==2||s.phase!=='offseason'||!s.championId)throw Error('Completed trial required for venue evidence');
+ const result=new Map<string,{neutralVenue:boolean}>();
+ const ids=new Map(s.clubs.map(c=>[c.team.id,c.sourceId]));
+ const register=(g:Game,f:{id:string;homeTeamId:string;awayTeamId:string;neutralVenue?:true})=>{
+  if(result.has(g.id)||g.id!==f.id||ids.get(g.homeId)!==f.homeTeamId||ids.get(g.awayId)!==f.awayTeamId)throw Error('Mismatch in authoritative venue evidence');
+  result.set(g.id,{neutralVenue:f.neutralVenue===true});
+ };
+ const regular=fixturesForLeague(s.league,s.season,s.archive.at(-1)?.stockStandings);
+ if(regular.length!==s.games.length)throw Error('Incomplete venue evidence');
+ for(let i=0;i<regular.length;i++)register(s.games[i],regular[i]);
+ const table=stockTable(s),rules=competitions[s.league].id,key=nationalKeyForRules(rules),stored=s.postseason??[];
+ let settled:Game[]=[];
+ for(let pass=0;pass<MAX_POSTSEASON_PASSES;pass++){
+  const prior=stockResults(s,settled);
+  const bracket=key?nationalPostseason(key,table,prior):s.league==='ECL'?europePostseason(ECL_RULES.id,table,prior):null;
+  const champion=bracket?bracket.champion:getChampion(table,prior);
+  if(champion){
+   if(settled.length!==stored.length||ids.get(s.championId)!==champion.standing.teamId)throw Error('Incomplete championship venue evidence');
+   return result;
+  }
+  const next=bracket?bracket.next:nextPlayoffStage(table,prior);
+  if(!next.length)throw Error('Venue bracket unavailable');
+  for(const f of next){
+   const g=stored[settled.length];if(!g)throw Error('Missing postseason result');
+   register(g,f);settled.push(g);
+  }
+ }
+ throw Error('Venue reconstruction exceeds bound');
+}

@@ -1,0 +1,24 @@
+name: Market revenue trial
+on:
+  pull_request:
+    paths:
+      - 'src/game/marketRevenueTrial.ts'
+      - 'src/game/marketTrialCareer.ts'
+      - 'test/market-revenue-trial.test.mjs'
+      - '.github/workflows/market-revenue-trial.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test test/market-revenue-trial.test.mjs
+      - run: npm run build
