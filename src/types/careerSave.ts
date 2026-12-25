@@ -154,6 +154,8 @@ export type CareerHistory = {
   prospectIntakeSeason?: number;
   talentSeed?: number;
   peakForecastVersion?: 1;
+  /** First season in which the pro aging curve was actually applied. */
+  agingCurveStartSeason?: number;
   postseasonConditionVersion?: 1;
   retiredPlayers?: { playerId: string; name: string; age: number; season: number; staffRole?: string }[];
   marketDecisions?: MarketDecision[];

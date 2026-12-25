@@ -131,7 +131,8 @@ export function startNextSeason(input: SeasonFinish) {
   if (isNabl && history.nablDraft?.season === season && !draftComplete(history.nablDraft)) return null;
   const loans = team.loanedOut?.length || team.roster.some(p => p.loan) ? settleLoans(input) : undefined;
   const projection = projectOffseasonRoster(loans?.managed ?? team);
-  const rights = isNabl ? availableRookieRights(history,season) : [];
+  const agingCurveStartSeason=history.agingCurveStartSeason??season+1;
+  const rights = isNabl ? availableRookieRights({...history,agingCurveStartSeason},season) : [];
   // A departing GM is not forced to renew their former employer's contracts.
   const leavingClub = input.dismissed === true;
   if (!leavingClub && rosterWithRookies(projection.team,rights,season+1).roster.length < MIN_ROSTER_SIZE) return null;
@@ -140,11 +141,15 @@ export function startNextSeason(input: SeasonFinish) {
     season, seed: input.talentSeed ?? history.talentSeed ?? 0, clubId: team.id, standings,
     seasonComplete: true, advice: 'No recommendation',
   }) : retained;
+  // Recorded boundary prevents replaying a new curve over old foreign seasons.
+  // Copy retained state instead of mutating the restored career.
+  const agingHistory={...settledHistory,agingCurveStartSeason};
+  if(agingHistory.nablRookieRights)agingHistory.nablRookieRights=agingHistory.nablRookieRights.map(r=>({...r,agingCurveStartSeason}));
   const collegeRecap = recapCollegeSeason(collegeBasketball);
-  if (collegeRecap) settledHistory.lastCollegeBasketball = collegeRecap;
-  else if (collegeBasketball) settledHistory.collegeBasketball = collegeBasketball;
+  if (collegeRecap) agingHistory.lastCollegeBasketball = collegeRecap;
+  else if (collegeBasketball) agingHistory.collegeBasketball = collegeBasketball;
   const plan = offseasonCamp?.season === season ? offseasonCamp : undefined;
-  const consolidated = { ...settledHistory, developmentFund: { season, balance: budgetForCamp(settledHistory, season) } };
+  const consolidated = { ...agingHistory, developmentFund: { season, balance: budgetForCamp(agingHistory, season) } };
   const camp = plan ? completeDevelopmentCamp({ team, returning: projection.team,
     plan: plan.provider ? plan : { ...plan, provider: 'club', focus: ['weakHand'] },
     history: consolidated, season, department: routine.department, seed: history.talentSeed ?? input.talentSeed ?? 0 })

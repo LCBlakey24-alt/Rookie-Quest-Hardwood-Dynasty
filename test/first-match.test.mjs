@@ -343,7 +343,7 @@ test('offseason only advances once after a completed bracket and preserves the c
   const next = startNextSeason(input);
   assert.equal(next.season, 2);
   assert.equal(next.team.name, team.name);
-  assert.deepEqual(next.team.roster.map(({ contract, ...p }) => p), team.roster.map(ageCareerPlayer).map(({ contract, ...p }) => ({ ...p, fatigue: 0 })));
+  assert.deepEqual(next.team.roster.map(({ contract, ...p }) => p), team.roster.map(player=>ageCareerPlayer(player,true)).map(({ contract, ...p }) => ({ ...p, fatigue: 0 })));
   assert.ok(next.team.roster.every((p) => p.contract.yearsRemaining === 1 && p.contract.annualWage === 50000));
   assert.deepEqual({ ...next.routine, department: undefined }, { ...routine, department: undefined, day: 0, completed: [] });
   assert.ok(next.routine.department.pipeline.length >= 2);

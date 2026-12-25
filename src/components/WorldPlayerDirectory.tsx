@@ -1,3 +1,4 @@
+import { peakAgeEstimate } from '../game/careerAging';
 import { pageWindow } from '../singleScreen';
 import { ViewportPages } from './ViewportPages';
 import { courtBands,detailGroups,detailedSkills } from '../game/courtSkills';
@@ -158,7 +159,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
       <p>Overall estimate confidence is separate from individual attribute coverage. Complete reports assess all core, movement, defence, passing, dribbling and shooting locations; previous-season estimates are stale.</p></>}
     </section>;
   const overviewRatings=<dl className="world-skill-grid"><div><dt>Overall</dt><dd>{own?player.overall:overall?displayBand(overall)+' · '+overall.confidence+'% estimate confidence':oldOverall?oldOverall.low+'–'+oldOverall.high+' (Season '+oldOverall.season+' · stale)':'Unknown'}</dd></div>
-      <div><dt>Expected Peak</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div></dl>;
+      <div><dt>Expected Peak{peakAgeEstimate(player,own)?' · '+peakAgeEstimate(player,own):''}</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div></dl>;
   const tendencyItems=Object.entries(tendencyLabels).map(([key,title])=>['tendency:'+key,title] as [AttributeKey,string]);
   const tendencyPanel=<section className="world-profile-abilities"><h3>Court tendencies</h3>{grid(tendencyItems)}<p className="muted">Plan commitment, improvisation and team-first preferences. Unknown until observed; a tendency is not a measure of skill.</p></section>;
   const coverageSummary=<p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' individual attributes covered by current reports.'}</p>;

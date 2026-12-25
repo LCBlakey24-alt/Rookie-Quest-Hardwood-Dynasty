@@ -57,6 +57,7 @@ export type Player = {
   potential: number;
   /** Present only once versioned Expected Peak evidence has been gathered. */
   peakForecast?: import('../game/peakForecast').PeakForecastEvidence;
+  careerAging?: import('../game/careerAging').CareerAging;
   skills?: Partial<PlayerSkills>;
   morale: number;
   form: number;
