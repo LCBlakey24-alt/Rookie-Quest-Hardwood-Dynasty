@@ -27,3 +27,9 @@ After a separately reviewed deployment maps its authenticated same-origin prefix
 3. Run a server-owned durable scheduler polling due world IDs and using the existing deadline processor. UI countdown is not authoritative; a browser cannot advance an expired day alone. Test scheduler restart and concurrent all-ready/deadline races.
 4. Provide a player-facing private beta entry, separate login, membership discovery, invitation join, lobby and Ready states, explicit reconnect/conflict/offline handling, and mobile/desktop two-device acceptance with the same save. Keep public multiplayer locked.
 5. Only after explicit review, privacy/reporting/moderation, production observability and complete multiplayer GM features should the public mode be unlocked.
+
+## Test-only browser acceptance
+
+The private client panel is deliberately not imported by any public route. `test/private-beta/browser/harness.mjs` requires an explicit QA opt-in and binds loopback only. It compiles a separate fixture entry, uses two independent synthetic browser identities and actual shared-world adapter/engine, and uses an in-memory test store. Native DB/SDK verification is still the separate private runtime gate.
+
+The browser regression uses real Chromium at 1280×720, 1920×1080 and 844×390. It checks single-viewport enabled controls, membership discovery, invite/claim, host settings, readiness barrier, tactical privacy, ambiguous post-commit 503 exact-action retry, reconnect, campaign switching while an old read is held, and keyboard pagination. Host settings/invitations are separate bounded tabs; campaign identity is not discarded from the server when navigating back. No real project/accounts, public endpoint or production feature activation occurs.

@@ -33,7 +33,7 @@ export function createSharedLeagueClient({getToken,fetchImpl=fetch,basePath=''}:
   let res:Response;
   try{res=await fetchImpl(`${basePath}${path}`,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),credentials:'omit',cache:'no-store',redirect:'error'});}
   catch{throw new SharedLeagueClientError(0,'Connection lost; refresh or retry the same action');}
-  let value:unknown;try{value=await res.json();}catch{throw new SharedLeagueClientError(res.status,'Invalid league response');}
+  let value:unknown;try{value=await res.json();}catch{throw new SharedLeagueClientError(res.ok?502:res.status,'Invalid league response');}
   if(!res.ok){const view=plain(value)?viewOf(value.view,worldId):undefined;
    const status=res.status;
    // Never render arbitrary server trace text, credentials or attacker-provided content.

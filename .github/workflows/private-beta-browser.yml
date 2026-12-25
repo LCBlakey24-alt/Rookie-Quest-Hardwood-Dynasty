@@ -1,0 +1,37 @@
+name: Private beta two-client browser
+on:
+  pull_request:
+    paths:
+      - 'src/components/PrivateLeaguePanel.tsx'
+      - 'src/components/private-league-panel.css'
+      - 'src/game/sharedLeague*.ts'
+      - 'server/sharedLeague*.mjs'
+      - 'test/private-beta/browser/**'
+      - 'test/shared-league-client.test.mjs'
+      - '.github/workflows/private-beta-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.57.0
+      - run: python -m playwright install --with-deps chromium
+      - run: node --test test/shared-league-client.test.mjs
+      - name: Verify private two-client playtest at three viewport sizes
+        run: |
+          HC_PRIVATE_BROWSER_QA=1 node test/private-beta/browser/harness.mjs > "$RUNNER_TEMP/private-browser.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat "$RUNNER_TEMP/private-browser.log"' EXIT
+          for attempt in $(seq 1 40); do curl -fsS http://127.0.0.1:4197/__qa/state >/dev/null && break; sleep 1; done
+          python -u test/private-beta/browser/private_league_layout.py

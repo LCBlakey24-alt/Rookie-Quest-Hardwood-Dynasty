@@ -65,3 +65,9 @@ test('campaign discovery uses the authenticated membership-only list, never acco
  const malformed=createSharedLeagueClient({getToken:async()=> 'host',fetchImpl:async()=>new Response(JSON.stringify({campaigns:[{worldId:'bad'}],nextCursor:null}))});
  await assert.rejects(()=>malformed.campaigns(),e=>e.status===502);
 });
+
+test('malformed successful mutation response is ambiguous and preserves retry eligibility',async()=>{
+ const client=createSharedLeagueClient({getToken:async()=> 'host',fetchImpl:async()=>new Response('not-json',{status:200})});
+ const action=client.newAction(1,{kind:'ready',ready:true});
+ await assert.rejects(()=>client.action(id,action),error=>error instanceof SharedLeagueClientError&&error.status===502);
+});
