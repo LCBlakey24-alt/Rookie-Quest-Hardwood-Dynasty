@@ -1,0 +1,37 @@
+name: Private encrypted archive native PostgreSQL 17
+on:
+  pull_request:
+    paths:
+      - 'test/private-archive/**'
+      - '.github/workflows/private-archive-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-archive-ci-test-only
+          POSTGRES_DB: hardwood_archive_source_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_archive_source_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --prefix "$RUNNER_TEMP/hc-archive-qa" --no-audit --no-fund pg@8.16.3
+      - run: node --test test/private-archive/archive-unit.test.mjs
+      - name: Synthetic encrypted backup and isolated restore
+        run: HC_PRIVATE_ARCHIVE_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-archive-qa/node_modules/pg/lib/index.js" node --test test/private-archive/archive-native.test.mjs
