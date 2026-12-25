@@ -1,3 +1,5 @@
+import { pageWindow } from '../singleScreen';
+import { ViewportPages } from './ViewportPages';
 import { freeAgentDirectoryRows,freeAgentEvidence,type FreeAgentFilters } from '../game/freeAgentDirectory';
 import { defaultNegotiatedTerms } from '../game/contractNegotiation';
 import { PlayerNameLink } from './WorldPlayerDirectory';
@@ -15,6 +17,7 @@ import type { FreeAgentEntry, MarketDecision, SeasonResultArchive } from '../typ
 
 type FreeAgentsScreenProps = {
   children?: ReactNode;
+  viewportCapacity?: number;
   market: FreeAgentEntry[];
   initialQuery?: string;
   league?: LeagueKey;
@@ -30,7 +33,11 @@ type FreeAgentsScreenProps = {
   approvedWageLimit?: number;
 };
 
-export function FreeAgentsScreen({ children, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers, approvedWageLimit }: FreeAgentsScreenProps) {
+export function FreeAgentsScreen({ children, viewportCapacity=0, market, initialQuery, league, team, history, publicGames, matchInProgress, nextSeason, decisions, recruitment, activeNegotiationId, onOpenOffers, approvedWageLimit }: FreeAgentsScreenProps) {
+  const paged=viewportCapacity>0;
+  const [section,setSection]=useState<'Available players'|'Filters'|'League rules'|'Academy'|'Compare reports'|'Market decisions'>('Available players');
+  const [page,setPage]=useState(0);
+  const [decisionPage,setDecisionPage]=useState(0);
   const { compact: formatMoney } = useCurrency();
   const [query, setQuery] = useState(initialQuery ?? '');
   const [position, setPosition] = useState<Position | 'All'>('All');
@@ -49,12 +56,16 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
   const availableFreeAgents=freeAgentDirectoryRows({market,team,history:recruitment.history,clock,approvedWageLimit,
     offseason:Boolean(nextSeason),filters:{query,position,shortlistedOnly,affordableOnly,style,sort,
       minAge:minAge===''?undefined:Number(minAge),maxAge:maxAge===''?undefined:Number(maxAge)}});
+  const rowCount=viewportCapacity===2?1:2;
+  const range=pageWindow(availableFreeAgents.length,page,rowCount);
+  const recent=pageWindow(decisions.length,decisionPage,viewportCapacity);
+  const resetPage=()=>setPage(0);
   const publicStats = useMemo(() => publicRecruitmentIndex(history, new Set(market.map(({ player }) => player.id)), publicGames),
     [history, market, publicGames]);
   const openRosterSpots = Math.max(0, 14 - team.roster.length);
 
   return (
-    <section className="roster-screen">
+    <section className="roster-screen free-agent-screen" data-recruitment-paged={paged||undefined}>
       <div className="screen-heading">
         <div>
           <p className="eyebrow">Free Agents</p>
@@ -65,21 +76,23 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
           <button type="button" className="secondary-action" onClick={() => onOpenOffers()}>Open Contract Offers</button></div>
       </div>
 
-      {league && <details className="panel"><summary>How players enter this league</summary>
+      {paged&&<nav className="viewport-sections" aria-label="Free agent sections">{(['Available players','Filters',...(league?['League rules']:[]),...(children?['Academy']:[]),'Compare reports','Market decisions'] as typeof section[]).map(value=>
+        <button className="option-button" key={value} type="button" aria-pressed={section===value} onClick={()=>setSection(value)}>{value}</button>)}</nav>}
+      {(!paged||section==='League rules')&&league && <details className="panel"><summary>How players enter this league</summary>
         <p>{recruitmentRules[league].pathway}</p>
         <p className="muted">{recruitmentRules[league].inGame}</p>
       </details>}
-      {children}
-      <RecruitmentCompare market={market} recruitment={recruitment} publicStats={publicStats} />
-      {decisions.length > 0 && <article className="panel" aria-label="Recent market decisions">
+      {(!paged||section==='Academy')&&children}
+      {(!paged||section==='Compare reports')&&<RecruitmentCompare market={market} recruitment={recruitment} publicStats={publicStats} />}
+      {(!paged||section==='Market decisions')&&(paged||decisions.length>0) && <article className="panel" aria-label="Recent market decisions">
         <h3>Recent market decisions</h3>
         <ul>
-          {[...decisions].reverse().map((decision, index) => <li key={`${decision.playerId}-${index}`}>
+          {(paged?[...decisions].reverse().slice(recent.start,recent.end):[...decisions].reverse()).map((decision, index) => <li key={`${decision.playerId}-${index}`}>
             {decision.playerName} signed with {decision.teamName} · Season {decision.season} · {formatMoney(decision.annualWage)}/year · {decision.minutes} planned min
           </li>)}
-        </ul>
+        </ul>{!decisions.length&&<p>No market decisions recorded yet.</p>}{paged&&<ViewportPages label="Decisions" total={decisions.length} page={recent.page} size={viewportCapacity} onPage={setDecisionPage}/>}
       </article>}
-      <article className="panel result-detail-panel">
+      {(!paged||section==='Available players'||section==='Filters')&&<article className="panel result-detail-panel">
         <div className="panel-header">
           <div>
             <p className="eyebrow">Market</p>
@@ -89,27 +102,30 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
         </div>
 
         <div className="option-row recruitment-market-search">
-          <label>Search free agents <input type="search" value={query} placeholder="Name, position or former club" onChange={(event) => setQuery(event.target.value)} /></label>
-          <label>Position <select value={position} onChange={(event) => setPosition(event.target.value as Position | 'All')}>
+          <label>Search free agents <input type="search" value={query} placeholder="Name, position or former club" onChange={event=>{setQuery(event.target.value);resetPage()}} /></label>
+          <label>Position <select value={position} onChange={event=>{setPosition(event.target.value as Position | 'All');resetPage()}}>
             {['All', 'PG', 'SG', 'SF', 'PF', 'C'].map((value) => <option key={value}>{value}</option>)}
           </select></label>
-          <label>Minimum age <select value={minAge} onChange={e=>setMinAge(e.target.value)}>
+          {(!paged||section==='Filters')&&<>
+          <label>Minimum age <select value={minAge} onChange={e=>{setMinAge(e.target.value);resetPage()}}>
             <option value="">Any age</option>{Array.from({length:30},(_,i)=>i+16).map(age=><option key={age}>{age}</option>)}</select></label>
-          <label>Maximum age <select value={maxAge} onChange={e=>setMaxAge(e.target.value)}>
+          <label>Maximum age <select value={maxAge} onChange={e=>{setMaxAge(e.target.value);resetPage()}}>
             <option value="">Any age</option>{Array.from({length:30},(_,i)=>i+16).map(age=><option key={age}>{age}</option>)}</select></label>
-          <label>Scouted playing style <select value={style} onChange={e=>setStyle(e.target.value)}>
+          <label>Scouted playing style <select value={style} onChange={e=>{setStyle(e.target.value);resetPage()}}>
             <option value="">Any style</option><option value="unknown">Unknown / not assessed</option>{styles.map(value=><option key={value}>{value}</option>)}</select></label>
-          <label>Sort free agents <select value={sort} onChange={e=>setSort(e.target.value as FreeAgentFilters['sort'])}>
+          <label>Sort free agents <select value={sort} onChange={e=>{setSort(e.target.value as FreeAgentFilters['sort']);resetPage()}}>
             <option value="name">Name A–Z</option><option value="scouted">Most scouted to least</option><option value="age">Youngest first</option></select></label>
-          <label><input type="checkbox" checked={shortlistedOnly} onChange={(event) => setShortlistedOnly(event.target.checked)} /> Shortlisted only</label>
-          <label><input type="checkbox" checked={affordableOnly} onChange={e=>setAffordableOnly(e.target.checked)}/> Can afford and register (opening terms)</label>
-          <button type="button" className="option-button" onClick={()=>{setQuery('');setPosition('All');setMinAge('');setMaxAge('');setStyle('');setAffordableOnly(false);setShortlistedOnly(false);setSort('name')}}>Clear filters</button>
+          <label><input type="checkbox" checked={shortlistedOnly} onChange={event=>{setShortlistedOnly(event.target.checked);resetPage()}} /> Shortlisted only</label>
+          <label><input type="checkbox" checked={affordableOnly} onChange={e=>{setAffordableOnly(e.target.checked);resetPage()}}/> Can afford and register (opening terms)</label>
+          <button type="button" className="option-button" onClick={()=>{setQuery('');setPosition('All');setMinAge('');setMaxAge('');setStyle('');setAffordableOnly(false);setShortlistedOnly(false);setSort('name');resetPage()}}>Clear filters</button>
+          </>}
+          {paged&&<button type="button" className="option-button" onClick={()=>setSection(section==='Filters'?'Available players':'Filters')}>{section==='Filters'?'Show filtered players':'More filters'}</button>}
           <small role="status">{availableFreeAgents.length} shown</small>
         </div>
         {matchInProgress && <p className="muted">Finish the match before making a contract offer.</p>}
 
-        <div className="box-score-list full-box-score-list">
-          {availableFreeAgents.map(({entry,knowledge}) => {
+        {(!paged||section!=='Filters')&&<><div className="box-score-list full-box-score-list">
+          {(paged?availableFreeAgents.slice(range.start,range.end):availableFreeAgents).map(({entry,knowledge}) => {
             const {player, departure}=entry;
             const opening=defaultNegotiatedTerms(entry,team);
             const shortlisted = shortlist.includes(player.id);
@@ -135,8 +151,8 @@ export function FreeAgentsScreen({ children, market, initialQuery, league, team,
             </div>;
           })}
           {availableFreeAgents.length === 0 && <p>{market.length ? 'No players match these filters.' : 'No current free agents.'}</p>}
-        </div>
-      </article>
+        </div>{paged&&<ViewportPages label="Free agents" total={availableFreeAgents.length} page={range.page} size={rowCount} onPage={setPage}/>}</>}
+      </article>}
     </section>
   );
 }

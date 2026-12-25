@@ -30,8 +30,19 @@ with sync_playwright() as pw:
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     nav = page.get_by_role('navigation', name='Main navigation')
+    expect(nav).to_be_visible()
+    expect(nav.get_by_role('button', name='Dashboard', exact=True)).to_have_attribute('aria-current','page')
+    expect(nav.get_by_role('button', name='Front office', exact=True)).to_have_attribute('aria-expanded','true')
     for label, field in [('Inbox', 'Search inbox messages'), ('Free Agents', 'Search free agents'), ('Staff', 'Search staff'), ('Transfer market', 'Search players and clubs')]:
-        nav.get_by_role('button', name=label, exact=True).click()
+        target = nav.get_by_role('button', name=label, exact=True)
+        group = nav.get_by_role('button', name={'Inbox':'Front office','Free Agents':'Recruitment','Staff':'Club','Transfer market':'Recruitment'}[label], exact=True)
+        expect(group).to_be_visible()
+        if group.get_attribute('aria-expanded') == 'false':
+            group.click()
+        expect(group).to_have_attribute('aria-expanded','true')
+        expect(target).to_be_visible()
+        target.click()
+        expect(target).to_have_attribute('aria-current','page')
         if label == 'Staff':
             button('Staff Recruitment').click()
         elif label == 'Transfer market':

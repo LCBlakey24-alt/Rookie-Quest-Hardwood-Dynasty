@@ -1,3 +1,5 @@
+import { pageWindow, useRosterPageCapacity } from './singleScreen';
+import { ViewportPages } from './components/ViewportPages';
 import { CalendarAdvance } from './components/CalendarAdvance';
 import { calendarPrepDate, planCalendarAdvance, type CalendarDecision } from './game/calendarAdvance';
 import { CareerGuide } from './components/CareerGuide';
@@ -186,7 +188,7 @@ import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from 
 import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
 import { calculateSimulationDiagnostics } from './game/simulationDiagnostics';
-import { postseasonCondition, validPostseasonCondition } from './game/postseasonCondition';
+import { completedPostseasonDay, postseasonWorldDay, postseasonCondition, validPostseasonCondition } from './game/postseasonCondition';
 import { useSimulationRng } from './game/useSimulationRng';
 import { compactFixtureResult, finishMatch, startMatch, type MatchAtBreak, type SimulatedGameResult } from './game/simulateGame';
 import { careerCpuTactics, careerDifficulties, careerDifficulty, defaultCareerDifficulty, difficultyDescriptions, type CareerDifficulty } from './game/careerDifficulty';
@@ -380,6 +382,18 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     return readLocalPreference('hoop-dynasty-focus-mode') === 'League' ? 'League' : 'My Team';
   });
   const [presentation, setPresentation] = useState(readPresentation);
+  const rosterPageCapacity = useRosterPageCapacity(presentation.textSize);
+  const pagedRoster = activeView === 'Roster' && rosterPageCapacity > 0;
+  const pagedDashboard = activeView === 'Dashboard' && rosterPageCapacity > 0;
+  const pagedRecruitment = ['Free Agents','Transfer market'].includes(activeView) && rosterPageCapacity > 0;
+  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment;
+  const [dashboardPage,setDashboardPage] = useState<DashboardPage>('Match day');
+  const dashboardShows = (page: DashboardPage) => activeView === 'Dashboard' && (!pagedDashboard || dashboardPage === page);
+  const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
+  useLayoutEffect(()=>{
+    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : 'Front office');
+    if(activeView==='Dashboard')setDashboardPage('Match day');
+  },[activeView,boundedNavigation,pagedRecruitment]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'match' : 'office');
@@ -420,10 +434,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   // Continue on match day from another page opens the Dashboard at the match-day card.
   useLayoutEffect(() => {
-    if (!matchDayJump.current || activeView !== 'Dashboard') return;
+    if (!matchDayJump.current || activeView !== 'Dashboard' || (pagedDashboard && dashboardPage!=='Match day')) return;
     matchDayJump.current = false;
     scrollToMatchDay();
-  }, [activeView]);
+  }, [activeView, dashboardPage, pagedDashboard]);
 
   // Continue on a meeting's day opens Board & Finance at that meeting.
   useLayoutEffect(() => {
@@ -760,8 +774,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const fixtureTurnarounds = clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
   const lastManagedPostseasonDay = [...playoffResults].reverse().find(game => involvesClub(game) && validPostseasonCondition(game.postseasonCondition))?.postseasonCondition?.day
     ?? fixtureDays.get(clubFixtures.at(-1)?.id ?? '');
-  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : nextPlayoffFixture
-    ? postseasonCondition(careerHistory.postseasonConditionVersion, leagueName, currentSeason, totalRounds, nextPlayoffFixture, lastManagedPostseasonDay)?.clearDays : undefined;
+  const nextPostseasonCondition = nextPlayoffFixture ? postseasonCondition(careerHistory.postseasonConditionVersion,
+    leagueName, currentSeason, totalRounds, nextPlayoffFixture, lastManagedPostseasonDay) : undefined;
+  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : nextPostseasonCondition?.clearDays;
   const workloadPlans = careerHistory.workloadPlans?.season === currentSeason ? careerHistory.workloadPlans : undefined;
   const recoveryFor = (id: string | undefined) => Boolean(id && Array.isArray(workloadPlans?.recovery) && workloadPlans.recovery.includes(id));
   const recoveryFixture = recoveryFor(nextFixture?.id);
@@ -802,15 +817,25 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const firstRegular = fixturesWithDates[0]?.day;
   const lastRegular = fixturesWithDates.at(-1)?.day;
   const nextOpening = scheduledRoundDay(leagueName, currentSeason + 1, 1);
-  const offseasonBlock = lastRegular !== undefined && nextOpening !== undefined
-    ? offseasonTrainingBlock(lastRegular, nextOpening) : undefined;
+  const lastRegularDay = scheduledRoundDay(leagueName,currentSeason,totalRounds)!;
+  const datedPostseason = careerHistory.postseasonConditionVersion === 1;
+  const seasonEndDay = datedPostseason ? completedPostseasonDay(1,lastRegularDay,playoffResults) : lastRegular;
+  const playoffToday = careerPhase === 'Playoffs' ? postseasonWorldDay({version:careerHistory.postseasonConditionVersion,
+    lastRegularDay,games:playoffResults,next:nextPostseasonCondition,playing:pendingMatch?.playoff ? pendingMatch.match.postseasonCondition : undefined,
+    slot:routine.day,matchSlot:MATCH_DAY}) : undefined;
+  // Offseason time must follow the actual championship, especially long series leagues.
+  // Before the winner is known, the provisional block remains readable but cannot be booked on a dated career.
+  const offseasonAfter = champion ? seasonEndDay : lastRegular;
+  const offseasonBlock = offseasonAfter !== undefined && nextOpening !== undefined
+    ? offseasonTrainingBlock(offseasonAfter, nextOpening) : undefined;
   const offseasonThrough = detailedTraining?.offseason?.season === currentSeason
     ? detailedTraining.offseason.through : (offseasonBlock?.start ?? 0) - 1;
   const trainingMin = firstRegular !== undefined ? firstRegular - MATCH_DAY : 0;
-  const trainingMax = offseasonBlock?.end ?? lastRegular ?? trainingMin;
+  const trainingMax = Math.max(offseasonBlock?.end ?? seasonEndDay ?? trainingMin, playoffToday ?? trainingMin);
   const matchTrainingDate = nextFixture && fixtureDays.get(nextFixture.id);
-  const trainingToday = champion && offseasonBlock ? Math.min(offseasonBlock.end, offseasonThrough + 1)
-    : nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
+  const trainingToday = champion && offseasonBlock ? Math.min(offseasonBlock.end, Math.max(offseasonBlock.start, offseasonThrough + 1))
+    : champion && datedPostseason && seasonEndDay !== undefined ? seasonEndDay
+    : playoffToday ?? nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
       ?? Math.min(trainingMax, (lastRegular ?? trainingMin) + 1);
   // Date-based field assignments survive quick simulation, reloads and season boundaries.
   useEffect(() => {
@@ -825,10 +850,23 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       world, country, scoutId, weeks, season: currentSeason, today: trainingToday, brief }));
   };
   const matchesOnTrainingCalendar = new Map(fixturesWithDates.map(({day,label}) => [day,label]));
+  if(datedPostseason) {
+    // Display only actual recorded playoff fixtures and the existing next slot, not a guessed bracket calendar.
+    for(const game of playoffResults.filter(involvesClub)) if(validPostseasonCondition(game.postseasonCondition)) {
+      const home = game.homeTeamId===selectedTeam.id;
+      const other=effectiveTeams.find(team=>team.id===(home?game.awayTeamId:game.homeTeamId));
+      matchesOnTrainingCalendar.set(game.postseasonCondition.day,`Playoffs · ${home?'vs':'at'} ${other?.name??'Opponent'}`);
+    }
+    if(nextPlayoffFixture && nextPostseasonCondition) {
+      const home=nextPlayoffFixture.homeTeamId===selectedTeam.id;
+      const other=effectiveTeams.find(team=>team.id===(home?nextPlayoffFixture.awayTeamId:nextPlayoffFixture.homeTeamId));
+      matchesOnTrainingCalendar.set(nextPostseasonCondition.day,`Playoffs · ${home?'vs':'at'} ${other?.name??'Opponent'}`);
+    }
+  }
   const canEditTraining = (day: number) => Number.isSafeInteger(day) && !matchesOnTrainingCalendar.has(day) && (
     (firstRegular !== undefined && lastRegular !== undefined && day >= trainingMin && day < lastRegular
       && careerPhase === 'Regular Season' && day >= trainingToday)
-    || Boolean(offseasonBlock && day >= offseasonBlock.start && day <= offseasonBlock.end && day > offseasonThrough)
+    || Boolean((!datedPostseason || champion) && offseasonBlock && day >= offseasonBlock.start && day <= offseasonBlock.end && day > offseasonThrough)
   );
   const minTrainingMonth = gameDateMonth(trainingMin);
   const maxTrainingMonth = gameDateMonth(trainingMax);
@@ -879,11 +917,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     meeting: nextBoardMeeting ? { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name }
       : upcomingBriefing && { ...upcomingBriefing, name:governorFor(selectedTeam.id).name, title:'Governor' },
     inProgress: Boolean(pendingMatch), staffDeadlineCount,
+    postseason: playoffToday !== undefined ? {today:playoffToday,fixtureDay:pendingMatch?.playoff ? pendingMatch.match.postseasonCondition?.day : nextPostseasonCondition?.day} : undefined,
   });
-  const lastRegularDay = scheduledRoundDay(leagueName,currentSeason,totalRounds)!;
-  const arenaDay = careerPhase === 'Offseason' && offseasonBlock ? trainingToday
+  const arenaDay = careerPhase === 'Offseason' && (offseasonBlock || datedPostseason) ? trainingToday
     : careerPhase === 'Regular Season' && nextFixture && boardFixtureDate !== undefined ? trainingToday
-    : calendar.days[0]?.date ?? lastRegularDay;
+    : playoffToday ?? calendar.days[0]?.date ?? lastRegularDay;
   const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
   const sponsorSeats = arenaCapacity(selectedTeam, leagueName, arena.levels.seating, arena.site.extraSeats);
   const sponsorMarket = useMemo<SponsorMarket>(()=>({ seed: rngSeed, season: currentSeason, clubId: selectedTeam.id, competition: leagueName, reputation: selectedTeam.reputation,
@@ -1432,7 +1470,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     if (postseason) match.postseasonCondition = postseason;
     match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
     const venue = fixture.neutralVenue ? undefined : venueAt(state.arenas?.[home.team.id] ?? openingArena(),
-      home.team, leagueName, regularDay ?? arenaDay);
+      home.team, leagueName, day ?? arenaDay);
     const gate = homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
@@ -1993,6 +2031,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     arenaOpening={arena.site.project?.stage === 'building' ? arena.site.project.deadline : undefined}
     offseason={careerPhase === 'Offseason'} onAdvance={day => { void advanceCalendar(day); }}/>;
 
+  const dashboardPages: DashboardPage[] = ['Match day',...(firstWeekOnDashboard?['Opening lineup' as const]:[]),
+    ...(advanceCalendarPanel?['Advance date' as const]:[]),'Routine','Club status','Tasks',...(latestResult?['Form' as const]:[]),'Standings','Kits'];
+  const openingPageAvailable = Boolean(firstWeekOnDashboard);
+  const datePageAvailable = Boolean(advanceCalendarPanel);
+  const formPageAvailable = Boolean(latestResult);
+  useEffect(()=>{
+    if(pagedDashboard&&((dashboardPage==='Opening lineup'&&!openingPageAvailable)||
+      (dashboardPage==='Advance date'&&!datePageAvailable)||(dashboardPage==='Form'&&!formPageAvailable)))setDashboardPage('Match day');
+  },[pagedDashboard,dashboardPage,openingPageAvailable,datePageAvailable,formPageAvailable]);
   const saveStatus = savingCareer ? <p className="saving-note" role="status">Saving career…</p> : saveWarning && (
     <article className="panel save-status" role={saveWarning.unsaved ? 'alert' : 'status'}>
       <strong>{saveWarning.message}</strong>
@@ -2124,6 +2171,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function jumpToMatchDay(event: MouseEvent<HTMLAnchorElement>) {
+    if (pagedDashboard) { event.preventDefault(); goToMatchDay(); return; }
     if (scrollToMatchDay()) event.preventDefault();
   }
 
@@ -2135,12 +2183,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const clearance = parseFloat(getComputedStyle(content).getPropertyValue('--gm-calendar-clearance')) || 0;
     const target = matchDayScrollTop(matchDay.getBoundingClientRect().top, window.scrollY, clearance);
     matchDay.focus({ preventScroll: true });
-    window.scrollTo({ top: target, behavior: 'instant' });
+    window.scrollTo({ top: pagedDashboard ? 0 : target, behavior: 'instant' });
     return true;
   }
 
   function goToMatchDay() {
-    if (activeView === 'Dashboard') { scrollToMatchDay(); return; }
+    if (activeView === 'Dashboard') {
+      if(pagedDashboard && dashboardPage!=='Match day'){ matchDayJump.current=true;setDashboardPage('Match day');return; }
+      scrollToMatchDay(); return;
+    }
     matchDayJump.current = true;
     setActiveView('Dashboard');
   }
@@ -2203,8 +2254,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   return (
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
-    <WorldPlayerProvider context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2237,9 +2288,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
         <nav className="sidebar-nav" id="gm-sidebar-nav" aria-label="Main navigation">
           <button className="nav-item" aria-label="Main menu" onClick={() => openMainMenu()}><House size={16} aria-hidden="true" /><span className="nav-label">Main menu</span></button>
-          {navGroups.map(group => <div className="gm-nav-group" role="group" aria-label={group.name} key={group.name} data-group-collapsed={collapsedGroups.includes(group.name)}>
-            <button type="button" className="gm-nav-group-label gm-nav-group-toggle" aria-expanded={!collapsedGroups.includes(group.name)}
-              onClick={()=>setCollapsedGroups(previous=>toggleSidebarGroup(previous,group.name))}>
+          {navGroups.map(group => <div className="gm-nav-group" role="group" aria-label={group.name} key={group.name} data-group-collapsed={boundedNavigation ? viewportNavGroup!==group.name : collapsedGroups.includes(group.name)}>
+            <button type="button" className="gm-nav-group-label gm-nav-group-toggle" aria-expanded={boundedNavigation ? viewportNavGroup===group.name : !collapsedGroups.includes(group.name)}
+              onClick={()=>boundedNavigation?setViewportNavGroup(previous=>previous===group.name?null:group.name):setCollapsedGroups(previous=>toggleSidebarGroup(previous,group.name))}>
               <span>{group.name}</span><span className="gm-nav-group-arrow" aria-hidden="true">⌄</span>
             </button>
             {group.items.filter(item => isNabl || !['College Basketball', 'Draft Room'].includes(item.label)).map(item => {
@@ -2274,7 +2325,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       </aside>
 
       <section className="content-area" ref={dashboardContent} inert={Boolean(nablProgress)}>
-        <header className="hero-card gm-club-header" data-compact={activeView !== 'Dashboard' || undefined} data-venue-grade={arena.site.grade} style={venueArt(arena.site.grade, activeView)}>
+        <header className="hero-card gm-club-header" data-compact={activeView !== 'Dashboard' || pagedDashboard || undefined} data-venue-grade={arena.site.grade} style={venueArt(arena.site.grade, activeView)}>
           <TeamLogo club={selectedTeam} teamId={selectedTeam.id} teamName={selectedTeam.name}
             logoSrc={selectedTeam.logoUrl ?? selectedTeam.miniLogoUrl} size={64} decorative />
           <div className="gm-club-title">
@@ -2317,7 +2368,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               if (next) { setCareerHistory(next.history); setSelectedTeamState(next.team); }
             }} />
         </header>
-        <ClubCalendar calendar={calendar} condensed={activeView !== 'Dashboard'}
+        <ClubCalendar calendar={calendar} condensed={activeView !== 'Dashboard' || pagedDashboard}
           currentShortcut={activeView === scheduleView ? 'schedule' : activeView === 'Staff' ? 'staff' : undefined}
           openStaff={() => setActiveView('Staff')} openSchedule={() => setActiveView(scheduleView)}
           action={continueAction && <ContinueDock action={continueAction} />} />
@@ -2330,8 +2381,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             ? nextPlayoffFixture.awayTeamId : nextPlayoffFixture.homeTeamId, effectiveTeams) : undefined)}
           playoff={scheduleView === 'Playoffs'} navigate={setActiveView} phone={button => phoneHome.current?.(button)}
           matchDay={nextPlayoffFixture ? () => setActiveView('Playoffs') : goToMatchDay} />}
-        {activeView === 'Dashboard' && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
-          <details className="panel gm-first-week-guide">
+        {pagedDashboard && <nav className="viewport-sections dashboard-sections" aria-label="Dashboard sections">
+          {dashboardPages.map(page=>
+            <button key={page} type="button" className="option-button" aria-pressed={dashboardPage===page} onClick={()=>setDashboardPage(page)}>{page}{page==='Tasks'&&managerTasks.length>0? ` (${managerTasks.length})`:''}</button>)}
+        </nav>}
+        {dashboardShows('Opening lineup') && firstWeekOnDashboard && nextHomeTeam && nextAwayTeam && (
+          <details className="panel gm-first-week-guide" open={pagedDashboard || undefined}>
             <summary data-opening-decision={weekChoice ? undefined : true}>
               <span className="gm-decision-icon" aria-hidden="true">{weekChoice ? <Check /> : <ClipboardList />}</span>
               <span className="gm-decision-title">{weekChoice ? 'Opening lineup · plan saved' : 'Set your opening lineup'}</span>
@@ -2341,12 +2396,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             <FirstWeekPanel fixtureId={firstFixture.id} team={preparedTeam} mode={calendarMode}
               opponent={nextHomeTeam.id === selectedTeam.id ? nextAwayTeam : nextHomeTeam} choice={weekChoice}
               plan={previewLineup} move={suggestedProspectMove(preparedTeam, resolveLineup(preparedTeam, rotation, { ...routine, lineup: 'manager' }))} disabled={isSimulating}
-              choose={chooseFirstWeek} openStaff={() => setActiveView('Staff')}
+              choose={(choice)=>{chooseFirstWeek(choice);if(pagedDashboard&&choice.choice==='skip')setDashboardPage('Match day');}} openStaff={() => setActiveView('Staff')}
               play={() => handlePlayToHalftime(false, true)} quick={() => { handleSimulateToNextMyGame(); setActiveView('Results'); }} />
           </details>
         )}
-        {activeView === 'Dashboard' && advanceCalendarPanel}
-        {activeView === 'Dashboard' && (
+        {dashboardShows('Advance date') && advanceCalendarPanel}
+        {dashboardShows('Match day') && (
           <MatchDayPanel
             currentRound={currentRound}
             remainingRegularGames={outstanding.length}
@@ -2384,7 +2439,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             hasRivalBids={hasRivalBids} openFreeAgents={() => setActiveView('Free Agents')}
           />
         )}
-        {activeView === 'Dashboard' && (() => {
+        {dashboardShows('Routine') && (() => {
           const sessionLabel = routine.day === MATCH_DAY ? 'Match day' : PRACTICE_SLOTS.some(({ day }) => day === routine.day) ? wording.practiceSession : clearDays === 0 ? 'No passive rest' : wording.recoverySession;
           const daysToGame = nextFixture ? MATCH_DAY - routine.day : null;
           const stepUnit = calendar.mode === 'fixture' ? 'prep slot' : 'day';
@@ -2469,18 +2524,20 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           </article>;
         })()}
 
-        {activeView === 'Dashboard' && openingCampResult && results.length === 0 && <article className="panel" aria-label="Offseason camp result">
+        {dashboardShows('Club status') && openingCampResult && results.length === 0 && <article className="panel" aria-label="Offseason camp result">
           <h3>Offseason camp result</h3>
           <p>{openingCampResult.playerName}: {openingCampResult.status === 'no-show' ? 'did not attend.'
             : openingCampResult.changes.some(change => change.after !== change.before) ? 'skill improvements recorded.' : 'attended; no rating gain.'}</p>
           <button className="secondary-action" onClick={() => setActiveView('Development')}>Review camp results</button>
         </article>}
 
-        {activeView === 'Dashboard' && firstWeekResult && weekChoice && (
+        {dashboardShows('Club status') && firstWeekResult && weekChoice && (
           <button className="secondary-action" onClick={() => setActiveView('Results')}>Review Your First Match</button>
         )}
         {activeView === 'Dashboard' && (
           <DashboardView
+            page={pagedDashboard?dashboardPage:undefined}
+            capacity={rosterPageCapacity}
             boardConfidence={boardConfidence}
             boardReview={employment && !employment.outOfWork ? employment.review : undefined}
             developmentReady={developmentReady}
@@ -2500,7 +2557,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             userStanding={userStanding}
           />
         )}
-        {activeView === 'Dashboard' && <ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} />}
+        {activeView === 'Dashboard' && <div hidden={!dashboardShows('Kits')}><ManagedKits key={selectedTeam.id} team={selectedTeam} confirmedKit={confirmedKit} onSave={kit => setSelectedTeamState(team => ({ ...team, kit }))} /></div>}
         {activeView === 'Inbox' && (
           <InboxScreen
             transferDecisions={<TransferDecisions context={tradeContext} book={transfers} onReview={id => {
@@ -2537,6 +2594,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           } : undefined} />}
         {activeView === 'Roster' && <RosterScreen room={{ requests, onTalk: openTalk, onTransfer: tradeWindowOpen(tradeContext) ? openTransferMarket : undefined, blocked: Boolean(pendingMatch) }}
           key={selectedTeam.id} team={selectedTeam} results={results} onChangePlayerPosition={handleChangePlayerPosition}
+          pageCapacity={rosterPageCapacity} onBackToDashboard={()=>setActiveView('Dashboard')}
           academy={renderAcademy()}
           titles={clubTitles(selectedTeam, careerHistory.champions)}
           profileData={{ season: currentSeason, leagueResults: results, communications: careerHistory.gmCommunications,
@@ -2592,7 +2650,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             collegeBasketball: toggleCollegeWatch(collegeSeasonFor(history.collegeBasketball, collegeYear), id, collegePrograms) }))}
           scout={(candidate, scoutId) => setCareerHistory(history => ({ ...history, collegeBasketball:
             reportCollegeProspect(collegeSeasonFor(history.collegeBasketball, collegeYear), candidate, scoutId, routine.department) }))} />}
-        {activeView === 'Free Agents' && <FreeAgentsScreen key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
+        {activeView === 'Free Agents' && <FreeAgentsScreen viewportCapacity={rosterPageCapacity} key={recruitmentLead?.visit ?? 0} initialQuery={recruitmentLead?.name}
           market={market} league={leagueName} team={offseasonRoster?.team ?? selectedTeam} history={careerHistory.resultArchive} approvedWageLimit={replacementWageLimit(careerHistory,selectedTeam)}
           decisions={careerHistory.marketDecisions ?? []} matchInProgress={Boolean(pendingMatch) || isSimulating}
           nextSeason={offseasonRoster ? currentSeason + 1 : undefined} activeNegotiationId={activeNegotiationId}
@@ -3033,9 +3091,13 @@ function MatchDayPanel({
   );
 }
 
+type DashboardPage = 'Match day' | 'Opening lineup' | 'Advance date' | 'Routine' | 'Club status' | 'Tasks' | 'Form' | 'Standings' | 'Kits';
+
 type ManagerTask = { view: 'Transfer market' | 'Dressing room' | 'Training' | 'Tactics' | 'Development' | 'Contracts' | 'Board & Finance'; text: string };
 
 type DashboardViewProps = {
+  page?: DashboardPage;
+  capacity: number;
   teams: Team[];
   playoffResults: SimulatedGameResult[];
   navigate: (view: ActiveView) => void;
@@ -3055,7 +3117,7 @@ type DashboardViewProps = {
 };
 
 function DashboardView({
-  teams, playoffResults, navigate,
+  page,capacity,teams, playoffResults, navigate,
   boardConfidence,
   boardReview,
   developmentReady,
@@ -3075,8 +3137,14 @@ function DashboardView({
   const available = selectedTeam.roster.filter((player) => !player.injury).length;
   const record = `${userStanding?.wins ?? 0}–${userStanding?.losses ?? 0}`;
   const boardMood = describeBoardMood(boardConfidence, boardReview);
+  const [standingPage,setStandingPage]=useState(0);
+  const [taskPage,setTaskPage]=useState(0);
+  const listing=pageWindow(standings.length,standingPage,capacity*2);
+  const tasks=pageWindow(managerTasks.length,taskPage,capacity);
+  if(page&&!['Club status','Tasks','Form','Standings'].includes(page))return null;
   return (
     <section className="dashboard-grid gm-dashboard">
+      {(!page||page==='Club status')&&<>
       <article className="panel stat-panel">
         <p className="eyebrow">League position</p>
         <strong>{position && userStanding?.played ? getOrdinalPosition(position) : 'Unranked'}</strong>
@@ -3095,7 +3163,8 @@ function DashboardView({
         <span className="muted">{injuredCount} injured · {tiredCount} tired · {developmentReady} near growth</span>
       </article>
 
-      <article className="panel wide-panel gm-dashboard-tasks">
+      </>}
+      {(!page||page==='Tasks')&&<article className="panel wide-panel gm-dashboard-tasks">
         <div className="panel-header">
           <div>
             <p className="eyebrow">Manager tasks</p>
@@ -3104,13 +3173,14 @@ function DashboardView({
           <span className="chip">{managerTasks.length ? `${managerTasks.length} to do` : 'All clear'}</span>
         </div>
         {managerTasks.length ? <ul className="gm-task-list">
-          {managerTasks.map(({text, view}) => <li key={text}>
+          {(page?managerTasks.slice(tasks.start,tasks.end):managerTasks).map(({text, view}) => <li key={text}>
             <button type="button" onClick={() => navigate(view)}>{text}<span>{view} ›</span></button>
           </li>)}
         </ul> : <p className="muted">No urgent tasks. Keep momentum and monitor fatigue.</p>}
-      </article>
+        {page&&<ViewportPages label="Tasks" total={managerTasks.length} page={tasks.page} size={capacity} onPage={setTaskPage}/>}
+      </article>}
 
-      <article className="panel wide-panel gm-dashboard-objective">
+      {(!page||page==='Club status')&&<article className="panel wide-panel gm-dashboard-objective">
         <div className="panel-header">
           <div>
             <p className="eyebrow">Season objective</p>
@@ -3124,21 +3194,22 @@ function DashboardView({
             <div className="meter-fill" style={{ width: `${Math.max(0, Math.min(100, objectiveProgress))}%` }} />
           </div>
         </div>
-      </article>
+      </article>}
 
-      {latestResult && <ClubForm team={selectedTeam} teams={teams} matches={[...results, ...playoffResults]}
+      {(!page||page==='Form')&&latestResult && <ClubForm team={selectedTeam} teams={teams} matches={[...results, ...playoffResults]}
         openResults={() => navigate('Results')} />}
 
-      <article className="panel wide-panel gm-dashboard-standings league-table-panel" data-solo={latestResult ? undefined : 'true'}>
+      {(!page||page==='Standings')&&<article className="panel wide-panel gm-dashboard-standings league-table-panel" data-solo={latestResult ? undefined : 'true'}>
         <h2>League standings</h2>
         <StatsTable label="League standings" columns={['Rank', 'Team', 'P', 'W', 'L', 'PCT', '+/-']}>
-          {standings.map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
-            <td>{team.played ? index + 1 : '—'}</td><th scope="row"><span className="club-cell"><ClubMark standing={team} teams={teams} size={22} />{team.teamName}</span></th>
+          {(page?standings.slice(listing.start,listing.end):standings).map((team, index) => <tr key={team.teamId} aria-current={team.teamId === selectedTeam.id || undefined}>
+            <td>{team.played ? index + 1 + (page?listing.start:0) : '—'}</td><th scope="row"><span className="club-cell"><ClubMark standing={team} teams={teams} size={22} />{team.teamName}</span></th>
             <td>{team.played}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.winPercentage.toFixed(3)}</td>
             <td>{team.pointDifference > 0 ? `+${team.pointDifference}` : team.pointDifference}</td>
           </tr>)}
         </StatsTable>
-      </article>
+        {page&&<ViewportPages label="Teams" total={standings.length} page={listing.page} size={capacity*2} onPage={setStandingPage}/>}
+      </article>}
     </section>
   );
 }

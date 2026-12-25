@@ -1,0 +1,129 @@
+/* Single-screen roster: bounded card pages, not clipped content. Full profile,
+   academy, compare dialog and enlarged-text layouts remain scroll-accessible. */
+.roster-screen[data-paged] { display:grid; gap:.55rem; min-width:0; }
+.app-shell:has(.roster-screen[data-paged]) { align-items:start; }
+.app-shell:has(.roster-screen[data-paged]) .content-area { padding-block: .35rem .55rem; }
+.controller-input .app-shell:has(.roster-screen[data-paged]) .content-area { padding-block-end:4.25rem; }
+.app-shell:has(.roster-screen[data-paged]) .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell:has(.roster-screen[data-paged]) .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell:has(.roster-screen[data-paged]) .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell:has(.roster-screen[data-paged]) .sidebar .nav-item { padding-block:.38rem; }
+.app-shell:has(.roster-screen[data-paged]) .sidebar-quick-help { margin-block:.35rem; }
+.club-branded .gm-career-view .roster-screen[data-paged] > .screen-heading { align-items:center; padding-block:.25rem .45rem; margin-block:0; gap:.35rem .65rem; }
+.roster-screen[data-paged] .screen-heading .muted { margin:0; }
+.roster-screen[data-paged] .screen-heading h3 { font-size:1.55rem; }
+.roster-screen[data-paged] .screen-heading .eyebrow { margin:0 0 .15rem; }
+.roster-screen[data-paged] .screen-heading button { min-height:2.3rem; padding:.3rem .55rem; margin:0; width:auto; }
+.viewport-sections,.viewport-pages { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.viewport-pages { justify-content:space-between; margin-block:.35rem; }
+.viewport-sections .option-button,.viewport-pages .option-button { flex:none; width:auto; margin:0; padding:.35rem .7rem; min-height:2.3rem; }
+.viewport-pages [role=status] { font-weight:700; }
+.roster-screen[data-paged] .roster-panel { padding:.5rem .7rem!important; min-width:0; }
+.roster-screen[data-paged] .roster-panel .panel-header { margin-bottom:.25rem; gap:.25rem .65rem; }
+.roster-screen[data-paged] .roster-panel .panel-header .muted { margin:.1rem 0; }
+.roster-screen[data-paged] .gm-roster-tools { display:flex; flex-wrap:wrap; gap:.25rem .65rem; }
+.roster-screen[data-paged] .gm-roster-tools .option-row { gap:.18rem; }
+.roster-screen[data-paged] .gm-roster-tools .option-button { margin:0; padding:.24rem .48rem; min-height:2rem; width:auto; }
+.roster-screen[data-paged] .roster-table { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; overflow:visible; }
+.roster-screen[data-paged] .roster-table .roster-row { display:grid; border:1px solid var(--ui-line-strong)!important; border-radius:.35rem; padding:.45rem .6rem!important; gap:.25rem .45rem; grid-template-columns:repeat(6,minmax(0,1fr)); min-width:0; align-items:center; }
+.roster-screen[data-paged] .roster-row > * { min-width:0; overflow-wrap:anywhere; }
+.roster-screen[data-paged] .roster-player-cell { grid-column:span 4; }
+.roster-screen[data-paged] .roster-row > .position-pill { grid-column:span 2; width:min(100%,5rem); justify-self:end; }
+.roster-screen[data-paged] .roster-row .roster-slot { grid-column:span 2; }
+.roster-screen[data-paged] .roster-row > [data-label]::before { content:attr(data-label); display:block; font-size:.76rem; font-weight:650; color:var(--ui-9); }
+.roster-screen[data-paged] .roster-row > .meter-cell { grid-column:span 2; display:grid; grid-template-columns:1fr auto; gap:.1rem; }
+.roster-screen[data-paged] .roster-row > .meter-cell::before { grid-column:1/-1; }
+.roster-screen[data-paged] .roster-row > [data-label]:last-child { grid-column:span 2; }
+.roster-screen[data-paged] .roster-player-copy strong,.roster-screen[data-paged] .roster-player-copy small { white-space:normal; overflow:visible; text-overflow:unset; }
+.roster-screen[data-paged] .roster-player-copy small { font-size:.82rem; }
+.roster-screen[data-paged] .roster-profile-link .player-portrait { max-width:2.8rem; height:auto; }
+.roster-screen[data-paged] .roster-profile-link { padding-block:0; }
+.roster-screen[data-paged] .attribute-leader-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
+.roster-screen[data-paged] .roster-summary-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.app-shell:has(.roster-screen[data-paged]) .gm-career-view > .gm-game-signature { margin:.45rem 0 0; }
+.app-shell:has(.roster-screen[data-paged]) .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell:has(.roster-screen[data-paged]).sidebar-is-collapsed .sidebar .gm-nav-group-toggle > span:first-child { font-size:.62rem; overflow-wrap:anywhere; }
+.roster-screen[data-paged] .gm-roster-tools { margin-block:.25rem; }
+/* Do not use the pre-existing fixed-height masthead title on the bounded screen: long club names may wrap. */
+.app-shell:has(.roster-screen[data-paged]) .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+/* Preserve hit targets and use 100%-type cards, not transform-based page shrinking. */
+.roster-screen[data-paged] .roster-table .roster-row > .position-pill select { min-height:2.25rem; }
+
+/* Dashboard navigation uses a compact masthead and a single selected page. Nothing
+   clips the document: oversized details retain natural reflow until individually converted. */
+.app-shell[data-paged-dashboard] { align-items:start; }
+.app-shell[data-paged-dashboard] .content-area { padding-block:.35rem .55rem; }
+.controller-input .app-shell[data-paged-dashboard] .content-area { padding-block-end:4.25rem; }
+.app-shell[data-paged-dashboard] .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell[data-paged-dashboard] .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell[data-paged-dashboard] .sidebar .nav-item { padding-block:.38rem; }
+.app-shell[data-paged-dashboard] .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell[data-paged-dashboard] .sidebar-quick-help { margin-block:.35rem; }
+.app-shell[data-paged-dashboard] .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell[data-paged-dashboard] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+.dashboard-sections { gap:.3rem; margin-bottom:.45rem; }
+.dashboard-sections .option-button { font-size:.9rem; padding:.3rem .55rem; }
+.app-shell[data-paged-dashboard] .panel.match-day-panel { margin:0; padding:.6rem .75rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .gm-fixture-club { padding:.4rem .6rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .gm-fixture-club > :first-child { width:3.8rem!important; height:3.8rem!important; }
+.app-shell[data-paged-dashboard] .match-day-panel .gm-fixture-identity > .club-wordmark { font-size:clamp(1.25rem,2.25cqi,1.9rem); }
+.app-shell[data-paged-dashboard] .match-day-panel h2.gm-fixture-pairing { margin-bottom:.35rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .match-day-actions { margin-block:.4rem; gap:.35rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .match-day-actions button { min-height:2.5rem; padding:.35rem .6rem; }
+.app-shell[data-paged-dashboard] .match-day-panel .tactics-summary-row { flex-basis:100%; margin:0; }
+.app-shell[data-paged-dashboard] .match-day-panel .match-day-footer { gap:.3rem .8rem; }
+.app-shell[data-paged-dashboard] .gm-career-view .gm-dashboard > .panel { padding:.5rem .75rem!important; min-height:0; }
+.app-shell[data-paged-dashboard] .gm-dashboard > :is(.gm-dashboard-objective,.gm-dashboard-tasks,.gm-dashboard-standings,.gm-dashboard-result) { grid-column:1/-1; }
+.app-shell[data-paged-dashboard] .gm-dashboard .gm-task-list { margin:.25rem 0; }
+.app-shell[data-paged-dashboard] .gm-dashboard .gm-task-list button { padding:.45rem .6rem; }
+.app-shell[data-paged-dashboard] .gm-dashboard-standings .nabl-table :is(th,td) { padding:.3rem .45rem; }
+.app-shell[data-paged-dashboard] .gm-career-view .gm-today { padding:.6rem .75rem!important; gap:.35rem; }
+
+/* Recruitment: compact master lists and a paginated profile dialog. Expanded deal
+   negotiations/academy/comparison are deliberately allowed to reflow. */
+.app-shell[data-paged-recruitment] { align-items:start; }
+.app-shell[data-paged-recruitment] .content-area { padding-block:.35rem .55rem; }
+.controller-input .app-shell[data-paged-recruitment] .content-area { padding-block-end:4.25rem; }
+.app-shell[data-paged-recruitment] .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell[data-paged-recruitment] .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell[data-paged-recruitment] .sidebar .nav-item { padding-block:.3rem; }
+.app-shell[data-paged-recruitment] .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell[data-paged-recruitment] .sidebar-quick-help { margin-block:.35rem; }
+.app-shell[data-paged-recruitment] .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell[data-paged-recruitment] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
+.app-shell[data-paged-recruitment] .market-page .screen-heading { padding-block:.25rem; margin-bottom:.25rem; gap:.25rem .65rem; }
+.app-shell[data-paged-recruitment] .market-page .screen-heading h2 { font-size:1.55rem; }
+.app-shell[data-paged-recruitment] .market-tabs { margin-bottom:.35rem; }
+.app-shell[data-paged-recruitment] .market-tabs button { min-height:2.25rem; padding:.25rem .35rem; font-size:.85rem; gap:.3rem; }
+.app-shell[data-paged-recruitment] .market-tabs button svg { width:.9rem; height:.9rem; }
+.app-shell[data-paged-recruitment] .market-lock { padding:.35rem .5rem; margin-bottom:.3rem; }
+.world-player-directory[data-paged] { padding:.5rem .65rem!important; }
+.world-player-directory[data-paged] .world-player-filters { grid-template-columns:2fr repeat(4,minmax(0,1fr)); gap:.35rem; margin:.35rem 0; }
+.world-player-directory[data-paged] .world-player-filters label { font-size:.86rem; }
+.world-player-directory[data-paged] .world-player-rows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem; margin:.35rem 0; }
+.world-player-directory[data-paged] .world-player-rows>div { display:grid; gap:.15rem; padding:.3rem; border:1px solid var(--ui-line-strong); border-radius:.3rem; min-height:3.4rem; }
+.world-player-directory[data-paged] .world-player-link { min-height:1.8rem; }
+.world-player-profile[data-paged] { width:min(95vw,65rem); padding:.65rem; }
+.world-profile-card[data-paged] { gap:.45rem; }
+.world-profile-card[data-paged] .world-profile-identity { gap:.65rem; padding:.25rem 0 .45rem; }
+.world-profile-card[data-paged] .world-profile-identity h2 { font-size:1.7rem; }
+.world-profile-card[data-paged] .world-profile-identity .player-portrait { width:3.2rem; height:auto; }
+.world-profile-card[data-paged] h3 { margin:.3rem 0; }
+.world-profile-card[data-paged] .world-profile-sections .option-button { min-height:2.25rem; }
+.world-profile-card[data-paged] :is(.world-skill-grid,.world-measurement-grid) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin:.35rem 0; }
+.world-profile-card[data-paged] :is(.world-skill-grid,.world-measurement-grid) dt { overflow-wrap:anywhere; }
+.world-profile-card[data-paged] :is(.world-skill-grid,.world-measurement-grid) dd { overflow-wrap:anywhere; margin:0; }
+.free-agent-screen[data-recruitment-paged] .screen-heading { padding:.25rem 0!important; margin:0; }
+.free-agent-screen[data-recruitment-paged] .screen-heading .muted { margin:.15rem 0; }
+.free-agent-screen[data-recruitment-paged] .screen-heading h3 { font-size:1.55rem; }
+.free-agent-screen[data-recruitment-paged] .viewport-sections { margin:.25rem 0 .4rem; }
+.free-agent-screen[data-recruitment-paged] .result-detail-panel { padding:.45rem .65rem!important; }
+.free-agent-screen[data-recruitment-paged] .panel-header { margin:0; }
+.free-agent-screen[data-recruitment-paged] .recruitment-market-search { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.3rem .5rem; }
+.free-agent-screen[data-recruitment-paged] .recruitment-market-search label { min-width:0; font-size:.85rem; }
+.free-agent-screen[data-recruitment-paged] .recruitment-market-search label:has(select,input[type=search]) { display:grid; gap:.1rem; }
+.free-agent-screen[data-recruitment-paged] .recruitment-market-search :is(select,input[type=search]) { min-width:0; width:100%; padding-block:.25rem; }
+.free-agent-screen[data-recruitment-paged] .full-box-score-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:.35rem; }
+.free-agent-screen[data-recruitment-paged] .box-score-row { display:grid; grid-template-columns:minmax(0,1fr); padding:.35rem; margin:0; gap:.25rem; border:1px solid var(--ui-line-strong); }
+.free-agent-screen[data-recruitment-paged] .box-score-row .action-row { justify-content:start; }
+.free-agent-screen[data-recruitment-paged] .box-score-row .action-row button { padding:.3rem .55rem; min-height:2.1rem; margin:0; }

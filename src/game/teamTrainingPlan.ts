@@ -91,11 +91,11 @@ export function applyTrainingMonth(plan: TeamTrainingPlan | undefined, preset: T
   return { ...emptyTeamTrainingPlan, ...plan, enabled: true, days, ...(repeat ? { recurring: preset } : {}) };
 }
 
-/** Dates of training only; neither the playoff bracket nor a next career has a fabricated fixture calendar. */
-export function offseasonTrainingBlock(lastRegularDay: number, nextOpeningDay: number) {
-  const start = Math.min(lastRegularDay + 35, nextOpeningDay - 14);
+/** Training can start only after the last completed competitive day, whether regular or dated postseason. */
+export function offseasonTrainingBlock(lastCompetitiveDay: number, nextOpeningDay: number) {
+  const start = Math.min(lastCompetitiveDay + 35, nextOpeningDay - 14);
   const end = Math.min(start + 27, nextOpeningDay - 7);
-  return start > lastRegularDay && end >= start ? { start, end } : undefined;
+  return start > lastCompetitiveDay && end >= start ? { start, end } : undefined;
 }
 
 export function buildTeamTrainingMonth(month: number, today: number, earliest: number, latest: number, editable: (day: number) => boolean,
