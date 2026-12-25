@@ -131,6 +131,8 @@ export function MatchResultScreen({ clubBook, history, season, onPressReply, foc
               body={`${homeTeam.shortName} ${latestResult.firstHalf.homeScore}–${latestResult.firstHalf.awayScore} ${awayTeam.shortName}`} />}
             {latestResult.secondHalf && <ResultNote title="Second-half score"
               body={`${homeTeam.shortName} ${latestResult.secondHalf.homeScore}–${latestResult.secondHalf.awayScore} ${awayTeam.shortName}`} />}
+            {latestResult.timeoutGrants?.length ? <ResultNote title="Charged timeouts"
+              body={latestResult.timeoutGrants.map(g=>`${livePeriodLabel(g.period,latestResult.competitionRulesId)} · ${g.remaining}:00 (${g.reason})`).join(' / ')} /> : null}
             {latestResult.intervalTalks?.map(talk => <ResultNote key={talk.afterPeriod}
               title={`Team talk after ${livePeriodLabel(talk.afterPeriod, latestResult.competitionRulesId)} · ${talkOptions[talk.tone].label}`}
               body={describeIntervalTalk(talk)} />)}

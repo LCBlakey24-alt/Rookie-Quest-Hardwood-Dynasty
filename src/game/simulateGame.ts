@@ -71,6 +71,7 @@ export type SimulatedGameResult = {
   teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
   workloadExceptions?: WorkloadException[];
+  timeoutGrants?: import('./liveTimeouts').TimeoutGrant[];
   intervalTalks?: import('./intervalTalks').IntervalTalk[];
   secondHalfPace?: { home: Pace; away: Pace };
 };

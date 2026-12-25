@@ -218,7 +218,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
         ? `${perimeter.line.playerName} steals it from ${handler.line.playerName}.`
         : `${handler.line.playerName} (${handler.line.teamName}) turns it over.`, undefined,
     stolen ? { kind: 'steal', side: def.end, playerId: perimeter.line.playerId, secondaryId: handler.line.playerId, ...drawn }
-      : { kind: 'turnover', side: off.end, playerId: handler.line.playerId, ...drawn });
+      : { kind: 'turnover', side: off.end, playerId: handler.line.playerId, ...(!dribble?.forcedWeak && { stoppage: 'whistle' as const }), ...drawn });
     trip.next = stolen ? 'steal' : dribble?.forcedWeak ? 'loose' : 'whistle';
     return false;
   }
@@ -262,7 +262,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
         defender.line.personalFouls = (defender.line.personalFouls ?? 0) + 1;
       }
       observe?.(`${defender.line.teamName} defensive foul · team foul ${call.teamFouls}. ${label}${count === undefined ? '' : ` ${defender.line.playerName}: personal foul ${count}.`}`, undefined,
-        { kind: 'foul', side: def.end, playerId: id, secondaryId: taker.line.playerId, ...(inAct && { zone }),
+        { kind: 'foul', side: def.end, playerId: id, secondaryId: taker.line.playerId, stoppage: 'whistle', ...(inAct && { zone }),
           ...(run && { play: { ...run.drawn(), ...(inAct && choice && { option: choice.option, look: run.look, seen: choice.seen, good: choice.good }) } }) });
       if (count === (personal?.limit ?? personalFoulLimit)) {
         const out = defender, replacement = excludePlayer(def, defender, observe);
@@ -275,17 +275,18 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     if (attempts) {
       const chance = freeThrowChance(taker.skills, version) - taker.wear * .0018;
       const before = taker.line.points;
-      let taken = 0;
+      let taken = 0, lastMade = false;
       for (let i = 0; i < attempts; i++) {
         taken++;
         taker.line.shooting.ft[1]++;
-        if (rng() < chance) { taker.line.shooting.ft[0]++; taker.line.points++; }
+        lastMade = rng() < chance;
+        if (lastMade) { taker.line.shooting.ft[0]++; taker.line.points++; }
         else if (oneAndOne && i === 0) break;
       }
       if (evidence) evidence.points = taker.line.points - before;
       const points = taker.line.points - before;
       observe?.(`${taker.line.playerName} (${taker.line.teamName}) makes ${points}/${taken} free throws.`, { teamId: taker.line.teamId, points },
-        { kind: 'freeThrows', side: off.end, playerId: taker.line.playerId, attempts: taken, points });
+        { kind: 'freeThrows', side: off.end, playerId: taker.line.playerId, attempts: taken, points, ...(lastMade && { stoppage: 'last-free-throw-made' as const }) });
       trip.next = 'basket';
       return false;
     }

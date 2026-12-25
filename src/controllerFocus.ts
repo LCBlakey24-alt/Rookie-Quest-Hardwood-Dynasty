@@ -256,7 +256,7 @@ function cyclePage(step: number) {
 /** Menu/Start: open settings, or close whichever dialog is open. */
 function toggleMenu() {
   const dialog = currentDialog();
-  if (dialog) { dialog.close(); return; }
+  if (dialog) { if (!dialog.hasAttribute('data-controller-required')) dialog.close(); return; }
   const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
@@ -345,7 +345,7 @@ function padFace(id: string) {
 function back(fromPad: boolean) {
   const dialog = currentDialog();
   if (dialog) {
-    if (fromPad) dialog.close();
+    if (fromPad && !dialog.hasAttribute('data-controller-required')) dialog.close();
     return fromPad;
   }
   // Several bids can have draft replies open. Cancel the one being edited first.

@@ -114,7 +114,7 @@ import { MatchScoreboard } from './components/MatchScoreboard';
 import { intervalSettlement, type IntervalTone } from './game/intervalTalks';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { compactRecording } from './game/replayArchive';
-import { finishLiveCoaching, livePeriodLabel, liveTime, setIntervalTalk, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { controlLiveTimeout, type TimeoutControl, finishLiveCoaching, livePeriodLabel, liveTime, setIntervalTalk, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -1623,7 +1623,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       if (directorOffice && directorOffice!==state.directorOffice) updateDirectorOffice(directorOffice);
       if (governor && governor!==state.governorOffice) setCareerHistory(history=>withGovernorOffice(history,selectedTeam.id,governor));
       setPendingMatch({ fixtureId: fixture.id, playoff, match, preparedRoutine, ...(gate ? { gate } : {}),
-        ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away') } : {}) });
+        ...(live ? { live: startLiveCoaching(match, match.home.team.id === selectedTeam.id ? 'home' : 'away', true) } : {}) });
     });
   }
 
@@ -2135,8 +2135,29 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       {saveStatus}
       {arenaLine}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
-        onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
-        onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
+        onWorkload={(plan) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || liveTime(current.live).finished) return;
+          const next={...current,live:setLiveWorkload(current.match,current.live,plan)};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
+        onFive={(five) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || liveTime(current.live).finished) return;
+          const next={...current,live:setLiveFive(current.match,current.live,five)};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
+        onTimeout={(action: TimeoutControl, revealed: boolean) => {
+          const current=livePendingRef.current;
+          if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || simulationLock.current) return;
+          const nextLive=controlLiveTimeout(current.match,current.live,action,revealed);
+          if(nextLive===current.live)return;
+          const next={...current,live:nextLive};
+          livePendingRef.current=next;
+          setPendingMatch(next);
+        }}
         onTeamTalk={(period: number, tone: IntervalTone) => {
           const current = livePendingRef.current;
           if (!current?.live || current.fixtureId !== pendingMatch.fixtureId || simulationLock.current) return;
