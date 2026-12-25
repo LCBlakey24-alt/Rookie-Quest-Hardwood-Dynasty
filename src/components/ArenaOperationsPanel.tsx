@@ -2,6 +2,8 @@ import { useCurrency } from './useCurrency';
 import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
 import { PartnersPanel } from './PartnersPanel';
+import { cameraTerms, changeCameraProject, captureCameras, recordedCameraChoices } from '../game/broadcastEquipment';
+import { fixtureDate } from '../game/fixtureCalendar';
 import { supportFacilities, supportKeys, venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
@@ -27,6 +29,11 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
   const required = venueClasses.find(v => v.cap >= tier)!;
   const installed = arena.levels[key];
   const cost = facilityPrice(key, installed, tier);
+  const cameraProject=arena.cameraProject;
+  const currentCameraAngles=recordedCameraChoices(captureCameras(arena.site.grade,arena.levels.cameras),true);
+  const exploredCameraAngles=recordedCameraChoices(captureCameras(arena.site.grade,tier),true);
+  const quote=cameraProject?cameraTerms(cameraProject.from,cameraProject.to):cameraTerms(installed,tier);
+  const cameraDate=(day:number)=>fixtureDate(day,true);
   const booking = arena.booking?.season === season ? arena.booking : undefined;
   const last = arena.last;
   const benefit = key === 'seating' ? arenaCapacity(team, league, tier, arena.site.extraSeats).toLocaleString() + ' seats available for each home game.'
@@ -50,9 +57,21 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
         <div><label>Explore installation level<select value={tier} onChange={e => setTier(Number(e.target.value))}>
           {facilities[key].tiers.map((name,i) => <option value={i+1} key={name}>{i+1} · {name}{i+1 === installed ? ' · Installed' : i+1 > venue.cap ? ' · Locked' : ''}</option>)}</select></label>
           <h3>{facilities[key].tiers[tier-1]}</h3><p>{benefit}</p>
-          <button className="venue-buy" disabled={locked || tier > venue.cap || tier <= installed || cost > arena.balance} onClick={() => update(a => installFacility(a,key,tier))}>
+          {key==='cameras'?<div aria-label="Broadcast equipment" data-camera-project={cameraProject?.stage??'none'}>
+            <p><strong>Installed replay angles:</strong> {currentCameraAngles.map(([,label])=>label).join(', ')}.</p>
+            {tier>venue.cap?<p>Requires {required.name.toLowerCase()}. This venue cannot support that rig.</p>:tier>installed&&<p>After installation: {exploredCameraAngles.map(([,label])=>label).join(', ')}.</p>}
+            {!cameraProject&&<><p>Board review: 7 days. Installation: {Math.max(0,quote.days)} days after signing. Fictional equipment cost {money(Math.max(0,quote.cost))}.</p>
+              <button className="venue-buy" disabled={locked||tier>venue.cap||tier<=installed||quote.cost>arena.balance} onClick={()=>update(a=>changeCameraProject(a,'submit',tier,today,confidence))}>
+                {tier>venue.cap?'Requires '+required.name.toLowerCase():tier<=installed?'Already installed':quote.cost>arena.balance?money(quote.cost-arena.balance)+' short':'Request board approval · '+money(quote.cost)}
+              </button></>}
+            {cameraProject&&<><p role="status">Level {cameraProject.to} · {cameraProject.stage==='review'?'Board decision '+cameraDate(cameraProject.deadline):cameraProject.stage==='approved'?'Approved; awaiting signature':cameraProject.stage==='declined'?'Declined: '+(cameraProject.decision==='confidence'?'board confidence too low':'insufficient arena fund'):'Installing; ready '+cameraDate(cameraProject.deadline)}.</p>
+              {cameraProject.stage==='approved'&&<button className="venue-buy" disabled={locked||arena.balance<quote.cost} onClick={()=>update(a=>changeCameraProject(a,'sign',cameraProject.to,today,confidence))}>Sign camera installation · {money(quote.cost)}</button>}
+              {cameraProject.stage!=='installing'&&<button disabled={locked} onClick={()=>update(a=>changeCameraProject(a,'withdraw',cameraProject.to,today,confidence))}>{cameraProject.stage==='declined'?'Close camera proposal':'Withdraw camera proposal'}</button>}
+              {cameraProject.stage==='installing'&&<p>Paid once. Existing angles stay in use until the installation date; older recordings cannot gain the new angles.</p>}</>}
+            <small>Camera packages are fictional game fittings. Replay access follows the home venue at the time of the match, not your club's current level.</small>
+          </div>:<button className="venue-buy" disabled={locked || tier > venue.cap || tier <= installed || cost > arena.balance} onClick={() => update(a => installFacility(a,key,tier))}>
             {tier > venue.cap ? 'Requires ' + required.name.toLowerCase() : tier === installed ? 'Installed' : tier < installed ? 'Higher level installed'
-              : cost > arena.balance ? money(cost - arena.balance) + ' short' : locked ? 'Upgrades currently paused' : 'Install for ' + money(cost)}</button></div>
+              : cost > arena.balance ? money(cost - arena.balance) + ' short' : locked ? 'Upgrades currently paused' : 'Install for ' + money(cost)}</button>}</div>
       </article><p className="venue-note">Installations stay with the club across seasons. Prices include every level above your current installation. Home-game income replenishes the arena fund.</p>
     </div> : tab === 'development' ? <VenueProjectPanel arena={arena} site={arena.site} team={team} league={league} today={today} confidence={confidence} locked={locked} money={money} update={update}/> : <section className="venue-promotions"><p>{fixture ? 'Next regular-season home game · ' + opponent + ' · Round ' + fixture.round : 'No regular-season home games left to book.'}</p>
       <div>{(Object.keys(events) as ArenaEvent[]).map(id => <article key={id}><img src={art('event-'+id)} alt=""/>

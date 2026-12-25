@@ -5,6 +5,7 @@ import { clubStrip } from '../game/clubVisuals';
 import { reportPlayer } from '../game/matchPresentation';
 import { regulationPeriods, type CompetitionRulesId } from '../game/competitionRules';
 import { courtSpots } from '../game/courtSkills';
+import { allowedRecordedCamera, recordedCameraChoices, type CameraCapture } from '../game/broadcastEquipment';
 import type { Fittings } from '../game/arenaFittings';
 import type { NaturalClock } from '../game/courtClock';
 import { competitionAt } from '../data/competitions';
@@ -37,7 +38,7 @@ class FlatOnError extends Component<{ children: ReactNode; onError: () => void }
 }
 
 export type CourtGame = {
-  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: Partial<Fittings>;
+  home: Team; away: Team; kits?: KitPair; rules?: CompetitionRulesId; neutral?: boolean; grade?: number; fittings?: Partial<Fittings>; cameraCapture?: CameraCapture;
   lines: readonly string[]; frames: readonly CourtFrame[];
   box?: PlayerBoxScore[];
 };
@@ -174,6 +175,10 @@ export function TacticalCourt(props: Props) {
   const [drawn,setDrawn] = useState(false);
   const [notice,setNotice] = useState('');
   const solid = dimension === '3d';
+  // Live tactical analysis may use a freely reconstructed view. Replays only
+  // offer the fixture's recorded entitlement (2D diagram remains analytical).
+  const availableCamera=replay?allowedRecordedCamera(props.cameraCapture,solid,solid?camera:flatCamera(camera)):solid?camera:flatCamera(camera);
+  const cameraOptions=replay?recordedCameraChoices(props.cameraCapture,solid):Object.entries(solid?{...closeCameras,...courtCameras}:courtCameras);
   const [localLite,setLocalLite] = useState(savedLite);
   const lite = props.view[2]?.lite ?? localLite;
   const setLite = (value:boolean)=>{if(props.view[2]) props.view[2].setLite(value);else {saveLite(value);setLocalLite(value);}};
@@ -299,12 +304,13 @@ export function TacticalCourt(props: Props) {
           {replay && <b>{score(side)}</b>}
         </span>)}
         {props.coverageControl}
-        <select aria-label="Court camera" value={solid ? camera : flatCamera(camera)} onChange={event => {
+        <select aria-label="Court camera" value={availableCamera} onChange={event => {
           const value = courtCamera(event.target.value);
+          if(!cameraOptions.some(([key])=>key===value))return;
           setCamera(value);
           writeLocalPreference(cameraPreference,value);
         }}>
-          {Object.entries(solid ? {...closeCameras,...courtCameras} : courtCameras).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+          {cameraOptions.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <button type="button" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Crosshair size={15} aria-hidden="true"/> Follow ball
@@ -321,7 +327,7 @@ export function TacticalCourt(props: Props) {
       </div>
       <div className="court-view">
       {/* The flat court stays in place under the 3D one. It keeps the time for both and is ready if 3D ever stops. */}
-      <div className="court-broadcast" data-camera={flatCamera(camera)}>
+      <div className="court-broadcast" data-camera={flatCamera(availableCamera)}>
         <CourtBenches colours={colours} reaction={reaction} play={frame?.index}
           title={reaction ? initials(nameOf(reaction.playerId,reaction.side)) :
             frame ? livePeriodLabel(frame.period,props.rules) : 'TIP'}
@@ -364,10 +370,10 @@ export function TacticalCourt(props: Props) {
         </div>
       </div>
       {solid && <FlatOnError key={props.home.id + props.away.id + String(lite)} onError={() => goFlat('error')}><Suspense fallback={null}>
-        <Court3D lite={lite} match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, fittings: props.fittings, competition, held, crew }} moment={moment}
+        <Court3D lite={lite} match={{ home, away, kits: { home: kits?.home ?? 'home', away: kits?.away ?? 'away' }, neutral: props.neutral, grade: props.grade, fittings: props.fittings, cameraCapture:props.cameraCapture, competition, held, crew }} moment={moment}
           floor={() => layer.current?.ownerSVGElement ?? null} label={`${home.name} and ${away.name} · 3D court`}
           from={previous} to={scene} cut={cut} play={[position,props.iteration ?? 0].join('/')} pending={pending} paused={paused} quiet={quiet} duration={props.duration}
-          progress={progress} clock={props.clock} camera={camera} follow={closeUp} replay={!!replay} colours={colours}
+          progress={progress} clock={props.clock} camera={availableCamera} follow={closeUp} replay={!!replay} colours={colours}
           board={{ home: home.shortName, away: away.shortName, homeScore: frame && score('home'), awayScore: frame && score('away'), period: frame ? livePeriodLabel(frame.period,props.rules) : '', minute: lines[frame?.index ?? -1]?.split(' · ')[1]?.match(/^[0-9]+:[0-9]{2}$/)?.[0] }}
           focus={focusSide && focusId ? { key: focusSide+focusId, name: nameOf(focusId,focusSide).trim().split(/\s+/).at(-1)!, side: focusSide } : undefined}
           nameOf={nameOf} subSide={props.subSide} onSelect={onSelect} onReady={() => setDrawn(true)} onFail={goFlat}/>

@@ -13,13 +13,14 @@ const { rosterBankAppearance } = await load('data/worldPortraitBank');
 const club = competitions.BSBL.teams[0], opponent = competitions.BSBL.teams[1];
 const fixture = { id:'game-1', round:1, homeTeamId:club.id, awayTeamId:opponent.id };
 
-test('all 60 installations are illustrated and direct purchases cost exactly as much as staged installations', () => {
+test('all 60 installations are illustrated; ordinary fittings retain direct prices and cameras require a board contract', () => {
   for (const key of facilityKeys) {
     const start = {...openingArena(), site:{grade:4,extraSeats:0}, balance:1_000_000};
     let arena = start;
     assert.equal(facilities[key].tiers.length,10);
     for (let level=1;level<=10;level++) {
       assert.ok(existsSync('public/art/arena-interior/'+key+'-'+level+'.webp'));
+      if(key==='cameras'){assert.equal(installFacility(arena,key,level),arena,'cameras must use the approved project');continue;}
       arena = installFacility(arena,key,level);
       assert.deepEqual(arena,installFacility(start,key,level));
     }
