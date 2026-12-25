@@ -4,6 +4,7 @@
  * checks. Never import from the browser or register this behind a public toggle.
  */
 import {createClient} from '@supabase/supabase-js';
+import {createHash} from 'node:crypto';
 import {createSupabaseIdentityVerifier,createSharedLeagueRequestAdapter} from './sharedLeagueRequestAdapter.mjs';
 import {createSharedLeaguePostgresStore} from './sharedLeaguePostgresStore.mjs';
 
@@ -48,11 +49,17 @@ export function createHardwoodBetaIdentityVerifier(config={}){
  * editable user_metadata declaration is never trusted as permission. */
 export function createHardwoodPublicBetaIdentityVerifier(config={}){
  if(config.authorization!=='verified-approved-invite-v1'||config.allowedAccountIds!==undefined)throw Error('Explicit public beta identity policy required');
+ const scope=config.authorizationScope;
+ if(scope!==undefined&&scope!=='owner-internal-v1')throw Error('Invalid account authorization scope');
+ const digests=config.internalEmailDigests;
+ if(scope==='owner-internal-v1'&&(!Array.isArray(digests)||digests.length!==2||new Set(digests).size!==2||digests.some(x=>typeof x!=='string'||! /^[a-f0-9]{64}$/.test(x)))||scope===undefined&&digests!==undefined)throw Error('Invalid internal account scope');
+ const permitted=scope==='owner-internal-v1'?new Set(digests):null;
  const authClient=verifiedAuthClient(config);
  return async token=>{
   const {data,error}=await authClient.auth.getUser(token);const user=data?.user;
   if(error||!user||!uuid.test(user.id)||user.is_anonymous!==false||!user.email_confirmed_at||
      user.app_metadata?.hardwood_beta_admission!=='approved-adult-v1')return null;
+  if(permitted&&(typeof user.email!=='string'||user.email.length>254||!permitted.has(createHash('sha256').update(user.email.trim().toLowerCase(),'utf8').digest('hex'))))return null;
   return {accountId:user.id};
  };
 }

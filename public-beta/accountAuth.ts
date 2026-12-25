@@ -1,12 +1,13 @@
 import {createClient,type User} from '@supabase/supabase-js';
 import {type ExistingAccountAuth} from '../private-trial/trialAuth';
+import {betaPrivacyNoticeVersion,betaPrivacyScope} from './privacyNotice';
 
 export const accountMode='verified-approved-invite-v1' as const;
-export type PublicBetaConfig={accountMode:typeof accountMode;supabaseUrl:string;publishableKey:string;apiBasePath:'/api/private-league';timedDaysAvailable:false;writeMode:'readonly'|'safe';supportEmail:string;admissionsOpen:boolean};
+export type PublicBetaConfig={accountMode:typeof accountMode;privacyScope:typeof betaPrivacyScope;supabaseUrl:string;publishableKey:string;apiBasePath:'/api/private-league';timedDaysAvailable:false;writeMode:'readonly'|'safe';supportEmail:string;admissionsOpen:boolean};
 export function validPublicBetaConfig(v:unknown):v is PublicBetaConfig{
  if(!v||typeof v!=='object')return false;
  const c=v as Partial<PublicBetaConfig>;
- return c.accountMode===accountMode&&typeof c.supabaseUrl==='string'&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(c.supabaseUrl)&&
+ return c.accountMode===accountMode&&c.privacyScope===betaPrivacyScope&&typeof c.supabaseUrl==='string'&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(c.supabaseUrl)&&
  typeof c.publishableKey==='string'&&/^sb_publishable_[a-zA-Z0-9_-]{20,200}$/.test(c.publishableKey)&&c.apiBasePath==='/api/private-league'&&c.timedDaysAvailable===false&&['readonly','safe'].includes(c.writeMode??'')&&typeof c.supportEmail==='string'&&validEmail(c.supportEmail)&&typeof c.admissionsOpen==='boolean';
 }
 export const validEmail=(s:string)=>s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -56,7 +57,7 @@ export function createPublicAccountAuth(url:string,key:string,origin:string,fetc
   },false)},
   async getToken(){if(phase!=='signed-in')return null;const attempt=generation;const {data,error}=await sdk.auth.getSession();return phase==='signed-in'&&attempt===generation&&!error?data.session?.access_token??null:null;},
   async register(email,password,adult){if(!validEmail(email)||!validPassword(password)||adult!==true)return;
-   await guard(async()=>{await signOut();const {data}=await sdk.auth.signUp({email,password,options:{emailRedirectTo:redirect,data:{hardwood_adult_declaration:true,hardwood_beta_notice_version:1}}});
+   await guard(async()=>{await signOut();const {data}=await sdk.auth.signUp({email,password,options:{emailRedirectTo:redirect,data:{hardwood_adult_declaration:true,hardwood_beta_notice_version:betaPrivacyNoticeVersion,hardwood_beta_notice_scope:betaPrivacyScope}}});
     // Autoconfirm misconfiguration never grants a campaign session.
     if(data.session)await signOut();},undefined);
   },

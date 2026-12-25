@@ -21,7 +21,7 @@ NEW='new-pass-12345678'
 ID='00000000-0000-4000-8000-000000000001'
 token=base64.urlsafe_b64encode(b'{"alg":"HS256","typ":"JWT"}').decode().rstrip('=')+'.'+base64.urlsafe_b64encode(json.dumps({'sub':ID,'exp':int(time.time())+3600}).encode()).decode().rstrip('=')+'.synthetic'
 state={'registered':False,'confirmed':False,'approved':False,'password':PASS,'recovery':False,'last_signup':None}
-config={'accountMode':'verified-approved-invite-v1','supabaseUrl':PROVIDER,'publishableKey':'sb_publishable_synthetic_12345678901234567890','apiBasePath':'/api/private-league','timedDaysAvailable':False,'writeMode':'safe','supportEmail':'support@example.invalid','admissionsOpen':True}
+config={'accountMode':'verified-approved-invite-v1','privacyScope':'owner-internal-v1','supabaseUrl':PROVIDER,'publishableKey':'sb_publishable_synthetic_12345678901234567890','apiBasePath':'/api/private-league','timedDaysAvailable':False,'writeMode':'safe','supportEmail':'support@example.invalid','admissionsOpen':True}
 def user():return {'id':ID,'email':EMAIL,'is_anonymous':False,'email_confirmed_at':'2026-12-25T00:00:00Z' if state['confirmed'] else None,'app_metadata':{'hardwood_beta_admission':'approved-adult-v1'} if state['approved'] else {},'user_metadata':{},'aud':'authenticated','role':'authenticated','created_at':'2026-12-25T00:00:00Z'}
 def session():return {'access_token':token,'refresh_token':'synthetic-refresh','expires_in':3600,'token_type':'bearer','user':user()}
 def respond(route,obj,status=200):
@@ -54,13 +54,28 @@ with sync_playwright() as pw:
  ctx.route(URL+'api/private-league/worlds',lambda r:respond(r,{'campaigns':[],'nextCursor':None},200 if state['approved'] else 401))
  page=ctx.new_page();page.set_default_timeout(15000)
  page.goto(URL,wait_until='domcontentloaded')
+ def privacy():
+  page.get_by_role('button',name='Privacy notice',exact=True).click()
+  dialog=page.get_by_role('dialog',name='Privacy notice')
+  expect(dialog).to_be_visible()
+  for text in ['Lewis Blakey','Supabase','Render','Resend','Google Gmail','Internal test only','United States','7 days','Information Commissioner','does not claim that public beta privacy review']:
+   assert text in dialog.inner_text(), 'Missing privacy content: '+text
+  expect(dialog.get_by_role('link',name='support@example.invalid')).to_have_attribute('href','mailto:support@example.invalid')
+  assert dialog.evaluate('(d)=>d.getBoundingClientRect().height<=innerHeight && d.getBoundingClientRect().width<=innerWidth')
+  assert dialog.locator('.beta-privacy-content').evaluate('(d)=>d.scrollHeight>d.clientHeight')
+  page.keyboard.press('Escape')
+  expect(dialog).not_to_be_visible()
+ privacy()
+ assert state['last_signup'] is None
  page.get_by_role('button',name='Create account',exact=True).click()
+ privacy()
+ assert state['last_signup'] is None
  page.get_by_label('Email',exact=True).fill(EMAIL);page.get_by_label('Password',exact=True).fill(PASS)
  expect(page.get_by_role('button',name='Create account',exact=True)).to_be_disabled()
  page.locator('input[type=checkbox]').check()
  page.get_by_role('button',name='Create account',exact=True).click()
  expect(page.get_by_text('If this address is eligible',exact=False)).to_be_visible()
- assert state['registered'] and not state['confirmed'] and state['last_signup']['data']['hardwood_adult_declaration']
+ assert state['registered'] and not state['confirmed'] and state['last_signup']['data']['hardwood_adult_declaration'] and state['last_signup']['data']['hardwood_beta_notice_version']==3 and state['last_signup']['data']['hardwood_beta_notice_scope']=='owner-internal-v1'
  page.goto(URL+'#type=email&token_hash='+'a'*64,wait_until='domcontentloaded')
  expect(page.get_by_role('button',name='Verify email',exact=True)).to_be_visible()
  assert not state['confirmed'] and not urlsplit(page.url).fragment
@@ -71,6 +86,7 @@ with sync_playwright() as pw:
  state['approved']=True
  page.get_by_label('Email',exact=True).fill(EMAIL);page.get_by_label('Password',exact=True).fill(PASS);page.get_by_role('button',name='Sign in',exact=True).click()
  expect(page.get_by_role('button',name='Sign out',exact=True)).to_be_visible()
+ privacy()
  page.get_by_role('button',name='Sign out',exact=True).click()
  page.get_by_role('button',name='Forgot password?',exact=True).click();page.get_by_label('Email',exact=True).fill(EMAIL);page.get_by_role('button',name='Send reset link',exact=True).click()
  expect(page.get_by_text('If this address is eligible',exact=False)).to_be_visible()
@@ -84,4 +100,4 @@ with sync_playwright() as pw:
  assert not any('sb-' in k for k in page.evaluate('Object.keys(localStorage)'))
  if os.getenv('HC_QA_SCREENSHOT'):page.screenshot(path=os.environ['HC_QA_SCREENSHOT'],full_page=True)
  browser.close();server.shutdown();server.server_close()
- print('Actual built account UI: adult signup gated, explicit verification, approval denied then accepted, signout, password recovery and memory-only storage. Synthetic provider only.')
+ print('Actual built account UI: privacy notice before registration and in signed-in league, adult signup gated, explicit verification, approval denied then accepted, signout, password recovery and memory-only storage. Synthetic provider only.')

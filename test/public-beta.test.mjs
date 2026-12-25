@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {after,test} from 'node:test';
 import {createServer} from 'vite';
-import {randomUUID,randomBytes} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {parsePublicBetaConfig} from '../public-beta/hostConfig.mjs';
 import {createHardwoodPublicBetaIdentityVerifier,createHardwoodBetaIdentityVerifier} from '../server/sharedLeagueBetaRuntime.mjs';
 import {campaignJourney} from './public-beta/account-journey.mjs';
@@ -13,7 +13,7 @@ const {createSharedLeagueClient}=await vite.ssrLoadModule('/src/game/sharedLeagu
 const {createTrialSession}=await vite.ssrLoadModule('/private-trial/trialAuth.ts');
 const engine=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
 const ref='abcdefghijklmnopqrst',url='https://'+ref+'.supabase.co',key='sb_publishable_'+ 'a'.repeat(35),origin='https://public-beta.invalid';
-const env={HC_PUBLIC_BETA_ENABLED:'1',HC_PUBLIC_BETA_ORIGIN:origin,HC_PUBLIC_BETA_PROJECT_REF:ref,HC_PUBLIC_BETA_EXPECTED_HARDWOOD_PROJECT_REF:ref,HC_PUBLIC_BETA_SCHEMA_VERIFIED:'1',HC_PUBLIC_BETA_PUBLISHABLE_KEY:key,HC_PUBLIC_BETA_AUTH_CONFIG_VERIFIED:'1',HC_PUBLIC_BETA_PRIVACY_REVIEWED:'1',HC_PUBLIC_BETA_SUPPORT_EMAIL:'support@example.invalid',HC_PUBLIC_BETA_DB_TRANSPORT:'direct',HC_PUBLIC_BETA_DB_USER:'hardwood_public_beta_login',HC_PUBLIC_BETA_DB_PASSWORD:'synthetic-not-secret',HC_PUBLIC_BETA_DB_CA:'BEGIN CERTIFICATE synthetic'};
+const env={HC_PUBLIC_BETA_ENABLED:'1',HC_PUBLIC_BETA_ORIGIN:origin,HC_PUBLIC_BETA_PROJECT_REF:ref,HC_PUBLIC_BETA_EXPECTED_HARDWOOD_PROJECT_REF:ref,HC_PUBLIC_BETA_SCHEMA_VERIFIED:'1',HC_PUBLIC_BETA_PUBLISHABLE_KEY:key,HC_PUBLIC_BETA_AUTH_CONFIG_VERIFIED:'1',HC_PUBLIC_BETA_SCOPE:'owner-internal-v1',HC_PUBLIC_BETA_INTERNAL_PRIVACY_REVIEWED:'1',HC_PUBLIC_BETA_INTERNAL_EMAIL_DIGESTS:'a'.repeat(64)+','+'b'.repeat(64),HC_PUBLIC_BETA_SUPPORT_EMAIL:'support@example.invalid',HC_PUBLIC_BETA_DB_TRANSPORT:'direct',HC_PUBLIC_BETA_DB_USER:'hardwood_public_beta_login',HC_PUBLIC_BETA_DB_PASSWORD:'synthetic-not-secret',HC_PUBLIC_BETA_DB_CA:'BEGIN CERTIFICATE synthetic'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 const password='synthetic-password-123',newPassword='synthetic-reset-456';
 test('separate public project and explicit operator settings are required; disabled and admission-pause defaults',()=>{
@@ -23,9 +23,12 @@ test('separate public project and explicit operator settings are required; disab
  assert.throws(()=>parsePublicBetaConfig({...env,HC_PUBLIC_BETA_AUTH_CONFIG_VERIFIED:'0'}));
  assert.throws(()=>parsePublicBetaConfig({...env,HC_PUBLIC_BETA_WRITE_MODE:'live'}));
  assert.throws(()=>parsePublicBetaConfig({...env,HC_PUBLIC_BETA_WRITE_MODE:'safe'}));
- assert.equal(parsePublicBetaConfig({...env,HC_PUBLIC_BETA_WRITE_MODE:'safe',HC_PUBLIC_BETA_BACKUP_READY:'1',HC_PUBLIC_BETA_ADMISSIONS_OPEN:'1',HC_PUBLIC_BETA_ADMISSION_HOOK_VERIFIED:'1'}).publicConfig.admissionsOpen,true);
+ assert.equal(parsePublicBetaConfig({...env,HC_PUBLIC_BETA_WRITE_MODE:'safe',HC_PUBLIC_BETA_BACKUP_READY:'1',HC_PUBLIC_BETA_ADMISSIONS_OPEN:'1',HC_PUBLIC_BETA_ADMISSION_HOOK_VERIFIED:'1',HC_PUBLIC_BETA_INTERNAL_SLOTS_VERIFIED:'1'}).publicConfig.admissionsOpen,true);
  assert.throws(()=>parsePublicBetaConfig({...env,HC_PUBLIC_BETA_ADMISSIONS_OPEN:'1'}));
  assert.ok(!JSON.stringify(c.publicConfig).includes(env.HC_PUBLIC_BETA_DB_PASSWORD));
+ assert.equal(c.publicConfig.privacyScope,'owner-internal-v1');
+ assert.ok(!JSON.stringify(c.publicConfig).includes('a'.repeat(64)));
+ for(const patch of [{HC_PUBLIC_BETA_SCOPE:'public'},{HC_PUBLIC_BETA_INTERNAL_PRIVACY_REVIEWED:'0'},{HC_PUBLIC_BETA_PRIVACY_REVIEWED:'1'},{HC_PUBLIC_BETA_INTERNAL_EMAIL_DIGESTS:'a'.repeat(64)},{HC_PUBLIC_BETA_INTERNAL_EMAIL_DIGESTS:'a'.repeat(64)+','+'a'.repeat(64)},{HC_PUBLIC_BETA_ADMISSIONS_OPEN:'1',HC_PUBLIC_BETA_ADMISSION_HOOK_VERIFIED:'1'}])assert.throws(()=>parsePublicBetaConfig({...env,...patch}));
 });
 test('only exact callback fragment and known types; no other origin, query, redirect, duplicate fields',()=>{
  const token='a'.repeat(64);assert.deepEqual(readCallback(origin+'/#type=email&token_hash='+token,origin),{kind:'email',tokenHash:token});
@@ -47,8 +50,10 @@ test('two SDK accounts sign up, verify, admit, recover and reconnect real campai
   if(p.pathname.endsWith('/logout')){if(p.searchParams.get('scope')==='global'&&u)for(const [t,v] of tokens)if(v===u)tokens.delete(t);else{};tokens.delete(token);return new Response(null,{status:204});}
   throw Error('Unexpected synthetic route');
  };
- const make=()=>createPublicAccountAuth(url,key,origin,fetchImpl),verify=createHardwoodPublicBetaIdentityVerifier({projectRef:ref,projectUrl:url,publishableKey:key,authorization:'verified-approved-invite-v1',fetchImpl});
- const a=make(),b=make(),emails=['alpha@example.invalid','beta@example.invalid'];
+ const emails=['alpha@example.invalid','beta@example.invalid'],digest=e=>createHash('sha256').update(e).digest('hex');
+ const scoped={projectRef:ref,projectUrl:url,publishableKey:key,authorization:'verified-approved-invite-v1',authorizationScope:'owner-internal-v1',internalEmailDigests:emails.map(digest),fetchImpl};
+ const make=()=>createPublicAccountAuth(url,key,origin,fetchImpl),verify=createHardwoodPublicBetaIdentityVerifier(scoped);
+ const a=make(),b=make();
  await a.register('minor@example.invalid',password,false);assert.equal(people.size,0);
  await a.register(emails[0],password,true);await b.register(emails[1],password,true);
  assert.equal(await a.getToken(),null);assert.equal(await a.signIn(emails[0],password),false);
@@ -61,6 +66,9 @@ test('two SDK accounts sign up, verify, admit, recover and reconnect real campai
  assert.equal(await a2.signIn(emails[0],password),true);assert.equal(await b2.signIn(emails[1],password),true);
  const hostToken=await a2.getToken(),friendToken=await b2.getToken(),ids=emails.map(e=>people.get(e).id);
  assert.equal((await verify(hostToken)).accountId,ids[0]);assert.equal((await verify(friendToken)).accountId,ids[1]);
+ const narrowed=createHardwoodPublicBetaIdentityVerifier({...scoped,internalEmailDigests:[digest(emails[0]),digest('other@example.invalid')]});
+ assert.equal(await narrowed(friendToken),null,'approved but not one of two internal addresses denied');
+ assert.throws(()=>createHardwoodPublicBetaIdentityVerifier({...scoped,internalEmailDigests:[digest(emails[0])] }));
  assert.equal(await createHardwoodBetaIdentityVerifier({projectRef:ref,projectUrl:url,publishableKey:key,allowedAccountIds:[ids[0]],fetchImpl})(friendToken),null,'private allowlist unchanged');
  const s=createTrialSession(a2,async(path,init)=>await verify(init.headers.Authorization.replace('Bearer ',''))?json({campaigns:[],nextCursor:null}):json({},401));
  const off=a2.onSignedOut(()=>s.invalidate());assert.equal(await s.signIn(emails[0],password),true);const token=await a2.getToken();off();

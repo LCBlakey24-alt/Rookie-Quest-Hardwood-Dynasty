@@ -1,7 +1,7 @@
 /** Disposable real Supabase Auth, Mailpit and PostgreSQL test. Never contacts a hosted project. */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createClient} from '@supabase/supabase-js';
 import {createServer} from 'vite';
@@ -60,7 +60,7 @@ test('actual disposable Supabase verifies two emails, resets across devices, adm
   assert.equal(await aOtherDevice.confirm(aLink),false,'verification link one use');
   assert.equal(await aOtherDevice.signIn(emails[0],pw),true);assert.equal(await bOtherDevice.signIn(emails[1],pw),true);
   // This fetch rewrite exists only in this CI test. Production verifier is pinned to its own HTTPS project.
-  const auth={projectRef:ref,projectUrl:serverUrl,publishableKey:'sb_publishable_synthetic_local_test_key_only_123',authorization:'verified-approved-invite-v1',fetchImpl:async(input,init)=>{
+  const auth={projectRef:ref,projectUrl:serverUrl,publishableKey:'sb_publishable_synthetic_local_test_key_only_123',authorization:'verified-approved-invite-v1',authorizationScope:'owner-internal-v1',internalEmailDigests:emails.map(email=>createHash('sha256').update(email).digest('hex')),fetchImpl:async(input,init)=>{
     const req=new Request(input,init),u=new URL(req.url);assert.equal(u.origin,serverUrl);assert.equal(u.pathname,'/auth/v1/user');
     const headers=new Headers(req.headers);headers.set('apikey',anon);
     return fetch(local+u.pathname,{method:req.method,headers,signal:req.signal});
@@ -72,6 +72,8 @@ test('actual disposable Supabase verifies two emails, resets across devices, adm
   const [host,friend]=emails.map(email=>listed.users.find(u=>u.email===email)?.id);assert.ok(host&&friend&&host!==friend);
   for(const id of [host,friend]){const {error}=await adminAuth.auth.admin.updateUserById(id,{app_metadata:{hardwood_beta_admission:'approved-adult-v1'}});assert.ok(!error)}
   assert.equal((await verify(ta)).accountId,host);assert.equal((await verify(tb)).accountId,friend);
+  const narrowed=createHardwoodPublicBetaIdentityVerifier({...auth,internalEmailDigests:[auth.internalEmailDigests[0],createHash('sha256').update('other@example.com').digest('hex')]});
+  assert.equal(await narrowed(tb),null,'real verified approved account outside two internal addresses denied');
   const privateVerify=createHardwoodBetaIdentityVerifier({...auth,authorization:undefined,allowedAccountIds:[randomUUID()]});assert.equal(await privateVerify(ta),null);assert.equal(await privateVerify(tb),null);
   // Actual Auth identities + isolated native private tables, not synthetic auth.users rows.
   const check=await admin.query("SELECT to_regnamespace('hardwood_private') AS private_schema,to_regnamespace('auth') AS auth_schema");assert.equal(check.rows[0].private_schema,null);assert.equal(check.rows[0].auth_schema,'auth');
