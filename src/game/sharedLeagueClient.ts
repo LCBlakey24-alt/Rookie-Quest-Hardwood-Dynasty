@@ -1,9 +1,11 @@
+import type { FixtureCommand } from './sharedHeadToHead';
 import type { projectSharedWorld } from './sharedLeagueWorld';
 import type { RotationPlan } from '../types/basketball';
 import type { TacticalSettings } from './tactics';
 export type LeagueView=NonNullable<ReturnType<typeof projectSharedWorld>>;
 export type BasicTactics=Pick<TacticalSettings,'pace'|'offensiveFocus'|'defensiveStyle'|'reboundingFocus'|'usageFocus'>;
 export type LeagueCommand=
+ |{kind:'fixture-live';enabled:boolean}|FixtureCommand
  |{kind:'claim';clubId:string}|{kind:'release'}|{kind:'ready';ready:boolean}|{kind:'start'}
  |{kind:'difficulty';difficulty:'rookie'|'standard'|'veteran'}
  |{kind:'timed-days';enabled:false}|{kind:'timed-days';enabled:true;minutes:number}

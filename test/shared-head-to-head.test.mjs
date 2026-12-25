@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {after,test} from 'node:test';
+import {createServer} from 'vite';
+const vite=await createServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+after(()=>vite.close());
+const {newSharedWorld,applySharedWorldCommand:apply,projectSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+test('fixture-only ready, pause, two-sided legal controls, independent play and exactly-once persisted results',()=>{
+ let s=newSharedWorld('test-world','a',['b','c'],42,'balanced-v1',['BSBL']);let n=0,at=1000;
+ const cmd=(actor,command,ok=true)=>{const r=apply(s,actor,'action-'+(++n),s.lobby.revision,command,at);assert.equal(r.ok,ok,r.reason);if(ok)s=r.state;return r};
+ const first=s.opening.fixtures.find(f=>f.game.round===1), unrelated=s.opening.fixtures.find(f=>f.game.round===1&&f.game.id!==first.game.id);
+ cmd('a',{kind:'claim',clubId:first.game.homeTeamId});cmd('b',{kind:'claim',clubId:first.game.awayTeamId});cmd('c',{kind:'claim',clubId:unrelated.game.homeTeamId});
+ cmd('a',{kind:'fixture-live',enabled:true});cmd('a',{kind:'timed-days',enabled:true},false);
+ for(const id of ['a','b','c'])cmd(id,{kind:'ready',ready:true});
+ cmd('a',{kind:'start'});
+ const day=s.calendar.day,key=s.headsUp[0].key;
+ assert.equal(s.headsUp.length,1);
+ assert.ok(s.settled.some(f=>f.fixture.game.id!==first.game.id&&f.fixture.game.id!==unrelated.game.id));
+ cmd('c',{kind:'fixture-ready',fixture:key},false);
+ cmd('a',{kind:'fixture-ready',fixture:key});
+ assert.equal(s.headsUp[0].phase,'waiting');
+ cmd('a',{kind:'fixture-step',fixture:key},false);
+ cmd('b',{kind:'fixture-ready',fixture:key});
+ assert.equal(s.headsUp[0].phase,'playing');
+ cmd('a',{kind:'day-ready',day,ready:true},false);
+ at+=1000;cmd('a',{kind:'fixture-step',fixture:key});
+ assert.equal(projectSharedWorld(s,'a').liveFixtures[0].clock.total,1);
+ assert.deepEqual(projectSharedWorld(s,'a').liveFixtures[0].clock,projectSharedWorld(s,'b').liveFixtures[0].clock);
+ assert.deepEqual(projectSharedWorld(s,'c').liveFixtures,[]);
+ cmd('b',{kind:'fixture-step',fixture:key},false);
+ cmd('b',{kind:'fixture-pause',fixture:key});
+ assert.equal(s.headsUp[0].phase,'paused');at+=2000;cmd('a',{kind:'fixture-step',fixture:key},false);
+ cmd('c',{kind:'day-ready',day,ready:true});
+ assert.ok(s.settled.some(f=>f.fixture.game.id===unrelated.game.id));assert.equal(s.calendar.day,day);
+ const h=s.headsUp[0].match.home.rotation.filter(p=>p.minutes>0).slice(0,5).map(p=>p.playerId);
+ const a=s.headsUp[0].match.away.rotation.filter(p=>p.minutes>0).slice(0,5).map(p=>p.playerId);
+ cmd('b',{kind:'fixture-five',fixture:key,five:h},false);
+ cmd('a',{kind:'fixture-five',fixture:key,five:h});cmd('b',{kind:'fixture-five',fixture:key,five:a});
+ const tactics={pace:'Fast',offensiveFocus:'Transition',defensiveStyle:'Press',usageFocus:'Guards',reboundingFocus:'Get Back'};
+ cmd('b',{kind:'fixture-tactics',fixture:key,tactics});
+ assert.deepEqual(s.headsUp[0].match.away.tactics,tactics);
+ assert.notDeepEqual(s.headsUp[0].match.home.tactics,tactics);
+ cmd('a',{kind:'fixture-resume',fixture:key});cmd('a',{kind:'fixture-five',fixture:key,five:h},false);
+ s=JSON.parse(JSON.stringify(s));assert.equal(s.headsUp[0].phase,'paused');
+ cmd('b',{kind:'fixture-resume',fixture:key});assert.equal(s.headsUp[0].phase,'playing');
+ const stale=apply(s,'a','stale',s.lobby.revision-1,{kind:'fixture-pause',fixture:key},at);
+ assert.equal(stale.ok,false);assert.equal(stale.state,s);
+ for(let i=0;i<2;i++){
+  cmd('b',{kind:'fixture-pause',fixture:key});cmd('a',{kind:'fixture-resume',fixture:key});cmd('b',{kind:'fixture-resume',fixture:key});
+ }
+ cmd('b',{kind:'fixture-pause',fixture:key},false);
+ for(let i=0;i<100&&s.headsUp[0].phase!=='complete';i++){at+=1000;cmd(i%2?'a':'b',{kind:'fixture-step',fixture:key});}
+ assert.equal(s.headsUp[0].phase,'complete');
+ const result=s.settled.find(f=>f.fixture.game.id===first.game.id).result;
+ assert.notEqual(result.homeScore,result.awayScore);assert.ok(result.homeBoxScore.length>=5);assert.ok(result.awayBoxScore.length>=5);
+ const receipt=s.receipts.at(-1);
+ const replay=apply(s,receipt.actorId,receipt.actionId,0,{kind:'fixture-step',fixture:key},at);
+ assert.equal(replay.duplicate,true);assert.equal(replay.state,s);
+ // Prior command receipt cannot double settle regardless of reconnect/stale revision.
+ assert.equal(s.settled.filter(x=>x.fixture.game.id===first.game.id).length,1);
+ cmd('a',{kind:'fixture-step',fixture:key},false);
+ cmd('a',{kind:'day-ready',day,ready:true});cmd('b',{kind:'day-ready',day,ready:true});
+ assert.equal(s.calendar.day,day+1);assert.equal(s.settled.filter(x=>x.fixture.game.id===first.game.id).length,1);
+});

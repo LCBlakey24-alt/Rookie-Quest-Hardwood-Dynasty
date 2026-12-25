@@ -325,3 +325,32 @@ test('timed final-date transition closes the deadline, old worlds remain untimed
   assert.equal(advanceExpiredSharedWorld(result.state,result.state.lobby.revision,day,1300000,2000000).ok,false);
  }finally{await vite.close();}
 });
+
+test('opt-in head-to-head clock is authoritative across two actual loopback clients and a server restart', {timeout:180000}, async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'hardwood-head-to-head-'));
+ let service,at=100000;
+ try{
+  service=await createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true,now:()=>at});
+  const trial=service.provisionTestWorld({worldId:'heads-up',recipe:'balanced-v1',leagues:['BSBL'],seed:42});
+  let a=client(service,trial.worldId,trial.hostToken),b=client(service,trial.worldId,trial.friendToken);
+  const fixture=readRecord(dir,trial.worldId).state.opening.fixtures[0].game;
+  let id=0;
+  const action=async(c,command,status=200)=>{const v=(await c.get()).body;const r=await c.action('heads-'+(++id),v.revision,command);assert.equal(r.status,status,JSON.stringify(r.body).slice(0,600));return r};
+  await action(a,{kind:'claim',clubId:fixture.homeTeamId});await action(b,{kind:'claim',clubId:fixture.awayTeamId});
+  await action(a,{kind:'fixture-live',enabled:true});await action(a,{kind:'ready',ready:true});await action(b,{kind:'ready',ready:true});await action(a,{kind:'start'});
+  const key=(await a.get()).body.liveFixtures[0].fixture;
+  await action(a,{kind:'fixture-ready',fixture:key});assert.equal((await b.get()).body.liveFixtures[0].phase,'waiting');
+  await action(b,{kind:'fixture-ready',fixture:key});at+=1000;
+  await action(b,{kind:'fixture-step',fixture:key});
+  await action(a,{kind:'fixture-pause',fixture:key});
+  assert.deepEqual((await a.get()).body.liveFixtures[0].clock,(await b.get()).body.liveFixtures[0].clock);
+  await service.close();service=await createPrivateLeagueTestService({dataDir:dir,allowLocalTest:true,now:()=>at});
+  a=client(service,trial.worldId,trial.hostToken);b=client(service,trial.worldId,trial.friendToken);
+  assert.equal((await a.get()).body.liveFixtures[0].phase,'paused');
+  await action(a,{kind:'fixture-step',fixture:key},409);
+  await action(a,{kind:'fixture-resume',fixture:key});await action(b,{kind:'fixture-resume',fixture:key});at+=1000;
+  const tick=await action(a,{kind:'fixture-step',fixture:key});
+  assert.equal(tick.body.view.liveFixtures[0].clock.total,2);
+  assert.deepEqual((await a.get()).body.liveFixtures[0].clock,(await b.get()).body.liveFixtures[0].clock);
+ }finally{if(service)await service.close();rmSync(dir,{recursive:true,force:true});}
+});
