@@ -1,3 +1,4 @@
+import { advanceRivalVenues } from './rivalVenueDevelopment';
 import { openingReputation, seasonReputations, storeReputations, withReputation } from './clubReputation';
 import { transferBook, transferMoves, type LoanReport } from './transferBook';
 import { earnedDevelopment, loanTraining } from './loanDevelopment';
@@ -202,8 +203,10 @@ export function startNextSeason(input: SeasonFinish) {
     ...seasonReputations(season, judged, moved?.companionStandings ?? [])];
   const ours = reputations.find(({ clubId }) => clubId === team.id);
   const nextTeam = ours ? { ...returning, openingReputation: openingReputation(team), reputation: ours.after } : returning;
+  const withVenues=advanceRivalVenues(withPublicStats,history,season,team,history.talentSeed??input.talentSeed??0,standings,
+    moved?{league:moved.companionLeague,table:moved.companionStandings}:undefined,input.clubs);
   const completedHistory = {
-    ...storeReputations(pruneRoom(withPublicStats, returning, season + 1), judged, reputations, team.id),
+    ...storeReputations(pruneRoom(withVenues, returning, season + 1), judged, reputations, team.id),
     ...(book && { transferMarket: book }),
     rivalWorkload: loans?.workload,
     ...(moved ? { iberianPyramid: moved.membership,

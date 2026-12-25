@@ -1,3 +1,4 @@
+import { normaliseRivalVenueLedger } from './rivalVenueDevelopment';
 import { readManagerProfile } from './managerProfile';
 import { normaliseLastReputation, normaliseReputations } from './clubReputation';
 import { currentClubIdentity } from './legacyClubIdentity';
@@ -327,6 +328,7 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   }
   if (history.clubReputation !== undefined) history.clubReputation = normaliseReputations(history.clubReputation);
   if (history.lastReputation !== undefined) history.lastReputation = normaliseLastReputation(history.lastReputation);
+  if (history.rivalVenueDevelopment !== undefined) history.rivalVenueDevelopment = normaliseRivalVenueLedger(history.rivalVenueDevelopment,currentSeason-1);
   if (history.arenas) {
     history.arenas = Object.fromEntries(Object.entries(history.arenas).filter(([,arena]) => validArena(arena))
       .map(([id,arena]) => [id, arena.partners ? { ...arena, partners: normalisePartners(arena.partners) } : arena]));

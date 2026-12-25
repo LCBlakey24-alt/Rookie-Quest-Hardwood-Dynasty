@@ -133,6 +133,7 @@ export type CareerHistory = {
   fixtureUniforms?: import('../game/fixtureUniforms').FixtureUniforms;
   matchdayTicket?: TicketSelection;
   arenas?: Record<string, import('../game/arenaOperations').Arena>;
+  rivalVenueDevelopment?: import('../game/rivalVenueDevelopment').RivalVenueLedger;
   matchdayReceipts?: GateReceipt[];
   ownerFinance?: import('../game/ownerFinance').OwnerFinanceLetter[];
   matchdayWageAward?: { clubId: string; amount: number };
