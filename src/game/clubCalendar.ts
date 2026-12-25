@@ -1,5 +1,5 @@
 import type { LeagueKey } from '../data/competitions';
-import { scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
+import { fixtureDate, scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
 import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, prepDayLabel, resolveTraining, WEEK_DAYS, type CalendarMode, type ManagerRoutine } from './managerRoutine';
@@ -23,16 +23,20 @@ type CalendarInput = {
   recoveryFixture?: boolean;
   recoveryFollowing?: boolean;
   mode?: CalendarMode;
+  /** Existing fictional postseason condition slot; optional so legacy calendars remain unchanged. */
+  postseason?: { today: number; fixtureDay?: number };
 };
 
-export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly' }: CalendarInput) {
+export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly', postseason }: CalendarInput) {
   const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
     league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
-  const matchDate = dayFor(fixture);
+  const datedPostseason = phase === 'Playoffs' && postseason;
+  const matchDate = datedPostseason ? datedPostseason.fixtureDay : dayFor(fixture);
   const rest = restBetweenFixtures(dayFor(previousFixture), matchDate);
   const beforeNext = restBetweenFixtures(matchDate, dayFor(followingFixture));
   const currentDay = inProgress ? MATCH_DAY : routine.day;
-  const position = fixture && mode === 'fixture'
+  const position = datedPostseason ? `Playoffs · ${fixture ? prepDayLabel(currentDay,'fixture')+' · ' : ''}${fixtureDate(datedPostseason.today)}`
+    : fixture && mode === 'fixture'
     ? `${phase === 'Playoffs' ? 'Playoffs · ' : ''}Round ${fixture.round} · ${prepDayLabel(currentDay, mode)}`
     : fixture
     ? `${phase === 'Regular Season' ? `Week ${fixture.round}` : 'Playoffs'} · ${WEEK_DAYS[currentDay]}`
@@ -53,12 +57,13 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
       : slot ? `${FOCUS_LABELS[(following ? recoveryFollowing : recoveryFixture) ? 'Conditioning' : resolveTraining(team, plan, trainingFocus, slot)]} practice`
       : (following ? beforeNext : rest) === 'Back-to-back' ? 'No passive rest' : 'Recovery';
     const hasMeeting = meeting && scheduled?.id === meeting.fixtureId && day === meeting.day;
-    const date = matchDate === undefined ? undefined : mode === 'weekly'
+    const date = datedPostseason ? index===0 ? datedPostseason.today : !following && day===MATCH_DAY ? datedPostseason.fixtureDay : undefined
+      : matchDate === undefined ? undefined : mode === 'weekly'
       ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : hasMeeting ? meeting.date : undefined;
     return {
       date,
-      weekday: prepDayLabel(day, mode),
-      shortLabel: mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
+      weekday: prepDayLabel(day, datedPostseason?'fixture':mode),
+      shortLabel: datedPostseason || mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
       meeting: hasMeeting ? meeting.name : undefined,
       meetingTitle: meeting?.title,

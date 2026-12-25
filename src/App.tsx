@@ -188,7 +188,7 @@ import { createDefaultRotation, normaliseRotation, updateRotationMinutes } from 
 import { generateSeed } from './game/rng';
 import { runSimulationHarness } from './game/simulationHarness';
 import { calculateSimulationDiagnostics } from './game/simulationDiagnostics';
-import { postseasonCondition, validPostseasonCondition } from './game/postseasonCondition';
+import { completedPostseasonDay, postseasonWorldDay, postseasonCondition, validPostseasonCondition } from './game/postseasonCondition';
 import { useSimulationRng } from './game/useSimulationRng';
 import { compactFixtureResult, finishMatch, startMatch, type MatchAtBreak, type SimulatedGameResult } from './game/simulateGame';
 import { careerCpuTactics, careerDifficulties, careerDifficulty, defaultCareerDifficulty, difficultyDescriptions, type CareerDifficulty } from './game/careerDifficulty';
@@ -774,8 +774,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const fixtureTurnarounds = clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
   const lastManagedPostseasonDay = [...playoffResults].reverse().find(game => involvesClub(game) && validPostseasonCondition(game.postseasonCondition))?.postseasonCondition?.day
     ?? fixtureDays.get(clubFixtures.at(-1)?.id ?? '');
-  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : nextPlayoffFixture
-    ? postseasonCondition(careerHistory.postseasonConditionVersion, leagueName, currentSeason, totalRounds, nextPlayoffFixture, lastManagedPostseasonDay)?.clearDays : undefined;
+  const nextPostseasonCondition = nextPlayoffFixture ? postseasonCondition(careerHistory.postseasonConditionVersion,
+    leagueName, currentSeason, totalRounds, nextPlayoffFixture, lastManagedPostseasonDay) : undefined;
+  const clearDays = nextFixture ? fixtureTurnarounds.get(nextFixture.id) : nextPostseasonCondition?.clearDays;
   const workloadPlans = careerHistory.workloadPlans?.season === currentSeason ? careerHistory.workloadPlans : undefined;
   const recoveryFor = (id: string | undefined) => Boolean(id && Array.isArray(workloadPlans?.recovery) && workloadPlans.recovery.includes(id));
   const recoveryFixture = recoveryFor(nextFixture?.id);
@@ -816,15 +817,25 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const firstRegular = fixturesWithDates[0]?.day;
   const lastRegular = fixturesWithDates.at(-1)?.day;
   const nextOpening = scheduledRoundDay(leagueName, currentSeason + 1, 1);
-  const offseasonBlock = lastRegular !== undefined && nextOpening !== undefined
-    ? offseasonTrainingBlock(lastRegular, nextOpening) : undefined;
+  const lastRegularDay = scheduledRoundDay(leagueName,currentSeason,totalRounds)!;
+  const datedPostseason = careerHistory.postseasonConditionVersion === 1;
+  const seasonEndDay = datedPostseason ? completedPostseasonDay(1,lastRegularDay,playoffResults) : lastRegular;
+  const playoffToday = careerPhase === 'Playoffs' ? postseasonWorldDay({version:careerHistory.postseasonConditionVersion,
+    lastRegularDay,games:playoffResults,next:nextPostseasonCondition,playing:pendingMatch?.playoff ? pendingMatch.match.postseasonCondition : undefined,
+    slot:routine.day,matchSlot:MATCH_DAY}) : undefined;
+  // Offseason time must follow the actual championship, especially long series leagues.
+  // Before the winner is known, the provisional block remains readable but cannot be booked on a dated career.
+  const offseasonAfter = champion ? seasonEndDay : lastRegular;
+  const offseasonBlock = offseasonAfter !== undefined && nextOpening !== undefined
+    ? offseasonTrainingBlock(offseasonAfter, nextOpening) : undefined;
   const offseasonThrough = detailedTraining?.offseason?.season === currentSeason
     ? detailedTraining.offseason.through : (offseasonBlock?.start ?? 0) - 1;
   const trainingMin = firstRegular !== undefined ? firstRegular - MATCH_DAY : 0;
-  const trainingMax = offseasonBlock?.end ?? lastRegular ?? trainingMin;
+  const trainingMax = Math.max(offseasonBlock?.end ?? seasonEndDay ?? trainingMin, playoffToday ?? trainingMin);
   const matchTrainingDate = nextFixture && fixtureDays.get(nextFixture.id);
-  const trainingToday = champion && offseasonBlock ? Math.min(offseasonBlock.end, offseasonThrough + 1)
-    : nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
+  const trainingToday = champion && offseasonBlock ? Math.min(offseasonBlock.end, Math.max(offseasonBlock.start, offseasonThrough + 1))
+    : champion && datedPostseason && seasonEndDay !== undefined ? seasonEndDay
+    : playoffToday ?? nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
       ?? Math.min(trainingMax, (lastRegular ?? trainingMin) + 1);
   // Date-based field assignments survive quick simulation, reloads and season boundaries.
   useEffect(() => {
@@ -839,10 +850,23 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       world, country, scoutId, weeks, season: currentSeason, today: trainingToday, brief }));
   };
   const matchesOnTrainingCalendar = new Map(fixturesWithDates.map(({day,label}) => [day,label]));
+  if(datedPostseason) {
+    // Display only actual recorded playoff fixtures and the existing next slot, not a guessed bracket calendar.
+    for(const game of playoffResults.filter(involvesClub)) if(validPostseasonCondition(game.postseasonCondition)) {
+      const home = game.homeTeamId===selectedTeam.id;
+      const other=effectiveTeams.find(team=>team.id===(home?game.awayTeamId:game.homeTeamId));
+      matchesOnTrainingCalendar.set(game.postseasonCondition.day,`Playoffs · ${home?'vs':'at'} ${other?.name??'Opponent'}`);
+    }
+    if(nextPlayoffFixture && nextPostseasonCondition) {
+      const home=nextPlayoffFixture.homeTeamId===selectedTeam.id;
+      const other=effectiveTeams.find(team=>team.id===(home?nextPlayoffFixture.awayTeamId:nextPlayoffFixture.homeTeamId));
+      matchesOnTrainingCalendar.set(nextPostseasonCondition.day,`Playoffs · ${home?'vs':'at'} ${other?.name??'Opponent'}`);
+    }
+  }
   const canEditTraining = (day: number) => Number.isSafeInteger(day) && !matchesOnTrainingCalendar.has(day) && (
     (firstRegular !== undefined && lastRegular !== undefined && day >= trainingMin && day < lastRegular
       && careerPhase === 'Regular Season' && day >= trainingToday)
-    || Boolean(offseasonBlock && day >= offseasonBlock.start && day <= offseasonBlock.end && day > offseasonThrough)
+    || Boolean((!datedPostseason || champion) && offseasonBlock && day >= offseasonBlock.start && day <= offseasonBlock.end && day > offseasonThrough)
   );
   const minTrainingMonth = gameDateMonth(trainingMin);
   const maxTrainingMonth = gameDateMonth(trainingMax);
@@ -893,11 +917,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     meeting: nextBoardMeeting ? { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name }
       : upcomingBriefing && { ...upcomingBriefing, name:governorFor(selectedTeam.id).name, title:'Governor' },
     inProgress: Boolean(pendingMatch), staffDeadlineCount,
+    postseason: playoffToday !== undefined ? {today:playoffToday,fixtureDay:pendingMatch?.playoff ? pendingMatch.match.postseasonCondition?.day : nextPostseasonCondition?.day} : undefined,
   });
-  const lastRegularDay = scheduledRoundDay(leagueName,currentSeason,totalRounds)!;
-  const arenaDay = careerPhase === 'Offseason' && offseasonBlock ? trainingToday
+  const arenaDay = careerPhase === 'Offseason' && (offseasonBlock || datedPostseason) ? trainingToday
     : careerPhase === 'Regular Season' && nextFixture && boardFixtureDate !== undefined ? trainingToday
-    : calendar.days[0]?.date ?? lastRegularDay;
+    : playoffToday ?? calendar.days[0]?.date ?? lastRegularDay;
   const arena = venueAt(careerHistory.arenas?.[selectedTeam.id] ?? openingArena(),selectedTeam,leagueName,arenaDay);
   const sponsorSeats = arenaCapacity(selectedTeam, leagueName, arena.levels.seating, arena.site.extraSeats);
   const sponsorMarket = useMemo<SponsorMarket>(()=>({ seed: rngSeed, season: currentSeason, clubId: selectedTeam.id, competition: leagueName, reputation: selectedTeam.reputation,
@@ -1446,7 +1470,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     if (postseason) match.postseasonCondition = postseason;
     match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
     const venue = fixture.neutralVenue ? undefined : venueAt(state.arenas?.[home.team.id] ?? openingArena(),
-      home.team, leagueName, regularDay ?? arenaDay);
+      home.team, leagueName, day ?? arenaDay);
     const gate = homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,

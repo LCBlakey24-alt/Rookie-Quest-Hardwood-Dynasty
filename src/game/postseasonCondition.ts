@@ -50,3 +50,27 @@ export function validPostseasonCondition(value: unknown): value is PostseasonCon
   return v.version === 1 && Number.isSafeInteger(v.day) && v.day! > 0 && v.day! < 3_000_000
     && (v.clearDays === undefined || Number.isSafeInteger(v.clearDays) && v.clearDays >= 0 && v.clearDays <= 365);
 }
+
+/** The condition ledger is also the authoritative date for completed postseason activity.
+ * Results can be stored in a different batch order; never rewind to the last array element. */
+export function completedPostseasonDay(version: unknown, lastRegularDay: number | undefined,
+  games: readonly { postseasonCondition?: unknown }[]) {
+  if (version !== 1 || lastRegularDay === undefined) return lastRegularDay;
+  return games.reduce((day, game) => validPostseasonCondition(game.postseasonCondition)
+    ? Math.max(day, game.postseasonCondition.day) : day, lastRegularDay);
+}
+
+/** Use the existing dated fixture slots, not a second fabricated playoff calendar.
+ * Prep steps interpolate over the actual known gap; a paused live match uses its saved slot.
+ * Old undated careers retain their original behavior until the next season. */
+export function postseasonWorldDay({ version, lastRegularDay, games, next, playing, slot, matchSlot }: {
+  version: unknown; lastRegularDay: number | undefined; games: readonly { postseasonCondition?: unknown }[];
+  next?: PostseasonCondition; playing?: PostseasonCondition; slot: number; matchSlot: number;
+}) {
+  if (version !== 1 || lastRegularDay === undefined) return undefined;
+  const completed = completedPostseasonDay(version,lastRegularDay,games)!;
+  if (validPostseasonCondition(playing)) return Math.max(completed,playing.day);
+  if (!validPostseasonCondition(next) || next.day <= completed || !Number.isSafeInteger(slot) ||
+    !Number.isSafeInteger(matchSlot) || matchSlot <= 0) return completed;
+  return completed + Math.floor((next.day - completed) * Math.max(0, Math.min(slot,matchSlot)) / matchSlot);
+}
