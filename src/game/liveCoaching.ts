@@ -33,9 +33,19 @@ export function discardOlderLiveReplay(game: ReturnType<typeof assembleMatchResu
   return { ...summary, playByPlay: game.playByPlay ?? [`Final · ${game.homeScore}–${game.awayScore}`] };
 }
 
+// Opt-in total-points cup tie. Legacy league clocks omit it.
+export type AggregateLegClock = {kind:'first';priorHomeMargin:0}|{kind:'second';priorHomeMargin:number};
+export const validAggregateLegClock=(v:unknown):v is AggregateLegClock=>{
+  if(!v||typeof v!=='object'||Array.isArray(v))return false;
+  const x=v as Partial<AggregateLegClock>;
+  return Object.keys(x).length===2&&Number.isSafeInteger(x.priorHomeMargin)&&Math.abs(x.priorHomeMargin!)<=10_000&&
+    (x.kind==='first'?x.priorHomeMargin===0:x.kind==='second');
+};
 export type LiveCoaching = {
   sides: End;
+  aggregateLeg?: AggregateLegClock;
   rules?: CompetitionRulesId;
+  developmentalRules?: 1; // Private reserve quick engine; not a public coaching/save mode.
   nablPenalty?: { period: number; counts: Record<End, number>; late: Record<End, number> };
   periods: LiveQuarter[];
   tactics: TacticalSettings;
@@ -65,11 +75,16 @@ const permitted = (side: Side) => {
 export function liveTime(live: LiveCoaching) {
   const index = live.periods.length - 1;
   const minutes = live.periods[index].minutes;
-  const remaining = (index < regulationPeriods(live.rules) ? quarterLength(live.rules) : BSBL_RULES.overtimeMinutes) - minutes;
+  const target = live.developmentalRules===1 && index>=regulationPeriods(live.rules)
+    ? live.periods.slice(0,regulationPeriods(live.rules)).reduce((n,p)=>n+p.homeScore,0)+7 : undefined;
+  let remaining = (index < regulationPeriods(live.rules) ? quarterLength(live.rules) : BSBL_RULES.overtimeMinutes) - minutes;
   const total = live.periods.reduce((sum, p) => sum + p.minutes, 0);
   const home = live.periods.reduce((score, p) => score + p.homeScore, 0);
   const away = live.periods.reduce((score, p) => score + p.awayScore, 0);
-  return { index, remaining, total, home, away, finished: !remaining && index >= regulationPeriods(live.rules) - 1 && home !== away };
+  if(target!==undefined)remaining=Math.max(home,away)>=target?0:1; // continuation sentinel, not a game-clock countdown
+  const decidingMargin=home-away+(live.aggregateLeg?.priorHomeMargin??0);
+  const ending=live.aggregateLeg?.kind==='first'||decidingMargin!==0;
+  return { index, remaining, total, home, away, finished: !remaining && index >= regulationPeriods(live.rules) - 1 && ending };
 }
 
 /** Optional decision on an already committed interval, never on a running minute or final whistle. */
@@ -200,7 +215,9 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
 
 export function startLiveCoaching(match: MatchAtBreak, sides: End, enableTimeouts = false): LiveCoaching {
   return { sides, periods: [blank()], tactics: match[sides].tactics, manualFive: null, starters: { home: [], away: [] }, feed: [], adjustment: noAdjustment,
+    ...(match.developmentalRules===1?{developmentalRules:1 as const}:{}),
     ...(enableTimeouts && isBSBLRules(match.competitionRulesId) ? {timeouts:openingTimeouts()} : {}),
+    ...(isBSBLRules(match.competitionRulesId)&&validAggregateLegClock(match.aggregateLeg)?{aggregateLeg:{...match.aggregateLeg}}:{}),
     ...((isNABLRules(match.competitionRulesId) || isCollegeRules(match.competitionRulesId)) ? { rules: match.competitionRulesId } : {}),
     ...(usesCompetitionClock(match.competitionRulesId) ? { teamFouls: newTeamFouls(), personalFouls: newPersonalFouls() } : {}) };
 }
@@ -332,7 +349,8 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     counts: { home: startPenalty?.counts.home ?? 0, away: startPenalty?.counts.away ?? 0 },
     late: { home: startPenalty?.late.home ?? 0, away: startPenalty?.late.away ?? 0 },
   } : undefined;
-  const inLastTwo = (index < 4 ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes) - periods[index].minutes <= 2;
+  const targetScore=state.developmentalRules===1&&index>=4?periods.slice(0,4).reduce((n,p)=>n+p.homeScore,0)+7:undefined;
+  const inLastTwo = targetScore===undefined&&(index < 4 ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes) - periods[index].minutes <= 2;
   const personal: PersonalFoulWindow | undefined = beforeFouls && state.personalFouls ? {
     limit: foulOutAt(state),
     counts: { home: { ...state.personalFouls.home }, away: { ...state.personalFouls.away } },
@@ -341,7 +359,9 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   } : undefined;
   const part = playPossessionPeriod(home, away, rng, false, isPossessionEngine(match.engineVersion) && match.engineVersion >= 5 ? match.engineVersion : 4, match.collectShotQuality !== false, {
     possessionsPerSide, neutralVenue: match.neutralVenue, fouls: foulWindow, personal, collegeFouls: isCollegeRules(state.rules),
-    gameScore: { home: time.home, away: time.away },
+    // Aggregate margin affects decision context, never the actual score.
+    gameScore: { home: time.home + Math.max(0,state.aggregateLeg?.priorHomeMargin??0), away: time.away + Math.max(0,-(state.aggregateLeg?.priorHomeMargin??0)) },
+    ...(state.developmentalRules===1?{weightedFreeThrow:index<4&&(index<3||periods[index].minutes<10),...(targetScore===undefined?{}:{targetScore})}:{}),
     penalty: penalty ? (side) => {
       const due = penalty.counts[side] >= (index < 4 ? 4 : 3) || (inLastTwo && penalty.late[side] >= 1);
       penalty.counts[side]++;
@@ -435,6 +455,11 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
     !live.feed.every((line) => typeof line === 'string') ||
     !Array.isArray(live.starters?.home) || !Array.isArray(live.starters?.away) ||
     !live.tactics || !Object.hasOwn(paceWeight, live.tactics.pace)) return false;
+  if(match.aggregateLeg!==undefined||live.aggregateLeg!==undefined){
+    if(!isBSBLRules(match.competitionRulesId)||!validAggregateLegClock(match.aggregateLeg)||!validAggregateLegClock(live.aggregateLeg)||
+      live.aggregateLeg.kind!==match.aggregateLeg.kind||live.aggregateLeg.priorHomeMargin!==match.aggregateLeg.priorHomeMargin||
+      live.periods.length>(live.aggregateLeg.kind==='first'?4:36))return false;
+  }
   if (isNABLRules(match.competitionRulesId) !== isNABLRules(live.rules) || isCollegeRules(match.competitionRulesId) !== isCollegeRules(live.rules)) return false;
   if (live.nablPenalty && (!isNABLRules(live.rules) || live.nablPenalty.period !== live.periods.length - 1 ||
     !(['home', 'away'] as const).every((side) => {

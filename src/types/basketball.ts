@@ -119,6 +119,8 @@ export type Team = {
 };
 
 export type Fixture = {
+  /** Explicit display purposes; omitted by existing regular and playoff producers. */
+  calendarPurpose?: import('../game/calendarEventPurpose').FixtureCalendarPurposeV1;
   neutralVenue?: true;
   id: string;
   round: number;

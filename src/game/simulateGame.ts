@@ -68,6 +68,8 @@ export type SimulatedGameResult = {
   secondHalf?: MatchPeriod;
   overtime?: MatchPeriod;
   overtimePeriods?: { homeScore: number; awayScore: number }[];
+  developmentalRules?:1;
+  targetOvertime?: { score:number; simulatedMinuteBlocks:number };
   quarterScores?: { homeScore: number; awayScore: number }[];
   teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
@@ -80,6 +82,7 @@ export type SimulatedGameResult = {
 import { workRate, type CourtStrain } from './matchWorkload';
 
 type SimulateGameOptions = {
+  developmentalRules?:1; // Explicit reserve-only internal recipe.
   onCourtFatigue?: boolean;
   neutralVenue?: true;
   competitionRulesId?: CompetitionRulesId;
@@ -132,6 +135,8 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  aggregateLeg?: import('./liveCoaching').AggregateLegClock; // Separate optional cup clock only.
+  developmentalRules?:1;
   postseasonCondition?: import('./postseasonCondition').PostseasonCondition;
   matchdayListVersion?: 1; // Frozen by tip-off; old pending fixtures remain unchanged.
   kits?: import('./fixtureUniforms').KitPair;
@@ -175,6 +180,8 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   };
   const effectiveRules = options.competitionRulesId
     ?? (options.homeWorkload !== undefined || options.awayWorkload !== undefined ? BSBL_RULES.id : undefined);
+  if(options.developmentalRules!==undefined&&(options.developmentalRules!==1||effectiveRules!=='nabl-pro-v1'||options.tipOffOnly||
+    (options.engineVersion!==undefined&&options.engineVersion<5)||![homeTeam.id,awayTeam.id].every(id=>id.startsWith('nabl-dev-'))))throw Error('Unsupported developmental game rules');
   const regulation = quarterLength(effectiveRules) * regulationPeriods(effectiveRules);
   for (const [side, supplied, featured] of [[home, options.homeWorkload, options.homeFeaturedPlayerId], [away, options.awayWorkload, options.awayFeaturedPlayerId]] as const) {
     if (supplied !== undefined) side.workload = normaliseWorkload(supplied, side.team, regulation);
@@ -207,6 +214,7 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
     : playPossessionPeriod(periodSide(home, 'first', options.onCourtFatigue), periodSide(away, 'first', options.onCourtFatigue), rng, false, engineVersion,
       options.collectShotQuality !== false, engineVersion >= 6 ? { gameScore: { home: 0, away: 0 } } : undefined, collectImpact ? {} : undefined, collectSpots, collectPlaybook, rareHands, physicalMatchups, rimFinishes);
   const match: MatchAtBreak = { engineVersion, home, away, firstHalf,
+    ...(options.developmentalRules===1?{developmentalRules:1 as const}:{}),
     ...(options.onCourtFatigue ? { onCourtFatigue: true } : {}),
     matchupLabel: getOdds({ ...home, team: matchdayTeam(home.team, home.rotation) }, { ...away, team: matchdayTeam(away.team, away.rotation) }, false, options.neutralVenue).matchupLabel,
     ...(matchdayListLimit(effectiveRules) ? { matchdayListVersion: 1 as const } : {}),
@@ -246,6 +254,7 @@ function finishQuickClock(match: MatchAtBreak, clock: LiveCoaching, rng: () => n
   return {
     ...assembleMatchResult(match, match.home, match.away, match.firstHalf, mergeLivePeriods(match, state.periods.slice(periods / 2, periods)),
       overtime.length ? mergeLivePeriods(match, overtime) : undefined, overtime),
+    ...(match.developmentalRules===1?{developmentalRules:1 as const,...(overtime.length?{targetOvertime:{score:state.periods.slice(0,periods).reduce((sum,p)=>sum+p.homeScore,0)+7,simulatedMinuteBlocks:overtime.reduce((sum,p)=>sum+p.minutes,0)}}:{})}:{}),
     quarterScores: quarterScores(state),
     teamFouls: state.teamFouls,
     ...(state.workloadExceptions?.length ? { workloadExceptions: state.workloadExceptions } : {}),

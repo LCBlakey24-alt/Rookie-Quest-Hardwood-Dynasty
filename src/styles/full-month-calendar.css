@@ -14,3 +14,62 @@
 .full-month-fixtures ul { margin-block: .3rem; padding-left: 1.2rem; }
 .full-month-fixtures li { margin-block: .35rem; }
 .full-month-fixtures li button { margin-left: .6rem; }
+
+/* Month and selected day occupy one window; the compact symbols stay readable
+   and the selected day's events are paged rather than overflowing the panel. */
+.season-calendar-dialog { box-sizing:border-box; width:min(96vw,1120px); max-width:96vw; max-height:96dvh; margin:auto; padding:.65rem; gap:.4rem; border:1px solid var(--ui-6,#506078); background:var(--ui-2,#152238); color:var(--ui-11,#f5f8ff); overflow:auto; }
+.season-calendar-dialog:not([open]) { display:none; }
+.season-calendar-dialog::backdrop { background:#06111ddd; }
+.season-calendar-dialog .full-month-toolbar { flex-wrap:nowrap; gap:.35rem; }
+.season-calendar-dialog .full-month-toolbar h3 { flex:1; min-width:0; margin:0; }
+.gm-career-view .season-calendar-dialog .secondary-action, .gm-career-view .season-calendar-dialog .game-report-open { min-height:44px; min-width:44px; padding:.4rem .55rem; width:auto; max-width:100%; }
+.calendar-purpose-legend { display:flex; gap:.35rem .85rem; flex-wrap:wrap; font-size:.82rem; line-height:1.1; padding:.2rem 0; }
+.calendar-purpose-legend span { white-space:nowrap; }
+.calendar-purpose-legend b { font-weight:800; }
+.calendar-purpose-body { display:grid; grid-template-columns:minmax(0,2.1fr) minmax(0,1fr); gap:.6rem; min-height:0; }
+.season-calendar-dialog .full-month-grid { gap:.2rem; align-content:start; }
+.season-calendar-dialog .full-month-cell, .season-calendar-dialog .full-month-void { min-height:clamp(44px,8vh,70px); }
+.season-calendar-dialog .full-month-cell { position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:.25rem .35rem;gap:0;overflow-wrap:normal; }
+.season-calendar-dialog .full-month-weekday { padding:.15rem .25rem; font-size:.82rem; }
+.calendar-purpose-markers { display:flex;gap:.25em;align-items:center;flex-wrap:wrap;font-size:.9rem;line-height:1; }
+.calendar-purpose-markers b,.calendar-purpose-legend b { color:var(--purpose-colour,#d9e4f2); }
+[data-purpose=league] { --purpose-colour:#8cc8ff; }
+[data-purpose=cup] { --purpose-colour:#f9cc77; }
+[data-purpose=playoff] { --purpose-colour:#f8a3d0; }
+[data-purpose=training] { --purpose-colour:#8ee6bc; }
+[data-purpose=holiday] { --purpose-colour:#e7c88f; }
+[data-purpose=admin] { --purpose-colour:#d8b3ff; }
+[data-purpose=draft] { --purpose-colour:#f4b08b; }
+[data-purpose=unknown] { --purpose-colour:#c9d1d9; }
+.calendar-event-count { position:absolute;inset-inline-end:.35rem;top:.25rem;color:var(--ui-9,#b6c4d7); }
+.season-calendar-dialog .full-month-fixtures { min-width:0;display:grid;gap:.45rem;align-content:start;border-inline-start:1px solid var(--ui-6,#506078);padding-inline-start:.6rem; }
+.season-calendar-dialog .full-month-fixtures h4 { margin:0;font-size:1.1rem; }
+.calendar-event-page { display:grid;gap:.35rem;overflow-wrap:anywhere; }
+.calendar-event-page p,.calendar-undated p { margin:0;font-size:.86rem;line-height:1.25; }
+.calendar-purpose-tags { display:flex;flex-wrap:wrap;gap:.2rem; }
+.calendar-purpose-tags span { border:1px solid var(--purpose-colour);color:var(--purpose-colour);font-size:.78rem;line-height:1.15;padding:.15rem .3rem;overflow-wrap:anywhere; }
+.calendar-event-pagination { display:flex;gap:.35rem;align-items:center;justify-content:space-between;font-size:.8rem; }
+.calendar-event-pagination .secondary-action { flex:1;padding:.2rem; }
+.calendar-undated { font-size:.8rem;color:var(--ui-10);border-top:1px solid var(--ui-6);padding-top:.3rem; }
+.season-calendar-dialog :focus-visible { outline:2px solid currentColor;outline-offset:-2px; }
+.gm-calendar-purpose { font-size:.8em;font-weight:700; }
+@media(max-height:500px) and (orientation:landscape){
+  .season-calendar-dialog { padding:.25rem .35rem;gap:.2rem;max-height:99dvh; }
+  .season-calendar-dialog .full-month-cell,.season-calendar-dialog .full-month-void { min-height:44px; }
+  .season-calendar-dialog .full-month-toolbar .secondary-action { padding:.2rem .35rem;font-size:.8rem; }
+  .calendar-purpose-body { gap:.35rem;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); }
+  .calendar-purpose-legend { gap:.15rem .4rem;font-size:.73rem;padding:0; }
+  .season-calendar-dialog .full-month-cell { padding:.1rem .2rem;font-size:.78rem; }
+  .calendar-purpose-markers { gap:.18em; }
+  .calendar-event-count { inset-inline-end:.2rem;top:.1rem; }
+  .season-calendar-dialog .full-month-fixtures { padding-inline-start:.3rem;gap:.3rem; }
+  .calendar-event-page { gap:.2rem;font-size:.9rem; }
+  .calendar-purpose-tags span { font-size:.72rem; }
+  .calendar-event-pagination .secondary-action { font-size:.75rem; }
+}
+@media(orientation:portrait),(max-width:620px){
+  .calendar-purpose-body { grid-template-columns:minmax(0,1fr); }
+  .season-calendar-dialog .full-month-toolbar { flex-wrap:wrap; }
+  .season-calendar-dialog .full-month-toolbar h3 { order:-1;flex-basis:100%; }
+  .season-calendar-dialog .full-month-fixtures { border:0;padding:0; }
+}

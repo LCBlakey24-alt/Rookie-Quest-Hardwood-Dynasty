@@ -3,6 +3,20 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version:'0.1.12',
+    title:'A clearer calendar and the Argentine Cup',
+    date:'2026-12-25',
+    pages:[{title:'Your season calendar',changes:[
+      'The month calendar distinguishes actual league games, cup fixtures, playoffs, training, club administration and local observances.',
+      'Choose a date and page through its events in a compact layout; a match with explicit league and cup purposes is one fixture, not two results.',
+      'Unconfirmed dates stay labelled as such, and a local holiday does not automatically book a themed night.',
+    ]},{title:'Argentine Midseason Cup',changes:[
+      'New eligible Argentine GM careers include a midseason cup based on the completed first half of their league schedule.',
+      'The qualified cup bracket opens actual dated matches, with a separate score, box report and cup result. It does not count cup-only games toward league standings.',
+      'Existing Argentine careers without this cup format remain unchanged. Other optional cup and multiplayer modes are not activated.',
+    ]}],
+  },
+  {
     version:'0.1.11',
     title:'Your club office and protected youth contact',
     date:'2026-12-25',

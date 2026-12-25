@@ -72,6 +72,8 @@ with sync_playwright() as pw:
             if label in ('Schedule', 'Training'):
                 rows = page.evaluate(TOOLBAR)
                 assert rows and max(rows) <= 12, (club, label, rows)
+            if label == 'Schedule':
+                button('Close calendar').click()
         nav('Summary').click()
         expect(page.get_by_role('heading', name='Season recap pending')).to_be_visible()
         assert 'final season verdict' not in page.locator('main').inner_text()

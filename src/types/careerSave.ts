@@ -96,6 +96,8 @@ export type MarketDecision = {
 };
 
 export type CareerHistory = {
+  /** Unactivated until official dates and registration proofs are available. */
+  argentineRegistration?: Record<number, import('../game/argentineRegistration').ArgentineRegistrationSeason>;
   managerProfile?: import('../game/managerProfile').ManagerProfile;
   difficulty?: import('../game/careerDifficulty').CareerDifficulty;
   worldSocial?: import('../game/worldSocial').WorldSocialState;
@@ -126,6 +128,9 @@ export type CareerHistory = {
   developmentFund?: { season: number; balance: number };
   campResults?: CampResult[];
   gmCommunications?: GMCommunications;
+  /** Optional, independently versioned Argentine cup; legacy careers do not opt in automatically. */
+  argentineCupVersion?: 1;
+  argentineCups?: import('../game/argentineCup').ArgentineCupSeason[];
   titleCelebrations?: import('../game/titleCelebration').TitleCelebration[];
   renewalTalk?: import('../game/renewalTalks').RenewalTalk;
   mediaCase?: MediaCase;
@@ -133,6 +138,8 @@ export type CareerHistory = {
   fixtureUniforms?: import('../game/fixtureUniforms').FixtureUniforms;
   matchdayTicket?: TicketSelection;
   arenas?: Record<string, import('../game/arenaOperations').Arena>;
+  /** Explicit future opt-in only; no inferred lease or revenue rights for existing careers. */
+  venueCommercials?: Record<string, import('../game/venueCommercial').VenueCommercialState>;
   rivalVenueDevelopment?: import('../game/rivalVenueDevelopment').RivalVenueLedger;
   matchdayReceipts?: GateReceipt[];
   ownerFinance?: import('../game/ownerFinance').OwnerFinanceLetter[];
