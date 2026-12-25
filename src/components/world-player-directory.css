@@ -57,8 +57,8 @@
  .world-player-profile[data-paged] .world-profile-identity p,.world-player-profile[data-paged] .world-profile-facts{margin:.05rem 0;font-size:.78rem}
  .world-player-profile[data-paged] .world-profile-facts span{padding:.1rem .25rem}
  .world-player-profile[data-paged] .world-profile-sections{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.15rem;margin:.1rem 0}
- .world-player-profile[data-paged] .world-profile-sections .option-button{font-size:.7rem;white-space:normal;min-height:44px;padding:.15rem .12rem;width:100%;line-height:1.1}
- .world-player-profile[data-paged] :is(button,select,input){min-height:44px}
+ .world-player-profile[data-paged] .world-profile-card[data-paged] .world-profile-sections .option-button{font-size:.7rem;white-space:normal;min-height:44px;padding:.15rem .12rem;width:100%;line-height:1.1}
+ .world-player-profile[data-paged] .world-profile-card[data-paged] :is(button,select,input),.world-player-profile[data-paged]>button{min-height:44px}
  .world-player-profile[data-paged] .world-profile-columns>section{padding:.25rem .4rem}
  .world-player-profile[data-paged] .world-profile-card h3{font-size:.93rem;margin:.12rem 0}
  .world-player-profile[data-paged] .world-profile-card p{font-size:.8rem;margin:.2rem 0}

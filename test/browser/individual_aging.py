@@ -7,7 +7,7 @@ CAPTURE=Path('/tmp/hardwood-aging-previews');CAPTURE.mkdir(exist_ok=True)
 FITS="""() => {
  const d=document.querySelector('dialog.world-player-profile[open]');
  if(!d||d.scrollHeight>d.clientHeight+1||d.scrollWidth>d.clientWidth+1||d.scrollTop>1)return {modal:!!d,actual:d&&[d.scrollWidth,d.scrollHeight],client:d&&[d.clientWidth,d.clientHeight]};
- return [...d.querySelectorAll('button,select,input')].filter(e=>!e.disabled&&e.getClientRects().length).flatMap(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!(hit===e||e.contains(hit))||innerHeight<=500&&r.height<43.5?[e.getAttribute('aria-label')||e.textContent.trim()]:[]});
+ return [...d.querySelectorAll('button,select,input')].filter(e=>!e.disabled&&e.getClientRects().length).flatMap(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!(hit===e||e.contains(hit))||innerHeight<=500&&r.height<43.5?[{name:e.getAttribute('aria-label')||e.textContent.trim(),rect:[r.x,r.y,r.width,r.height],hit:hit?.tagName}]:[]});
 }"""
 def check(browser,w,h):
  page=browser.new_page(viewport={'width':w,'height':h},reduced_motion='reduce',has_touch=h<500)
