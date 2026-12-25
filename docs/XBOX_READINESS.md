@@ -24,3 +24,14 @@ Official public references (24 Dec 2026):
 - [XR-052](https://docs.xbox.com/publishing/certification/fma/xr-052) and [XR-115](https://docs.xbox.com/publishing/certification/fma/xr-115) — consult the current authoritative requirements rather than treating these web tests as proof of XR compliance.
 - [Xbox December developer update](https://news.xbox.com/en-us/2026/12/02/making-easier-build-and-ship-games-xbox/)
 - [Promotional codes](https://docs.xbox.com/publishing/game-publishing/publishing-processes/managed-creators/publishing-processes-promo-codes)
+
+### Dialog cancellation regression (25 December 2026)
+
+Controller B and Menu now request the same cancellable close operation as keyboard Escape,
+rather than directly hiding a native dialog. Player and staff profile cancellation clears
+the owning component state and returns focus to the original row, permitting immediate
+reopen. A report's cancel handler discards unsent evidence and refuses to dismiss an
+in-flight submission; required match decisions remain protected. The actual browser
+test `test/browser/controller_dialog_safety.py` covers both profile types, repeated
+B/Menu use, receipt pending and evidence discard at 720p and 1080p. This does not validate
+a native console runtime or physical controller.

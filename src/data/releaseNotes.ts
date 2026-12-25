@@ -3,6 +3,19 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.3',
+    title: 'Controller navigation polish',
+    date: '2026-12-25',
+    pages: [{
+      title: 'Controller & TV',
+      changes: [
+        'Back and Menu now close player and staff profiles correctly, so you can reopen the same profile.',
+        'Cancelling a report discards unsent evidence; controller buttons cannot dismiss a pending submission.',
+        'This is controller preparation, not a native Xbox release.',
+      ],
+    }],
+  },
+  {
     version: '0.1.2',
     title: 'Theme nights and playtest reports',
     date: '2026-12-25',
