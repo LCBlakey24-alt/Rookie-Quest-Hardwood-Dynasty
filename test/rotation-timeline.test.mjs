@@ -5,11 +5,14 @@ const server=await createServer({configFile:false,appType:'custom',optimizeDeps:
 after(()=>server.close());
 const load=p=>server.ssrLoadModule('/src/game/'+p+'.ts');
 const {teams}=await server.ssrLoadModule('/src/data/teams.ts');
+const {nablTeams}=await server.ssrLoadModule('/src/data/nabl.ts');
+const {BSBL_RULES,NABL_RULES}=await load('competitionRules');
 const {createDefaultRotation,regulationRotationMinutes,getTotalRotationMinutes}=await load('rotation');
 const {balanceManualMinutes,advisedRotation,createTimeline,validTimeline,swapTimeline,rotationFromTimeline,timelineCounts,plannedFive}=await load('rotationTimeline');
 const {selectFixtureRotation}=await load('matchdayList');
 const {workloadRotation}=await load('fixtureWorkload');
-const clubs=[teams.find(t=>t.id==='bristol-breakers'),teams.find(t=>t.id.startsWith('nabl-')&&t.roster.length>=10)];
+const clubs=[teams.find(t=>t.id==='bristol-breakers'),nablTeams.find(t=>t.roster.length>=10)];
+assert.ok(clubs.every(Boolean),'British and North American test fixtures exist');
 for(const club of clubs){
  test(club.id+' exact league minutes, advice, valid chart and substitutions',()=>{
   const length=regulationRotationMinutes(club),ids=club.roster.map(p=>p.id),rotation=createDefaultRotation(club);
@@ -17,7 +20,7 @@ for(const club of clubs){
   const selected=club.roster.find(p=>!p.injury),manual=balanceManualMinutes(club,rotation,selected.id,12);
   assert.equal(manual.find(r=>r.playerId===selected.id).minutes,12);assert.equal(getTotalRotationMinutes(manual),5*length);
   for(const k of [45,92])assert.equal(getTotalRotationMinutes(advisedRotation(club,manual,k)),5*length);
-  const fixture=selectFixtureRotation(club,manual,club.id.startsWith('nabl-')?'nabl-pro-v1':'bsbl-v1');
+  const fixture=selectFixtureRotation(club,manual,club.id.startsWith('nabl-')?NABL_RULES.id:BSBL_RULES.id);
   const safe=workloadRotation(club,fixture,{},length),timeline=createTimeline(safe,length);
   assert.ok(timeline);assert.ok(validTimeline(timeline,ids,length));assert.deepEqual(rotationFromTimeline(safe,timeline).map(x=>x.minutes),safe.map(x=>x.minutes));
   const first=timeline.minutes[0],out=first[0],incoming=fixture.find(x=>!first.includes(x.playerId)&&!club.roster.find(p=>p.id===x.playerId).injury)?.playerId;
@@ -33,7 +36,7 @@ test('timeline changes the actual live five and falls back when eligibility chan
  const {startMatch}=await load('simulateGame'),{startLiveCoaching,selectLiveFive,tickLiveCoaching,liveMinutesPlayed,setLiveFive}=await load('liveCoaching');
  const {defaultTactics}=await load('tactics'),{createSeededRng}=await load('rng');
  const club=clubs[0],opponent=teams.find(t=>t.id==='glasgow-giants');
- const length=regulationRotationMinutes(club),fixture=selectFixtureRotation(club,createDefaultRotation(club),'bsbl-v1');
+ const length=regulationRotationMinutes(club),fixture=selectFixtureRotation(club,createDefaultRotation(club),BSBL_RULES.id);
  const timeline=createTimeline(workloadRotation(club,fixture,{},length),length);
  const first=timeline.minutes[0],incoming=fixture.find(p=>!first.includes(p.playerId)&&!club.roster.find(x=>x.id===p.playerId).injury).playerId;
  const swapped=swapTimeline(timeline,first[0],incoming,0,1,fixture.map(p=>p.playerId));
