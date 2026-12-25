@@ -1,0 +1,8 @@
+.detailed-playbook{display:grid;gap:.55rem;min-width:0;align-content:start}
+.playbook-heading,.playbook-tabs,.playbook-choices{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.playbook-heading{justify-content:space-between}.playbook-heading label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;max-width:100%}
+.playbook-heading select{max-width:100%;min-width:min(12rem,100%)}.detailed-playbook h3{margin:0}
+.playbook-copy{display:grid;gap:.35rem}.playbook-copy p,.playbook-visual p{margin:0}.playbook-copy a{color:#ffc58c;text-decoration:underline}
+.playbook-visual{display:grid;justify-items:center;gap:.25rem}.playbook-diagram{width:min(100%,34rem);height:clamp(120px,26vh,250px);display:block}
+.playbook-choices{justify-content:center}.playbook-tabs button,.playbook-choices button{min-height:2.4rem}
+@media(max-height:500px) and (orientation:landscape){.detailed-playbook{gap:.25rem;padding:.4rem}.playbook-copy{gap:.2rem}.playbook-copy p,.playbook-visual p{font-size:.78rem}.playbook-diagram{height:clamp(85px,25vh,150px)}.playbook-tabs button,.playbook-choices button{min-height:1.9rem;padding:.2rem .5rem}}

@@ -64,6 +64,19 @@ const called: Record<SetPlay, Partial<Record<CourtPlanId, number>>> = {
   'Corner Kickout': { driveAndKick: 4, highPickAndRoll: 1.5, horns: 1.5, zoneOverload: 1.6, zoneFlash: 1.3 },
   'High Pick-and-Roll': { highPickAndRoll: 4.5, sidePickAndRoll: 2, horns: 2 },
   'Early Outlet': { giveAndGo: 1.4, handOff: 1.3, flareScreen: 1.2 },
+  'Side Pick-and-Roll': {sidePickAndRoll:5, highPickAndRoll:1.3},
+  'Pick-and-Pop': {pickAndPop:6, horns:1.4},
+  'Dribble Hand-off': {handOff:5, backdoor:1.3},
+  'Give-and-Go': {giveAndGo:5, backdoor:1.3},
+  'Pin-down': {pinDown:5, flareScreen:1.3},
+  'Flare Screen': {flareScreen:6, pinDown:1.3},
+  'Backdoor Cut': {backdoor:6, giveAndGo:1.2},
+  'Post Split': {postUp:5, horns:1.3},
+  'Isolation': {isolation:5},
+  'Horns': {horns:5, highPickAndRoll:1.3},
+  'Zone Flash': {zoneFlash:5},
+  'Zone Overload': {zoneOverload:5},
+  'Press Break': {pressBreak:5},
 };
 const focus: Record<TacticalSettings['offensiveFocus'], Partial<Record<CourtPlanId, number>>> = {
   Inside: { postUp: 2.2, giveAndGo: 1.3, backdoor: 1.4, flareScreen: .5, pickAndPop: .6 },
@@ -92,7 +105,7 @@ function planWeight(id: CourtPlanId, plan: CourtPlan, cast: Cast, attack: Tactic
 /** The play a team runs with these five, against this defence, at this moment. */
 export function choosePlan(cast: Cast, when: Situation, attack: TacticalSettings, defence: TacticalSettings['defensiveStyle'], call: SetPlay | undefined, rng: Rng): CourtPlanId {
   const roll = rng();
-  if (when === 'break') return defence === 'Press' && roll < .5 ? 'pressBreak' : 'fastBreak';
+  if (when === 'break') return defence === 'Press' && roll < (call === 'Press Break' ? .85 : .5) ? 'pressBreak' : 'fastBreak';
   const usable = courtPlanIds.filter(id => id !== 'fastBreak' && id !== 'putback' && !(when === 'again' && id === 'pressBreak'));
   return pick(usable, id => planWeight(id, courtPlan(id), cast, attack, defence, call), rng);
 }

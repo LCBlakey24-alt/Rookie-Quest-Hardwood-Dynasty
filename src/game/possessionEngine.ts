@@ -4,7 +4,7 @@ import { callDefensiveFoul, collegeBonus, personalFoulLimit, playerFoulCount, ty
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
 import { physicalCourtEffects, physicalProfile } from './physicalProfile';
 import { recordPlayTrip, type PlaybookReport } from './playbookReport';
-import { findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
+import { applicableSetPlay, usesPlayPair, findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeight, playShooterWeight, playZoneWeight } from './playbook';
 import type { SetPlay } from './tactics';
 import { impactCollector, type ImpactLoss, type TripEvidence } from './playerImpact';
 import { chooseCourtSpot, detailedShotContest, detailedSkills, dribbleDecision, handSkills, passType, spotRatings } from './courtSkills';
@@ -175,7 +175,7 @@ function callPlay(off: Court, def: Court, trip: Trip, usage: (player: Active) =>
 }
 
 function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, trip: Trip, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter, lead = 0) {
-  const play = version >= 5 ? playbookCall(off.tactics.setPlay) : undefined;
+  const play = version >= 5 ? applicableSetPlay(playbookCall(off.tactics.setPlay), def.tactics.defensiveStyle) : undefined;
   const star = starPlayer(off);
   const usage = (p: Active) => p.weight * playShooterWeight(play, p.role, p.position) *
     (off.tactics.offensiveFocus === 'Transition' && p.detailed ? clamp(1 + (p.detailed.traits.speedOffBall + p.detailed.traits.acceleration - 144 - 2 * p.wear) * .006, .55, 1.45) : 1) *
@@ -401,14 +401,14 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));
   const playbook: PlaybookReport | undefined = trackPlaybook && version >= 5 ? { home: {}, away: {} } : undefined;
-  const configured = (court: Court) => {
-    const play = playbookCall(court.tactics.setPlay);
-    const pairAvailable = play && playbook && window?.trackOnCourtPair
+  const configured = (court: Court, opposition: Court) => {
+    const play = applicableSetPlay(playbookCall(court.tactics.setPlay), opposition.tactics.defensiveStyle);
+    const pairAvailable = play && usesPlayPair(play) && playbook && window?.trackOnCourtPair
       ? Boolean(findResolvedPlayPair(play, court.players, ({ line, role, position }) => ({ id: line.playerId, role, position })))
       : undefined;
     return { call: play ?? 'No set play' as const, pairAvailable };
   };
-  const hPlan = configured(h), aPlan = configured(a);
+  const hPlan = configured(h,a), aPlan = configured(a,h);
   const carried = window?.gameScore ? window.gameScore.home - window.gameScore.away : 0;
   const totals = (court: Court) => court.rows.reduce((sum, p) => sum + p.line.points, 0);
   let origin: Origin = 'start';
@@ -428,8 +428,8 @@ export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime 
   };
   for (let i = 0; i < n; i++) {
     if (h.players.length && a.players.length) {
-      runTrip('home', h, a, window?.neutralVenue ? 0 : .016, window?.personal ? configured(h) : hPlan);
-      if (a.players.length && h.players.length) runTrip('away', a, h, 0, window?.personal ? configured(a) : aPlan);
+      runTrip('home', h, a, window?.neutralVenue ? 0 : .016, window?.personal ? configured(h,a) : hPlan);
+      if (a.players.length && h.players.length) runTrip('away', a, h, 0, window?.personal ? configured(a,h) : aPlan);
     }
   }
 

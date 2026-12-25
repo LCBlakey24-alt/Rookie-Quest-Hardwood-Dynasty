@@ -6,7 +6,9 @@ export type DefensiveStyle = 'Man-to-Man' | 'Zone' | 'Press';
 export type ReboundingFocus = 'Get Back' | 'Balanced' | 'Crash Boards';
 export type UsageFocus = 'Balanced' | 'Star Player' | 'Guards' | 'Bigs';
 
-export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet'] as const;
+export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet', 'Side Pick-and-Roll', 'Pick-and-Pop',
+  'Dribble Hand-off', 'Give-and-Go', 'Pin-down', 'Flare Screen', 'Backdoor Cut', 'Post Split', 'Isolation', 'Horns',
+  'Zone Flash', 'Zone Overload', 'Press Break'] as const;
 export type SetPlay = typeof setPlays[number];
 
 export type TacticalSettings = {

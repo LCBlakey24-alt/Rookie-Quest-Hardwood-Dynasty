@@ -3,6 +3,17 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version:'0.1.9',
+    title:'Expanded basketball playbook',
+    date:'2026-12-25',
+    pages:[{title:'Coaching depth',changes:[
+      'Choose 16 featured set plays, including screening, cuts, post, isolation, zone attacks and press break.',
+      'New calls change recorded plan selection and shot preferences without guaranteeing a successful possession.',
+      'The Tactics playbook shows original diagrams, alternative defensive reads, personnel fit, risk and coaching references.',
+      'The same calls are available during Coach Live; the three original calls retain their previous tuning.',
+    ]}],
+  },
+  {
     version: '0.1.8',
     title: 'Your club at practice',
     date: '2026-12-25',
