@@ -127,3 +127,15 @@
 .free-agent-screen[data-recruitment-paged] .box-score-row { display:grid; grid-template-columns:minmax(0,1fr); padding:.35rem; margin:0; gap:.25rem; border:1px solid var(--ui-line-strong); }
 .free-agent-screen[data-recruitment-paged] .box-score-row .action-row { justify-content:start; }
 .free-agent-screen[data-recruitment-paged] .box-score-row .action-row button { padding:.3rem .55rem; min-height:2.1rem; margin:0; }
+
+/* GM office: retain the same bounded sidebar and calendar as the other daily routes. */
+.app-shell[data-paged-office] { align-items:start; }
+.app-shell[data-paged-office] .content-area { padding-block:.35rem .55rem; }
+.controller-input .app-shell[data-paged-office] .content-area { padding-block-end:4.25rem; }
+.app-shell[data-paged-office] .sidebar { align-self:stretch; padding-block:.35rem; }
+.app-shell[data-paged-office] .sidebar .gm-nav-group-label { margin-block:.15rem .08rem; }
+.app-shell[data-paged-office] .sidebar .nav-item { padding-block:.38rem; }
+.app-shell[data-paged-office] .sidebar .gm-nav-group[data-group-collapsed=true] > .nav-item { display:none; }
+.app-shell[data-paged-office] .sidebar-quick-help { margin-block:.35rem; }
+.app-shell[data-paged-office] .gm-calendar-strip { margin-bottom:.45rem; }
+.app-shell[data-paged-office] .gm-club-header[data-compact] .gm-club-title { block-size:auto; overflow:visible; }
