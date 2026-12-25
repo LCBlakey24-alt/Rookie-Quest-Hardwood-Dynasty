@@ -142,6 +142,9 @@ import { fittedWith } from './game/arenaFittings';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
+import { ArgentineCupWorkbench } from './components/ArgentineCupWorkbench';
+import { argentineCupRegularWindow, argentineCupSchedule, freezeArgentineCup, isArgentineCupFixture, pendingArgentineCupFixtures,
+  readArgentineCupArchive, saveArgentineCup, settleArgentineCupGame, type ArgentineCupFixture } from './game/argentineCup';
 import { ReplayLibrary } from './components/ReplayLibrary';
 import { MatchResultScreen } from './components/MatchResultScreen';
 import { AnalyticsScreen } from './components/AnalyticsScreen';
@@ -209,7 +212,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 import { createEmptyCareerHistory, type CareerHistory, type FreeAgentEntry } from './types/careerSave';
 import { desktopBridge } from './game/gameStorage';
 
-type ActiveView = 'Landing' | 'Manager Setup' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Transfer market' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Arena Management' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
+type ActiveView = 'Landing' | 'Manager Setup' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Transfer market' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Arena Management' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Argentine cup' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV' | 'Console';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -250,6 +253,7 @@ const navGroups = [
     { label: 'Schedule', icon: CalendarDays, enabled: true },
     { label: 'Results', icon: ClipboardList, enabled: true },
     { label: 'League', icon: Trophy, enabled: true },
+    { label: 'Argentine cup', icon: Trophy, enabled: true },
     { label: 'Playoffs', icon: Medal, enabled: true },
     { label: 'Summary', icon: FileText, enabled: true },
     { label: 'Analytics', icon: BarChart3, enabled: true },
@@ -488,8 +492,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const previousStandings = leagueName === 'CPL' ? careerHistory.standingsArchive.find((row) => row.seasonNumber === currentSeason - 1)?.standings : undefined;
   const seasonFixtures = useMemo(() => fixturesForLeague(leagueName, currentSeason, previousStandings?.map(({teamId}) => teamId), leagueMembership),
     [leagueName, currentSeason, previousStandings, leagueMembership]);
-  const fixtureDays = useMemo(() => new Map(seasonFixtures.map(({ id, round }) =>
-    [id, scheduledRoundDay(leagueName, currentSeason, round)])), [seasonFixtures, leagueName, currentSeason]);
+  const cupEnabled = leagueName === 'APL' && careerHistory.argentineCupVersion === 1;
+  const argentineCup = useMemo(() => cupEnabled ? readArgentineCupArchive(careerHistory.argentineCups)
+    .find(cup => cup.season === currentSeason) : undefined, [cupEnabled,careerHistory.argentineCups,currentSeason]);
+  const cupFixtures = useMemo(() => argentineCupSchedule(argentineCup), [argentineCup]);
+  const fixtureDays = useMemo(() => new Map<string,number|undefined>([
+    ...seasonFixtures.map(({id,round}) => [id,scheduledRoundDay(leagueName,currentSeason,round)] as const),
+    ...cupFixtures.map(({id,day})=>[id,day] as const)
+  ]), [seasonFixtures,leagueName,currentSeason,cupFixtures]);
   const totalRounds = seasonFixtures.at(-1)!.round;
   // A roster release can invalidate the old stored plan. Keep its normalized
   // replacement stable so the checkpoint effect settles after that release.
@@ -560,6 +570,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const standings = calculateStandings(effectiveTeams, results, results.length === seasonFixtures.length ? finalTable : undefined);
   const userStanding = standings.find((standing) => standing.teamId === selectedTeam.id);
   const outstanding = remainingFixtures(seasonFixtures, results);
+  const regularCupWindow = argentineCupRegularWindow(cupEnabled,argentineCup,outstanding,id=>fixtureDays.get(id));
+  const cupNext = pendingArgentineCupFixtures(argentineCup);
+  const cupDue = cupEnabled && cupNext.length > 0 && regularCupWindow.length === 0;
 
   function fixtureArenaInfo(fixture: Fixture) {
     const home = getTeam(fixture.homeTeamId, effectiveTeams);
@@ -607,6 +620,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }) : standardTicketPrice;
   const nextFixture = outstanding.find((fixture) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id);
   const currentRound = outstanding[0]?.round ?? totalRounds;
+  const cupCheckpoint = cupEnabled && (cupDue || regularCupWindow.length<outstanding.length
+    && (!nextFixture || !regularCupWindow.some(f=>f.id===nextFixture.id)));
+  const pendingCupClub = cupNext.find(f=>f.homeTeamId===selectedTeam.id||f.awayTeamId===selectedTeam.id);
+  const activeCupClub = cupDue ? pendingCupClub : undefined;
   const currentRoundFixtures = seasonFixtures.filter((fixture) => fixture.round === currentRound);
   const conferenceTables = isNabl ? nablTables(standings, results) : null;
   const post = conferenceTables ? nablPostseason(conferenceTables, playoffResults, results)
@@ -654,6 +671,11 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     });
   }, [employment, hasCareer]);
   const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select' && activeView !== 'Manager Setup';
+  useEffect(()=>{
+    if(!careerOpen||!cupEnabled||argentineCup||pendingMatch||isSimulating)return;
+    const cup=freezeArgentineCup(currentSeason,rngSeed,effectiveTeams,seasonFixtures,results);
+    if(cup)setCareerHistory(history=>saveArgentineCup(history,cup));
+  },[careerOpen,cupEnabled,argentineCup,pendingMatch,isSimulating,currentSeason,rngSeed,effectiveTeams,seasonFixtures,results]);
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   // Read-only: achievements are worked out from the career and kept outside it.
   const championId = champion?.standing.teamId;
@@ -803,7 +825,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     && contractNegotiationOpen(currentOffer, phoneClock, market) ? currentOffer.playerId : undefined;
   const clubFixtures = useMemo(() => seasonFixtures.filter(fixture =>
     fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id), [seasonFixtures, selectedTeam.id]);
-  const fixtureTurnarounds = clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
+  const datedClubFixtures=useMemo(()=>cupEnabled?[...clubFixtures,...cupFixtures.filter(f=>f.homeTeamId===selectedTeam.id||f.awayTeamId===selectedTeam.id)]
+    .sort((a,b)=>(fixtureDays.get(a.id)??0)-(fixtureDays.get(b.id)??0)):clubFixtures,[cupEnabled,clubFixtures,cupFixtures,selectedTeam.id,fixtureDays]);
+  const fixtureTurnarounds = cupEnabled ? new Map(datedClubFixtures.flatMap((f,i)=>{
+    const previous=i>0?fixtureDays.get(datedClubFixtures[i-1].id):undefined,day=fixtureDays.get(f.id);
+    return day!==undefined&&previous!==undefined&&day>previous?[[f.id,day-previous-1] as const]:[];
+  })) : clubFixtureTurnarounds(leagueName, currentSeason, clubFixtures);
   const lastManagedPostseasonDay = [...playoffResults].reverse().find(game => involvesClub(game) && validPostseasonCondition(game.postseasonCondition))?.postseasonCondition?.day
     ?? fixtureDays.get(clubFixtures.at(-1)?.id ?? '');
   const nextPostseasonCondition = nextPlayoffFixture ? postseasonCondition(careerHistory.postseasonConditionVersion,
@@ -828,7 +855,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const trainingFixtureWindows = useMemo(() => {
     const windows = new Map<string, number[]>();
     let prior: number | undefined;
-    for (const fixture of clubFixtures) {
+    for (const fixture of datedClubFixtures) {
       const day = fixtureDays.get(fixture.id);
       if (day !== undefined) {
         windows.set(fixture.id, trainingPrepDays(day, prior));
@@ -836,15 +863,16 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       }
     }
     return windows;
-  }, [clubFixtures, fixtureDays]);
-  const nextTrainingDates = nextFixture ? trainingFixtureWindows.get(nextFixture.id) : undefined;
+  }, [datedClubFixtures, fixtureDays]);
+  const prepFixture=activeCupClub??nextFixture;
+  const nextTrainingDates = prepFixture ? trainingFixtureWindows.get(prepFixture.id) : undefined;
   const detailedThisFixture = Boolean(detailedTraining?.enabled && nextTrainingDates);
-  const fixturesWithDates = clubFixtures.flatMap(fixture => {
+  const fixturesWithDates = datedClubFixtures.flatMap(fixture => {
     const day = fixtureDays.get(fixture.id);
     if (day === undefined) return [];
     const home = fixture.homeTeamId === selectedTeam.id;
     const other = getTeam(home ? fixture.awayTeamId : fixture.homeTeamId, effectiveTeams);
-    return [{ day, label: (home ? 'vs ' : 'at ') + other.name }];
+    return [{ day, label: (isArgentineCupFixture(fixture.id)?'Cup · vs ':home?'vs ':'at ') + other.name }];
   });
   const firstRegular = fixturesWithDates[0]?.day;
   const lastRegular = fixturesWithDates.at(-1)?.day;
@@ -864,10 +892,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     ? detailedTraining.offseason.through : (offseasonBlock?.start ?? 0) - 1;
   const trainingMin = firstRegular !== undefined ? firstRegular - MATCH_DAY : 0;
   const trainingMax = Math.max(offseasonBlock?.end ?? seasonEndDay ?? trainingMin, playoffToday ?? trainingMin);
-  const matchTrainingDate = nextFixture && fixtureDays.get(nextFixture.id);
+  const matchTrainingDate = prepFixture && fixtureDays.get(prepFixture.id);
   const trainingToday = champion && offseasonBlock ? Math.min(offseasonBlock.end, Math.max(offseasonBlock.start, offseasonThrough + 1))
     : champion && datedPostseason && seasonEndDay !== undefined ? seasonEndDay
-    : playoffToday ?? nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
+    : playoffToday ?? (cupDue && !activeCupClub ? cupNext[0]?.day : undefined) ?? nextTrainingDates?.[Math.floor(nextTrainingDates.length * routine.day / MATCH_DAY)] ?? matchTrainingDate
       ?? Math.min(trainingMax, (lastRegular ?? trainingMin) + 1);
   // Date-based field assignments survive quick simulation, reloads and season boundaries.
   useEffect(() => {
@@ -939,11 +967,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     season: currentSeason, today: trainingToday, league: leagueName, mode: calendarMode, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
     fixture: pendingMatch
-      ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
+      ? { id:pendingMatch.fixtureId, round: (activeCupClub ?? nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
           homeTeamId: pendingMatch.match.home.team.id, awayTeamId: pendingMatch.match.away.team.id, neutralVenue: pendingMatch.match.neutralVenue }
-      : nextFixture ?? nextPlayoffFixture,
-    previousFixture: nextFixture && clubFixtures.filter((fixture) => fixture.round < nextFixture.round).at(-1),
-    followingFixture: futureClubFixtures[1],
+      : activeCupClub ?? nextFixture ?? nextPlayoffFixture,
+    previousFixture: prepFixture && datedClubFixtures.filter(f=>(fixtureDays.get(f.id)??Infinity)<(fixtureDays.get(prepFixture.id)??-Infinity)).at(-1),
+    followingFixture: activeCupClub ? datedClubFixtures.find(f=>(fixtureDays.get(f.id)??-Infinity)>(fixtureDays.get(activeCupClub.id)??Infinity)) : futureClubFixtures[1],
+    dateFor: cupEnabled ? id=>fixtureDays.get(id) : undefined,
+    cup: Boolean(activeCupClub||pendingMatch&&isArgentineCupFixture(pendingMatch.fixtureId)),
     recoveryFixture, recoveryFollowing: recoveryFor(futureClubFixtures[1]?.id),
     detailed: detailedThisFixture,
     meeting: nextBoardMeeting ? { ...nextBoardMeeting, name:directorFor(selectedTeam.id,nextBoardMeeting.role).name }
@@ -1206,7 +1236,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: recordAppointmentWelcome(openingBoardHistory(establishMarketBaseline({
         ...createEmptyCareerHistory(), managerProfile:readManagerProfile(managerProfile), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, postseasonConditionVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
-        competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),team,1,openingRoutine.department),
+        competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1,
+        ...(leagueForClub(team.id)==='APL'?{argentineCupVersion:1 as const}:{}) }, team), team, 1, []),team,1,openingRoutine.department),
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
@@ -1448,6 +1479,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handleAdvanceDay(action: MeetingAction = 'Advance', agenda?: MeetingAgenda) {
+    if(cupCheckpoint){setActiveView('Argentine cup');return;}
     if (simulationLock.current || pendingMatch || !preparationDue || routine.day>=MATCH_DAY) return;
     const changed = nextFixture && resolveDirectorMeeting(activeDirectorOffice, { season:currentSeason,fixtureId:nextFixture.id,
       day:routine.day },action,meetingEvidence,agenda);
@@ -1497,7 +1529,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
     const day = postseason?.day ?? regularDay;
     const rival = (id: string) => prepareRival(squadForRound(getTeam(id, state.clubs), state.marketHistory,
-      currentSeason, regularDay === undefined ? undefined : fixture.round), state.rivalWorkload, currentSeason, day, { injuries: true });
+      currentSeason, regularDay === undefined ? undefined : isArgentineCupFixture(fixture.id)?currentRound:fixture.round), state.rivalWorkload, currentSeason, day, { injuries: true });
     const home = homeIsUser && prepared ? { team: prepared.team, rotation: lineup }
       : rival(fixture.homeTeamId);
     const away = awayIsUser && prepared ? { team: prepared.team, rotation: lineup }
@@ -1529,7 +1561,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     match.kits = fixtureKits(home.team,away.team,currentSeason,fixture.id,careerHistory.fixtureUniforms);
     const venue = fixture.neutralVenue ? undefined : venueAt(state.arenas?.[home.team.id] ?? openingArena(),
       home.team, leagueName, day ?? arenaDay);
-    const gate = homeIsUser && fixtureDays.has(fixture.id)
+    const gate = homeIsUser && !fixture.neutralVenue && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
         }), venue?.levels.seating, venue?.site.extraSeats, leagueName, recentGateForm(state.gateFormResults, selectedTeam.id), venue && bookedTheme(venue, fixture, currentSeason, home.team, leagueName), rngSeed) : undefined;
@@ -1599,7 +1631,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         recoverySlots: datedRecovery + practice.filter(({ focus }) => focus === 'Conditioning').length,
         regulationMinutes: regulationPeriods(match.competitionRulesId) * quarterLength(match.competitionRulesId) } : undefined, played);
     const development = applyPostGameDevelopment(condition.team, lineup,state.marketHistory.peakForecastVersion===1?{season:currentSeason,fixtureId,box:played}:undefined);
-    const clubGames = state.clubGames + 1;
+    const cupMatch=isArgentineCupFixture(fixtureId);
+    const clubGames = state.clubGames + Number(!cupMatch);
     const settledRoom = recordedMinutes ? settleRoom(team, development.team, state.communications, currentSeason,
       clubGames, fixtureId, recordedMinutes, (result.homeScore > result.awayScore) === (side === 'home'), intervalSettlement(result.intervalTalks))
       : { team: development.team, communications: state.communications };
@@ -1608,7 +1641,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       // Only a newly settled game on the new engine can award match evidence.
       if ((match.engineVersion ?? 0) >= 8) settledRoom.team = settleAbilityEvidence(settledRoom.team, played, currentSeason, fixtureId);
     }
-    if (newSocial && clubGames % 4 === 0) {
+    if (newSocial && !cupMatch && clubGames % 4 === 0) {
       const history = { ...state.marketHistory, gmCommunications: settledRoom.communications };
       settledRoom.communications = recurringContacts({
         team: settledRoom.team, department: preparedRoutine.department, tactics: match[side].tactics,
@@ -1619,7 +1652,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     // Keep the same market clock for quick, live, halftime and batched fixtures.
     // A completed rival bid must change the lineups used by the rest of this batch.
     const fixture = clubFixtures[clubGames - 1];
-    if (fixture?.id === fixtureId && tradeWindowOpen({ round: fixture.round, history: state.marketHistory })) {
+    if (!cupMatch && fixture?.id === fixtureId && tradeWindowOpen({ round: fixture.round, history: state.marketHistory })) {
       const nextRound = clubFixtures[clubGames]?.round;
       const changed = advanceTransfers({
         team: settledRoom.team, clubs: competitionClubs, round: fixture.round,
@@ -1664,7 +1697,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function handlePlayToHalftime(playoff = false, live = false) {
-    const fixtures = playoff ? pendingPlayoffs : outstanding;
+    if(!playoff&&cupCheckpoint){setActiveView('Argentine cup');return;}
+    const fixtures = playoff ? pendingPlayoffs : regularCupWindow;
     const index = fixtures.findIndex(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId].includes(selectedTeam.id));
     if (index < 0 || pendingMatch || (playoff && outstanding.length > 0)) return;
     runSimAction(() => {
@@ -1710,6 +1744,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     runSimAction(() => {
       const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pendingMatch.gate, undefined, result);
       settled.result.fixtureId = pendingMatch.fixtureId;
+      if(isArgentineCupFixture(pendingMatch.fixtureId)){
+        if(!completeCupGame(settled.result,settled.state))return;
+        setPendingMatch(null);setActiveView('Argentine cup');return;
+      }
       const previousRegular = results.map(game => compactRecording(game, currentSeason));
       const previousPlayoffs = playoffResults.map(game => compactRecording(game, currentSeason));
       setResults(playoff ? previousRegular : [...previousRegular, settled.result]);
@@ -1726,6 +1764,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       const { match, preparedRoutine, playoff } = pendingMatch;
       const settled = settleFixture(pendingMatch.fixtureId, match, preparedRoutine, createBatchState(false), pendingMatch.gate, pace);
       if (modernFixtures) settled.result.fixtureId = pendingMatch.fixtureId;
+      if(isArgentineCupFixture(pendingMatch.fixtureId)){
+        if(!completeCupGame(settled.result,settled.state))return;
+        setPendingMatch(null);setActiveView('Argentine cup');return;
+      }
       if (playoff) setPlayoffResults([...playoffResults, settled.result]);
       else setResults([...results, settled.result]);
       commitBatchState(settled.state);
@@ -1733,6 +1775,36 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       setActiveView('Results');
     });
   }
+
+  // All cup games, CPU or managed, use the same real start/settle pathway.
+  // Persist the independent receipt before leaving the match; never touch league arrays.
+  function completeCupGame(result:SimulatedGameResult,state:ReturnType<typeof createBatchState>){
+    const fixture=cupNext.find(f=>f.id===result.fixtureId);
+    const next=fixture&&settleArgentineCupGame(argentineCup,result,fixture.day);
+    if(!next)return false;
+    commitBatchState(state);
+    setCareerHistory(history=>saveArgentineCup(history,next));
+    return true;
+  }
+  function handleCupFixture(fixture:ArgentineCupFixture,live:boolean){
+    if(!cupDue||pendingMatch||simulationLock.current||isSimulating||employment?.outOfWork
+      ||!cupNext.some(f=>f.id===fixture.id&&f.day===cupNext[0]?.day))return;
+    runSimAction(()=>{
+      const state=createBatchState(false);
+      const {match,preparedRoutine,trainingLog,gate,directorOffice,governor}=startFixture(fixture,state,live);
+      if(live&&preparedRoutine){
+        if(trainingLog!==detailedTrainingLog)setCareerHistory(history=>({...history,teamTrainingLog:trainingLog}));
+        setPendingMatch({fixtureId:fixture.id,playoff:false,match,preparedRoutine,
+          live:startLiveCoaching(match,match.home.team.id===selectedTeam.id?'home':'away',true)});
+        return;
+      }
+      const settled=settleFixture(fixture.id,match,preparedRoutine,{...state,trainingLog,directorOffice,governorOffice:governor},gate);
+      if(completeCupGame({...settled.result,fixtureId:fixture.id},settled.state))setActiveView('Argentine cup');
+    });
+  }
+  const cupWorkbench=()=> <ArgentineCupWorkbench key={currentSeason} cup={argentineCup} season={currentSeason}
+    clubs={effectiveTeams} clubId={selectedTeam.id} due={cupDue} busy={isSimulating||Boolean(pendingMatch)||Boolean(employment?.outOfWork)}
+    advance={()=>{if(!cupDue)playRegular(regularCupWindow,'Advanced to cup checkpoint.');}} play={handleCupFixture}/>;
 
   function commitBatchState(state: ReturnType<typeof createBatchState>) {
     setCareerHistory(previous => {
@@ -1774,6 +1846,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   async function advanceSeriesSeason(fixtures: Fixture[], includePlayoffs: boolean, notice: string) {
     if (simulationLock.current || pendingMatch) return;
+    if(cupEnabled){
+      const bounded=argentineCupRegularWindow(true,argentineCup,fixtures,id=>fixtureDays.get(id));
+      const stopped=bounded.length!==fixtures.length;
+      fixtures=bounded;
+      if(stopped){includePlayoffs=false;notice='Paused at the Argentine Cup checkpoint.';}
+      if(cupDue||!fixtures.length&&stopped){setActiveView('Argentine cup');return;}
+    }
     simulationLock.current = true;
     setIsSimulating(true);
     setNablProgress(fixtures.length ? `${leagueName} regular season: 0 of ${fixtures.length} fixtures` : `${leagueName} postseason`);
@@ -1850,6 +1929,12 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
   function playRegular(fixtures: Fixture[], notice: string) {
+    if(cupEnabled){
+      const bounded=argentineCupRegularWindow(true,argentineCup,fixtures,id=>fixtureDays.get(id));
+      if(bounded.length!==fixtures.length)notice='Paused at the Argentine Cup checkpoint.';
+      fixtures=bounded;
+      if(cupDue||!fixtures.length){setActiveView('Argentine cup');return;}
+    }
     if (fixtures.length === 0) return;
     if (modernFixtures && fixtures.length > 24) { void advanceSeriesSeason(fixtures, false, notice); return; }
     runSimAction(() => {
@@ -1875,6 +1960,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   function handleSimulateSeasonEnd() {
     if (champion) return;
+    if(cupDue){setActiveView('Argentine cup');return;}
     if (modernFixtures) { void advanceSeriesSeason(outstanding, true, `${leagueName} season complete.`); return; }
     runSimAction(() => {
       const regular = simulateFixturesBatch(outstanding, createBatchState());
@@ -2017,10 +2103,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   }
 
 
-  const latestAdvanceDate = careerPhase === 'Regular Season' && nextFixture && boardFixtureDate !== undefined ? lastRegular
+  const cupCalendarLimit = cupEnabled && regularCupWindow.length<outstanding.length
+    ? (argentineCup ? (cupNext[0]?.day??Infinity)-1 : fixtureDays.get(seasonFixtures.filter(f=>f.round===17).at(-1)?.id??'')) : undefined;
+  const latestAdvanceDate = careerPhase === 'Regular Season' && nextFixture && boardFixtureDate !== undefined
+    ? cupCheckpoint?undefined:cupCalendarLimit!==undefined&&lastRegular!==undefined?Math.min(lastRegular,cupCalendarLimit):lastRegular
     : careerPhase === 'Offseason' && !boardFinal?.outOfWork ? offseasonBlock?.end : undefined;
 
   async function advanceCalendar(target: number) {
+    if(cupCheckpoint){setActiveView('Argentine cup');return;}
     if (simulationLock.current || pendingMatch || employment?.outOfWork || latestAdvanceDate === undefined
       || !Number.isSafeInteger(target) || target <= trainingToday || target > latestAdvanceDate) return;
     if (careerPhase === 'Offseason') {
@@ -2042,7 +2132,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         fixtureId: meeting.fixtureId, slot: meeting.day, label,
       });
     }
-    const plan = planCalendarAdvance({ today: trainingToday, target, lastDay: latestAdvanceDate, fixtures: outstanding,
+    const plan = planCalendarAdvance({ today: trainingToday, target, lastDay: latestAdvanceDate, fixtures: regularCupWindow,
       dateFor: fixture => fixtureDays.get(fixture.id), decisions });
     if (!plan) return;
     simulationLock.current = true;
@@ -2058,7 +2148,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         state = batch.state;
       }
       const simulated = new Set(plan.games.map(fixture => fixture.id));
-      const next = futureClubFixtures.find(fixture => !simulated.has(fixture.id));
+      const next = futureClubFixtures.find(fixture => !simulated.has(fixture.id) && (!cupEnabled||regularCupWindow.some(f=>f.id===fixture.id)));
       const fixtureDay = next && fixtureDays.get(next.id);
       const dates = next && trainingFixtureWindows.get(next.id);
       if (plan.undated || !next || fixtureDay === undefined || !dates) {
@@ -2264,7 +2354,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         </div>
         {saveStatus}
         <HalfTimeScreen match={pendingMatch.match} clubId={selectedTeam.id} pace={mySide.tactics.pace} venue={arenaLine} busy={isSimulating}
-          stage={(pendingMatch.playoff ? isPlayInGame(pendingMatch) ? 'Play-In' : 'Playoffs' : 'Regular season') + (pendingMatch.match.neutralVenue ? ' · Neutral court' : '')}
+          stage={(isArgentineCupFixture(pendingMatch.fixtureId)?'Argentine Cup':pendingMatch.playoff ? isPlayInGame(pendingMatch) ? 'Play-In' : 'Playoffs' : 'Regular season') + (pendingMatch.match.neutralVenue ? ' · Neutral court' : '')}
           actionRef={halftimeActionRef} onPlay={pace => handleFinishPending(pace)} />
       </main>
     );
@@ -2308,7 +2398,9 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     meetingDue: boardMeetingDue || briefingDue, regularGamesLeft: outstanding.length, championDecided: Boolean(champion), view: activeView,
   });
   const tomorrow = calendar.days[1];
-  const continueAction: ContinueAction | null = continueKind === 'advance' ? {
+  const continueAction: ContinueAction | null = cupCheckpoint&&!pendingMatch&&!employment?.outOfWork
+    ? {label:cupDue?'Go to Argentine Cup':'Go to cup checkpoint',detail:cupDue?'Cup fixtures are separate from the league.':'Finish earlier regular-season fixtures first.',onPress:()=>setActiveView('Argentine cup'),disabled:isSimulating}
+    : continueKind === 'advance' ? {
     label: calendarMode === 'weekly' ? 'Advance One Day' : 'Advance Prep Slot', disabled: isSimulating, onPress: () => handleAdvanceDay(),
     detail: tomorrow ? `Next: ${tomorrow.date !== undefined ? fixtureDate(tomorrow.date) : tomorrow.weekday} · ${tomorrow.label}` : undefined,
   } : continueKind === 'meeting' ? (briefingDue
@@ -2402,7 +2494,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
               onClick={()=>boundedNavigation?setViewportNavGroup(previous=>previous===group.name?null:group.name):setCollapsedGroups(previous=>toggleSidebarGroup(previous,group.name))}>
               <span>{group.name}</span><span className="gm-nav-group-arrow" aria-hidden="true">⌄</span>
             </button>
-            {group.items.filter(item => isNabl || !['College Basketball', 'Draft Room'].includes(item.label)).map(item => {
+            {group.items.filter(item => (isNabl || !['College Basketball', 'Draft Room'].includes(item.label)) && (item.label!=='Argentine cup'||cupEnabled)).map(item => {
               const Icon = item.icon;
               const isActive = activeView === item.label;
               return (
@@ -2512,7 +2604,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           </details>
         )}
         {dashboardShows('Advance date') && advanceCalendarPanel}
-        {dashboardShows('Match day') && (
+        {dashboardShows('Match day') && cupCheckpoint && cupWorkbench()}
+        {dashboardShows('Match day') && !cupCheckpoint && (
           <MatchDayPanel
             currentRound={currentRound}
             remainingRegularGames={outstanding.length}
@@ -2961,6 +3054,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             openTactics={() => setActiveView('Tactics')}
           />
         )}
+        {activeView === 'Argentine cup' && cupEnabled && cupWorkbench()}
         {activeView === 'League' && <LeagueScreen
             league={leagueName}
             teams={effectiveTeams}

@@ -3,10 +3,11 @@
 ## Official evidence
 
 - [Asociación de Clubes format, 2026/27](https://webadc.gesdeportiva.es/laliga/formato): 18-club double round robin (17 fixtures per half, 34 total); early-April cup for the four highest clubs at the end of the first half; previous league champion versus last cup winner in the late-January Super Cup; All-Star date 8 January; postseason top 12, top four byes, best of five except best-of-seven finals; 17th versus 18th best-of-five survival series, losing club descends. The official wording is the basis for eligibility, not official names, graphics, fixtures, rosters or statistics in the fictional game.
+- [AdC 2026/27 assembly confirmation](https://webadc.gesdeportiva.es/lfb/noticia/52356/asamblea-general-ordinaria-se-confirmo-el-formato-de-competencia-de-la-temporada-2026-27) confirms the cup's first-half qualification, April event and league windows.
 - [Official 2026/27 guide](https://webadc.gesdeportiva.es/laliga/noticia/53784/ya-esta-disponible-la-guia-oficial-2026-27).
 - [AdC 2024/25 general regulations, art. 62 and 65](https://www.laliganacional.com.ar/uploadsarchivos/rln2425.pdf#page=28): nine senior registrations without foreign-player limit, three U21, unlimited minors, 12 game-day players; specific training-club U23 eligibility. These are historical, not verified 2026/27 registration rules. Do not enforce the quotas until the current regulations are obtained.
 
-## This draft's scope
+## First draft's engine scope
 
 The version-1 cup module independently freezes qualification from the 153 identified completed first-round fixtures, using the same final-table tie-break method as the game (a simulated classification convention, not a claim of a newly verified AdC tie-break). The qualification field may not be recalculated from the second-half table. Two neutral single-elimination semifinals (simulated 1–4 and 2–3 bracket), then a neutral final. A first-Friday/Saturday April template reserves the date window; it is a game-design convention, not real tournament dates. All outcomes come from the shared match engine or an explicitly settled valid fixture. The CPU helper runs a stable fixture-specific RNG to prevent rerolls; full scores and box scores are returned, with a compact result receipt archived independently.
 
@@ -21,3 +22,9 @@ The optional versioned `CareerHistory.argentineCups` extension retains distinct 
 5. Build 17/18 survival series and a real second tier with promotion/membership, not an empty relegation label or disappearing team; current fictional city set includes mismatches. Plan new-season fictional replacements for Oliva, Vicente López and third CABA club while preserving existing career club IDs/assets. Add Super Cup from genuine prior-season trophy receipts, handling same-club double winner only after verifying rules. All-Star, international/FIBA windows, current youth registration and current tie-break verification remain separate.
 
 No real club brands, player likenesses or licensed fixture list added.
+
+## Playable workbench candidate
+
+The stacked draft enables this explicit version only in new APL careers; old and non-APL saves are unchanged. The existing fictional weekly regular calendar remains in place (not represented as an official 2026–27 calendar). Friday/Saturday cup fixtures have their own dated slots and cannot be skipped by normal fast-forward, season-end, or calendar advance. The first-half checkpoint freezes results before further progression. Managed and AI cup games use the normal shared App start/settle engine so actual preparation, rotation, fatigue, injuries, development, morale and staff effects apply. Neutral games do not receive a simulated home gate. Cup fixtures do not increment regular-game transfer/board progress or league wins. The cup workbench has a separate champion honour and actual both-team numeric box score receipts, independently saved. The regular-calendar redesign to match real month-by-month cadence, lower-tier playout, cup-specific broadcast archive, cup prize money and broader office celebration remain follow-ups; no invented cup purse.
+
+Calendar integration contract: only actual cup fixtures returned by `argentineCupSchedule` carry `calendarPurpose: {version:1,purposes:[{kind:'cup',label:'Argentine Midseason Cup'}]}`; the date window before qualification is an event reminder, not a fixture. No shared Fixture declaration was changed in this stack so a separate wider calendar-purpose candidate can integrate it structurally.

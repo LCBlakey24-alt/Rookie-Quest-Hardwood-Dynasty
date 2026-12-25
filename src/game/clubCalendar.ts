@@ -17,7 +17,9 @@ type CalendarInput = {
   clubs: Team[];
   fixture?: CalendarFixture;
   followingFixture?: CalendarFixture;
-  previousFixture?: Pick<CalendarFixture, 'round'>;
+  previousFixture?: Pick<CalendarFixture, 'round'|'id'>;
+  dateFor?: (id:string)=>number|undefined;
+  cup?:boolean;
   inProgress?: boolean;
   detailed?: boolean;
   meeting?: { fixtureId: string; day: number; name: string; title?: string; date?: number };
@@ -29,15 +31,17 @@ type CalendarInput = {
   postseason?: { today: number; fixtureDay?: number };
 };
 
-export function buildClubCalendar({ season, today, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly', postseason }: CalendarInput) {
-  const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
-    league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
+export function buildClubCalendar({ season, today, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly', postseason, dateFor, cup }: CalendarInput) {
+  const dayFor = (entry: Pick<CalendarFixture, 'round'|'id'> | undefined) =>
+    league && phase === 'Regular Season' && entry ? (entry.id && dateFor ? dateFor(entry.id) : undefined)
+      ?? scheduledRoundDay(league, season, entry.round) : undefined;
   const datedPostseason = phase === 'Playoffs' && postseason;
   const matchDate = datedPostseason ? datedPostseason.fixtureDay : dayFor(fixture);
   const rest = restBetweenFixtures(dayFor(previousFixture), matchDate);
   const beforeNext = restBetweenFixtures(matchDate, dayFor(followingFixture));
   const currentDay = inProgress ? MATCH_DAY : routine.day;
   const position = datedPostseason ? `Playoffs · ${fixture ? prepDayLabel(currentDay,'fixture')+' · ' : ''}${fixtureDate(datedPostseason.today)}`
+    : cup && fixture ? `Argentine Cup · ${prepDayLabel(currentDay,'fixture')}`
     : fixture && mode === 'fixture'
     ? `${phase === 'Playoffs' ? 'Playoffs · ' : ''}Round ${fixture.round} · ${prepDayLabel(currentDay, mode)}`
     : fixture

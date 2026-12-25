@@ -8,12 +8,15 @@ const mod=file=>v.ssrLoadModule('/src/'+file+'.ts');
 const {competitions,fixturesForLeague}=await mod('data/competitions');
 const {calculateStandings}=await mod('game/calculateStandings');
 const {freezeArgentineCup,argentineCupDays,pendingArgentineCupFixtures,settleArgentineCupGame,
-  simulateArgentineCupGame,argentineCupHonour,readArgentineCup,readArgentineCupArchive,saveArgentineCup}=await mod('game/argentineCup');
+  simulateArgentineCupGame,argentineCupHonour,readArgentineCup,readArgentineCupArchive,saveArgentineCup,argentineCupRegularWindow}=await mod('game/argentineCup');
 const {createEmptyCareerHistory}=await mod('types/careerSave');
 const {makeLocalSeasonSave,encodeLocalSeasonSave,decodeLocalSeasonSave}=await mod('game/localSave');
 const {defaultTactics}=await mod('game/tactics');
 const {defaultRoutine}=await mod('game/managerRoutine');
 const {nationalPostseason}=await mod('game/nationalPostseason');
+const {scheduledRoundDay}=await mod('game/fixtureCalendar');
+const {startMatch}=await mod('game/simulateGame');
+const {createSeededRng}=await mod('game/rng');
 const {teams,id:rules}=competitions.APL;
 const season=1,seed=157;
 const fixtures=fixturesForLeague('APL',season);
@@ -108,4 +111,33 @@ test('actual match engine scores and boxes, persisted through the native save co
   assert.equal(cup.games.length,3);
   assert.ok(argentineCupHonour(cup));
   assert.equal(saveArgentineCup(history,cup),history);
+});
+
+test('cup dates never collide with the existing regular schedule; every enabled bulk path halts at both checkpoints',()=>{
+ for(let year=1;year<=35;year++){
+  const fs=fixturesForLeague('APL',year),days=argentineCupDays(year);
+  assert.ok(fs.every(f=>![days.semifinal,days.final].includes(scheduledRoundDay('APL',year,f.round))));
+ }
+ const dayFor=id=>scheduledRoundDay('APL',1,fixtures.find(f=>f.id===id)?.round);
+ assert.equal(argentineCupRegularWindow(false,undefined,fixtures,dayFor).length,306);
+ assert.equal(argentineCupRegularWindow(true,undefined,fixtures,dayFor).length,153);
+ let cup=freeze();
+ const window=argentineCupRegularWindow(true,cup,fixtures.filter(f=>f.round>17),dayFor);
+ assert.ok(window.length>0&&window.length<153);
+ assert.ok(window.every(f=>dayFor(f.id)<argentineCupDays(1).semifinal));
+ for(let i=0;i<3;i++){const [f]=pendingArgentineCupFixtures(cup);cup=finish(cup,f,f.homeTeamId);}
+ assert.equal(argentineCupRegularWindow(true,cup,fixtures,dayFor).length,306);
+});
+
+test('pending genuine managed cup fixture restores only under an enabled matching unplayed bracket',()=>{
+ const cup=freeze(),fixture=pendingArgentineCupFixtures(cup)[0],home=teams.find(t=>t.id===fixture.homeTeamId),away=teams.find(t=>t.id===fixture.awayTeamId);
+ const match=startMatch(home,away,{competitionRulesId:rules,neutralVenue:true,rng:createSeededRng(35)});
+ const pending={fixtureId:fixture.id,playoff:false,match,preparedRoutine:defaultRoutine};
+ const history=saveArgentineCup({...createEmptyCareerHistory(),competitionRulesId:rules,argentineCupVersion:1},cup);
+ const reload=h=>decodeLocalSeasonSave(encodeLocalSeasonSave(makeLocalSeasonSave(first,defaultTactics,[],home.id,'Balanced',null,home,[],[],seed,0,
+  {currentSeason:season,careerPhase:'Regular Season',careerHistory:h},defaultRoutine,pending)));
+ assert.equal(reload(history).pendingMatch.fixtureId,fixture.id);
+ assert.equal(reload({...history,argentineCupVersion:undefined}).pendingMatch,null);
+ const completed=finish(cup,fixture,fixture.homeTeamId);
+ assert.equal(reload(saveArgentineCup(history,completed)).pendingMatch,null);
 });

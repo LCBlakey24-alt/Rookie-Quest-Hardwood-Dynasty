@@ -7,6 +7,7 @@ import { normalisePartners } from './sponsorDeals';
 import { packBrowserSave, unpackBrowserSave } from './savePacking';
 import { gameStorage } from './gameStorage';
 import { restorePendingMatch, type PendingMatch } from './managedMatch';
+import { isArgentineCupFixture, pendingArgentineCupFixtures, readArgentineCupArchive } from './argentineCup';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import { normaliseRoutine, type ManagerRoutine } from './managerRoutine';
 import { defaultTactics, type TacticalSettings } from './tactics';
@@ -313,6 +314,15 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
   if (sourceVersion >= SAVE_VERSION && !isCareerHistory(save.careerHistory)) return null;
   const history = isCareerHistory(save.careerHistory) ? save.careerHistory : createEmptyCareerHistory();
   const currentSeason = normaliseSeasonNumber(save.currentSeason);
+  if(history.argentineCups!==undefined)history.argentineCups=readArgentineCupArchive(history.argentineCups).filter(c=>c.season<=currentSeason);
+  if(history.argentineCupVersion!==1)delete history.argentineCupVersion;
+  const currentCup=history.argentineCups?.find(c=>c.season===currentSeason);
+  const pendingCup=isArgentineCupFixture(save.pendingMatch?.fixtureId);
+  const cupFixture=pendingCup&&pendingArgentineCupFixtures(currentCup).find(f=>f.id===save.pendingMatch?.fixtureId);
+  const validCupPending=!pendingCup||Boolean(history.argentineCupVersion===1&&cupFixture&&save.pendingMatch
+    && !save.pendingMatch.playoff&&save.pendingMatch.match?.neutralVenue===true
+    && save.pendingMatch.match?.competitionRulesId==='apl-world-v1'
+    && save.pendingMatch.match?.home?.team?.id===cupFixture.homeTeamId&&save.pendingMatch.match?.away?.team?.id===cupFixture.awayTeamId);
   if(history.managerProfile!==undefined){
     const profile=readManagerProfile(history.managerProfile);
     if(profile && profile.startSeason<=currentSeason && profile.ledgerSeason<=currentSeason) history.managerProfile=profile;
@@ -350,8 +360,8 @@ function migrateSave(save: Partial<LocalSeasonSave>): LocalSeasonSave | null {
     savedAt: save.savedAt ?? new Date().toISOString(),
     trainingFocus: isTrainingFocus(save.trainingFocus) ? save.trainingFocus : DEFAULT_TRAINING_FOCUS,
     managerRoutine: normaliseRoutine(save.managerRoutine),
-    pendingMatch: restorePendingMatch(save.pendingMatch, save.selectedTeamId ?? DEFAULT_TEAM_ID,
-      save.pendingMatch?.playoff ? (Array.isArray(save.playoffResults) ? save.playoffResults : []) : save.results),
+    pendingMatch: validCupPending?restorePendingMatch(save.pendingMatch, save.selectedTeamId ?? DEFAULT_TEAM_ID,
+      save.pendingMatch?.playoff ? (Array.isArray(save.playoffResults) ? save.playoffResults : []) : save.results):null,
   };
 }
 

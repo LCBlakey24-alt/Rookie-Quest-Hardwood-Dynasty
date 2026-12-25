@@ -16,9 +16,11 @@ const DAY_MS = 86_400_000;
 export const ARGENTINE_CUP_NAME = 'Argentine Midseason Cup';
 export const ARGENTINE_CUP_RULE_VERSION = 1 as const;
 
+export type ArgentineCupBoxRow = { playerId: string; playerName: string; minutes: number; points: number; rebounds: number; assists: number };
 export type ArgentineCupGameReceipt = Pick<SimulatedGameResult,
   'homeTeamId' | 'awayTeamId' | 'homeScore' | 'awayScore' | 'winnerTeamId'> & {
   fixtureId: string; neutralVenue: true; competitionRulesId: typeof RULES;
+  box?: { home: ArgentineCupBoxRow[]; away: ArgentineCupBoxRow[] };
 };
 export type ArgentineCupSeason = {
   version: typeof ARGENTINE_CUP_RULE_VERSION;
@@ -30,6 +32,7 @@ export type ArgentineCupSeason = {
 };
 export type ArgentineCupFixture = Fixture & {
   neutralVenue: true; day: number; stage: 'Semifinal' | 'Final';
+  calendarPurpose: {version:1;purposes:[{kind:'cup';label:string}]};
 };
 export type ArgentineCupHonour = {
   id: string; season: number; clubId: string; runnerUpId: string; fixtureId: string;
@@ -104,14 +107,53 @@ function fixturesForCup(cup: ArgentineCupSeason): ArgentineCupFixture[] {
   const semifinal = (id: number, homeTeamId: string, awayTeamId: string): ArgentineCupFixture => ({
     id: `apl-cup-v1-s${cup.season}-semi-${id}`, round: 1, homeTeamId, awayTeamId,
     neutralVenue: true, day: days.semifinal, stage: 'Semifinal',
+    calendarPurpose:{version:1,purposes:[{kind:'cup',label:ARGENTINE_CUP_NAME}]},
   });
   const fixtures = [semifinal(1, first, fourth), semifinal(2, second, third)];
   const winners = fixtures.map(f => cup.games.find(g => g.fixtureId === f.id)?.winnerTeamId);
   if (winners[0] && winners[1]) fixtures.push({
     id: `apl-cup-v1-s${cup.season}-final`, round: 2, homeTeamId: winners[0], awayTeamId: winners[1],
     neutralVenue: true, day: days.final, stage: 'Final',
+    calendarPurpose:{version:1,purposes:[{kind:'cup',label:ARGENTINE_CUP_NAME}]},
   });
   return fixtures;
+}
+
+function readBoxRows(value: unknown, total: number): ArgentineCupBoxRow[] | undefined {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 20) return;
+  const rows: ArgentineCupBoxRow[] = [];
+  for (const r of value) {
+    if (!r || typeof r !== 'object' || typeof r.playerId !== 'string' || !r.playerId || typeof r.playerName !== 'string'
+      || !r.playerName || !points(r.minutes) || !points(r.points) || !points(r.rebounds) || !points(r.assists)
+      || rows.some(x => x.playerId === r.playerId)) return;
+    rows.push({ playerId: r.playerId, playerName: r.playerName, minutes: r.minutes, points: r.points, rebounds: r.rebounds, assists: r.assists });
+  }
+  return rows.reduce((n,r) => n+r.points,0) === total ? rows : undefined;
+}
+function readBox(value: unknown, homeScore: number, awayScore: number) {
+  if (!value || typeof value !== 'object') return;
+  const raw = value as { home?: unknown; away?: unknown };
+  const home = readBoxRows(raw.home, homeScore), away = readBoxRows(raw.away, awayScore);
+  return home && away ? {home,away} : undefined;
+}
+
+export function isArgentineCupFixture(id: unknown): id is string {
+  return typeof id === 'string' && /^apl-cup-v1-s[1-9][0-9]*-(?:semi-[12]|final)$/.test(id);
+}
+export function argentineCupSchedule(value: unknown) {
+  const cup = readArgentineCup(value);
+  return cup ? fixturesForCup(cup) : [];
+}
+/** Stop every bulk/advance route before a qualification checkpoint or due cup day.
+ * Once the separate final is settled, the full remaining regular schedule becomes available. */
+export function argentineCupRegularWindow(enabled: boolean, value: unknown, fixtures: readonly Fixture[],
+  dateFor: (id: string) => number | undefined) {
+  if (!enabled) return [...fixtures];
+  const cup = readArgentineCup(value);
+  if (!cup) return fixtures.filter(f => f.round <= HALF);
+  const due = pendingArgentineCupFixtures(cup)[0]?.day;
+  if (due === undefined) return [...fixtures];
+  return fixtures.filter(f => (dateFor(f.id) ?? Infinity) < due);
 }
 
 /** Read only valid versioned records, including strict fixture identity, winners and chronological bracket. */
@@ -128,7 +170,8 @@ export function readArgentineCup(value: unknown): ArgentineCupSeason | undefined
     const f = fixturesForCup(cup).find(f => f.id === g.fixtureId && !cup.games.some(done => done.fixtureId === f.id));
     if (!f || g.neutralVenue !== true || g.competitionRulesId !== RULES || !scoreMatches(g, f)) return;
     cup = { ...cup, games: [...cup.games, { fixtureId: f.id, homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId,
-      homeScore: g.homeScore, awayScore: g.awayScore, winnerTeamId: g.winnerTeamId, neutralVenue: true, competitionRulesId: RULES }] };
+      homeScore: g.homeScore, awayScore: g.awayScore, winnerTeamId: g.winnerTeamId, neutralVenue: true, competitionRulesId: RULES,
+      ...(readBox(g.box,g.homeScore,g.awayScore) ? { box: readBox(g.box,g.homeScore,g.awayScore)! } : {}) }] };
   }
   return cup;
 }
@@ -145,10 +188,11 @@ export function settleArgentineCupGame(value: unknown, result: SimulatedGameResu
   const fixture = pendingArgentineCupFixtures(cup).find(f => f.id === result.fixtureId);
   if (!fixture || day < fixture.day || result.competitionRulesId !== RULES || result.neutralVenue !== true
     || !scoreMatches(result, fixture)) return;
+  const box = readBox({home:result.homeBoxScore,away:result.awayBoxScore},result.homeScore,result.awayScore);
   return { ...cup, games: [...cup.games, {
     fixtureId: fixture.id, homeTeamId: result.homeTeamId, awayTeamId: result.awayTeamId,
     homeScore: result.homeScore, awayScore: result.awayScore, winnerTeamId: result.winnerTeamId,
-    neutralVenue: true, competitionRulesId: RULES,
+    neutralVenue: true, competitionRulesId: RULES, ...(box ? {box} : {}),
   }] };
 }
 

@@ -127,6 +127,7 @@ export type CareerHistory = {
   campResults?: CampResult[];
   gmCommunications?: GMCommunications;
   /** Optional, independently versioned Argentine cup; legacy careers do not opt in automatically. */
+  argentineCupVersion?: 1;
   argentineCups?: import('../game/argentineCup').ArgentineCupSeason[];
   titleCelebrations?: import('../game/titleCelebration').TitleCelebration[];
   renewalTalk?: import('../game/renewalTalks').RenewalTalk;
