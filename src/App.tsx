@@ -39,7 +39,8 @@ import { ArenaInterior } from './components/ArenaInterior';
 import { ArenaOperationsPanel } from './components/ArenaOperationsPanel';
 import { heldSpots, offersFor, requestLine, settleSponsorNegotiations, sponsorNegotiations, type Market as SponsorMarket } from './game/sponsorDeals';
 import { PartnerDealsContext, type PartnerDeals } from './components/partnerDeals';
-import { openingArena, closeArenaNight, arenaCapacity, events as arenaEvents } from './game/arenaOperations';
+import { isThemeNight, themeNights } from './game/themeNights';
+import { openingArena, closeArenaNight, arenaCapacity, bookedTheme, events as arenaEvents } from './game/arenaOperations';
 import type { ReactNode } from 'react';
 import { FixtureBriefing } from './components/FixtureBriefing';
 import { ClubWordmark } from './components/ClubWordmark';
@@ -135,6 +136,7 @@ import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
 import { InboxScreen } from './components/InboxScreen';
 import { ControllerHints, ControllerPromptBar } from './components/ControllerHints';
+import { ReportIssueButton } from './components/ReportIssue';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
 import { addNamedCareer, checkpointCareer, namedSaveError, openNamedCareer, readSelectedCareer, useLegacyCareer, type CareerSelection } from './game/namedSaves';
 import { LeagueScreen } from './components/LeagueScreen';
@@ -913,7 +915,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const meetingEvidence = employment ? directorMeetingEvidence(selectedTeam,employment,academyMinutes) : undefined;
   const shortTurnaround = clearDays !== undefined && clearDays < 3;
   const calendar = buildClubCalendar({
-    season: currentSeason, league: leagueName, mode: calendarMode, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
+    season: currentSeason, today: trainingToday, league: leagueName, mode: calendarMode, phase: careerPhase, routine: pendingMatch?.preparedRoutine ?? routine,
     trainingFocus, team: selectedTeam, clubs: effectiveTeams,
     fixture: pendingMatch
       ? { round: (nextFixture ?? nextPlayoffFixture)?.round ?? currentRound,
@@ -1508,7 +1510,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const gate = homeIsUser && fixtureDays.has(fixture.id)
       ? runGate(fixture, currentSeason, home.team, away.team, ticketPriceFor(careerHistory.matchdayTicket, {
           season: currentSeason, clubId: selectedTeam.id, fixtureId: fixture.id,
-        }), venue?.levels.seating, venue?.site.extraSeats, leagueName, recentGateForm(state.gateFormResults, selectedTeam.id)) : undefined;
+        }), venue?.levels.seating, venue?.site.extraSeats, leagueName, recentGateForm(state.gateFormResults, selectedTeam.id), venue && bookedTheme(venue, fixture, currentSeason, home.team, leagueName), rngSeed) : undefined;
     match.presentation = matchPresentation(home.team, away.team, match.kits, venue?.site.grade, venue?.levels, gate && gate.attendance / gate.seats);
     const directorOffice = prepared ? resolveDirectorMeeting(state.directorOffice,
       { season:currentSeason,fixtureId:fixture.id,day:MATCH_DAY },'Advance') ?? state.directorOffice : state.directorOffice;
@@ -2130,6 +2132,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             {careerDifficulties.map(level=><option key={level}>{level}</option>)}
           </select><small>{difficultyDescriptions[setupDifficulty]} No rating or luck bonuses.</small></label>
           <ControllerHints back />
+          <ReportIssueButton screen="Team selection" />
           {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
           {setupError && <p role="alert">{setupError}</p>}
         </div>
@@ -2162,13 +2165,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
   const arenaBooking = arena.booking?.fixtureId === pendingMatch?.fixtureId && arena.booking?.season === currentSeason ? arena.booking : undefined;
   const arenaLine = pendingMatch && !pendingMatch.playoff && !pendingMatch.match.neutralVenue && pendingMatch.match.home.team.id === selectedTeam.id
-    ? <><p className="muted">{pendingMatch.gate && 'Attendance ' + pendingMatch.gate.attendance.toLocaleString() + ' / '}{arenaCapacity(selectedTeam, leagueName, arena.levels.seating,arena.site.extraSeats).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p><ArenaInterior levels={arena.levels}/></> : null;
+    ? <><p className="muted">{pendingMatch.gate && 'Attendance ' + pendingMatch.gate.attendance.toLocaleString() + ' / '}{arenaCapacity(selectedTeam, leagueName, arena.levels.seating,arena.site.extraSeats).toLocaleString()} seats{arenaBooking && ' · ' + arenaEvents[arenaBooking.event].name}</p>{arenaBooking && isThemeNight(arenaBooking.event) && <div className="arena-theme-night" style={{ borderColor:themeNights[arenaBooking.event].accent }}><strong>{arenaEvents[arenaBooking.event].name}</strong><span>{selectedTeam.name}</span></div>}<ArenaInterior levels={arena.levels}/></> : null;
   if (pendingMatch?.live) {
     const { match, live } = pendingMatch;
     return <PartnerDealsContext.Provider value={partnerDeals}><main className="content-area halftime-screen live-coaching-page club-branded" style={clubThemeProperties(selectedTeam)}>
       <div className="live-match-workspace">
       <ClubCalendar calendar={calendar} compact />
-      <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
+      <div className="hd-match-header-actions"><button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button><ReportIssueButton screen="Live match" /></div>
       {saveStatus}
       {arenaLine}
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
@@ -2229,6 +2232,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           <ClubCalendar calendar={calendar} compact />
           <button className="secondary-action" onClick={() => openMainMenu()}>Main menu</button>
           <button className="secondary-action" onClick={() => handleExportSave()}>Export Save</button>
+          <ReportIssueButton screen="Half-time" />
         </div>
         {saveStatus}
         <HalfTimeScreen match={pendingMatch.match} clubId={selectedTeam.id} pace={mySide.tactics.pace} venue={arenaLine} busy={isSimulating}
@@ -2411,7 +2415,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {userStanding && <dl className="gm-club-record">
             <div><dt title="Wins and losses">Record</dt><dd>{userStanding.wins}–{userStanding.losses}</dd></div>
           </dl>}
-          <GMPhone onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]} replayTeams={effectiveTeams}
+          <GMPhone reportScreen={activeView} onOpenTransfers={openTransferMarket} onOpenTalk={openTalk} homeRef={phoneHome} messages={messages} history={careerHistory} team={selectedTeam} games={[...results, ...playoffResults]} replayTeams={effectiveTeams}
             staff={departmentMembers(routine.department)} clock={phoneClock} dayLabel={calendarMode === 'weekly' ? WEEK_DAYS[routine.day] : calendar.days[0]?.weekday ?? 'Fixture prep'}
             market={market} collegeSeed={collegeSeed} worldProgress={results.length / seasonFixtures.length}
             onOpenRecruitment={(name) => {
@@ -2799,14 +2803,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             options={nextTicketFixture ? ticketOptions.flatMap(price => {
               const venue = venueAt(arena,selectedTeam,leagueName,fixtureDays.get(nextTicketFixture.id) ?? arenaDay);
               const gate = runGate(nextTicketFixture, currentSeason, selectedTeam, getTeam(nextTicketFixture.awayTeamId, effectiveTeams), price,
-                venue.levels.seating, venue.site.extraSeats, leagueName, recentGateForm(results, selectedTeam.id));
+                venue.levels.seating, venue.site.extraSeats, leagueName, recentGateForm(results, selectedTeam.id), bookedTheme(venue,nextTicketFixture,currentSeason,selectedTeam,leagueName));
               return gate ? [gate] : [];
             }) : []}
             forecast={price => {
               if (!nextTicketFixture) return undefined;
               const venue = venueAt(arena,selectedTeam,leagueName,fixtureDays.get(nextTicketFixture.id) ?? arenaDay);
               return runGate(nextTicketFixture,currentSeason,selectedTeam,getTeam(nextTicketFixture.awayTeamId,effectiveTeams),price,
-                venue.levels.seating,venue.site.extraSeats,leagueName,recentGateForm(results,selectedTeam.id));
+                venue.levels.seating,venue.site.extraSeats,leagueName,recentGateForm(results,selectedTeam.id), bookedTheme(venue,nextTicketFixture,currentSeason,selectedTeam,leagueName));
             }} currentPrice={confirmedTicketPrice} locked={isSimulating || Boolean(pendingMatch)}
             onPrice={(fixtureId: string, price: TicketPrice) => {
               if (simulationLock.current || pendingMatch) return;

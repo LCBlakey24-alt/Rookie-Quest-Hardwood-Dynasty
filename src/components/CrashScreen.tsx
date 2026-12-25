@@ -1,4 +1,5 @@
 import React from 'react';
+import { ReportIssueButton } from './ReportIssue';
 import { desktopBridge } from '../game/gameStorage';
 import { problemReport, saveProblemReport, type SavedReport } from '../problemReport';
 
@@ -54,6 +55,7 @@ export class GameErrorBoundary extends React.Component<Props, State> {
           <div className="hd-crash-actions">
             <button type="button" className="hd-crash-main" id="hd-crash-restart" data-controller-primary autoFocus
               onClick={() => window.location.reload()}>Restart Game</button>
+            <ReportIssueButton screen="Crash screen" />
             <button type="button" id="hd-crash-copy" onClick={() => void this.copy()}>Copy Problem Report</button>
             {desktop && <button type="button" id="hd-crash-folder" onClick={() => void this.openFolder()}>Open Saves Folder</button>}
             {desktop && <button type="button" id="hd-crash-quit" onClick={() => desktop.quit()}>Quit to Desktop</button>}

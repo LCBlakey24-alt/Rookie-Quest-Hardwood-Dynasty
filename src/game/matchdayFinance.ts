@@ -1,5 +1,7 @@
 import { clubArena } from '../data/clubCulture';
 import { arenaCapacity } from './arenaOperations';
+import { seededDrawKey } from './competitionRules';
+import { themeDemandBoost, type ThemeNight } from './themeNights';
 import { leaguePrestige } from './leaguePrestige';
 import type { SimulatedGameResult } from './simulateGame';
 import type { LeagueKey } from '../data/competitions';
@@ -64,7 +66,7 @@ export function confirmTicketPrice(history: CareerHistory, next: Fixture | undef
 
 /** Fictional demand and capacity: deterministic and independent of game simulation RNG. */
 export function runGate(fixture: Fixture, season: number, club: Team, opponent: Team, price: TicketPrice, seating = 1, extraSeats = 0,
-  league: LeagueKey = 'BSBL', recentWinRate = .5): GateReceipt | undefined {
+  league: LeagueKey = 'BSBL', recentWinRate = .5, theme?: ThemeNight, eventSeed?: number): GateReceipt | undefined {
   if (fixture.neutralVenue || fixture.homeTeamId !== club.id || fixture.awayTeamId !== opponent.id || !isTicketPrice(price)) return undefined;
   const seats = arenaCapacity(club, league, seating, extraSeats);
   const homeInterest = Math.max(-.20, Math.min(.20, (club.reputation - 68) * .009));
@@ -73,7 +75,12 @@ export function runGate(fixture: Fixture, season: number, club: Team, opponent: 
   const formInterest = Math.max(-.06, Math.min(.06, (recentWinRate - .5) * .12));
   const demand = ticketDemand(price);
   // High prices retain less absolute demand even for popular clubs.
-  const interest = (homeInterest + awayInterest + leagueInterest + formInterest) * (price > 26 ? demand / .49 : 1);
+  const expectedBoost = themeDemandBoost(theme);
+  // An event promotion quote is an estimate. Actual gate uplift is repeatable for a
+  // saved fixture but variable, using a dedicated stream rather than match RNG.
+  const crowdRoll = eventSeed === undefined ? .5 : seededDrawKey([eventSeed, season, fixture.id, club.id].join('/'), 'theme/crowd') / 0xffffffff;
+  const eventInterest = expectedBoost * (.05 + 1.9 * crowdRoll);
+  const interest = (homeInterest + awayInterest + leagueInterest + formInterest + eventInterest) * (price > 26 ? demand / .49 : 1);
   // Establish demand from the club's opening local fan pool, independent of purchased seats.
   // A sold-out club can have unmet demand; an expansion only admits more of that existing crowd.
   const fanPool = arenaCapacity(club, league, 1, 0);

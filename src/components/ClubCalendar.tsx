@@ -7,12 +7,13 @@ type Calendar = ReturnType<typeof buildClubCalendar>;
 
 function CalendarDaysList({ days, mode }: Pick<Calendar, 'days' | 'mode'>) {
   return <ol className="gm-calendar-days" tabIndex={0} aria-label={mode === 'fixture' ? 'Current and upcoming fixture slots' : 'Today and the next six days'}>
-    {days.map(({ weekday, shortLabel, today, kind, label, date, meeting, meetingTitle }, index) => (
+    {days.map(({ weekday, shortLabel, today, kind, label, date, meeting, meetingTitle, holidays }, index) => (
       <li key={index} aria-current={today ? (mode === 'fixture' ? 'step' : 'date') : undefined} data-kind={kind}
-        title={`${weekday}: ${label}${meeting ? ` · ${meetingTitle ?? 'Board'}: ${meeting}` : ''}`}>
+        title={`${weekday}: ${label}${meeting ? ` · ${meetingTitle ?? 'Board'}: ${meeting}` : ''}${holidays.length ? ' · '+holidays.map(event=>event.name).join(', ') : ''}`}>
         <strong>{date === undefined ? <abbr title={weekday}>{shortLabel}</abbr>
           : <time dateTime={fixtureIsoDate(date)}>{fixtureDate(date)}</time>}{today && <small>{mode === 'fixture' ? 'Now' : 'Today'}</small>}</strong>
         <span>{label}</span>
+        {holidays.length > 0 && <span className="gm-calendar-holiday" style={{ color: holidays[0].accent }} title={holidays.map(event=>event.name).join(', ')}>✦ {holidays.map(event=>event.name).join(' / ')}</span>}
         {meeting && <span className="gm-calendar-meeting">{meetingTitle ?? 'Board'}: {meeting}</span>}
       </li>
     ))}
@@ -46,18 +47,19 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcu
       content.style.removeProperty('--gm-calendar-height');
     };
   }, [compact]);
-  const { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount } = calendar;
+  const { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount, holidayHint } = calendar;
   const header = <><CalendarDays size={17} aria-hidden="true" /><strong>Season {season} · {position}</strong></>;
   const match = matchDate !== undefined && <span className="gm-calendar-fixture-date">
     Next game <time dateTime={fixtureIsoDate(matchDate)}>{fixtureDate(matchDate, true)}</time>
     {rest === 'Back-to-back' ? ' · Back-to-back' : beforeNext === 'Back-to-back' ? ' · Next game the following day' : ''}
   </span>;
+  const holiday = holidayHint && <span className="gm-calendar-holiday" style={{ color: holidayHint.accent }} title={holidayHint.name}>✦ {holidayHint.name} · <time dateTime={fixtureIsoDate(holidayHint.date)}>{fixtureDate(holidayHint.date)}</time></span>;
   const staffDeadline = staffDeadlineCount > 0 && <span className="gm-calendar-note gm-calendar-deadline">
     Season end: {staffDeadlineCount} staff {staffDeadlineCount === 1 ? 'deal ends' : 'deals end'}
     {openStaff && <button type="button" className="gm-calendar-review" aria-current={currentShortcut === 'staff' ? 'page' : undefined} onClick={openStaff}>Review staff deals</button>}
   </span>;
   if (compact) return <details className="gm-calendar gm-calendar-compact">
-    <summary className="gm-calendar-header">{header}{match}<span className="gm-calendar-note">{days[0]?.meeting ? `${days[0].meetingTitle ?? 'Board'}: ${days[0].meeting}` : days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
+    <summary className="gm-calendar-header">{header}{match}{holiday}<span className="gm-calendar-note">{days[0]?.meeting ? `${days[0].meetingTitle ?? 'Board'}: ${days[0].meeting}` : days[0]?.label}</span><span className="gm-calendar-expand">Calendar</span></summary>
     <CalendarDaysList days={days} mode={mode} />
     {staffDeadline}
   </details>;
@@ -66,6 +68,7 @@ export function ClubCalendar({ calendar, openSchedule, openStaff, currentShortcu
     <div className="gm-calendar-header">
       {header}
       {match}
+      {holiday}
       {openSchedule && <button type="button" className="gm-calendar-open" aria-current={currentShortcut === 'schedule' ? 'page' : undefined} onClick={openSchedule}>Full schedule</button>}
     </div>
     {days.length > 0 && <CalendarDaysList days={days} mode={mode} />}

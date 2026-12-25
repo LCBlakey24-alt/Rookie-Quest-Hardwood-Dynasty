@@ -1,4 +1,5 @@
 import type { LeagueKey } from '../data/competitions';
+import { themesOnDate, themeNights, nextThemeDate } from './themeNights';
 import { fixtureDate, scheduledRoundDay, restBetweenFixtures } from './fixtureCalendar';
 import type { TrainingFocus } from '../components/TrainingScreen';
 import type { Fixture, Team } from '../types/basketball';
@@ -7,6 +8,7 @@ import { beginNextWeek, FOCUS_LABELS, MATCH_DAY, PRACTICE_SLOTS, prepDayLabel, r
 type CalendarFixture = Pick<Fixture, 'round' | 'homeTeamId' | 'awayTeamId' | 'neutralVenue'> & { id?: string };
 type CalendarInput = {
   season: number;
+  today?: number;
   league?: LeagueKey;
   phase: 'Regular Season' | 'Playoffs' | 'Offseason';
   routine: ManagerRoutine;
@@ -27,7 +29,7 @@ type CalendarInput = {
   postseason?: { today: number; fixtureDay?: number };
 };
 
-export function buildClubCalendar({ season, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly', postseason }: CalendarInput) {
+export function buildClubCalendar({ season, today, league, phase, routine, trainingFocus, team, clubs, fixture, followingFixture, previousFixture, inProgress, detailed, meeting, recoveryFixture, recoveryFollowing, staffDeadlineCount=0, mode = 'weekly', postseason }: CalendarInput) {
   const dayFor = (entry: Pick<CalendarFixture, 'round'> | undefined) =>
     league && phase === 'Regular Season' && entry ? scheduledRoundDay(league, season, entry.round) : undefined;
   const datedPostseason = phase === 'Playoffs' && postseason;
@@ -62,6 +64,7 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
       ? matchDate - MATCH_DAY + offset : day === MATCH_DAY ? dayFor(scheduled) : hasMeeting ? meeting.date : undefined;
     return {
       date,
+      holidays: themesOnDate(team.nation, date).map(event => ({ name: themeNights[event].name.replace(/ night(?: \(.*\))?$/, ''), accent: themeNights[event].accent })),
       weekday: prepDayLabel(day, datedPostseason?'fixture':mode),
       shortLabel: datedPostseason || mode === 'fixture' ? (day === MATCH_DAY ? 'Match' : `Prep ${day + 1}`) : WEEK_DAYS[day].slice(0, 3),
       today: index === 0, kind, label,
@@ -72,5 +75,6 @@ export function buildClubCalendar({ season, league, phase, routine, trainingFocu
   const note = inProgress ? 'Match in progress' : !fixture
     ? phase === 'Offseason' ? 'New fixtures begin next season' : 'No club fixture confirmed'
     : followingFixture || currentDay === 0 ? null : 'Calendar shown through the confirmed fixture';
-  return { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount };
+  const holidayHint = mode === 'fixture' || !days.length ? nextThemeDate(team.nation, today ?? (datedPostseason ? datedPostseason.today : matchDate)) : undefined;
+  return { season, position, days, note, mode, matchDate, rest, beforeNext, staffDeadlineCount, holidayHint };
 }
