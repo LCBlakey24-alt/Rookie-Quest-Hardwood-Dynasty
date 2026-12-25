@@ -13,6 +13,12 @@ const boards: Record<Code, { wide: number; high: number; under: number; target: 
   college: { wide: 1.829, high: 1.067, under: .152, target: [.61, .457], line: .051 },
   pro: { wide: 1.829, high: 1.067, under: .152, target: [.61, .457], line: .051 },
 };
+/** Cosmetic equipment, derived only from the saved venue grade and installed basket tier. */
+export function basketStyle(grade: number, make: number) {
+  const mount = grade < 1 ? 'wall' : grade < 2 ? 'ceiling' : 'portable';
+  return { mount, clear: make >= 5 } as const;
+}
+export type BasketVenue = { grade: number; wallX: number; roofY: number };
 export type StandColours = { pad: string; trim: string };
 export type StandPrints = { /** Partners on the padding. */ signs: THREE.Material[]; /** The clock above the board. */ clock: THREE.Texture };
 /** The clocks' coloured lights around the glass. */
@@ -34,7 +40,7 @@ export class Stand {
   private thickness = 0;
 
   /** `end` is 1 for the basket on the right of the picture and -1 for the other. `make` goes from 1 to 10. */
-  constructor(private readonly end: 1 | -1, make: number, code: Code, colours: StandColours, prints: StandPrints) {
+  constructor(private readonly end: 1 | -1, make: number, code: Code, colours: StandColours, prints: StandPrints, venue: BasketVenue) {
     const own = <T extends { dispose: () => void }>(item: T) => { this.owned.push(item); return item; };
     const solid = (color: string, roughness: number, metalness = 0) => own(new THREE.MeshStandardMaterial({ color, roughness, metalness }));
     this.group.position.set(end * 12.431, rimHeight, 0);
@@ -42,9 +48,12 @@ export class Stand {
     const { wide, high, under, target, line } = boards[code], top = high - under, floor = -rimHeight;
     const pad = solid(colours.pad, .62), steel = solid('#4a545f', .45, .15), dark = solid('#20272f', .6, .1), chrome = solid('#c4cbd2', .3, .3), orange = solid('#e8531a', .4, .1);
     const back = glassFace + .014, { group, head, iron } = this;
+    const style = basketStyle(venue.grade, make), fixed = style.mount !== 'portable';
+    group.name = 'basket-' + style.mount;
+    group.userData.basketStyle = style;
 
     // The board. Cheap ones are painted, better ones are clear, and the best are glass in an aluminium frame.
-    const board = new Workshop(), clear = make > 2, ink = solid(clear ? '#ffffff' : '#14181d', .5);
+    const board = new Workshop(), clear = style.clear, ink = solid(clear ? '#ffffff' : '#14181d', .5);
     const pane = own(clear ? new THREE.MeshStandardMaterial({ color: make > 4 ? '#dcebf0' : '#eef1ea', roughness: make > 4 ? .04 : .3, metalness: 0, transparent: true, opacity: make > 4 ? .13 : .3, depthWrite: false, side: THREE.DoubleSide })
       : new THREE.MeshStandardMaterial({ color: '#f4f5f2', roughness: .55 }));
     board.box(pane, [clear ? .013 : .024, high, wide], [glassFace + (clear ? .0065 : .012), top - high / 2, 0]);
@@ -78,6 +87,7 @@ export class Stand {
       board.box(yellow, [.017, .012, wide - line * 2 - .08], [x + .0055, top - line - .032, 0]);
     }
     const front = board.finish(own, true);
+    front.name = 'backboard-' + (clear ? 'glass' : 'opaque');
     front.traverse(piece => { if ((piece as THREE.Mesh).material === pane && clear) piece.renderOrder = 2; });
     head.add(front);
 
@@ -107,7 +117,8 @@ export class Stand {
     for (const mesh of [this.cord, this.knots]) { mesh.frustumCulled = false; mesh.castShadow = mesh === this.cord; head.add(mesh); }
 
     const body = new Workshop(), arms = new Workshop();
-    if (make < 5) this.post(body, arms, { pad, steel, dark }, make, floor, back);
+    if (style.mount === 'wall') this.wallMount(body, { steel, dark, chrome }, venue.wallX - 12.431, back, top);
+    else if (style.mount === 'ceiling') this.ceilingMount(body, { steel, dark, chrome }, venue.roofY - rimHeight, back, top);
     else this.portable(body, arms, { pad, steel, dark, chrome }, make, floor, back, top);
     // A clock on every basket from the first glass one. The dearest are made as one piece with the stand.
     if (make > 4) {
@@ -115,12 +126,14 @@ export class Stand {
       const shell = new THREE.Mesh(own(new THREE.BoxGeometry(whole ? w : .16, h, w)), [face, face, dark, dark, whole ? face : dark, whole ? face : dark]);
       shell.position.set(x, y, 0);
       head.add(shell);
-      for (const s of whole ? [1, -1] : [0]) arms.bar(steel, [x, y - h / 2, s * .2], [x, .35, s * .2], .05, 4);
+      for (const s of whole ? [1, -1] : [0]) arms.bar(steel, [x, y - h / 2, s * .2], [fixed ? 1.1 : x, fixed ? top + .36 : .35, fixed ? .38 : s * .2], .05, 4);
       arms.box(dark, [whole ? w + .03 : .19, .025, w + .03], [x, y + h / 2 + .012, 0]).box(dark, [whole ? w + .03 : .19, .025, w + .03], [x, y - h / 2 - .012, 0]);
     }
-    group.add(body.finish(own, true));
-    // The arms turn a little about the top of the mast.
-    this.pivot.set(make < 5 ? 2.9 : 4.35, make < 5 ? -.4 : -.7, 0);
+    const support = body.finish(own, true);
+    support.name = 'basket-support';
+    group.add(support);
+    // Building-mounted baskets keep the board/support fixed; the existing ring and net still animate.
+    this.pivot.set(fixed ? 0 : 4.35, fixed ? 0 : -.7, 0);
     const carried = arms.finish(own, true);
     head.add(carried);
     const rocking = new THREE.Group();
@@ -129,11 +142,11 @@ export class Stand {
     rocking.add(head);
     group.add(rocking);
     this.rock = rocking;
+    this.fixed = fixed;
 
     // Partners on the padding, facing the court and both sides.
     const [sign] = prints.signs, sheet = sign && own(new THREE.PlaneGeometry(1, .25));
-    if (sheet) for (const [size, x, y, z, turned] of make < 5 ? [[.5, 2.618, floor + 1.25, 0, -Math.PI / 2], [1.5, 3.75, floor + .3, .505, 0], [1.5, 3.75, floor + .3, -.505, Math.PI]]
-      : [[.86, 3.585, floor + 1.45, 0, -Math.PI / 2], [1.62, 4.75, floor + .52, .606, 0], [1.62, 4.75, floor + .52, -.606, Math.PI]]) {
+    if (sheet && !fixed) for (const [size, x, y, z, turned] of [[.86, 3.585, floor + 1.45, 0, -Math.PI / 2], [1.62, 4.75, floor + .52, .606, 0], [1.62, 4.75, floor + .52, -.606, Math.PI]]) {
       const print = new THREE.Mesh(sheet, sign);
       print.scale.setScalar(size);
       print.position.set(x, y, z);
@@ -144,18 +157,32 @@ export class Stand {
   }
   private readonly rock: THREE.Group;
 
-  /** One padded post with a single arm, as a school or a community hall has. */
-  private post(body: Workshop, arms: Workshop, { pad, steel, dark }: Record<'pad' | 'steel' | 'dark', THREE.Material>, make: number, floor: number, back: number) {
-    body.box(steel, [.13, 2.75, .13], [2.9, floor + 1.375, 0]).box(dark, [2.1, .09, .9], [3.75, floor + .1, 0]).bar(steel, [2.96, floor + 1.5, 0], [4.55, floor + .2, 0], .07, 4);
-    body.box(pad, [.5, 1.95, .5], [2.87, floor + 1.02, 0], .05).box(pad, [1.75, .44, 1], [3.75, floor + .3, 0], .05);
-    for (const x of [2.95, 4.6]) for (const s of [1, -1]) body.add(dark, new THREE.CylinderGeometry(.07, .07, .05, 12), [x, floor + .07, s * .42], [Math.PI / 2, 0, 0]);
-    for (const s of [1, -1]) {
-      arms.bar(steel, [2.9, -.4, s * .09], [back + .05, .02, s * .2], .06, 4);
-      arms.bar(steel, [2.9, -.32, s * .09], [back + .05, .55, s * .2], .05, 4);
-      arms.bar(steel, [1.6, .16, s * .14], [1.75, -.16, s * .12], .035, 4);
+  private readonly fixed: boolean;
+
+  /** Wall-mounted frame: painted bracket plates, paired cantilevers and diagonal braces behind the board. */
+  private wallMount(body: Workshop, { steel, dark, chrome }: Record<'steel' | 'dark' | 'chrome', THREE.Material>, wall: number, back: number, top: number) {
+    const inner = wall - .18, high = top + 1.45, low = top + .5;
+    for (const z of [-.36, .36]) {
+      body.box(dark, [.14, 1.85, .32], [wall - .08, (high + low) / 2, z]);
+      body.bar(steel, [inner, high, z], [back + .10, top - .07, z], .10, 4);
+      body.bar(steel, [inner, low, z], [back + .10, .04, z], .10, 4);
+      body.bar(steel, [inner, high, z], [back + .10, .04, z], .065, 4);
+      body.box(chrome, [.18, top + .12, .08], [back + .08, top / 2, z]);
     }
-    arms.box(steel, [.1, .1, .34], [2.9, -.36, 0]);
-    if (make > 2) arms.box(pad, [1.2, .13, .52], [1.06, -.13, 0], .03, [0, 0, -.18]);
+    for (const y of [top - .07, .04]) body.bar(steel, [back + .08, y, -.7], [back + .08, y, .7], .065, 4);
+  }
+
+  /** A suspended frame meeting the hall's dedicated cross-beam rather than terminating in mid-air. */
+  private ceilingMount(body: Workshop, { steel, dark, chrome }: Record<'steel' | 'dark' | 'chrome', THREE.Material>, roof: number, back: number, top: number) {
+    for (const z of [-.38, .38]) {
+      body.box(dark, [.50, .16, .26], [1.1, roof - .43, z]);
+      body.bar(steel, [1.1, roof - .43, z], [1.1, top + .36, z], .13, 4);
+      body.bar(steel, [1.1, top + .36, z], [back + .08, top - .08, z], .10, 4);
+      body.bar(steel, [1.1, top + .36, z], [back + .08, .04, z], .09, 4);
+      body.box(chrome, [.18, top + .12, .08], [back + .08, top / 2, z]);
+    }
+    for (const y of [top + .36, roof - .65]) body.bar(steel, [1.1, y, -.38], [1.1, y, .38], .09, 4);
+    for (const y of [top - .08, .04]) body.bar(steel, [back + .08, y, -.7], [back + .08, y, .7], .065, 4);
   }
 
   /** A wheeled stand with a weighted base, two pairs of parallel arms and a ram that folds it away. */
@@ -203,7 +230,7 @@ export class Stand {
     const thick = Math.max(.0027, eye.distanceTo(this.group.position) * pixel * .42);
     if (moves.awake || was || Math.abs(thick - this.thickness) > this.thickness * .04) this.weave(thick);
     this.iron.rotation.z = moves.tilt;
-    this.rock.rotation.z = moves.sway / 3.6;
+    this.rock.rotation.z = this.fixed ? 0 : moves.sway / 3.6;
   }
 
   private weave(thick: number) {

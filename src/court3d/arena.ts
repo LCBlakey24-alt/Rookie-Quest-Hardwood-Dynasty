@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Fittings } from '../game/arenaFittings';
 import type { Vec } from '../game/courtStage';
 import type { Code } from '../game/officialSignals';
-import { Stand } from './basket';
+import { basketStyle, Stand } from './basket';
 import { buildCourtside } from './courtside';
 import { Crowd, type CrowdModel } from './crowd';
 import { hallKit, Workshop, type HallColours, type HallPrints, type Own } from './parts';
@@ -138,10 +138,16 @@ export function buildHall({ grade, fittings, code, ring, colours, prints, crowd 
     for (let x = -Math.floor(width / 5) * 5; x <= width; x += 5) beams.box(paint('#59626c', .6), [.22, .45, depth * 2], [x, tall - .25, 0]);
     ceiling.add(sheets, beams.finish(own));
   }
+  if (basketStyle(grade, fittings.baskets).mount === 'ceiling') {
+    // These two structural cross-members remain visible with the mounts, even when the roof is hidden by a high camera.
+    const mounts = new Workshop();
+    for (const end of [1, -1]) mounts.box(paint('#59626c', .6), [.28, .45, depth * 2], [end * (12.431 + 1.1), tall - .25, 0]);
+    group.add(mounts.finish(own));
+  }
   group.add(shop.finish(own));
 
   const baskets = ([1, -1] as const).map(end => {
-    const stand = own(new Stand(end, fittings.baskets, code, { pad: colours.body, trim: colours.trim }, { signs: signs.baskets, clock: prints.clock }));
+    const stand = own(new Stand(end, fittings.baskets, code, { pad: colours.body, trim: colours.trim }, { signs: signs.baskets, clock: prints.clock }, { grade, wallX: width - .15, roofY: tall }));
     group.add(stand.group);
     shiny.push(stand.group);
     return stand;
