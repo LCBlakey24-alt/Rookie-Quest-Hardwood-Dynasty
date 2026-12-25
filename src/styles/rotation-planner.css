@@ -18,3 +18,13 @@
  .manual-rotation-panel .rotation-manager-minutes small{line-height:1.1}
  .manual-rotation-panel .option-row{gap:.25rem;justify-content:flex-start}
 }
+
+/* Manual minutes keeps the coach recommendation and the rotation total in
+   the same header band on a short screen, instead of a second footer row. */
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+ :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .manual-rotation-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;align-items:center;gap:.15rem .35rem}
+ .manual-rotation-panel>.panel-header{grid-column:1;grid-row:1}
+ .manual-rotation-panel>.panel-header .eyebrow{display:none}
+ .manual-rotation-panel>small.muted{grid-column:2;grid-row:1;font-size:.75rem;line-height:1.15;margin:0}
+ .manual-rotation-panel>:is(.assistant-notes,.rotation-manager-table,.option-row){grid-column:1/-1}
+}
