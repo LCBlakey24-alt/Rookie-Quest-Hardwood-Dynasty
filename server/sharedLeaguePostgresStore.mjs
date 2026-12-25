@@ -28,6 +28,17 @@ function validState(s,id){
  if(members.some(m=>!uuid.test(m.account_id))||!members.some(m=>m.account_id===s.lobby.hostId))throw new Error('Invalid world members');
  keyed(members,memberKey);keyed(members.filter(m=>m.club_id!==null),m=>m.club_id);
  keyed(receiptsOf(s),receiptKey);keyed(fixturesOf(s),fixtureKey);
+ const timer=s.timedDays;
+ if(timer!==undefined){
+  if(!s.calendar||!Number.isSafeInteger(timer.minutes)||timer.minutes<5||timer.minutes>60||
+   (s.phase==='match'?(!Number.isSafeInteger(timer.deadlineAt)||timer.deadlineAt<0):timer.deadlineAt!==null))throw new Error('Invalid timed-day state');
+  if(timer.lastAdvance){
+   const a=timer.lastAdvance;
+   if(!Number.isSafeInteger(a.day)||!Number.isSafeInteger(a.deadlineAt)||a.deadlineAt<0||!Number.isSafeInteger(a.advancedAt)||a.advancedAt<0||
+    !['all-ready','deadline'].includes(a.reason)||(a.reason==='deadline'?a.advancedAt<a.deadlineAt:a.advancedAt>=a.deadlineAt)||
+    (s.phase==='match'?a.day!==s.calendar.day-1:a.day!==s.calendar.day)||s.phase==='lobby')throw new Error('Invalid timed-day advance receipt');
+  }
+ }
  const claimed=new Set(members.map(m=>m.club_id).filter(Boolean));
  const messages=s.managerMessages??[],blocks=s.managerBlocks??[];
  const participants=(a,b)=>a!==b&&claimed.has(a)&&claimed.has(b);
@@ -72,6 +83,19 @@ export function createSharedLeaguePostgresStore(pool){
     validState(next,worldId);validInvites(nextInvites);
     if(next.lobby.revision!==current.lobby.revision+1||next.lobby.hostId!==current.lobby.hostId||next.seed!==current.seed)throw new Error('Invalid next world revision or identity');
     equal(next.opening,current.opening,'Cannot change immutable opening');
+    if(current.phase!=='lobby'){
+     if(current.timedDays?.minutes!==next.timedDays?.minutes)throw new Error('Cannot change started world timing');
+     if(current.timedDays){
+      const advancing=next.phase!==current.phase||next.calendar?.day!==current.calendar?.day;
+      if(!advancing)equal(next.timedDays,current.timedDays,'Cannot change current deadline');
+      else {
+       const receipt=next.timedDays.lastAdvance;
+       if(!receipt||receipt.day!==current.calendar.day||receipt.deadlineAt!==current.timedDays.deadlineAt||
+        (next.phase==='match'&&(next.calendar.day!==current.calendar.day+1||next.timedDays.deadlineAt!==receipt.advancedAt+next.timedDays.minutes*60_000))||
+        (next.phase==='complete'&&(current.calendar.day!==current.calendar.lastDay||next.calendar.day!==current.calendar.day)))throw new Error('Invalid timed-day transition');
+      }
+     }
+    }
     // Private messages travel in the existing locked, server-only snapshot.
     // Old messages are immutable; a trusted adapter may append at most one.
     const oldMessages=current.managerMessages??[],newMessages=next.managerMessages??[];
