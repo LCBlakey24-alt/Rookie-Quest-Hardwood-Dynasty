@@ -3,6 +3,18 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version:'0.1.10',
+    title:'Plan every minute',
+    date:'2026-12-25',
+    pages:[{title:'Lineup and rotations',changes:[
+      'A regulation-proportioned court shows five starters with their planned minutes, and bench or reserve players can be swapped into the lineup.',
+      'Adjust a player’s minutes while redistributing remaining regulation minutes; the manual minutes list is paginated.',
+      'A rotation recommendation reflects the coaching staff’s knowledge, player skills, form, fatigue and workload.',
+      'Generate a minute-by-minute timeline, view each quarter and schedule eligible substitutions for a selected stint.',
+      'In live matches, injuries, foul-outs, workload limits, overtime and direct coaching can override the planned five.',
+    ]}],
+  },
+  {
     version:'0.1.9',
     title:'Expanded basketball playbook',
     date:'2026-12-25',

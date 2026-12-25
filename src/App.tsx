@@ -148,7 +148,6 @@ import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { LeagueLeadersPanel } from './components/LeagueLeadersPanel';
 import { openingManagedPreferences, type StyleApproach } from './game/playerRoleFit';
 import type { OffensiveRole } from './game/playerSkills';
-import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
 import { ScheduleScreen } from './components/ScheduleScreen';
@@ -2902,7 +2901,6 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onRotationChange={setRotationPlan}
             onTacticsChange={setTactics}
           />
-          <PlayerRolesPanel team={selectedTeam} tactics={tactics} onChange={setTactics} />
           </>
         )}
         {activeView === 'Schedule' && advanceCalendarPanel}

@@ -53,3 +53,17 @@
 }
 
 @media(max-height:500px) and (orientation:landscape){.lineup-board-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.lineup-full-court{width:min(100%,22rem)}.lineup-court-players>div{width:21%}.lineup-board button{padding:.1rem .2rem}.lineup-bench-row{grid-template-columns:1.5rem minmax(0,1fr) auto auto auto}.lineup-board button b{font-size:.72rem}.lineup-board button small{font-size:.62rem}.lineup-court-players button b{font-size:.66rem}.lineup-court-players button small{font-size:.60rem}.lineup-hint{font-size:.72rem}.lineup-board-heading h3{font-size:.84rem}.lineup-board-grid{gap:.35rem}}
+.lineup-side{display:grid;gap:.2rem;min-width:0}.lineup-side-tabs{display:flex;gap:.25rem;align-items:center}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+ :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .lineup-board{padding:.25rem .4rem;gap:.2rem;margin:0}
+ :root[data-text-size="100"] .club-branded .gm-career-view .tactics-screen[data-tactics-focus] .lineup-board button{min-height:44px;padding:.1rem .25rem}
+ :root[data-text-size="100"] .tactics-screen[data-tactics-focus] .lineup-board-heading{gap:.25rem}
+ :root[data-text-size="100"] .tactics-screen[data-tactics-focus] .lineup-hint{margin:0;line-height:1.1}
+ .lineup-side .lineup-bench,.lineup-side .lineup-reserves{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.15rem;margin:0}
+ .lineup-side :is(.lineup-bench,.lineup-reserves)>h4{grid-column:1;grid-row:1}
+ .lineup-side :is(.lineup-bench,.lineup-reserves)>.lineup-pages{grid-column:2;grid-row:1;justify-content:end}
+ .lineup-side :is(.lineup-bench-row,.lineup-reserves>div){grid-column:1/-1}
+ .lineup-side .lineup-pages button{min-width:44px}
+ .lineup-side .lineup-bench-row>button:not(:first-of-type),.lineup-side .lineup-reserves>div>button:last-child{min-width:44px}
+ .lineup-court-players button{min-width:44px}
+}
