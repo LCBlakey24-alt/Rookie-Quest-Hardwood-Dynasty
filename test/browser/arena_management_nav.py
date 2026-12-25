@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(os.environ.get('GAME_URL','http://127.0.0.1:4268/'))
     def button(name):return page.get_by_role('button',name=name,exact=True)
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','Arena Management'):button(name).click()
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Arena Management'):button(name).click()
     expect(page.get_by_role('heading',name='Arena Management',exact=True)).to_be_visible()
     expect(page.locator('.venue-office > header')).to_have_attribute('data-venue-grade','0')
     button('Arena development').click()

@@ -37,7 +37,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(60000)
         page.goto(URL)
         click = lambda name: page.get_by_role('button', name=name, exact=True)
-        for action in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+        for action in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
             click(action).tap()
         nav = page.get_by_role('navigation', name='Main navigation')
         menu = click('Career menu')
@@ -102,7 +102,7 @@ with sync_playwright() as pw:
     # window happens to be landscape and small.
     desktop = browser.new_page(viewport={'width': 915,'height': 412})
     desktop.goto(URL)
-    for action in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for action in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         desktop.get_by_role('button',name=action,exact=True).click()
     expect(desktop.get_by_role('navigation',name='Main navigation')).to_be_visible()
     expect(desktop.get_by_role('button',name='Career menu',exact=True)).not_to_be_visible()

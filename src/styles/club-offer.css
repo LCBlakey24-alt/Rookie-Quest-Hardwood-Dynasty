@@ -121,3 +121,11 @@
 .club-offer[data-offer-paged] .offer-kits .club-kit-studio { width: min(100%, 48rem); margin-inline:auto; }
 .club-offer[data-offer-paged] .offer-kits .club-kit-perspective { justify-content:center; }
 .club-offer[data-offer-paged] .offer-kits .kit-player-picker select { color:var(--ui-11); background:var(--ui-3); color-scheme:dark; min-height:2.2rem; padding:.25rem .45rem; }
+.offer-board-source { color:var(--ui-10); margin-bottom:.45rem!important; }
+.offer-venue-preview { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.9rem;align-items:center;margin-top:.5rem; }
+.offer-venue-preview img,.offer-venue-image {display:block;width:100%;max-height:230px;object-fit:contain;background:var(--ui-3);border-radius:.35rem;}
+.offer-venue-preview h3 {margin:.1rem 0;}
+.club-offer[data-offer-paged] .offer-allowances {grid-template-columns:repeat(3,minmax(0,1fr));}
+.club-offer[data-offer-paged] .offer-disclosure>.gm-job-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem 1rem;}
+.club-offer[data-offer-paged] .offer-disclosure>.gm-job-list>div {padding:.35rem 0;}
+@media(max-width:740px){.offer-venue-preview{grid-template-columns:1fr;}}

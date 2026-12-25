@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     url = os.environ.get('GAME_URL', 'http://127.0.0.1:4173/')
     seed_page = browser.new_page()
     seed_page.goto(url)
-    button(seed_page, 'New GM Career').click()
+    button(seed_page, 'New GM Career').click(); button(seed_page, 'Confirm manager profile').click()
     button(seed_page, 'View club offer: Bristol Breakers').click()
     button(seed_page, 'Accept job').click()
     open_slots(seed_page)

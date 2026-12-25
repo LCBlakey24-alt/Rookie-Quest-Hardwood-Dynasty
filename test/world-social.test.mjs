@@ -32,3 +32,68 @@ test('staff market has affordable media roles; better staff improve official pos
  const baseline=a.worldSocial.stories.find(s=>s.kind==='official'&&s.clubId===team.id),better=b.worldSocial.stories.find(s=>s.kind==='official'&&s.clubId===team.id);assert.ok(better.quality>baseline.quality);assert.ok(clubConfidence(team,b,1,[game],70).supporters>=clubConfidence(team,a,1,[game],70).supporters);
  assert.equal(clubConfidence(team,b,1,[game],70).board,70);
 });
+test('new appointment snapshots messages and fictional fan/player response without changing old saves or player morale',async()=>{
+ const {createManagerProfile,managerBackgrounds}=await vite.ssrLoadModule('/src/game/managerProfile.ts');
+ const profile=createManagerProfile({name:'Jordan Coach',age:35,background:'player',base:managerBackgrounds.player.base},1);
+ const seeded={...history,talentSeed:12345,managerProfile:profile};
+ const teamSnapshot=structuredClone(team);
+ const signed=recordAppointmentWelcome(seeded,team,1);
+ const stories=signed.worldSocial.stories;
+ const announcement=stories.find(s=>s.kind==='official');
+ assert.ok(announcement.body.includes('Jordan Coach'));assert.ok(announcement.reply.author.startsWith('Supporters'));assert.ok(Math.abs(announcement.supporterImpact)<=2);
+ const reactions=stories.filter(s=>s.kind==='social');assert.equal(reactions.length,2);
+ assert.ok(reactions.every(s=>s.playerIds.length===1&&team.roster.some(p=>p.id===s.playerIds[0]&&p.name===s.author)));
+ assert.deepEqual(team,teamSnapshot);assert.deepEqual(signed.worldSocial.rivals,seeded.worldSocial.rivals);
+ assert.deepEqual(recordAppointmentWelcome(seeded,team,1),signed);
+ const reloaded=JSON.parse(JSON.stringify(signed));assert.equal(recordAppointmentWelcome(reloaded,team,1),reloaded);
+ const clock={season:1,day:0,clubGamesPlayed:0};
+ const messages=gmMessages(reloaded,team,clock);
+ assert.ok(messages.some(m=>m.subject===`Welcome to ${team.name}`&&m.body.includes('Jordan Coach')));
+ assert.equal(messages.filter(m=>m.subject==='Welcome, coach').length,3);
+ assert.equal(new Set(messages.map(m=>m.id)).size,messages.length);
+ const legacy={...empty,gmCommunications:{welcome:{clubId:team.id,season:1,staff:[]}}};
+ assert.equal(recordAppointmentWelcome(legacy,team,1),legacy);
+ assert.equal(gmMessages(legacy,team,clock).filter(m=>m.subject==='Welcome, coach').length,0);
+ const moved=recordAppointmentWelcome(reloaded,opponent,2);
+ assert.ok(moved.worldSocial.stories.some(s=>s.id===announcement.id));assert.equal(moved.worldSocial.stories.filter(s=>s.kind==='official').length,2);
+ const removed={...team,roster:team.roster.filter(p=>p.id!==signed.gmCommunications.welcome.players[0].id)};
+ assert.ok(gmMessages(reloaded,removed,clock).find(m=>m.subject==='Welcome, coach'&&m.playerId===signed.gmCommunications.welcome.players[0].id).archived);
+});
+
+test('a settled title generates one persisted celebration and actual coaching/board congratulations, never for a runner-up',async()=>{
+ const {recordTitleCelebration,titleCelebrationId,titleCelebrations}=await vite.ssrLoadModule('/src/game/titleCelebration.ts');
+ const clock={season:1,day:4,clubGamesPlayed:22};
+ const competition='British Super Basketball League';
+ const before=recordAppointmentWelcome(empty,team,1);
+ assert.equal(recordTitleCelebration(before,team,undefined,'BSBL',competition,clock),before);
+ assert.equal(recordTitleCelebration(before,team,opponent.id,'BSBL',competition,clock),before);
+ const won=recordTitleCelebration(before,team,team.id,'BSBL',competition,clock);
+ assert.equal(won.titleCelebrations.length,1);
+ const receipt=won.titleCelebrations[0];
+ assert.equal(receipt.id,titleCelebrationId(1,'BSBL',team.id));
+ assert.equal(receipt.kind,'championship');
+ assert.ok(receipt.coaches.length>0);
+ assert.ok(receipt.coaches.every(c=>departmentMembers(undefined).some(s=>s.id===c.id&&s.name===c.name)));
+ const messages=gmMessages(won,team,clock).filter(m=>m.id.startsWith(receipt.id));
+ assert.equal(messages.length,1+receipt.coaches.length);
+ assert.ok(messages.some(m=>m.channel==='Email'&&m.sender===team.name+' Board'&&m.subject.includes(competition)));
+ assert.ok(messages.every(m=>!m.quiet&&m.body.includes(competition)));
+ const reloaded=JSON.parse(JSON.stringify(won));
+ assert.equal(recordTitleCelebration(reloaded,team,team.id,'BSBL',competition,clock),reloaded);
+ assert.deepEqual(gmMessages(reloaded,team,clock).filter(m=>m.id.startsWith(receipt.id)),messages);
+ const archived={...before,champions:[{seasonNumber:1,championTeamId:team.id,championTeamName:team.name}]};
+ assert.equal(recordTitleCelebration(archived,team,team.id,'BSBL',competition,clock),archived);
+ assert.equal(gmMessages(won,opponent,clock).filter(m=>m.id.startsWith(receipt.id)).length,0);
+ const vacancies=recordTitleCelebration(before,team,team.id,'BSBL',competition,clock,{openingClubV1:team.id,hires:[]});
+ const employed=departmentMembers({openingClubV1:team.id,hires:[]});
+ assert.deepEqual(vacancies.titleCelebrations[0].coaches.map(c=>c.id),employed.filter(s=>s.role.includes('Coach')||s.role.includes('Coordinator')).slice(0,3).map(s=>s.id));
+ assert.ok(!vacancies.titleCelebrations[0].coaches.some(c=>c.role.includes('Coordinator')));
+ const invalid={...won,titleCelebrations:[null,{}, {...receipt,id:'fake'}, {...receipt,season:-1}, {...receipt,league:'INVALID'}, {...receipt,clock:null}, {...receipt,coaches:[null]}, receipt,receipt]};
+ assert.deepEqual(titleCelebrations(invalid),[receipt]);
+ assert.equal(gmMessages(invalid,team,clock).filter(m=>m.id.startsWith(receipt.id)).length,messages.length);
+ assert.equal(recordTitleCelebration(invalid,team,team.id,'BSBL',competition,clock),invalid);
+ const badOnly={...won,titleCelebrations:[null,{...receipt,coaches:null}]};
+ assert.equal(recordTitleCelebration(badOnly,team,team.id,'BSBL',competition,clock).titleCelebrations.length,1);
+
+
+});

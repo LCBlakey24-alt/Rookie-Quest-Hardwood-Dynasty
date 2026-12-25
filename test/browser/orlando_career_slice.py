@@ -142,7 +142,7 @@ with sync_playwright() as playwright:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:4173/'))
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'NABL · US & Canada').click()
     button(page, 'View club offer: Orlando Comets').click()
     page.get_by_label('Career name').fill('Orlando draft QA')

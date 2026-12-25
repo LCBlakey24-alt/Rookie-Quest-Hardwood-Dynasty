@@ -34,7 +34,7 @@ def start(page):
     page.goto(URL)
     page.evaluate('indexedDB.deleteDatabase("hardwood-dynasty-careers")')
     page.goto(URL)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'BSBL · Great Britain').click()
     button(page, 'View club offer: Bristol Breakers').click()
     button(page, 'Accept job').click()

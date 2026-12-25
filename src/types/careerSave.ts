@@ -126,6 +126,7 @@ export type CareerHistory = {
   developmentFund?: { season: number; balance: number };
   campResults?: CampResult[];
   gmCommunications?: GMCommunications;
+  titleCelebrations?: import('../game/titleCelebration').TitleCelebration[];
   renewalTalk?: import('../game/renewalTalks').RenewalTalk;
   mediaCase?: MediaCase;
   fanConsultation?: FanConsultation;

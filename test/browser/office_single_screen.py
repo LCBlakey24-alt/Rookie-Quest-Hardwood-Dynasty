@@ -24,7 +24,7 @@ def exercise(browser,w,h,density):
  page.goto(URL)
  button=lambda name:page.get_by_role('button',name=name,exact=True)
  nav=page.get_by_role('navigation',name='Main navigation')
- for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(name).click()
+ for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(name).click()
  nav.get_by_role('button',name='GM Office',exact=True).click()
  room=page.get_by_role('region',name='GM Office',exact=True)
  expect(room.locator('.office-pin')).to_have_count(8)

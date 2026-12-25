@@ -19,7 +19,7 @@ def career(browser, width, height, layout):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density', '{layout}')")
     page.goto(URL)
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True).click()
     page.get_by_role('button', name='Accept job', exact=True).click()
     expect(page.locator('[data-opening-decision]')).to_be_visible()

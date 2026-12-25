@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     expect(currency.locator('option')).to_have_count(13)
     currency.select_option('EUR')
     button('Back to main menu').click()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('NABL · US & Canada').click()
     button('View club offer: Orlando Comets').click()
     expect(page.get_by_role('region', name='Opening budget')).to_contain_text('€')

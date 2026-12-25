@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:4182'))
     button = lambda exact: page.get_by_role('button', name=exact, exact=True)
     nav = lambda exact: page.get_by_role('navigation', name='Main navigation').get_by_role('button', name=exact, exact=True)
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     nav('Inbox').click()

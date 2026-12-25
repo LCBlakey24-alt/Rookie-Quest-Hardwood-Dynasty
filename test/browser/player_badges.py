@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
         p.goto(os.getenv('GAME_URL','http://127.0.0.1:4241'),wait_until='domcontentloaded')
         button=lambda n:p.get_by_role('button',name=n,exact=True)
-        for n in ['New GM Career','View club offer: Bristol Breakers','Accept job']:button(n).click()
+        for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job']:button(n).click()
         if mobile:button('Career menu').click()
         p.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Roster',exact=True).click()
         p.locator('[data-profile-player]').first.click()

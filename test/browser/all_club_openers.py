@@ -10,7 +10,7 @@ async def discover(browser):
     page = await browser.new_page(viewport={'width':1440,'height':900})
     try:
         await page.goto(url)
-        await button(page, 'New GM Career').click()
+        await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
         await show_leagues(page)
         leagues = await page.locator('.competition-choice').evaluate_all(
             '(buttons) => buttons.map(button => button.getAttribute("aria-label"))')
@@ -92,7 +92,7 @@ async def check(browser, league, name):
     stage = 'pick club'
     try:
         await page.goto(url,wait_until='domcontentloaded')
-        await button(page, 'New GM Career').click()
+        await button(page, 'New GM Career').click(); await button(page, 'Confirm manager profile').click()
         await show_leagues(page)
         await button(page, league).click()
         await button(page, 'View club offer: ' + name).click()

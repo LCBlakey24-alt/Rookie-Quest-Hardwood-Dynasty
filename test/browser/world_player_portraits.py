@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     page.goto(os.getenv('GAME_URL','http://127.0.0.1:3000'))
     def button(name):
         return page.get_by_role('button',name=name,exact=True)
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     choices=page.locator('.competition-choice')
     expect(choices).to_have_count(17)
     samples=[]

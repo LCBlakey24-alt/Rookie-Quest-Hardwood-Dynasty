@@ -1,10 +1,17 @@
 import { pageWindow } from '../singleScreen';
 import { ViewportPages } from './ViewportPages';
 import { ManagerProfileSetup } from './ManagerProfilePanel';
-import { defaultNewProfile, type ManagerProfile } from '../game/managerProfile';
+import { type ManagerProfile } from '../game/managerProfile';
 import { useCurrency } from './useCurrency';
-import { startingGrade } from '../game/arenaDevelopment';
-import { venueArt } from './venueArt';
+import { startingGrade, venueClasses, arenaBoard } from '../game/arenaDevelopment';
+import { openingArena, arenaCapacity } from '../game/arenaOperations';
+import { transferFinances } from '../game/transferBook';
+import { transferAsk } from '../game/transferAgents';
+import { scoutingAllowance } from '../game/regionalScouting';
+import { createEmptyCareerHistory } from '../types/careerSave';
+import { ownerPriorityFor } from '../game/ownerPriority';
+import { startingClubForecast } from '../game/startingClubForecast';
+import { venueArt, venueImage } from './venueArt';
 import { ClubWordmark } from './ClubWordmark';
 import { openingClubBudget } from '../game/clubBudgets';
 import { BSBL_RULES, calendarModeFor, type CompetitionRulesId } from '../game/competitionRules';
@@ -24,8 +31,10 @@ import { clubCulture } from '../data/clubCulture';
 import { leagueForRules } from '../data/competitions';
 import '../styles/club-offer.css';
 
-export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules = BSBL_RULES.id, pageCapacity = 0 }: {
+export function ClubOfferScreen({ team, saving, accept, back, profile, onProfileChange, boardBrief, rules = BSBL_RULES.id, pageCapacity = 0 }: {
   team: Team;
+  profile: ManagerProfile;
+  onProfileChange:(profile:ManagerProfile)=>void;
   boardBrief?: BoardEmployment;
   rules?: CompetitionRulesId;
   saving: boolean;
@@ -34,7 +43,6 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   back: () => void;
 }) {
   const [name, setName] = useState(team.name);
-  const [profile,setProfile]=useState(()=>defaultNewProfile());
   const [preset, setPreset] = useState<ManagementPreset>('hands-on');
   const [squadOpen, setSquadOpen] = useState(false);
   const [reviewer, setReviewer] = useState('');
@@ -50,6 +58,13 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   const budget = openingClubBudget(team, rules);
   const league = leagueForRules(rules);
   const { exact: money } = useCurrency(league);
+  const forecast = startingClubForecast(league, team.id);
+  const arena = openingArena();
+  const grade = startingGrade(team, league);
+  const transfer = transferFinances({moves:[],season:1},team);
+  const scouting = scoutingAllowance(team,createEmptyCareerHistory(),1);
+  const feeMarket = league !== 'NABL';
+  const rosterEstimate = feeMarket ? team.roster.reduce((sum,player)=>sum+transferAsk(player,team,'permanent'),0):undefined;
   const prospect = offer.prospect;
   const featuredPlayers = [...offer.keyPlayers];
   if (prospect && !featuredPlayers.some(player => player.id === prospect.id)) featuredPlayers.push(prospect);
@@ -71,6 +86,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
             <p className="offer-competition"><LeagueMark league={league} size={24} />{league} · GM job offer</p>
             <h1 ref={title} tabIndex={-1} className="club-identity-title"><ClubWordmark team={team} /></h1>
             <p className="offer-location">{team.city}, {team.nation} · {team.playStyle} basketball</p>
+            <p className="offer-location">Club reputation {team.reputation}/100 · League {forecast.leagueReputation}/100 · Predicted {forecast.rank ?? '—'}/{forecast.total}</p>
           </div>
         </div>
         <div className="offer-objective">
@@ -96,8 +112,10 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
             <dl className="offer-allowances">
               <div><dt>Room for new wages</dt><dd>{money(budget.room)} <small>/ yr</small></dd></div>
               <div><dt>Staff hiring budget left</dt><dd>{money(offer.staffHeadroom)}</dd></div>
+              <div><dt>Opening arena fund</dt><dd>{money(arena.balance)}</dd></div>
             </dl>
             <details className="offer-disclosure" hidden={bounded&&section==='Overview'} open={bounded?section==='Budget':undefined}><summary>Budget breakdown</summary>
+              <p className="offer-board-source"><strong>{arenaBoard(team,league)}</strong> · Priority: {ownerPriorityFor(team.id)}</p>
               <dl className="gm-job-list">
                 <div><dt>Annual player budget</dt><dd>{money(budget.limit)}</dd></div>
                 <div><dt>Already committed</dt><dd>{money(budget.payroll)} / yr</dd></div>
@@ -106,9 +124,12 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
                   <div><dt>Room before the board’s wage target</dt><dd>{money(Math.max(0, Math.min(budget.limit, boardBrief.wageBudget) - budget.payroll))} / yr</dd></div>
                 </>}
                 <div><dt>Staff wages / allowance</dt><dd>{money(offer.staffWages)} / {money(offer.staffBudget.annualBudget)}</dd></div>
-                <div><dt>Open staff posts</dt><dd>{Math.max(0, offer.staffBudget.maxStaffSlots - offer.currentStaff.length)}</dd></div>
+                <div><dt>Open staff posts</dt><dd>{Math.max(0, offer.staffBudget.maxStaffSlots - offer.currentStaff.length)} of {offer.staffBudget.maxStaffSlots}</dd></div>
+                {feeMarket&&<div><dt>Transfer fee allocation</dt><dd>{money(transfer.allocation)}</dd></div>}
+                <div><dt>Scouting trip allowance</dt><dd>{money(scouting.limit)}</dd></div>
+                {rosterEstimate!==undefined&&<div><dt>Estimated squad asking fees</dt><dd>{money(rosterEstimate)}</dd></div>}
               </dl>
-              <p className="offer-note">Player wage room covers annual salaries. Signings also depend on roster space and player agreement. Staff have a separate allowance.</p>
+              <p className="offer-note">Player and staff wages, venue cash, transfer fees and scouting trips have separate budgets. Signings depend on league rules, space and agreement. Squad asking fees are an estimate, not a club valuation or guaranteed sale proceeds.</p>
             </details>
           </section>
           <section className="offer-panel" aria-label="Squad in focus" hidden={bounded&&section!=='Squad'}>
@@ -132,14 +153,23 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
               </li>)}</ul>}
             </details>}
             {!bounded && culture && <details className="offer-disclosure"><summary>Home court · {culture.arena}</summary>
-              <p>{culture.tradition}</p>
+              <p>{culture.tradition} · {venueClasses[grade].name} · {arenaCapacity(team,league,arena.levels.seating).toLocaleString()} seats.</p><img className="offer-venue-image" src={venueImage(grade)} alt={venueClasses[grade].name+' court concept'}/>
             </details>}
             {!bounded && <details className="club-kit-preview offer-disclosure"><summary>Home, away &amp; alternate kits</summary><ClubKits team={team} league={league} /></details>}
           </section>
           {bounded&&section==='Arena'&&<section className="offer-panel" aria-label="Home court">
             <h2>Home court · {culture?.arena??team.city}</h2>
-            <p>{culture?.tradition??'Your club’s home venue.'}</p>
-            <p className="offer-note">Venue upgrades and facilities are managed in the club office after you accept.</p>
+            <div className="offer-venue-preview">
+              <img src={venueImage(grade)} alt={venueClasses[grade].name+' court concept'} />
+              <div><h3>{venueClasses[grade].name}</h3>
+                <dl className="gm-job-list">
+                  <div><dt>Seating capacity</dt><dd>{arenaCapacity(team,league,arena.levels.seating).toLocaleString()}</dd></div>
+                  <div><dt>Opening arena fund</dt><dd>{money(arena.balance)}</dd></div>
+                </dl>
+                <p>{culture?.tradition??'Your club’s home venue.'}</p>
+                <p className="offer-note">Venue artwork represents its starting tier. Facility upgrades require funds and board approval.</p>
+              </div>
+            </div>
           </section>}
           {bounded&&section==='Kits'&&<section className="offer-panel offer-kits" aria-label="Home, away and alternate kits">
             <h2>Home, away &amp; alternate kits</h2><ClubKits team={team} league={league}/>
@@ -165,7 +195,7 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
           </>}
           {(!bounded||section==='Overview')&&<>
           {bounded&&<h2>Manager &amp; career</h2>}
-          <ManagerProfileSetup profile={profile} onChange={setProfile} disabled={saving}/>
+          <ManagerProfileSetup profile={profile} onChange={onProfileChange} disabled={saving}/>
           <label className="gm-career-name">Career name <input maxLength={60} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
           </>}
         </section>

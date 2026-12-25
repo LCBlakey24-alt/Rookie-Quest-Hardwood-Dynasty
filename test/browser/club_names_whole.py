@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density', '{layout}')")
         page.add_init_script("window.problems = []; addEventListener('error', event => problems.push(event.message))")
         page.goto(URL)
-        page.get_by_role('button', name='New GM Career', exact=True).click()
+        page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
         leagues = page.locator('.competition-choice')
         page.locator('.team-select-card').first.wait_for()
         for index in range(leagues.count()):

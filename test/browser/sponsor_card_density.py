@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     p.add_init_script('crypto.getRandomValues = values => values.fill(1)')
     p.goto(os.getenv('GAME_URL','http://127.0.0.1:4173'),wait_until='domcontentloaded')
     button=lambda name:p.get_by_role('button',name=name,exact=True)
-    button('Settings').click();button('TV').click();button('Back to main menu').click();button('New GM Career').click();button('View club offer: Bristol Breakers').click();button('Accept job').click()
+    button('Settings').click();button('TV').click();button('Back to main menu').click();button('New GM Career').click(); button('Confirm manager profile').click();button('View club offer: Bristol Breakers').click();button('Accept job').click()
     nav=p.get_by_role('navigation',name='Main navigation');nav.get_by_role('button',name='Board & Finance',exact=True).click()
     office=p.get_by_role('region',name='Arena operations');office.get_by_role('button',name='Sponsors',exact=True).click()
     sponsors=p.get_by_role('region',name='Sponsors');cards=sponsors.locator('.partner-offers article');expect(cards).to_have_count(3)

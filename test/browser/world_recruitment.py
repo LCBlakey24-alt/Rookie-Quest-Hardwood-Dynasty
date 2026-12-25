@@ -36,7 +36,7 @@ def wait_save(page):
 
 def start(page, league, club):
     page.goto(URL)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, league).click()
     button(page, 'View club offer: ' + club).click()
     button(page, 'Accept job').click()

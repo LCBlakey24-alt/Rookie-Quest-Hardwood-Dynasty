@@ -38,7 +38,7 @@ def exercise(browser,w,h,density):
   menu=nav.get_by_role('button',name=group,exact=True)
   if menu.get_attribute('aria-expanded')=='false': menu.click()
   nav.get_by_role('button',name=name,exact=True).click()
- for n in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(n).click()
+ for n in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(n).click()
  route('Club','Staff');page.get_by_role('navigation',name='Staff pages').get_by_role('button',name='All Staff',exact=True).click()
  area=page.get_by_role('region',name='All staff directory')
  status=area.get_by_label('Employment')

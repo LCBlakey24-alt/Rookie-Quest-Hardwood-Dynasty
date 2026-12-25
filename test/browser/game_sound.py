@@ -86,7 +86,7 @@ def journey(browser):
     heard(page, 'ui-back')
 
     # A career has its own music; a quieter existing track plays under the match crowd.
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         button(page, name).click()
     heard(page, 'ui-confirm')
     page.wait_for_function('playing().length === 1 && playing()[0] === "music-front-office.ogg"')
@@ -129,7 +129,7 @@ def match_music_optout(browser):
     button(page,'Settings').click()
     page.get_by_role('checkbox',name='Background music during matches').uncheck()
     button(page,'Back to main menu').click()
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','GM Office','Match preview','Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','GM Office','Match preview','Coach Live'):
         button(page,name).click()
     heard(page,'crowd')
     page.wait_for_function('playing().length === 0')
@@ -143,7 +143,7 @@ def play_by_play(browser):
     """With motion on, each sound belongs to the play that has just been shown."""
     page = open_game(browser)
     button(page, 'Skip').click() if button(page, 'Skip').count() else page.keyboard.press('Escape')
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'GM Office', 'Match preview', 'Coach Live'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'GM Office', 'Match preview', 'Coach Live'):
         button(page, name).click()
     page.get_by_label('Playback speed').select_option('Fast')
     page.get_by_label('Court coverage').select_option('all')
@@ -173,7 +173,7 @@ def broken_files(browser):
     page.route('**/audio/ui-*.ogg', lambda route: (asked.append(route.request.url), route.fulfill(status=404)))
     page.route(re.compile(r'/audio/(?!ui-).*\.ogg'), lambda route: (asked.append(route.request.url), route.fulfill(status=200, body='not a sound')))
     page.goto(URL)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'GM Office', 'Match preview', 'Coach Live', 'Play Next Minute'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'GM Office', 'Match preview', 'Coach Live', 'Play Next Minute'):
         button(page, name).click()
     expect(page.locator('.lead-track li')).to_have_count(1)
     page.wait_for_timeout(1500)

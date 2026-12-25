@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  legacy=saved('Legacy balance');assert legacy['careerHistory'].get('portraitCohort',{}).get('talentBalance') is None
  def rating(save):return {r['id']:r['overall'] for r in save['selectedTeamState']['roster']}
  original=rating(legacy);assert original['bristol-1']==78 and len(original)==10
- button('Main menu').click();button('New GM Career').click()
+ button('Main menu').click();button('New GM Career').click(); button('Confirm manager profile').click()
  button('View club offer: Bristol Breakers').click();p.get_by_label('Career name').fill('Balanced career');button('Accept job').click()
  expect(p.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_visible()
  new=saved('Balanced career');assert new['careerHistory']['portraitCohort']['talentBalance']==2

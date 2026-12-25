@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1280,'height':720},accept_downloads=True,reduced_motion='reduce');p.set_default_timeout(60000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  button=lambda n:p.get_by_role('button',name=n,exact=True)
- p.goto(URL);button('New GM Career').click();button('View club offer: Bristol Breakers').click();p.get_by_label('Career name').fill('Ambition baseline');button('Accept job').click()
+ p.goto(URL);button('New GM Career').click(); button('Confirm manager profile').click();button('View club offer: Bristol Breakers').click();p.get_by_label('Career name').fill('Ambition baseline');button('Accept job').click()
  expect(p.get_by_role('heading',name='Bristol Breakers',exact=True)).to_be_visible()
  button('Main menu').click();button('Load Game').click()
  with p.expect_download() as d:button('Export Ambition baseline').click()

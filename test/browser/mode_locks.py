@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         page.goto(URL)
         if os.getenv('MODE_SCREENSHOT_DIR'):
             page.screenshot(path=os.path.join(os.environ['MODE_SCREENSHOT_DIR'],f'modes-{width}x{height}.png'),full_page=True)
-        page.get_by_role('button',name='New GM Career',exact=True).click()
+        page.get_by_role('button',name='New GM Career',exact=True).click(); page.get_by_role('button',name='Confirm manager profile',exact=True).click()
         expect(page.get_by_role('button',name='View club offer: Bristol Breakers')).to_be_visible()
         page.get_by_role('button',name='View club offer: Bristol Breakers').click()
         page.get_by_role('button',name='Accept job',exact=True).click()

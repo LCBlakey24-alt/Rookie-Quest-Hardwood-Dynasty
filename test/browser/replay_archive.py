@@ -38,7 +38,7 @@ with sync_playwright() as pw:
         button('Open Bristol Breakers').click()
         return save
 
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         button(name).click()
 
     home, away = coach_live()

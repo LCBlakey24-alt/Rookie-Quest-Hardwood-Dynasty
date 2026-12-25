@@ -11,7 +11,7 @@ def button(page, name):
 
 def open_career(page, url, league, team):
     page.goto(url)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, league).click()
     button(page, 'View club offer: ' + team).click()
     button(page, 'Accept job').click()

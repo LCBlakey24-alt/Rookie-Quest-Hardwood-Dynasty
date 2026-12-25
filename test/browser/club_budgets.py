@@ -10,7 +10,7 @@ with sync_playwright() as p:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url)
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     offer = page.get_by_role('region', name='Club offer', exact=True)
     for club, limit in [('Nottingham Outlaws', '£1,656,000'), ('London Lionsgate', '£2,074,000')]:
         page.get_by_role('button', name=f'View club offer: {club}', exact=True).click()

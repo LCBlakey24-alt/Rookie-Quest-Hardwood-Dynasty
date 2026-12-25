@@ -45,7 +45,7 @@ with sync_playwright() as pw:
             expect(page.get_by_text('No named careers saved in this browser yet.')).to_be_visible()
             button('Start a GM career').click()
         else:
-            button('New GM Career').click()
+            button('New GM Career').click(); button('Confirm manager profile').click()
             page.get_by_role('button', name=re.compile('NABL')).first.click()
         offer_button = button(f'View club offer: {club}')
         card = page.get_by_role('article').filter(has=offer_button)

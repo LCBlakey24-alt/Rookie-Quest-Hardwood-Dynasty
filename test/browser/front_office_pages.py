@@ -17,7 +17,7 @@ def check_club(browser, club, league, width, height, tv):
         button('Settings').click()
         button('TV').click()
         button('Back to main menu').click()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button(league).click()
     button(f'View club offer: {club}').click()
     button('Accept job').click()

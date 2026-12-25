@@ -1,4 +1,4 @@
-import { allocateManagerPoint, creditManagerFixture, readManagerProfile, type ManagerProfile, type ManagerSkill } from './game/managerProfile';
+import { defaultNewProfile, allocateManagerPoint, creditManagerFixture, readManagerProfile, type ManagerProfile, type ManagerSkill } from './game/managerProfile';
 import { completeMatchdayRotation } from './game/matchdayList';
 import { pageWindow, useRosterPageCapacity } from './singleScreen';
 import { ViewportPages } from './components/ViewportPages';
@@ -135,6 +135,7 @@ import { ContractsScreen } from './components/ContractsScreen';
 import { DevelopmentScreen } from './components/DevelopmentScreen';
 import { FreeAgentsScreen } from './components/FreeAgentsScreen';
 import { InboxScreen } from './components/InboxScreen';
+import { ManagerSetupScreen } from './components/ManagerProfilePanel';
 import { ControllerHints, ControllerPromptBar } from './components/ControllerHints';
 import { ReportIssueButton } from './components/ReportIssue';
 import { LandingScreen, type TitlePage } from './components/LandingScreen';
@@ -165,6 +166,7 @@ import { nationalPlayoffField, nationalPostseason } from './game/nationalPostsea
 import { nablPostseason, nablTables } from './game/nablPostseason';
 import { finalsMvp, playoffRun } from './game/trophyNight';
 import { reputationReason, seasonReputations } from './game/clubReputation';
+import { recordTitleCelebration, titleCelebrationId, titleCelebrations } from './game/titleCelebration';
 import { TrophyNight } from './components/TrophyNight';
 import { bsblPlayoffView, plannedStages, seriesPlayoffView, tableQualifiers } from './game/playoffView';
 import { leagueTableGroups } from './game/leagueTable';
@@ -207,7 +209,7 @@ import type { Fixture, Player, PlayerConditionChange, PlayerDevelopmentChange, R
 import { createEmptyCareerHistory, type CareerHistory, type FreeAgentEntry } from './types/careerSave';
 import { desktopBridge } from './game/gameStorage';
 
-type ActiveView = 'Landing' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Transfer market' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Arena Management' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
+type ActiveView = 'Landing' | 'Manager Setup' | 'GM Office' | 'Dashboard' | 'Inbox' | 'Team Select' | 'Roster' | 'Dressing room' | 'Development' | 'Contracts' | 'Free Agents' | 'Transfer market' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contract Offers' | 'Board & Finance' | 'Arena Management' | 'Staff' | 'Tactics' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Training' | 'Analytics';
 type DisplayDensity = 'Normal' | 'Compact' | 'Ultra' | 'TV' | 'Console';
 type FocusMode = 'My Team' | 'League';
 type SimKeyEvent = 'Next My Game' | 'Playoffs Start' | 'Season End';
@@ -322,6 +324,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const titleFromSetup = useRef(false);
   const [titlePage, setTitlePage] = useState<TitlePage>('title');
   const [hasCareer, setHasCareer] = useState(Boolean(initialSave));
+  const [setupProfile,setSetupProfile]=useState(defaultNewProfile);
   const [setupLeague, setSetupLeague] = useState<LeagueKey>('BSBL');
   const [setupDifficulty, setSetupDifficulty] = useState<CareerDifficulty>(defaultCareerDifficulty);
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -357,6 +360,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const simulationLock = useRef(false);
   const [trainingFocus, setTrainingFocus] = useState<TrainingFocus>(initialSave?.trainingFocus ?? 'Balanced');
   const [simNotice, setSimNotice] = useState<string | null>(null);
+  const [titleToast,setTitleToast]=useState<string|null>(null);
+  const titleToastSeen=useRef<string|null>(null);
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
   const [simKeyEvent, setSimKeyEvent] = useState<SimKeyEvent>('Next My Game');
   const [nablProgress, setNablProgress] = useState<string | null>(null);
@@ -407,7 +412,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   },[activeView,boundedNavigation,pagedRecruitment,pagedStaff]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
-    setMusicScene(activeView === 'Landing' || activeView === 'Team Select' ? 'menu' : pendingMatch ? 'match' : 'office');
+    setMusicScene(activeView === 'Landing' || activeView === 'Team Select' || activeView === 'Manager Setup' ? 'menu' : pendingMatch ? 'match' : 'office');
   }, [activeView, pendingMatch]);
   const [motionMode, setMotionMode] = useState<MotionMode>(() => {
     if (typeof window === 'undefined') return 'Standard';
@@ -648,7 +653,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       return { ...history, boardEmployment: employment };
     });
   }, [employment, hasCareer]);
-  const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select';
+  const careerOpen = activeView !== 'Landing' && activeView !== 'Team Select' && activeView !== 'Manager Setup';
   const careerPhase = champion ? 'Offseason' : outstanding.length === 0 ? 'Playoffs' : 'Regular Season';
   // Read-only: achievements are worked out from the career and kept outside it.
   const championId = champion?.standing.teamId;
@@ -700,6 +705,22 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const involvesClub = (fixture: Pick<Fixture, 'homeTeamId' | 'awayTeamId'>) => fixture.homeTeamId === selectedTeam.id || fixture.awayTeamId === selectedTeam.id;
   const phoneClock = { season: currentSeason, day: routine.day,
     clubGamesPlayed: results.filter(involvesClub).length + playoffResults.filter(involvesClub).length };
+  useEffect(()=>{
+    if(!careerOpen||championId!==selectedTeam.id||careerHistory.champions.some(row=>row.seasonNumber===currentSeason))return;
+    const id=titleCelebrationId(currentSeason,leagueName,selectedTeam.id);
+    if(titleCelebrations(careerHistory).some(row=>row.id===id))return;
+    setCareerHistory(history=>recordTitleCelebration(history,selectedTeam,championId,leagueName,competitions[leagueName].title,phoneClock,routine.department));
+    const toastKey=rngSeed+":"+id;
+    if(titleToastSeen.current!==toastKey){
+      titleToastSeen.current=toastKey;
+      setTitleToast('Champions! '+selectedTeam.name+' won the '+competitions[leagueName].title+' title. Check your inbox and trophy cabinet.');
+    }
+  },[careerOpen,championId,selectedTeam.id,leagueName,currentSeason,careerHistory.titleCelebrations]);
+  useEffect(()=>{
+    if(!titleToast)return;
+    const timer=window.setTimeout(()=>setTitleToast(null),6000);
+    return()=>window.clearTimeout(timer);
+  },[titleToast]);
   const room = roomState(careerHistory.gmCommunications, selectedTeam, currentSeason);
   const requests = selectedTeam.roster.filter(p => room.players[p.id]?.request).map(p => p.id);
   function openTalk(id: string) {
@@ -1069,7 +1090,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   function openMainMenu(page: TitlePage = 'title') {
     closeMobileNav();
     if (simulationLock.current || setupLock.current) return;
-    titleFromSetup.current = activeView === 'Team Select';
+    titleFromSetup.current = activeView === 'Team Select' || activeView === 'Manager Setup';
     setTitlePage(page);
     setActiveView('Landing');
   }
@@ -1091,7 +1112,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setOfferTeam(null);
     setReturnClubId(null);
     setReturnToCustom(false);
-    setActiveView('Team Select');
+    setSetupProfile(defaultNewProfile());
+    setActiveView('Manager Setup');
   }
 
   function handleExportSave(raw = currentSaveRaw.current) {
@@ -2119,6 +2141,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       focus={focusMode} onFocus={setFocusMode} />;
   }
 
+  if (activeView === 'Manager Setup') {
+    return <ManagerSetupScreen profile={setupProfile} done={profile=>{setSetupProfile(profile);setActiveView('Team Select');}} back={()=>openMainMenu()}/>;
+  }
+
   if (activeView === 'Team Select') {
     const offerLeague = offerTeam ? leagueForClub(offerTeam.id) : setupLeague;
     return (
@@ -2127,6 +2153,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         style={offerTeam ? clubThemeProperties(offerTeam) : undefined}>
         <div className="gm-setup-bar">
           <button className="secondary-action" disabled={setupSaving} data-controller-back={offerTeam ? undefined : true} onClick={() => openMainMenu()}>Back to main menu</button>
+          {!offerTeam&&<button className="secondary-action" disabled={setupSaving} onClick={()=>setActiveView('Manager Setup')}>Edit manager profile</button>}
           <label className="gm-difficulty-choice">Career difficulty <select aria-label="Career difficulty" value={setupDifficulty} disabled={setupSaving}
             onChange={event=>setSetupDifficulty(careerDifficulty(event.target.value))}>
             {careerDifficulties.map(level=><option key={level}>{level}</option>)}
@@ -2136,7 +2163,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           {hasCareer && <p className="muted">Accepting a job creates a separate career.</p>}
           {setupError && <p role="alert">{setupError}</p>}
         </div>
-        {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} rules={competitions[offerLeague].id} pageCapacity={['TV','Console'].includes(displayDensity)?rosterPageCapacity:0} saving={setupSaving}
+        {offerTeam ? <ClubOfferScreen key={offerTeam.id} team={offerTeam} profile={setupProfile} onProfileChange={setSetupProfile} rules={competitions[offerLeague].id} pageCapacity={['TV','Console'].includes(displayDensity)?rosterPageCapacity:0} saving={setupSaving}
           boardBrief={startBoardEmployment(offerTeam, 1,
             fixturesForLeague(offerLeague, 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
             undefined, openingClubBudget(offerTeam, competitions[offerLeague].id).limit)}
@@ -2336,6 +2363,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     <PartnerDealsContext.Provider value={partnerDeals}>
     <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
     <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-paged-staff={pagedStaff || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+      {titleToast && <aside className="gm-title-celebration-toast" role="status" aria-live="polite"><strong>{titleToast}</strong></aside>}
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}
       {activeView === 'Dashboard' && !nablProgress && <a className="match-day-skip" href="#match-day" onClick={jumpToMatchDay}>Skip to match day</a>}
@@ -2458,7 +2486,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           profile={readManagerProfile(careerHistory.managerProfile)} profileLocked={Boolean(pendingMatch)||isSimulating}
           onProfileCreate={handleCreateManagerProfile} onProfileAllocate={handleAllocateManagerPoint}
           bounded={pagedOffice} confidence={clubConfidence(selectedTeam,careerHistory,currentSeason,[...results,...playoffResults],boardConfidence)}
-          grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} championId={champion?.standing.teamId}
+          grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} celebrations={titleCelebrations(careerHistory)} championId={champion?.standing.teamId}
           last={latestResult} next={opponent ?? (nextPlayoffFixture ? getTeam(nextPlayoffFixture.homeTeamId === selectedTeam.id
             ? nextPlayoffFixture.awayTeamId : nextPlayoffFixture.homeTeamId, effectiveTeams) : undefined)}
           playoff={scheduleView === 'Playoffs'} navigate={setActiveView} phone={button => phoneHome.current?.(button)}

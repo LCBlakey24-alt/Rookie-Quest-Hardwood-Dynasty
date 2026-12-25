@@ -40,7 +40,7 @@ def check_club(browser, club, width, height):
             click('Career menu')
         click(name)
 
-    click('New GM Career')
+    click('New GM Career'); click('Confirm manager profile')
     if club == 'Orlando Comets':
         if mobile:
             click('Change league')

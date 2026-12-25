@@ -28,7 +28,7 @@ with sync_playwright() as runner:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(URL)
-        button(page, 'New GM Career').click()
+        button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
         page.get_by_role('button', name=re.compile(f'^{league} ·')).click()
         page.get_by_role('button', name=re.compile('^View club offer:')).first.click()
         button(page, 'Accept job').click()

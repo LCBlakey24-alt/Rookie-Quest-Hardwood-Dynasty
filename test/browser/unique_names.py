@@ -43,7 +43,7 @@ def start(browser, league, club):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     toggle = button(page, 'Change league')
     if toggle.is_visible() and toggle.get_attribute('aria-expanded') != 'true':
         toggle.click()

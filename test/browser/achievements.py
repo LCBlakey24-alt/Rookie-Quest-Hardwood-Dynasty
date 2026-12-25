@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         return page.evaluate(f'JSON.parse(localStorage["{KEY}"] ?? "{{}}").earned ?? {{}}')
 
     def start(club):
-        for name in ('New GM Career', f'View club offer: {club}', 'Accept job'):
+        for name in ('New GM Career', 'Confirm manager profile', f'View club offer: {club}', 'Accept job'):
             button(name).click()
         expect(page.get_by_role('region', name='Club calendar')).to_be_visible()
 

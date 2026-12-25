@@ -74,7 +74,7 @@ def main(browser):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('dialog', lambda dialog: dialog.accept())
     page.goto(URL)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     accept(page, 'Bristol Breakers')
     career = page.evaluate(READ)
     assert career['careerHistory']['portraitCohort']['openingNames'] == 2
@@ -99,7 +99,7 @@ def main(browser):
 
     # Looking at a job and turning back leaves the open career alone.
     button(page, 'Main menu').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Leicester Foxes').click()
     expect(button(page, 'Accept job')).to_be_visible()
     button(page, 'Back to main menu').click()
@@ -110,7 +110,7 @@ def main(browser):
 
     # A new career begun while the earlier one is open takes the replacements into its own squad.
     button(page, 'Main menu').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     accept(page, 'Leicester Foxes')
     begun = page.evaluate(READ)
     squad = {player['name'] for player in begun['selectedTeamState']['roster']}

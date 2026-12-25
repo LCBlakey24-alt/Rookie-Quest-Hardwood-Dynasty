@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     page.goto(url)
     def button(name):
         return page.get_by_role('button',name=name,exact=True)
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     studio = page.locator('details.club-kit-preview')
     studio.locator('summary').click()

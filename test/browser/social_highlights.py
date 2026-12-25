@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.goto(os.getenv('GAME_URL','http://127.0.0.1:4173'))
     button=lambda name:p.get_by_role('button',name=name,exact=True)
-    for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):
         button(name).click()
     phone=p.get_by_role('dialog',name='GM phone')
     def news(source):

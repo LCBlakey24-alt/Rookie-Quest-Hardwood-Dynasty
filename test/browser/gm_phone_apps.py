@@ -30,7 +30,7 @@ with sync_playwright() as r:
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.goto(URL); p.evaluate('indexedDB.deleteDatabase("hardwood-dynasty-careers")'); p.goto(URL)
-    button(p, 'New GM Career').click(); button(p, 'BSBL · Great Britain').click()
+    button(p, 'New GM Career').click(); button(p, 'Confirm manager profile').click(); button(p, 'BSBL · Great Britain').click()
     button(p, 'View club offer: Bristol Breakers').click(); button(p, 'Accept job').click(); wait_save(p)
     button(p, 'Advance One Day').click(); wait_save(p)
     data = p.evaluate(DECODE); save = data['save']

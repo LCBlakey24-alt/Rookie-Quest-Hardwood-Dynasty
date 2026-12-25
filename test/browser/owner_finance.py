@@ -10,7 +10,7 @@ with sync_playwright() as p:
     page.on('dialog', lambda dialog: dialog.accept())
     page.goto(os.environ.get('GAME_URL', 'http://127.0.0.1:48929/'), wait_until='domcontentloaded', timeout=60000)
     button = lambda name: page.get_by_role('button', name=name, exact=True)
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         button(name).click()
     if button('GM Office').is_visible():
         button('GM Office').click()

@@ -47,7 +47,7 @@ with sync_playwright() as pw:
             expect(page.get_by_role('heading', name=PAGES[-2]['title'], exact=True)).to_be_visible()
         page.keyboard.press('Escape')
         expect(badge).to_be_focused()
-        page.get_by_role('button', name='New GM Career', exact=True).click()
+        page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
         page.get_by_role('button', name='View club offer: Bristol Breakers').click()
         page.get_by_role('button', name='Accept job', exact=True).click()
         expect(page.locator('.gm-club-header')).to_contain_text('Bristol Breakers')

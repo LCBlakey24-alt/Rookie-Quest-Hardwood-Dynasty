@@ -42,7 +42,7 @@ def start(browser):
     page.on('pageerror', lambda error:errors.append(str(error)))
     page.on('dialog',lambda dialog:dialog.accept())
     page.goto(URL)
-    button(page,'New GM Career').click()
+    button(page,'New GM Career').click(); button(page,'Confirm manager profile').click()
     button(page,'View club offer: Bristol Breakers').click()
     button(page,'Accept job').click()
     wait_save(page)

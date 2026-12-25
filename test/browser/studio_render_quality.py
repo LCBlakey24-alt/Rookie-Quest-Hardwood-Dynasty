@@ -91,7 +91,7 @@ with sync_playwright() as runner:
       };
     }""")
     page.goto(game)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Bristol Breakers').click()
     page.get_by_label('Career name').fill('Studio source')
     button(page, 'Accept job').click()

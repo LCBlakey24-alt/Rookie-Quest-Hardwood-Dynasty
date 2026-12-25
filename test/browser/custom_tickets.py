@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(60000)
     page.goto(os.environ.get('GAME_URL','http://127.0.0.1:4187'))
     def button(name): return page.get_by_role('button',name=name,exact=True)
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Board & Finance').click()

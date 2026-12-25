@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={'width': width, 'height': 844}, reduced_motion=motion)
         page.set_default_timeout(12000)
         page.goto(os.environ.get('GAME_URL', 'http://127.0.0.1:4173'))
-        page.get_by_role('button', name='New GM Career', exact=True).click()
+        page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
         page.get_by_role('button', name=f'View club offer: {club}', exact=True).click()
         page.get_by_role('button', name='Accept job', exact=True).click()
 
@@ -101,7 +101,7 @@ with sync_playwright() as pw:
         print(f'{club}: full, small and one-colour crests, current day, saved menu, {width}px navigation and {motion} motion passed.', flush=True)
     page = browser.new_page()
     page.goto(os.environ.get('GAME_URL', 'http://127.0.0.1:4173'))
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     page.get_by_role('button', name='NABL · US & Canada', exact=True).click()
     page.get_by_role('button', name='View club offer: Orlando Comets').click()
     offer = page.get_by_role('region', name='Club offer')

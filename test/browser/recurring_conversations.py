@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(os.getenv('GAME_URL','http://127.0.0.1:4246'),wait_until='domcontentloaded')
     button=lambda n:page.get_by_role('button',name=n,exact=True)
-    for name in ['New GM Career','View club offer: Bristol Breakers','Accept job']:button(name).click()
+    for name in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job']:button(name).click()
     def save():
         expect(page.get_by_text('Saving career…',exact=True)).to_have_count(0,timeout=60000)
         return page.evaluate(DECODE)

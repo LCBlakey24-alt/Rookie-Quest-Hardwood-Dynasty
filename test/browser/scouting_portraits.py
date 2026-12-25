@@ -19,7 +19,7 @@ with sync_playwright() as runner:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:4173'))
-        button(page, 'New GM Career').click()
+        button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
         button(page, league).click()
         button(page, 'View club offer: ' + club).click()
         summary = page.get_by_text(f'Full squad ({count})', exact=True)

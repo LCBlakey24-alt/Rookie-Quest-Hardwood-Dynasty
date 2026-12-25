@@ -18,7 +18,7 @@ def start(page, league, club):
     page.goto(URL)
     page.evaluate('indexedDB.deleteDatabase("hardwood-dynasty-careers")')
     page.goto(URL)
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     toggle = button(page, 'Change league')
     if toggle.is_visible() and toggle.get_attribute('aria-expanded') != 'true':
         toggle.click()

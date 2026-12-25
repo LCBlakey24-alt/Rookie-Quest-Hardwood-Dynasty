@@ -102,6 +102,7 @@ assert.deepEqual(broken, [], 'every title-screen image loaded from the package')
 
 // 2. A new career is written to a file and a played game is checkpointed.
 await page.getByRole('button', { name: 'New GM Career' }).click();
+await page.getByRole('button', { name: 'Confirm manager profile' }).click();
 await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
 await page.getByLabel('Career name').fill('Packaged Smoke Career');
 await page.getByRole('button', { name: 'Accept job', exact: true }).click();

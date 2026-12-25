@@ -35,7 +35,7 @@ def exercise(browser,w,h,density):
  page.add_init_script(f"localStorage.setItem('hoop-dynasty-display-density','{density}')")
  page.goto(URL)
  button=lambda name:page.get_by_role('button',name=name,exact=True)
- for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(name).click()
+ for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(name).click()
  tabs=page.get_by_role('navigation',name='Dashboard sections');expect(tabs).to_be_visible()
  def fits(name):
   page.evaluate('window.scrollTo(0,0)')

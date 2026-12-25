@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
 
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Quick Sim My Next Game').click()

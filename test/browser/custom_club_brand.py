@@ -78,7 +78,7 @@ def exercise(browser, club, scheme, face, tv):
     if not tv:
         page.get_by_role('combobox', name='Text size').select_option('150')
     button(page, 'Back to main menu').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     editor = page.locator('.club-custom-setup')
     editor.locator(':scope > summary').press('Enter')
     editor.get_by_label('Club name', exact=True).fill(club)

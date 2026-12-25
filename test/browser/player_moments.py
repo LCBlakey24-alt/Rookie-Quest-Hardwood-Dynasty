@@ -29,7 +29,7 @@ with sync_playwright() as pw:
   g=nav.get_by_role('button',name=group,exact=True)
   if g.get_attribute('aria-expanded')=='false':g.click()
   nav.get_by_role('button',name=name,exact=True).click()
- for name in ('New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live'):button(name).click()
+ for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live'):button(name).click()
  for _ in range(100):
   if button('View Results').count():break
   button('Advance to next period' if button('Advance to next period').count() else 'Play Next Minute').click()

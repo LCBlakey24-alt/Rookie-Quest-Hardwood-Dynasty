@@ -18,7 +18,7 @@ def check(browser, live):
             page.evaluate('document.fonts.ready')
             page.screenshot(path=str(Path(path, name + '.png')))
 
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     if live:
         button('NABL · US & Canada').click()
     club = 'Orlando Comets' if live else 'Bristol Breakers'

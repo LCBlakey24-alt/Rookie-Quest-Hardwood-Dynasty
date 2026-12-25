@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     button(page, 'Settings').click()
     button(page, 'TV').click()
     button(page, 'Back to main menu').click()
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Bristol Breakers').click()
     button(page, 'Accept job').click()
     phone = page.locator('.gm-phone-dialog')

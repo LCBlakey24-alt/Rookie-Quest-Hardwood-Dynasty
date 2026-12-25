@@ -26,7 +26,7 @@ def recovery(browser, width, height, layout):
     page.goto(URL)
     hit = lambda button: page.evaluate('button => window.padInput(button)', button)
 
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True).click()
     page.get_by_label('Career name', exact=True).fill('Recovery Test Career')
     page.get_by_role('button', name='Accept job', exact=True).click()

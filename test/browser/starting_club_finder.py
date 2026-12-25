@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
 
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     search = page.get_by_role('searchbox', name='Search all clubs')
     cards = page.locator('.team-select-card')
     shortlist = page.get_by_role('button', name=re.compile(r'^Shortlist \d+$'))
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         page.set_viewport_size({'width': width, 'height': 800})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.reload()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     shortlist.click()
     expect(cards).to_have_count(3)
     for club in ['Orlando Comets', 'Bristol Breakers', 'Málaga Mareas']:

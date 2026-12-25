@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  p.add_init_script("""window.blockGraphics=true;const old=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(window.blockGraphics&&type==='webgl2')return null;return old.call(this,type,...args)}""")
  p.goto(os.getenv('GAME_URL','http://127.0.0.1:4222'))
  button=lambda n:p.get_by_role('button',name=n,exact=True)
- for n in ['New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
+ for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
  panel=p.locator('.match-view')
  select3d=panel.get_by_role('button',name='3D match')
  expect(select3d).to_be_disabled()

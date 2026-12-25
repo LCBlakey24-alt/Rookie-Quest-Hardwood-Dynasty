@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
         page.goto(os.getenv('GAME_URL','http://127.0.0.1:4173'),wait_until='domcontentloaded')
         button=lambda name: page.get_by_role('button',name=name,exact=True)
-        button('Settings').click();button('Console').click();button('Back to main menu').click();button('New GM Career').click()
+        button('Settings').click();button('Console').click();button('Back to main menu').click();button('New GM Career').click(); button('Confirm manager profile').click()
         league=page.get_by_role('combobox',name='Choose a league');expect(league).to_be_focused()
         offers=page.locator('[data-club-offer]')
         count=offers.count();assert count in (3,6),(width,height,count)

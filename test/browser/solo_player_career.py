@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     def solo():
         button('Solo Player Career').click()
 
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Main menu').click()
@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     button('Continue').click()
     expect(page.locator('.gm-club-header')).to_contain_text('Bristol')
     button('Main menu').click()
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('FPL · France').click()
     button('View club offer: Paris Muses').click()
     page.get_by_text(re.compile(r'^Full squad')).click()

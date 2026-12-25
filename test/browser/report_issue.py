@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         expect(dialog.get_by_text('Report received:',exact=False)).to_be_visible()
         assert len(reports)==2 and len(reports[1]['attachments'])==1
         dialog.get_by_role('button',name='Done').click()
-        page.get_by_role('button',name='New GM Career',exact=True).click()
+        page.get_by_role('button',name='New GM Career',exact=True).click(); page.get_by_role('button',name='Confirm manager profile',exact=True).click()
         page.get_by_role('button',name='View club offer: Bristol Breakers').click()
         page.get_by_role('button',name='Accept job',exact=True).click()
         expect(page.locator('.gm-club-header')).to_contain_text('Bristol Breakers')

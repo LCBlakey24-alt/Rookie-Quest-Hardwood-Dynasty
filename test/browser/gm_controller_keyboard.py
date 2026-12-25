@@ -43,6 +43,7 @@ def keyboard(browser, width, height, layout):
             press('Space' if character == ' ' else character.lower())
 
     page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     page.get_by_role('button', name='View club offer: Bristol Breakers', exact=True).click()
     name = page.get_by_label('Career name', exact=True)
     original = name.input_value()

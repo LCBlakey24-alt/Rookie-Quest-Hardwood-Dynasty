@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(os.getenv('GAME_URL','http://127.0.0.1:4255'),wait_until='domcontentloaded')
     btn=lambda name:p.get_by_role('button',name=name,exact=True)
-    for n in ['New GM Career','View club offer: Bristol Breakers','Accept job']:btn(n).click()
+    for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job']:btn(n).click()
     nav=p.get_by_role('navigation',name='Main navigation')
     expect(nav).to_be_visible()
     expect(nav.get_by_role('button',name='Dashboard',exact=True)).to_have_attribute('aria-current','page')

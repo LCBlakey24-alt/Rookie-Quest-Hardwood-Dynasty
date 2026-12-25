@@ -12,6 +12,10 @@ import { departmentMembers, staffDealsEnding, type StaffDepartment } from './sta
 import { formatMoney } from './contracts';
 import { calendarModeFor } from './competitionRules';
 import { clockLabel, type CalendarMode } from './managerRoutine';
+import { seededDrawKey } from './competitionRules';
+import { readManagerProfile, managerBackgrounds } from './managerProfile';
+import { socialState, type SocialStory } from './worldSocial';
+import { titleCelebrations } from './titleCelebration';
 
 export type Channel = 'Email' | 'Texts';
 export type Reply = 'support' | 'accountability';
@@ -32,7 +36,7 @@ export const contactTopics = { checkin: 'Check in', praise: 'Offer encouragement
 export type ContactTopic = keyof typeof contactTopics;
 export type OutboundContact = { id:string; clubId:string; personId:string; name:string; role:string; topic:ContactTopic; sentAt:GMClock; text:string; reply:string };
 export type GMCommunications = {
-  welcome?: { clubId:string; season:number; targetWins?:number; wageBudget?:number; staff:{id:string;name:string;role:string}[] };
+  welcome?: { clubId:string; season:number; targetWins?:number; wageBudget?:number; staff:{id:string;name:string;role:string}[]; managerName?:string; players?:{id:string;name:string;body:string}[] };
   outbound?: OutboundContact[];
   recurring?: RecurringContact[];
   room?: RoomState;
@@ -79,7 +83,31 @@ export function recordAppointmentWelcome(history:CareerHistory,team:Team,season:
   if(existing?.clubId===team.id&&existing.season===season)return history;
   const staff=departmentMembers(department).filter(s=>['Assistant Coach','Head Scout','Physio','Development Coach'].includes(s.role)).slice(0,4).map(s=>({id:s.id,name:s.name,role:s.role}));
   const board=history.boardEmployment;
-  return {...history,gmCommunications:{...history.gmCommunications,welcome:{clubId:team.id,season,targetWins:board?.targetWins,wageBudget:board?.wageBudget,staff}}};
+  // Snapshot the appointment, not a live view of morale or roster membership.
+  const profile=readManagerProfile(history.managerProfile);
+  const managerName=profile?.name??'the new GM';
+  const appointmentId=`appointment:${team.id}:${season}:${board?.appointments?.length??0}`;
+  const draw=(label:string)=>seededDrawKey(history.talentSeed??0,`${appointmentId}:${label}`);
+  const experience=profile?.experience??0;
+  const reputation=(profile?.background==='manager'||profile?.background==='player'?1:0)+Math.min(1,Math.floor(experience/180));
+  const reception=Math.max(-2,Math.min(2,Math.round(((board?.confidence??70)-70)/15)+reputation+(draw('supporters')%3)-1));
+  const supporters=reception>0?'Excited to see what the new GM builds. The club needs a fresh start.':reception<0?'We have heard big promises before. Show us results on the court.':'A fresh appointment. Let us see how the first few games go.';
+  const candidates=[...team.roster].sort((a,b)=>draw(a.id)-draw(b.id)||a.id.localeCompare(b.id)).slice(0,3);
+  const players=candidates.map(p=>({id:p.id,name:p.name,body:p.morale>=65?'Welcome, coach! Looking forward to getting back on court.':p.morale<45?'Welcome, coach. I would like to talk about how I fit into your plans when you have time.':'Welcome to the team, coach. Let us get to work.'}));
+  const announcement:SocialStory={
+    id:appointmentId,season,kind:'official',clubId:team.id,supporterImpact:reception,
+    author:`${team.name} · Official`,title:'New general manager appointed',
+    body:`${team.name} welcomes ${managerName} to the club as general manager.${profile?' '+managerBackgrounds[profile.background].label+'.':''} The new GM will oversee the squad and club operations.`,
+    reply:{author:`Supporters · ${reception>0?'Positive':reception<0?'Cautious':'Mixed'}`,body:supporters},
+  };
+  const playerStories:SocialStory[]=candidates.slice(0,2).map(p=>({
+    id:`${appointmentId}:player:${p.id}`,season,kind:'social',clubId:team.id,playerIds:[p.id],
+    author:p.name,title:'A new chapter at the club',
+    body:p.morale>=65?'Ready for the new era. Let us get to work!':p.morale<45?'New management. Hoping we can talk through our plans soon.':'Welcome to our new GM. Looking forward to seeing what changes.',
+  }));
+  const social=socialState(history);
+  const stories=social.stories.some(s=>s.id===appointmentId)?social.stories:[announcement,...playerStories,...social.stories].slice(0,240);
+  return {...history,worldSocial:{...social,stories},gmCommunications:{...history.gmCommunications,welcome:{clubId:team.id,season,targetWins:board?.targetWins,wageBudget:board?.wageBudget,staff,managerName:profile?.name,players}}};
 }
 export function startGMContact(history:CareerHistory,team:Team,department:StaffDepartment|undefined,clock:GMClock,personId:string,topic:ContactTopic){
   if(!Object.hasOwn(contactTopics,topic))return null;
@@ -112,8 +140,17 @@ export function gmMessages(history: CareerHistory, team: Team, clock: GMClock, s
   const welcome=history.gmCommunications?.welcome;
   if(welcome?.clubId===team.id){
     const date=clockLabel({season:welcome.season,day:0,clubGamesPlayed:0},mode);
-    out.push({id:`welcome:${team.id}:${welcome.season}`,channel:'Email',sender:`${team.name} Board`,date,subject:`Welcome to ${team.name}`,body:`Welcome to the club. We look forward to working with you.${welcome.targetWins===undefined?'':` Our target is ${welcome.targetWins} league wins.`}${welcome.wageBudget===undefined?'':` The annual player wage ceiling is ${money(welcome.wageBudget)}.`} Please review the squad and staff responsibilities before your first game.`,quiet:true});
+    out.push({id:`welcome:${team.id}:${welcome.season}`,channel:'Email',sender:`${team.name} Board`,date,subject:`Welcome to ${team.name}`,body:`Welcome to the club${welcome.managerName?', '+welcome.managerName:''}. We look forward to working with you.${welcome.targetWins===undefined?'':` Our target is ${welcome.targetWins} league wins.`}${welcome.wageBudget===undefined?'':` The annual player wage ceiling is ${money(welcome.wageBudget)}.`} Please review the squad and staff responsibilities before your first game.`,quiet:true});
     for(const member of welcome.staff)out.push({id:`welcome:${team.id}:${welcome.season}:${member.id}`,channel:'Texts',sender:member.name,playerId:member.id,date,subject:'Welcome to the club',body:`Welcome aboard. I'm your ${member.role.toLowerCase()}. Let me know how you'd like us to work together.`,quiet:true});
+    for(const player of welcome.players??[])out.push({id:`welcome:${team.id}:${welcome.season}:player:${player.id}`,channel:'Texts',sender:player.name,playerId:player.id,date,subject:'Welcome, coach',body:player.body,archived:!team.roster.some(p=>p.id===player.id)});
+
+  }
+  for(const title of titleCelebrations(history).filter(row=>row.clubId===team.id&&row.season<=clock.season)){
+    const date=clockLabel(title.clock,mode);
+    out.unshift({id:`${title.id}:board`,channel:'Email',sender:`${title.clubName} Board`,date,
+      subject:`Champions! ${title.competitionName}`,body:`Congratulations on winning the ${title.competitionName} in Season ${title.season}. The board thanks you and the squad for earning this championship. The trophy is now in our club cabinet.`});
+    for(const coach of title.coaches)out.unshift({id:`${title.id}:coach:${coach.id}`,channel:'Texts',sender:coach.name,date,
+      subject:'We did it!',body:`Congratulations, boss! What a season. Winning the ${title.competitionName} is a huge achievement for the whole club.`});
   }
   const outgoing=history.gmCommunications?.outbound??[];
   for(const record of outgoing){

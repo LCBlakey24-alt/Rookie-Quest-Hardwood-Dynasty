@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     def click(name):
         page.get_by_role('button', name=name, exact=True).click()
 
-    click('New GM Career')
+    click('New GM Career'); click('Confirm manager profile')
     click('View club offer: Bristol Breakers')
     click('Accept job')
     click('Contracts')

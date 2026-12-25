@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
 
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job', 'GM Office'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job', 'GM Office'):
         button(name).click()
     room = page.locator('.gm-office')
     expect(room.locator('.office-pin')).to_have_count(8)

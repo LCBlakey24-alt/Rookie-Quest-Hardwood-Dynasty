@@ -7,7 +7,7 @@ with sync_playwright() as pw:
  requests=[];errors=[];p.on('request',lambda r: requests.append(r.url));p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(os.getenv('GAME_URL','http://127.0.0.1:4230'))
  button=lambda n:p.get_by_role('button',name=n,exact=True)
- for n in ['New GM Career','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
+ for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
  lite=p.locator('.match-view').get_by_role('button',name='3D Lite',exact=False)
  expect(lite).to_be_enabled();lite.click()
  stage=p.get_by_role('region',name='Tactical court',exact=True).locator('.court-stage')

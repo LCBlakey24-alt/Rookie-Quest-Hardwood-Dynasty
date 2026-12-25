@@ -12,7 +12,7 @@ with sync_playwright() as runner:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:8831/'))
-    button(page, 'New GM Career').click()
+    button(page, 'New GM Career').click(); button(page, 'Confirm manager profile').click()
     button(page, 'View club offer: Bristol Breakers').click()
     button(page, 'Accept job').click()
 

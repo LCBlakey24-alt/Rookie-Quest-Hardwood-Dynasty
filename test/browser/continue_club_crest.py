@@ -48,7 +48,7 @@ with sync_playwright() as playwright:
     button("Copy and continue").click()
     expect(button("Main menu")).to_be_visible()
     button("Main menu").click()
-    button("New GM Career").click()
+    button("New GM Career").click(); button("Confirm manager profile").click()
     button("NABL · US & Canada").click()
     button("View club offer: Orlando Comets").click()
     page.get_by_label("Career name").fill("Orlando crest check")

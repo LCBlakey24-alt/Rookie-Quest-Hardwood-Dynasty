@@ -12,7 +12,7 @@ def shortcuts(browser):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)
-    page.get_by_role('button', name='New GM Career', exact=True).click()
+    page.get_by_role('button', name='New GM Career', exact=True).click(); page.get_by_role('button', name='Confirm manager profile', exact=True).click()
     # Shortcuts do nothing outside a career.
     page.keyboard.press('e')
     page.keyboard.press('Space')
@@ -134,7 +134,7 @@ def changing_keys(browser):
     expect(page.locator('[data-listening]')).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.reload()
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         button(name).click()
     nav = page.get_by_role('navigation', name='Main navigation')
     current = lambda name: expect(nav.get_by_role('button', name=name, exact=True)).to_have_attribute('aria-current', 'page')

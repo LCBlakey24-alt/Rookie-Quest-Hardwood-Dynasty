@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         return page.get_by_role("button", name=name, exact=True)
     def press(index):
         page.evaluate("i => window.pressPad(i)", index)
-    button("New GM Career").click()
+    button("New GM Career").click(); button("Confirm manager profile").click()
     button("View club offer: Bristol Breakers").click()
     button("Accept job").click()
     email = page.get_by_role("button", name="Email", exact=False).first

@@ -39,7 +39,7 @@ with sync_playwright() as pw:
         page.reload()
         button('Continue').click()
 
-    for name in ('New GM Career', 'View club offer: Bristol Breakers', 'Accept job'):
+    for name in ('New GM Career', 'Confirm manager profile', 'View club offer: Bristol Breakers', 'Accept job'):
         button(name).click()
 
     # The inbox passes on every request in the companies' own words.

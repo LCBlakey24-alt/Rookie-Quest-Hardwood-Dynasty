@@ -54,3 +54,18 @@ enlarged-text layouts; detailed popups such as manager customization and uniform
 inspection retain their own layout. Browser acceptance at 720p and 1080p must
 verify actual document extent and hit targets, all squad rows, kit front/back,
 pad launch, acceptance, and cold reload. No native Xbox release is implied.
+
+## Manager-first career candidate
+
+Starting a new GM career now confirms the manager's name, age, background and
+starting skill distribution before club discovery. The temporary draft carries
+across league/club offers, can be edited, and is not persisted as a career until
+Accept job; older existing careers are not migrated or required to make a new
+profile. The offer reports actual wage and staff allowances, separate arena cash,
+scouting and eligible transfer fee budgets, opening board targets/priority, roster
+asking-price estimate where applicable, reputation and forecast, venue art and
+seating. An estimated sum of fees is not a full enterprise valuation and is not
+guaranteed revenue. Arena opening cash uses the existing game seed of £85k
+rather than promising a new board grant. Staff and signing story enhancements
+use the existing career state. Actual title receipts are separate from the
+season championship archive; only settled supported championships receive them.

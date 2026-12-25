@@ -9,7 +9,7 @@ with sync_playwright() as runner:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:8831/'))
     button = lambda name: page.get_by_role('button', name=name, exact=True)
-    button('New GM Career').click()
+    button('New GM Career').click(); button('Confirm manager profile').click()
     button('View club offer: Bristol Breakers').click()
     button('Accept job').click()
     button('Staff').click()
