@@ -1,0 +1,22 @@
+name: Synthetic market financial policy QA
+on:
+  pull_request:
+    paths:
+      - 'src/game/marketFinancialPolicy.ts'
+      - 'test/market-financial-policy.test.mjs'
+      - '.github/workflows/market-financial-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  financial-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test test/league-economy-reference.test.mjs test/market-calibration-prototype.test.mjs test/market-financial-policy.test.mjs
+      - run: npm run build
