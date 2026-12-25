@@ -2,6 +2,7 @@ import { pageWindow } from '../singleScreen';
 import { ViewportPages } from './ViewportPages';
 import { courtBands,detailGroups,detailedSkills } from '../game/courtSkills';
 import { physicalProfileRows, type PhysicalVisibility } from '../game/physicalProfile';
+import { ScoutAssessmentCard } from './ScoutAssessmentCard';
 import { tendencyLabels } from '../game/courtTendencies';
 import {attributeRatings,fullAttributeKeys,validAttributeBands,type AttributeKey} from '../game/scoutingAttributes';
 import { combineScoutingBands } from '../game/scoutingEvidence';
@@ -81,6 +82,7 @@ export function WorldPlayerProvider({context,market,recruitmentFor,publicGames,c
 export function DirectoryPlayerProfile({row,context,publicGames,recruitment,viewportCapacity=0}:{viewportCapacity?:number;row:Entry;context:TradeContext;publicGames:PublicRecruitmentGames;recruitment:RecruitmentControls}) {
   const [section,setSection]=useState<'Overview'|'Match record'|'Core skills'|'Shooting'|'Movement and technique'|'Physical profile'|'Tendencies'|'Scouting reports'>('Overview');
   const [detailPage,setDetailPage]=useState(0);
+  const [reportView,setReportView]=useState<'Request'|'Verdict'>('Request');
   const paged=viewportCapacity>0;
   const {player,team}=row;const own=team?.id===context.team.id;
   const {history,clock}=context;
@@ -146,10 +148,14 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const physicalRange=pageWindow(physicalItems.length,detailPage,pageSize);
   const statRange=pageWindow(stats.length,detailPage,viewportCapacity);
   const canReadRecord=own||info?.level!=='unknown'&&!!info||reports.length>0;
-  const scoutingControls=!own&&<section><h3>Scouting reports</h3><button type="button" disabled={!shortlisted&&shortlistIds(history).length>=SHORTLIST_LIMIT} onClick={()=>recruitment.onShortlist(player.id)}>{shortlisted?'Remove from shortlist':'Add to shortlist'}</button>
+  const written=reports.find(r=>r.assessment&&r.season===clock.season)??reports.find(r=>r.assessment);
+  const regionalWritten=findings.filter(({f})=>f.assessment).sort((a,b)=>b.m.season-a.m.season||(b.m.completedDay??0)-(a.m.completedDay??0))[0];
+  const verdict=written?.season===clock.season||!regionalWritten?written:regionalWritten.m.season===clock.season?undefined:written;
+  const scoutingControls=!own&&<section><h3>Scouting reports</h3><nav aria-label="Scouting report controls" className="option-row">{(['Request','Verdict'] as const).map(x=><button key={x} type="button" className="option-button" aria-pressed={reportView===x} onClick={()=>setReportView(x)}>{x}</button>)}</nav>
+      {reportView==='Verdict'?<ScoutAssessmentCard key={verdict?.author??regionalWritten?.m.id??'none'} assessment={verdict?.assessment??regionalWritten?.f.assessment} author={verdict?.author??regionalWritten?.m.scout} stale={(verdict?.season??regionalWritten?.m.season??clock.season)<clock.season}/>:<><button type="button" disabled={!shortlisted&&shortlistIds(history).length>=SHORTLIST_LIMIT} onClick={()=>recruitment.onShortlist(player.id)}>{shortlisted?'Remove from shortlist':'Add to shortlist'}</button>
       <div className="world-player-filters"><label>Focus <select value={focus} onChange={e=>setFocus(e.target.value as ScoutFocus)}>{Object.keys(scoutFocus).map(x=><option key={x}>{x}</option>)}</select></label><label>Scout <select value={scout?.id??''} onChange={e=>setScoutId(e.target.value)}>{scouts.length?scouts.map(s=><option key={s.id} value={s.id}>{s.name}</option>):<option value="">No scout hired</option>}</select></label></div>
       <button type="button" disabled={!shortlisted||!scout||!!waiting||context.busy} onClick={()=>scout&&recruitment.onReport(player.id,scout.id,focus)}>{waiting?'Scouting in progress':'Request scouting report'}</button>
-      <p>Overall estimate confidence is separate from individual attribute coverage. Complete reports assess all core, movement, defence, passing, dribbling and shooting locations; previous-season estimates are stale.</p>
+      <p>Overall estimate confidence is separate from individual attribute coverage. Complete reports assess all core, movement, defence, passing, dribbling and shooting locations; previous-season estimates are stale.</p></>}
     </section>;
   const overviewRatings=<dl className="world-skill-grid"><div><dt>Overall</dt><dd>{own?player.overall:overall?displayBand(overall)+' · '+overall.confidence+'% estimate confidence':oldOverall?oldOverall.low+'–'+oldOverall.high+' (Season '+oldOverall.season+' · stale)':'Unknown'}</dd></div>
       <div><dt>Expected Peak</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div></dl>;

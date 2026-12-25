@@ -16,6 +16,7 @@ import type { PreparationEdge } from './managerRoutine';
 import type { PlayerBoxScore, MatchPeriod } from './simulateGame';
 import type { TacticalSettings } from './tactics';
 import { courtTendencies } from './courtTendencies';
+import { priorityScorers, priorityShotWeight } from './scoringPriority';
 import type { RotationPlan, Team } from '../types/basketball';
 
 import { courtRatingLoss, type CourtStrain } from './matchWorkload';
@@ -176,8 +177,9 @@ function callPlay(off: Court, def: Court, trip: Trip, usage: (player: Active) =>
 }
 
 function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: PossessionEngineVersion, collectShotQuality: boolean, trip: Trip, observe?: PlayObserver, evidence?: TripEvidence, foul?: DefensiveFoulCounter, lead = 0, play?: SetPlay) {
-  const star = starPlayer(off);
-  const usage = (p: Active) => p.weight * playShooterWeight(play, p.role, p.position) *
+  const priorities=version>=5?priorityScorers(off.players,off.tactics):[];
+  const star = priorities.length?null:starPlayer(off);
+  const usage = (p: Active) => p.weight * priorityShotWeight(priorities.includes(p),priorities.length>0) * playShooterWeight(play, p.role, p.position) *
     (off.tactics.offensiveFocus === 'Transition' && p.detailed ? clamp(1 + (p.detailed.traits.speedOffBall + p.detailed.traits.acceleration - 144 - 2 * p.wear) * .006, .55, 1.45) : 1) *
     (p === star ? 1.36 : 1) *
     (off.tactics.usageFocus === 'Guards' && ['PG','SG'].includes(p.position) ? 1.25 : 1) *

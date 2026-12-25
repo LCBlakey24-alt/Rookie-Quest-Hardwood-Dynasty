@@ -4,6 +4,7 @@ import { availableTimeouts } from '../game/liveTimeouts';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { playbookCall } from '../game/playbook';
 import { PlayFrequency } from './PlayFrequency';
+import { ScoringPriority } from './ScoringPriority';
 import { OffensiveRotation } from './OffensiveRotation';
 import type { MatchAtBreak } from '../game/simulateGame';
 import './interval-team-talk.css';
@@ -40,7 +41,8 @@ export function TimeoutDesk({match,live,onTactics,onFive,onEnd,exportSave}:{
         <label>Defence<select aria-label="Timeout defence" value={live.tactics.defensiveStyle} onChange={e=>onTactics({...live.tactics,defensiveStyle:e.target.value as TacticalSettings['defensiveStyle']})}>{tacticOptions.defensiveStyle.map(x=><option key={x}>{x}</option>)}</select></label>
         <label>Rebounding<select aria-label="Timeout rebounding" value={live.tactics.reboundingFocus} onChange={e=>onTactics({...live.tactics,reboundingFocus:e.target.value as TacticalSettings['reboundingFocus']})}>{tacticOptions.reboundingFocus.map(x=><option key={x}>{x}</option>)}</select></label>
         {match.playbookEnabled&&<label>Set play<select aria-label="Timeout set play" value={live.tactics.setPlay??''} onChange={e=>onTactics({...live.tactics,setPlay:playbookCall(e.target.value)})}><option value="">No set play</option>{setPlays.map(x=><option key={x}>{x}</option>)}</select></label>}
-      {match.playbookEnabled&&<OffensiveRotation brief value={live.tactics.offensiveRotation} onChange={offensiveRotation=>onTactics({...live.tactics,offensiveRotation})}/>}
+      {match.playbookEnabled&&<ScoringPriority brief tactics={live.tactics} roster={match[live.sides].team.roster} onChange={onTactics}/>}
+        {match.playbookEnabled&&<OffensiveRotation brief value={live.tactics.offensiveRotation} onChange={offensiveRotation=>onTactics({...live.tactics,offensiveRotation})}/>}
         {match.playbookEnabled&&<PlayFrequency value={live.tactics.setPlayFrequency} disabled={!live.tactics.setPlay} onChange={setPlayFrequency=>onTactics({...live.tactics,setPlayFrequency})}/>}
       </section>:<section aria-label="Timeout substitutions">
         <p>Next five: {five.map(name).join(', ') || 'No eligible lineup'}</p>

@@ -4,6 +4,10 @@ export type Pace = 'Slow' | 'Balanced' | 'Fast';
 export type OffensiveFocus = 'Inside' | 'Balanced' | 'Three-Point Heavy' | 'Transition';
 export type DefensiveStyle = 'Man-to-Man' | 'Zone' | 'Press';
 export type ReboundingFocus = 'Get Back' | 'Balanced' | 'Crash Boards';
+export const scoringPriorities=['Team balance','Top three scorers','Selected players'] as const;
+export type ScoringPriority=typeof scoringPriorities[number];
+export function scoringPriority(value:unknown):ScoringPriority{return scoringPriorities.find(v=>v===value)??scoringPriorities[0];}
+export function selectedScoringIds(value:unknown):string[]{return Array.isArray(value)?[...new Set(value.filter((v):v is string=>typeof v==='string'))].slice(0,5):[];}
 export type UsageFocus = 'Balanced' | 'Star Player' | 'Guards' | 'Bigs';
 
 export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet', 'Side Pick-and-Roll', 'Pick-and-Pop',
@@ -25,6 +29,8 @@ export type TacticalSettings = {
   /** Undefined keeps the original automatic weighting for legacy saves. Explicit values are desired call probability. */
   setPlayFrequency?: number;
   offensiveRotation?: OffensiveRotation;
+  scoringPriority?: ScoringPriority;
+  scoringPlayerIds?: string[];
   playerRoles?: Record<string, OffensiveRole>;
 };
 

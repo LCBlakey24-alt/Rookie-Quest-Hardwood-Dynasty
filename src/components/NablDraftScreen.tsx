@@ -1,3 +1,4 @@
+import { ScoutAssessmentCard } from './ScoutAssessmentCard';
 import { PlayerPortraitName } from './PlayerPortrait';
 import { CompetitionHeading } from './LeagueIdentity';
 import { StatsTable } from './StatsTable';
@@ -13,12 +14,16 @@ import type { CollegeReport } from '../game/collegeCompetition';
 type Props = {
   programs:readonly CollegeTeam[]; season:number; lotteryWeights?:NablLotteryWeights; proFinished:boolean; collegeFinished:boolean; state?:NABLDraftState; managedId:string;
   clubNames:ReadonlyMap<string,string>; clubs:Team[]; reports:readonly CollegeReport[]; archive:readonly DraftArchive[];
+  scouts?:readonly {id:string;name:string}[]; onScout?:(playerId:string,scoutId:string)=>void;
   rights:readonly RookieRights[]; canClaim:boolean; onClaim:(playerId:string)=>void;
   busy:boolean; notice?:string|null; onStart:()=>void; onPick:(playerId:string)=>void; onAuto:()=>void; openCollege:()=>void;
 };
-export function NablDraftScreen({programs,season,lotteryWeights,proFinished,collegeFinished,state,managedId,clubNames,clubs,reports,archive,rights,canClaim,onClaim,
+export function NablDraftScreen({programs,season,lotteryWeights,proFinished,collegeFinished,state,managedId,clubNames,clubs,reports,archive,rights,canClaim,onClaim,scouts=[],onScout,
   busy,notice,onStart,onPick,onAuto,openCollege}:Props) {
   const [choice,setChoice]=useState('');
+  const [reviewId,setReviewId]=useState('');
+  const [draftScoutId,setDraftScoutId]=useState('');
+  const [draftReview,setDraftReview]=useState('');
   // Draft saves retain the school name used that year. Portraits follow the stable player ID.
   const schoolByPlayer = useMemo(() => new Map(programs.flatMap(school =>
     school.roster.map(player => [player.id, school] as const))), [programs]);
@@ -39,10 +44,13 @@ export function NablDraftScreen({programs,season,lotteryWeights,proFinished,coll
   const students=useMemo(()=>new Map(programs.flatMap(school=>school.roster.map(player=>[player.id,player] as const))),[programs]);
   // Only what the club's own scouts wrote down, best report first; nobody else's rating is shown before the draft.
   const scouted=[...reports].sort((a,b)=>b.high-a.high||b.low-a.low);
+  const review=scouted.find(r=>r.playerId===reviewId)||scouted.find(r=>r.playerId===choice)||scouted[0];
+  const reportPanel=(scouted.length>0||state&&scouts.length>0)&&<details className="panel"><summary>Written prospect assessment</summary>{state&&onScout&&scouts.length>0&&<div className="option-row"><label>Scout prospect<select aria-label="Draft prospect to scout" value={draftReview} onChange={e=>setDraftReview(e.target.value)}><option value="">Choose unscouted prospect</option>{state.prospects.filter(p=>!picked.has(p.player.id)&&!reports.some(r=>r.playerId===p.player.id)).map(p=><option key={p.player.id} value={p.player.id}>{p.player.name} · {p.player.position}</option>)}</select></label><label>Scout<select aria-label="Draft assessment scout" value={draftScoutId||scouts[0].id} onChange={e=>setDraftScoutId(e.target.value)}>{scouts.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><button type="button" className="secondary-action" disabled={busy||!draftReview||reports.length>=12} onClick={()=>{onScout(draftReview,draftScoutId||scouts[0].id);setReviewId(draftReview);setDraftReview('');}}>Request draft assessment</button><small>Recorded film where available; limited workout estimate for prospects without a recorded sample. {reports.length}/12 reports.</small></div>}<label>Review prospect<select aria-label="Review prospect assessment" value={review?.playerId??''} onChange={e=>setReviewId(e.target.value)}>{scouted.map(r=><option key={r.playerId} value={r.playerId}>{r.name}</option>)}</select></label>{review?.source&&<small>{review.source} · {review.reviewedGames} reviewed games</small>}<ScoutAssessmentCard key={review?.playerId} assessment={review?.assessment} author={review?.author}/></details>;
   return <section className="league-screen">
     <CompetitionHeading league="NABL" eyebrow={proFinished ? 'NABL · Offseason' : 'NABL · Draft preview'} title="Draft Room" status={`Season ${season}`} />
     <details className="panel"><summary>Lottery rules</summary><p role="status" aria-label="Active lottery weights">{lotteryMode}</p></details>
     {notice&&<p role="status">{notice}</p>}
+    {reportPanel}
     {!state&&<div className="draft-columns">
       <article className="panel">
         <h3>Lottery and draft</h3>

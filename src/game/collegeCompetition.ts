@@ -1,10 +1,12 @@
 import { collegeConferences, collegeRegularSchedule, type CollegePlayer, type CollegeTeam } from '../data/collegeTeams';
 import { COLLEGE_RULES, seededDrawKey } from './competitionRules';
+import { scoutAssessment, type ScoutAssessment } from './scoutAssessment';
+import { observeAttributes, regionalAttributeKeys } from './scoutingAttributes';
 import { recruitmentScouts } from './recruitment';
 import { createSeededRng } from './rng';
 import { simulateGame } from './simulateGame';
 import type { StaffDepartment } from './staffDepartment';
-import type { Fixture } from '../types/basketball';
+import type { Fixture, Player } from '../types/basketball';
 
 type Stage = 'nonconference' | 'conference' | 'conference-tourney' | 'opening' | 'national';
 export type CollegeFixture = Fixture & { stage: Stage; label?: string };
@@ -13,13 +15,13 @@ export type CollegeGame = {
   id:string; home:string; away:string; stage:Stage; round:number; score:[number,number];
   halves:[[number,number],[number,number]]; ot?: [number,number][]; homeBox:Line[]; awayBox:Line[];
 };
-export type CollegeReport = { playerId:string; name:string; author:string; low:number; high:number; reviewedGames:number };
+export type CollegeReport = { playerId:string; name:string; author:string; low:number; high:number; reviewedGames:number; assessment?:ScoutAssessment; source?:'college games'|'draft film'|'draft workout' };
 export type CollegeSeason = { season:number; games:CollegeGame[]; watch:string[]; reports:CollegeReport[] };
 export type CollegeRecap = { season:number; championId:string; watched:number; reports?:CollegeReport[] };
 export function recapCollegeSeason(state?: CollegeSeason): CollegeRecap | undefined {
   const final = state?.games?.find(game => game.id === 'col-nat-2-0' && game.score[0] !== game.score[1]);
   if (!state || !final) return undefined;
-  const reports = state.reports.filter(report => state.watch.includes(report.playerId)).slice(0,12);
+  const reports = state.reports.filter(report => state.watch.includes(report.playerId)||report.source==='draft film'||report.source==='draft workout').slice(0,12);
   return { season: state.season, championId: collegeWinner(final), watched: state.watch.length,
     ...(reports.length ? { reports } : {}) };
 }
@@ -153,15 +155,34 @@ export function toggleCollegeWatch(state:CollegeSeason,id:string,teams:CollegeTe
   return {...state,watch};
 }
 
-export function reportCollegeProspect(state:CollegeSeason, candidate:CollegeCandidate, scoutId:string, department?:StaffDepartment) {
+export function reportCollegeProspect(state:CollegeSeason, candidate:CollegeCandidate, scoutId:string, department?:StaffDepartment, comparisonRoster:readonly Player[]=[]) {
   const scout=recruitmentScouts(department).find(s=>s.id===scoutId);
   if(!scout||!candidate.appearances||!state.watch.includes(candidate.player.id))return state;
   const radius=Math.max(4,Math.round((100-scout.scouting)/4))+Math.max(0,5-candidate.appearances);
   const drift=Math.max(1,Math.round((100-scout.evaluation)/12));
   const midpoint=candidate.player.potential+(seededDrawKey(candidate.player.id,scout.id)%(2*drift+1)-drift);
-  const report:CollegeReport={playerId:candidate.player.id,name:candidate.player.name,author:scout.name,
-    low:Math.max(35,midpoint-radius),high:Math.min(99,midpoint+radius),reviewedGames:candidate.appearances};
+  const low=Math.max(35,midpoint-radius),high=Math.min(99,midpoint+radius);
+  const quality=Math.round((scout.scouting+scout.evaluation)/2);
+  const attributes=observeAttributes(candidate.player,regionalAttributeKeys(candidate.player,candidate.appearances>=5&&quality>=65?8:2),radius+2,candidate.player.id+':'+scout.id+':'+state.season);
+  const assessment=scoutAssessment(attributes,quality,{low,high},comparisonRoster,candidate.player,candidate.appearances);
+  const report:CollegeReport={playerId:candidate.player.id,name:candidate.player.name,author:scout.name,low,high,reviewedGames:candidate.appearances,assessment,source:'college games'};
   return {...state,reports:[...state.reports.filter(x=>x.playerId!==candidate.player.id),report].slice(-12)};
 }
 
 export const collegeScheduleFor = (teams:CollegeTeam[],season:number):CollegeFixture[]=>collegeRegularSchedule(teams,season);
+
+/** Draft-day review uses recorded matches where available, otherwise a limited workout estimate.
+ * It does not manufacture college game appearances or overwrite an existing scouting report. */
+export function reportDraftProspect(state:CollegeSeason, candidate:{player:Player;appearances:number}, scoutId:string, department?:StaffDepartment, comparisonRoster:readonly Player[]=[]){
+ const scout=recruitmentScouts(department).find(s=>s.id===scoutId);
+ if(!scout||state.reports.length>=12||state.reports.some(r=>r.playerId===candidate.player.id))return state;
+ const film=candidate.appearances>0,quality=Math.round((scout.scouting+scout.evaluation)/2),effective=film?quality:Math.min(64,quality);
+ const radius=Math.max(5,Math.round((100-scout.scouting)/4))+Math.max(0,5-candidate.appearances)+(film?0:7);
+ const drift=Math.max(1,Math.round((100-scout.evaluation)/12));
+ const midpoint=candidate.player.potential+(seededDrawKey(candidate.player.id,scout.id)%(2*drift+1)-drift);
+ const low=Math.max(35,midpoint-radius),high=Math.min(99,midpoint+radius);
+ const attrs=observeAttributes(candidate.player,regionalAttributeKeys(candidate.player,film&&candidate.appearances>=5&&quality>=65?8:2),radius+2,candidate.player.id+':'+scout.id+':draft:'+state.season);
+ const assessment=scoutAssessment(attrs,effective,{low,high},comparisonRoster,candidate.player,candidate.appearances);
+ const report:CollegeReport={playerId:candidate.player.id,name:candidate.player.name,author:scout.name,low,high,reviewedGames:candidate.appearances,assessment,source:film?'draft film':'draft workout'};
+ return {...state,reports:[...state.reports,report]};
+}

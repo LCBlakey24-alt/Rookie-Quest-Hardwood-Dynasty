@@ -133,3 +133,43 @@ test('court tendencies are stable, independently observed and change actual choi
  assert.ok(count(instinctive,'cheat',o=>o.improvised)>count(disciplined,'cheat',o=>o.improvised));
  assert.ok(count(instinctive,'drop',o=>o.by==='lead')>count(disciplined,'drop',o=>o.by==='lead'));
 });
+test('written reports use only observed bands and credible quality, with cautious roster comparisons',async()=>{
+ const {scoutAssessment}=await load('scoutAssessment');
+ const bands=[{key:'tendency:teamFirst',low:75,high:90},{key:'above',low:73,high:92},{key:'pass',low:71,high:89},{key:'handle',low:40,high:55}];
+ const peak={low:77,high:91};
+ const ref={...club.roster[0],id:'comparison',name:'Known teammate',overall:80};
+ const good=scoutAssessment(bands,90,peak,[ref],club.roster[0],8),weak=scoutAssessment(bands,50,peak,[ref],club.roster[0],1);
+ assert.equal(good.confidence,'Strong');
+ assert.ok(good.strengths.length>weak.strengths.length);
+ assert.ok(good.concerns.some(x=>x.includes('overpassing')));
+ assert.match(good.comparison,/Known teammate/);
+ assert.equal(weak.comparison,undefined);
+ const unknown=scoutAssessment([],98,undefined,[],club.roster[0]);
+ assert.deepEqual(unknown.strengths,[]);assert.deepEqual(unknown.concerns,[]);assert.match(unknown.projection,/not yet assessed/);
+});
+test('scoring priorities target only active players and influence actual shots',async()=>{
+ const {priorityScorers}=await load('scoringPriority');
+ assert.equal(priorityScorers(five,{...defaultTactics,scoringPriority:'Top three scorers'}).length,3);
+ assert.equal(priorityScorers(five,{...defaultTactics,scoringPriority:'Selected players',scoringPlayerIds:['not-playing']}).length,0);
+ assert.equal(priorityScorers(five,{...defaultTactics,scoringPriority:'Selected players',scoringPlayerIds:[five[0].id]})[0].id,five[0].id);
+ const squad=t=>({...t,roster:t.roster.slice(0,5)}),h=squad(club),a=squad(opponent);
+ const target=h.roster[2].id;
+ function shots(mode){let count=0;for(let seed=1;seed<=24;seed++)playPossessionPeriod({team:h,rotation:createDefaultRotation(h),tactics:{...defaultTactics,scoringPriority:mode,scoringPlayerIds:[target]}},
+  {team:a,rotation:createDefaultRotation(a),tactics:defaultTactics},createSeededRng(seed),false,8,true,{possessionsPerSide:40,observe(_line,_score,action){if(action?.side==='home'&&(action.kind==='make'||action.kind==='miss')&&action.playerId===target)count++;}});return count}
+ assert.ok(shots('Selected players')>shots('Team balance'));
+});
+test('draft assessment never invents recorded games and is bounded and persistent',async()=>{
+ const {emptyCollegeSeason,reportDraftProspect}=await load('collegeCompetition');
+ const {recruitmentScouts}=await load('recruitment');
+ const {openingDepartment}=await load('staffDepartment');
+ const department=openingDepartment(club.id);
+ const scout=recruitmentScouts(department)[0];
+ assert.ok(scout,'opening department includes a scout');
+ const state=emptyCollegeSeason(1);
+ const next=reportDraftProspect(state,{player:club.roster[0],appearances:0},scout.id,department,club.roster);
+ assert.equal(next.reports.length,1);assert.equal(next.reports[0].source,'draft workout');
+ assert.equal(next.reports[0].reviewedGames,0);assert.equal(next.reports[0].assessment.confidence,'Tentative');
+ assert.equal(reportDraftProspect(next,{player:club.roster[0],appearances:10},scout.id,department,club.roster),next);
+ const film=reportDraftProspect(next,{player:club.roster[1],appearances:8},scout.id,department,club.roster);
+ assert.equal(film.reports[1].source,'draft film');assert.equal(film.reports[1].reviewedGames,8);
+});

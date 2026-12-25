@@ -308,9 +308,9 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
     if (appliedPlan.manual && entering.length) report({ line: `${mark} · Coaching change: ${players(entering)} in; ${players(out)} out.` },
       out.length ? { kind: 'substitution', side: state.sides, playerId: out[0], secondaryId: entering[0] } : undefined);
     if (Boolean(prior?.manual) !== appliedPlan.manual) events.push({ line: `${mark} · Coaching change: ${appliedPlan.manual ? 'manual lineup' : 'automatic rotation'} takes over.` });
-    const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play', setPlayFrequency: 'Set-play frequency', offensiveRotation:'Default offensive rotation' } as const;
+    const tacticKeys = { pace: 'Pace', offensiveFocus: 'Offence', defensiveStyle: 'Defence', reboundingFocus: 'Rebounding', usageFocus: 'Usage', setPlay: 'Set play', setPlayFrequency: 'Set-play frequency', offensiveRotation:'Default offensive rotation', scoringPriority:'Scoring priority' } as const;
     for (const key of Object.keys(tacticKeys) as (keyof typeof tacticKeys)[]) {
-      if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key] ?? (key==='setPlayFrequency'?'Auto':key==='offensiveRotation'?'Balanced read & react':'No set play')}.` });
+      if (oldTactics[key] !== appliedPlan.tactics[key]) events.push({ line: `${mark} · Coaching change: ${tacticKeys[key]} switched to ${appliedPlan.tactics[key] ?? (key==='setPlayFrequency'?'Auto':key==='offensiveRotation'?'Balanced read & react':key==='scoringPriority'?'Team balance':'No set play')}.` });
     }
     if ((adjustment.attack > (state.adjustment?.attack ?? 0)) || (adjustment.defence > (state.adjustment?.defence ?? 0))) {
       events.push({ line: `${mark} · Coaching change: the team is adjusting to unfamiliar instructions.` });
