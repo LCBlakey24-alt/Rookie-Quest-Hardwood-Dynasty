@@ -3,6 +3,7 @@ import { careerRng, generatedPersonName, staffAptitude } from './careerPipeline'
 import type { PlayerAppearance } from './clubVisuals';
 import { getExpiringPlayers } from './contracts';
 import type { Player, Team } from '../types/basketball';
+import { staffOpeningDemand } from './staffWages';
 import { playerSkills } from './playerSkills';
 import { calculateStaffBudget, canHireStaffMember, starterStaffPool, type StaffMember, type StaffRole, type StaffTask } from './staffManagement';
 
@@ -12,7 +13,7 @@ export type StaffTerms = { role: HiringRole; salary: number; years: number };
 export type StaffEmploymentContract = { role: HiringRole; salary: number; startsIn: number; endsAfter: number };
 export type StaffNegotiation = {
   candidateId: string; season: number; terms: StaffTerms; reply: 'Accepted'|'Counter'|'Declined';
-  counter?: StaffTerms; renewal?: true; reason: string;
+  counter?: StaffTerms; renewal?: true; reason: string; wageModel?: 'role-demand-v1';
 };
 export type StaffDepartment = { openingClubV1?: string; hires: string[]; training?: string; lineup?: string; pipeline?: PipelineCandidate[];
   contracts?: Record<string,StaffEmploymentContract>; renewals?: Record<string,StaffEmploymentContract>; offer?: StaffNegotiation };
@@ -125,6 +126,7 @@ function validContract(contract?: StaffEmploymentContract): contract is StaffEmp
 }
 function validOffer(offer:StaffNegotiation|undefined,candidates:Candidate[],hires:string[],contracts:Record<string,StaffEmploymentContract>,renewals:Record<string,StaffEmploymentContract>): offer is StaffNegotiation {
   return Boolean(offer&&seasonValid(offer.season)&&staffTermsValid(offer.terms)&&typeof offer.reason==='string'&&offer.reason.length<=180
+    &&(offer.wageModel===undefined||offer.wageModel==='role-demand-v1')
     &&['Accepted','Counter','Declined'].includes(offer.reply)&&(!offer.counter&&offer.reply!=='Counter'
       || offer.reply==='Counter'&&staffTermsValid(offer.counter)&&offer.counter.role===offer.terms.role)
     &&(offer.renewal===true
@@ -337,7 +339,8 @@ export function hireStaff(team: Team, department: StaffDepartment | undefined, c
   if (employedElsewhere?.has(candidateId) || startsIn !== undefined && !seasonValid(startsIn)) return department;
   const staff = departmentMembers(department);
   const projected = startsIn===undefined ? staff : departmentMembers(expireStaffContracts(department,startsIn).department);
-  const target = candidatesForDepartment(department, startsIn).find(({ id }) => id === candidateId);
+  const source = candidatesForDepartment(department, startsIn).find(({ id }) => id === candidateId);
+  const target = source&&startsIn!==undefined?{...source,salary:staffOpeningDemand(source,team)}:source;
   if (!target || staff.some(({ id }) => id === candidateId) || !canHireStaffMember(staff, target, calculateStaffBudget(team)).canHire
     || !canHireStaffMember(projected, target, calculateStaffBudget(team)).canHire) return department;
   const contract = startsIn !== undefined && target.role !== 'General Manager'

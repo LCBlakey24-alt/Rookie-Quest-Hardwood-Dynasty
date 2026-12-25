@@ -1,3 +1,4 @@
+import { staffRoleRank } from '../game/staffWages';
 import { useCurrency } from './useCurrency';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { StaffPortrait } from './StaffPortrait';
@@ -102,7 +103,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
       <table className="staff-market-table" aria-label="Available staff candidates">
         <thead><tr>
           <th scope="col">Candidate &amp; duties</th>
-          <th scope="col" aria-sort={sort === 'wage' ? 'ascending' : undefined}>Annual wage</th>
+          <th scope="col" aria-sort={sort === 'wage' ? 'ascending' : undefined}>Annual demand</th>
           <th scope="col" aria-sort={sort === 'scouting' ? 'descending' : undefined}>Scouting skill</th>
           <th scope="col" aria-sort={sort === 'scoutFit' ? 'descending' : undefined}>Recruitment scout fit</th>
           <th scope="col" aria-sort={sort === 'primaryFit' ? 'descending' : undefined}>Listed role fit</th>
@@ -127,7 +128,7 @@ export function StaffMarket({ team, department, employedElsewhere, season, block
                 <p>{reviewStyles[style].strength} {reviewStyles[style].tradeoff}</p>
               </details>
             </td>
-            <td>{money(candidate.salary)}</td><td>{ratings.scouting}</td><td>{scoutFit}</td><td>{primaryFit}</td>
+            <td>{money(candidate.salary)}</td><td>{ratings.scouting}</td><td>{scoutFit}</td><td>{primaryFit} · {staffRoleRank(candidate).rank}</td>
             {sort in staffRatingLabels && sort !== 'scouting' && <td>{ratings[sort as StaffSkill]}</td>}
             {skill && skill !== 'scouting' && skill !== sort && <td>{ratings[skill]}</td>}
             <td>

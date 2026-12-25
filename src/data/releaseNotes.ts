@@ -3,6 +3,20 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.6',
+    title: 'Staff ranks and contract demands',
+    date: '2026-12-25',
+    pages: [{
+      title: 'Staff economics',
+      changes: [
+        'Staff ranks reflect the skills needed for their actual role, from Developing through Elite.',
+        'New contract demands account for role fit, club prestige and the staff member’s personality.',
+        'Staff directory, recruitment advice, offers and budget checks use the same contextual wage estimates.',
+        'Existing signed contracts and previously agreed offers retain their original terms.',
+      ],
+    }],
+  },
+  {
     version: '0.1.5',
     title: 'A new manager arrives',
     date: '2026-12-25',
