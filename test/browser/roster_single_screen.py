@@ -80,8 +80,13 @@ def fallback(browser,w,h,text_size):
     page.goto(URL)
     button=lambda name:page.get_by_role('button',name=name,exact=True)
     for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'): button(name).click()
-    if button('Career menu').is_visible():button('Career menu').click()
-    page.get_by_role('navigation',name='Main navigation').get_by_role('button',name='Roster',exact=True).click()
+    expect(page.locator('.app-shell')).to_be_visible()
+    nav=page.get_by_role('navigation',name='Main navigation')
+    if w<=980:
+        expect(button('Career menu')).to_be_visible()
+        button('Career menu').click()
+    expect(nav).to_be_visible()
+    nav.get_by_role('button',name='Roster',exact=True).click()
     screen=page.locator('.roster-screen');expect(screen).to_be_visible();expect(screen).not_to_have_attribute('data-paged','true')
     count=screen.locator('[data-profile-player]').count();assert count>=10,count
     expect(screen.get_by_role('group',name='Filter roster').get_by_role('button',name='Starters')).to_be_visible()
