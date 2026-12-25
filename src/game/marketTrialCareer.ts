@@ -1,0 +1,191 @@
+import {competitions,fixturesForLeague,marketTrialOpeningClubs,type LeagueKey} from '../data/competitions';
+import type {Player,Team} from '../types/basketball';
+import {buildMarketScenario,marketPrototypeBands} from './marketCalibrationPrototype';
+import {newScenarioFinancialPolicy,policyDemand,policyOffer,policySign,scenarioPayrollRegister,type ScenarioPolicy} from './marketFinancialPolicy';
+import {projectOffseasonRoster} from './contractOffseason';
+import {ageCareerPlayer,playerRetiresThisOffseason} from './careerPipeline';
+import {getTeamAnnualWages,MIN_ROSTER_SIZE} from './contracts';
+import {simulateGame} from './simulateGame';
+import {applyPostGameDevelopment} from './playerDevelopment';
+import {createDefaultRotation} from './rotation';
+import {createSeededRng} from './rng';
+import {seededDrawKey} from './competitionRules';
+import type {ContractTerms} from './freeAgents';
+
+/** A controlled, separate engine career. Not accepted by the live save codec,
+ * no public caller. NBA/draft, unsupported registrations/loans, playoffs,
+ * transfers and live revenue are deliberately not exposed. */
+export const MARKET_TRIAL_VERSION=1 as const;
+const supported=['BSBL','OPS','LPL'] as const;
+type TrialLeague=typeof supported[number];
+type ClubRow={sourceId:string;team:Team;policy:ScenarioPolicy};
+type Agent={player:Player;lastWage?:number};
+type Game={id:string;homeId:string;awayId:string;homeScore:number;awayScore:number;winnerId:string};
+type Change={clubId:string;playerId:string;kind:'signed'|'renewed';annualWage:number;term:number;season:number};
+type SeasonRecord={season:number;fixtures:Game[];cash:{clubId:string;payroll:number;charge:number|null;revenue:number;operations:number;operatingSurplus:number}[]};
+type Command={kind:'sign';playerId:string;terms:ContractTerms}|{kind:'renew';playerId:string;terms:ContractTerms}|{kind:'regular-season'}|{kind:'settle-season'};
+export type MarketTrial={format:'market-trial-v1';version:1;league:TrialLeague;seed:number;managedIndex:number;season:number;phase:'preseason'|'offseason';
+ clubs:ClubRow[];market:Agent[];games:Game[];archive:SeasonRecord[];changes:Change[];journal:Command[]};
+const unsigned=(p:Player)=>{const {contract,nextSeasonContract,loan,...rest}=p;return rest;};
+function openingScenarios(league:TrialLeague,seed:number){
+ const clubs=marketTrialOpeningClubs(league),all=clubs.flatMap(c=>c.roster),mean=all.reduce((s,p)=>s+p.overall,0)/all.length;
+ return clubs.map((club,clubIndex)=>({
+  sourceId:club.id,
+  scenario:buildMarketScenario({version:1,league,seed,clubIndex,openingLeagueMean:mean,
+   template:{...club,loanedOut:undefined,roster:club.roster.map(unsigned)}})
+ }));
+}
+const intake=(league:TrialLeague,seed:number,season:number):Agent[]=>openingScenarios(league,seed+1000000*season).flatMap(({scenario})=>
+ scenario.club.roster.filter(p=>p.role!=='Starter').slice(0,4).map(p=>({player:unsigned(p)})));
+export function enrollMarketTrial(input:{optIn:'private-engine-trial-v1';league:LeagueKey;seed:number;managedIndex:number}):MarketTrial{
+ if(input.optIn!=='private-engine-trial-v1'||!supported.includes(input.league as TrialLeague)||!Number.isSafeInteger(input.seed)||
+ input.seed<0||input.seed>999999||!Number.isInteger(input.managedIndex))throw Error('Explicit supported new trial enrollment required');
+ const league=input.league as TrialLeague;
+ const clubs=openingScenarios(league,input.seed).map(({sourceId,scenario})=>({sourceId,team:scenario.club,policy:newScenarioFinancialPolicy(scenario)}));
+ if(input.managedIndex<0||input.managedIndex>=clubs.length)throw Error('Unknown trial club');
+ return {format:'market-trial-v1',version:1,league,seed:input.seed,managedIndex:input.managedIndex,season:1,phase:'preseason',clubs,
+ market:intake(league,input.seed,1),games:[],archive:[],changes:[],journal:[]};
+}
+const validateTrial=(s:MarketTrial)=>{if(s.format!=='market-trial-v1'||s.version!==1||!supported.includes(s.league))throw Error('Not a market trial');};
+function withChange(s:MarketTrial,c:Change){return [...s.changes,c];}
+function replace(s:MarketTrial,index:number,team:Team){return s.clubs.map((row,i)=>i===index?{...row,team}:row);}
+function sign(s:MarketTrial,index:number,agent:Agent,terms:ContractTerms):MarketTrial{
+ const row=s.clubs[index],opts={policy:row.policy,lastWage:agent.lastWage};
+ const decision=policyOffer(agent.player,row.team,terms,opts);
+ if(!decision.approved)throw Error(decision.reason);
+ const team=policySign(agent.player,row.team,terms,opts);
+ if(team===row.team)throw Error('Signing did not settle');
+ return {...s,clubs:replace(s,index,team),market:s.market.filter(p=>p.player.id!==agent.player.id),
+ changes:withChange(s,{clubId:team.id,playerId:agent.player.id,kind:'signed',annualWage:terms.annualWage,term:terms.yearsRemaining,season:s.season})};
+}
+function renew(s:MarketTrial,index:number,playerId:string,terms:ContractTerms):MarketTrial{
+ const row=s.clubs[index],p=row.team.roster.find(p=>p.id===playerId);
+ if(!p?.contract||p.contract.yearsRemaining!==1||p.nextSeasonContract||playerRetiresThisOffseason(p))throw Error('Not an eligible expiring contract');
+ const projected=projectOffseasonRoster(row.team).team,agent=unsigned(ageCareerPlayer(p));
+ if(agent.overall<50)throw Error('Outside current trial professional range');
+ const approval=policyOffer(agent,projected,terms,{policy:row.policy,lastWage:p.contract.annualWage});
+ if(!approval.approved)throw Error(approval.reason);
+ const signed=policySign(agent,projected,terms,{policy:row.policy,lastWage:p.contract.annualWage}).roster.find(x=>x.id===p.id);
+ if(!signed?.contract)throw Error('Renewal did not settle');
+ const team={...row.team,roster:row.team.roster.map(x=>x.id===p.id?{...x,nextSeasonContract:signed.contract}:x)};
+ const ledger=scenarioPayrollRegister(team,row.policy);
+ if(ledger.years.some(y=>y.room<0))throw Error('Renewal exceeds commitments');
+ return {...s,clubs:replace(s,index,team),changes:withChange(s,{clubId:team.id,playerId:p.id,kind:'renewed',annualWage:terms.annualWage,term:terms.yearsRemaining,season:s.season+1})};
+}
+export function trialDemand(s:MarketTrial,playerId:string,renewal=false){
+ validateTrial(s);
+ const row=s.clubs[s.managedIndex];
+ if(renewal){
+  const p=row.team.roster.find(p=>p.id===playerId);if(!p?.contract||p.contract.yearsRemaining!==1||p.nextSeasonContract||playerRetiresThisOffseason(p))return null;
+  const agent=unsigned(ageCareerPlayer(p));if(agent.overall<50)return null;
+  return policyDemand(agent,projectOffseasonRoster(row.team).team,row.policy,p.contract.annualWage);
+ }
+ const agent=s.market.find(x=>x.player.id===playerId);return agent?policyDemand(agent.player,row.team,row.policy,agent.lastWage):null;
+}
+function regularSeason(s:MarketTrial):MarketTrial{
+ if(s.phase!=='preseason'||s.season>3)throw Error('Trial regular-season limit or wrong phase');
+ if(marketTrialReadiness(s).some(r=>r.referenceShortfall>0))throw Error('Ordinary-reference preseason payroll floor not met');
+ let clubs=s.clubs;const games:Game[]=[];
+ const byId=new Map(clubs.map((row,i)=>[row.sourceId,i]));
+ const fixtures=fixturesForLeague(s.league,s.season);
+ if(!fixtures.length)throw Error('No actual league schedule');
+ for(const fixture of fixtures){
+  const h=byId.get(fixture.homeTeamId),a=byId.get(fixture.awayTeamId);
+  if(h===undefined||a===undefined||h===a)throw Error('Schedule mismatch');
+  const home=clubs[h].team,away=clubs[a].team;
+  const game=simulateGame(home,away,{competitionRulesId:competitions[s.league].id,rng:createSeededRng(seededDrawKey(s.seed+':'+s.season,fixture.id))});
+  const develop=(team:Team)=>applyPostGameDevelopment(team,createDefaultRotation(team),{season:s.season,fixtureId:fixture.id,box:team.id===home.id?game.homeBoxScore:game.awayBoxScore}).team;
+  clubs=clubs.map((row,i)=>({...row,team:i===h?develop(home):i===a?develop(away):row.team}));
+  games.push({id:fixture.id,homeId:home.id,awayId:away.id,homeScore:game.homeScore,awayScore:game.awayScore,winnerId:game.winnerTeamId});
+ }
+ return {...s,clubs,games,phase:'offseason'};
+}
+function settle(s:MarketTrial):MarketTrial{
+ if(s.phase!=='offseason'||s.season>3)throw Error('Regular season must be completed');
+ let work=s;
+ // Controlled trial: delegate AI renewal of remaining eligible expiring
+ // players for all clubs, including managed, through the identical policy.
+ for(let i=0;i<work.clubs.length;i++){
+  const row=work.clubs[i];
+  for(const p of [...row.team.roster].sort((a,b)=>b.overall-a.overall||a.id.localeCompare(b.id))){
+   if(p.contract?.yearsRemaining!==1||p.nextSeasonContract||playerRetiresThisOffseason(p)||ageCareerPlayer(p).overall<50)continue;
+   const current=work.clubs[i];
+   const terms=policyDemand(unsigned(ageCareerPlayer(p)),projectOffseasonRoster(current.team).team,current.policy,p.contract.annualWage);
+   // Rejected bids are a normal outcome; don't truncate wage or override.
+   const decision=policyOffer(unsigned(ageCareerPlayer(p)),projectOffseasonRoster(current.team).team,terms,{policy:current.policy,lastWage:p.contract.annualWage});
+   if(decision.approved)work=renew(work,i,p.id,terms);
+  }
+ }
+ const cash=work.clubs.map(row=>{
+  const y=scenarioPayrollRegister(row.team,row.policy).years[0];
+  return {clubId:row.team.id,payroll:y.cash,charge:y.charge,revenue:row.policy.annualRevenue,operations:row.policy.nonPlayerOperations,
+   operatingSurplus:row.policy.annualRevenue-row.policy.nonPlayerOperations-y.cash};
+ });
+ const departures:Agent[]=[];
+ const clubs=work.clubs.map(row=>{
+  const projected=projectOffseasonRoster(row.team);
+  for(const p of projected.departing) if(!playerRetiresThisOffseason(p))departures.push({player:unsigned(ageCareerPlayer(p)),lastWage:p.contract?.annualWage});
+  return {...row,team:projected.team};
+ });
+ // Free agents age as well; retiring players leave entirely. Each player
+ // appears in one place only, former wages persist as same-market evidence.
+ const market=[...work.market.filter(x=>!playerRetiresThisOffseason(x.player)).map(x=>({...x,player:unsigned(ageCareerPlayer(x.player))})),...departures,...intake(s.league,s.seed,s.season+1)].filter(x=>x.player.overall>=50);
+ work={...work,season:s.season+1,phase:'preseason',clubs,market,games:[],
+ archive:[...s.archive,{season:s.season,fixtures:s.games,cash}]};
+ // Every club recruits via the actual same policy. A failed minimum is
+ // transactional: caller retains prior state, never emergency over-budget.
+ for(let i=0;i<work.clubs.length;i++){
+  const target=work.clubs[i].policy.openingRosterSize;
+  for(const agent of [...work.market].sort((a,b)=>b.player.overall-a.player.overall||a.player.id.localeCompare(b.player.id))){
+   const row=work.clubs[i];const floor=row.policy.capScope==='ordinary-reference'?marketPrototypeBands[s.league].min:0;
+   if(row.team.roster.length>=row.policy.rosterLimit||row.team.roster.length>=target&&getTeamAnnualWages(row.team)>=floor)break;
+   const terms=policyDemand(agent.player,row.team,row.policy,agent.lastWage);
+   if(policyOffer(agent.player,row.team,terms,{policy:row.policy,lastWage:agent.lastWage}).approved)work=sign(work,i,agent,terms);
+  }
+  const row=work.clubs[i];if(row.team.roster.length<MIN_ROSTER_SIZE)throw Error('Insufficient funded roster: trial settlement blocked');
+  if(scenarioPayrollRegister(row.team,row.policy).years.some(y=>y.room<0))throw Error('Trial payroll exceeds ceiling');
+ }
+ return work;
+}
+export function applyMarketTrial(s:MarketTrial,cmd:Command):MarketTrial{
+ validateTrial(s);if(s.journal.length>=100)throw Error('Trial command limit');
+ let next:MarketTrial;
+ if(cmd.kind==='sign'){
+  if(s.phase!=='preseason')throw Error('Sign only in trial preseason');
+  const agent=s.market.find(x=>x.player.id===cmd.playerId);if(!agent)throw Error('Agent unavailable');
+  next=sign(s,s.managedIndex,agent,cmd.terms);
+ }else if(cmd.kind==='renew'){
+  if(s.phase!=='offseason')throw Error('Renew only in trial offseason');
+  next=renew(s,s.managedIndex,cmd.playerId,cmd.terms);
+ }else if(cmd.kind==='regular-season')next=regularSeason(s);
+ else if(cmd.kind==='settle-season')next=settle(s);
+ else throw Error('Unknown trial command');
+ return {...next,journal:[...s.journal,structuredClone(cmd)]};
+}
+/** Reconstructable isolated save: exact opening policy manifest and validated
+ * command journal, not an arbitrary imported roster or a real career save.
+ * Reject unknown/mismatched recipes. Replay is limited to three seasons. */
+export function encodeMarketTrial(s:MarketTrial){
+ validateTrial(s);
+ return JSON.stringify({format:s.format,version:s.version,league:s.league,seed:s.seed,managedIndex:s.managedIndex,
+ policyManifest:s.clubs.map(r=>r.policy),journal:s.journal});
+}
+export function decodeMarketTrial(raw:string):MarketTrial{
+ if(raw.length>1000000)throw Error('Trial save too large');
+ const data=JSON.parse(raw);
+ if(data?.format!=='market-trial-v1'||data.version!==1||!Array.isArray(data.journal)||data.journal.length>100)throw Error('Unsupported trial save');
+ let s=enrollMarketTrial({optIn:'private-engine-trial-v1',league:data.league,seed:data.seed,managedIndex:data.managedIndex});
+ if(JSON.stringify(s.clubs.map(x=>x.policy))!==JSON.stringify(data.policyManifest))throw Error('Trial policy manifest mismatch');
+ for(const cmd of data.journal)s=applyMarketTrial(s,cmd);
+ return s;
+}
+export function marketTrialPayroll(s:MarketTrial){validateTrial(s);return s.clubs.map(row=>({clubId:row.team.id,payroll:getTeamAnnualWages(row.team),register:scenarioPayrollRegister(row.team,row.policy)}));}
+
+/** Explicit distinction: an incomplete ordinary-reference registration
+ * cannot start the next schedule until funded floor is met. No claim of
+ * real legal eligibility beyond this controlled scenario. */
+export function marketTrialReadiness(s:MarketTrial){
+ validateTrial(s);
+ return s.clubs.map(row=>({clubId:row.team.id,referenceShortfall:row.policy.capScope==='ordinary-reference'?
+ Math.max(0,marketPrototypeBands[s.league].min-getTeamAnnualWages(row.team)):0}));
+}
