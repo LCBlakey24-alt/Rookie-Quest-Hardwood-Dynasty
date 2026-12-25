@@ -1,3 +1,4 @@
+import {changeHeadsUp,newHeadsUp,headsUpView,type HeadsUp,type FixtureCommand} from './sharedHeadToHead';
 import { competitions, fixturesForLeague, leagueKeys, openingWorldClubSnapshot, type LeagueKey, type OpeningWorldRecipe } from '../data/competitions';
 import type { Fixture, Team, RotationPlan } from '../types/basketball';
 import { applySharedLobbyCommand, newSharedLeagueLobby, type SharedLeagueLobby } from './sharedLeagueLobby';
@@ -30,6 +31,8 @@ const validTimedMinutes=(v:unknown):v is number=>typeof v==='number'&&Number.isS
 const validClock=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER-60*60_000;
 type TimedDays = {minutes:number;deadlineAt:number|null;lastAdvance?:{day:number;deadlineAt:number;advancedAt:number;reason:'all-ready'|'deadline'}};
 type WorldCommand =
+  | {kind:'fixture-live';enabled:boolean}
+  | FixtureCommand
   | {kind:'claim';clubId:string}
   | {kind:'release'}
   | {kind:'ready';ready:boolean}
@@ -43,17 +46,30 @@ type WorldCommand =
   | {kind:'send-message';toClubId:string;channel:MessageChannel;text:string}
   | {kind:'block-manager';clubId:string;blocked:boolean};
 type WorldReceipt = {actorId:string;actionId:string;signature:string};
+// Trusted transaction-only lookup. Never serialized in a client request.
+export type WorldReceiptAuthority={actorId:string;actionId:string;receipt:WorldReceipt|null};
+export const WORLD_RECEIPT_CACHE_SIZE=128;
+const committedReceipt=(state:SharedWorld,receipt:WorldReceipt,authority?:WorldReceiptAuthority):SharedWorld=>{
+  const receipts=[...state.receipts,receipt];
+  return authority?{...state,receiptPolicy:'ledger-v1',receipts:receipts.slice(-WORLD_RECEIPT_CACHE_SIZE)}:{...state,receipts};
+};
 type SettledFixture = {fixture:WorldFixture;result:SimulatedGameResult;homeTactics:TacticalSettings;awayTactics:TacticalSettings};
 export type SharedWorld = {
   version:1; seed:number; opening:WorldOpening; lobby:SharedLeagueLobby;
   difficulty:SharedDifficulty; phase:'lobby'|'match'|'complete'; plans:SharedMatchPlan[];
   managedFixtures:WorldFixture[]; settled:SettledFixture[]; receipts:WorldReceipt[];
+  // Missing means the legacy self-contained full-history prototype.
+  // ledger-v1 is exclusively for a locked, immutable durable receipt store.
+  receiptPolicy?:'ledger-v1';
   // Missing on older opener-only snapshots. A calendar world starts on the first
   // scheduled date and uses one barrier per UTC day, including idle days.
   calendar?: {day:number;lastDay:number};
   // No clock on legacy/untimed worlds. Deadlines are server UTC milliseconds,
   // not dates submitted by managers or their device's elapsed timers.
   timedDays?: TimedDays;
+  /** Opt-in isolated, untimed heads-up fixture control prototype. */
+  fixtureLive?:true;
+  headsUp?:HeadsUp[];
   // Optional for old snapshots. Only fixed, claimed clubs may contact one another.
   managerMessages?: ManagerMessage[];
   managerBlocks?: ManagerBlock[];
@@ -65,6 +81,17 @@ const exactKeys = (v:Record<string,unknown>,...keys:string[])=>Object.keys(v).le
 export function parseWorldCommand(input:unknown):WorldCommand|undefined {
   if(!plainObject(input))return;
   switch(input.kind){
+    case 'fixture-live':return exactKeys(input,'kind','enabled')&&typeof input.enabled==='boolean'?{kind:'fixture-live',enabled:input.enabled}:undefined;
+    case 'fixture-clock':
+      return exactKeys(input,'kind','fixture','due')&&typeof input.fixture==='string'&&input.fixture.length<=180&&typeof input.due==='number'&&Number.isSafeInteger(input.due)&&input.due>=0?{kind:'fixture-clock',fixture:input.fixture,due:input.due}:undefined;
+    case 'fixture-ready':case 'fixture-resume':case 'fixture-pause':case 'fixture-step':
+      return exactKeys(input,'kind','fixture')&&typeof input.fixture==='string'&&input.fixture.length<=180?{kind:input.kind,fixture:input.fixture}:undefined;
+    case 'fixture-five':return exactKeys(input,'kind','fixture','five')&&typeof input.fixture==='string'&&input.fixture.length<=180&&Array.isArray(input.five)&&input.five.length===5&&input.five.every(id=>typeof id==='string'&&id.length<=128)?{kind:'fixture-five',fixture:input.fixture,five:input.five}:undefined;
+    case 'fixture-tactics':{
+      if(!exactKeys(input,'kind','fixture','tactics')||typeof input.fixture!=='string'||input.fixture.length>180)return;
+      const parsed=parseWorldCommand({kind:'tactics',tactics:input.tactics});
+      return parsed?.kind==='tactics'?{kind:'fixture-tactics',fixture:input.fixture,tactics:parsed.tactics}:undefined;
+    }
     case 'claim': return exactKeys(input,'kind','clubId')&&typeof input.clubId==='string'&&input.clubId.length<=128?{kind:'claim',clubId:input.clubId}:undefined;
     case 'release': return exactKeys(input,'kind')?{kind:'release'}:undefined;
     case 'start': return exactKeys(input,'kind')?{kind:'start'}:undefined;
@@ -180,9 +207,9 @@ function dayFixtures(world:SharedWorld,day:number):WorldFixture[] {
 function fixtureKey(f:WorldFixture){return f.league+':'+f.game.id;}
 function resolveFixtures(world:SharedWorld):SettledFixture[] {
   const settled=new Set(world.settled.map(f=>fixtureKey(f.fixture)));
-  if(world.managedFixtures.some(f=>settled.has(fixtureKey(f))))throw new Error('Fixture already settled');
+  if(!world.fixtureLive&&world.managedFixtures.some(f=>settled.has(fixtureKey(f))))throw new Error('Fixture already settled');
   if(world.opening.engineVersion!==LATEST_POSSESSION_ENGINE)throw new Error('Opening engine no longer available');
-  return world.managedFixtures.map(fixture=>{
+  return world.managedFixtures.filter(f=>!settled.has(fixtureKey(f))).map(fixture=>{
     const {game,league,rulesId}=fixture;
     // Match engines receive copies. A world roster never drifts from its frozen opening.
     const home=structuredClone(clubById(world,game.homeTeamId)),away=structuredClone(clubById(world,game.awayTeamId));
@@ -200,11 +227,30 @@ function resolveFixtures(world:SharedWorld):SettledFixture[] {
   });
 }
 
+const owner=(state:SharedWorld,clubId:string)=>state.lobby.managers.find(m=>m.clubId===clubId);
+const headsUpFixtures=(state:SharedWorld)=>state.managedFixtures.filter(f=>owner(state,f.game.homeTeamId)&&owner(state,f.game.awayTeamId));
+function openHeadsUp(state:SharedWorld):SharedWorld{
+  if(!state.fixtureLive)return state;
+  if(state.phase==='complete')return {...state,headsUp:[]};
+  return settleIndependent({...state,headsUp:headsUpFixtures(state).map(f=>newHeadsUp(fixtureKey(f)))});
+}
+/** CPU-only games and human-v-CPU fixtures whose own manager is ready are independent.
+ * A heads-up fixture is handled only by its own session, never Quick Simmed. */
+function settleIndependent(state:SharedWorld):SharedWorld{
+  if(!state.fixtureLive)return state;
+  const heads=new Set((state.headsUp??[]).map(s=>s.key));
+  const ready=(clubId:string)=>{const m=owner(state,clubId);return !m||state.plans.some(p=>p.accountId===m.accountId&&p.ready)};
+  const own=state.managedFixtures.filter(f=>!heads.has(fixtureKey(f))&&ready(f.game.homeTeamId)&&ready(f.game.awayTeamId));
+  const results=resolveFixtures({...state,managedFixtures:own});
+  return {...state,settled:[...state.settled,...results]};
+}
+function pendingHeadsUp(state:SharedWorld){return state.headsUp?.some(s=>s.phase!=='complete')??false;}
 /** Both the final Ready and the trusted deadline worker settle through the same
  * engine and world revision. Missing submissions keep the existing manager plan.
  * Restart/late polling gives the next day its own full decision window. */
 function settleStage(state:SharedWorld,next:SharedWorld,serverNow:unknown,reason:'all-ready'|'deadline'):SharedWorld {
-  const settled=[...state.settled,...resolveFixtures(next)];
+  if(pendingHeadsUp(next))throw new Error('Head-to-head game not complete');
+  const settled=[...next.settled,...resolveFixtures(next)];
   let advancing:SharedWorld;
   if(state.calendar&&state.calendar.day<state.calendar.lastDay){
     const day=state.calendar.day+1;
@@ -215,7 +261,7 @@ function settleStage(state:SharedWorld,next:SharedWorld,serverNow:unknown,reason
     advancing={...advancing,timedDays:{...state.timedDays,deadlineAt:advancing.phase==='complete'?null:serverNow+state.timedDays.minutes*60_000,
       lastAdvance:{day:state.calendar.day,deadlineAt:state.timedDays.deadlineAt,advancedAt:serverNow,reason}}};
   }
-  return advancing;
+  return openHeadsUp(advancing);
 }
 
 /** Trusted scheduler operation only: no client command or host override. Recheck
@@ -223,22 +269,27 @@ function settleStage(state:SharedWorld,next:SharedWorld,serverNow:unknown,reason
  * ticks cannot settle the same day twice even on dates without fixtures. */
 export function advanceExpiredSharedWorld(state:SharedWorld,expectedRevision:number,expectedDay:number,expectedDeadline:number,serverNow:unknown):Result{
   const reject=(reason:string):Result=>({ok:false,reason,state});
-  if(state.phase!=='match'||!state.calendar||!state.timedDays||state.timedDays.deadlineAt===null)return reject('No timed day open');
+  if(state.fixtureLive||state.phase!=='match'||!state.calendar||!state.timedDays||state.timedDays.deadlineAt===null)return reject('No timed day open');
   if(expectedRevision!==state.lobby.revision||expectedDay!==state.calendar.day||expectedDeadline!==state.timedDays.deadlineAt)return reject('Timed day changed');
   if(!validClock(serverNow)||serverNow<expectedDeadline)return reject('Deadline not reached');
   const next={...state,lobby:{...state.lobby,revision:state.lobby.revision+1}};
   return {ok:true,state:settleStage(state,next,serverNow,'deadline')};
 }
 
-export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionId:string,expectedRevision:number,input:unknown,serverNow?:number):Result {
+export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionId:string,expectedRevision:number,input:unknown,serverNow?:number,authority?:WorldReceiptAuthority):Result {
   const reject=(reason:string):Result=>({ok:false,reason,state});
   if(!state.lobby.managers.some(m=>m.accountId===actorId))return reject('Not a member');
   if(typeof actionId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(actionId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)return reject('Invalid action');
   const command=parseWorldCommand(input);
   if(!command)return reject('Invalid command');
-  const signature=JSON.stringify(command),receipt=state.receipts.find(r=>r.actorId===actorId&&r.actionId===actionId);
+  const signature=JSON.stringify(command),cached=state.receipts.find(r=>r.actorId===actorId&&r.actionId===actionId);
+  if(state.receiptPolicy==='ledger-v1'&&!authority)return reject('Durable action ledger unavailable');
+  if(authority&&(authority.actorId!==actorId||authority.actionId!==actionId||
+    (authority.receipt&&(authority.receipt.actorId!==actorId||authority.receipt.actionId!==actionId))||
+    (cached&&cached.signature!==authority.receipt?.signature)))return reject('Durable action ledger mismatch');
+  const receipt=authority?authority.receipt:cached;
   if(receipt)return receipt.signature===signature?{ok:true,state,duplicate:true}:reject('Action ID already used');
-  if(state.receipts.length>=1024)return reject('Prototype action limit reached');
+  if(!authority&&command.kind!=='fixture-clock'&&state.receipts.length>=1024)return reject('Prototype action limit reached');
   if(expectedRevision!==state.lobby.revision)return reject('Refresh the league before continuing');
   // A late submission must never accidentally become the next day's decision.
   // Duplicate committed actions are handled above; only new actions are denied.
@@ -266,8 +317,29 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
     }
     // Messages are social only, not a transfer, tactic or ready action. Preserve
     // current day readiness and fixture results; they can never advance time.
+  }else if(command.kind==='fixture-live'){
+    if(state.phase!=='lobby'||actorId!==state.lobby.hostId||!state.calendar||state.timedDays||state.opening.engineVersion!==LATEST_POSSESSION_ENGINE||state.opening.fixtures.some(f=>f.league!=='BSBL'&&f.league!=='NABL'))return reject('Live fixtures require an untimed BSBL/NABL calendar lobby');
+    next={...next,fixtureLive:command.enabled?true:undefined,lobby:{...next.lobby,managers:state.lobby.managers.map(m=>({...m,ready:false}))}};
+  }else if('fixture' in command){
+    if(!state.fixtureLive||state.phase!=='match'||!validClock(serverNow))return reject('Live fixture unavailable');
+    const fixture=state.managedFixtures.find(f=>fixtureKey(f)===command.fixture);
+    const session=state.headsUp?.find(s=>s.key===command.fixture);
+    if(!fixture||!session)return reject('Live fixture unavailable');
+    const home=owner(state,fixture.game.homeTeamId),away=owner(state,fixture.game.awayTeamId);
+    const side=home?.accountId===actorId?'home':away?.accountId===actorId?'away':undefined;
+    if(!side||!home||!away)return reject('Live fixture unavailable');
+    const homePlan=state.plans.find(p=>p.accountId===home.accountId),awayPlan=state.plans.find(p=>p.accountId===away.accountId);
+    if(!homePlan||!awayPlan)return reject('Plan unavailable');
+    const changed=changeHeadsUp(session,side,command,serverNow,state.seed,fixture,clubById(state,fixture.game.homeTeamId),clubById(state,fixture.game.awayTeamId),homePlan.tactics,awayPlan.tactics,homePlan.rotation,awayPlan.rotation);
+    if(!changed)return reject('Fixture command unavailable');
+    next={...next,headsUp:state.headsUp!.map(s=>s.key===changed.key?changed:s)};
+    if(changed.result){
+      if(state.settled.some(s=>fixtureKey(s.fixture)===changed.key))return reject('Fixture already settled');
+      next={...next,settled:[...state.settled,{fixture,result:changed.result,homeTactics:changed.match!.home.tactics,awayTactics:changed.match!.away.tactics}]};
+    }
+    if(command.kind==='fixture-clock')return {ok:true,state:next};
   }else if(command.kind==='timed-days'){
-    if(state.phase!=='lobby'||actorId!==state.lobby.hostId||!state.calendar)return reject('Only the host may choose timing for a calendar lobby');
+    if(state.phase!=='lobby'||actorId!==state.lobby.hostId||!state.calendar||state.fixtureLive)return reject('Only the host may choose timing for a calendar lobby');
     const timedDays=command.minutes===null?undefined:{minutes:command.minutes,deadlineAt:null};
     next={...next,timedDays,lobby:{...next.lobby,managers:state.lobby.managers.map(m=>({...m,ready:false}))}};
   }else if(command.kind==='difficulty'){
@@ -284,7 +356,7 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
         if(state.timedDays&&!validClock(serverNow))return reject('Server clock unavailable');
         next={...next,phase:'match',managedFixtures:dayFixtures(state,state.calendar.day),plans:result.state.managers.map(m=>({accountId:m.accountId,tactics:{...defaultTactics},ready:false})),
           ...(state.timedDays?{timedDays:{minutes:state.timedDays.minutes,deadlineAt:serverNow!+state.timedDays.minutes*60_000}}:{})};
-        return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
+        return {ok:true,state:committedReceipt(openHeadsUp(next),{actorId,actionId,signature},authority)};
       }
       // Legacy opener-only prototype advances only the earliest scheduled fixture for each managed club.
       // A two-human matchup is included once. Full league tables/calendar remain future work.
@@ -308,15 +380,24 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
       }
 
     }else if(command.kind==='day-ready')return reject('Legacy opener world has no shared calendar');
+    if(state.fixtureLive){
+      const own=state.lobby.managers.find(m=>m.accountId===actorId)?.clubId;
+      const fixture=state.managedFixtures.find(f=>f.game.homeTeamId===own||f.game.awayTeamId===own);
+      const session=fixture&&state.headsUp?.find(s=>s.key===fixtureKey(fixture));
+      const ownSide=fixture?.game.homeTeamId===own?'home':'away';
+      if(command.kind==='day-ready'&&command.ready&&session&&session.phase!=='complete')return reject('Finish your live fixture before marking the day ready');
+      if((command.kind==='rotation'||command.kind==='tactics')&&session&&(session.phase!=='waiting'||session.ready[ownSide]))return reject('Fixture plan locked; use paused fixture controls');
+    }
     if((command.kind==='rotation'||command.kind==='tactics')&&plan.ready)return reject('Cancel readiness before editing the match plan');
     if(command.kind==='rotation'){
       const own=state.opening.clubs.find(c=>c.club.id===state.lobby.managers.find(m=>m.accountId===actorId)?.clubId);
       if(!own||!validSharedRotation(own.club,competitions[own.league].id,command.rotation))return reject('Invalid club rotation');
     }
     next={...next,plans:state.plans.map(p=>p.accountId!==actorId?p:command.kind==='tactics'?{...p,tactics:command.tactics,ready:false}:command.kind==='rotation'?{...p,rotation:structuredClone(command.rotation),ready:false}:{...p,ready:command.ready})};
-    if(next.plans.every(p=>p.ready))next=settleStage(state,next,serverNow,'all-ready');
+    if(next.fixtureLive&&command.kind==='day-ready'&&command.ready)next=settleIndependent(next);
+    if(next.plans.every(p=>p.ready)&&!pendingHeadsUp(next))next=settleStage(state,next,serverNow,'all-ready');
   }
-  return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
+  return {ok:true,state:committedReceipt(next,{actorId,actionId,signature},authority)};
 }
 
 /** The API never returns the world file, auth IDs, seed or rival tactical plans.
@@ -327,6 +408,12 @@ export function projectSharedWorld(state:SharedWorld,actorId:string){
   const own=manager.clubId?state.opening.clubs.find(x=>x.club.id===manager.clubId):undefined;
   const plan=state.plans.find(p=>p.accountId===actorId);
   return {
+    ...(state.fixtureLive?{fixtureLive:true,
+    liveFixtures:(state.headsUp??[]).flatMap(session=>{
+      const f=state.managedFixtures.find(f=>fixtureKey(f)===session.key);
+      const side=f?.game.homeTeamId===manager.clubId?'home':f?.game.awayTeamId===manager.clubId?'away':undefined;
+      return side?[headsUpView(session,side)]:[];
+    })}:{}),
     worldId:state.lobby.worldId,phase:state.phase,revision:state.lobby.revision,difficulty:state.difficulty,
     recipe:state.opening.recipe,season:state.opening.season,engineVersion:state.opening.engineVersion,
     isHost:actorId===state.lobby.hostId,

@@ -2,6 +2,7 @@
  * lookup, network connection or scheduler starts on import. */
 import {createPrivateSharedLeagueRuntime} from './sharedLeagueBetaRuntime.mjs';
 import {createSharedLeagueDeadlinePoller} from './sharedLeagueDeadlinePoller.mjs';
+import {scopePublicLeaguePool,verifyPublicLeagueIsolation} from './publicLeagueNamespace.mjs';
 const reply=(status,message,extra={})=>new Response(JSON.stringify({error:message}),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...extra}});
 /** Operator supplies the exact dashboard session-pooler hostname. Project-ref
  * suffix binds the restricted role to the correct Supavisor tenant. Direct TLS
@@ -102,10 +103,13 @@ export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin
  let origin;try{const parsed=new URL(serviceOrigin);if(parsed.protocol!=='https:'||parsed.origin!==serviceOrigin||parsed.pathname!=='/'||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error('invalid origin');origin=parsed.origin;}catch{throw Error('Explicit canonical HTTPS service origin required');}
  const opts=privateLeaguePoolOptions(database,auth?.projectRef),expectedLogin=privateLeagueLogin(database,auth?.projectRef);
  const guard=createPrivateLeagueRequestGuard({...rateLimits,now});
- let pool,activePool,runtime,poller;
+ const publicBeta=auth?.authorization==='verified-approved-invite-v1';
+ if(publicBeta&&!/^hardwood_public_beta_[a-z0-9_]{3,32}$/.test(expectedLogin))throw Error('Dedicated public-beta database login required');
+ let pool,rawPool,activePool,runtime,poller;
  try{
   pool=new Pool(opts);
-  activePool=database.transport==='session-pooler'?createVerifiedSessionTimeoutPool(pool):pool;
+  rawPool=database.transport==='session-pooler'?createVerifiedSessionTimeoutPool(pool):pool;
+  activePool=publicBeta?scopePublicLeaguePool(rawPool):rawPool;
   pool.on?.('error',()=>{try{onMetrics({databasePoolError:true})}catch{/* metrics only */}});
   runtime=createPrivateSharedLeagueRuntime({enabled:true,auth,pool:activePool,applyCommand,projectWorld,now});
   poller=createSharedLeagueDeadlinePoller({pool:{async connect(){if(!await restricted())throw Error('Private role verification unavailable');return activePool.connect()}},advanceExpired,now,onMetrics});
@@ -116,7 +120,7 @@ export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin
  let closed=false,verifiedUntil=-1,checking;
  const restricted=async()=>{
   const at=now();if(Number.isSafeInteger(at)&&at>=0&&at<verifiedUntil)return true;
-  if(!checking)checking=verifyPrivateLeagueRole(activePool,expectedLogin).then(()=>{verifiedUntil=now()+60000;return true},()=>false).finally(()=>{checking=undefined});
+  if(!checking)checking=(async()=>{if(publicBeta)await verifyPublicLeagueIsolation(rawPool,expectedLogin);await verifyPrivateLeagueRole(activePool,expectedLogin);verifiedUntil=now()+60000;return true})().catch(()=>false).finally(()=>{checking=undefined});
   return checking;
  };
  return {

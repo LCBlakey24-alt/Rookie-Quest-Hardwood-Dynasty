@@ -182,3 +182,24 @@ test; provide a visible host consent/duration setting and countdown,
 reconnect/stale-decision UX, and explicit offline-manager policy for every
 future market and finance decision. No live scheduler, countdown screen, public
 online league or production deployment is implied.
+
+### Native PostgreSQL private test gate (unpublished)
+
+The next step is deliberately smaller than launching an online account system. An opt-in
+QA workflow builds the **compiled** world engine (no Vite development loader or public asset
+copy), initializes an empty disposable native PostgreSQL database and the proposed role,
+and uses a separate restricted login to exercise the actual transaction adapter via two
+independent HTTP clients on loopback. It races club claims, checks cross-league public results
+and private tactics, verifies the untimed all-ready barrier, injects a final-write rollback,
+retries concurrently, and reconnects after replacing the server and connection pool. A third
+synthetic identity is denied. The test uses fixed local-only QA credentials and an in-memory
+Auth stub, not real accounts or a live Supabase project. It refuses to run against an
+existing auth/private schema. The CI service is disposable; no production migration is
+applied. The optional test is at `test/private-beta/native-postgres.test.mjs`, in
+`.github/workflows/private-multiplayer-native.yml`.
+
+Next gates after the native test passes: isolated hosted private endpoint with genuinely
+verified disposable identities, restricted database role, rate limits and explicit beta
+world scope; test two separate phone/laptop browser sessions before enabling any real
+manager invitation. Keep all unfinished modes locked in the public game. No signup,
+cloud career backup, public matchmaking or trade feature is implied by this test.

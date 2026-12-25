@@ -36,6 +36,9 @@ def run(browser,w,h):
  # A tampered external client cannot enable timing even with a valid test bearer.
  resp=a.request.post(URL+'/api/private-league/worlds/'+FIRST+'/action',headers={'Authorization':'Bearer local-test-host'},data={'actionId':'tamper-timer','expectedRevision':revision,'command':{'kind':'timed-days','enabled':True,'minutes':10}})
  assert resp.status==409
+ assert btn(a,'Enable live head-to-head (private test)').count()==0
+ resp=a.request.post(URL+'/api/private-league/worlds/'+FIRST+'/action',headers={'Authorization':'Bearer local-test-host'},data={'actionId':'tamper-live','expectedRevision':revision,'command':{'kind':'fixture-live','enabled':True}})
+ assert resp.status==409
  click(a,'Invites');click(a,'Create one-hour invite');code=a.get_by_label('One-time code, share privately').input_value();fits(a,'invite')
  login(b,'friend@example.invalid');b.get_by_label('League ID').fill(FIRST);b.get_by_label('Invitation code').fill(code);click(b,'Join invited league')
  expect(b.get_by_role('region',name='Shared league lobby')).to_be_visible();fits(b,'invited guest')
@@ -81,7 +84,32 @@ def run(browser,w,h):
  assert not errors,errors
  for c in contexts:c.close()
  print(f'{w}x{h}: existing-account synthetic Auth gate, tampered timer/chat denial, private rotation, untimed Ready/signout/rejoin and strict viewport passed',flush=True)
+def readonly(browser):
+ c=browser.new_context(viewport={'width':1280,'height':720},reduced_motion='reduce')
+ p=c.new_page(); assert p.request.post(URL+'/__qa/reset').ok
+ posts=[];p.on('request',lambda r:posts.append(r.url) if r.method=='POST' and '/api/private-league/' in r.url else None)
+ p.goto(URL+'/test/private-beta/browser/trial-harness.html?mode=readonly')
+ def btn(n):return p.get_by_role('button',name=n,exact=True)
+ p.get_by_label('Email',exact=True).fill('host@example.invalid')
+ p.get_by_label('Password',exact=True).fill('synthetic-test-only');btn('Sign in').click()
+ expect(btn('Find my leagues')).to_be_visible()
+ expect(p.get_by_text('READ ONLY',exact=False)).to_be_visible()
+ expect(btn('Join invited league')).to_be_disabled()
+ btn('Find my leagues').click();p.get_by_label('My campaigns').select_option(FIRST);btn('Open league').click()
+ expect(p.get_by_role('region',name='Shared league lobby')).to_be_visible()
+ clubs=p.get_by_label('Available club').locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')
+ p.get_by_label('Available club').select_option(clubs[0]);expect(btn('Claim club')).to_be_disabled()
+ expect(btn('Ready for league start')).to_be_disabled()
+ expect(btn('Start shared league')).to_be_disabled()
+ btn('Settings').click();assert btn('Enable live head-to-head (private test)').count()==0
+ expect(p.get_by_label('CPU difficulty')).to_be_disabled()
+ btn('Invites').click();expect(btn('Create one-hour invite')).to_be_disabled()
+ assert posts==[],posts
+ assert p.request.get(URL+'/__qa/state').json()['revision']==0
+ c.close()
+ print('Read-only browser: authenticated discovery/read succeeds, all mutation controls blocked, no API POST or revision change.',flush=True)
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
  for w,h in ((1280,720),(1920,1080),(844,390)):run(browser,w,h)
+ readonly(browser)
  browser.close()

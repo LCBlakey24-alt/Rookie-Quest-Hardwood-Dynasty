@@ -1,5 +1,6 @@
 import {createSharedLeagueClient} from '../src/game/sharedLeagueClient';
-export type TrialPublicConfig={supabaseUrl:string;publishableKey:string;apiBasePath:'/api/private-league';timedDaysAvailable:false};
+export type TrialWriteMode='readonly'|'safe'|'live';
+export type TrialPublicConfig={supabaseUrl:string;publishableKey:string;apiBasePath:'/api/private-league';timedDaysAvailable:false;writeMode:TrialWriteMode};
 export type ExistingAccountAuth={
  signIn(email:string,password:string):Promise<boolean>;
  getToken():Promise<string|null>;
@@ -11,7 +12,7 @@ export function validTrialConfig(v:unknown):v is TrialPublicConfig{
  const c=v as Partial<TrialPublicConfig>;
  return typeof c.supabaseUrl==='string'&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(c.supabaseUrl)&&
   typeof c.publishableKey==='string'&&/^sb_publishable_[a-zA-Z0-9_-]{20,200}$/.test(c.publishableKey)&&
-  c.apiBasePath==='/api/private-league'&&c.timedDaysAvailable===false;
+  c.apiBasePath==='/api/private-league'&&c.timedDaysAvailable===false&&['readonly','safe','live'].includes(c.writeMode??'');
 }
 /** Auth is memory-only. A successful password login is not sufficient:
  * the private campaign-list endpoint must also verify the account allowlist.

@@ -1,0 +1,42 @@
+name: Public empty realm restore native PG17
+on:
+  pull_request:
+    paths:
+      - 'test/public-realm-archive/**'
+      - 'db/hardwood/public-beta-*.sql'
+      - '.github/workflows/public-empty-realm-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  empty-realm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      source:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-public-empty-ci-test-only
+          POSTGRES_DB: hardwood_public_empty_source_ci
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d hardwood_public_empty_source_ci" --health-interval 5s --health-timeout 5s --health-retries 10
+      restore:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-public-empty-ci-test-only
+          POSTGRES_DB: hardwood_public_empty_restore_ci
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U postgres -d hardwood_public_empty_restore_ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/hc-empty-qa" --no-audit --no-fund pg@8.16.3
+      - run: node --test test/public-realm-archive/empty-realm-unit.test.mjs
+      - name: Native isolated empty restore
+        run: HC_PUBLIC_EMPTY_REALM_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-empty-qa/node_modules/pg/lib/index.js" node --test test/public-realm-archive/empty-realm-native.test.mjs

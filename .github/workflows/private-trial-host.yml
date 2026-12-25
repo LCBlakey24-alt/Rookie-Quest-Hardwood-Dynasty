@@ -49,3 +49,4 @@ jobs:
           trap 'kill "$pid" || true; cat "$RUNNER_TEMP/private-trial.log"' EXIT
           for attempt in $(seq 1 40); do curl -fsS http://127.0.0.1:4197/__qa/state >/dev/null && break; sleep 1; done
           python -u test/private-beta/browser/private_trial_login.py
+          python -u test/private-beta/browser/private_head_to_head.py

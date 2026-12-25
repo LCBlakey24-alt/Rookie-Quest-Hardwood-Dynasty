@@ -39,6 +39,8 @@ export type LiveCoaching = {
   periods: LiveQuarter[];
   tactics: TacticalSettings;
   manualFive: string[] | null;
+  /** Private simultaneous-manager fixture only. Both sides use legal saved fives. */
+  sharedFives?: Partial<Record<End,string[]>>;
   workloadOverride?: FixtureWorkload;
   workloadExceptions?: WorkloadException[];
   strain?: Record<End, CourtStrain>;
@@ -189,6 +191,8 @@ export function liveStrainForNextMinute(live: LiveCoaching, end: End): CourtStra
 export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End) {
   const ordered = liveRotationOrder(match, live, end);
   const managed = managedMinute(match, live, end, ordered);
+  const shared=live.sharedFives?.[end];
+  if(shared&&shared.length===5&&new Set(shared).size===5&&shared.every(id=>ordered.includes(id))&&(!managed||managed.isValid(shared)))return shared;
   if (end === live.sides && live.manualFive && (!managed || managed.isValid(live.manualFive))) return live.manualFive;
   return managed?.five ?? ordered.slice(0, 5);
 }

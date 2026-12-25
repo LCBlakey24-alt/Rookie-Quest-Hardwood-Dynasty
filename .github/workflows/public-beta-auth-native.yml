@@ -1,0 +1,89 @@
+name: Public account beta real local Auth and Mailpit
+on:
+  pull_request:
+    paths:
+      - 'public-beta/**'
+      - 'server/sharedLeagueBetaRuntime.mjs'
+      - 'private-trial/hostCore.mjs'
+      - 'test/public-beta.test.mjs'
+      - 'test/public-beta/**'
+      - '.github/workflows/public-beta-auth-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-auth-mailpit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test test/public-beta.test.mjs test/private-trial.test.mjs
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
+      - name: Start disposable Supabase Auth with captured local mail
+        shell: bash
+        run: |
+          set -euo pipefail
+          localdir="$RUNNER_TEMP/hc-public-auth-local"
+          mkdir "$localdir"
+          cd "$localdir"
+          supabase init >/dev/null
+          mkdir -p supabase/templates supabase/migrations
+          cp "$GITHUB_WORKSPACE/db/hardwood/public-beta-admissions-hook.sql" supabase/migrations/20261225200000_public_beta_admissions_hook.sql
+          cp "$GITHUB_WORKSPACE/public-beta/templates/"*.html supabase/templates/
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('supabase/config.toml');s=p.read_text()
+          s=re.sub(r'(?m)^site_url = .+$','site_url = "http://127.0.0.1:4180/"',s)
+          s=re.sub(r'(?m)^additional_redirect_urls = .+$','additional_redirect_urls = ["http://127.0.0.1:4180/"]',s)
+          start=s.index('[auth.email]');end=s.find('\n[',start+1)
+          section=s[start:end if end!=-1 else len(s)]
+          section=re.sub(r'(?m)^enable_confirmations = .+$','enable_confirmations = true',section)
+          section=re.sub(r'(?m)^max_frequency = .+$','max_frequency = "1s"',section)
+          assert 'enable_confirmations = true' in section
+          s=s[:start]+section+s[end if end!=-1 else len(s):]
+          s+='\n[auth.email.template.confirmation]\nsubject = "Verify your Hardwood Champions account"\ncontent_path = "./supabase/templates/confirmation.html"\n\n[auth.email.template.recovery]\nsubject = "Reset your Hardwood Champions password"\ncontent_path = "./supabase/templates/recovery.html"\n'
+          s+='\n[auth.hook.before_user_created]\nenabled = true\nuri = "pg-functions://postgres/hardwood_public_admissions/before_user_created"\n'
+          p.write_text(s)
+          PY
+          # Do not print the local generated Auth/service keys or mailbox contents.
+          supabase start > "$RUNNER_TEMP/hc-public-auth-start.log" 2>&1 || { echo "Disposable Supabase startup failed"; exit 1; }
+          supabase status -o env > "$RUNNER_TEMP/hc-public-auth.env"
+      - name: Real email confirmation, recovery and native campaign journey
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/hc-public-auth.env"
+          npm install --prefix "$RUNNER_TEMP/hc-public-auth-qa" --ignore-scripts --no-audit --no-fund pg@8.16.3
+          HC_PUBLIC_AUTH_NATIVE_QA=1 HC_QA_URL="$API_URL" HC_QA_ANON="$ANON_KEY" HC_QA_SERVICE="$SERVICE_ROLE_KEY" HC_QA_PG_MODULE="$RUNNER_TEMP/hc-public-auth-qa/node_modules/pg/lib/index.js" node --test test/public-beta/auth-mailpit-native.test.mjs
+      - name: Build isolated candidate and prove disabled host
+        run: |
+          node node_modules/typescript/bin/tsc -p public-beta/tsconfig.json --noEmit
+          node public-beta/build.mjs
+          HC_PUBLIC_BETA_ENABLED=0 PORT=4199 node public-beta/start.mjs > "$RUNNER_TEMP/hc-public-disabled.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4199/healthz >/dev/null && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4199/healthz)" = 204
+          for path in / /public-beta-config.json /private-trial-config.json /api/private-league/worlds; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4199$path")" = 404
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.57.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Actual built account UI with synthetic browser-only provider
+        run: python -u test/public-beta/browser_account_ui.py
+      - name: Stop disposable stack
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/hc-public-auth-local/supabase"; then
+            cd "$RUNNER_TEMP/hc-public-auth-local"; supabase stop --no-backup >/dev/null 2>&1 || true
+          fi

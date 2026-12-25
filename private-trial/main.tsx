@@ -18,7 +18,7 @@ async function launch(){
    async signOut(){await sdk.auth.signOut({scope:'local'})},
    onSignedOut(listener){const {data}=sdk.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')listener()});return()=>data.subscription.unsubscribe()},
   };
-  root.render(<PrivateTrialApp auth={auth}/>);
+  root.render(<PrivateTrialApp auth={auth} writeMode={config.writeMode}/>);
  }catch{root.render(<main className="private-trial-login"><section><h1>Private trial unavailable</h1><p>Contact the trial operator.</p></section></main>)}
 }
 void launch();

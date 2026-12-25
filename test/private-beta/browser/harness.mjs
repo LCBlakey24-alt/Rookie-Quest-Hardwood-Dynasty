@@ -20,7 +20,7 @@ const reset=()=>{if(releaseHeld)releaseHeld();releaseHeld=undefined;held=false;h
 const verifyIdentity=async token=>token==='local-test-host'?{accountId:host}:token==='local-test-friend'?{accountId:friend}:null;
 const store={async transact(id,cb){const result=cb(records.has(id)?structuredClone(records.get(id)):undefined);if(result.next)records.set(id,structuredClone(result.next));return result.response}};
 const adapter=createSharedLeagueRequestAdapter({verifyIdentity,store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld});
-const trialAdapter=createSharedLeagueRequestAdapter({verifyIdentity,store,...makeUntimedTrialEngine({applySharedWorldCommand,projectSharedWorld})});
+const trialAdapter=createSharedLeagueRequestAdapter({verifyIdentity,store,...makeUntimedTrialEngine({applySharedWorldCommand,projectSharedWorld},'safe')});
 const json=(res,status,body)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body))};
 const server=http(async(req,res)=>{try{
  if(req.headers.host!=='127.0.0.1:'+port)return json(res,403,{error:'Local test only'});
