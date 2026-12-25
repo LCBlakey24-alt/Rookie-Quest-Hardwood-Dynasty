@@ -22,7 +22,7 @@
 .season-calendar-dialog::backdrop { background:#06111ddd; }
 .season-calendar-dialog .full-month-toolbar { flex-wrap:nowrap; gap:.35rem; }
 .season-calendar-dialog .full-month-toolbar h3 { flex:1; min-width:0; margin:0; }
-.season-calendar-dialog .secondary-action { min-height:44px; padding:.4rem .55rem; width:auto; max-width:100%; }
+.gm-career-view .season-calendar-dialog .secondary-action, .gm-career-view .season-calendar-dialog .game-report-open { min-height:44px; min-width:44px; padding:.4rem .55rem; width:auto; max-width:100%; }
 .calendar-purpose-legend { display:flex; gap:.35rem .85rem; flex-wrap:wrap; font-size:.82rem; line-height:1.1; padding:.2rem 0; }
 .calendar-purpose-legend span { white-space:nowrap; }
 .calendar-purpose-legend b { font-weight:800; }
