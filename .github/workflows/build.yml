@@ -60,6 +60,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/xbox_controller_safety.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/office_single_screen.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/inbox_single_screen.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/player_moments.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/interval_team_talk.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/postseason_world_clock.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/result_balance.py
