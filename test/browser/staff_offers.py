@@ -88,10 +88,12 @@ with sync_playwright() as pw:
     expect(card).to_contain_text('Season 1 through Season 2')
     expect(card).to_contain_text('Primary profession: Physio.')
     route(page,'Recruitment','Free Agents')
+    sections=page.get_by_role('navigation',name='Free agent sections')
+    if sections.is_visible(): sections.get_by_role('button',name='Academy',exact=True).click()
     expect(page.get_by_label('Academy scout').locator('option[value="staff-elin-morgan"]')).to_have_count(1)
     academy=page.get_by_label('Club Academy',exact=True)
     academy.get_by_label('Academy scout').select_option('staff-elin-morgan')
-    prospect=academy.get_by_role('article').first
+    prospect=academy.locator('article.box-score-row').first
     prospect.get_by_role('button',name='Scout academy prospect '+prospect.get_attribute('aria-label'),exact=True).click()
     expect(prospect).to_contain_text('Elin Morgan')
     assert not errors,errors
