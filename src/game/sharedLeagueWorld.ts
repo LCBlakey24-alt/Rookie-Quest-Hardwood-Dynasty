@@ -1,5 +1,5 @@
 import { competitions, fixturesForLeague, leagueKeys, openingWorldClubSnapshot, type LeagueKey, type OpeningWorldRecipe } from '../data/competitions';
-import type { Fixture, Team } from '../types/basketball';
+import type { Fixture, Team, RotationPlan } from '../types/basketball';
 import { applySharedLobbyCommand, newSharedLeagueLobby, type SharedLeagueLobby } from './sharedLeagueLobby';
 import { LATEST_POSSESSION_ENGINE, type PossessionEngineVersion } from './possessionEngine';
 import { seededDrawKey, type CompetitionRulesId } from './competitionRules';
@@ -8,6 +8,8 @@ import { simulateGame, type SimulatedGameResult } from './simulateGame';
 import { calculateWinProbability } from './winProbability';
 import { fixtureIsoDate, scheduledRoundDay } from './fixtureCalendar';
 import { defaultTactics, tacticOptions, type TacticalSettings } from './tactics';
+import { createDefaultRotation, regulationRotationMinutes } from './rotation';
+import { matchdayListLimit } from './matchdayList';
 
 export type SharedDifficulty = 'rookie' | 'standard' | 'veteran';
 export type WorldClub = {league:LeagueKey;club:Team};
@@ -16,7 +18,7 @@ export type WorldOpening = {
   recipe:OpeningWorldRecipe;season:1;engineVersion:PossessionEngineVersion;
   clubs:WorldClub[];fixtures:WorldFixture[];
 };
-export type SharedMatchPlan = {accountId:string;tactics:TacticalSettings;ready:boolean};
+export type SharedMatchPlan = {accountId:string;tactics:TacticalSettings;rotation?:RotationPlan;ready:boolean};
 type MessageChannel = 'phone' | 'email';
 type ManagerMessage = {id:string;fromClubId:string;toClubId:string;channel:MessageChannel;text:string;day:number|null};
 type ManagerBlock = {byClubId:string;blockedClubId:string};
@@ -35,6 +37,7 @@ type WorldCommand =
   | {kind:'timed-days';minutes:number|null}
   | {kind:'start'}
   | {kind:'tactics';tactics:TacticalSettings}
+  | {kind:'rotation';rotation:RotationPlan}
   | {kind:'match-ready';ready:boolean}
   | {kind:'day-ready';day:number;ready:boolean}
   | {kind:'send-message';toClubId:string;channel:MessageChannel;text:string}
@@ -83,6 +86,16 @@ export function parseWorldCommand(input:unknown):WorldCommand|undefined {
       return {kind:'send-message',toClubId:input.toClubId,channel:input.channel,text};
     }
     case 'block-manager': return exactKeys(input,'kind','clubId','blocked')&&typeof input.clubId==='string'&&!!input.clubId&&input.clubId.length<=128&&typeof input.blocked==='boolean'?{kind:'block-manager',clubId:input.clubId,blocked:input.blocked}:undefined;
+    case 'rotation': {
+      const rows=input.rotation;
+      if(!exactKeys(input,'kind','rotation')||!Array.isArray(rows)||rows.length<5||rows.length>32)return;
+      const rotation:RotationPlan=[];
+      for(const row of rows){
+        if(!plainObject(row)||!exactKeys(row,'playerId','minutes','isStarter','benchOrder')||typeof row.playerId!=='string'||!row.playerId||row.playerId.length>128||typeof row.minutes!=='number'||!Number.isSafeInteger(row.minutes)||row.minutes<0||row.minutes>48||typeof row.isStarter!=='boolean'||typeof row.benchOrder!=='number'||!Number.isSafeInteger(row.benchOrder)||row.benchOrder<0||row.benchOrder>32)return;
+        rotation.push({playerId:row.playerId,minutes:row.minutes,isStarter:row.isStarter,benchOrder:row.benchOrder});
+      }
+      return {kind:'rotation',rotation};
+    }
     case 'tactics': {
       const t=input.tactics;
       if(!exactKeys(input,'kind','tactics')||!plainObject(t)||!exactKeys(t,'pace','offensiveFocus','defensiveStyle','reboundingFocus','usageFocus'))return;
@@ -144,6 +157,18 @@ function clubById(world:SharedWorld,id:string):Team {
   if(!found)throw new Error('Missing opening club');
   return found.club;
 }
+/** Authoritative club-only edit: complete roster, exactly five starters, bench ranks
+ * unique, regulation total, and positive-minute players within the matchday cap.
+ * Existing plans absent on old snapshots continue to use the old default engine. */
+function validSharedRotation(team:Team,rulesId:CompetitionRulesId,rows:RotationPlan):boolean{
+  const roster=new Set(team.roster.map(p=>p.id)), ids=new Set(rows.map(r=>r.playerId));
+  const limit=regulationRotationMinutes(team),cap=matchdayListLimit(rulesId)??roster.size;
+  const starters=rows.filter(r=>r.isStarter),bench=rows.filter(r=>!r.isStarter);
+  return rows.length===roster.size&&ids.size===rows.length&&rows.every(r=>roster.has(r.playerId)&&r.minutes<=limit)&&
+   starters.length===5&&starters.every(r=>r.minutes>0&&r.benchOrder===0)&&
+   bench.every(r=>r.benchOrder>=1&&r.benchOrder<=bench.length)&&new Set(bench.map(r=>r.benchOrder)).size===bench.length&&
+   rows.filter(r=>r.minutes>0).length<=cap&&rows.reduce((s,r)=>s+r.minutes,0)===5*limit;
+}
 function worldFixtureDay(opening:WorldOpening,fixture:WorldFixture):number {
   const day=scheduledRoundDay(fixture.league,opening.season,fixture.game.round);
   if(day===undefined)throw new Error('Undated regular season fixture');
@@ -168,7 +193,8 @@ function resolveFixtures(world:SharedWorld):SettledFixture[] {
     };
     const homeTactics=profile(home,away,true),awayTactics=profile(away,home,false);
     const rng=createSeededRng(seededDrawKey(world.seed,league+':'+game.id));
-    const result=simulateGame(home,away,{competitionRulesId:rulesId,engineVersion:world.opening.engineVersion,homeTactics,awayTactics,rng,...(game.neutralVenue?{neutralVenue:true as const}:{})});
+    const rotation=(club:Team)=>{const manager=world.lobby.managers.find(m=>m.clubId===club.id);const submitted=manager&&world.plans.find(p=>p.accountId===manager.accountId)?.rotation;return submitted?structuredClone(submitted):undefined;};
+    const result=simulateGame(home,away,{competitionRulesId:rulesId,engineVersion:world.opening.engineVersion,homeTactics,awayTactics,homeRotation:rotation(home),awayRotation:rotation(away),rng,...(game.neutralVenue?{neutralVenue:true as const}:{})});
     result.fixtureId=game.id;
     return {fixture,result,homeTactics,awayTactics};
   });
@@ -280,9 +306,14 @@ export function applySharedWorldCommand(state:SharedWorld,actorId:string,actionI
         if(command.day!==state.calendar.day)return reject('Refresh the shared date before continuing');
         if(command.ready===plan.ready)return reject(command.ready?'Already ready for this day':'Not ready for this day');
       }
-      if(command.kind==='tactics'&&plan.ready)return reject('Cancel readiness before editing tactics');
+
     }else if(command.kind==='day-ready')return reject('Legacy opener world has no shared calendar');
-    next={...next,plans:state.plans.map(p=>p.accountId!==actorId?p:command.kind==='tactics'?{...p,tactics:command.tactics,ready:false}:{...p,ready:command.ready})};
+    if((command.kind==='rotation'||command.kind==='tactics')&&plan.ready)return reject('Cancel readiness before editing the match plan');
+    if(command.kind==='rotation'){
+      const own=state.opening.clubs.find(c=>c.club.id===state.lobby.managers.find(m=>m.accountId===actorId)?.clubId);
+      if(!own||!validSharedRotation(own.club,competitions[own.league].id,command.rotation))return reject('Invalid club rotation');
+    }
+    next={...next,plans:state.plans.map(p=>p.accountId!==actorId?p:command.kind==='tactics'?{...p,tactics:command.tactics,ready:false}:command.kind==='rotation'?{...p,rotation:structuredClone(command.rotation),ready:false}:{...p,ready:command.ready})};
     if(next.plans.every(p=>p.ready))next=settleStage(state,next,serverNow,'all-ready');
   }
   return {ok:true,state:{...next,receipts:[...state.receipts,{actorId,actionId,signature}]}};
@@ -304,7 +335,7 @@ export function projectSharedWorld(state:SharedWorld,actorId:string){
     schedule:state.calendar?state.opening.fixtures.map(f=>({league:f.league,...f.game,day:worldFixtureDay(state.opening,f),date:fixtureIsoDate(worldFixtureDay(state.opening,f))})):undefined,
     clubs:state.opening.clubs.map(({league,club})=>({id:club.id,league,name:club.name,nation:club.nation,claimed:state.lobby.managers.some(m=>m.clubId===club.id)})),
     managers:state.lobby.managers.map(m=>({clubId:m.clubId,lobbyReady:m.ready,matchReady:state.plans.find(p=>p.accountId===m.accountId)?.ready??false,isSelf:m.accountId===actorId})),
-    own:own?{clubId:own.club.id,roster:own.club.roster.map(p=>({id:p.id,name:p.name,position:p.position,overall:p.overall,potential:p.potential})),tactics:plan?.tactics,ready:plan?.ready??false}:null,
+    own:own?{clubId:own.club.id,roster:own.club.roster.map(p=>({id:p.id,name:p.name,position:p.position,overall:p.overall,potential:p.potential})),tactics:plan?.tactics,rotation:structuredClone(plan?.rotation??createDefaultRotation(own.club)),rotationMinutes:regulationRotationMinutes(own.club),matchdayCap:matchdayListLimit(competitions[own.league].id)??own.club.roster.length,ready:plan?.ready??false}:null,
     // Do not reveal third-party messages, account IDs, other managers' blocks
     // outside the two participants (the shared revision remains common).
     managerContact:manager.clubId&&state.phase!=='lobby'?{

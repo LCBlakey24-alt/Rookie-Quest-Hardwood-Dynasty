@@ -1,5 +1,6 @@
 import { useEffect,useState,useRef } from 'react';
 import { SharedLeagueClientError,type BasicTactics,type LeagueAction,type LeagueCommand,type LeagueView,type SharedLeagueClient,type InviteState,type CampaignPage } from '../game/sharedLeagueClient';
+import type { RotationPlan } from '../types/basketball';
 import { tacticOptions,defaultTactics } from '../game/tactics';
 import './private-league-panel.css';
 const basic=(v=defaultTactics):BasicTactics=>({pace:v.pace,offensiveFocus:v.offensiveFocus,defensiveStyle:v.defensiveStyle,reboundingFocus:v.reboundingFocus,usageFocus:v.usageFocus});
@@ -10,6 +11,7 @@ export function PrivateLeaguePanel({client,initialWorldId='',initialView,timedDa
  const [worldId,setWorldId]=useState(initialView?.worldId??initialWorldId),[world,setWorld]=useState<LeagueView|null>(initialView??null),[joinToken,setJoinToken]=useState('');
  const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState<LeagueAction|null>(null);
  const [tab,setTab]=useState<typeof tabs[number]>('Lobby'),[club,setClub]=useState(''),[league,setLeague]=useState(''),[page,setPage]=useState(0);
+ const [rotationMode,setRotationMode]=useState(false),[rotationPage,setRotationPage]=useState(0),[rotation,setRotation]=useState<RotationPlan>(()=>structuredClone(initialView?.own?.rotation??[]));
  const [draft,setDraft]=useState<BasicTactics>(basic(initialView?.own?.tactics)),[timed,setTimed]=useState(10),[invites,setInvites]=useState<InviteState[]>([]),[issued,setIssued]=useState('');
  const [displayClock,setDisplayClock]=useState(Date.now()),[campaigns,setCampaigns]=useState<CampaignPage|null>(null);
  const lock=useRef(false),epoch=useRef(0);
@@ -19,7 +21,7 @@ export function PrivateLeaguePanel({client,initialWorldId='',initialView,timedDa
  const show=(view:LeagueView)=>{setWorld(prev=>!prev||prev.worldId!==view.worldId||prev.revision<=view.revision?view:prev);};
  const refresh=async(id=worldId)=>{
   if(lock.current)return;lock.current=true;setBusy(true);setNotice('');
-  try{const next=await client.view(id);show(next);setDraft(basic(next.own?.tactics));setTimed(next.timedDays?.minutes??10);}catch(e){setNotice(e instanceof SharedLeagueClientError?e.message:'League request failed');}finally{lock.current=false;setBusy(false);}
+  try{const next=await client.view(id);show(next);setDraft(basic(next.own?.tactics));setRotation(structuredClone(next.own?.rotation??[]));setTimed(next.timedDays?.minutes??10);}catch(e){setNotice(e instanceof SharedLeagueClientError?e.message:'League request failed');}finally{lock.current=false;setBusy(false);}
  };
  // Production build has no route importing this panel. Test-only callers inject their
  // verified session provider. Polling reads status and never advances a day.
@@ -27,25 +29,36 @@ export function PrivateLeaguePanel({client,initialWorldId='',initialView,timedDa
  const act=async(command?:LeagueCommand)=>{
   if(!world||lock.current)return;const action=command?client.newAction(world.revision,command):pending;if(!action)return;
   lock.current=true;setBusy(true);setNotice('');
-  try{const next=await client.action(world.worldId,action);show(next);setDraft(basic(next.own?.tactics));setPending(null);setTimed(next.timedDays?.minutes??10);if(next.phase!=='lobby'){setIssued('');setInvites([]);}setNotice('Decision saved.');}
+  try{const next=await client.action(world.worldId,action);show(next);setDraft(basic(next.own?.tactics));setRotation(structuredClone(next.own?.rotation??[]));setPending(null);setTimed(next.timedDays?.minutes??10);if(next.phase!=='lobby'){setIssued('');setInvites([]);}setNotice('Decision saved.');}
   catch(e){if(e instanceof SharedLeagueClientError){if(e.view)show(e.view);setPending(e.status===0||e.status>=500?action:null);setNotice(e.message);}else{setPending(action);setNotice('Connection lost; retry the same action.');}}
   finally{lock.current=false;setBusy(false);}
  };
  const discover=async(after?:string)=>{if(lock.current)return;lock.current=true;setBusy(true);setNotice('');try{const result=await client.campaigns(after);setCampaigns(result);}catch(e){setNotice(e instanceof SharedLeagueClientError?e.message:'Campaign list unavailable');}finally{lock.current=false;setBusy(false);}};
- const redeem=async()=>{if(lock.current)return;lock.current=true;setBusy(true);try{const next=await client.redeem(worldId,joinToken);show(next);setJoinToken('');setDraft(basic(next.own?.tactics));setNotice('Joined private league.');}catch(e){setNotice(e instanceof Error?e.message:'Invitation unavailable');}finally{lock.current=false;setBusy(false)}};
+ const redeem=async()=>{if(lock.current)return;lock.current=true;setBusy(true);try{const next=await client.redeem(worldId,joinToken);show(next);setJoinToken('');setDraft(basic(next.own?.tactics));setRotation(structuredClone(next.own?.rotation??[]));setNotice('Joined private league.');}catch(e){setNotice(e instanceof Error?e.message:'Invitation unavailable');}finally{lock.current=false;setBusy(false)}};
  const manage=async(op:'list'|'issue'|'revoke',id?:string)=>{
   if(!world||lock.current)return;lock.current=true;setBusy(true);
   try{if(op==='issue'){const made=await client.issue(world.worldId,world.revision);setIssued(made.token);}if(op==='revoke'&&id)await client.revoke(world.worldId,world.revision,id);
    const view=await client.view(world.worldId);show(view);const list=await client.invites(world.worldId);setInvites(list.invites);setNotice('');
   }catch(e){setNotice(e instanceof SharedLeagueClientError?e.message:'Invitation action failed');}finally{lock.current=false;setBusy(false)}
  };
- const leave=()=>{if(lock.current||pending)return;epoch.current++;setWorld(null);setWorldId('');setTab('Lobby');setPage(0);setNotice('');setClub('');setLeague('');setIssued('');setInvites([]);setJoinToken('');setCampaigns(null);setManagerPage(0);setInvitePage(0);};
+ const leave=()=>{if(lock.current||pending)return;epoch.current++;setWorld(null);setWorldId('');setTab('Lobby');setPage(0);setNotice('');setClub('');setLeague('');setIssued('');setInvites([]);setJoinToken('');setCampaigns(null);setManagerPage(0);setInvitePage(0);setRotationMode(false);setRotationPage(0);setRotation([]);};
  const names=new Map(world?.clubs.map(c=>[c.id,c.name])??[]);
  const me=world?.managers.find(m=>m.isSelf);
  const visibleClubs=(world?.clubs??[]).filter(c=>!c.claimed&&(!league||c.league===league));
  const deadline=world?.timedDays?.deadlineAt;
  const left=deadline?Math.max(0,Math.ceil((deadline-displayClock)/1000)):null;
  const canAct=!busy&&!pending;
+ const rotationReadOnly=world?.phase!=='match'||!!world?.own?.ready||!canAct;
+ const rotationTotal=rotation.reduce((sum,r)=>sum+r.minutes,0),rotationTarget=5*(world?.own?.rotationMinutes??40);
+ const rotationValid=rotationTotal===rotationTarget&&rotation.filter(r=>r.minutes>0).length<=(world?.own?.matchdayCap??0)&&rotation.filter(r=>r.isStarter&&r.minutes>0).length===5;
+ const rotationStart=Math.min(rotationPage,Math.max(0,Math.ceil(rotation.length/size)-1))*size;
+ const rosterById=new Map(world?.own?.roster.map(p=>[p.id,p])??[]);
+ const sortedRotation=[...rotation].sort((a,b)=>Number(b.isStarter)-Number(a.isStarter)||a.benchOrder-b.benchOrder);
+ const changeStarter=(incoming:string,outgoing:string)=>{
+  const reserve=rotation.find(r=>r.playerId===incoming&&!r.isStarter),starter=rotation.find(r=>r.playerId===outgoing&&r.isStarter);
+  if(!reserve||!starter)return;
+  setRotation(rotation.map(r=>r.playerId===incoming?{...r,isStarter:true,benchOrder:0,minutes:starter.minutes}:r.playerId===outgoing?{...r,isStarter:false,benchOrder:reserve.benchOrder,minutes:reserve.minutes}:r));
+ };
  const items=activeTab==='Schedule'?(world?.schedule??[]).filter(x=>!world?.calendar||x.day>=world.calendar.day):activeTab==='Results'?[...(world?.results??[])].reverse():[];
  const pageSize=size===2?4:size===4?6:8,actualPage=Math.min(page,Math.max(0,Math.ceil(items.length/pageSize)-1));
  const managerStart=Math.min(managerPage,Math.max(0,Math.ceil((world?.managers.length??0)/size)-1))*size,inviteStart=Math.min(invitePage,Math.max(0,Math.ceil(invites.length/size)-1))*size;
@@ -72,7 +85,7 @@ export function PrivateLeaguePanel({client,initialWorldId='',initialView,timedDa
 </section>}
 {activeTab==='Invites'&&world.phase==='lobby'&&world.isHost&&<section aria-label="Host invitations"><h2>Private invitations</h2>     <div className="private-actions"><button disabled={!canAct} onClick={()=>void manage('list')}>List invitations</button><button disabled={!canAct} onClick={()=>void manage('issue')}>Create one-hour invite</button></div>{issued&&<label>One-time code, share privately<input readOnly value={issued}/><button onClick={()=>setIssued('')}>Clear code</button></label>}<ul className="private-invites" aria-label="Invitation status">{invites.slice(inviteStart,inviteStart+size).map(x=><li key={x.inviteId}><span>Invite {x.inviteId.slice(0,6)} · {x.status}</span>{x.status==='pending'&&<button disabled={!canAct} onClick={()=>void manage('revoke',x.inviteId)}>Revoke invite {x.inviteId.slice(0,6)}</button>}</li>)}</ul>{pages('Invitations',invites.length,inviteStart,setInvitePage)}
 </section>}
-{activeTab==='Club'&&<section aria-label="Your club"><h2>{names.get(world.own?.clubId??'')??'Choose a club'}</h2>{world.own&&<><p>{world.own.roster.length} registered players · your private plan</p><div className="private-tactics">{(Object.keys(basic()) as (keyof BasicTactics)[]).map(key=><label key={key}>{tacticLabels[key]}<select aria-label={tacticLabels[key]} disabled={world.phase!=='match'||world.own?.ready||!canAct} value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}>{tacticOptions[key].map(x=><option key={x}>{x}</option>)}</select></label>)}</div><button disabled={world.phase!=='match'||!!world.own.ready||!canAct} onClick={()=>void act({kind:'tactics',tactics:draft})}>Save private plan</button><p>Roster movement and transfer negotiations are not enabled in this private slice.</p></>}</section>}
+{activeTab==='Club'&&<section aria-label="Your club"><div className="private-actions private-club-head"><h2>{names.get(world.own?.clubId??'')??'Choose a club'}</h2>{world.own&&<button type="button" onClick={()=>{setRotationMode(!rotationMode);setRotationPage(0);setRotation(structuredClone(world.own?.rotation??[]))}}>{rotationMode?'Back to tactics':'Edit rotation'}</button>}</div>{world.own&&<>{rotationMode?<><p>{rotationTotal}/{rotationTarget} planned minutes · {rotation.filter(r=>r.minutes>0).length}/{world.own.matchdayCap} active players</p><div className="private-rotation">{sortedRotation.slice(rotationStart,rotationStart+size).map(row=><div key={row.playerId}><span>{rosterById.get(row.playerId)?.name} · {rosterById.get(row.playerId)?.position} · {row.isStarter?'Starter':'Bench '+row.benchOrder}</span><label>Minutes<input aria-label={'Minutes for '+rosterById.get(row.playerId)?.name} type="number" min="0" max={world.own?.rotationMinutes} disabled={rotationReadOnly} value={row.minutes} onChange={e=>setRotation(rotation.map(r=>r.playerId===row.playerId?{...r,minutes:Math.max(0,Math.min(world.own?.rotationMinutes??40,Math.round(Number(e.target.value)||0)))}:r))}/></label>{!row.isStarter&&<label>Start instead of<select aria-label={'Promote '+rosterById.get(row.playerId)?.name} disabled={rotationReadOnly} value="" onChange={e=>changeStarter(row.playerId,e.target.value)}><option value="">Choose starter</option>{rotation.filter(r=>r.isStarter).map(r=><option key={r.playerId} value={r.playerId}>{rosterById.get(r.playerId)?.name}</option>)}</select></label>}</div>)}</div><div className="private-rotation-actions">{pages('Rotation',rotation.length,rotationStart,setRotationPage)}<button disabled={rotationReadOnly||!rotationValid} onClick={()=>void act({kind:'rotation',rotation})}>Save rotation</button></div></>:<><div className="private-tactics">{(Object.keys(basic()) as (keyof BasicTactics)[]).map(key=><label key={key}>{tacticLabels[key]}<select aria-label={tacticLabels[key]} disabled={world.phase!=='match'||world.own?.ready||!canAct} value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}>{tacticOptions[key].map(x=><option key={x}>{x}</option>)}</select></label>)}</div><button disabled={world.phase!=='match'||!!world.own.ready||!canAct} onClick={()=>void act({kind:'tactics',tactics:draft})}>Save private plan</button><p>Roster movement and transfer negotiations are not enabled in this private slice.</p></>}</>}</section>}
   {(activeTab==='Schedule'||activeTab==='Results')&&<section aria-label={activeTab}><h2>{activeTab}</h2><ul className="private-fixtures">{items.slice(actualPage*pageSize,actualPage*pageSize+pageSize).map(x=><li key={'fixtureId' in x?x.fixtureId:x.id}>{names.get(x.homeTeamId)} {'homeScore' in x?`${x.homeScore}–${x.awayScore}`:'vs'} {names.get(x.awayTeamId)} · {'date' in x?x.date:'Day '+x.day}</li>)}</ul><nav aria-label="Fixture pages"><button disabled={actualPage===0} onClick={()=>setPage(actualPage-1)}>Previous</button><span>{actualPage+1}/{Math.max(1,Math.ceil(items.length/pageSize))}</span><button disabled={(actualPage+1)*pageSize>=items.length} onClick={()=>setPage(actualPage+1)}>Next</button></nav></section>}
   </>}
   {!world&&notice&&<p role="status">{notice}</p>}

@@ -97,3 +97,44 @@ test('disabled host exposes only process liveness, all private paths inaccessibl
   assert.equal((await fetch(base+'/healthz',{method:'POST'})).status,404);
  }finally{server.closeAllConnections();await new Promise(ok=>server.close(ok))}
 });
+
+test('private rotation is owner-only, bounds-checked, Ready-locked, persisted and used by the actual match engine',()=>{
+ const trial=makeUntimedTrialEngine(engine);
+ let state=engine.newSharedWorld(world,host,[friend],12345,'balanced-v1',['BSBL']);
+ const fixture=state.opening.fixtures.find(f=>f.game.round===1);
+ assert.ok(fixture);
+ const apply=(actor,id,command)=>{const r=trial.applyCommand(state,actor,id,state.lobby.revision,command,100000);assert.equal(r.ok,true,r.reason);state=r.state;};
+ const reject=(actor,id,command)=>{const before=JSON.stringify(state);const r=trial.applyCommand(state,actor,id,state.lobby.revision,command,100000);assert.equal(r.ok,false);assert.equal(JSON.stringify(state),before);};
+ apply(host,'hclaim',{kind:'claim',clubId:fixture.game.homeTeamId});
+ apply(friend,'fclaim',{kind:'claim',clubId:fixture.game.awayTeamId});
+ apply(host,'hready',{kind:'ready',ready:true});apply(friend,'fready',{kind:'ready',ready:true});apply(host,'start',{kind:'start'});
+ const home=trial.projectWorld(state,host),away=trial.projectWorld(state,friend);
+ const rotation=structuredClone(home.own.rotation);
+ const five=rotation.filter(r=>r.isStarter);const bench=rotation.filter(r=>!r.isStarter);assert.equal(five.length,5);assert.ok(bench.length);
+ for(const r of rotation)r.minutes=r.isStarter?home.own.rotationMinutes:0;
+ reject(friend,'cross-club',{kind:'rotation',rotation});
+ reject(host,'duplicate-player',{kind:'rotation',rotation:rotation.map((r,i)=>i===1?{...r,playerId:rotation[0].playerId}:r)});
+ reject(host,'bad-minutes',{kind:'rotation',rotation:rotation.map((r,i)=>i===0?{...r,minutes:49}:r)});
+ reject(host,'bad-start',{kind:'rotation',rotation:rotation.map(r=>({...r,isStarter:false}))});
+ reject(host,'extra-key',{kind:'rotation',rotation,clubId:fixture.game.awayTeamId});
+ apply(host,'save-rotation',{kind:'rotation',rotation});
+ const revision=state.lobby.revision;
+ const duplicate=trial.applyCommand(state,host,'save-rotation',revision-1,{kind:'rotation',rotation},100000);assert.equal(duplicate.ok,true);assert.ok(duplicate.duplicate);
+ assert.deepEqual(trial.projectWorld(state,host).own.rotation,rotation);
+ assert.deepEqual(trial.projectWorld(state,friend).own.rotation,away.own.rotation);
+ assert.ok(!JSON.stringify(trial.projectWorld(state,friend)).includes(bench[0].playerId));
+ // Untrusted text cannot enter or leave trial, even if an old world contained it.
+ reject(host,'raw-chat',{kind:'send-message',toClubId:fixture.game.awayTeamId,channel:'phone',text:'test message'});
+ reject(host,'raw-block',{kind:'block-manager',clubId:fixture.game.awayTeamId,blocked:true});
+ const old=engine.applySharedWorldCommand(state,host,'old-chat',state.lobby.revision,{kind:'send-message',toClubId:fixture.game.awayTeamId,channel:'phone',text:'legacy synthetic message'},100000);
+ assert.ok(old.ok);assert.equal(trial.projectWorld(old.state,friend).managerContact,undefined);
+ const day=state.calendar.day;apply(host,'day-h',{kind:'day-ready',day,ready:true});
+ reject(host,'edit-locked',{kind:'rotation',rotation});
+ assert.equal(state.calendar.day,day);
+ state=JSON.parse(JSON.stringify(state));assert.deepEqual(trial.projectWorld(state,host).own.rotation,rotation);
+ apply(friend,'day-f',{kind:'day-ready',day,ready:true});assert.equal(state.calendar.day,day+1);
+ const settled=state.settled.find(f=>f.fixture.game.id===fixture.game.id);
+ assert.ok(settled);assert.ok(settled.result.homeBoxScore.some(r=>r.minutes>0));
+ for(const row of bench)assert.equal(settled.result.homeBoxScore.find(x=>x.playerId===row.playerId)?.minutes??0,0);
+ assert.deepEqual(trial.projectWorld(state,host).own.rotation,rotation);
+});

@@ -1,4 +1,5 @@
 import type { projectSharedWorld } from './sharedLeagueWorld';
+import type { RotationPlan } from '../types/basketball';
 import type { TacticalSettings } from './tactics';
 export type LeagueView=NonNullable<ReturnType<typeof projectSharedWorld>>;
 export type BasicTactics=Pick<TacticalSettings,'pace'|'offensiveFocus'|'defensiveStyle'|'reboundingFocus'|'usageFocus'>;
@@ -6,7 +7,7 @@ export type LeagueCommand=
  |{kind:'claim';clubId:string}|{kind:'release'}|{kind:'ready';ready:boolean}|{kind:'start'}
  |{kind:'difficulty';difficulty:'rookie'|'standard'|'veteran'}
  |{kind:'timed-days';enabled:false}|{kind:'timed-days';enabled:true;minutes:number}
- |{kind:'day-ready';day:number;ready:boolean}|{kind:'match-ready';ready:boolean}|{kind:'tactics';tactics:BasicTactics};
+ |{kind:'rotation';rotation:RotationPlan}|{kind:'day-ready';day:number;ready:boolean}|{kind:'match-ready';ready:boolean}|{kind:'tactics';tactics:BasicTactics};
 export type LeagueAction={actionId:string;expectedRevision:number;command:LeagueCommand};
 export type InviteState={inviteId:string;expiresAt:number;status:'pending'|'expired'|'redeemed'};
 export type CampaignSummary={worldId:string;phase:LeagueView['phase'];revision:number;difficulty:LeagueView['difficulty'];isHost:boolean;clubId:string|null};

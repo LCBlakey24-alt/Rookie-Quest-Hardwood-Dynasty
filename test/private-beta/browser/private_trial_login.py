@@ -47,17 +47,41 @@ def run(browser,w,h):
  click(b,'Refresh');expect(btn(b,'Refresh')).to_be_enabled();click(b,'Ready for league start');expect(btn(b,'Cancel lobby ready')).to_be_visible()
  click(a,'Refresh');expect(btn(a,'Start shared league')).to_be_enabled();click(a,'Start shared league');expect(btn(a,'Ready for next day')).to_be_visible();fits(a,'untimed started')
  assert a.get_by_text('Time remaining:',exact=False).count()==0
+ click(a,'Club');click(a,'Edit rotation');fits(a,'rotation first page')
+ # Both owners see only their own rotation. Adjust two entries by a balanced minute.
+ mins=a.get_by_role('spinbutton')
+ first,second=mins.nth(0),mins.nth(1)
+ x,y=int(first.input_value()),int(second.input_value())
+ assert x>1
+ first.fill(str(x-1));second.fill(str(y+1))
+ expect(btn(a,'Save rotation')).to_be_enabled()
+ click(a,'Save rotation');expect(a.get_by_role('status')).to_contain_text('Decision saved')
+ fits(a,'rotation saved')
+ while a.get_by_role('combobox',name='Promote ',exact=False).count()==0:
+  click(a,'Next rotation')
+ fits(a,'rotation bench page')
+ swap=a.get_by_role('combobox',name='Promote ',exact=False).first
+ choice=swap.locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')[0]
+ swap.select_option(choice);click(a,'Save rotation');expect(a.get_by_role('status')).to_contain_text('Decision saved');fits(a,'rotation promoted')
+ view=a.request.get(URL+'/api/private-league/worlds/'+FIRST,headers={'Authorization':'Bearer local-test-host'}).json()
+ other=b.request.get(URL+'/api/private-league/worlds/'+FIRST,headers={'Authorization':'Bearer local-test-friend'}).json()
+ assert view['own']['rotation'][0]['playerId'] not in [r['playerId'] for r in other['own']['rotation']]
+ assert 'managerContact' not in view and 'managerContact' not in other
+ resp=a.request.post(URL+'/api/private-league/worlds/'+FIRST+'/action',headers={'Authorization':'Bearer local-test-host'},data={'actionId':'tamper-chat','expectedRevision':view['revision'],'command':{'kind':'send-message','toClubId':other['own']['clubId'],'channel':'phone','text':'synthetic denied'}})
+ assert resp.status==409
+ click(a,'Lobby')
  old=a.request.get(URL+'/__qa/state').json()
  click(a,'Ready for next day');expect(btn(a,'Retry same decision')).to_be_visible();click(a,'Retry same decision');expect(btn(a,'Cancel day ready')).to_be_visible()
  assert a.request.get(URL+'/__qa/state').json()['day']==old['day']
+ click(a,'Club');expect(btn(a,'Save rotation')).to_be_disabled();fits(a,'rotation locked');click(a,'Lobby')
  click(b,'Refresh');expect(btn(b,'Ready for next day')).to_be_enabled();click(b,'Ready for next day');expect(btn(b,'Ready for next day')).to_be_enabled()
  assert a.request.get(URL+'/__qa/state').json()['day']==old['day']+1
  click(b,'Sign out');expect(btn(b,'Sign in')).to_be_visible();login(b,'friend@example.invalid');open_world(b);fits(b,'signed in again')
  assert b.evaluate('Object.keys(localStorage).every(k=>!k.includes("auth"))') and 'local-test-' not in b.url
  assert not errors,errors
  for c in contexts:c.close()
- print(f'{w}x{h}: existing-account synthetic Auth gate, tampered timer denial, untimed Ready/signout/rejoin and strict viewport passed',flush=True)
+ print(f'{w}x{h}: existing-account synthetic Auth gate, tampered timer/chat denial, private rotation, untimed Ready/signout/rejoin and strict viewport passed',flush=True)
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--no-zygote'])
- for w,h in ((1280,720),(844,390)):run(browser,w,h)
+ for w,h in ((1280,720),(1920,1080),(844,390)):run(browser,w,h)
  browser.close()
