@@ -15,7 +15,7 @@ def check(browser, width, height, phone):
     button=lambda name:page.get_by_role('button',name=name,exact=True)
     for name in ('New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live'):
         button(name).click()
-    page.locator('.match-view').get_by_role('button',name='2D court').click()
+    page.locator('.match-view').get_by_role('button',name='2D Court').click()
     page.get_by_role('combobox',name='Playback speed').select_option('Fast')
     expect(button('Team talk')).to_have_count(0)
     button('Full court').click()

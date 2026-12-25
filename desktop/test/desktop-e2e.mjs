@@ -351,12 +351,24 @@ await page.getByRole('button', { name: 'Confirm manager profile' }).click();
 await page.getByRole('button', { name: 'View club offer: Bristol Breakers' }).click();
 await page.getByRole('button', { name: 'Accept job', exact: true }).click();
 await page.getByRole('button', { name: 'Coach Live', exact: true }).click();
-await page.locator('.court-stage').waitFor();
-const solid = page.locator('.court-stage').getByRole('button', { name: '3D court', exact: true });
-await solid.waitFor();
-// A computer with a real graphics card may have opened it already.
-if (await solid.getAttribute('aria-pressed') !== 'true') await solid.click();
+// The presentation controls now live in MatchView rather than the court
+// renderer, so Box Score Only never needs to mount WebGL or a 2D court.
+const views = page.locator('.match-view').getByRole('group', { name: 'View', exact: true });
+await views.waitFor();
+assert.equal(await views.getByRole('button').count(), 3);
+await views.getByRole('button', { name: 'Box Score Only' }).click();
+await page.getByRole('region', { name: 'Box Score Only', exact: true }).waitFor();
+await page.locator('.court-stage').waitFor({ state: 'detached' });
+await page.getByLabel('Live team statistics').waitFor();
+await views.getByRole('button', { name: '2D Court' }).click();
+await page.locator('.court-stage[data-dimension="flat"]').waitFor();
+await page.getByLabel('Live team statistics').waitFor();
+// Always select 3D from the genuine 2D presentation, and insist on a real
+// installed-file canvas rather than accepting a flat fallback.
+const solid = views.getByRole('button', { name: '3D Court' });
+await solid.click();
 await page.locator('.court-stage[data-dimension="3d"] .court-3d canvas').waitFor({ timeout: 90000 });
+await page.getByLabel('Live team statistics').waitFor();
 if (shots) await page.screenshot({ path: path.join(shots, 'desktop-3d-court.png') });
 await app.close();
 stage = "3D court temporary profile cleanup";

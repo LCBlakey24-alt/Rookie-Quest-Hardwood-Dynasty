@@ -2,6 +2,7 @@ import { entrantPortrait } from './portraitCohorts';
 import type { CareerPortraits } from './careerPortraits';
 import type { Player, Position } from '../types/basketball';
 import { playerSkills, seedShootingRatings } from './playerSkills';
+import { advanceCareerCurve, validCurve } from './careerAging';
 import { createSeededRng } from './rng';
 import { legacyFamily as family, legacyGiven as given, prospectName, usesNewNames } from './peopleNames';
 
@@ -25,7 +26,8 @@ export function playerRetiresThisOffseason(player: Player) {
   return player.age >= lateCareerAge;
 }
 
-export function ageCareerPlayer(player: Player): Player {
+export function ageCareerPlayer(player: Player, curve = Boolean(validCurve(player))): Player {
+  if(curve===true||validCurve(player))return advanceCareerCurve(player);
   const age = player.age + 1;
   const decline = age >= 33 ? (age >= 37 ? 2 : 1) : 0;
   const overall = Math.max(45, player.overall - decline);

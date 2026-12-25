@@ -60,7 +60,7 @@ with sync_playwright() as pw:
         expect(nav).not_to_be_visible()
         click('Coach Live').tap()
         panel = page.locator('.match-view')
-        panel.get_by_role('button', name='2D court').tap()
+        panel.get_by_role('button', name='2D Court').tap()
         panel.get_by_role('button', name='Highlights').tap()
         speed = page.get_by_role('combobox', name='Playback speed')
         speed.select_option('Fast')

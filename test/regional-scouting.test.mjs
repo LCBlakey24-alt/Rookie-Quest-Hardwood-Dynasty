@@ -26,12 +26,25 @@ test('mission is charged once, blocks concurrent scout, survives reload and comp
  const ref=mission.findings[0],club=world.find(e=>e.club.id===ref.clubId).club,player=club.roster.find(p=>p.id===ref.playerId);
  assert.equal(recruitmentKnowledge(player,club,team.id,complete,{season:1,day:0,clubGamesPlayed:2}).level,'scouted');
 });
-test('unknown younger players expose no rating/role and a star has only bounded estimates',()=>{
- const club=competitions.NABL.teams[0],p=club.roster[0],clock={season:1,day:0,clubGamesPlayed:0};
- const a=recruitmentKnowledge({...p,age:19,overall:45,role:'Depth'},club,team.id,history,clock);
- assert.equal(a.level,'unknown');assert.equal(a.overall,undefined);assert.equal(a.role,undefined);
- const b=recruitmentKnowledge({...p,age:29,overall:95,role:'Starter'},club,team.id,history,clock);
- assert.equal(b.level,'star');assert.ok(b.overall.low<b.overall.high);assert.ok(b.overall.low<=95&&b.overall.high>=95);
+test('public familiarity is independent of hidden ability and wages alone',()=>{
+ const club={...competitions.NABL.teams[0],reputation:65},p=club.roster[0],clock={season:1,day:0,clubGamesPlayed:0};
+ const obscure={...p,age:19,overall:99,role:'Depth',contract:{annualWage:1000,status:'Secure',yearsRemaining:2}};
+ const a=recruitmentKnowledge(obscure,club,team.id,history,clock);
+ assert.equal(a.level,'registered');assert.ok(a.overall.low<a.overall.high);assert.equal(a.role,'Depth');assert.deepEqual(a.publicAttributes,[]);
+ const expensive={...p,age:29,overall:45,role:'Depth',contract:{annualWage:10000000,status:'Secure',yearsRemaining:2}};
+ assert.equal(recruitmentKnowledge(expensive,club,team.id,history,clock).level,'registered');
+ const publicLine={playerId:p.id,teamId:club.id,clubName:club.name,season:1,phase:'league',games:10,minutes:220,points:30,rebounds:40,assists:10};
+ const b=recruitmentKnowledge(expensive,club,team.id,history,clock,[publicLine],'NABL');
+ assert.equal(b.level,'star');assert.ok(b.overall.low<b.overall.high);assert.ok(b.overall.low<=45&&b.overall.high>=45);
+ assert.ok(b.publicAttributes.length>0);assert.ok(b.publicAttributes.every(band=>!band.key.includes(':')&&band.high-band.low>=9&&band.source.startsWith('public ')));assert.ok(b.publicAttributes.some(x=>x.key==='pass'));assert.ok(!b.publicAttributes.some(x=>x.key==='corner'),'no recorded 3P sample');
+ assert.equal(recruitmentKnowledge({...obscure,overall:25},club,team.id,history,clock,[publicLine],'NABL').level,b.level);
+ assert.equal(recruitmentKnowledge(expensive,club,team.id,history,{...clock,season:3},[publicLine],'NABL').level,'star');
+ assert.equal(recruitmentKnowledge(expensive,club,team.id,history,{...clock,season:4},[publicLine],'NABL').level,'registered');
+ const british={...competitions.BSBL.teams[1],reputation:60};
+ const britishPlayer={...british.roster[0],contract:{annualWage:220000,status:'Secure',yearsRemaining:1}};
+ const short={...publicLine,playerId:britishPlayer.id,teamId:british.id,games:4,minutes:80};
+ assert.equal(recruitmentKnowledge(britishPlayer,british,team.id,history,clock,[short],'BSBL').level,'known');
+ assert.equal(recruitmentKnowledge(britishPlayer,british,team.id,history,clock,[],'BSBL').level,'registered');
 });
 
 test('longer world reports cover ages and costs, not just expensive star players',()=>{
@@ -117,4 +130,51 @@ test('short secondary scouting is an explicitly uncertain lead; longer observati
  assert.equal(scoutBriefEvidence(player,20000,4,{secondary:'SF'}),null);
  assert.equal(scoutBriefEvidence(player,20000,1,{secondary:'C'}),null);
  assert.equal(scoutBriefEvidence(player,20000,4,{maxAnnualWage:10000}),null);
+});
+
+test('Aaron Harris legacy registration has the same public wage evidence as an explicit current deal, never unsigned or private future terms',()=>{
+ const club=competitions.OPS.teams.find(c=>c.id==='ops-06');const player=club.roster.find(p=>p.id==='ops-06-p5');
+ assert.equal(player.name,'Aaron Harris');assert.equal(player.contract,undefined);
+ const clock={season:1,day:0,clubGamesPlayed:0};
+ const line={playerId:player.id,teamId:club.id,clubName:club.name,season:1,phase:'league',games:4,minutes:80,points:20,rebounds:10,assists:5};
+ const deal=awaitableContracts.publicRegisteredContract(player,club);assert.deepEqual(deal,awaitableContracts.getPlayerContract(player,club));
+ const explicit={...player,contract:deal};
+ const a=recruitmentKnowledge(player,club,team.id,history,clock,[line],'OPS');const b=recruitmentKnowledge(explicit,club,team.id,history,clock,[line],'OPS');
+ assert.equal(a.publicLevel,'known');assert.deepEqual(a,b);assert.ok(a.overall.low<a.overall.high);assert.ok(a.publicAttributes.every(v=>v.low<v.high));assert.equal(a.annualWage,undefined);
+ const disputed={...history,recruitmentReports:[[25,30],[25,30],[90,95]].map(([low,high],i)=>({playerId:player.id,author:'Test scout '+i,focus:['Spacing','Creation','Defence'][i],season:1,gamesPlayed:0,bands:[],overallBand:{low,high}}))};
+ const transferEstimate=recruitmentKnowledge(player,club,team.id,disputed,clock,[line],'OPS');assert.deepEqual(transferEstimate.overall,{low:25,high:95});assert.equal(transferEstimate.author,'Multiple observations');
+ assert.equal(recruitmentKnowledge(player,club,team.id,history,clock,[],'OPS').level,'registered','wage alone never upgrades fame');
+ const unsigned={...player,id:'unsigned-generated-test',contract:undefined};assert.equal(awaitableContracts.publicRegisteredContract(unsigned,club),undefined);
+ assert.equal(recruitmentKnowledge(unsigned,undefined,team.id,history,clock,[]).level,'unknown');
+ assert.equal(awaitableContracts.publicRegisteredContract({...explicit,nextSeasonContract:deal},club),undefined);
+ assert.equal(awaitableContracts.publicRegisteredContract({...explicit,loan:{parentName:'Other club'}},club),undefined);
+ assert.equal(awaitableContracts.publicRegisteredContract({...explicit,contract:{...deal,annualWage:0,yearsRemaining:0}},club),undefined);
+});
+
+test('registered contextual knowledge is independent of hidden skills in every represented league; unsigned careers retain only actual recent evidence',()=>{
+ const clock={season:1,day:0,clubGamesPlayed:0};
+ for(const league of ['BSBL','OPS','NABL','IB2','JPL']){
+  const club={...competitions[league].teams[1],reputation:60},base=club.roster[0];
+  const debut={...base,role:'Prospect',overall:99,potential:99,contract:undefined};
+  const samePublic={...debut,overall:25,potential:25,archetype:'Rim Protector',fatigue:90,injury:{gamesRemaining:20}};
+  const first=recruitmentKnowledge(debut,club,team.id,history,clock,[],league);
+  assert.equal(first.level,'registered');assert.ok(first.overall.low<first.overall.high);assert.equal(first.role,'Prospect');assert.equal(first.publicSource,'Registration context');
+  assert.deepEqual(recruitmentKnowledge(samePublic,club,team.id,history,clock,[],league),first);
+  const line={playerId:base.id,teamId:club.id,clubName:club.name,season:1,phase:'league',games:12,minutes:360,points:180,rebounds:40,assists:30};
+  const veteran={...samePublic,role:'Starter',overall:35};
+  const recognised=recruitmentKnowledge(veteran,club,team.id,history,clock,[line],league);
+  assert.equal(recognised.publicLevel,'star');assert.equal(recognised.publicSource,'Public career context');assert.ok(recognised.overall.high-recognised.overall.low<=first.overall.high-first.overall.low);
+  assert.deepEqual(recruitmentKnowledge({...veteran,overall:99,potential:99},club,team.id,history,clock,[line],league),recognised);
+  const shooting=recruitmentKnowledge(veteran,club,team.id,history,clock,[{...line,shootingSample:{games:12,made:60,attempts:120,threesMade:18,threes:40}}],league).publicAttributes;
+  assert.ok(shooting.some(x=>x.key==='corner'&&x.source==='public combined 3P proxy'));assert.ok(shooting.every(x=>!x.key.includes(':')));
+  assert.ok(recognised.publicAttributes.length>0);assert.ok(recognised.publicAttributes.every(x=>x.high>x.low&&x.source.startsWith('public ')));
+  const former=recruitmentKnowledge(veteran,undefined,team.id,history,clock,[line]);assert.equal(former.level,'star');assert.ok(former.overall);assert.equal(former.role,undefined);
+  const older=recruitmentKnowledge(veteran,undefined,team.id,history,{...clock,season:4},[line]);assert.equal(older.level,'unknown');
+  const unsigned={...debut,id:'unsigned-'+league};
+  assert.equal(recruitmentKnowledge(unsigned,undefined,team.id,history,clock).level,'unknown');
+ }
+ const club=competitions.BSBL.teams[1],player=club.roster[0];
+ const ownContext=recruitmentKnowledge(player,club,team.id,history,clock,[],'BSBL');
+ const distantContext=recruitmentKnowledge(player,club,competitions.NABL.teams[0].id,history,clock,[],'BSBL');
+ assert.ok(ownContext.overall.high-ownContext.overall.low<=distantContext.overall.high-distantContext.overall.low);
 });

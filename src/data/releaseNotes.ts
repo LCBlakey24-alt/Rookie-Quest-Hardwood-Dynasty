@@ -3,6 +3,28 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version:'0.1.10',
+    title:'Plan every minute',
+    date:'2026-12-25',
+    pages:[{title:'Lineup and rotations',changes:[
+      'A regulation-proportioned court shows five starters with their planned minutes, and bench or reserve players can be swapped into the lineup.',
+      'Adjust a player’s minutes while redistributing remaining regulation minutes; the manual minutes list is paginated.',
+      'A rotation recommendation reflects the coaching staff’s knowledge, player skills, form, fatigue and workload.',
+      'Generate a minute-by-minute timeline, view each quarter and schedule eligible substitutions for a selected stint.',
+      'In live matches, injuries, foul-outs, workload limits, overtime and direct coaching can override the planned five.',
+    ]},{title:'Matchday',changes:[
+      'Choose 3D Court, 2D Court or Box Score Only without changing the match results. Live team numbers and player box scores follow the revealed action.',
+      'Shot charts use recorded engine shot locations; player energy reflects the current workload and its performance effect.',
+    ]},{title:'Coaching and scouting',changes:[
+      'The playbook expands to 27 real set calls, including Chicago, Iverson, Pistol, Ghost, UCLA and Wedge.',
+      'Registered league players have broad public estimates; documented appearances add evidence, and conflicting scouting reports retain their full uncertainty.',
+    ]},{title:'A changing basketball world',changes:[
+      'Individual aging curves vary by player; athletic and technical abilities develop and decline at different rates at future season boundaries.',
+      'Successful rival clubs may invest in facilities over several seasons when their finances and board priorities permit. Upgrades take time.',
+      'Online multiplayer remains locked pending separate private testing.',
+    ]}],
+  },
+  {
     version:'0.1.9',
     title:'Expanded basketball playbook',
     date:'2026-12-25',

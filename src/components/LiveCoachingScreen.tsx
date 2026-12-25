@@ -38,6 +38,7 @@ import { availableTimeouts } from '../game/liveTimeouts';
 import { TimeoutDesk } from './TimeoutDesk';
 import { IntervalTeamTalk } from './IntervalTeamTalk';
 import type { IntervalTone } from '../game/intervalTalks';
+import { revealedBoxScore } from '../game/liveBoxScore';
 import { MatchLiveNumbers } from './MatchLiveNumbers';
 import { BroadcastInstantReplay } from './BroadcastInstantReplay';
 import { broadcastMoment, broadcastReplayPreference, type BroadcastMoment } from '../game/broadcastReplay';
@@ -67,6 +68,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   }, []);
   const [focusMatch,setFocusMatch] = useState(false);
   const [chart,setChart] = useState(false);
+  const [boxOnly,setBoxOnly] = useState(false);
   const [overlay,setOverlay] = useState<'none'|'commentary'|'stats'|'lineup'|'tactics'|'energy'|'view'>('none');
   const focusToggle = useRef<HTMLButtonElement>(null);
   const matchArticle = useRef<HTMLElement>(null);
@@ -75,7 +77,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
     setOverlay('none');
     tabs.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
   }
-  function chooseOverlay(next: typeof overlay) {setOverlay(old=>old===next?'none':next);}
+  function chooseOverlay(next: typeof overlay) {if(boxOnly&&next==='stats'){setOverlay('none');return;} setOverlay(old=>old===next?'none':next);}
   function toggleFocus() {setFocusMatch(value=>!value);setOverlay('none');}
   useEffect(()=>{
     if(!focusMatch)return;
@@ -175,7 +177,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   // Only select a freshly revealed whole minute while watching continuously.
   // A restored save, paused interval, coaching overlay or chart never interrupts.
   const newMinute = !animating && time.total > seenMinute;
-  const eligible = newMinute && autoReplay && !quiet && !chart && overlay === 'none' && playback === 'playing' && !warning && !timeoutActive && !timeoutQueued;
+  const eligible = newMinute && autoReplay && !quiet && !chart && !boxOnly && overlay === 'none' && playback === 'playing' && !warning && !timeoutActive && !timeoutQueued;
   const offered = eligible ? broadcastMoment(frames,live.feed.length-length,live.feed.length,time.total,lastReplay,live.rules) : null;
   useLayoutEffect(()=>{
     if (!newMinute) return;
@@ -194,6 +196,8 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   }
   const clock = displayMatchClock(time.remaining, revealed, length);
   const visibleCount = live.feed.length - hidden;
+  const summary=useMemo(()=>revealedBoxScore({home:match.home.team,away:match.away.team},frames,live.court,visibleCount,time.total-Number(animating),time.total,displayed),[match,frames,live.court,visibleCount,time.total,animating,displayed]);
+  const boxPanel=<MatchLiveNumbers match={match} live={live} animating={animating} frames={frames} visibleCount={visibleCount} score={displayed} />;
   const periodPrefix = periodName(shown) + ' ';
   // A separate text filter lets a GM see the whole log while the court
   // plays highlights. Keep coaching and period messages without court frames.
@@ -275,8 +279,10 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
         <span className="broadcast-state" data-playing={watching}>{timeoutActive ? 'Charged timeout' : time.finished && atBreak ? 'Final score' : replaying ? 'Replay' : watching ? 'Playing' : atBreak ? 'Interval' : 'Paused'}</span>
 
       </MatchScoreboard>
+      <div className="match-stat-summary" aria-label="Live team statistics">{(['home','away'] as const).map(side=>{const rows=summary?.[side];return <span key={side}><b>{match[side].team.shortName}</b> {rows?`${rows.reduce((n,r)=>n+r.fg[0],0)}/${rows.reduce((n,r)=>n+r.fg[1],0)} FG · ${rows.reduce((n,r)=>n+r.rebounds,0)} REB · ${rows.reduce((n,r)=>n+r.assists,0)} AST`:'Stats unavailable'}</span>})}</div>
       <div className="live-clock-controls">
-        <button type="button" className="secondary-action" aria-pressed={chart} onClick={()=>setChart(old=>!old)}>{chart?'Return to match view':'Shot chart'}</button>
+        <button type="button" className="secondary-action" aria-pressed={chart} onClick={()=>{setBoxOnly(false);setChart(old=>!old)}}>{chart?'Return to match view':'Shot chart'}</button>
+        {!focusMatch && <><button type="button" className="secondary-action" onClick={()=>{setFocusMatch(true);setOverlay(boxOnly?'none':'stats')}}>Box Score</button><button type="button" className="secondary-action" onClick={()=>{setFocusMatch(true);setOverlay('view')}}>Match view</button></>}
         <button ref={focusToggle} type="button" className="secondary-action match-focus-toggle" aria-pressed={focusMatch} onClick={toggleFocus}>{focusMatch?'Exit full court':'Full court'}</button>
         <div className="option-row">
           {time.finished && !animating ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
@@ -318,16 +324,16 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
       </div>
     </div>
     {focusMatch && <nav className="match-overlay-tabs" ref={tabs} aria-label="Match panels">
-      {([['none','Watch'],['view','View'],['commentary','Commentary'],['stats','Stats'],['energy','Energy'],['lineup','Lineup'],['tactics','Tactics']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={overlay===value} onClick={()=>chooseOverlay(value)}>{label}</button>)}
+      {([['none','Watch'],['view','View'],['commentary','Commentary'],['stats','Box Score'],['energy','Energy'],['lineup','Lineup'],['tactics','Tactics']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={overlay===value} onClick={()=>chooseOverlay(value)}>{label}</button>)}
     </nav>}
     {focusMatch && overlay!=='none' && <button type="button" className="match-overlay-close" onClick={closeOverlay}>Close panel</button>}
-    {(waiting || (focusMatch && overlay==='view')) && <MatchView dimension={dimension} quality={quality} chart={chart} onChart={()=>setChart(true)} onDimension={next => {setChart(false);view[1](next, true)}}
+    {(waiting || (focusMatch && overlay==='view')) && <MatchView dimension={dimension} quality={quality} chart={chart} boxOnly={boxOnly} onBoxOnly={()=>{setChart(false);setBoxOnly(true);setOverlay('none')}} onDimension={next => {setChart(false);setBoxOnly(false);view[1](next, true)}}
       coverage={coverage} onCoverage={changeCoverage} speed={speed} quiet={quiet} minutes={regulation} />}
-    <LiveCourt chart={chart} onCourt={()=>setChart(false)} match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={replaying || playback === 'paused'}
+    {boxOnly?<section className="court-panel box-only-panel" aria-label="Box Score Only">{boxPanel}</section>:<LiveCourt chart={chart} onCourt={()=>setChart(false)} match={match} live={live} onFive={onFive} visibleCount={visibleCount} paused={replaying || playback === 'paused'}
       frames={frames} timed={timed} told={told} position={cursor.position} previous={cursor.previous} inFlight={inFlight}
       coverage={coverage} onCoverage={changeCoverage} view={view} clock={playClock} starters={starters}
       locked={replaying || watching || animating || time.finished} quiet={quiet}
-      duration={movementTime(frames[cursor.position], coverage, speed, shownClock?.seconds)} pause={() => setPlayback('paused')} />
+      duration={movementTime(frames[cursor.position], coverage, speed, shownClock?.seconds)} pause={() => setPlayback('paused')} />}
     {instant && <BroadcastInstantReplay key={instant.index} moment={instant} dimension={dimension} lite={lite}
       game={{home:match.home.team,away:match.away.team,kits:match.kits,neutral:match.neutralVenue,
         grade:match.presentation?.grade,fittings:match.presentation?.fittings,cameraCapture:match.neutralVenue?captureCameras():historicalCameraCapture(match.presentation?.grade,match.presentation?.fittings?.cameras,match.presentation?.cameraCapture),rules:live.rules,
@@ -366,7 +372,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           : <p className="muted">{time.total === 0 && !animating ? "Waiting for tip-off." : highlights ? "No key plays in this period yet." : "No plays in this period yet."}</p>}
       </section>
       <LivePeriodScores live={live} totals={time} displayed={displayed} home={match.home.team} away={match.away.team} />
-      {focusMatch && overlay==='stats' && <MatchLiveNumbers match={match} live={live} animating={animating} />}
+      {overlay==='stats' && !boxOnly && boxPanel}
     </div>
     {focusMatch && overlay==='energy' && <section className="match-energy-panel" aria-label="Player energy">
       <h2>Player energy and workload</h2>

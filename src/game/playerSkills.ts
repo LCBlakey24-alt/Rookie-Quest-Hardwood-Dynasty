@@ -1,3 +1,4 @@
+import { agingSkillLoss, preCurveOverall } from './careerAging';
 import { teamTrainingBonus } from './teamTrainingProgress';
 import type { CourtSpotId } from './courtSkills';
 import type { Player } from '../types/basketball';
@@ -108,7 +109,7 @@ export function playerSkills(player: Player): PlayerSkills {
   const big = ['C', 'PF'].includes(player.position);
   const guard = ['PG', 'SG'].includes(player.position);
   const matches = (...archetypes: string[]) => archetypes.includes(player.archetype);
-  const base = player.overall;
+  const base = preCurveOverall(player);
   const map: PlayerSkills = {
     ...neutralShootingRatings,
     finish: base + (big ? 6 : 0) + (matches('Slasher','Rim Protector') ? 10 : 0),
@@ -126,7 +127,7 @@ export function playerSkills(player: Player): PlayerSkills {
     const value = player.skills?.[key] ?? authored[player.id]?.[key] ?? neutral ?? (map[key] + playerHash(player.id, key) % 9 - 4);
     const trained = player.campSkillGains?.[key];
     const bonus = typeof trained === 'number' && Number.isFinite(trained) ? Math.max(0, Math.min(8, Math.floor(trained))) : 0;
-    map[key] = Math.min(99, Math.max(25, Math.min(99, Number.isFinite(value) ? value : neutral ?? base)) + bonus + teamTrainingBonus(player, key));
+    map[key] = Math.min(99, Math.max(25, Math.min(99, Number.isFinite(value) ? value : neutral ?? base) - Math.round(agingSkillLoss(player,key))) + bonus + teamTrainingBonus(player, key));
   }
   return map;
 }

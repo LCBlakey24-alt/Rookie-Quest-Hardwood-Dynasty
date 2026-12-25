@@ -1,6 +1,7 @@
 import { allStockClubs, competitions, leagueKeys, type LeagueKey } from '../data/competitions';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
+import { agingEnabledAt } from './careerAging';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
 import { getPlayerContract } from './contracts';
 import { iberianMembership } from './iberianPyramid';
@@ -30,7 +31,7 @@ function projectSlot(source: Player, team: Team, history: CareerHistory, season:
   for (let year = 2; year <= season; year++) {
     const prospect = source.role === 'Prospect';
     if (!playerRetiresThisOffseason(player) && !(prospect && player.age >= 23)) {
-      player = ageCareerPlayer(player);
+      player = ageCareerPlayer(player,agingEnabledAt(history.agingCurveStartSeason,year));
       continue;
     }
     // Jump straight to the current replacement cycle, even in long careers.
@@ -46,7 +47,7 @@ function projectSlot(source: Player, team: Team, history: CareerHistory, season:
       overall, potential: Math.min(99, overall + Math.floor(rng() * 6) + (prospect ? 8 : 1)),
       form: 70, morale: 70, fatigue: 0,
     });
-    for (let s = arrival; s < season; s++) player = ageCareerPlayer(player);
+    for (let s = arrival; s < season; s++) player = ageCareerPlayer(player,agingEnabledAt(history.agingCurveStartSeason,s+1));
     break;
   }
   const term = contract.yearsRemaining;
@@ -69,7 +70,7 @@ function stockBase(team: Team, history: CareerHistory, season: number): Team {
 }
 
 export function transferWorld(team: Team, history: CareerHistory, season: number, currentClubs: Team[] = []): TransferClub[] {
-  const key = JSON.stringify([season, history.talentSeed, history.portraitCohort]);
+  const key = JSON.stringify([season, history.talentSeed, history.portraitCohort, history.agingCurveStartSeason]);
   if (key !== projectionKey) {
     projectionKey = key;
     projected.clear();

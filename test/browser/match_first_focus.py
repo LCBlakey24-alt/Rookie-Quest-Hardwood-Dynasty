@@ -9,7 +9,7 @@ with sync_playwright() as pw:
   p.goto(URL)
   button=lambda n:p.get_by_role('button',name=n,exact=True)
   for n in ['New GM Career', 'Confirm manager profile','View club offer: Bristol Breakers','Accept job','Coach Live']:button(n).click()
-  p.get_by_role('button',name='2D court',exact=False).first.click()
+  p.get_by_role('button',name='2D Court',exact=False).first.click()
   button('Full court').click()
   article=p.locator('.live-coaching')
   expect(article).to_have_attribute('data-focus-match','true')

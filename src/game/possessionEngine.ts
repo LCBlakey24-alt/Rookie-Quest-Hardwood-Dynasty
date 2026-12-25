@@ -1,4 +1,5 @@
 import { earnedBadges, badgeShotEdge, countAbility } from './playerBadges';
+import { shotSpots } from './shotCoordinates';
 import type { CourtAction } from './courtTape';
 import { callDefensiveFoul, collegeBonus, personalFoulLimit, playerFoulCount, type PersonalFoulWindow } from './liveTeamFouls';
 import { chooseRimFinish, rimFinishingInput, rimFinishingRatings, rimFinishLabels } from './rimFinishing';
@@ -345,8 +346,8 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
       : finishName ? `${shooter.line.playerName} misses a ${finishName}.` : spot ? `${shooter.line.playerName} misses from ${spot.label.toLowerCase()}.`
       : `${shooter.line.playerName} misses a ${zone === 'corner' || zone === 'above' ? 'three' : 'two'}.`, undefined,
       blocked ? { kind: 'block', side: def.end, playerId: defender.line.playerId, secondaryId: shooter.line.playerId,
-        zone, spot: spot.id, ...taken, handlerId: passer.line.playerId, ...drawn(true) }
-        : { kind: 'miss', side: off.end, playerId: shooter.line.playerId, zone, ...(spot && { spot: spot.id }), ...taken,
+        zone, spot: spot.id, release:shotSpots[spot.id], ...taken, handlerId: passer.line.playerId, ...drawn(true) }
+        : { kind: 'miss', side: off.end, playerId: shooter.line.playerId, zone, ...(spot && { spot: spot.id, release:shotSpots[spot.id] }), ...taken,
           defenderId: defender.line.playerId, handlerId: passer.line.playerId, ...drawn(false) });
     return true;
   }
@@ -365,7 +366,7 @@ function attempt(off: Court, def: Court, homeEdge: number, rng: Rng, version: Po
     if(finish?.style==='contactDunk') countAbility(shooter.line,'posterizer');
   }
   observe?.(`${shooter.line.playerName} (${shooter.line.teamName}) scores ${points}${finishName ? ` with a ${finishName}` : ""}${spot ? ` from ${spot.label.toLowerCase()}` : ''}.`, { teamId: shooter.line.teamId, points },
-    { kind: 'make', side: off.end, playerId: shooter.line.playerId, points, zone, ...(spot && { spot: spot.id }), ...taken,
+    { kind: 'make', side: off.end, playerId: shooter.line.playerId, points, zone, ...(spot && { spot: spot.id, release:shotSpots[spot.id] }), ...taken,
       defenderId: defender.line.playerId, handlerId: passer.line.playerId, ...(assisted && { assistId: passer.line.playerId }), ...drawn(false) });
   trip.next = 'basket';
   return false;

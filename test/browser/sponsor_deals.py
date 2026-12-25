@@ -122,11 +122,11 @@ with sync_playwright() as pw:
     on_floor = [mark.get_attribute('data-partner') for mark in floor.all()]
     assert on_floor.count(names['centre']) == 2, (names, on_floor)
     assert names['front'] not in on_floor and names['replays'] not in on_floor, on_floor
-    page.locator('.match-view').get_by_role('button', name='3D match').click()
+    page.locator('.match-view').get_by_role('button', name='3D Court').click()
     expect(page.locator('.court-panel .court-stage')).to_have_attribute('data-dimension', '3d', timeout=60000)
     page.wait_for_timeout(1500)
     shot('hall', page.locator('.court-panel .court-stage'))
-    page.locator('.court-panel .court-stage').get_by_role('button', name='2D court').click()
+    page.locator('.court-panel .court-stage').get_by_role('button', name='2D Court').click()
 
     # An instant replay opens with the company that bought the replays. The play waits for it, then starts by itself.
     button('Play Next Minute').click()

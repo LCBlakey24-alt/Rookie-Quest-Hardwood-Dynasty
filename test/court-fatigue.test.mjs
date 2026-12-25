@@ -93,3 +93,17 @@ test('a 53-minute overtime box score is not capped at 48 in fatigue, injury risk
   assert.equal(measure(53).fatigueChange,measure(48).fatigueChange+1);
   assert.ok(condition.workloadInjuryRisk(53,66,'Balanced',workload) > condition.workloadInjuryRisk(48,66,'Balanced',workload));
 });
+
+test('fatigue display snapshot is the actual pre-minute engine strain, not simulated future exertion',()=>{
+ const match=sim.startMatch(home,away,{competitionRulesId:rules.NABL_RULES.id,tipOffOnly:true,onCourtFatigue:true});
+ let state=live.startLiveCoaching(match,'home');const draw=rng.createSeededRng(123);
+ for(let i=0;i<15;i++){
+  const expected={home:live.liveStrainForNextMinute(state,'home'),away:live.liveStrainForNextMinute(state,'away')};
+  const next=live.tickLiveCoaching(match,state,draw);assert.deepEqual(next.lastMinute.strainBefore,expected);
+  assert.ok(live.validLiveCoaching(JSON.parse(JSON.stringify(next)),match,home.id));
+  for(const side of ['home','away'])for(const value of Object.values(next.strain[side]))assert.ok(matchWorkload.remainingMatchEnergy(value)>=0&&matchWorkload.remainingMatchEnergy(value)<=100);
+  state=next;
+ }
+ const old=sim.startMatch(home,away,{competitionRulesId:rules.NABL_RULES.id,tipOffOnly:true});
+ assert.equal(live.tickLiveCoaching(old,live.startLiveCoaching(old,'home'),draw).lastMinute.strainBefore,undefined);
+});

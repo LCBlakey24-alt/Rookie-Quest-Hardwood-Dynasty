@@ -1,5 +1,6 @@
 import { pruneRoom } from './dressingRoom';
 import { activeClubBudget } from './clubBudgets';
+import { agingEnabledAt } from './careerAging';
 import { ageCareerPlayer, generateProspectClass, playerRetiresThisOffseason } from './careerPipeline';
 import { freeAgents } from '../data/freeAgents';
 import { makeCareerAppearance, type CareerPortraits } from './careerPortraits';
@@ -123,7 +124,7 @@ export function rollMarketForward(history: CareerHistory, team: Team, next: Team
   const withDepartures = recordDepartures(pool, departing, team, 'Expired');
   return {
     ...history,
-    freeAgentMarket: nextSeason ? withDepartures.map((entry) => ({ ...entry, player: ageCareerPlayer(entry.player) })) : withDepartures,
+    freeAgentMarket: nextSeason ? withDepartures.map((entry) => ({ ...entry, player: ageCareerPlayer(entry.player,agingEnabledAt(history.agingCurveStartSeason,nextSeason)) })) : withDepartures,
     // Existing commitments can be replaced, but approved emergency or renewal spend cannot grow the allowance.
     replacementWageLimit: Math.min(baseReplacementWageLimit(history, team), Math.max(getTeamAnnualWages(team), getTeamAnnualWages(next))),
   };

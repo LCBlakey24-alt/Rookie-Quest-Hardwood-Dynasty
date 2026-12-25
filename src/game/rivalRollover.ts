@@ -3,6 +3,7 @@ import { openingReputation } from './clubReputation';
 import { allStockClubs, competitions, leagueKeys } from '../data/competitions';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory, FreeAgentEntry } from '../types/careerSave';
+import { agingEnabledAt } from './careerAging';
 import { ageCareerPlayer, careerRng, generatedPersonName, playerRetiresThisOffseason } from './careerPipeline';
 import { entrantPortrait } from './portraitCohorts';
 import { coverName, usesNewNames } from './peopleNames';
@@ -59,7 +60,7 @@ export function rollRivalClubsForward(history: CareerHistory, clubs: Team[], man
     const developed = scout.develop(club, player);
     if (developed.overall > player.overall) report.developed++;
     // Lock the original price before development changes an uncontracted stock rating.
-    return { ...ageCareerPlayer(developed), fatigue: 0, contract: getPlayerContract(player, club) };
+    return { ...ageCareerPlayer(developed,agingEnabledAt(history.agingCurveStartSeason,season)), fatigue: 0, contract: getPlayerContract(player, club) };
   }
   function considerRenewal(club: Team, player: Player) {
     const candidates = expiring.get(club.id) ?? [];

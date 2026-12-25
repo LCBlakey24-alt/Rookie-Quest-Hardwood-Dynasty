@@ -17,7 +17,7 @@ const club=teams.find(t=>t.id==='bristol-breakers'),opponent=teams.find(t=>t.id=
 const five=club.roster.slice(0,5).map(p=>({id:p.id,position:p.position,role:resolvedRole(p),iq:78,skills:playerSkills(p)}));
 const cast={lead:five[0],big:five[4],wing:five[1],corner:five[2],link:five[3]};
 test('every named call has a genuine court plan, alternative reads and original source attribution',()=>{
- assert.equal(setPlays.length,21);
+ assert.equal(setPlays.length,27);
  for(const name of setPlays){const note=playNotes[name];assert.equal(playbookCall(name),name);
   assert.ok(note.description&&note.fit&&note.when&&note.risk&&note.source.url.startsWith('https://'));
   assert.ok(courtPlan(note.plan).options.length>=2,name);
@@ -172,4 +172,23 @@ test('draft assessment never invents recorded games and is bounded and persisten
  assert.equal(reportDraftProspect(next,{player:club.roster[0],appearances:10},scout.id,department,club.roster),next);
  const film=reportDraftProspect(next,{player:club.roster[1],appearances:8},scout.id,department,club.roster);
  assert.equal(film.reports[1].source,'draft film');assert.equal(film.reports[1].reviewedGames,8);
+});
+test('six new manager calls have distinct original actions and actual shot selection; 0% does not call them',()=>{
+ const names=['Chicago Action','Iverson Cut','Pistol','Ghost Screen','UCLA Cut','Wedge Screen'];
+ const squad=t=>({...t,roster:t.roster.slice(0,5)}),h=squad(club),a=squad(opponent);
+ const distinct=new Set(names.map(name=>playNotes[name].plan));assert.equal(distinct.size,6);
+ for(const name of names){
+   const id=playNotes[name].plan,plan=courtPlan(id);
+   assert.equal(plan.weight,0);assert.ok(plan.moves.length>=4&&plan.options.length>=4);
+   assert.ok(plan.options.some(o=>o.from)&&plan.options.some(o=>o.zones.rim));
+   let actual=0,zero=0,actualShots=0;
+   for(const frequency of [0,100])for(let seed=1;seed<=5;seed++){
+      const result=playPossessionPeriod({team:h,rotation:createDefaultRotation(h),tactics:{...defaultTactics,setPlay:name,setPlayFrequency:frequency}}, {team:a,rotation:createDefaultRotation(a),tactics:defaultTactics},createSeededRng(seed),false,8,true,
+      {possessionsPerSide:32,observe(_text,_score,action){if(action?.side==='home'&&action.play?.id===id){if(frequency===0)zero++;else {actual++;if(action.kind==='make'||action.kind==='miss'){actualShots++;assert.ok(plan.options[action.play.option].zones[action.zone]>0);}}}}},undefined,false,true);
+      assert.equal(result.playbook.home[name]?.possessions??0,frequency===0?0:32);
+   }
+   assert.equal(zero,0,name);
+   assert.ok(actual>30&&actualShots>10,JSON.stringify({name,actual,actualShots}));
+ }
+ assert.equal(courtPlan('ghostScreen').screens.length,0,'ghost intentionally avoids contact');
 });

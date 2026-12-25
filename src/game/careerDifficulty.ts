@@ -3,7 +3,7 @@ import { detailedSkills } from './courtSkills';
 import { findPlayPair } from './playbook';
 import { playerSkills } from './playerSkills';
 import { resolveGameRotation, rotationAverage } from './rotation';
-import { defaultTactics, setPlays, type TacticalSettings } from './tactics';
+import { defaultTactics, legacySetPlays, type TacticalSettings } from './tactics';
 
 export const careerDifficulties = ['Rookie','Sixth Man','All-Star','MVP','Hall of Fame'] as const;
 export type CareerDifficulty = typeof careerDifficulties[number];
@@ -93,7 +93,7 @@ export function careerCpuTactics(level:unknown,team:Team,opponent:Team,rotation?
     choice={...choice,usageFocus:best(usage,usageFocus=>score({...choice,usageFocus},own,opp,true))};
     const order=choice.offensiveFocus==='Inside'?['High Pick-and-Roll','Early Outlet','Corner Kickout'] as const:
       choice.offensiveFocus==='Three-Point Heavy'?['Corner Kickout','High Pick-and-Roll','Early Outlet'] as const:
-      choice.offensiveFocus==='Transition'?['Early Outlet','High Pick-and-Roll','Corner Kickout'] as const:setPlays;
+      choice.offensiveFocus==='Transition'?['Early Outlet','High Pick-and-Roll','Corner Kickout'] as const:legacySetPlays;
     const fit=order.find(play=>findPlayPair(play,team.roster,choice,ownRotation));
     if(fit)choice={...choice,setPlay:fit};
   }

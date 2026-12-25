@@ -102,7 +102,7 @@ test('the engine runs plays that fit the moment, the defence and the call', () =
   assert.ok(mix({ setPlay: 'Corner Kickout' }, {})('driveAndKick') > plain('driveAndKick') * 1.5);
   assert.ok(mix({ setPlay: 'Early Outlet' }, {})('fastBreak') > plain('fastBreak'));
   assert.ok(mix({ offensiveFocus: 'Inside' }, {})('postUp') > plain('postUp'));
-  const preferences=[['Spain Pick-and-Roll','spainPickAndRoll'],['Double Drag','doubleDrag'],['Stagger Screens','staggerScreen'],['High-Low Post','highLow'],['Hammer','hammer']];
+  const preferences=[['Spain Pick-and-Roll','spainPickAndRoll'],['Double Drag','doubleDrag'],['Stagger Screens','staggerScreen'],['High-Low Post','highLow'],['Hammer','hammer'],['Chicago Action','chicagoAction'],['Iverson Cut','iversonCut'],['Pistol','pistolAction'],['Ghost Screen','ghostScreen'],['UCLA Cut','uclaCut'],['Wedge Screen','wedgeScreen']];
   const rotations=[['5-Out Pass, Cut & Replace','fiveOutCutFill'],['5-Out Screen Away','fiveOutScreenAway'],['4-Out 1-In Motion','fourOutMotion'],['Continuity Ball Screen','continuityScreen']];
   const extra=new Set([...preferences,...rotations].map(([,id])=>id));
   assert.deepEqual(courtPlanIds.filter(id => !extra.has(id) && !(plain(id) + zone(id) + press(id))), [], 'every default play in the library is used');

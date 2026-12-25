@@ -1,3 +1,4 @@
+import { validRelease } from './shotCoordinates';
 import { courtSpots, type CourtSpotId } from './courtSkills';
 import { tacticOptions, type DefensiveStyle } from './tactics';
 import { shotZones, type ShotZone } from './playerSkills';
@@ -20,6 +21,8 @@ export type CourtAction = {
   defence?: DefensiveStyle;
   zone?: ShotZone;
   spot?: CourtSpotId;
+  /** Recorded engine release target, normalized to the right basket. Legacy tape lacks this. */
+  release?: [number,number];
   /** How a shot at the rim was taken, made or not. Plays recorded before this existed simply lack it. */
   finish?: RimFinish;
   /** Explicit dead-ball evidence for optional coach timeouts; older recordings lack it. */
@@ -77,6 +80,7 @@ function validPlay(a: CourtAction, same: string[], other: string[]) {
   if (a.defence !== undefined && !tacticOptions.defensiveStyle.includes(a.defence)) return false;
   if (a.zone !== undefined && !shotZones.includes(a.zone)) return false;
   if (a.finish !== undefined && !(a.zone === 'rim' && Object.hasOwn(rimFinishLabels, a.finish))) return false;
+  if (a.release !== undefined && (!validRelease(a.release)||!['make','miss','block'].includes(a.kind))) return false;
   if (a.spot !== undefined && !courtSpots.some(s => s.id === a.spot && s.zone === a.zone)) return false;
   if (a.kind === 'substitution') {
     // A manual change is already applied at the start of the minute.

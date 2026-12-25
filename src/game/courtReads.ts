@@ -80,6 +80,7 @@ const called: Record<SetPlay, Partial<Record<CourtPlanId, number>>> = {
   'Zone Overload': {zoneOverload:5},
   'Press Break': {pressBreak:5},
   'Spain Pick-and-Roll': {spainPickAndRoll:5}, 'Double Drag': {doubleDrag:5}, 'Stagger Screens': {staggerScreen:5}, 'High-Low Post': {highLow:5}, 'Hammer': {hammer:5},
+  'Chicago Action':{chicagoAction:5},'Iverson Cut':{iversonCut:5},'Pistol':{pistolAction:5},'Ghost Screen':{ghostScreen:5},'UCLA Cut':{uclaCut:5},'Wedge Screen':{wedgeScreen:5},
 };
 const focus: Record<TacticalSettings['offensiveFocus'], Partial<Record<CourtPlanId, number>>> = {
   Inside: { postUp: 2.2, giveAndGo: 1.3, backdoor: 1.4, flareScreen: .5, pickAndPop: .6 },

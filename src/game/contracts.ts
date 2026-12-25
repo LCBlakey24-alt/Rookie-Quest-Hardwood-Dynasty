@@ -17,6 +17,15 @@ export function getPlayerContract(player: Player, team: Team): PlayerContract {
   };
 }
 
+/** Same current-registration wage that the contracted transfer desk displays.
+ * Legacy/stock clubs may use the default current deal; never turn an unsigned
+ * free agent, a speculative renewal or a private loan into public wage evidence. */
+export function publicRegisteredContract(player: Player, team: Team): PlayerContract | undefined {
+  if (!team.roster.some(row => row.id === player.id) || player.loan || player.nextSeasonContract) return;
+  const deal = getPlayerContract(player, team);
+  return Number.isFinite(deal.annualWage) && deal.annualWage > 0 && deal.yearsRemaining >= 1 ? deal : undefined;
+}
+
 /** Existing and newly signed agreements are counted once, at their effective wage. */
 export function nextSeasonDeal(player: Player, team: Team): PlayerContract | undefined {
   if (player.loan || playerRetiresThisOffseason(player)) return;
