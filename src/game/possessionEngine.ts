@@ -15,6 +15,7 @@ import { derivePlayerAttributes } from './playerAttributes';
 import type { PreparationEdge } from './managerRoutine';
 import type { PlayerBoxScore, MatchPeriod } from './simulateGame';
 import type { TacticalSettings } from './tactics';
+import { courtTendencies } from './courtTendencies';
 import type { RotationPlan, Team } from '../types/basketball';
 
 import { courtRatingLoss, type CourtStrain } from './matchWorkload';
@@ -30,7 +31,7 @@ type Active = ReturnType<typeof buildSide>['players'][number];
 type Court = ReturnType<typeof buildSide>;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean, rimFinishes: boolean, benchOrder?: string[]) {
+function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVersion, trackSpots: boolean, rareHands: boolean, physicalMatchups: boolean, rimFinishes: boolean, benchOrder?: string[], activateTendencies=false) {
   const plans = new Map(side.rotation.map((r) => [r.playerId, r]));
   const pool = side.team.roster.flatMap((p) => {
     const plan = plans.get(p.id);
@@ -46,7 +47,7 @@ function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVe
     const body = physicalMatchups && detailed ? physicalProfile(p, detailed.traits) : undefined;
     const physical = body ? physicalCourtEffects(body) : undefined;
     const rim = rimFinishes && body && detailed ? { body, ratings: rimFinishingRatings(p, skills.finish, detailed.traits, body) } : undefined;
-    return [{ id: p.id, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id], side.rolePreferenceVersion===1),
+    return [{ id: p.id, tendencies:version>=7&&activateTendencies ? courtTendencies(p) : undefined, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id], side.rolePreferenceVersion===1),
       wear: side.strain ? courtRatingLoss(p, side.strain[p.id] ?? 0) : 0,
       sharpness: (p.form - 70) * .001 + (side.talkSharpness?.[p.id] ?? 0) - (side.rolePreferenceVersion===1 ? preferenceMismatchCost(p,side.tactics.playerRoles?.[p.id]) : 0) - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
   });
@@ -394,8 +395,9 @@ function possession(off: Court, def: Court, advantage: number, rng: Rng, version
 }
 
 export function playPossessionPeriod(home: Side, away: Side, rng: Rng, overtime = false, version: PossessionEngineVersion = LATEST_POSSESSION_ENGINE, collectShotQuality = true, window?: MatchWindow, impact?: ImpactOptions, trackSpots = false, trackPlaybook = false, rareHands = true, physicalMatchups = false, rimFinishes = false, resolveOvertimeTie = true): MatchPeriod {
-  const h = buildSide('home', home, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.home);
-  const a = buildSide('away', away, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.away);
+  const activateTendencies=[home,away].some(({tactics})=>tactics.offensiveRotation!==undefined||validPlayFrequency(tactics.setPlayFrequency)!==undefined);
+  const h = buildSide('home', home, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.home,activateTendencies);
+  const a = buildSide('away', away, version, trackSpots, rareHands, physicalMatchups, rimFinishes, window?.personal?.benchOrder.away,activateTendencies);
   const collector = impact ? impactCollector(impact.previous) : undefined;
   const tempo = (pace: TacticalSettings['pace']) => pace === 'Fast' ? 5 : pace === 'Slow' ? -5 : 0;
   const n = window?.possessionsPerSide ?? Math.round((38 + (tempo(h.tactics.pace) + tempo(a.tactics.pace)) / 2) * (overtime ? .25 : 1));

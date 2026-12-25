@@ -7,7 +7,7 @@ const load=p=>server.ssrLoadModule('/src/game/'+p+'.ts');
 const {setPlays,defaultTactics, chooseFeaturedPlay,validPlayFrequency}=await load('tactics');
 const {playNotes,applicableSetPlay,usesPlayPair,playbookCall}=await load('playbook');
 const {courtPlan}=await load('courtActions');
-const {choosePlan}=await load('courtReads');
+const {choosePlan,chooseOption}=await load('courtReads');
 const {createSeededRng}=await load('rng');
 const {playerSkills,resolvedRole}=await load('playerSkills');
 const {playPossessionPeriod}=await load('possessionEngine');
@@ -96,4 +96,40 @@ test('advanced sets have real distinct starts, screens and passing decisions',()
    assert.ok(plan.options.some(o=>o.passes?.length),name);
    assert.ok(plan.options.some(o=>o.zones.rim),name);
  }
+});
+test('default motion systems change real half-court plan selection without calling a named set',()=>{
+ const systems=[['5-Out Pass, Cut & Replace','fiveOutCutFill'],['5-Out Screen Away','fiveOutScreenAway'],['4-Out 1-In Motion','fourOutMotion'],['Continuity Ball Screen','continuityScreen']];
+ for(const [offensiveRotation,id] of systems){
+   const rng=createSeededRng(27);let count=0;
+   for(let i=0;i<700;i++)if(choosePlan(cast,'set',{...defaultTactics,offensiveRotation,setPlayFrequency:0},'Man-to-Man',undefined,rng)===id)count++;
+   assert.ok(count>450&&count<620,offensiveRotation+' '+count);
+   assert.equal(choosePlan(cast,'set',{...defaultTactics,offensiveRotation,setPlayFrequency:100},'Man-to-Man','Hammer',createSeededRng(29)),'hammer');
+   for(let i=0;i<40;i++)assert.notEqual(choosePlan(cast,'set',{...defaultTactics,offensiveRotation},'Zone',undefined,rng),id);
+ }
+});
+test('five-out motion is recorded in actual match possessions even at zero set-play frequency',()=>{
+ const squad=t=>({...t,roster:t.roster.slice(0,5)}),h=squad(club),a=squad(opponent);
+ let count=0;
+ for(let seed=1;seed<=6;seed++)playPossessionPeriod({team:h,rotation:createDefaultRotation(h),tactics:{...defaultTactics,setPlay:'Hammer',setPlayFrequency:0,offensiveRotation:'5-Out Pass, Cut & Replace'}},
+  {team:a,rotation:createDefaultRotation(a),tactics:defaultTactics},createSeededRng(seed),false,8,true,{possessionsPerSide:32,observe(_line,_score,action){if(action?.side==='home'&&action.play?.id==='fiveOutCutFill')count++;}});
+ assert.ok(count>20,count);
+});
+test('court tendencies are stable, independently observed and change actual choices without changing skills',async()=>{
+ const {courtTendencies,tendencyChoiceWeight}=await load('courtTendencies');
+ const {attributeRatings,regionalAttributeKeys,observeAttributes}=await load('scoutingAttributes');
+ const profile=courtTendencies(club.roster[0]);
+ assert.deepEqual(profile,courtTendencies({...club.roster[0],overall:99,morale:12}));
+ const keys=regionalAttributeKeys(club.roster[0],8).filter(x=>x.startsWith('tendency:'));
+ assert.equal(keys.length,3);
+ for(const band of observeAttributes(club.roster[0],keys,5,'report'))assert.ok(attributeRatings(club.roster[0])[band.key]>=band.low&&attributeRatings(club.roster[0])[band.key]<=band.high);
+ assert.equal(tendencyChoiceWeight(undefined,true,false,false),1);
+ const plan=courtPlan('highPickAndRoll');
+ const count=(tendencies,look,target)=>{
+   const minds={...cast,lead:{...cast.lead,tendencies,iq:88}},rng=createSeededRng(132);let n=0;
+   for(let i=0;i<1800;i++){const selection=chooseOption(plan,minds,look,75,()=>1,rng);if(target(plan.options[selection.option]))n++}
+   return n;
+ };
+ const disciplined={structure:90,creativity:25,teamFirst:90},instinctive={structure:25,creativity:90,teamFirst:25};
+ assert.ok(count(instinctive,'cheat',o=>o.improvised)>count(disciplined,'cheat',o=>o.improvised));
+ assert.ok(count(instinctive,'drop',o=>o.by==='lead')>count(disciplined,'drop',o=>o.by==='lead'));
 });

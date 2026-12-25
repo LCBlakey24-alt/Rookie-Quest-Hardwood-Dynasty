@@ -6,6 +6,7 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { PlaybookPanel } from './PlaybookPanel';
 import { PlayFrequency } from './PlayFrequency';
+import { OffensiveRotation } from './OffensiveRotation';
 import { findPlayPair, playbookCall, playNotes, usesPlayPair, type CoachPlayProfile } from '../game/playbook';
 import {
   getRotationEntry,
@@ -91,7 +92,7 @@ export function TacticsScreen({ team, rules, tactics, rotationPlan, onRotationCh
       </div>
 
       <nav className="tactics-view-tabs" aria-label="Tactics tabs">{(['Lineup','Manual minutes','Instructions','Playbook',...(listLimit === undefined ? [] : ['Game-day list'] as const)] as const).map(name=><button type="button" className={tab===name?'option-button active':'option-button'} key={name} aria-pressed={tab===name} onClick={()=>setTab(name)}>{name}</button>)}</nav>
-      {tab==='Playbook'&&<PlaybookPanel play={play} frequency={tactics.setPlayFrequency} onFrequency={setPlayFrequency=>onTacticsChange({...tactics,setPlayFrequency})} onChoose={setPlay=>{const next={...tactics};if(setPlay)next.setPlay=setPlay;else delete next.setPlay;onTacticsChange(next);}}/>}
+      {tab==='Playbook'&&<PlaybookPanel rotation={tactics.offensiveRotation} onRotation={offensiveRotation=>onTacticsChange({...tactics,offensiveRotation})} play={play} frequency={tactics.setPlayFrequency} onFrequency={setPlayFrequency=>onTacticsChange({...tactics,setPlayFrequency})} onChoose={setPlay=>{const next={...tactics};if(setPlay)next.setPlay=setPlay;else delete next.setPlay;onTacticsChange(next);}}/>}
       {tab==='Lineup'&&<LineupCourt team={team} rotation={rotation} onChange={onRotationChange}/>}
       {tab==='Game-day list' && listLimit !== undefined && <article className="panel" aria-label="Fixture list preview">
         <div className="panel-header"><div><p className="eyebrow">Provisional game-day list</p><h3>{preview.length}/{listLimit} places · {omitted.length} not dressed</h3></div><span className="chip">{team.roster.length} current squad</span></div>
@@ -181,6 +182,7 @@ export function TacticsScreen({ team, rules, tactics, rotationPlan, onRotationCh
           <option value="">No set play</option>
           {setPlays.map((name) => <option key={name}>{name}</option>)}
         </select></label>
+        <OffensiveRotation value={tactics.offensiveRotation} onChange={offensiveRotation=>onTacticsChange({...tactics,offensiveRotation})}/>
         <PlayFrequency value={tactics.setPlayFrequency} disabled={!play} onChange={setPlayFrequency=>onTacticsChange({...tactics,setPlayFrequency})}/>
         <p className="muted">{play ? `${playNotes[play].description} Best fit: ${playNotes[play].fit}.`
           : 'No set play leaves your normal offensive instructions in control.'}</p>

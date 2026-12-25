@@ -11,6 +11,8 @@ export const releaseNotes = [
       'New calls change recorded plan selection and shot preferences without guaranteeing a successful possession.',
       'The Tactics playbook shows original diagrams, alternative defensive reads, personnel fit, risk and coaching references.',
       'Adjust set-play frequency from 0–100% in Tactics, Coach Live and charged timeouts; Auto retains the original weighting.',
+      'Choose five default offensive systems: balanced, 5-out cut and replace, 5-out screen away, 4-out 1-in motion and continuity ball screen. These control real movement when no set is called.',
+      'Player profiles include plan commitment, improvisation and team-first tendencies, with scouting ranges for other clubs and actual effects on the new tactical decisions.',
     ]}],
   },
   {

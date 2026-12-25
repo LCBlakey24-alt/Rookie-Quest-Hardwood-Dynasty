@@ -11,6 +11,10 @@ export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet',
   'Zone Flash', 'Zone Overload', 'Press Break', 'Spain Pick-and-Roll', 'Double Drag', 'Stagger Screens', 'High-Low Post', 'Hammer'] as const;
 export type SetPlay = typeof setPlays[number];
 
+export const offensiveRotations=['Balanced read & react','5-Out Pass, Cut & Replace','5-Out Screen Away','4-Out 1-In Motion','Continuity Ball Screen'] as const;
+export type OffensiveRotation=typeof offensiveRotations[number];
+export function offensiveRotation(value:unknown):OffensiveRotation {return offensiveRotations.find(x=>x===value)??offensiveRotations[0];}
+
 export type TacticalSettings = {
   pace: Pace;
   offensiveFocus: OffensiveFocus;
@@ -20,6 +24,7 @@ export type TacticalSettings = {
   setPlay?: SetPlay;
   /** Undefined keeps the original automatic weighting for legacy saves. Explicit values are desired call probability. */
   setPlayFrequency?: number;
+  offensiveRotation?: OffensiveRotation;
   playerRoles?: Record<string, OffensiveRole>;
 };
 

@@ -1,8 +1,9 @@
 import type { Position } from '../types/basketball';
 import { courtPlan, courtPlanIds, parts, type CourtPlan, type CourtPlanId, type Look, type Opening, type Option, type Part, type RecordedPlay, type Situation } from './courtActions';
 import { shotZones, type OffensiveRole, type PlayerSkills, type ShotZone } from './playerSkills';
-import { validPlayFrequency, type SetPlay, type TacticalSettings } from './tactics';
+import { offensiveRotation, validPlayFrequency, type SetPlay, type TacticalSettings } from './tactics';
 import { playNotes } from './playbook';
+import { tendencyChoiceWeight, type CourtTendencies } from './courtTendencies';
 
 // How a team decides what to run and how five basketball brains carry it out. The match engine calls these once a trip and
 // records the answers; the court only ever draws what was recorded. Basketball IQ never makes a shot go in by itself. It
@@ -11,7 +12,7 @@ import { playNotes } from './playbook';
 
 type Rng = () => number;
 /** What these rules need to know about a player who is on the floor. */
-export type Mind = { id: string; position: Position; role: OffensiveRole; iq: number; skills: PlayerSkills };
+export type Mind = { id: string; position: Position; role: OffensiveRole; iq: number; skills: PlayerSkills; tendencies?: CourtTendencies };
 export type Cast<T extends Mind = Mind> = Record<Part, T>;
 /** How the ball came to this team. `start` is a new minute, when nobody told the engine what came before. */
 export type Origin = 'start' | 'basket' | 'board' | 'steal' | 'loose' | 'whistle' | 'again';
@@ -112,6 +113,11 @@ export function choosePlan(cast: Cast, when: Situation, attack: TacticalSettings
     if (id!=='fastBreak' && (!plan.against || plan.against.includes(defence))) return id;
   }
   if (when === 'break') return defence === 'Press' && roll < (call === 'Press Break' ? .85 : .5) ? 'pressBreak' : 'fastBreak';
+  if (defence==='Man-to-Man' && (when==='set'||when==='early') && (!call || validPlayFrequency(attack.setPlayFrequency)===undefined)) {
+    const system=offensiveRotation(attack.offensiveRotation);
+    const motion:Partial<Record<ReturnType<typeof offensiveRotation>,CourtPlanId>>={'5-Out Pass, Cut & Replace':'fiveOutCutFill','5-Out Screen Away':'fiveOutScreenAway','4-Out 1-In Motion':'fourOutMotion','Continuity Ball Screen':'continuityScreen'};
+    if(motion[system] && roll < (call ? .5 : .76)) return motion[system]!;
+  }
   const usable = courtPlanIds.filter(id => id !== 'fastBreak' && id !== 'putback' && !(when === 'again' && id === 'pressBreak'));
   return pick(usable, id => planWeight(id, courtPlan(id), cast, attack, defence, call), rng);
 }
@@ -146,13 +152,14 @@ export type Choice = { option: number; zone: ShotZone; seen: boolean; good: bool
 
 /** Reads the defence and picks the shot. `appetite` is how much a player and their tactics want a shot from there. */
 export function chooseOption<T extends Mind>(plan: CourtPlan, cast: Cast<T>, look: Look, defence: number, appetite: (player: T, zone: ShotZone, option: Option) => number, rng: Rng): Choice {
-  const iq = cast[plan.reader].iq, seen = rng() < readChance(iq, defence);
+  const reader=cast[plan.reader];
+  const iq = reader.iq, seen = rng() < readChance(iq, defence);
   // Leaving the script needs somebody who has seen it before.
   const invention = seen ? clamp((iq - 62) / 14, .1, 2) : .1;
   const all = plan.options.flatMap((option, index) => {
     const whole = Object.values(option.zones).reduce((sum, n) => sum + n, 0), good = option.beats.includes(look);
     const sense = seen ? good ? 1 : .16 : good ? .55 : index === 0 ? 1.5 : 1;
-    return shotZones.flatMap(zone => option.zones[zone] ? [{ option: index, zone, good, weight: option.weight * option.zones[zone] / whole * sense * (option.improvised ? invention : 1) * mix[zone] * appetite(cast[option.by], zone, option) }] : []);
+    return shotZones.flatMap(zone => option.zones[zone] ? [{ option: index, zone, good, weight: option.weight * option.zones[zone] / whole * sense * (option.improvised ? invention : 1) * mix[zone] * tendencyChoiceWeight(reader.tendencies,index===0,!!option.improvised,option.by===plan.reader) * appetite(cast[option.by], zone, option) }] : []);
   });
   const { option, zone, good } = pick(all, item => item.weight, rng);
   return { option, zone, good, seen };

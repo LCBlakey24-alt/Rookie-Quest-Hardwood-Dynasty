@@ -2,6 +2,7 @@ import { pageWindow } from '../singleScreen';
 import { ViewportPages } from './ViewportPages';
 import { courtBands,detailGroups,detailedSkills } from '../game/courtSkills';
 import { physicalProfileRows, type PhysicalVisibility } from '../game/physicalProfile';
+import { tendencyLabels } from '../game/courtTendencies';
 import {attributeRatings,fullAttributeKeys,validAttributeBands,type AttributeKey} from '../game/scoutingAttributes';
 import { combineScoutingBands } from '../game/scoutingEvidence';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -78,7 +79,7 @@ export function WorldPlayerProvider({context,market,recruitmentFor,publicGames,c
   </dialog>}</DirectoryContext.Provider>;
 }
 export function DirectoryPlayerProfile({row,context,publicGames,recruitment,viewportCapacity=0}:{viewportCapacity?:number;row:Entry;context:TradeContext;publicGames:PublicRecruitmentGames;recruitment:RecruitmentControls}) {
-  const [section,setSection]=useState<'Overview'|'Match record'|'Core skills'|'Shooting'|'Movement and technique'|'Physical profile'|'Scouting reports'>('Overview');
+  const [section,setSection]=useState<'Overview'|'Match record'|'Core skills'|'Shooting'|'Movement and technique'|'Physical profile'|'Tendencies'|'Scouting reports'>('Overview');
   const [detailPage,setDetailPage]=useState(0);
   const paged=viewportCapacity>0;
   const {player,team}=row;const own=team?.id===context.team.id;
@@ -152,6 +153,8 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
     </section>;
   const overviewRatings=<dl className="world-skill-grid"><div><dt>Overall</dt><dd>{own?player.overall:overall?displayBand(overall)+' · '+overall.confidence+'% estimate confidence':oldOverall?oldOverall.low+'–'+oldOverall.high+' (Season '+oldOverall.season+' · stale)':'Unknown'}</dd></div>
       <div><dt>Expected Peak</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div></dl>;
+  const tendencyItems=Object.entries(tendencyLabels).map(([key,title])=>['tendency:'+key,title] as [AttributeKey,string]);
+  const tendencyPanel=<section className="world-profile-abilities"><h3>Court tendencies</h3>{grid(tendencyItems)}<p className="muted">Plan commitment, improvisation and team-first preferences. Unknown until observed; a tendency is not a measure of skill.</p></section>;
   const coverageSummary=<p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' individual attributes covered by current reports.'}</p>;
   const measurementSummary=<p className="muted">{physicalVisibility==='exact'?'Club measurements and current athletic ratings.':physicalVisibility==='assessed'?'Recorded current-season scouting estimates, not verified combine tests.':physicalVisibility==='public'?'Publicly familiar height and weight estimates only. Complete a scouting report to learn more.':'Physical details are unknown. Complete a current scouting report to reveal estimated ranges.'}</p>;
   return <article className="world-profile-card" data-paged={paged||undefined}>
@@ -160,7 +163,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
       <p>{team?.name??'Free agent'} · {row.league}</p><div className="world-profile-facts"><span>Age <strong>{player.age}</strong></span><span>Position <strong>{player.position}</strong></span><span>Playing style <strong>{own?player.archetype:info?.role??'Unknown'}</strong></span></div></div>
     </header>
     {paged?<><nav className="viewport-sections world-profile-sections" aria-label="Player profile sections">
-      {(['Overview','Match record','Core skills','Shooting','Movement and technique','Physical profile',...(!own?['Scouting reports']:[])] as typeof section[]).map(value=>
+      {(['Overview','Match record','Core skills','Shooting','Movement and technique','Physical profile','Tendencies',...(!own?['Scouting reports']:[])] as typeof section[]).map(value=>
         <button className="option-button" type="button" key={value} aria-pressed={section===value} onClick={()=>{setSection(value);setDetailPage(0)}}>{value}</button>)}
     </nav>
     {section==='Overview'&&<div className="world-profile-columns">
@@ -172,6 +175,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
     {section==='Match record'&&<section className="world-profile-statistics"><h3>Recorded match statistics</h3>{canReadRecord?<><PublicRecruitmentStats name={player.name} lines={stats.slice(statRange.start,statRange.end)} expanded/><ViewportPages label="Records" total={stats.length} page={statRange.page} size={viewportCapacity} onPage={setDetailPage}/></>:<p>Scout this player to establish their public record and abilities.</p>}</section>}
     {(['Core skills','Shooting','Movement and technique'] as string[]).includes(section)&&<section className="world-profile-abilities"><h3>{section}</h3>{coverageSummary}{grid(skillItems.slice(range.start,range.end))}<ViewportPages label="Attributes" total={skillItems.length} page={range.page} size={pageSize} onPage={setDetailPage}/></section>}
     {section==='Physical profile'&&<section><h3>Physical profile &amp; athleticism</h3>{measurementSummary}<dl className="world-measurement-grid">{physicalItems.slice(physicalRange.start,physicalRange.end).map(({label,value})=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><ViewportPages label="Measurements" total={physicalItems.length} page={physicalRange.page} size={pageSize} onPage={setDetailPage}/></section>}
+    {section==='Tendencies'&&tendencyPanel}
     {section==='Scouting reports'&&scoutingControls}
     </>:<>
     <div className="world-profile-columns">
@@ -195,6 +199,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
       <p className="muted">{physicalVisibility==='exact'?'Club measurements and current athletic ratings.':physicalVisibility==='assessed'?'Recorded current-season scouting estimates, not verified combine tests.':physicalVisibility==='public'?'Publicly familiar height and weight estimates only. Complete a scouting report to learn more.':'Physical details are unknown. Complete a current scouting report to reveal estimated ranges.'}</p>
       <div className="world-profile-columns">{measurements.map(({title,rows})=><section key={title}><h3>{title}</h3><dl className="world-measurement-grid">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>)}</div>
     </details>
+    <details className="world-profile-measurements"><summary>Court tendencies</summary>{tendencyPanel}</details>
     {scoutingControls}</>}
   </article>;
 }

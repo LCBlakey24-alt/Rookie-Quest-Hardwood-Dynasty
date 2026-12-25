@@ -1211,7 +1211,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
       rotationPlan: createDefaultRotation(team), latestConditionReport: [], latestDevelopmentReport: [],
-      tactics: defaultTactics, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
+      tactics: {...defaultTactics,offensiveRotation:'Balanced read & react'}, savedAt: new Date().toISOString(), trainingFocus: 'Balanced',
       managerRoutine: openingRoutine, pendingMatch: null,
     };
     try {
@@ -1927,7 +1927,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setSelectedTeamState(team);
     setRotationPlan(createDefaultRotation(team));
     setRoutine(returningDepartment ? { ...defaultRoutine, department: returningDepartment } : defaultRoutine);
-    setTactics(defaultTactics);
+    setTactics({...defaultTactics,offensiveRotation:'Balanced read & react'});
     setTrainingFocus('Balanced');
     setTrainingMonth(undefined);
     setTrainingSelectedDate(undefined);
