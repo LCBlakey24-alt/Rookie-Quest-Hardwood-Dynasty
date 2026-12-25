@@ -7,6 +7,7 @@ export type RecordedShot = {
   playerId: string;
   made: boolean;
   spot?: CourtSpotId;
+  release?: [number,number];
 };
 
 export type ShotReel = { shots: RecordedShot[]; start: number };
@@ -19,7 +20,7 @@ export function shotFilm(frames: readonly CourtFrame[], side: RecordedShot['side
     if (!blocked && action.kind !== 'make' && action.kind !== 'miss') return [];
     const playerId = blocked ? action.secondaryId : action.playerId;
     if (!playerId || (shooter && shooter !== playerId) || (blocked ? action.side === side : action.side !== side)) return [];
-    return [{ position, side, playerId, made: action.kind === 'make', spot: action.spot }];
+    return [{ position, side, playerId, made: action.kind === 'make', spot: action.spot, ...(action.release && {release:action.release}) }];
   });
 }
 

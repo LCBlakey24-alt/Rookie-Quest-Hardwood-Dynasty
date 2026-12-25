@@ -88,7 +88,7 @@ const zoneCentre: Record<string, Point> = { rim: [863, 273], paint: [792, 273], 
 function agendaOf(action: CourtAction, play: RecordedPlay, board?: Board): Agenda {
   const plan = courtPlan(play.id), option = play.option === undefined ? undefined : plan.options[play.option], at = (part: Part) => parts.indexOf(part);
   const branch = option ? option.at ?? plan.read : Infinity;
-  const spot = option && (action.spot ? shotSpots[action.spot] : zoneCentre[action.zone ?? 'paint']);
+  const spot = option && (action.release ?? (action.spot ? shotSpots[action.spot] : zoneCentre[action.zone ?? 'paint']));
   // The play is run on the side that takes the shooter to the recorded place by the shorter way.
   const last = option && [...plan.moves.filter(([who, when]) => who === option.by && when < branch), ...option.moves.filter(([who, , to]) => who === option.by && to !== 'shot')].at(-1);
   const natural = option && (last && last[2] !== 'shot' ? last[2] as Point : plan.starts[option.by] as Point);

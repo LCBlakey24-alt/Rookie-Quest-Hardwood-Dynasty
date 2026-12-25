@@ -277,6 +277,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
       </MatchScoreboard>
       <div className="live-clock-controls">
         <button type="button" className="secondary-action" aria-pressed={chart} onClick={()=>setChart(old=>!old)}>{chart?'Return to match view':'Shot chart'}</button>
+        {!focusMatch && <button type="button" className="secondary-action" onClick={()=>{setFocusMatch(true);setOverlay('stats')}}>Box Score</button>}
         <button ref={focusToggle} type="button" className="secondary-action match-focus-toggle" aria-pressed={focusMatch} onClick={toggleFocus}>{focusMatch?'Exit full court':'Full court'}</button>
         <div className="option-row">
           {time.finished && !animating ? <button className="primary-action" data-controller-primary onClick={onFinal}><ArrowRight aria-hidden="true" /> View Results</button>
@@ -318,7 +319,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
       </div>
     </div>
     {focusMatch && <nav className="match-overlay-tabs" ref={tabs} aria-label="Match panels">
-      {([['none','Watch'],['view','View'],['commentary','Commentary'],['stats','Stats'],['energy','Energy'],['lineup','Lineup'],['tactics','Tactics']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={overlay===value} onClick={()=>chooseOverlay(value)}>{label}</button>)}
+      {([['none','Watch'],['view','View'],['commentary','Commentary'],['stats','Box Score'],['energy','Energy'],['lineup','Lineup'],['tactics','Tactics']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={overlay===value} onClick={()=>chooseOverlay(value)}>{label}</button>)}
     </nav>}
     {focusMatch && overlay!=='none' && <button type="button" className="match-overlay-close" onClick={closeOverlay}>Close panel</button>}
     {(waiting || (focusMatch && overlay==='view')) && <MatchView dimension={dimension} quality={quality} chart={chart} onChart={()=>setChart(true)} onDimension={next => {setChart(false);view[1](next, true)}}
@@ -366,7 +367,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           : <p className="muted">{time.total === 0 && !animating ? "Waiting for tip-off." : highlights ? "No key plays in this period yet." : "No plays in this period yet."}</p>}
       </section>
       <LivePeriodScores live={live} totals={time} displayed={displayed} home={match.home.team} away={match.away.team} />
-      {focusMatch && overlay==='stats' && <MatchLiveNumbers match={match} live={live} animating={animating} />}
+      {overlay==='stats' && <MatchLiveNumbers match={match} live={live} animating={animating} frames={frames} visibleCount={visibleCount} score={displayed} />}
     </div>
     {focusMatch && overlay==='energy' && <section className="match-energy-panel" aria-label="Player energy">
       <h2>Player energy and workload</h2>

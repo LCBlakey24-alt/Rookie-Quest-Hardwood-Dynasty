@@ -24,15 +24,8 @@ type Fives = Pick<CourtFrame, Side>;
 
 // All geometry is in CourtFloor's 1000 × 546 space. These are centres of
 // recorded shot zones. Off-ball paths and spacing are schematic.
-export const shotSpots: Record<CourtSpotId, Point> = {
-  rimLeft: [881,232], rimCentre: [863,273], rimRight: [881,314],
-  paintLeftBlock: [836,209], paintLeftLane: [787,229], paintCentre: [792,273],
-  paintRightLane: [787,317], paintRightBlock: [836,337],
-  midLeftBaseline: [868,123], midLeftElbow: [750,191], midCentre: [734,273],
-  midRightElbow: [750,355], midRightBaseline: [868,423],
-  threeLeftCorner: [870,50], threeLeftWing: [710,127], threeTop: [656,273],
-  threeRightWing: [710,419], threeRightCorner: [870,496],
-};
+export { shotSpots } from './shotCoordinates';
+import { shotSpots } from './shotCoordinates';
 const zones: Record<ShotZone, CourtSpotId> = {
   rim:'rimCentre', paint:'paintCentre', mid:'midCentre', corner:'threeLeftCorner', above:'threeTop',
 };
@@ -132,9 +125,9 @@ export function playScene(frame: CourtFrame, half: number, previous?: Scene, lin
   const board = a.kind === 'rebound' && previous?.right === right ? previous : undefined;
   const loose = board && orient(board.ball, right);
   const sign = (frame[attack].indexOf(shooter(a) ?? '') % 2) ? 1 : -1;
-  const focal: Point = a.spot ? shotSpots[a.spot] : a.zone ? shotSpots[zones[a.zone]]
+  const focal: Point = a.release ?? (a.spot ? shotSpots[a.spot] : a.zone ? shotSpots[zones[a.zone]]
     : a.kind === 'rebound' ? loose ? [loose[0]-20, loose[1]+12] : [865,273 + sign*53]
-    : [691,273 + sign*95];
+    : [691,273 + sign*95]);
   const actor = shooter(a);
   const guard = marker(a);
   if (line) tokens.push(...atTheLine(frame, attack, actor, sign, lines));
