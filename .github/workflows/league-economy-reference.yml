@@ -4,6 +4,8 @@ on:
     paths:
       - 'src/game/leagueEconomyReference.ts'
       - 'test/league-economy-reference.test.mjs'
+      - 'test/league-opening-audit.test.mjs'
+      - 'docs/league-market-evidence-v1.json'
       - '.github/workflows/league-economy-reference.yml'
   workflow_dispatch:
 permissions:
@@ -19,4 +21,10 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: node --test test/league-economy-reference.test.mjs
+      - run: node --test test/league-opening-audit.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: league-opening-audit-v1
+          path: audit-results/league-opening-audit-v1.json
+          if-no-files-found: error
       - run: npm run build
