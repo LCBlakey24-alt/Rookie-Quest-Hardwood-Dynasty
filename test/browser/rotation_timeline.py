@@ -3,6 +3,7 @@ import os
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('GAME_URL','http://127.0.0.1:4173')
 os.makedirs('/tmp/hardwood-rotation-previews',exist_ok=True)
+layout_failures=[]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  for width,height,touch in [(1280,720,False),(1920,1080,False),(844,390,False),(844,390,True)]:
@@ -44,15 +45,19 @@ with sync_playwright() as pw:
    page.evaluate('window.scrollTo(0,0)')
    page.wait_for_timeout(80)
    page.screenshot(path=f'/tmp/hardwood-rotation-previews/{label}-{width}x{height}-{touch}.png')
-   r=box.bounding_box()
-   assert r and r['x']>=-1 and r['y']>=-1 and r['x']+r['width']<=width+1 and r['y']+r['height']<=height+1,(label,width,height,touch,r)
-   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label
-   for control in box.locator('button:visible, select:visible, input:visible, a:visible').all():
-    c=control.bounding_box()
-    assert c and c['x']>=-1 and c['y']>=-1 and c['x']+c['width']<=width+1 and c['y']+c['height']<=height+1,(label,c)
-    if touch and control.evaluate('e=>e.matches("button, select, input[type=number]")'):assert c['height']>=43.5,(label,control.get_attribute('aria-label') or control.inner_text(),c)
-   assert page.evaluate('scrollY')==0,label
-   assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(label,width,height,touch,page.evaluate('document.documentElement.scrollHeight'))
+   try:
+    r=box.bounding_box()
+    assert r and r['x']>=-1 and r['y']>=-1 and r['x']+r['width']<=width+1 and r['y']+r['height']<=height+1,(label,width,height,touch,r)
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label
+    for control in box.locator('button:visible, select:visible, input:visible, a:visible').all():
+     c=control.bounding_box()
+     assert c and c['x']>=-1 and c['y']>=-1 and c['x']+c['width']<=width+1 and c['y']+c['height']<=height+1,(label,c)
+     if control.is_enabled():assert control.evaluate('el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)}'),(label,'covered control',control.get_attribute('aria-label') or control.inner_text(),c)
+     if touch and control.evaluate('e=>e.matches("button, select, input[type=number]")'):assert c['height']>=43.5,(label,control.get_attribute('aria-label') or control.inner_text(),c)
+    assert page.evaluate('scrollY')==0,label
+    assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(label,width,height,touch,page.evaluate('document.documentElement.scrollHeight'))
+   except AssertionError as err:
+    report=(width,height,touch,label,str(err));layout_failures.append(report);print('LAYOUT FAILURE',report,flush=True)
   box=playbook()
   court=page.get_by_role('img',name='FIBA regulation basketball court')
   expect(court).to_be_visible()
@@ -96,3 +101,4 @@ with sync_playwright() as pw:
   page.close()
   print(f'Rotation planner {width}x{height} touch={touch}: 200 minutes, chart swap, persisted rotation and viewport bounds.')
  browser.close()
+assert not layout_failures,layout_failures
