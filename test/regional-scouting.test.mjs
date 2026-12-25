@@ -41,8 +41,8 @@ test('public familiarity is independent of hidden ability and wages alone',()=>{
  assert.equal(recruitmentKnowledge(expensive,club,team.id,history,{...clock,season:3},[publicLine],'NABL').level,'star');
  assert.equal(recruitmentKnowledge(expensive,club,team.id,history,{...clock,season:4},[publicLine],'NABL').level,'unknown');
  const british={...competitions.BSBL.teams[1],reputation:60};
- const britishPlayer={...expensive,contract:{annualWage:220000,status:'Secure',yearsRemaining:1}};
- const short={...publicLine,teamId:british.id,games:4,minutes:80};
+ const britishPlayer={...british.roster[0],contract:{annualWage:220000,status:'Secure',yearsRemaining:1}};
+ const short={...publicLine,playerId:britishPlayer.id,teamId:british.id,games:4,minutes:80};
  assert.equal(recruitmentKnowledge(britishPlayer,british,team.id,history,clock,[short],'BSBL').level,'known');
  assert.equal(recruitmentKnowledge(britishPlayer,british,team.id,history,clock,[],'BSBL').level,'unknown');
 });
@@ -130,4 +130,23 @@ test('short secondary scouting is an explicitly uncertain lead; longer observati
  assert.equal(scoutBriefEvidence(player,20000,4,{secondary:'SF'}),null);
  assert.equal(scoutBriefEvidence(player,20000,1,{secondary:'C'}),null);
  assert.equal(scoutBriefEvidence(player,20000,4,{maxAnnualWage:10000}),null);
+});
+
+test('Aaron Harris legacy registration has the same public wage evidence as an explicit current deal, never unsigned or private future terms',()=>{
+ const club=competitions.OPS.teams.find(c=>c.id==='ops-06');const player=club.roster.find(p=>p.id==='ops-06-p5');
+ assert.equal(player.name,'Aaron Harris');assert.equal(player.contract,undefined);
+ const clock={season:1,day:0,clubGamesPlayed:0};
+ const line={playerId:player.id,teamId:club.id,clubName:club.name,season:1,phase:'league',games:4,minutes:80,points:20,rebounds:10,assists:5};
+ const deal=awaitableContracts.publicRegisteredContract(player,club);assert.deepEqual(deal,awaitableContracts.getPlayerContract(player,club));
+ const explicit={...player,contract:deal};
+ const a=recruitmentKnowledge(player,club,team.id,history,clock,[line],'OPS');const b=recruitmentKnowledge(explicit,club,team.id,history,clock,[line],'OPS');
+ assert.equal(a.publicLevel,'known');assert.deepEqual(a,b);assert.ok(a.overall.low<a.overall.high);assert.ok(a.publicAttributes.every(v=>v.low<v.high));assert.equal(a.annualWage,undefined);
+ const disputed={...history,recruitmentReports:[[25,30],[25,30],[90,95]].map(([low,high],i)=>({playerId:player.id,author:'Test scout '+i,focus:['Spacing','Creation','Defence'][i],season:1,gamesPlayed:0,bands:[],overallBand:{low,high}}))};
+ const transferEstimate=recruitmentKnowledge(player,club,team.id,disputed,clock,[line],'OPS');assert.deepEqual(transferEstimate.overall,{low:25,high:95});assert.equal(transferEstimate.author,'Multiple observations');
+ assert.equal(recruitmentKnowledge(player,club,team.id,history,clock,[],'OPS').level,'unknown','wage alone never opens hidden ability');
+ const unsigned={...player,id:'unsigned-generated-test',contract:undefined};assert.equal(awaitableContracts.publicRegisteredContract(unsigned,club),undefined);
+ assert.equal(recruitmentKnowledge(unsigned,club,team.id,history,clock,[{...line,playerId:unsigned.id}],'OPS').level,'unknown');
+ assert.equal(awaitableContracts.publicRegisteredContract({...explicit,nextSeasonContract:deal},club),undefined);
+ assert.equal(awaitableContracts.publicRegisteredContract({...explicit,loan:{parentName:'Other club'}},club),undefined);
+ assert.equal(awaitableContracts.publicRegisteredContract({...explicit,contract:{...deal,annualWage:0,yearsRemaining:0}},club),undefined);
 });

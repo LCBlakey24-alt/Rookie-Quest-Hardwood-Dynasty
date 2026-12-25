@@ -8,7 +8,7 @@ import { recruitmentKnowledge } from '../game/regionalScouting';
 import { publicRecruitmentIndex, type PublicRecruitmentGames } from '../game/publicRecruitment';
 import { PublicRecruitmentStats } from './PublicRecruitmentStats';
 import { shortlistIds, SHORTLIST_LIMIT } from '../game/recruitment';
-import { getPlayerContract } from '../game/contracts';
+import { getPlayerContract, publicRegisteredContract } from '../game/contracts';
 import { timeLeft } from '../game/transferWindow';
 import { playerRetiresThisOffseason } from '../game/careerPipeline';
 import { buyerBlock, member, validTerms } from '../game/transferRegistry';
@@ -50,8 +50,9 @@ export function TransferSearch({ desk, onAction, targetId, onShortlist, publicGa
     if (club.id === team.id) return [];
     const index = fold([club.name, club.city, club.nation, league].join(' '));
     return rivalCoreRoster(history, base).flatMap(player => {
-      const { annualWage: wage, yearsRemaining } = getPlayerContract(player, club);
-      if (player.loan || player.nextSeasonContract || wage <= 0 || yearsRemaining < 1) return [];
+      const deal=publicRegisteredContract(player,club);
+      if(!deal)return [];
+      const {annualWage:wage,yearsRemaining}=deal;
       if (kind === 'loan' && (yearsRemaining < 2 || playerRetiresThisOffseason(player))) return [];
       return [{ club, league, player, wage, fee: transferAsk(player, club, kind), search: fold(player.name) + ' ' + index }];
     });

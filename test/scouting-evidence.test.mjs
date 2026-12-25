@@ -24,3 +24,14 @@ test('public ranges are fallback only, current reports narrow overlap and confli
  assert.deepEqual(currentScoutingEstimate([{low:80,high:90}],prior),combineScoutingBands([{low:80,high:90}]));
  assert.equal(currentScoutingEstimate([]),undefined);
 });
+
+test('contradictory observations retain every band even with an extreme minority and overlapping public prior',()=>{
+ const low={low:25,high:30},high={low:90,high:95};
+ for(const observed of [[low,low,high],[high,high,low]]){
+  const combined=combineScoutingBands(observed);assert.equal(combined.low,25);assert.equal(combined.high,95);assert.ok(combined.confidence<=30);
+  assert.deepEqual(currentScoutingEstimate(observed,{low:25,high:45}),combined);
+  assert.equal(combineScoutingBands(observed,1).high,98);
+ }
+ const agreed=combineScoutingBands([{low:45,high:68},{low:53,high:72},{low:54,high:67}]);
+ assert.ok(agreed.low>45&&agreed.high<72&&agreed.high>agreed.low);
+});
