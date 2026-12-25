@@ -10,6 +10,7 @@ import {build} from 'vite';
 import {createSharedLeagueRequestAdapter} from '../../server/sharedLeagueRequestAdapter.mjs';
 import {createSharedLeaguePostgresStore} from '../../server/sharedLeaguePostgresStore.mjs';
 import {createSharedLeagueDeadlinePoller} from '../../server/sharedLeagueDeadlinePoller.mjs';
+import {makeUntimedTrialEngine} from '../../private-trial/hostCore.mjs';
 import {verifyPrivateLeagueRole,createVerifiedSessionTimeoutPool} from '../../server/sharedLeaguePrivateService.mjs';
 const enabled=process.env.HC_PRIVATE_TIMER_QA==='1';
 const host=randomUUID(),friend=randomUUID(),a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -118,7 +119,8 @@ test('native timer: two workers race final Ready, rollback/restart, corrupt row 
   now+=60000;
   const pausedSnapshot=await snapshot(liveId);assert.equal(pausedSnapshot.headsUp[0].nextStepAt,null);
   assert.equal((await action(liveId,'friend','paused-clock',view.revision,command)).status,409);
-  adapter=createSharedLeagueRequestAdapter(deps);
+  const safeEngine=makeUntimedTrialEngine({applySharedWorldCommand,projectSharedWorld},'safe');
+  adapter=createSharedLeagueRequestAdapter({...deps,...safeEngine});
   await liveAction('host',{kind:'fixture-resume',fixture:fixtureId});await liveAction('friend',{kind:'fixture-resume',fixture:fixtureId});
   let persisted=await snapshot(liveId),nextDue=persisted.headsUp[0].nextStepAt;
   assert.equal(nextDue,now+4000);now=nextDue;
@@ -126,7 +128,7 @@ test('native timer: two workers race final Ready, rollback/restart, corrupt row 
   // unchanged, then two new requests can safely race the same due identity.
   let failClock=true;
   const faultyStore=createSharedLeaguePostgresStore({async connect(){const c=await pool.connect();return {async query(q,args){if(failClock&&q.startsWith('UPDATE hardwood_private.worlds')&&args[0]===liveId){failClock=false;throw Error('Clock rollback QA');}return c.query(q,args);},release(e){c.release(e)}}}});
-  const faulty=createSharedLeagueRequestAdapter({...deps,store:faultyStore});
+  const faulty=createSharedLeagueRequestAdapter({...deps,...safeEngine,store:faultyStore});
   const clockCommand={kind:'fixture-clock',fixture:fixtureId,due:nextDue};
   assert.equal((await action(liveId,'host','fault-clock',view.revision,clockCommand,faulty)).status,503);
   assert.deepEqual(await snapshot(liveId),persisted);
@@ -160,12 +162,14 @@ test('native timer: two workers race final Ready, rollback/restart, corrupt row 
   let ls=await snapshot(legacyId);
   assert.equal(ls.receiptPolicy,'ledger-v1');assert.equal(ls.receipts.length,128);
   assert.ok(!ls.receipts.some(x=>x.actionId==='old-claim'));
+  assert.equal((await action(legacyId,'host','safe-no-new-live',lv.revision,{kind:'fixture-live',enabled:true})).status,409);
+  assert.deepEqual(await snapshot(legacyId),ls);
   const ancientRetry=await action(legacyId,'host','old-2',2,{kind:'ready',ready:true});
   assert.equal(ancientRetry.status,200);assert.equal(ancientRetry.body.duplicate,true);
   const ancientConflict=await action(legacyId,'host','old-2',lv.revision,{kind:'ready',ready:false});
   assert.equal(ancientConflict.status,409);assert.deepEqual(await snapshot(legacyId),ls);
   // New store instance: exact authoritative lookup survives restart.
-  adapter=createSharedLeagueRequestAdapter({...deps,store:createSharedLeaguePostgresStore(pool)});
+  adapter=createSharedLeagueRequestAdapter({...deps,...safeEngine,store:createSharedLeaguePostgresStore(pool)});
   assert.equal((await action(legacyId,'host','old-2',2,{kind:'ready',ready:true})).body.duplicate,true);
   const fReady=await action(legacyId,'friend','new-friend-ready',lv.revision,{kind:'ready',ready:true});
   assert.equal(fReady.status,200);lv=fReady.body.view;
@@ -177,7 +181,7 @@ test('native timer: two workers race final Ready, rollback/restart, corrupt row 
   ls=await snapshot(legacyId);
   let receiptFault=true;
   const failedReceiptStore=createSharedLeaguePostgresStore({async connect(){const c=await pool.connect();return {async query(q,args){if(receiptFault&&q.startsWith('UPDATE hardwood_private.worlds')&&args[0]===legacyId){receiptFault=false;throw Error('Receipt cache rollback QA');}return c.query(q,args);},release(e){c.release(e)}}}});
-  const receiptFaultAdapter=createSharedLeagueRequestAdapter({...deps,store:failedReceiptStore});
+  const receiptFaultAdapter=createSharedLeagueRequestAdapter({...deps,...safeEngine,store:failedReceiptStore});
   const dayCommand={kind:'day-ready',day:legacyDay,ready:true};
   assert.equal((await action(legacyId,'friend','new-day-b',lv.revision,dayCommand,receiptFaultAdapter)).status,503);
   assert.deepEqual(await snapshot(legacyId),ls);

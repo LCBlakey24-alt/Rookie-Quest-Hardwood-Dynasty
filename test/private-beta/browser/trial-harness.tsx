@@ -9,4 +9,4 @@ const auth:ExistingAccountAuth={
  async signOut(){token=null},
  onSignedOut(){return()=>{}},
 };
-createRoot(document.querySelector('#root')!).render(<PrivateTrialApp auth={auth}/>);
+createRoot(document.querySelector('#root')!).render(<PrivateTrialApp auth={auth} writeMode={new URLSearchParams(location.search).get('mode')==='readonly'?'readonly':'safe'}/>);

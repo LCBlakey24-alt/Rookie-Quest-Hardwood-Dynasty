@@ -21,7 +21,7 @@ try{
   port=config.port;
   const {default:pg}=await import('pg');
   const engine=await import(pathToFileURL(resolve(here,'.build/engine/sharedLeagueWorld.js')).href);
-  const untimed=makeUntimedTrialEngine(engine);
+  const untimed=makeUntimedTrialEngine(engine,config.writeMode);
   service=createPrivateLeagueService({enabled:true,basePath:apiBasePath,serviceOrigin:config.origin,Pool:pg.Pool,database:config.database,auth:config.auth,...untimed,
    onMetrics:counts=>console.info('Private trial metrics',JSON.stringify(counts))});
   server=createPrivateTrialHost({origin:config.origin,publicConfig:config.publicConfig,uiDir:resolve(here,'.build/ui'),service});

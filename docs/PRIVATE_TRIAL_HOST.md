@@ -23,6 +23,7 @@ Health probe path /healthz reports process liveness only. Enabled entry requires
 Required server-only environment (values provisioned by operator, not copied into GitHub/public config):
 
 - HC_PRIVATE_TRIAL_ENABLED=1 only at final approved trial start
+- HC_PRIVATE_TRIAL_WRITE_MODE=readonly (default when absent). Keep this value until reviewed backup/restore and compatible rollback checks pass. Then explicitly choose safe (normal writes, existing started live campaigns only) or live (also allow new live head-to-head campaigns). See [private rollout and rollback](PRIVATE_TRIAL_ROLLOUT.md).
 - HC_PRIVATE_TRIAL_ORIGIN = exact canonical https://<trial-host> origin, no trailing slash/path
 - HC_PRIVATE_TRIAL_PROJECT_REF and HC_PRIVATE_TRIAL_PUBLISHABLE_KEY from dedicated Hardwood project (publishable key is intentionally the only project key exposed)
 - HC_PRIVATE_TRIAL_ALLOWED_ACCOUNT_IDS = JSON array of 1–16 verified invited UUIDs, server only
