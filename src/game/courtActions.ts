@@ -505,7 +505,7 @@ export const courtPlans = {
   },
   iversonCut: {
     name:'Iverson cut',note:'A guard crosses the two elbow screens to catch on the other wing before a high screen.',
-    starts:{lead:S.top,big:S.relb,wing:S.lwing,corner:S.lcor,link:S.lelb},
+    starts:{lead:S.top,big:S.relb,wing:S.lwing,corner:S.rcor,link:S.lelb},
     moves:[['wing',.35,[732,205],'cut'],['wing',1.15,[720,365],'cut',[702,273]],['wing',1.85,[704,422],'run'],['big',1.95,[737,403],'run'],['lead',1.9,S.lslot,'jog']],
     passes:[['lead',1.9,'wing']],screens:[['link','wing',.45,1.1],['big','wing',1.1,1.7],['big','wing',2.15,2.9]],read:2.95,reader:'wing',looks:{under:19,drop:20,trail:15,late:12,hedge:10,switch:10,tag:14},weight:0,
     options:[
