@@ -3,6 +3,21 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.2',
+    title: 'Theme nights and playtest reports',
+    date: '2026-12-25',
+    pages: [{
+      title: 'Club events & feedback',
+      changes: [
+        'Ten optional seasonal and regional theme nights for eligible home fixtures.',
+        'Local holiday markers in the in-game calendar help plan promotions.',
+        'Theme nights cost money and may lose money if attendance or merchandise sales disappoint.',
+        'Report issues from the main menu, club screens and match screens; optionally preview a locally captured clip or attachment.',
+        'Send reports to the private studio inbox where enabled, with download and email fallback. Special-edition kits and 3D arena dressing remain planned.',
+      ],
+    }],
+  },
+  {
     version: '0.1.1',
     title: 'Christmas GM update',
     date: '2026-12-25',

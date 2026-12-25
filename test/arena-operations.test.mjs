@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
 after(() => vite.close());
 const load = name => vite.ssrLoadModule('/src/' + name + '.ts');
-const { openingArena, arenaCapacity, bookArenaNight, closeArenaNight, facilities, facilityKeys, events, installFacility } = await load('game/arenaOperations');
+const { openingArena, arenaCapacity, bookArenaNight, closeArenaNight, facilities, facilityKeys, ordinaryEvents: events, installFacility } = await load('game/arenaOperations');
 const { competitions, leagueKeys, fixturesForLeague } = await load('data/competitions');
 const { runGate, normaliseGateReceipt } = await load('game/matchdayFinance');
 const { worldHeadshotCount, worldAppearance, studioRecipe } = await load('game/careerPortraits');

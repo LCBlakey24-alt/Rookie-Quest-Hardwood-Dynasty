@@ -1,3 +1,4 @@
+import { ReportIssueButton } from './ReportIssue';
 import { useCurrency } from './useCurrency';
 import { objectivePlanFor,currentBoardApplication, type BoardEmployment, type BoardVacancy } from '../game/boardEmployment';
 import type { previewClubAppointment } from '../game/clubAppointment';
@@ -51,6 +52,7 @@ export function EmploymentJobCentre({ board, vacancies, teams, formerClub, nextS
     <div className="gm-setup-bar">
       <button className="secondary-action" onClick={onMenu}>Main menu</button>
       <button className="secondary-action" onClick={onExport}>Export Save</button>
+      <ReportIssueButton screen="Job centre" />
     </div>
     <section className="gm-job gm-job-centre" aria-labelledby="job-centre-heading">
       <header>

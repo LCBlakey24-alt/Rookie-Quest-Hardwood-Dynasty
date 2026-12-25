@@ -1,3 +1,4 @@
+import { ReportIssueButton } from './ReportIssue';
 import { contactTopics, gmContactAvailable, type ContactTopic } from '../game/gmCommunications';
 import { useCurrency } from './useCurrency';
 import { GMFanFeed } from './GMFanFeed';
@@ -50,7 +51,8 @@ export function shortStamp(date: string) {
 const reducedMotion = () => typeof window !== 'undefined' && (document.body.classList.contains('reduced-motion')
   || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export function GMPhone({ homeRef, messages, history, team, games, replayTeams, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, tradeConversation, onTradeAction }: {
+export function GMPhone({ reportScreen, homeRef, messages, history, team, games, replayTeams, staff, clock, dayLabel, onRead, onReply, onVerifyMedia, onMediaReply, onOpenTrade, onOpenTransfers, onOpenContract, onOpenStaff, onOpenInbox, onOpenTalk, market, collegeSeed, worldProgress, onOpenRecruitment, onOpenCollege, onResolveRivalry, onContact, tradeConversation, onTradeAction }: {
+  reportScreen?: string;
   homeRef?: RefObject<((button: HTMLButtonElement) => void) | null>;
   messages: GMMessage[]; history: CareerHistory; team: Team; games: readonly SimulatedGameResult[]; replayTeams?: readonly Team[]; staff: StaffIdentity[]; clock: GMClock; dayLabel: string;
   onOpenTrade: () => void; onOpenContract: () => void; onOpenStaff: () => void; onOpenInbox?: () => void;
@@ -242,6 +244,7 @@ export function GMPhone({ homeRef, messages, history, team, games, replayTeams, 
         {needsReply > 0 && <strong className="gm-phone-action-count" aria-hidden="true">{needsReply} to reply</strong>}
       </button>;
     })}
+    {reportScreen && <ReportIssueButton screen={reportScreen} />}
     <dialog aria-labelledby="gm-phone-title" className="gm-phone-dialog" ref={dialog}>
       <div className="gm-phone-screen" data-app={view}>
         <div className="gm-phone-status">

@@ -7,6 +7,7 @@ import { App } from './App';
 import { AchievementNotice } from './components/Achievements';
 import { matchSteamAchievements } from './game/achievementStore';
 import { GameErrorBoundary } from './components/CrashScreen';
+import { ReportIssueOverlay } from './components/ReportIssue';
 import { watchProblems } from './problemReport';
 import { namedSaveError, readSelectedCareer } from './game/namedSaves';
 import { desktopBridge, desktopStorageProblems, gameStorage } from './game/gameStorage';
@@ -45,6 +46,7 @@ import './styles/interface.css';
 import './styles/console-preview.css';
 import './styles/mobile-landscape.css';
 import './styles/single-screen.css';
+import './styles/report-issue.css';
 
 
 const removeControllerFocus = enableControllerFocus();
@@ -68,6 +70,6 @@ if (new URLSearchParams(window.location.search).has('recovered')) {
   restartNotice = 'The game stopped unexpectedly and has been restarted. Continue carries on from your last checkpoint.';
 }
 void readSelectedCareer().then(
-  (career) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={career} storageNotice={startupNotice} restartNotice={restartNotice} /></GameErrorBoundary><AchievementNotice /></React.StrictMode>),
-  (error) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={null} storageNotice={namedSaveError(error)} restartNotice={restartNotice} /></GameErrorBoundary><AchievementNotice /></React.StrictMode>),
+  (career) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={career} storageNotice={startupNotice} restartNotice={restartNotice} /></GameErrorBoundary><AchievementNotice /><ReportIssueOverlay /></React.StrictMode>),
+  (error) => root.render(<React.StrictMode><GameErrorBoundary><App initialNamed={null} storageNotice={namedSaveError(error)} restartNotice={restartNotice} /></GameErrorBoundary><AchievementNotice /><ReportIssueOverlay /></React.StrictMode>),
 );

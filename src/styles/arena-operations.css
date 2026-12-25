@@ -47,3 +47,14 @@
 :root[data-high-contrast=true] .venue-tour figcaption { position:static;background:black;padding:.5rem }
 :root[data-high-contrast=true] .venue-office>header { background:var(--ui-0) }
 .result-attendance { margin:0; padding:.55rem 1rem; }
+
+.venue-event-chooser {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.3rem 0 .65rem;color:var(--ui-10)}
+.venue-event-chooser select {max-width:100%;min-width:0}
+.venue-promotions .venue-event-preview {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.65rem;align-items:center}
+.venue-event-preview>img {max-height:9rem}
+.venue-event-preview p {margin:.2rem 0 .5rem}
+.venue-theme-banner {display:grid;gap:.3rem;text-align:center;padding:.7rem .5rem;background:#14202b;border:2px solid;min-height:5rem}
+.venue-theme-banner strong {font-size:1.2rem;color:inherit}
+.venue-theme-banner span {font-size:.85rem;color:#fff}
+.arena-theme-night {display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.2rem 0;padding:.3rem .6rem;border:1px solid;background:var(--ui-3);color:var(--ui-11)}
+@media(max-width:540px){.venue-promotions .venue-event-preview {grid-template-columns:1fr}.venue-event-preview>img {max-height:6rem}}

@@ -46,6 +46,7 @@ with sync_playwright() as pw:
         office.evaluate("e => e.scrollIntoView({block: 'center'})")
         office.screenshot(path=path)
     button('Event nights').click()
+    page.get_by_label('Choose event night').select_option('throwback')
     button('Book for $9,375').click()
     expect(office).to_contain_text('$96,875')
     expect(page.get_by_text('Saving career…', exact=True)).to_have_count(0)

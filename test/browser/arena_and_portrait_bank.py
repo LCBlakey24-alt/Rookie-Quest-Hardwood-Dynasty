@@ -29,6 +29,7 @@ with sync_playwright() as pw:
     if dest := os.getenv('ARENA_SCREENSHOT'):
         office.screenshot(path=dest)
     button('Event nights').click()
+    page.get_by_label('Choose event night').select_option('throwback')
     button('Book for £7,500').click()
     expect(office).to_contain_text('£50,500')
     expect(button('Booked for this game')).to_be_disabled()
@@ -63,6 +64,7 @@ with sync_playwright() as pw:
     button('Board & Finance').click()
     expect(receipt).to_have_text(text, use_inner_text=True)
     button('Event nights').click()
+    page.get_by_label('Choose event night').select_option('throwback')
     expect(button('Book for £7,500')).to_be_enabled()
     button('Main menu').click()
     button('Solo Player Career').click()

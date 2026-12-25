@@ -3,13 +3,14 @@ import { roomImage, venueArt, venueImage } from './venueArt';
 import { VenueProjectPanel } from './VenueProjectPanel';
 import { PartnersPanel } from './PartnersPanel';
 import { cameraTerms, changeCameraProject, captureCameras, recordedCameraChoices } from '../game/broadcastEquipment';
-import { fixtureDate } from '../game/fixtureCalendar';
+import { fixtureDate, scheduledRoundDay } from '../game/fixtureCalendar';
+import { eligibleThemes, isThemeNight, themeNights } from '../game/themeNights';
 import { supportFacilities, supportKeys, venueClasses, type VenueSite } from '../game/arenaDevelopment';
 import { useState } from 'react';
 import type { LeagueKey } from '../data/competitions';
 import { clubArena } from '../data/clubCulture';
 import type { Team, Fixture } from '../types/basketball';
-import { arenaCapacity, bookArenaNight, concessionRate, events, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
+import { arenaCapacity, arenaEventPrice, bookArenaNight, concessionRate, events, ordinaryEvents, facilities, facilityKeys, facilityPrice, installFacility, nightlyValue,
   type Arena, type ArenaEvent, type Facility } from '../game/arenaOperations';
 import type { Market } from '../game/sponsorDeals';
 import '../styles/arena-operations.css';
@@ -36,6 +37,13 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
   const cameraDate=(day:number)=>fixtureDate(day,true);
   const booking = arena.booking?.season === season ? arena.booking : undefined;
   const last = arena.last;
+  const fixtureDay = fixture && scheduledRoundDay(league, season, fixture.round);
+  const availableThemes = fixture ? eligibleThemes(team.nation, league, season, fixture.round) : [];
+  const eventChoices: ArenaEvent[] = [...Object.keys(ordinaryEvents) as ArenaEvent[], ...availableThemes];
+  const [themeChoice, setThemeChoice] = useState<ArenaEvent>('family');
+  const selectedEvent = eventChoices.includes(themeChoice) ? themeChoice : eventChoices[0];
+  const eventPrice = arenaEventPrice(selectedEvent, league);
+  const theme = isThemeNight(selectedEvent) ? themeNights[selectedEvent] : undefined;
   const benefit = key === 'seating' ? arenaCapacity(team, league, tier, arena.site.extraSeats).toLocaleString() + ' seats available for each home game.'
     : key === 'concessions' ? money(concessionRate(tier)) + ' in concession income per attending fan.'
     : money(nightlyValue(key, tier)) + ' in ' + incomeLabels[key] + ' per home game.';
@@ -73,20 +81,30 @@ export function ArenaOperationsPanel({ team, league, arena, season, fixture, opp
             {tier > venue.cap ? 'Requires ' + required.name.toLowerCase() : tier === installed ? 'Installed' : tier < installed ? 'Higher level installed'
               : cost > arena.balance ? money(cost - arena.balance) + ' short' : locked ? 'Upgrades currently paused' : 'Install for ' + money(cost)}</button>}</div>
       </article><p className="venue-note">Installations stay with the club across seasons. Prices include every level above your current installation. Home-game income replenishes the arena fund.</p>
-    </div> : tab === 'development' ? <VenueProjectPanel arena={arena} site={arena.site} team={team} league={league} today={today} confidence={confidence} locked={locked} money={money} update={update}/> : <section className="venue-promotions"><p>{fixture ? 'Next regular-season home game · ' + opponent + ' · Round ' + fixture.round : 'No regular-season home games left to book.'}</p>
-      <div>{(Object.keys(events) as ArenaEvent[]).map(id => <article key={id}><img src={art('event-'+id)} alt=""/>
-        <h3>{events[id].name}</h3><p>{events[id].description}</p><button disabled={locked || !fixture || Boolean(booking) || events[id].cost > arena.balance || arena.site.grade < events[id].minGrade}
-          onClick={() => update(a => bookArenaNight(a,fixture,season,team,id))}>{booking?.event === id ? 'Booked for this game'
-            : booking ? 'Another event is booked' : !fixture ? 'No home game available'
-              : arena.site.grade < events[id].minGrade ? 'Requires ' + venueClasses[events[id].minGrade].name.toLowerCase()
-                : events[id].cost > arena.balance ? money(events[id].cost - arena.balance) + ' short'
-                  : locked ? 'Bookings currently paused' : 'Book for ' + money(events[id].cost)}</button></article>)}</div>
+    </div> : tab === 'development' ? <VenueProjectPanel arena={arena} site={arena.site} team={team} league={league} today={today} confidence={confidence} locked={locked} money={money} update={update}/> : <section className="venue-promotions" aria-label="Event nights">
+      <p>{fixture ? 'Next regular-season home game · ' + opponent + ' · ' + (fixtureDay === undefined ? 'Round ' + fixture.round : fixtureDate(fixtureDay, true)) : 'No regular-season home games left to book.'}</p>
+      {booking ? <p role="status"><strong>{events[booking.event].name} booked</strong> · {money(booking.cost ?? events[booking.event].cost)} paid. Sales and costs will be shown after the game. <button disabled>Booked for this game</button></p> : <><label className="venue-event-chooser">Choose event night <select value={selectedEvent} onChange={e => setThemeChoice(e.target.value as ArenaEvent)}>
+        <optgroup label="Any home fixture">{Object.keys(ordinaryEvents).map(id => <option key={id} value={id}>{events[id as ArenaEvent].name}</option>)}</optgroup>
+        {availableThemes.length > 0 && <optgroup label="Local seasonal events">{availableThemes.map(id => <option key={id} value={id}>{events[id].name}</option>)}</optgroup>}
+      </select></label>
+      <article className="venue-event-preview" aria-label={events[selectedEvent].name}>
+        {theme ? <div className="venue-theme-banner" style={{ borderColor: theme.accent, color: theme.accent }}><small>{theme.marker} · OPTIONAL THEME</small><strong>{events[selectedEvent].name}</strong><span>{team.name}</span></div> : <img src={art('event-'+selectedEvent)} alt=""/>}
+        <div><h3>{events[selectedEvent].name}</h3><p>{events[selectedEvent].description}</p>
+          {theme && <p>Estimated extra local interest (+{Math.round(theme.demand*100)}% of base fan pool before ticket-price and capacity limits). Actual attendance and merchandise uptake vary; a themed night can lose money. Match kits and existing sponsor commitments remain unchanged.</p>}
+          <button className="venue-buy" disabled={locked || !fixture || eventPrice > arena.balance || arena.site.grade < events[selectedEvent].minGrade}
+            onClick={() => update(a => bookArenaNight(a,fixture,season,team,selectedEvent,league))}>{!fixture ? 'No home game available'
+              : arena.site.grade < events[selectedEvent].minGrade ? 'Requires ' + venueClasses[events[selectedEvent].minGrade].name.toLowerCase()
+                : eventPrice > arena.balance ? money(eventPrice-arena.balance) + ' short'
+                  : locked ? 'Bookings currently paused' : 'Book for ' + money(eventPrice)}</button>
+        </div>
+      </article>
+      <p>{availableThemes.length ? 'Seasonal themes match the club location and the game’s date (within seven days of an observance).' : 'No seasonal theme falls close to this fixture’s date. Ordinary events remain available.'}</p></>}
       <p>One event per home game. The fee comes out now. Sales are revealed at the final buzzer and can fall short of the fee.</p></section>}
     {tab === 'events' && Boolean(arena.eventHistory?.length) && <details className="venue-history"><summary>Event results ({arena.eventHistory!.length})</summary>
       <ol>{arena.eventHistory!.slice().reverse().map(r => <li key={r.season + '/' + r.fixtureId}>
-        Season {r.season} · {events[r.event!].name} · {money(r.returns)} sales · {money(r.returns-events[r.event!].cost)} profit
+        Season {r.season} · {events[r.event!].name} · {money(r.returns)} sales · {money(r.returns-(r.eventCost ?? events[r.event!].cost))} profit
       </li>)}</ol></details>}
     {last && <footer aria-label="Last arena night"><strong>Last arena night</strong> · {last.attendance.toLocaleString()} fans · {money(last.operations)} facility income{last.partners ? ` · ${money(last.partners)} from sponsors` : ''}
-      {last.event && <> · {events[last.event].name} · {money(last.returns)} sales · {money(last.returns-events[last.event].cost)} event profit</>}</footer>}
+      {last.event && <> · {events[last.event].name} · {money(last.returns)} sales · {money(last.returns-(last.eventCost ?? events[last.event].cost))} event profit</>}</footer>}
   </section>;
 }

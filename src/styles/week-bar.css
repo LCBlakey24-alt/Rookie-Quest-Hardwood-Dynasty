@@ -133,3 +133,5 @@ html:is([data-text-size="150"], [data-text-size="200"]):has(.gm-continue-dock) {
   body.density-tv .gm-continue-dock { position: relative; inset: auto; box-shadow: none; }
   body.density-tv .gm-continue-dock .primary-action.gm-continue { width: auto; min-height: 0; border-radius: 0; }
 }
+
+.gm-calendar .gm-calendar-holiday {font-size:.72rem;white-space:normal;line-height:1.12;font-weight:700}

@@ -75,3 +75,20 @@ test('condensed league fixtures use rounds and prep slots instead of weeks or we
   assert.equal(live.days[1].weekday, 'Prep slot 1');
   assert.equal(live.note, 'Match in progress');
 });
+
+test('holiday labels use real in-game dates and local club region without changing schedule', () => {
+  const dated = buildClubCalendar({ ...input, season:1, league:'BSBL', fixture:{...fixture,round:5} });
+  const halloween = dated.days.find(d=>d.holidays.some(h=>h.name==='Halloween'));
+  // Round dates can leave the holiday on the following fixture week; inspect all early weeks, not a guessed calendar.
+  const weeks = Array.from({length:8},(_,i)=>buildClubCalendar({...input,season:1,league:'BSBL',fixture:{...fixture,round:i+1}}));
+  const found = halloween ?? weeks.flatMap(w=>w.days).find(d=>d.holidays.some(h=>h.name==='Halloween'));
+  assert.ok(found);
+  assert.equal(new Date(found.date*86400000).toISOString().slice(0,10),'2026-10-31');
+  const canadian = {...team,nation:'Canada'};
+  const date=Date.UTC(2026,9,8)/86400000;
+  const hint = buildClubCalendar({...input,season:1,league:'NABL',mode:'fixture',team:canadian,today:date});
+  assert.equal(hint.holidayHint.name,'Thanksgiving');
+  assert.equal(hint.holidayHint.date,Date.UTC(2026,9,12)/86400000);
+  const american = buildClubCalendar({...input,season:1,league:'NABL',mode:'fixture',team:{...team,nation:'United States'},today:date});
+  assert.equal(american.holidayHint,undefined);
+});

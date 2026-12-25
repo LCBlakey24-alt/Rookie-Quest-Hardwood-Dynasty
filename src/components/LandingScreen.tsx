@@ -4,6 +4,7 @@ import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
 import { clubThemeProperties } from '../game/clubTheme';
+import { ReportIssueButton } from './ReportIssue';
 import { TeamLogo } from './TeamLogo';
 import { ClubWordmark } from './ClubWordmark';
 import { ControllerHints } from './ControllerHints';
@@ -241,7 +242,7 @@ export function LandingScreen(props: LandingProps) {
       </div>}
       <div className="gm-title-frame" inert={intro} style={props.current ? clubThemeProperties(props.current.team) : undefined}>
         <header className="hd-studio-bar"><StudioSignature />
-          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Champions'}</span></div>
+          <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><ReportIssueButton screen={page === 'title' ? 'Main menu' : page} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Champions'}</span></div>
         </header>
         {page === 'title' ? <div className="hd-launch-layout">
           <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
