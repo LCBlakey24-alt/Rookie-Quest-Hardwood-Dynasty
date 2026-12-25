@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Info, UserRound, LockKeyhole, BriefcaseBusiness, UsersRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
@@ -105,6 +105,8 @@ export function LandingScreen(props: LandingProps) {
   const locked = useRef(false);
   const focus = useRef<HTMLElement>(null);
   const skipIntro = useRef<HTMLButtonElement>(null);
+  const introLogo = useRef<HTMLDivElement>(null);
+  const menuLogo = useRef<HTMLDivElement>(null);
   const titleReturn = useRef<TitlePage | 'new' | null>(props.fromSetup ? 'new' : null);
   const choiceReturn = useRef<string | null>(null);
   const feedbackField = useRef<HTMLTextAreaElement>(null);
@@ -120,9 +122,31 @@ export function LandingScreen(props: LandingProps) {
     const finish = () => setIntro(false);
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const reduced = () => { if (media.matches) finish(); };
-    const timer = window.setTimeout(finish, 2700);
+    const timer = window.setTimeout(finish, 3400);
     media.addEventListener('change', reduced);
     return () => { window.clearTimeout(timer); media.removeEventListener('change', reduced); };
+  }, [intro]);
+
+  // Target the actual final title image, not an assumed desktop coordinate.
+  useLayoutEffect(() => {
+    if (!intro) return;
+    const measure = () => {
+      const frame = introLogo.current;
+      const target = menuLogo.current?.querySelector<HTMLImageElement>('.hd-wordmark-logo');
+      if (!frame || !target) return;
+      const from = frame.getBoundingClientRect(), to = target.getBoundingClientRect();
+      if (!from.width || !from.height || !to.width || !to.height) return;
+      frame.style.setProperty('--hd-logo-x', `${to.left + to.width / 2 - from.left - from.width / 2}px`);
+      frame.style.setProperty('--hd-logo-y', `${to.top + to.height / 2 - from.top - from.height / 2}px`);
+      frame.style.setProperty('--hd-logo-scale', String(Math.min(to.width / from.width, to.height / from.height)));
+    };
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : undefined;
+    if (introLogo.current) observer?.observe(introLogo.current);
+    const target = menuLogo.current?.querySelector('.hd-wordmark-logo');
+    if (target) observer?.observe(target);
+    window.addEventListener('resize', measure);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, [intro]);
 
   useEffect(() => {
@@ -228,13 +252,18 @@ export function LandingScreen(props: LandingProps) {
         <div className="hd-opening-studio">
           <svg className="hd-opening-court" viewBox="0 0 600 330" fill="none" aria-hidden="true">
             <g stroke="currentColor" strokeWidth="1.2">
-              <rect x="16" y="16" width="568" height="298" />
-              <path d="M300 16v298M16 118h105v94H16m568-94H479v94h105M16 40h48a134 134 0 0 1 0 250H16m568-250h-48a134 134 0 0 0 0 250h48" />
-              <circle cx="300" cy="165" r="37" /><circle cx="121" cy="165" r="32" /><circle cx="479" cy="165" r="32" />
+              <rect pathLength="1" x="16" y="16" width="568" height="298" />
+              <path pathLength="1" d="M300 16v298M16 118h105v94H16m568-94H479v94h105M16 40h48a134 134 0 0 1 0 250H16m568-250h-48a134 134 0 0 0 0 250h48" />
+              <circle pathLength="1" cx="300" cy="165" r="37" /><circle pathLength="1" cx="121" cy="165" r="32" /><circle pathLength="1" cx="479" cy="165" r="32" />
             </g>
           </svg>
           <StudioSignature />
           <span className="hd-presents">Presents</span>
+        </div>
+        <div className="hd-opening-logo-stage" aria-hidden="true">
+          <div className="hd-opening-logo-frame" ref={introLogo}>
+            <img src={`${import.meta.env.BASE_URL}branding/hardwood-champions/hardwood-champions-tagline-dark.svg`} width="1752" height="630" alt="" />
+          </div>
         </div>
         <button className="hd-skip" data-controller-back ref={skipIntro} onClick={() => setIntro(false)}>
           Skip intro <ChevronsRight size={16} aria-hidden="true" />
@@ -245,7 +274,7 @@ export function LandingScreen(props: LandingProps) {
           <div className="hd-studio-actions"><ControllerHints back={page !== 'title'} /><ReportIssueButton screen={page === 'title' ? 'Main menu' : page} /><span className="hd-mode-label">{page === 'title' ? 'Career modes' : 'Hardwood Champions'}</span></div>
         </header>
         {page === 'title' ? <div className="hd-launch-layout">
-          <div className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
+          <div ref={menuLogo} className={`hd-launch-command${intro ? ' hd-opening-game' : ''}`}>
             <GameWordmark tagline />
             <section className="gm-title-menu" aria-label="Main menu">
               <h2 className="hd-mode-heading">GM Mode <small>Available now</small></h2>

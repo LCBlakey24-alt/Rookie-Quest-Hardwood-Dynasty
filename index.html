@@ -9,6 +9,16 @@
     <link rel="apple-touch-icon" href="%BASE_URL%art/hardwood-dynasty-192.png" />
     <link rel="manifest" href="%BASE_URL%site.webmanifest" />
     <title>Hardwood Champions</title>
+    <style>
+      .hd-boot { position:fixed; inset:0; display:grid; place-content:center; justify-items:center; gap:.85rem;
+        box-sizing:border-box; padding:1rem; background:radial-gradient(ellipse at 50% 45%,#20292b,#0a1116 70%);
+        color:#faf4e7; font-family:system-ui,sans-serif; text-align:center; overflow:hidden; }
+      .hd-boot img { width:clamp(48px,12vmin,94px); height:auto; }
+      .hd-boot strong { font-size:clamp(1.4rem,3vw,2.35rem); line-height:1.2; }
+      .hd-boot span { color:#e3d6c4; font-size:clamp(1rem,1.55vw,1.25rem); }
+      .hd-boot progress { width:min(15rem,65vw); height:.35rem; accent-color:#efbc88; }
+      .hd-boot p { margin:0; }
+    </style>
   </head>
   <body>
     <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
@@ -17,7 +27,15 @@
         <filter id="hd-tint-cool" color-interpolation-filters="sRGB"><feColorMatrix values=".92 0 0 0 0  0 .98 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
       </defs>
     </svg>
-    <div id="root"></div>
+    <div id="root">
+      <main class="hd-boot" aria-label="Game startup">
+        <img src="%BASE_URL%branding/hardwood-dynasty/rookie-quest-games-symbol.svg" alt="" width="512" height="512" />
+        <strong>Rookie Quest Games</strong><span>Hardwood Champions</span>
+        <p role="status">Opening career storage…</p>
+        <progress aria-label="Loading game"></progress>
+        <noscript><p>JavaScript is required to run the game.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -59,6 +59,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/mode_locks.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/release_notes.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/startup_intro.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/report_issue.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/sponsor_fixed_terms.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/theme_nights.py
@@ -108,6 +109,14 @@ jobs:
           curl --fail --silent http://127.0.0.1:4174/ >/dev/null
           SOLO_CAREER_QA=1 GAME_URL=http://127.0.0.1:4174 python -u test/browser/career_navigation_followup.py
 
+      - name: Keep startup title previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Startup-Previews
+          path: /tmp/hardwood-startup-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload fictional roster viewport screenshots
         if: always()
         uses: actions/upload-artifact@v4
