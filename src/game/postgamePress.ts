@@ -1,3 +1,4 @@
+import { privatePlayerContactAllowed } from './youthContactPolicy';
 import type { Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import type { PlayerBoxScore, SimulatedGameResult } from './simulateGame';
@@ -19,7 +20,7 @@ export function mediaProfile(id: string) {
 export type PressNote = {
   id: string; season: number; game: number; clubId: string; opponent: string; score: string;
   question: string; quote: string;
-  reaction?: { playerId: string; playerName: string; change: number; message: string };
+  reaction?: { playerId: string; playerName: string; change: number; message: string; adultContactVerified?:true };
 };
 export function pressNotes(history: CareerHistory): PressNote[] {
   const archive = history.gmCommunications?.press;
@@ -134,13 +135,13 @@ export function takeQuestion(history: CareerHistory, season: number, team: Team,
   const note: PressNote = { id, season, game: gameNumber, clubId: team.id, opponent: opponent.name,
     score: brief.score, question: brief.question, quote: answer.text };
   let trust = comm?.trust;
-  if (player && team.roster.some(p => p.id === player.playerId && p.name === player.playerName)) {
+  if (player && team.roster.some(p => p.id === player.playerId && p.name === player.playerName && privatePlayerContactAllowed(p))) {
     const { playerId, playerName } = player;
     const [delta, message] = response(playerId, answer.angle);
     const old = trust?.[playerId];
     const before = Number.isFinite(old) ? old! : 0;
     const value = Math.max(-30, Math.min(30, before + delta));
-    note.reaction = { playerId, playerName, message, change: value - before };
+    note.reaction = { playerId, playerName, message, adultContactVerified:true, change: value - before };
     trust = { ...trust, [playerId]: value };
   }
   const next: CareerHistory = { ...history, gmCommunications: { ...comm, trust,

@@ -53,10 +53,10 @@ test('player milestones include only recorded appearances with this club', () =>
   assert.deepEqual([0,10,28,100,888,1499,1500].map(nextTarget), [10,25,50,250,1000,1500,2000]);
 });
 
-function interview(profile, trust = 0) {
+function interview(profile, trust = 0, age = 25) {
   const id = Array.from({length:100}, (_,i) => 'p' + i).find(id => mediaProfile(id).label === profile);
   assert.ok(id);
-  const subject = { ...team, roster:[{ id, name:player.playerName }] };
+  const subject = { ...team, roster:[{ id, name:player.playerName, age }] };
   const result = { ...game, homeBoxScore:[{ ...player, playerId:id }], awayBoxScore:[{ ...player, teamId:rival.id, points:50 }] };
   const input = { ...history, gmCommunications:{trust:{ [id]:trust }, read:['earlier']} };
   const answer = takeQuestion(input,season,subject,rival,result,book,'focus');
@@ -111,4 +111,15 @@ test('the press desk asks about the actual double-double and result, including a
   assert.match(question({ points:12, assists:3, rebounds:14 }), /12 points and 14 rebounds.*today’s 18-point loss/);
   assert.match(question({ points:0, assists:1, rebounds:0 }), /with 1 assist\./);
   assert.match(question({ rebounds:10 }), /a triple-double/);
+});
+
+// The public press answer is allowed, but the private reaction requires verified adulthood.
+test('public press statements never generate a private youth or age-unverified reaction',()=>{
+ for(const age of [17,null,NaN]){
+  const result=interview('Big stage',0,age);
+  const note=pressNotes(result.history)[0];
+  assert.ok(note.quote);assert.equal(note.reaction,undefined);
+  assert.equal(result.history.gmCommunications.trust[result.id],0);
+  assert.equal(gmMessages(result.history,result.subject,{season,day:2,clubGamesPlayed:1}).some(m=>m.id===note.id),false);
+ }
 });

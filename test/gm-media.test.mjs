@@ -51,3 +51,15 @@ test('a departed player cannot receive a private interaction or named correction
   assert.equal(resolveMediaCase(verified, departed, wednesday, 'correction'), verified);
   assert.equal(resolveMediaCase(verified, departed, wednesday, 'none').mediaCase.decision.reply, 'none');
 });
+
+test('protected players never get a new camp scandal or a private media-case response, even after aging up',()=>{
+ for(const age of [17,18,undefined]){
+  const protectedTeam={...team,roster:team.roster.map(p=>p.id===player.id?{...p,age}:p)};
+  assert.equal(openCampMediaCase(history,protectedTeam,2,'Elsie Ward'),history);
+  const saved=verifyMediaCase(story,wednesday);
+  assert.equal(resolveMediaCase(saved,protectedTeam,wednesday,'private'),saved);
+  assert.equal(resolveMediaCase(saved,protectedTeam,wednesday,'correction'),saved);
+  assert.equal(gmMessages(saved,protectedTeam,wednesday).some(m=>m.mediaLink),false);
+  assert.equal(resolveMediaCase(saved,protectedTeam,wednesday,'none').mediaCase.decision.reply,'none');
+ }
+});

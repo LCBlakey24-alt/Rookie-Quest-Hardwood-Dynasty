@@ -67,6 +67,7 @@ import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
 import { IberianPyramidPanel } from './components/IberianPyramidPanel';
 import { BritishAcademy } from './components/BritishAcademy';
+import { requestYouthReview,type YouthReviewTopic } from './game/youthContactPolicy';
 import { reviewAcademyGuardian } from './game/academyGuardians';
 import { academyFor, academyNamesFor, academyPathway, promoteAcademyProspect, scoutAcademyProspect } from './game/britishAcademy';
 import { iberianMembership } from './game/iberianPyramid';
@@ -723,6 +724,10 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   },[titleToast]);
   const room = roomState(careerHistory.gmCommunications, selectedTeam, currentSeason);
   const requests = selectedTeam.roster.filter(p => room.players[p.id]?.request).map(p => p.id);
+  function handleYouthReview(id:string,topic:YouthReviewTopic){
+    if(simulationLock.current||pendingMatch)return;
+    setCareerHistory(history=>requestYouthReview(history,selectedTeam,phoneClock,id,topic)??history);
+  }
   function openTalk(id: string) {
     setTalkTarget(id);
     setActiveView('Dressing room');
@@ -2461,6 +2466,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
             onOpenInbox={() => setActiveView('Inbox')}
             onVerifyMedia={() => setCareerHistory((history) => verifyMediaCase(history, phoneClock))}
             onMediaReply={(reply) => setCareerHistory((history) => resolveMediaCase(history, selectedTeam, phoneClock, reply))}
+            onYouthReview={handleYouthReview}
             onContact={(id,topic)=>{
               const next=startGMContact(careerHistory, selectedTeam, routine.department,phoneClock,id,topic);
               if(next){setCareerHistory(next.history);setSelectedTeamState(next.team);}
@@ -2697,7 +2703,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Dressing room' && <DressingRoom
           key={selectedTeam.id} team={selectedTeam} history={careerHistory} room={room}
           selectedId={talkTarget} onSelect={setTalkTarget} blocked={Boolean(pendingMatch) || isSimulating} canPlay={preparationDue}
-          onTalk={handlePlayerTalk} onStyleTalk={handlePlayerStyleTalk} assignedRoles={tactics.playerRoles} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
+          onYouthReview={handleYouthReview} onTalk={handlePlayerTalk} onStyleTalk={handlePlayerStyleTalk} assignedRoles={tactics.playerRoles} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
           onMarket={tradeWindowOpen(tradeContext) ? openTransferMarket : undefined}
           onTrade={tradeWindowOpen(tradeContext) ? id => {
             setTradePrefill({ outgoingId: id, incomingId: '', rivalId: '', offerNumber: 0 });

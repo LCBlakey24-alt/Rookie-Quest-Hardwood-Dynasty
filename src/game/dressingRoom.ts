@@ -1,6 +1,7 @@
 import { managerTalkTrust } from './managerProfile';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
+import { adultAtRecordedSeason,privatePlayerContactAllowed } from './youthContactPolicy';
 import type { GMCommunications, GMMessage } from './gmCommunications';
 import { offensiveRoles, preferredOffensiveRole, type OffensiveRole } from './playerSkills';
 import { coachStyleResponse, preferenceLabel, persuasionApproaches, type StyleApproach } from './playerRoleFit';
@@ -108,7 +109,7 @@ export function roomMessages(history: CareerHistory, team: Team): GMMessage[] {
   return roomState(c, team, c.room.season).events.filter(e =>
     ['kept', 'missed', 'request', 'withdrawn', 'bond', 'split'].includes(e.kind)).slice(0, 12).flatMap(e => {
     const player = team.roster.find(p => p.id === e.playerId);
-    return player ? [{ id: e.id, channel: 'Email' as const, sender: player.name,
+    return player&&adultAtRecordedSeason(player,c.room!.season,e.season) ? [{ id: e.id, channel: 'Email' as const, sender: player.name,
       date: 'Season ' + e.season + ' · Game ' + e.game, subject: e.subject, body: e.body, meetingLink: player.id }] : [];
   });
 }
@@ -153,7 +154,7 @@ export function holdTalk(team: Team, history: CareerHistory, season: number, gam
   serial: number, canPlay: boolean, partnerId?: string) {
   const p = team.roster.find(x => x.id === id);
   const room = roomState(history.gmCommunications, team, season);
-  if (!p || serial !== room.serial || room.season !== season) return null;
+  if (!p || !privatePlayerContactAllowed(p) || serial !== room.serial || room.season !== season) return null;
   const row = room.players[id] ?? { recent: [] };
   const tx = changes(team, history.gmCommunications, room, game);
   const outlook = playerPersonality(p);
@@ -190,7 +191,7 @@ export function holdTalk(team: Team, history: CareerHistory, season: number, gam
 export function discussOffensiveStyle(team:Team,history:CareerHistory,season:number,game:number,id:string,target:OffensiveRole,
   approach:StyleApproach,serial:number) {
   const player=team.roster.find(p=>p.id===id),room=roomState(history.gmCommunications,team,season);
-  if(!player||player.contract?.yearsRemaining===0||serial!==room.serial||!offensiveRoles.includes(target)||
+  if(!player||!privatePlayerContactAllowed(player)||player.contract?.yearsRemaining===0||serial!==room.serial||!offensiveRoles.includes(target)||
     !Object.hasOwn(persuasionApproaches,approach)||target===preferredOffensiveRole(player))return null;
   const row=room.players[id]??{recent:[]};
   if(row.request||row.pledge||talkCooldown(room,id))return null;
