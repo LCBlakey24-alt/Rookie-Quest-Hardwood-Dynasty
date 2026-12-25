@@ -35,3 +35,8 @@
  .private-status{font-size:.76rem}
 }
 @media(max-width:650px) and (orientation:portrait){.private-access-grid,.private-managers,.private-invites,.private-fixtures,.private-tactics{grid-template-columns:1fr}.private-tabs button{flex:1 1 30%}.private-actions label{flex:1 1 100%}}
+
+.private-rotation{display:grid;gap:.2rem}.private-rotation>div{display:flex;align-items:center;gap:.4rem;min-width:0}.private-rotation>div>span{flex:1 1 35%;min-width:0}.private-rotation label{flex:1 1 24%;min-width:0}.private-rotation input{max-width:5rem}.private-rotation select{max-width:13rem}
+@media(max-height:500px) and (orientation:landscape){.private-rotation>div>span{font-size:.8rem}.private-rotation label{font-size:.72rem}}
+
+.private-club-head{justify-content:space-between}

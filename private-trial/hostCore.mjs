@@ -41,13 +41,17 @@ export function makeUntimedTrialEngine({applySharedWorldCommand,projectSharedWor
  if(typeof applySharedWorldCommand!=='function'||typeof projectSharedWorld!=='function')throw Error('Compiled engine required');
  return {
   applyCommand(state,actorId,actionId,revision,command,now){
+   if(command?.kind==='send-message'||command?.kind==='block-manager')return {ok:false,reason:'Manager messaging is unavailable in this private trial',state};
    if(command?.kind==='timed-days'||(state.timedDays&&(command?.kind==='start'||state.phase!=='lobby')))
     return {ok:false,reason:'Timed days are unavailable in this private trial',state};
    return applySharedWorldCommand(state,actorId,actionId,revision,command,now);
   },
   projectWorld(state,actorId){
    if(state.timedDays&&state.phase!=='lobby')throw Error('Timed world unavailable in untimed trial');
-   return projectSharedWorld(state,actorId);
+   const view=projectSharedWorld(state,actorId);
+   if(!view)return view;
+   const {managerContact:_privateContact,...safeView}=view;
+   return safeView;
   },
   // A mistaken scheduler call cannot settle a timed date in this host.
   advanceExpired(state){return {ok:false,reason:'Timed days disabled',state}},
