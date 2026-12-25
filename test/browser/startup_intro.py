@@ -1,0 +1,46 @@
+"""HTML startup, animated title handoff and accessible skip/reduced motion."""
+import os
+from playwright.sync_api import expect, sync_playwright
+URL=os.getenv('GAME_URL','http://127.0.0.1:4173')
+os.makedirs('/tmp/hardwood-startup-previews',exist_ok=True)
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+    for w,h in [(1280,720),(1920,1080),(844,390),(390,844)]:
+        boot=browser.new_page(viewport={'width':w,'height':h},java_script_enabled=False)
+        boot.goto(URL)
+        expect(boot.get_by_role('main',name='Game startup')).to_be_visible()
+        expect(boot.get_by_role('status')).to_have_text('Opening career storage…')
+        expect(boot.get_by_role('progressbar',name='Loading game')).to_be_visible()
+        assert boot.locator('.hd-boot img').evaluate('(el)=>el.complete&&el.naturalWidth>0')
+        if w==1280: boot.screenshot(path='/tmp/hardwood-startup-previews/loading.png')
+        boot.close()
+        page=browser.new_page(viewport={'width':w,'height':h},reduced_motion='no-preference')
+        errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(URL,wait_until='domcontentloaded')
+        skip=page.get_by_role('button',name='Skip intro')
+        expect(skip).to_be_visible()
+        expect(skip).to_be_focused()
+        expect(page.locator('.hd-opening-court rect')).to_have_attribute('pathLength','1')
+        assert page.locator('.hd-opening-logo-frame').evaluate("(el)=>el.style.getPropertyValue('--hd-logo-scale') !== ''")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+        if w>=844: assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1")
+        new=page.get_by_role('button',name='New GM Career',exact=True)
+        if w==1280:
+            page.wait_for_timeout(750)
+            page.screenshot(path='/tmp/hardwood-startup-previews/studio.png')
+            page.wait_for_timeout(1200)
+            page.screenshot(path='/tmp/hardwood-startup-previews/reveal.png')
+            expect(new).to_be_focused(timeout=7000)
+            page.screenshot(path='/tmp/hardwood-startup-previews/menu.png')
+        else:
+            skip.click(); expect(new).to_be_focused()
+        expect(page.locator('.hd-opening')).to_have_count(0)
+        assert not errors,errors
+        page.close()
+        reduced=browser.new_page(viewport={'width':w,'height':h},reduced_motion='reduce')
+        reduced.goto(URL)
+        expect(reduced.get_by_role('button',name='New GM Career',exact=True)).to_be_visible()
+        expect(reduced.locator('.hd-opening')).to_have_count(0)
+        reduced.close()
+        print(f'{w}x{h}: branded startup, title handoff, skip and reduced-motion passed.')
+    browser.close()

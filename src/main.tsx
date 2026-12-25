@@ -56,7 +56,7 @@ const stopWatchingProblems = watchProblems();
 if (import.meta.hot) import.meta.hot.dispose(() => { removeControllerFocus(); removeSound(); stopWatchingProblems(); });
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
-root.render(<main className="landing-screen"><p role="status">Opening career storage…</p></main>);
+// Keep the branded HTML startup screen visible until career storage resolves.
 // Desktop builds load their save files once here; report anything unreadable.
 let startupNotice: string | undefined;
 if (desktopBridge()) {

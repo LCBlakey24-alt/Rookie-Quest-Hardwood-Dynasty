@@ -3,6 +3,19 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.7',
+    title: 'Studio opening and loading screen',
+    date: '2026-12-25',
+    pages: [{
+      title: 'Game startup',
+      changes: [
+        'A branded loading screen appears before the game and saved career are ready.',
+        'Animated court markings introduce the studio; the game logo then draws in and settles into the title menu.',
+        'Skip intro, reduced motion and controller navigation remain available.',
+      ],
+    }],
+  },
+  {
     version: '0.1.6',
     title: 'Staff ranks and contract demands',
     date: '2026-12-25',
