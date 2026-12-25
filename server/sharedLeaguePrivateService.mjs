@@ -47,22 +47,25 @@ export async function verifyPrivateLeagueRole(pool,expectedUser){
    " CASE WHEN to_regrole('hardwood_shared_provisioner') IS NULL THEN false ELSE pg_has_role(current_user,to_regrole('hardwood_shared_provisioner'),'MEMBER') END AS provisioner_member,"+
    " has_any_column_privilege(current_user,'hardwood_private.worlds','INSERT') AS world_insert,"+
    " has_table_privilege(current_user,'hardwood_private.worlds','DELETE') AS world_delete,"+
-   " has_table_privilege(current_user,'hardwood_private.worlds','SELECT') AS world_select"+
+   " has_table_privilege(current_user,'hardwood_private.worlds','SELECT') AS world_select,"+
+   " (has_column_privilege(current_user,'hardwood_private.worlds','id','UPDATE') OR has_column_privilege(current_user,'hardwood_private.worlds','host_id','UPDATE')) AS identity_update,"+
+   " (has_table_privilege(current_user,'hardwood_private.memberships','DELETE') OR has_table_privilege(current_user,'hardwood_private.action_receipts','DELETE') OR has_any_column_privilege(current_user,'hardwood_private.action_receipts','UPDATE') OR has_table_privilege(current_user,'hardwood_private.fixture_settlements','DELETE') OR has_any_column_privilege(current_user,'hardwood_private.fixture_settlements','UPDATE')) AS ledger_mutation"+
    " FROM pg_roles WHERE rolname=current_user");
   const row=r.rows?.[0];
   if(r.rows?.length!==1||!row||row.login!==expectedUser||row.rolsuper!==false||row.rolbypassrls!==false||row.rolcreaterole!==false||
     row.rolcreatedb!==false||row.rolreplication!==false||row.server_member!==true||row.provisioner_member!==false||
-    row.world_insert!==false||row.world_delete!==false||row.world_select!==true)throw Error('Configured login is not the restricted private server role');
+    row.world_insert!==false||row.world_delete!==false||row.world_select!==true||row.identity_update!==false||row.ledger_mutation!==false)throw Error('Configured login is not the restricted private server role');
   return true;
  }catch(e){discard=e;throw e;}finally{c.release(discard);}
 }
 /** Operator supplies a pinned Pool constructor, reviewed secrets/TLS CA, and
  * trusted mounted HTTPS route. Explicit startScheduler() is separate from HTTP.
  * Never mount publicly or use the test Auth fetch with real accounts. */
-export function createPrivateLeagueService({enabled=false,basePath,Pool,database,auth,applyCommand,projectWorld,advanceExpired,now=Date.now,onMetrics=()=>{},rateLimits={}}={}){
+export function createPrivateLeagueService({enabled=false,basePath,serviceOrigin,Pool,database,auth,applyCommand,projectWorld,advanceExpired,now=Date.now,onMetrics=()=>{},rateLimits={}}={}){
  if(enabled!==true)return {handle:async()=>reply(404,'Private league unavailable'),async startScheduler(){return false},stop:async()=>{},pollOnce:async()=>({disabled:true})};
  if(typeof basePath!=='string'||!/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+$/i.test(basePath)||typeof Pool!=='function'||
    typeof applyCommand!=='function'||typeof projectWorld!=='function'||typeof advanceExpired!=='function'||typeof now!=='function')throw Error('Explicit private server configuration required');
+ let origin;try{const parsed=new URL(serviceOrigin);if(parsed.protocol!=='https:'||parsed.origin!==serviceOrigin||parsed.pathname!=='/'||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error('invalid origin');origin=parsed.origin;}catch{throw Error('Explicit canonical HTTPS service origin required');}
  const opts=privateLeaguePoolOptions(database,auth?.projectRef);
  const guard=createPrivateLeagueRequestGuard({...rateLimits,now});
  let pool,runtime,poller;
@@ -86,7 +89,7 @@ export function createPrivateLeagueService({enabled=false,basePath,Pool,database
    if(closed)return reply(503,'Private league unavailable');
    try{
     const url=new URL(request.url);
-    if(url.protocol!=='https:'||!(url.pathname===basePath+'/worlds'||url.pathname.startsWith(basePath+'/worlds/')))return reply(404,'Private league unavailable');
+    if(url.origin!==origin||!(url.pathname===basePath+'/worlds'||url.pathname.startsWith(basePath+'/worlds/')))return reply(404,'Private league unavailable');
     const lease=guard.enter(trustedPeerKey);
     if(lease.status!==200)return reply(lease.status,lease.status===429?'Too many private league requests':lease.status===403?'Private league unavailable':'Private league busy; retry shortly',lease.retryAfter?{'Retry-After':String(lease.retryAfter)}:{});
     try{

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dueSharedLeagueJobs,createSharedLeagueDeadlinePoller} from '../server/sharedLeagueDeadlinePoller.mjs';
-import {privateLeaguePoolOptions,createPrivateLeagueRequestGuard,createPrivateLeagueService} from '../server/sharedLeaguePrivateService.mjs';
+import {privateLeaguePoolOptions,createPrivateLeagueRequestGuard,createPrivateLeagueService,verifyPrivateLeagueRole} from '../server/sharedLeaguePrivateService.mjs';
 const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const ref='abcdefghijklmnopqrst';
 const db={host:'db.'+ref+'.supabase.co',database:'postgres',user:'hardwood_private_login',password:'synthetic-only',ca:'-----BEGIN CERTIFICATE-----\nsynthetic-only\n-----END CERTIFICATE-----'};
@@ -57,12 +57,28 @@ test('bounded trusted-peer/global/concurrency limit and backwards clock cannot r
 });
 test('opt-in service denies unsecured/untrusted/rate-limited peers and never starts timer implicitly',async()=>{
  let created=0,ended=0,queries=0;
- class FakePool{constructor(opts){created++;assert.equal(opts.ssl.rejectUnauthorized,true)}on(){}async connect(){return {async query(sql,args){if(sql.includes('FROM pg_roles'))return {rows:[{login:db.user,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,server_member:true,provisioner_member:false,world_insert:false,world_delete:false,world_select:true}]};queries++;assert.match(sql,/WHERE m\.account_id=\$1/);assert.deepEqual(args,[a,null]);return {rows:[]}},release(){}}}async end(){ended++}}
+ class FakePool{constructor(opts){created++;assert.equal(opts.ssl.rejectUnauthorized,true)}on(){}async connect(){return {async query(sql,args){if(sql.includes('FROM pg_roles'))return {rows:[{login:db.user,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,server_member:true,provisioner_member:false,world_insert:false,world_delete:false,world_select:true,identity_update:false,ledger_mutation:false}]};queries++;assert.match(sql,/WHERE m\.account_id=\$1/);assert.deepEqual(args,[a,null]);return {rows:[]}},release(){}}}async end(){ended++}}
  const off=createPrivateLeagueService({Pool:FakePool});assert.equal(created,0);assert.equal((await off.handle(new Request('https://beta.invalid/private/worlds'))).status,404);assert.equal(await off.startScheduler(),false);
- const service=createPrivateLeagueService({enabled:true,basePath:'/private',Pool:FakePool,database:db,auth,applyCommand(){},projectWorld(){},advanceExpired(){},rateLimits:{peerLimit:1}});
+ const service=createPrivateLeagueService({enabled:true,basePath:'/private',serviceOrigin:'https://beta.invalid',Pool:FakePool,database:db,auth,applyCommand(){},projectWorld(){},advanceExpired(){},rateLimits:{peerLimit:1}});
  const request=()=>new Request('https://beta.invalid/private/worlds',{headers:{Authorization:'Bearer synthetic'}});
- assert.equal((await service.handle(request())).status,403);assert.equal((await service.handle(new Request('http://beta.invalid/private/worlds'),{trustedPeerKey:'peer'})).status,404);assert.equal(queries,0);
+ assert.equal((await service.handle(request())).status,403);assert.equal((await service.handle(new Request('http://beta.invalid/private/worlds'),{trustedPeerKey:'peer'})).status,404);assert.equal((await service.handle(new Request('https://different.invalid/private/worlds'),{trustedPeerKey:'peer'})).status,404);assert.equal(queries,0);
  const first=await service.handle(request(),{trustedPeerKey:'peer'});assert.equal(first.status,200);assert.deepEqual(await first.json(),{campaigns:[],nextCursor:null});
  const next=await service.handle(request(),{trustedPeerKey:'peer'});assert.equal(next.status,429);assert.ok(next.headers.get('Retry-After'));assert.equal(queries,1);
  await service.stop();assert.equal(created,1);assert.equal(ended,1);assert.equal((await service.handle(request(),{trustedPeerKey:'peer'})).status,503);assert.equal(await service.startScheduler(),false);
+});
+
+test('wrong actual login, missing membership and excessive role privileges fail closed',async()=>{
+ const row={login:db.user,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,server_member:true,provisioner_member:false,world_insert:false,world_delete:false,world_select:true,identity_update:false,ledger_mutation:false};
+ for(const change of [{login:'other'},{server_member:false},{provisioner_member:true},{rolsuper:true},{rolbypassrls:true},{rolcreaterole:true},{rolcreatedb:true},{rolreplication:true},{world_insert:true},{world_delete:true},{world_select:false},{identity_update:true},{ledger_mutation:true}]){
+  let released=false;const pool={async connect(){return {async query(){return {rows:[{...row,...change}]}},release(){released=true}}}};
+  await assert.rejects(verifyPrivateLeagueRole(pool,db.user),/restricted/);assert.equal(released,true);
+ }
+ const missing={async connect(){return {async query(){return {rows:[]}},release(){}}}};
+ await assert.rejects(verifyPrivateLeagueRole(missing,db.user),/restricted/);
+});
+test('enabled service requires explicit exact canonical HTTPS origin before creating pool',()=>{
+ let created=0;class Pool{constructor(){created++}}
+ for(const serviceOrigin of [undefined,'http://beta.invalid','https://beta.invalid/','https://beta.invalid/path','https://user@beta.invalid','https://beta.invalid?x=1','https://beta.invalid#x'])
+  assert.throws(()=>createPrivateLeagueService({enabled:true,basePath:'/private',serviceOrigin,Pool,database:db,auth,applyCommand(){},projectWorld(){},advanceExpired(){}}),/canonical HTTPS/);
+ assert.equal(created,0);
 });
