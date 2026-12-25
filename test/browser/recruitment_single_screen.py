@@ -27,8 +27,15 @@ def exercise(browser,w,h,density):
  button=lambda name:page.get_by_role('button',name=name,exact=True)
  for name in ('New GM Career','View club offer: Bristol Breakers','Accept job'):button(name).click()
  nav=page.get_by_role('navigation',name='Main navigation')
- if not nav.get_by_role('button',name='Transfer market',exact=True).is_visible():nav.get_by_role('button',name='Recruitment',exact=True).click()
- nav.get_by_role('button',name='Transfer market',exact=True).click()
+ expect(nav).to_be_visible()
+ expect(nav.get_by_role('button',name='Dashboard',exact=True)).to_have_attribute('aria-current','page')
+ expect(nav.get_by_role('button',name='Front office',exact=True)).to_have_attribute('aria-expanded','true')
+ recruitment=nav.get_by_role('button',name='Recruitment',exact=True)
+ if recruitment.get_attribute('aria-expanded')=='false':recruitment.click()
+ expect(recruitment).to_have_attribute('aria-expanded','true')
+ target=nav.get_by_role('button',name='Transfer market',exact=True)
+ expect(target).to_be_visible();target.click()
+ expect(target).to_have_attribute('aria-current','page')
  button('All Players').click()
  directory=page.get_by_role('region',name='World player directory')
  expect(directory).to_be_visible()
@@ -44,8 +51,8 @@ def exercise(browser,w,h,density):
  origin=directory.locator('[data-world-player]').first
  first_id=origin.get_attribute('data-world-player')
  pages.get_by_role('button',name='Next players').focus();page.evaluate('window.padInput(0)')
- assert directory.locator('[data-world-player]').first.get_attribute('data-world-player')!=first_id
  expect(pages).to_contain_text('Page 2 of')
+ assert directory.locator('[data-world-player]').first.get_attribute('data-world-player')!=first_id
  fits('directory-next')
  selected=directory.locator('[data-world-player]').first
  selected_id=selected.get_attribute('data-world-player')
@@ -102,6 +109,7 @@ def exercise(browser,w,h,density):
  if free_pages.get_by_role('button',name='Next free agents').is_enabled():
   first_free=free_ids.first.get_attribute('data-world-player')
   free_pages.get_by_role('button',name='Next free agents').focus();page.evaluate('window.padInput(0)')
+  expect(free_pages).to_contain_text('Page 2 of')
   assert free_ids.first.get_attribute('data-world-player')!=first_free
  button('More filters').click();fits('free-agent-filters')
  page.get_by_label('Minimum age').select_option('24');page.get_by_label('Maximum age').select_option('28')

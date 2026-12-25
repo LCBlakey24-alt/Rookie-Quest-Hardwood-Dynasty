@@ -141,12 +141,22 @@ assert.equal(await isFullScreen(app), true, 'Alt+Enter toggles display mode');
 await pressNative('F11');
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: /Continue/ }).first().click();
+// Wait for an actual career and its navigation group before opening a destination.
+async function careerNav(label, group) {
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.waitFor({ state: 'visible' });
+  const toggle = nav.getByRole('button', { name: group, exact: true });
+  await toggle.waitFor({ state: 'visible' });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  const target = nav.getByRole('button', { name: label, exact: true });
+  await target.waitFor({ state: 'visible' });
+  return target;
+}
 await page.getByRole('heading', { name: 'Bristol Breakers', exact: true }).waitFor();
-if (!(await page.getByRole('button', { name: 'Board & Finance', exact: true }).isVisible()))
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Club', exact: true }).click();
-await page.getByRole('button', { name: 'Board & Finance', exact: true }).click();
+await page.locator('.sidebar-nav [aria-current="page"][aria-label="Dashboard"]').waitFor();
+await (await careerNav('Board & Finance', 'Club')).click();
 await page.getByText(/Amounts in EUR/).waitFor();
-await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+await (await careerNav('Dashboard', 'Front office')).click();
 assert.equal(readRow().revision, played.revision, 'currency changes and reopening do not rewrite the career');
 
 // 4. A failed write (disk full) is reported and leaves the file untouched.
@@ -224,14 +234,16 @@ await page.evaluate(() => { setTimeout(() => { throw new Error('Test fault: butt
 await waitFor(() => /\| error\n[^]*Problem: Error: Test fault: button handler/.test(fs.readFileSync(problemsFile, 'utf8')), 'the fault was not logged');
 assert.equal(await page.locator('main.hd-crash').count(), 0);
 
+await page.locator('.sidebar-nav [aria-current="page"][aria-label="Dashboard"]').waitFor();
+// Open the accordion before injecting the render fault; the actual Board & Finance click
+// remains the trigger and all recovery/log/save assertions below still apply.
+const faultTarget = await careerNav('Board & Finance', 'Club');
 await page.evaluate(() => {
   const fail = function () { throw new Error('Test fault: number display'); };
   Number.prototype.toLocaleString = fail;
   Intl.NumberFormat.prototype.format = fail;
 });
-if (!(await page.getByRole('button', { name: 'Board & Finance', exact: true }).isVisible()))
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Club', exact: true }).click();
-await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Board & Finance', exact: true }).click();
+await faultTarget.click();
 await page.locator('main.hd-crash').waitFor();
 assert.deepEqual(await page.locator('.hd-crash-actions button').allTextContents(),
   ['Restart Game', 'Copy Problem Report', 'Open Saves Folder', 'Quit to Desktop']);
