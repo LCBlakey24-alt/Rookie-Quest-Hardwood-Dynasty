@@ -406,14 +406,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
   const pagedOffice = activeView === 'GM Office' && rosterPageCapacity > 0;
   const pagedInbox = activeView === 'Inbox' && rosterPageCapacity > 0;
   const pagedStaff = activeView === 'Staff' && rosterPageCapacity > 0;
-  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox || pagedStaff;
+  const pagedCup=activeView==='Argentine cup'&&presentation.textSize===100;
+  const boundedNavigation = pagedRoster || pagedDashboard || pagedRecruitment || pagedOffice || pagedInbox || pagedStaff || pagedCup;
   const [dashboardPage,setDashboardPage] = useState<DashboardPage>('Match day');
   const dashboardShows = (page: DashboardPage) => activeView === 'Dashboard' && (!pagedDashboard || dashboardPage === page);
   const [viewportNavGroup,setViewportNavGroup] = useState<string | null>('Squad');
   useLayoutEffect(()=>{
-    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : pagedStaff ? 'Club' : 'Front office');
+    if(boundedNavigation)setViewportNavGroup(activeView === 'Roster' ? 'Squad' : pagedRecruitment ? 'Recruitment' : pagedStaff ? 'Club' : pagedCup ? 'Competition' : 'Front office');
     if(activeView==='Dashboard')setDashboardPage('Match day');
-  },[activeView,boundedNavigation,pagedRecruitment,pagedStaff]);
+  },[activeView,boundedNavigation,pagedRecruitment,pagedStaff,pagedCup]);
   useEffect(() => { applyPresentation(presentation); applySound(presentation.sound); setActiveKeys(presentation.keys); }, [presentation]);
   useEffect(() => {
     setMusicScene(activeView === 'Landing' || activeView === 'Team Select' || activeView === 'Manager Setup' ? 'menu' : pendingMatch ? 'match' : 'office');
@@ -2455,7 +2456,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     <CurrencyContext.Provider value={currency.code}>
     <PartnerDealsContext.Provider value={partnerDeals}>
     <WorldPlayerProvider viewportCapacity={rosterPageCapacity} context={tradeContext} market={market} recruitmentFor={recruitmentFor} publicGames={{season:currentSeason,league:results,playoffs:playoffResults}}>
-    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-paged-staff={pagedStaff || undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
+    <main className={`app-shell club-branded${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`} style={clubThemeProperties(selectedTeam)} data-paged-dashboard={pagedDashboard || undefined} data-paged-recruitment={pagedRecruitment || undefined} data-paged-office={pagedOffice || undefined} data-paged-inbox={pagedInbox || undefined} data-paged-staff={pagedStaff || undefined} data-paged-cup={pagedCup||undefined} data-arena={leagueName === 'BSBL' ? 'domestic' : undefined} data-custom-brand={selectedTeam.brand ? "true" : undefined}>
       {titleToast && <aside className="gm-title-celebration-toast" role="status" aria-live="polite"><strong>{titleToast}</strong></aside>}
       {nablProgress && <div className="nabl-sim-overlay" role="status" aria-live="polite"><strong>Simulating</strong><span>{nablProgress}</span></div>}
       {isSimulating&&!nablProgress&&<div className="gm-sim-status" role="status" aria-live="polite"><span aria-hidden="true" className="gm-sim-spinner"/>Simulating games…</div>}

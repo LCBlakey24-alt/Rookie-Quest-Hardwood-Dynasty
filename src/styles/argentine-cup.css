@@ -23,3 +23,31 @@
  .cup-fixture-row small{font-size:.68rem}
  .cup-result td,.cup-result th{padding:.1rem}
 }
+
+.app-shell[data-paged-cup]{align-items:start}
+.app-shell[data-paged-cup] .sidebar .gm-nav-group[data-group-collapsed=true]>.nav-item{display:none}
+.app-shell[data-paged-cup] .content-area{padding-block:.35rem .55rem}
+@media(max-width:1000px) and (max-height:540px) and (orientation:landscape){
+ :root[data-text-size="100"] .app-shell[data-paged-cup]{grid-template-columns:minmax(0,1fr);padding-inline:.5rem}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar{padding-block:0;min-height:0}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar:not(.mobile-nav-is-open) .sidebar-nav,
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar-quick-help,
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar-collapse-toggle{display:none}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-mobile-menu{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;padding:.3rem .5rem;color:var(--ui-11);background:var(--ui-4);border:1px solid var(--ui-line-strong)}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar .gm-sidebar-controls{margin:0;justify-content:space-between}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar .sidebar-nav{max-height:min(50dvh,26rem);overflow:auto}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .sidebar .nav-item{min-height:44px}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .content-area{padding:0!important}
+ /* Keep the schedule and Continue actions docked, with the dates in the workbench.
+    Full schedule and the career menu remain reachable; no hidden action controls. */
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head continue";margin:0;padding:0;gap:.2rem}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-days,
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-notes{display:none}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-header{min-width:0;white-space:nowrap;gap:.25rem}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-header strong{overflow:hidden;text-overflow:ellipsis}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-header .gm-calendar-fixture-date,
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-header .gm-calendar-holiday{display:none}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-calendar-open{min-height:44px;flex:none}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-continue-dock{position:relative;inset:auto;box-shadow:none;grid-area:continue}
+ :root[data-text-size="100"] .app-shell[data-paged-cup] .gm-continue-dock .primary-action{min-height:44px;width:auto;max-width:14rem}
+}
