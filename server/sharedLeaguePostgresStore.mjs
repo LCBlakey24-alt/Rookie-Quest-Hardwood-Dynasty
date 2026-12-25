@@ -28,6 +28,13 @@ function validState(s,id){
  if(members.some(m=>!uuid.test(m.account_id))||!members.some(m=>m.account_id===s.lobby.hostId))throw new Error('Invalid world members');
  keyed(members,memberKey);keyed(members.filter(m=>m.club_id!==null),m=>m.club_id);
  keyed(receiptsOf(s),receiptKey);keyed(fixturesOf(s),fixtureKey);
+ const claimed=new Set(members.map(m=>m.club_id).filter(Boolean));
+ const messages=s.managerMessages??[],blocks=s.managerBlocks??[];
+ const participants=(a,b)=>a!==b&&claimed.has(a)&&claimed.has(b);
+ if(!Array.isArray(messages)||messages.length>256||!Array.isArray(blocks)||blocks.length>240||(s.phase==='lobby'&&(messages.length||blocks.length)))throw new Error('Invalid private contact snapshot');
+ keyed(messages,m=>m.id);keyed(blocks,b=>key(b.byClubId,b.blockedClubId));
+ for(const m of messages)if(!participants(m.fromClubId,m.toClubId)||!/^message-[1-9][0-9]*$/.test(m.id)||Number(m.id.slice(8))>s.lobby.revision||!['phone','email'].includes(m.channel)||typeof m.text!=='string'||!m.text||m.text.length>500||(m.day!==null&&!Number.isSafeInteger(m.day)))throw new Error('Invalid private message');
+ for(const b of blocks)if(!participants(b.byClubId,b.blockedClubId))throw new Error('Invalid manager block');
 }
 const dates=i=>({hash:i.token_hash,expiresAt:new Date(i.expires_at).getTime(),...(i.redeemed_by?{redeemedBy:i.redeemed_by,redeemedAt:new Date(i.redeemed_at).getTime()}: {})});
 function validInvites(invites){
@@ -65,8 +72,17 @@ export function createSharedLeaguePostgresStore(pool){
     validState(next,worldId);validInvites(nextInvites);
     if(next.lobby.revision!==current.lobby.revision+1||next.lobby.hostId!==current.lobby.hostId||next.seed!==current.seed)throw new Error('Invalid next world revision or identity');
     equal(next.opening,current.opening,'Cannot change immutable opening');
+    // Private messages travel in the existing locked, server-only snapshot.
+    // Old messages are immutable; a trusted adapter may append at most one.
+    const oldMessages=current.managerMessages??[],newMessages=next.managerMessages??[];
+    equal(newMessages.slice(0,oldMessages.length),oldMessages,'Cannot rewrite private messages');
+    if(newMessages.length>oldMessages.length+1)throw new Error('Cannot append multiple private messages');
+    if(newMessages.length>oldMessages.length&&newMessages.at(-1).id!=='message-'+next.lobby.revision)throw new Error('Private message revision mismatch');
     const oldMembers=keyed(memberRows,memberKey), newMembers=keyed(membersOf(next),memberKey);
     for(const old of oldMembers.values())if(!newMembers.has(memberKey(old)))throw new Error('Membership removal not supported');
+    // Club-based message privacy depends on fixed ownership after the lobby.
+    // Future manager replacement needs an explicit account-bound migration.
+    if(current.phase!=='lobby')byKeyEqual([...newMembers.values()],[...oldMembers.values()],memberKey,'Cannot change started world ownership');
     for(const m of newMembers.values()){
      const old=oldMembers.get(memberKey(m));
      if(!old)one(await c.query('INSERT INTO hardwood_private.memberships(world_id,account_id,club_id) VALUES($1,$2,$3)',[worldId,m.account_id,m.club_id]));

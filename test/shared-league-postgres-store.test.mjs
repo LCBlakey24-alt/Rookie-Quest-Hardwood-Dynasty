@@ -85,3 +85,85 @@ test('Postgres store query contract atomically mirrors membership, invite, recei
   assert.ok(pool.calls.filter(c=>c.sql.includes('hardwood_private')).every(c=>c.sql.includes('$1')&&c.p[0]===world));
  }finally{await vite.close();}
 });
+
+test('authenticated private manager contacts are isolated, atomic and retry safe; host cannot read rivals or change their blocks', {timeout:120000},async()=>{
+ const vite=await createViteServer({configFile:false,appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,watch:null,ws:false}});
+ try{
+  const {newSharedWorld,applySharedWorldCommand,projectSharedWorld}=await vite.ssrLoadModule('/src/game/sharedLeagueWorld.ts');
+  const rival='00000000-0000-4000-8000-000000000014',outsider='00000000-0000-4000-8000-000000000015';
+  const state=newSharedWorld(world,host,[],77,'balanced-v1',['BSBL']);
+  const pool=mockPool(state),store=createSharedLeaguePostgresStore(pool);
+  const sessions={h:host,f:friend,r:rival,x:outsider};
+  const deps={verifyIdentity:async t=>sessions[t]?{accountId:sessions[t]}:null,store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld,now:()=>100000};
+  let handler=createSharedLeagueRequestAdapter(deps);
+  const req=async(t,op='',body)=>{const r=await handler(new Request('https://test.invalid/worlds/'+world+(op?'/'+op:''),{method:op?'POST':'GET',headers:{Authorization:'Bearer '+t,...(op?{'Content-Type':'application/json'}:{})},...(op?{body:JSON.stringify(body)}:{})}));return {status:r.status,body:await r.json()};};
+  const action=(t,actionId,expectedRevision,command)=>req(t,'action',{actionId,expectedRevision,command});
+  const rev=()=>Number(pool.read().world.revision);
+  const act=async(t,id,c,status=200)=>{const r=await action(t,id,rev(),c);assert.equal(r.status,status,JSON.stringify(r.body));return r.body;};
+  for(const t of ['f','r']){
+   const i=await req('h','invite',{expectedRevision:rev(),expiresInSeconds:60});assert.equal(i.status,201);
+   assert.equal((await req(t,'redeem',{token:i.body.token})).status,200);
+  }
+  const clubs=(await req('h')).body.clubs;
+  for(const [i,t] of ['h','f','r'].entries())assert.equal((await act(t,'claim',{kind:'claim',clubId:clubs[i].id})).view.own.clubId,clubs[i].id);
+  const msg=(toClubId,text,channel='phone')=>({kind:'send-message',toClubId,channel,text});
+  await act('f','before-start',msg(clubs[2].id,'Hello'),409);
+  assert.equal((await req('f')).body.managerContact,null);
+  for(const t of ['h','f','r'])await act(t,'ready',{kind:'ready',ready:true});
+  await act('h','start',{kind:'start'});
+  assert.equal((await req('x')).status,404);
+  await act('x','unauthorised',msg(clubs[2].id,'No'),404);
+  await act('f','invalid-spoof',{...msg(clubs[2].id,'No'),accountId:host},409);
+  await act('f','invalid-cpu',msg(clubs[3].id,'No'),409);
+  await act('f','invalid-self',msg(clubs[1].id,'No'),409);
+  await act('f','invalid-empty',msg(clubs[2].id,'   '),409);
+  await act('f','invalid-control',msg(clubs[2].id,'bad\u0000text'),409);
+  await act('f','invalid-length',msg(clubs[2].id,'x'.repeat(501)),409);
+  const day=(await req('h')).body.calendar.day;
+  await act('f','day-ready',{kind:'day-ready',day,ready:true});
+  const before=pool.read(),writes=pool.writes(),revision=rev();
+  pool.failNext('UPDATE hardwood_private.worlds');
+  const command=msg(clubs[2].id,'Discuss a friendly next season?');
+  assert.equal((await action('f','message',revision,command)).status,503);
+  assert.deepEqual(pool.read(),before);assert.equal(pool.writes(),writes);
+  const attempts=await Promise.all([action('f','message',revision,command),action('f','message',revision,command)]);
+  assert.ok(attempts.every(r=>r.status===200));assert.equal(attempts.filter(r=>r.body.duplicate).length,1);
+  assert.equal(pool.writes(),writes+1);assert.equal(pool.read().world.snapshot.managerMessages.length,1);
+  assert.equal((await action('f','message',revision,msg(clubs[2].id,'Different'))).status,409);
+  assert.equal((await action('r','stale',revision,msg(clubs[1].id,'Stale'))).status,409);
+  handler=createSharedLeagueRequestAdapter({...deps,store:createSharedLeaguePostgresStore(pool)});
+  const f=(await req('f')).body,r=(await req('r')).body,h=(await req('h')).body;
+  assert.deepEqual(f.managerContact.messages,r.managerContact.messages);
+  assert.equal(f.managerContact.messages[0].text,command.text);
+  assert.equal(f.managerContact.messages[0].day,day);
+  assert.equal(f.managerContact.messages[0].fromClubId,clubs[1].id);
+  assert.ok(f.own.ready);assert.equal(f.calendar.day,day);assert.deepEqual(f.results,[]);
+  assert.deepEqual(h.managerContact.messages,[]);
+  for(const id of [host,friend,rival,outsider])assert.equal(JSON.stringify(r).includes(id),false);
+  await act('r','reply',msg(clubs[1].id,'Sounds good','email'));
+  assert.equal((await req('f')).body.managerContact.messages.length,2);
+  const block={kind:'block-manager',clubId:clubs[1].id,blocked:true};
+  await act('r','block',block);
+  assert.deepEqual((await req('r')).body.managerContact.blockedClubIds,[clubs[1].id]);
+  assert.deepEqual((await req('f')).body.managerContact.blockedClubIds,[]);
+  assert.deepEqual((await req('h')).body.managerContact.blockedClubIds,[]);
+  await act('f','blocked',msg(clubs[2].id,'Cannot reach you'),409);
+  await act('r','blocked-reply',msg(clubs[1].id,'Cannot reach you'),409);
+  await act('r','unblock',{...block,blocked:false});
+  for(let n=1;n<=7;n++)await act('f','limit'+n,msg(clubs[2].id,'Message '+n));
+  await act('f','over-limit',msg(clubs[2].id,'One too many'),409);
+  const messages=pool.read().world.snapshot.managerMessages;
+  // Existing locked store also enforces immutable private message history.
+  await assert.rejects(store.transact(world,record=>{record.state.lobby.revision++;record.state.managerMessages[0].text='tampered';return {response:'bad',next:record};}),/Cannot rewrite private messages/);
+  assert.deepEqual(pool.read().world.snapshot.managerMessages,messages);
+  await assert.rejects(store.transact(world,record=>{record.state.lobby.revision++;const a=record.state.lobby.managers.find(m=>m.accountId===friend),b=record.state.lobby.managers.find(m=>m.accountId===rival);[a.clubId,b.clubId]=[b.clubId,a.clubId];return {response:'bad',next:record};}),/Cannot change started world ownership/);
+  await act('r','day-ready',{kind:'day-ready',day,ready:true});
+  assert.equal((await req('h')).body.calendar.day,day);
+  await act('h','day-ready',{kind:'day-ready',day,ready:true});
+  assert.equal((await req('r')).body.calendar.day,day+1);
+  assert.ok((await req('f')).body.results.length>0);
+  await act('f','new-day',msg(clubs[2].id,'A new day'));
+  assert.equal((await req('f')).body.managerContact.messages.at(-1).day,day+1);
+  assert.deepEqual((await req('h')).body.managerContact.messages,[]);
+ }finally{await vite.close();}
+});
