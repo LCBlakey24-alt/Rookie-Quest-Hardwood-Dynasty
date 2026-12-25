@@ -1,0 +1,41 @@
+name: Public populated synthetic encrypted archive PG17
+on:
+  pull_request:
+    paths:
+      - 'test/public-realm-archive/populated-*'
+      - '.github/workflows/public-populated-realm-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  populated-realm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      source:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-public-populated-ci-test-only
+          POSTGRES_DB: hardwood_public_populated_source_ci
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d hardwood_public_populated_source_ci" --health-interval 5s --health-timeout 5s --health-retries 10
+      restore:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-public-populated-ci-test-only
+          POSTGRES_DB: hardwood_public_populated_restore_ci
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U postgres -d hardwood_public_populated_restore_ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --prefix "$RUNNER_TEMP/hc-public-archive-qa" --no-audit --no-fund pg@8.16.3
+      - run: node --test test/public-realm-archive/populated-archive-unit.test.mjs
+      - run: HC_PUBLIC_POPULATED_ARCHIVE_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-public-archive-qa/node_modules/pg/lib/index.js" node --test test/public-realm-archive/populated-archive-native.test.mjs
