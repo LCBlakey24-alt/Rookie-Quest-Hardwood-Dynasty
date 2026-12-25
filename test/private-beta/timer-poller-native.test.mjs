@@ -1,0 +1,93 @@
+/** Explicit native disposable PostgreSQL test. No production address/secret accepted. */
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {randomUUID} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,isAbsolute} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build} from 'vite';
+import {createSharedLeagueRequestAdapter} from '../../server/sharedLeagueRequestAdapter.mjs';
+import {createSharedLeaguePostgresStore} from '../../server/sharedLeaguePostgresStore.mjs';
+import {createSharedLeagueDeadlinePoller} from '../../server/sharedLeagueDeadlinePoller.mjs';
+import {verifyPrivateLeagueRole} from '../../server/sharedLeaguePrivateService.mjs';
+const enabled=process.env.HC_PRIVATE_TIMER_QA==='1';
+const host=randomUUID(),friend=randomUUID(),a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const sql=name=>readFileSync(new URL('../../db/hardwood/'+name,import.meta.url),'utf8');
+test('native timer: two workers race final Ready, rollback/restart, corrupt row isolation and lock timeout', {skip:!enabled,timeout:180000},async()=>{
+ const entry=process.env.HC_NATIVE_PG_MODULE;assert.ok(entry&&isAbsolute(entry));
+ const {default:pg}=await import(pathToFileURL(entry).href);
+ const cfg={host:'127.0.0.1',port:5432,database:'hardwood_timer_disposable_ci',user:'postgres',password:'hardwood-timer-ci-test-only',ssl:false,connectionTimeoutMillis:5000};
+ const admin=new pg.Pool({...cfg,max:3}),temp=mkdtempSync(join(tmpdir(),'hc-timer-native-'));
+ let pool,held;
+ try{
+  const check=await admin.query("SELECT current_database() AS db,to_regnamespace('hardwood_private') AS private_schema,to_regnamespace('auth') AS auth_schema");
+  assert.deepEqual(check.rows[0],{db:cfg.database,private_schema:null,auth_schema:null});
+  await admin.query("CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);"+
+   " CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid$$;"+
+   " CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT COALESCE(NULLIF(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;");
+  await admin.query('INSERT INTO auth.users(id) VALUES($1),($2)',[host,friend]);
+  await admin.query(sql('account-foundation.sql'));await admin.query(sql('shared-league-server-role.sql'));
+  await admin.query("CREATE ROLE hardwood_timer_ci LOGIN PASSWORD 'timer-role-test-only' NOSUPERUSER NOBYPASSRLS; GRANT hardwood_shared_server TO hardwood_timer_ci;");
+  pool=new pg.Pool({...cfg,user:'hardwood_timer_ci',password:'timer-role-test-only',max:6,lock_timeout:250,statement_timeout:5000,query_timeout:6000});
+  assert.equal(await verifyPrivateLeagueRole(pool,'hardwood_timer_ci'),true);
+  await assert.rejects(verifyPrivateLeagueRole(admin,'postgres'),/restricted/);
+  await build({configFile:false,publicDir:false,logLevel:'warn',build:{ssr:'src/game/sharedLeagueWorld.ts',outDir:temp,emptyOutDir:true}});
+  const {newSharedWorld,applySharedWorldCommand,projectSharedWorld,advanceExpiredSharedWorld}=await import(pathToFileURL(join(temp,'sharedLeagueWorld.js')).href);
+  let now=100000;
+  const store=createSharedLeaguePostgresStore(pool),deps={verifyIdentity:async token=>token==='host'?{accountId:host}:token==='friend'?{accountId:friend}:null,store,applyCommand:applySharedWorldCommand,projectWorld:projectSharedWorld,now:()=>now};
+  let adapter=createSharedLeagueRequestAdapter(deps);
+  const action=async(id,token,actionId,expectedRevision,command,handler=adapter)=>{
+   const r=await handler(new Request('https://private.invalid/worlds/'+id+'/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({actionId,expectedRevision,command})}));
+   return {status:r.status,body:await r.json()};
+  };
+  async function create(id,minutes){
+   const initial=newSharedWorld(id,host,[friend],17,'balanced-v1',['BSBL']);
+   await admin.query('INSERT INTO hardwood_private.worlds(id,host_id,revision,engine_version,difficulty,phase,snapshot) VALUES($1,$2,0,$3,$4,$5,$6::jsonb)',[id,host,String(initial.opening.engineVersion),initial.difficulty,initial.phase,JSON.stringify(initial)]);
+   await admin.query('INSERT INTO hardwood_private.memberships(world_id,account_id) VALUES($1,$2),($1,$3)',[id,host,friend]);
+   const clubs=initial.opening.clubs;
+   let view;
+   for(const [i,[token,command]] of [['host',{kind:'claim',clubId:clubs[0].club.id}],['friend',{kind:'claim',clubId:clubs[1].club.id}],['host',{kind:'timed-days',enabled:true,minutes}],['host',{kind:'ready',ready:true}],['friend',{kind:'ready',ready:true}],['host',{kind:'start'}]].entries()){
+    const r=await action(id,token,'setup-'+i,i,command);assert.equal(r.status,200,JSON.stringify(r.body));view=r.body.view;
+   }
+   return view;
+  }
+  const snapshot=async id=>(await admin.query('SELECT snapshot FROM hardwood_private.worlds WHERE id=$1',[id])).rows[0].snapshot;
+  const poll=(p=pool,batchSize=2)=>createSharedLeagueDeadlinePoller({pool:p,advanceExpired:advanceExpiredSharedWorld,now:()=>now,batchSize,intervalMs:1000,maxBackoffMs:4000});
+  const first=await create(a,60);
+  const h=await action(a,'host','host-day',first.revision,{kind:'day-ready',day:first.calendar.day,ready:true});assert.equal(h.status,200);
+  now=first.timedDays.deadlineAt;
+  const early=createSharedLeagueRequestAdapter({...deps,now:()=>now-1});
+  const p1=poll(pool,1),p2=poll(pool,1);
+  const [ready]=await Promise.all([action(a,'friend','friend-day',h.body.view.revision,{kind:'day-ready',day:first.calendar.day,ready:true},early),p1.pollOnce(),p2.pollOnce()]);
+  assert.ok([200,409].includes(ready.status));const afterA=await snapshot(a);
+  assert.equal(afterA.calendar.day,first.calendar.day+1);assert.equal(afterA.lobby.revision,h.body.view.revision+1);
+  const corrupt=await create(b,5),good=await create(c,5);
+  // Simulated out-of-band corruption only on this disposable test database.
+  await admin.query("UPDATE hardwood_private.worlds SET snapshot=jsonb_set(snapshot,'{calendar,day}','\"invalid\"'::jsonb) WHERE id=$1",[b]);
+  now=good.timedDays.deadlineAt;assert.equal(now,corrupt.timedDays.deadlineAt);
+  let rejectFinal=true;
+  const brokenPool={async connect(){const client=await pool.connect();return {async query(q,args){
+   if(rejectFinal&&q.startsWith('UPDATE hardwood_private.worlds')&&args[0]===c){rejectFinal=false;throw Error('QA injected final write failure');}
+   return client.query(q,args);
+  },release(e){client.release(e)}}}};
+  const fault=poll(brokenPool);
+  const broken=await fault.pollOnce();assert.equal(broken.failed,2);assert.equal(broken.advanced,0);
+  assert.equal((await snapshot(c)).lobby.revision,good.revision);assert.equal((await snapshot(c)).calendar.day,good.calendar.day);
+  assert.equal((await fault.pollOnce()).deferred,2);
+  // Process restart has no local cursor; persisted due world can settle after rollback.
+  now+=3000;const recovered=poll();const r=await recovered.pollOnce();assert.equal(r.failed,1);assert.equal(r.advanced,1);
+  const afterC=await snapshot(c);assert.equal(afterC.calendar.day,good.calendar.day+1);assert.equal(afterC.lobby.revision,good.revision+1);
+  now=afterC.timedDays.deadlineAt;
+  // A held world row times out and rolls back instead of blocking indefinitely.
+  held=await admin.connect();await held.query('BEGIN');await held.query('SELECT id FROM hardwood_private.worlds WHERE id=$1 FOR UPDATE',[c]);
+  const locked=await poll().pollOnce();assert.ok(locked.failed>=1);await held.query('ROLLBACK');held.release();held=undefined;
+  assert.equal((await snapshot(c)).lobby.revision,afterC.lobby.revision);
+  // Two fresh workers contend for the same persisted date; only one can settle.
+  await Promise.all([poll().pollOnce(),poll().pollOnce()]);
+  const last=await snapshot(c);assert.equal(last.calendar.day,afterC.calendar.day+1);assert.equal(last.lobby.revision,afterC.lobby.revision+1);
+  const counts=await admin.query('SELECT count(*)::int AS total_count,count(DISTINCT (season,league,fixture_id))::int AS unique_count FROM hardwood_private.fixture_settlements WHERE world_id=$1',[c]);
+  assert.equal(counts.rows[0].total_count,counts.rows[0].unique_count);
+  assert.deepEqual(last.settled.length,counts.rows[0].total_count);
+ }finally{if(held){await held.query('ROLLBACK');held.release()}if(pool)await pool.end();await admin.end();rmSync(temp,{recursive:true,force:true})}
+});

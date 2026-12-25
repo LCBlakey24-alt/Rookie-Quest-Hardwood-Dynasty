@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {dueSharedLeagueJobs,createSharedLeagueDeadlinePoller} from '../server/sharedLeagueDeadlinePoller.mjs';
+import {privateLeaguePoolOptions,createPrivateLeagueRequestGuard,createPrivateLeagueService} from '../server/sharedLeaguePrivateService.mjs';
+const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const ref='abcdefghijklmnopqrst';
+const db={host:'db.'+ref+'.supabase.co',database:'postgres',user:'hardwood_private_login',password:'synthetic-only',ca:'-----BEGIN CERTIFICATE-----\nsynthetic-only\n-----END CERTIFICATE-----'};
+const auth={projectRef:ref,projectUrl:'https://'+ref+'.supabase.co',publishableKey:'sb_publishable_synthetic_test_key_123456789',allowedAccountIds:[a],
+ fetchImpl:async()=>new Response(JSON.stringify({id:a,is_anonymous:false,email_confirmed_at:'2026-12-01T00:00:00Z',created_at:'2026-12-01T00:00:00Z',aud:'authenticated',user_metadata:{},app_metadata:{}}),{status:200,headers:{'Content-Type':'application/json'}})};
+const job=(id,day=12)=>({id,revision:'5',deadline_at:'10000',day:day===null?null:String(day)});
+test('metadata-only due query bounds cursor and handles invalid per-world day',async()=>{
+ let query;let released=false;
+ const pool={async connect(){return {async query(sql,args){query={sql,args};return {rows:[job(a),job(b,null)]}},release(){released=true}}}};
+ const rows=await dueSharedLeagueJobs(pool,{now:10000,limit:2,after:{worldId:c,deadlineAt:9000}});
+ assert.ok(released);assert.deepEqual(query.args,[10000,9000,c,2]);assert.match(query.sql,/CASE WHEN jsonb_typeof/);assert.match(query.sql,/ORDER BY deadline_at,id LIMIT \$4/);
+ assert.deepEqual(rows,[{worldId:a,deadlineAt:10000,revision:5,day:12,valid:true},{worldId:b,deadlineAt:10000,revision:5,day:undefined,valid:false}]);
+ await assert.rejects(dueSharedLeagueJobs(pool,{now:10000,limit:33}),/Invalid/);
+});
+test('failure isolation, rotation, retry cooldown and bounded query backoff',async()=>{
+ let now=10000,queryFail=false;const seen=[],metrics=[];
+ const pool={async connect(){if(queryFail)throw Error('secret-query-error');return {async query(sql,args){
+   if(sql.startsWith('WITH candidates')){const all=[job(a),job(b,null),job(c)];const after=args[2];seen.push(after);return {rows:all.filter(j=>!after||j.id>after).slice(0,args[3])};}
+   if(sql.includes('FOR UPDATE')){if(args[0]===a)throw Error('secret-world-error');return {rows:[]};}
+   return {rows:[],rowCount:0};
+ },release(){}};}};
+ const poller=createSharedLeagueDeadlinePoller({pool,advanceExpired(){throw Error('No world loaded');},now:()=>now,batchSize:2,intervalMs:1000,maxBackoffMs:4000,onMetrics:r=>metrics.push(r)});
+ assert.equal(poller.status.running,false);
+ const first=await poller.pollOnce();assert.equal(first.failed,2);assert.equal(first.scanned,2);
+ const second=await poller.pollOnce();assert.equal(second.stale,1);assert.equal(second.failed,0);assert.equal(seen.at(-1),b);
+ const third=await poller.pollOnce();assert.equal(third.deferred,2);
+ now+=3000;await poller.pollOnce();assert.equal((await poller.pollOnce()).failed,2);
+ assert.ok(!JSON.stringify(metrics).includes('secret'));
+ queryFail=true;assert.equal((await poller.pollOnce()).queryFailed,true);assert.equal(poller.status.backoffMs,2000);
+ await poller.pollOnce();assert.equal(poller.status.backoffMs,4000);await poller.pollOnce();assert.equal(poller.status.backoffMs,4000);
+ queryFail=false;await poller.pollOnce();assert.equal(poller.status.backoffMs,1000);
+ poller.start();poller.start();assert.equal(poller.status.running,true);await poller.stop();assert.equal(poller.status.running,false);
+});
+test('one local poll in flight; competing tick cannot overlap',async()=>{
+ let release;const gate=new Promise(resolve=>{release=resolve});
+ const pool={async connect(){return {async query(){await gate;return {rows:[]}},release(){}}}};
+ const poller=createSharedLeagueDeadlinePoller({pool,advanceExpired(){},now:()=>10000});
+ const first=poller.pollOnce();assert.equal((await poller.pollOnce()).busy,true);release();assert.equal((await first).scanned,0);
+});
+test('project-specific DB TLS, least privilege and bounded driver configuration',()=>{
+ const opts=privateLeaguePoolOptions(db,ref);
+ assert.equal(opts.ssl.rejectUnauthorized,true);assert.equal(opts.max,6);assert.ok(opts.connectionTimeoutMillis&&opts.statement_timeout&&opts.query_timeout>opts.statement_timeout&&opts.lock_timeout<opts.statement_timeout);
+ for(const bad of [{host:'db.other.supabase.co'},{user:'postgres'},{user:'hardwood_shared_server'},{password:''},{ca:''},{database:'wrong'}])assert.throws(()=>privateLeaguePoolOptions({...db,...bad},ref),/Reviewed/);
+});
+test('bounded trusted-peer/global/concurrency limit and backwards clock cannot reset quota',()=>{
+ let now=60000;const guard=createPrivateLeagueRequestGuard({now:()=>now,peerLimit:2,globalLimit:3,maxPeers:2,maxInFlight:1});
+ assert.equal(guard.enter('').status,403);
+ const one=guard.enter('trusted-a');assert.equal(one.status,200);assert.equal(guard.enter('trusted-b').status,503);one.release();one.release();
+ guard.enter('trusted-a').release();assert.equal(guard.enter('trusted-a').status,429);
+ guard.enter('trusted-b').release();assert.equal(guard.enter('trusted-c').status,429);
+ now=0;assert.equal(guard.enter('trusted-b').status,429);
+ now=120000;assert.equal(guard.enter('trusted-c').status,200);
+});
+test('opt-in service denies unsecured/untrusted/rate-limited peers and never starts timer implicitly',async()=>{
+ let created=0,ended=0,queries=0;
+ class FakePool{constructor(opts){created++;assert.equal(opts.ssl.rejectUnauthorized,true)}on(){}async connect(){return {async query(sql,args){if(sql.includes('FROM pg_roles'))return {rows:[{login:db.user,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false,rolreplication:false,server_member:true,provisioner_member:false,world_insert:false,world_delete:false,world_select:true}]};queries++;assert.match(sql,/WHERE m\.account_id=\$1/);assert.deepEqual(args,[a,null]);return {rows:[]}},release(){}}}async end(){ended++}}
+ const off=createPrivateLeagueService({Pool:FakePool});assert.equal(created,0);assert.equal((await off.handle(new Request('https://beta.invalid/private/worlds'))).status,404);assert.equal(await off.startScheduler(),false);
+ const service=createPrivateLeagueService({enabled:true,basePath:'/private',Pool:FakePool,database:db,auth,applyCommand(){},projectWorld(){},advanceExpired(){},rateLimits:{peerLimit:1}});
+ const request=()=>new Request('https://beta.invalid/private/worlds',{headers:{Authorization:'Bearer synthetic'}});
+ assert.equal((await service.handle(request())).status,403);assert.equal((await service.handle(new Request('http://beta.invalid/private/worlds'),{trustedPeerKey:'peer'})).status,404);assert.equal(queries,0);
+ const first=await service.handle(request(),{trustedPeerKey:'peer'});assert.equal(first.status,200);assert.deepEqual(await first.json(),{campaigns:[],nextCursor:null});
+ const next=await service.handle(request(),{trustedPeerKey:'peer'});assert.equal(next.status,429);assert.ok(next.headers.get('Retry-After'));assert.equal(queries,1);
+ await service.stop();assert.equal(created,1);assert.equal(ended,1);assert.equal((await service.handle(request(),{trustedPeerKey:'peer'})).status,503);assert.equal(await service.startScheduler(),false);
+});

@@ -1,0 +1,40 @@
+name: Private timed league service native PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'server/sharedLeague*.mjs'
+      - 'src/game/sharedLeague*.ts'
+      - 'test/shared-league-timed-service.test.mjs'
+      - 'test/private-beta/timer-poller-native.test.mjs'
+      - '.github/workflows/private-timed-service-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-timer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-timer-ci-test-only
+          POSTGRES_DB: hardwood_timer_disposable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_timer_disposable_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test test/shared-league-timed-service.test.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/hc-timer-qa" --no-audit --no-fund pg@8.16.3
+      - name: Verify durable timed-day worker against disposable native PostgreSQL
+        run: HC_PRIVATE_TIMER_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-timer-qa/node_modules/pg/lib/index.js" node --test test/private-beta/timer-poller-native.test.mjs
