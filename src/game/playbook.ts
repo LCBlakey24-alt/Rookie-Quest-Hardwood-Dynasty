@@ -74,23 +74,23 @@ export function findResolvedPlayPair<T>(play: SetPlay, players: readonly T[], de
   return undefined;
 }
 
-export function livePlayPair(play: SetPlay, roster: Player[], five: readonly string[], tactics: TacticalSettings) {
+export function livePlayPair(play: SetPlay, roster: Player[], five: readonly string[], tactics: TacticalSettings, respectPreference = false) {
   const players = five.flatMap((id) => {
     const player = roster.find((entry) => entry.id === id);
     return player ? [player] : [];
   });
-  return playerPlayPair(play, players, tactics);
+  return playerPlayPair(play, players, tactics, respectPreference);
 }
 
-function playerPlayPair(play: SetPlay, players: Player[], tactics: TacticalSettings) {
+function playerPlayPair(play: SetPlay, players: Player[], tactics: TacticalSettings, respectPreference: boolean) {
   return findResolvedPlayPair(play, players, (player) => ({
-    id: player.id, role: resolvedRole(player, tactics.playerRoles?.[player.id]), position: player.position,
+    id: player.id, role: resolvedRole(player, tactics.playerRoles?.[player.id],respectPreference), position: player.position,
   }));
 }
 
-export function findPlayPair(play: SetPlay, players: Player[], tactics: TacticalSettings, rotation: RotationPlan) {
+export function findPlayPair(play: SetPlay, players: Player[], tactics: TacticalSettings, rotation: RotationPlan, respectPreference = false) {
   const plannedMinutes = new Map(rotation.map(({ playerId, minutes }) => [playerId, minutes]));
   const eligible = players.filter(({ id, injury }) => (plannedMinutes.get(id) ?? 0) > 0 && !injury)
     .sort((a, b) => (plannedMinutes.get(b.id) ?? 0) - (plannedMinutes.get(a.id) ?? 0));
-  return playerPlayPair(play, eligible, tactics);
+  return playerPlayPair(play, eligible, tactics, respectPreference);
 }

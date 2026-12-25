@@ -3,7 +3,7 @@ import type { TeamTrainingProgress } from '../game/teamTrainingProgress';
 import type { MedicalCase } from '../game/medicalRoom';
 import type { ClubBrand } from '../game/clubTheme';
 import type { ClubKit, PlayerAppearance } from '../game/clubVisuals';
-import type { PlayerSkills } from '../game/playerSkills';
+import type { OffensiveRole, PlayerSkills } from '../game/playerSkills';
 import type { CampResult } from '../game/developmentCamps';
 
 export type Nation = 'England' | 'Wales' | 'Scotland' | 'United States' | 'Canada' | 'Spain' | 'Andorra' | 'Portugal' | 'France' | 'Monaco' | 'Germany' | 'Italy' | 'Greece' | 'Türkiye' | 'Serbia' | 'Slovenia' | 'Lithuania' | 'Latvia' | 'Croatia' | 'Czechia' | 'Romania' | 'Belgium' | 'Brazil' | 'Australia' | 'New Zealand' | 'South Korea' | 'China' | 'Japan' | 'Argentina';
@@ -51,6 +51,8 @@ export type Player = {
   positionFamiliarity?: Partial<Record<Position, number>>;
   role: PlayerRole;
   archetype: PlayerArchetype;
+  /** Personal playing preference, independent of the skill-generating archetype. */
+  offensivePreference?: {version:1; role:OffensiveRole};
   overall: number;
   potential: number;
   /** Present only once versioned Expected Peak evidence has been gathered. */

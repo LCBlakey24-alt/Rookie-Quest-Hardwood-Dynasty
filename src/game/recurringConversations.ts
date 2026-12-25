@@ -58,7 +58,7 @@ export function recurringContacts({team,department,tactics,rotation,market,histo
     const preferred=coachPlayProfile(department).preferredPlay;
     for(const play of [preferred,...setPlays.filter(p=>p!==preferred)]){
       if(play===tactics.setPlay)continue;
-      const pair=findPlayPair(play,team.roster,tactics,rotation);if(!pair)continue;
+      const pair=findPlayPair(play,team.roster,tactics,rotation,true);if(!pair)continue;
       const style=staffReviewStyle(member.id);
       const intro=style==='Blunt'?'I’d change our featured set.':style==='Reserved'?'One idea worth testing, not a verdict.':'I have a tactical suggestion.';
       return {...base(member.id,member.name,'Tactical proposal',`${intro} ${pair.handler.name} and ${pair.receiver.name} fit ${play}. Shall we make it our featured set for the next fixture? This won’t guarantee results.`,{support:'Yes, make that our featured set.',accountability:'No, keep our current tactical plan.'}),kind:'coach',play};
@@ -108,7 +108,7 @@ export function replyToRecurring(ctx:Context,messageId:string,choice:Reply){
     if(!support)body='Understood. I’ll leave things as they are.';
     else if(c.kind==='coach'){
       const play=playbookCall(c.play);
-      if(!play||!findPlayPair(play,team.roster,tactics,ctx.rotation))body='The current lineup no longer fits this set. I haven’t changed your tactics.';
+      if(!play||!findPlayPair(play,team.roster,tactics,ctx.rotation,true))body='The current lineup no longer fits this set. I haven’t changed your tactics.';
       else if(tactics.setPlay===play)body='That is already our featured set. I haven’t changed anything.';
       else{nextTactics={...tactics,setPlay:play};body=`Done. ${play} is now the featured set in your tactical plan for future fixtures.`;}
     }else{

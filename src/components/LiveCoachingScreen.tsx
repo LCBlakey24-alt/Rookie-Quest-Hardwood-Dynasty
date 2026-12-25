@@ -125,7 +125,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
   const play = playbookCall(live.tactics.setPlay);
   const coach = match[live.sides].preparation?.playCoach;
   const five = selectLiveFive(match, live, live.sides);
-  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics) : undefined;
+  const pair = play ? livePlayPair(play, match[live.sides].team.roster, five, live.tactics, match[live.sides].rolePreferenceVersion===1) : undefined;
   const candidates = eligibleLivePlayers(match, live);
   const limits = activeWorkload(match, live, live.sides);
   const minutes = limits ? liveMinutesPlayed(live, live.sides) : null;

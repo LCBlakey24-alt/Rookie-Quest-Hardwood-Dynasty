@@ -18,7 +18,7 @@ import { advanceTransfers, applyTransfer, transferBook, transferEmails } from '.
 import { squadForRound } from './game/transferBook';
 import { returningTeam } from './game/loanReturns';
 import { DressingRoom } from './components/DressingRoom';
-import { holdTalk, roomState, settleRoom, type TalkAction } from './game/dressingRoom';
+import { discussOffensiveStyle, holdTalk, roomState, settleRoom, type TalkAction } from './game/dressingRoom';
 import { applyRenewal, type RenewalAction } from './game/renewalTalks';
 import { Globe2, ArrowLeftRight, MessagesSquare, Armchair, FastForward, Play, Timer } from 'lucide-react';
 import { GMOffice } from './components/GMOffice';
@@ -140,6 +140,8 @@ import { ReplayLibrary } from './components/ReplayLibrary';
 import { MatchResultScreen } from './components/MatchResultScreen';
 import { AnalyticsScreen } from './components/AnalyticsScreen';
 import { LeagueLeadersPanel } from './components/LeagueLeadersPanel';
+import { openingManagedPreferences, type StyleApproach } from './game/playerRoleFit';
+import type { OffensiveRole } from './game/playerSkills';
 import { PlayerRolesPanel } from './components/PlayerRolesPanel';
 import { PlayoffsScreen } from './components/PlayoffsScreen';
 import { RosterScreen } from './components/RosterScreen';
@@ -1169,6 +1171,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setSetupSaving(true);
     setSetupError(null);
     const seed = generateSeed() || 1;
+    team = openingManagedPreferences(team);
     // New careers draw from the widened third-donor face bank. Resumed careers
     // keep the cohort they were saved with, so established faces never change.
     const portraitCohort: CareerPortraits = { version: 1, seed, firstSeason: 1, faces: 3, worldBankFrom: 1, namesFrom: 1, openingNames: 2, talentBalance: 2 };
@@ -1214,6 +1217,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const next = holdTalk(selectedTeam, careerHistory, currentSeason, phoneClock.clubGamesPlayed, id,
       action, serial, preparationDue, partner);
     if (!next) return;
+    setSelectedTeamState(next.team);
+    setCareerHistory(next.history);
+  }
+
+  function handlePlayerStyleTalk(id:string,target:OffensiveRole,approach:StyleApproach,serial:number) {
+    if(pendingMatch||simulationLock.current)return;
+    const next=discussOffensiveStyle(selectedTeam,careerHistory,currentSeason,phoneClock.clubGamesPlayed,id,target,approach,serial);
+    if(!next)return;
     setSelectedTeamState(next.team);
     setCareerHistory(next.history);
   }
@@ -1455,6 +1466,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         awayTactics: awayIsUser ? tactics : careerCpuTactics(state.marketHistory.difficulty,away.team,home.team,away.rotation),
         homeRotation: home.rotation,
         awayRotation: away.rotation,
+        homeRolePreferences: homeIsUser ? true : undefined,
+        awayRolePreferences: awayIsUser ? true : undefined,
         homePreparation: homeIsUser ? edge : undefined,
         awayPreparation: awayIsUser ? edge : undefined,
         competitionRulesId: rules,
@@ -2600,7 +2613,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {activeView === 'Dressing room' && <DressingRoom
           key={selectedTeam.id} team={selectedTeam} history={careerHistory} room={room}
           selectedId={talkTarget} onSelect={setTalkTarget} blocked={Boolean(pendingMatch) || isSimulating} canPlay={preparationDue}
-          onTalk={handlePlayerTalk} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
+          onTalk={handlePlayerTalk} onStyleTalk={handlePlayerStyleTalk} assignedRoles={tactics.playerRoles} onTactics={() => setActiveView('Tactics')} onContracts={() => setActiveView('Contracts')}
           onMarket={tradeWindowOpen(tradeContext) ? openTransferMarket : undefined}
           onTrade={tradeWindowOpen(tradeContext) ? id => {
             setTradePrefill({ outgoingId: id, incomingId: '', rivalId: '', offerNumber: 0 });

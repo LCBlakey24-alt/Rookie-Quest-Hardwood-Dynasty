@@ -8,7 +8,7 @@ import { findResolvedPlayPair, playbookCall, playExecutionEdge, playHandlerWeigh
 import type { SetPlay } from './tactics';
 import { impactCollector, type ImpactLoss, type TripEvidence } from './playerImpact';
 import { chooseCourtSpot, detailedShotContest, detailedSkills, dribbleDecision, handSkills, passType, spotRatings } from './courtSkills';
-import { newShotLine, playerSkills, recordShotQuality, recordShotSpot, resolvedRole, shotZones, type PlayerSkills, type ShotLine, type ShotZone } from './playerSkills';
+import { newShotLine, playerSkills, preferenceMismatchCost, recordShotQuality, recordShotSpot, resolvedRole, shotZones, type PlayerSkills, type ShotLine, type ShotZone } from './playerSkills';
 import { castPlay, chooseLook, chooseOpening, chooseOption, choosePlan, chooseRestart, chooseSituation, decisionValue, lateChance, matchUps, plainIq, stallChance, teamIq, type Origin } from './courtReads';
 import { courtPlan, parts, type RecordedPlay } from './courtActions';
 import { derivePlayerAttributes } from './playerAttributes';
@@ -19,7 +19,7 @@ import type { RotationPlan, Team } from '../types/basketball';
 
 import { courtRatingLoss, type CourtStrain } from './matchWorkload';
 
-type Side = { talkSharpness?: Readonly<Record<string, number>>; strain?: CourtStrain; team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge; form?: number };
+type Side = { rolePreferenceVersion?: 1; talkSharpness?: Readonly<Record<string, number>>; strain?: CourtStrain; team: Team; rotation: RotationPlan; tactics: TacticalSettings; preparation?: PreparationEdge; form?: number };
 type Rng = () => number;
 type PlayObserver = (text: string, scoring: { teamId: string; points: number } | undefined, action: CourtAction) => void;
 type FoulWindow = { home: number; away: number };
@@ -46,9 +46,9 @@ function buildSide(end: 'home' | 'away', side: Side, version: PossessionEngineVe
     const body = physicalMatchups && detailed ? physicalProfile(p, detailed.traits) : undefined;
     const physical = body ? physicalCourtEffects(body) : undefined;
     const rim = rimFinishes && body && detailed ? { body, ratings: rimFinishingRatings(p, skills.finish, detailed.traits, body) } : undefined;
-    return [{ id: p.id, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id]),
+    return [{ id: p.id, iq: version >= 7 ? derivePlayerAttributes(p).basketballIq : plainIq, line, weight: benchOrder ? 1 : plan.minutes, skills, detailed, physical, rim, badges: version >= 8 ? earnedBadges(p) : undefined, role: resolvedRole(p, side.tactics.playerRoles?.[p.id], side.rolePreferenceVersion===1),
       wear: side.strain ? courtRatingLoss(p, side.strain[p.id] ?? 0) : 0,
-      sharpness: (p.form - 70) * .001 + (side.talkSharpness?.[p.id] ?? 0) - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
+      sharpness: (p.form - 70) * .001 + (side.talkSharpness?.[p.id] ?? 0) - (side.rolePreferenceVersion===1 ? preferenceMismatchCost(p,side.tactics.playerRoles?.[p.id]) : 0) - (p.fatigue ?? 0) * .0009 - injury * .004, position: p.position }];
   });
   const players = pool.filter((p) => p.line.minutes > 0);
   const byId = new Map(pool.map((p) => [p.line.playerId, p]));

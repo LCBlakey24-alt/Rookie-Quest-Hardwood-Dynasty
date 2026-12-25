@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { offensiveRoles, playerSkills, resolvedRole, skillLabels, type OffensiveRole, type Skill } from '../game/playerSkills';
+import { offensiveFitReport, preferenceLabel } from '../game/playerRoleFit';
 import type { TacticalSettings } from '../game/tactics';
 import type { Team } from '../types/basketball';
 
@@ -49,11 +50,12 @@ export function PlayerRolesPanel({ team, tactics, onChange }: {
       </details>
       <details>
         <summary>Set offensive roles for {team.name}</summary>
-        <p>Corner Spacer looks for corner threes. Lead Creator handles more possessions. Roll Big looks to finish at the rim. Auto uses each player’s profile.</p>
+        <p>Corner Spacer looks for corner threes. Lead Creator handles more possessions. Roll Big looks to finish at the rim. Auto respects the player's agreed preference. See the dressing room for a possible style discussion. All ratings are coaching evidence.</p>
         <div className="assistant-notes">
           {team.roster.map((player) => {
             const assigned = tactics.playerRoles?.[player.id] ?? 'Automatic';
-            const coach = resolvedRole(player);
+            const coach = resolvedRole(player,undefined,true);
+            const fit = offensiveFitReport(player);
             return (
               <label key={player.id}>
                 {player.name} offensive role{' '}
@@ -66,6 +68,7 @@ export function PlayerRolesPanel({ team, tactics, onChange }: {
                 }}>
                   {offensiveRoles.map((name) => <option key={name} value={name}>{name === 'Automatic' && coach !== name ? `Automatic (${coach})` : name}</option>)}
                 </select>
+                <small className="muted">Prefers {preferenceLabel(fit.preferred)} · strongest fit {preferenceLabel(fit.best.role)} ({Math.round(fit.best.fit)}/99)</small>
               </label>
             );
           })}

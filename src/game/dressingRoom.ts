@@ -1,6 +1,8 @@
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import type { GMCommunications, GMMessage } from './gmCommunications';
+import { offensiveRoles, preferredOffensiveRole, type OffensiveRole } from './playerSkills';
+import { coachStyleResponse, preferenceLabel, persuasionApproaches, type StyleApproach } from './playerRoleFit';
 import { careerRng } from './careerPipeline';
 
 const personalities = [
@@ -31,7 +33,7 @@ type Member = {
   lastReview?: number;
 };
 export type Partnership = { a: string; b: string; games: number; shared: number; season: number };
-type EventKind = 'check-in' | 'challenge' | 'pledge' | 'kept' | 'missed' | 'request' | 'withdrawn' | 'paired' | 'bond' | 'split';
+type EventKind = 'check-in' | 'challenge' | 'pledge' | 'kept' | 'missed' | 'request' | 'withdrawn' | 'paired' | 'bond' | 'split' | 'style-review';
 type RoomEvent = {
   id: string; kind: EventKind; playerId: string; partnerId?: string; subject: string; body: string;
   season: number; game: number; trust: number; morale: number;
@@ -180,6 +182,28 @@ export function holdTalk(team: Team, history: CareerHistory, season: number, gam
   }
   const next = tx.finish();
   return { team: next.team, history: { ...history, gmCommunications: next.communications } };
+}
+
+/** One real conversation, sharing the existing room cooldown and serial
+ * across all topics. Does not rewrite a player's skill-generating archetype. */
+export function discussOffensiveStyle(team:Team,history:CareerHistory,season:number,game:number,id:string,target:OffensiveRole,
+  approach:StyleApproach,serial:number) {
+  const player=team.roster.find(p=>p.id===id),room=roomState(history.gmCommunications,team,season);
+  if(!player||player.contract?.yearsRemaining===0||serial!==room.serial||!offensiveRoles.includes(target)||
+    !Object.hasOwn(persuasionApproaches,approach)||target===preferredOffensiveRole(player))return null;
+  const row=room.players[id]??{recent:[]};
+  if(row.request||row.pledge||talkCooldown(room,id))return null;
+  const response=coachStyleResponse(player,target,approach,playerPersonality(player).priority,playerTrust(history,id),season,game,serial);
+  const tx=changes(team,history.gmCommunications,room,game);
+  const preferred=preferenceLabel(preferredOffensiveRole(player)),proposed=preferenceLabel(target);
+  row.lastTalk=room.tick;
+  room.players[id]=row;
+  const body=response.accepted ? `I’ll embrace the ${proposed} style. It doesn’t change what I’m good at; I have to execute it on court.`
+    : `I hear the suggestion, but I still prefer ${preferred}. I’m not convinced ${proposed} is right for me.`;
+  tx.record(id,'style-review',response.accepted?'Style accepted':'Style declined',body,response.trust,response.morale);
+  const next=tx.finish();
+  const roster=response.accepted?next.team.roster.map(p=>p.id===id?{...p,offensivePreference:{version:1 as const,role:target}}:p):next.team.roster;
+  return {team:{...next.team,roster},history:{...history,gmCommunications:next.communications},response};
 }
 
 // One pass after a managed fixture, including batched simulations and resumed games.
