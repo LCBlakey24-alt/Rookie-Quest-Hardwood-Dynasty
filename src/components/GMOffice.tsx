@@ -20,12 +20,12 @@ type Channel = 'Club TV' | 'Trophy cabinet';
 type Props = {
   team: Team; league: LeagueKey; season: number; grade: number; balance: number;
   champions: SeasonChampionRecord[]; championId?: string;
-  confidence?: ReturnType<typeof clubConfidence>;
+  confidence?: ReturnType<typeof clubConfidence>; bounded?: boolean;
   clubs: Team[]; last: SimulatedGameResult | null; next?: Team; playoff: boolean;
   navigate: (view: Destination) => void; matchDay: () => void; phone: (trigger: HTMLButtonElement) => void;
 };
 
-export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone, confidence }: Props) {
+export function GMOffice({ team, clubs, league, season, grade, balance, champions, championId, last, next, playoff, navigate, matchDay, phone, confidence, bounded }: Props) {
   const money = useCurrency(league);
   const dialog = useRef<HTMLDialogElement>(null);
   const [channel, setChannel] = useState<Channel>('Club TV');
@@ -52,15 +52,19 @@ export function GMOffice({ team, clubs, league, season, grade, balance, champion
     { name: 'Phone', icon: Smartphone, x: 65, y: 89, action: phone },
     { name: 'Roster', icon: Users, x: 86, y: 81, action: () => navigate('Roster') },
   ];
-  return <section className="gm-office" aria-label="GM Office">
+  return <section className="gm-office" data-bounded={bounded || undefined} aria-label="GM Office">
     <div className="office-room" data-room={room}>
+      <div className="office-room-art">
       <img src={import.meta.env.BASE_URL + 'art/office/' + room + '.webp'} alt="" />
       <header><span>{team.city} · Season {season}</span><h2>GM Office</h2></header>
       {titles > 0 && <div className="office-shelf"><CrystalAward /></div>}
+      </div>
+      <div className="office-pin-bank" role="group" aria-label="Office shortcuts">
       {pins.map(({name, icon: Icon, x, y, action}) => <button key={name} type="button" className="office-pin"
         style={{'--x': x + '%', '--y': y + '%'} as CSSProperties} onClick={e => action(e.currentTarget)}>
         <Icon size={18} aria-hidden="true" />{name}
       </button>)}
+      </div>
     </div>
     {confidence && <section className="office-confidence" aria-label="Club confidence">
       {([{name:'Supporter confidence',value:confidence.supporters,detail:confidence.factors.map(f=>`${f.label} ${f.change>=0?'+':''}${f.change}`).join(' · ')},{name:'Board confidence',value:confidence.board,detail:'Board targets, budgets and relationship with directors'},{name:'Squad confidence',value:confidence.squad,detail:`Average morale ${confidence.squadMorale}%${confidence.chemistryPenalty?` · Rivalry tension −${confidence.chemistryPenalty}`:''}`}]).map(m=><article key={m.name}><div><strong>{m.name}</strong><b>{m.value}%</b></div><meter min={0} max={100} value={m.value} aria-label={m.name}/><small>{m.detail}</small></article>)}

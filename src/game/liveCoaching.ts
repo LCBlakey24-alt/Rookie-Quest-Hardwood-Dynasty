@@ -8,6 +8,8 @@ import { mergeImpact } from './playerImpact';
 import { isPossessionEngine, playPossessionPeriod } from './possessionEngine';
 import { assembleMatchResult, combineBoxScores, type MatchAtBreak, type MatchPeriod } from './simulateGame';
 import { breakStrain, strainAfterMinute, validCourtStrain, type CourtStrain } from './matchWorkload';
+import { describeIntervalTalk, intervalSharpness, makeIntervalTalk, talkOptions, validIntervalTalks, type IntervalTalk, type IntervalTone } from './intervalTalks';
+import type { GMCommunications } from './gmCommunications';
 import type { TacticalSettings } from './tactics';
 
 type End = 'home' | 'away';
@@ -46,6 +48,7 @@ export type LiveCoaching = {
   teamFouls?: LiveTeamFouls;
   personalFouls?: LivePersonalFouls;
   adjustment?: PlanAdjustment;
+  intervalTalks?: IntervalTalk[];
   appliedPlan?: { five: string[]; manual: boolean; tactics: TacticalSettings };
 };
 
@@ -64,6 +67,18 @@ export function liveTime(live: LiveCoaching) {
   const home = live.periods.reduce((score, p) => score + p.homeScore, 0);
   const away = live.periods.reduce((score, p) => score + p.awayScore, 0);
   return { index, remaining, total, home, away, finished: !remaining && index >= regulationPeriods(live.rules) - 1 && home !== away };
+}
+
+/** Optional decision on an already committed interval, never on a running minute or final whistle. */
+export function setIntervalTalk(match: MatchAtBreak, state: LiveCoaching, afterPeriod: number, tone: IntervalTone, communications?: GMCommunications): LiveCoaching {
+  const time = liveTime(state);
+  if (!Object.hasOwn(talkOptions, tone) || time.finished || time.remaining !== 0 || time.index !== afterPeriod ||
+    state.intervalTalks?.some(talk => talk.afterPeriod === afterPeriod)) return state;
+  const side = state.sides;
+  const margin = side === 'home' ? time.home - time.away : time.away - time.home;
+  const rows = state.periods[time.index][box(side)];
+  const talk = makeIntervalTalk(match[side].team, afterPeriod, tone, margin, rows, communications);
+  return { ...state, intervalTalks: [...(state.intervalTalks ?? []), talk] };
 }
 
 export const foulOutAt = (live: LiveCoaching) => isNABLRules(live.rules) ? NABL_RULES.personalFoulLimit : personalFoulLimit;
@@ -224,9 +239,12 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   } : undefined;
   const starters = time.total ? state.starters : { home: homeFive, away: awayFive };
   const adjustment = previewLiveAdjustment(match, state);
+  const talkSharpness = intervalSharpness(state.intervalTalks, index, periods[index].minutes,
+    index < regulationPeriods(state.rules) ? quarterLength(state.rules) : BSBL_RULES.overtimeMinutes);
   const useSide = (end: End, five: string[]): Side => ({
     ...match[end],
     ...(strainAtTip ? { strain: strainAtTip[end] } : {}),
+    ...(end === state.sides && talkSharpness ? { talkSharpness } : {}),
     tactics: end === state.sides ? state.tactics : match[end].tactics,
     ...(end === state.sides && (adjustment.attack || adjustment.defence) ? {
       preparation: {
@@ -252,6 +270,8 @@ export function tickLiveCoaching(match: MatchAtBreak, state: LiveCoaching, rng: 
   };
   const appliedPlan = { five: state.sides === 'home' ? homeFive : awayFive, manual: manualApplied, tactics: state.tactics };
   if (!silent) {
+    const talk = !time.remaining && state.intervalTalks?.find(row => row.afterPeriod === time.index);
+    if (talk && talk.tone !== 'skip') report({line: `${mark} · Team talk: ${talkOptions[talk.tone].label} · ${describeIntervalTalk(talk)}.`});
     const prior = state.appliedPlan;
     const own = match[state.sides];
     const oldTactics = prior?.tactics ?? own.tactics;
@@ -368,6 +388,7 @@ export function finishLiveCoaching(match: MatchAtBreak, live: LiveCoaching) {
   return {
     ...result,
     secondHalfPace: undefined,
+    ...(live.intervalTalks?.length ? { intervalTalks: live.intervalTalks } : {}),
     ...(live.workloadExceptions?.length ? { workloadExceptions: live.workloadExceptions } : {}),
     ...(live.teamFouls ? { teamFouls: live.teamFouls, quarterScores: quarterScores(live) } : {}),
     liveReplay: { periods: live.periods.length, lines: live.feed, ...(live.court && { court: live.court }) },
@@ -417,7 +438,7 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
   if (live.appliedPlan && (!Array.isArray(live.appliedPlan.five) || !live.appliedPlan.tactics || typeof live.appliedPlan.manual !== 'boolean')) return false;
   if (live.manualFive !== null && (!Array.isArray(live.manualFive) || live.manualFive.length !== 5 ||
     new Set(live.manualFive).size !== 5 || !live.manualFive.every((id) => eligibleLivePlayers(match, live).some((p) => p.id === id)))) return false;
-  return live.periods.every((p, i) => {
+  const validPeriods = live.periods.every((p, i) => {
     const limit = i < regulationPeriods(live.rules) ? quarterLength(live.rules) : BSBL_RULES.overtimeMinutes;
     return p && Number.isInteger(p.minutes) && p.minutes >= 0 && p.minutes <= limit &&
       (i === live.periods.length - 1 || p.minutes === limit) &&
@@ -426,4 +447,8 @@ export function validLiveCoaching(live: LiveCoaching, match: MatchAtBreak, selec
       p.homeBoxScore.reduce((s, r) => s + r.points, 0) === p.homeScore &&
       p.awayBoxScore.reduce((s, r) => s + r.points, 0) === p.awayScore;
   });
+  if (!validPeriods) return false;
+  const clock = liveTime(live);
+  const completed = clock.index + Number(clock.remaining === 0 && !clock.finished);
+  return live.intervalTalks === undefined || validIntervalTalks(live.intervalTalks, match[live.sides].team, completed);
 }

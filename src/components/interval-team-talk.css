@@ -1,0 +1,24 @@
+.interval-talk-dialog {
+  width:min(36rem,calc(100vw - 2rem)); max-height:calc(100dvh - 1.5rem);
+  color:#eef4fa;background:#102335;border:1px solid #7393ad;border-radius:.6rem;
+  padding:.8rem;overflow:auto;
+}
+.interval-talk-dialog[open] {display:flex;flex-direction:column;gap:.5rem}
+.interval-talk-dialog::backdrop {background:#030a15a8}
+.interval-talk-dialog h2,.interval-talk-dialog h3,.interval-talk-dialog p {margin:.18rem 0 .38rem}
+.interval-talk-dialog h2 {font-size:1.15rem}
+.interval-talk-content {min-height:0;overflow:auto}
+.interval-talk-field {display:grid;gap:.25rem}
+.interval-talk-field select {width:100%;min-height:44px;background:#172c40;color:#fff;border:1px solid #7794af;border-radius:.25rem;padding:.3rem}
+.interval-talk-quote {font-style:italic}
+.interval-talk-reactions {list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));padding:0;gap:.35rem;margin:.5rem 0}
+.interval-talk-reactions li {display:grid;background:#20354a;padding:.4rem;border-radius:.2rem;overflow-wrap:anywhere}
+.interval-talk-reactions strong[data-reaction="1"] {color:#b5f0b8}
+.interval-talk-reactions strong[data-reaction="-1"] {color:#ffb8b8}
+.interval-talk-dialog footer {display:flex;flex:none;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
+.interval-talk-dialog footer button,.interval-talk-trigger {min-height:44px}
+@media (orientation:landscape) and (max-height:540px) {
+  .interval-talk-dialog {padding:.55rem;font-size:.86rem}
+  .interval-talk-dialog footer {justify-content:stretch}
+  .interval-talk-dialog footer button {flex:1}
+}

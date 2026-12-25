@@ -9,15 +9,26 @@ with sync_playwright() as pw:
     page.set_default_timeout(60000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
+    if os.getenv('SOLO_CAREER_QA') != '1':
+        page.add_init_script("if (!localStorage.getItem('hardwood-solo-v1:locked-save')) localStorage.setItem('hardwood-solo-v1:locked-save', 'original player-career data');")
     page.goto(URL, wait_until='domcontentloaded')
     button = lambda name: page.get_by_role('button', name=name, exact=True)
-    button('Solo Player Career').click()
-    expect(page.locator('.solo-screen')).to_be_visible()
-    page.mouse.move(700, 600)
-    page.mouse.wheel(0, 650)
-    page.wait_for_function('window.scrollY > 0')
-    page.get_by_role('textbox', name='Player name').fill('Test Rookie')
-    button('Back to main menu').click()
+    if os.getenv('SOLO_CAREER_QA') == '1':
+        button('Solo Player Career').click()
+        expect(page.locator('.solo-screen')).to_be_visible()
+        page.mouse.move(700, 600)
+        page.mouse.wheel(0, 650)
+        page.wait_for_function('window.scrollY > 0')
+        page.get_by_role('textbox', name='Player name').fill('Test Rookie')
+        button('Back to main menu').click()
+    else:
+        locked = button('Solo Player Career — Coming Soon')
+        expect(locked).to_be_disabled()
+        expect(locked).to_contain_text('Coming Soon')
+        # Synthetic click cannot bypass the disabled button and navigation guard.
+        locked.evaluate("el => el.dispatchEvent(new MouseEvent('click', {bubbles:true}))")
+        expect(page.locator('.solo-screen')).to_have_count(0)
+        assert page.evaluate("localStorage.getItem('hardwood-solo-v1:locked-save')") == 'original player-career data'
     button('New GM Career').click()
     search = page.get_by_role('searchbox', name='Search all clubs')
     search.fill('orlando')
@@ -69,4 +80,4 @@ with sync_playwright() as pw:
         expect(field_input).to_have_value('Test')
     assert not errors, errors
     browser.close()
-    print('Solo scroll, club results, empty results and four GM searches passed.', flush=True)
+    print(('Solo QA scroll' if os.getenv('SOLO_CAREER_QA') == '1' else 'Public Solo Coming Soon lock') + ', club results, empty results and four GM searches passed.', flush=True)

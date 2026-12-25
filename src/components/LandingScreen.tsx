@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Info, UserRound, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Info, UserRound, LockKeyhole, ChevronRight, ChevronsRight, FolderOpen, LogOut, MessageSquare, Plus, SlidersHorizontal, Trophy } from 'lucide-react';
 import { decodeLocalSeasonSave, readCareerSlot, type LocalSeasonSave } from '../game/localSave';
 import { careerName, deleteNamedCareer, listNamedCareers, namedSaveError, readNamedBackup, readNamedCareer, renameNamedCareer, type CareerCard } from '../game/namedSaves';
 
@@ -14,7 +14,10 @@ import { desktopBridge } from '../game/gameStorage';
 import { cloudEnabled, cloudReturnMode } from '../game/cloudConfig';
 
 const CloudCareers = lazy(async () => ({ default: (await import('./CloudCareers')).CloudCareers }));
-const SoloCareerScreen = lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen }));
+// Keep the unfinished player-career implementation and saves for private QA.
+// Only an explicit separate build mode enables entry; normal web and desktop builds are locked.
+const soloCareerAvailable = import.meta.env.MODE === 'solo-qa';
+const SoloCareerScreen = soloCareerAvailable ? lazy(async () => ({ default: (await import('./SoloCareerScreen')).SoloCareerScreen })) : null;
 
 export type TitlePage = 'title' | 'load' | 'settings' | 'playtest' | 'solo' | 'achievements' | 'credits';
 declare const __HARDWOOD_BUILD__: string;
@@ -74,7 +77,7 @@ function GameWordmark({ tagline = false }: { tagline?: boolean }) {
 }
 
 export function LandingScreen(props: LandingProps) {
-  const [page, setPage] = useState<TitlePage>(()=>cloudReturnMode()?'load':props.initialPage);
+  const [page, setPage] = useState<TitlePage>(()=>cloudReturnMode()?'load':props.initialPage === 'solo' && !soloCareerAvailable ? 'title' : props.initialPage);
   const [legacy] = useState(() => ({ current: readCareerSlot('current'), backup: readCareerSlot('backup') }));
   const [cards, setCards] = useState<CareerCard[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -125,6 +128,7 @@ export function LandingScreen(props: LandingProps) {
   }, [page]);
 
   function navigate(to: TitlePage) {
+    if (to === 'solo' && !soloCareerAvailable) return;
     if (page === 'title' && to !== 'title') {
       titleReturn.current = to;
       choiceReturn.current = null;
@@ -194,7 +198,7 @@ export function LandingScreen(props: LandingProps) {
     });
   }
 
-  if (page === 'solo') return <Suspense fallback={<main className="landing-screen"><p role="status">Opening player career…</p></main>}>
+  if (page === 'solo' && SoloCareerScreen) return <Suspense fallback={<main className="landing-screen"><p role="status">Opening player career…</p></main>}>
     <SoloCareerScreen back={() => navigate('title')} />
   </Suspense>;
 
@@ -262,8 +266,11 @@ export function LandingScreen(props: LandingProps) {
               <button id="hd-title-settings" className="gm-menu-button" onClick={() => navigate('settings')}>
                 <SlidersHorizontal aria-hidden="true" size={18} />Settings<ChevronRight aria-hidden="true" size={20} />
               </button>
-              <button id="hd-title-solo" className="gm-menu-button" onClick={() => navigate('solo')}>
-                <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">Preview</small></span><ChevronRight aria-hidden="true" size={20} />
+              <button id="hd-title-solo" className="gm-menu-button" disabled={!soloCareerAvailable} onClick={() => navigate('solo')}
+                aria-label={soloCareerAvailable ? 'Solo Player Career' : 'Solo Player Career — Coming Soon'}
+                title={!soloCareerAvailable ? 'Player Career is still in development. Existing saves are preserved.' : undefined}>
+                <UserRound aria-hidden="true" size={18} /><span>Solo Player Career <small className="gm-preview-badge" aria-hidden="true">{soloCareerAvailable ? 'Preview' : 'Coming Soon'}</small></span>
+                {soloCareerAvailable ? <ChevronRight aria-hidden="true" size={20} /> : <LockKeyhole aria-hidden="true" size={20} />}
               </button>
               <div className="hd-menu-pair">
                 <button id="hd-title-achievements" className="gm-menu-button" onClick={() => navigate('achievements')}>

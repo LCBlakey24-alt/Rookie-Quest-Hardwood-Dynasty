@@ -7,6 +7,10 @@ import { createHash, randomBytes } from 'node:crypto';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=token=>createHash('sha256').update(token).digest('hex');
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
+const inviteIdPattern=/^[a-f0-9]{64}$/;
+// Domain-separated non-secret management identifier. This cannot be redeemed and
+// reveals neither the raw invitation secret nor its stored redemption hash.
+const invitationId=hash=>digest('hardwood-invite-id-v1:'+hash);
 const plain=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const exact=(value,...keys)=>plain(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 const revision=value=>Number.isSafeInteger(value)&&value>=0;
@@ -62,12 +66,13 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
       if(!identity||typeof identity.accountId!=='string'||!uuid.test(identity.accountId))return fail(401,'Verified account required');
       const actor=identity.accountId;
       const url=new URL(request.url);
-      const route=/^\/worlds\/([0-9a-f-]{36})(?:\/(action|invite|redeem|revoke-invite))?$/.exec(url.pathname);
+      const route=/^\/worlds\/([0-9a-f-]{36})(?:\/(action|invite|invites|redeem|revoke-invite))?$/.exec(url.pathname);
       if(!route||!uuid.test(route[1])||url.search)return fail(404,'Unknown endpoint');
       const [,worldId,op]=route;
-      if((op&&request.method!=='POST')||(!op&&request.method!=='GET'))return fail(405,'Unsupported method');
+      const readOnly=!op||op==='invites';
+      if(request.method!==(readOnly?'GET':'POST'))return fail(405,'Unsupported method');
       let body;
-      if(op){try{body=await bodyOf(request);}catch{return fail(400,'Invalid request body');}}
+      if(!readOnly){try{body=await bodyOf(request);}catch{return fail(400,'Invalid request body');}}
       return await store.transact(worldId,record=>{
         const response=(status,value,next)=>({response:reply(status,value),...(next?{next}:{})});
         const denied=()=>response(404,{error:'World or invitation unavailable'});
@@ -78,11 +83,16 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
         if(op==='redeem'){
           if(!exact(body,'token')||typeof body.token!=='string'||!tokenPattern.test(body.token))return denied();
           const hash=digest(body.token), invite=record.invites.find(i=>i.hash===hash);
-          if(!invite||invite.expiresAt<=now()||invite.redeemedBy||state.phase!=='lobby'||member)return denied();
+          // A response may have been lost after the redemption transaction committed.
+          // The same verified account may recover its existing view, even after lobby
+          // start or expiry; this never creates membership or extends the invitation.
+          if(invite?.redeemedBy===actor&&member)return response(200,projectWorld(state,actor));
+          const at=now();
+          if(!invite||invite.expiresAt<=at||invite.redeemedBy||state.phase!=='lobby'||member)return denied();
           if(state.lobby.managers.length>=Math.min(16,state.opening.clubs.length))return denied();
           const lobby={...state.lobby,revision:state.lobby.revision+1,managers:[...state.lobby.managers.map(m=>({...m,ready:false})),{accountId:actor,ready:false}]};
           const nextState={...state,lobby};
-          const next={...record,state:nextState,invites:record.invites.map(i=>i.hash!==hash?i:{...i,redeemedBy:actor,redeemedAt:now()})};
+          const next={...record,state:nextState,invites:record.invites.map(i=>i.hash!==hash?i:{...i,redeemedBy:actor,redeemedAt:at})};
           return response(200,projectWorld(nextState,actor),next);
         }
         if(!member)return denied();
@@ -94,20 +104,29 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
           return response(200,{duplicate:!!result.duplicate,view:projectWorld(result.state,actor)},result.duplicate?undefined:{...record,state:result.state});
         }
         if(actor!==state.lobby.hostId||state.phase!=='lobby')return response(403,{error:'Only the host may manage lobby invitations'});
+        const at=now();
+        // Recovery after a lost issue response: return only metadata and opaque
+        // management IDs, never reissue a secret or disclose redeemed accounts.
+        if(op==='invites')return response(200,{revision:state.lobby.revision,invites:record.invites.map(i=>({
+          inviteId:invitationId(i.hash),expiresAt:i.expiresAt,status:i.redeemedBy?'redeemed':i.expiresAt<=at?'expired':'pending',
+          ...(i.redeemedAt!==undefined?{redeemedAt:i.redeemedAt}:{}),
+        }))});
         if(!revision(body?.expectedRevision)||body.expectedRevision!==state.lobby.revision)return response(409,{error:'Refresh the league before continuing'});
         const nextState={...state,lobby:{...state.lobby,revision:state.lobby.revision+1}};
         if(op==='invite'){
           if(!exact(body,'expectedRevision','expiresInSeconds')||!Number.isSafeInteger(body.expiresInSeconds)||body.expiresInSeconds<60||body.expiresInSeconds>604800)return response(400,{error:'Invalid invitation expiry'});
-          if(state.lobby.managers.length>=Math.min(16,state.opening.clubs.length)||record.invites.filter(i=>!i.redeemedBy&&i.expiresAt>now()).length>=16)return response(409,{error:'Lobby or invitation limit reached'});
-          const token=randomBytes(32).toString('base64url'),hash=digest(token),expiresAt=now()+body.expiresInSeconds*1000;
-          const next={...record,state:nextState,invites:[...record.invites.filter(i=>i.redeemedBy||i.expiresAt>now()),{hash,expiresAt}]};
+          if(state.lobby.managers.length>=Math.min(16,state.opening.clubs.length)||record.invites.filter(i=>!i.redeemedBy&&i.expiresAt>at).length>=16)return response(409,{error:'Lobby or invitation limit reached'});
+          const token=randomBytes(32).toString('base64url'),hash=digest(token),expiresAt=at+body.expiresInSeconds*1000;
+          const next={...record,state:nextState,invites:[...record.invites.filter(i=>i.redeemedBy||i.expiresAt>at),{hash,expiresAt}]};
           // Raw invite token shown once; never store or return from a GET projection.
-          return response(201,{token,expiresAt,revision:nextState.lobby.revision},next);
+          return response(201,{token,inviteId:invitationId(hash),expiresAt,revision:nextState.lobby.revision},next);
         }
-        if(!exact(body,'expectedRevision','token')||typeof body.token!=='string'||!tokenPattern.test(body.token))return response(400,{error:'Invalid invite token'});
-        const hash=digest(body.token);
-        if(!record.invites.some(i=>i.hash===hash&&!i.redeemedBy))return denied();
-        return response(200,{revision:nextState.lobby.revision},{...record,state:nextState,invites:record.invites.filter(i=>i.hash!==hash)});
+        const byToken=exact(body,'expectedRevision','token')&&typeof body.token==='string'&&tokenPattern.test(body.token);
+        const byId=exact(body,'expectedRevision','inviteId')&&typeof body.inviteId==='string'&&inviteIdPattern.test(body.inviteId);
+        if(!byToken&&!byId)return response(400,{error:'Invalid invitation identifier'});
+        const invite=record.invites.find(i=>byToken?i.hash===digest(body.token):invitationId(i.hash)===body.inviteId);
+        if(!invite||invite.redeemedBy)return denied();
+        return response(200,{revision:nextState.lobby.revision},{...record,state:nextState,invites:record.invites.filter(i=>i.hash!==invite.hash)});
       });
     }catch{
       // No raw storage, auth tokens or server diagnostics leak into a response.

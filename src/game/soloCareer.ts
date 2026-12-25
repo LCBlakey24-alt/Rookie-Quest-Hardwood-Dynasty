@@ -5,6 +5,7 @@ import { seededDrawKey } from './competitionRules';
 import { defaultTactics } from './tactics';
 import { offensiveRoles, playerSkills, skillLabels, type Skill, type OffensiveRole } from './playerSkills';
 import { resolveGameRotation } from './rotation';
+import { selectFixtureRotation } from './matchdayList';
 import { createSeededRng } from './rng';
 import { startMatch, finishMatch, type MatchAtBreak } from './simulateGame';
 import { LATEST_POSSESSION_ENGINE } from './possessionEngine';
@@ -174,7 +175,8 @@ export function soloOffers(career: SoloCareer): SoloOffer[] {
   const player = soloPlayer(career);
   const key = career.seed + '/' + soloSeasonNumber(career);
   function project(team: Team, league: LeagueKey, kind: SoloOffer['kind']): SoloOffer {
-    const rotation = resolveGameRotation({ ...team, roster: [...team.roster, player] });
+    const squad = { ...team, roster: [...team.roster, player] };
+    const rotation = selectFixtureRotation(squad, resolveGameRotation(squad), competitions[league].id, undefined, player.id);
     const entry = rotation.find(row => row.playerId === player.id)!;
     return { team, league, kind, minutes: entry.minutes, starter: entry.isStarter };
   }
@@ -215,6 +217,7 @@ export function startSoloFixture(career: SoloCareer, drill: SoloDrill, role: Off
   const tactics = { ...defaultTactics, playerRoles: { [rookie.id]: role } };
   const match = startMatch(teamFor(fixture.homeTeamId), teamFor(fixture.awayTeamId), {
     homeTactics: home ? tactics : undefined, awayTactics: home ? undefined : tactics,
+    homeFeaturedPlayerId: home ? rookie.id : undefined, awayFeaturedPlayerId: home ? undefined : rookie.id,
     competitionRulesId: competition.id, neutralVenue: fixture.neutralVenue, engineVersion: LATEST_POSSESSION_ENGINE,
     rng: createSeededRng(fixtureSeed(career, fixture.id)),
   });
