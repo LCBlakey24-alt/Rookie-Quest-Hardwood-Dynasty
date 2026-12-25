@@ -55,6 +55,7 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+          GAME_URL=http://127.0.0.1:4173 SCREENSHOT_DIR=/tmp/hardwood-calendar-previews python -u test/browser/calendar_purpose.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_setup_navigation.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/mode_locks.py
@@ -69,6 +70,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/xbox_controller_safety.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/controller_dialog_safety.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_offer_single_screen.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/bristol_kit_retention.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/manager_first_career.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/staff_overview_single_screen.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/staff_offers.py
@@ -112,6 +114,14 @@ jobs:
           curl --fail --silent http://127.0.0.1:4174/ >/dev/null
           SOLO_CAREER_QA=1 GAME_URL=http://127.0.0.1:4174 python -u test/browser/career_navigation_followup.py
 
+      - name: Keep calendar purpose previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Calendar-Previews
+          path: /tmp/hardwood-calendar-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keep startup title previews
         if: always()
         uses: actions/upload-artifact@v4

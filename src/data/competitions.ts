@@ -68,6 +68,13 @@ export function openingWorldClubSnapshot(recipe: OpeningWorldRecipe, leagues: re
   if (!selected.size || [...selected].some(league => !leagueKeys.includes(league))) throw new Error('Unknown opening league');
   return worldOpeningTemplates.flatMap(({league,metadata,legacy,balanced})=>selected.has(league) ? [{league,club:structuredClone({...metadata,roster:recipe==='legacy'?legacy:balanced})}] : []);
 }
+/** Snapshot the same expanded-v2 data as a fresh GM career for the isolated
+ * market trial. Never swap process-global opening rosters or existing saves. */
+export function marketTrialOpeningClubs(league:LeagueKey):Team[]{
+ if(!leagueKeys.includes(league))throw Error('Unknown opening league');
+ const ids=new Set(competitions[league].teams.map(club=>club.id));
+ return openingRosters.filter(row=>ids.has(row.club.id)).map(({club,expanded})=>structuredClone({...club,roster:expanded}));
+}
 export const leagueForRules = (id?: CompetitionRulesId): LeagueKey => leagueKeys.find((key) => competitions[key].id === id) ?? 'BSBL';
 export const leagueForClub = (id: string): LeagueKey => leagueKeys.find((key) => competitions[key].teams.some((club) => club.id === id)) ?? 'BSBL';
 export type Competition = LeagueKey | 'college';

@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "checked": "2026-12-25",
+  "purpose": "Research only; official source scopes, not production salary rules",
+  "leagues": {
+    "BSBL": {
+      "counterpart": "SLB",
+      "season": "2026–27",
+      "status": "rule-reference",
+      "source": "https://www.superleaguebasketballm.co.uk/team-payments-and-salary-cap/",
+      "note": "Prior audit net declaration thresholds £500k/800k; gross guides £1,018,950/1,390,200. Not individual mean or cash cap; revalidate v10."
+    },
+    "NABL": {
+      "counterpart": "NBA",
+      "season": "2026–27",
+      "status": "rule-reference",
+      "source": "https://www.nba.com/news/2026-27-salary-cap",
+      "benchmarks": {
+        "currency": "USD",
+        "softCap": 164961000,
+        "floor": 148465000
+      },
+      "note": "No primary current salary mean/median audited; soft cap, not payroll."
+    },
+    "OPS": {
+      "counterpart": "NBL",
+      "season": "2026–27",
+      "status": "rule-reference",
+      "source": "https://www.nbl.com.au/news/nbl-players-earn-another-pay-boost",
+      "benchmarks": {
+        "currency": "AUD",
+        "cap": 2167358.92,
+        "floor": 1950642.53,
+        "minimum": 82948.37
+      },
+      "note": "Includes cap exceptions; no cash mean/median inferred."
+    },
+    "FPL": {
+      "counterpart": "Betclic Élite",
+      "season": "2026–27",
+      "status": "aggregate-and-historical-minimum",
+      "source": "https://cdn.lnb.fr/uploads/content-library/cd61b7813efaef9546178d61e448c227c1b771f1ce655d9f79e0ae4b99191ee3.pdf#page=6",
+      "benchmarks": {
+        "currency": "EUR",
+        "sportingPayrollMean": 2644000,
+        "sportingPayrollMedian": 1913000,
+        "clubBudgetMean": 8986000,
+        "clubBudgetMedian": 6604000,
+        "prior2025_26FullSeasonGrossMinimum": 37550,
+        "prior2025_26FirstContractMinimum": 22945
+      },
+      "additionalSource": "https://cdn.lnb.fr/uploads/content-library/17dace750e46bb48ca61203395c85481a17f77d9aa2f2c582af601fec219bce5.pdf#page=2",
+      "note": "Sporting payroll permitted by DNCCG includes coaches, fringe benefits, youth/trainees, not individual player wages. Prior-year minimum not current."
+    },
+    "JPL": {
+      "counterpart": "B.PREMIER",
+      "season": "2026–27",
+      "status": "official-salary-bands",
+      "source": "https://www.bleague.jp/files/user/2026-27_salary.pdf#page=10",
+      "benchmarks": {
+        "currency": "JPY",
+        "cap": 800000000,
+        "floor": 500000000,
+        "baseCompensationBands": [
+          {
+            "min": 0,
+            "maxExclusive": 20000000,
+            "count": 128
+          },
+          {
+            "min": 20000000,
+            "maxExclusive": 40000000,
+            "count": 81
+          },
+          {
+            "min": 40000000,
+            "maxExclusive": 60000000,
+            "count": 29
+          },
+          {
+            "min": 60000000,
+            "maxExclusive": 80000000,
+            "count": 21
+          },
+          {
+            "min": 80000000,
+            "maxExclusive": 100000000,
+            "count": 29
+          },
+          {
+            "min": 100000000,
+            "maxExclusive": null,
+            "count": 62
+          }
+        ],
+        "sampleN": 350
+      },
+      "note": "Opening base pay actual contracted period, no annualization for short deals. No exact average with open-ended top band. Base cash differs from assessed cap charges."
+    },
+    "KPL": {
+      "counterpart": "KBL",
+      "season": "2026–27",
+      "status": "official-covered-cohort",
+      "source": "https://www.kbl.or.kr/files/kbl/article/2026/09/30/%E2%98%8526-27%20KBL%20%E1%84%80%E1%85%A1%E1%84%8B%E1%85%B5%E1%84%83%E1%85%B3%E1%84%87%E1%85%AE%E1%86%A8.pdf#page=141",
+      "benchmarks": {
+        "currency": "KRW",
+        "coveredCap": 3000000000,
+        "coveredTotalCompensation": 26874671000,
+        "coveredCount": 173,
+        "coveredMeanCalculated": 155344919.0751445,
+        "coveredBaseSalaryTotal": 22197671000
+      },
+      "note": "Excludes Asian-quota and foreign-player cohorts. Total compensation includes 4,677,000,000 of additional compensation; not league-wide mean."
+    },
+    "ECL": {
+      "counterpart": "EuroLeague",
+      "season": "2026–27",
+      "status": "rule-reference",
+      "source": "https://www.euroleaguebasketball.com/en/news/euroleague-basketball-presents-remuneration-levels-for-2026-27-season",
+      "benchmarks": {
+        "currency": "EUR",
+        "netLowLevels": [
+          6689577,
+          5351662,
+          4682704
+        ],
+        "netBaseThreshold": 10000000
+      },
+      "note": "License-specific net remuneration and exceptions; not gross cap or actual player averages. High level planned for later season subsequently removed, not applied."
+    },
+    "GBL": {
+      "counterpart": "BBL",
+      "season": "2026–27",
+      "status": "budget-reference",
+      "source": "https://cms.easycredit-bbl.de/wp-content/uploads/2026/01/easyCredit-BBL-Lizenzstatut-2026_2027.pdf#page=7",
+      "benchmarks": {
+        "currency": "EUR",
+        "minimumBudgetRevenue": 4000000
+      },
+      "note": "Minimum club revenue plan for licence, not payroll."
+    },
+    "LPL": {
+      "counterpart": "LKL",
+      "season": "2026–27",
+      "status": "budget-reference",
+      "source": "https://lkl.lt/straipsniai/8737/taurages-komandai-leista-dalyvauti-licencijavimo-procese",
+      "benchmarks": {
+        "currency": "EUR",
+        "minimumClubBudget": 800000
+      },
+      "note": "Not payroll; member club threshold scheduled to rise to €1m 2027–28. No current salary mean."
+    },
+    "HBL": {
+      "counterpart": "Greek GBL",
+      "season": "2025–26",
+      "status": "historical-minimum",
+      "source": "https://www.esake.gr/img/GBL_COMPETITIONS_REGULATIONS_2025-2026.pdf#page=63",
+      "benchmarks": {
+        "currency": "EUR",
+        "minimumContract": 13755
+      },
+      "note": "Prior regulation, under-21 first year exception, prorating in-season. Current rules/average unverified."
+    },
+    "IBL": {
+      "counterpart": "ACB",
+      "season": "2021 agreement",
+      "status": "historical-minimum",
+      "source": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2021-4226",
+      "benchmarks": {
+        "currency": "EUR",
+        "grossAnnualMinimum": 28000
+      },
+      "note": "Historical Art.12 agreement; reverify current effect. Not actual average."
+    },
+    "IB2": {
+      "counterpart": "Primera FEB",
+      "season": "2026–27",
+      "status": "financial-oversight",
+      "source": "https://www.feb.es/Documentos/Enlaces/%5B6537%5DBBCC%20Primera%20FEB%2026-27%20-%20Versi%C3%B3n%20Web.pdf#page=71",
+      "note": "Financial oversight and viability rules; salary averages not verified."
+    },
+    "TSL": {
+      "counterpart": "Türkiye BSL",
+      "season": "historical licensing",
+      "status": "financial-oversight",
+      "source": "https://www.tbf.org.tr/docs/default-source/mevzuat/yonergeler/kulup-mali-denetim-ve-lisans-talimati.pdf#page=7",
+      "note": "Historical licensing controls include contracts, currency and expenditure documentation; no current cap or mean verified."
+    },
+    "CPL": {
+      "counterpart": "CBA",
+      "season": "2019 reform / 2020–21",
+      "status": "historical-rule",
+      "source": "https://www.sport.gov.cn/n20001280/n20067662/n20067613/c22698347/content.html",
+      "note": "Domestic cap reform, separate eligibility/bonus rules; no 2026–27 amounts verified."
+    },
+    "BPL": {
+      "counterpart": "NBB",
+      "season": "2023–24",
+      "status": "context-only",
+      "source": "https://lnb.com.br/noticias/estrutura-investimentos-e-administracao-fatores-alem-do-talento-que-levaram-flamengo-e-sesi-franca-para-as-finais-do-nbb-caixa/",
+      "note": "Official clubs discuss finance and staffing; no salary amounts supplied."
+    },
+    "APL": {
+      "counterpart": "Liga Nacional Argentina",
+      "season": "2026–27",
+      "status": "unavailable",
+      "source": null,
+      "note": "No current primary salary/payroll figure verified; do not invent amid exchange-rate/inflation volatility."
+    },
+    "IPL": {
+      "counterpart": "LBA",
+      "season": "2026–27",
+      "status": "unavailable",
+      "source": null,
+      "note": "No primary current wage/payroll figure verified."
+    }
+  }
+}
