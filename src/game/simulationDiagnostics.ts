@@ -1,4 +1,5 @@
 import type { SimulatedGameResult } from './simulateGame';
+import { resultBalance } from './resultBalance';
 
 export type SimulationDiagnostics = {
   games: number;
@@ -6,54 +7,28 @@ export type SimulationDiagnostics = {
   homeWinRate: number;
   upsetRate: number;
   blowoutRate: number;
+  /** Number of actual forecasts where either team was favoured. */
+  forecastGames: number;
 };
 
 export function calculateSimulationDiagnostics(
   results: SimulatedGameResult[],
   userTeamId?: string,
 ): SimulationDiagnostics {
-  if (results.length === 0) {
-    return {
-      games: 0,
-      averageCombinedScore: 0,
-      homeWinRate: 0,
-      upsetRate: 0,
-      blowoutRate: 0,
-    };
-  }
-
-  const games = results.length;
-  const combinedScoreTotal = results.reduce((total, result) => total + result.homeScore + result.awayScore, 0);
-  const homeWins = results.filter((result) => result.winnerTeamId === result.homeTeamId).length;
-  const blowouts = results.filter((result) => Math.abs(result.homeScore - result.awayScore) >= 15).length;
-  const userGames = userTeamId
-    ? results.filter((result) => result.homeTeamId === userTeamId || result.awayTeamId === userTeamId)
-    : [];
-  const userUpsets = userGames.filter((result) => {
-    const userIsHome = result.homeTeamId === userTeamId;
-    const homeExpectedWin = getHomeExpectedWin(result.matchupLabel);
-    if (homeExpectedWin === null) return false;
-
-    const userExpectedWin = userIsHome ? homeExpectedWin : !homeExpectedWin;
-    const userWon = result.winnerTeamId === userTeamId;
-    return userExpectedWin !== userWon;
-  }).length;
-
+  const entire = resultBalance(results);
+  const selected = userTeamId
+    ? resultBalance(results.filter(game => game.homeTeamId === userTeamId || game.awayTeamId === userTeamId))
+    : entire;
   return {
-    games,
-    averageCombinedScore: round(combinedScoreTotal / games),
-    homeWinRate: round(homeWins / games),
-    upsetRate: round(userGames.length ? userUpsets / userGames.length : 0),
-    blowoutRate: round(blowouts / games),
+    games: entire.games,
+    averageCombinedScore: ratio(entire.totalPoints, entire.games),
+    homeWinRate: ratio(entire.homeWins, entire.nonNeutralGames),
+    upsetRate: ratio(selected.upsets, selected.forecastGames),
+    blowoutRate: ratio(entire.blowouts, entire.games), // 20-point threshold aligns with the analytics panel.
+    forecastGames: selected.forecastGames,
   };
 }
 
-function round(value: number) {
-  return Math.round(value * 1000) / 1000;
-}
-
-function getHomeExpectedWin(matchupLabel: SimulatedGameResult['matchupLabel']) {
-  if (matchupLabel === 'Strong advantage' || matchupLabel === 'Slight advantage') return true;
-  if (matchupLabel === 'Risky matchup' || matchupLabel === 'Major underdog') return false;
-  return null;
+function ratio(numerator: number, denominator: number) {
+  return denominator ? Math.round(numerator / denominator * 1000) / 1000 : 0;
 }

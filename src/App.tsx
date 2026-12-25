@@ -2920,7 +2920,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
 
         </>}
         {activeView === 'Analytics' && (
-          <AnalyticsScreen results={[...results, ...playoffResults]} teams={effectiveTeams} userTeamId={selectedTeam.id} />
+          <AnalyticsScreen regular={results} postseason={playoffResults} teams={effectiveTeams} userTeamId={selectedTeam.id} />
         )}
         {activeView === 'Summary' && (
           <>

@@ -196,3 +196,7 @@ tr.league-leader-mine td,
 tr.league-leader-mine th {
   color: #fdba74;
 }
+
+.gm-career-view .analytics-sections { gap: .35rem; }
+.gm-career-view .result-balance-table :is(th, td) { padding: .34rem .5rem; }
+.gm-career-view .result-balance-table td { white-space: nowrap; font-variant-numeric: tabular-nums; }
