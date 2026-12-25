@@ -97,6 +97,9 @@ type SimulateGameOptions = {
   awayWorkload?: FixtureWorkload;
   homeRotation?: RotationPlan | null;
   awayRotation?: RotationPlan | null;
+  // Solo Career only: reserve a legal matchday place for the user’s eligible player.
+  homeFeaturedPlayerId?: string;
+  awayFeaturedPlayerId?: string;
   homePreparation?: PreparationEdge;
   awayPreparation?: PreparationEdge;
   rng?: () => number;
@@ -166,9 +169,9 @@ export function startMatch(homeTeam: Team, awayTeam: Team, options: SimulateGame
   const effectiveRules = options.competitionRulesId
     ?? (options.homeWorkload !== undefined || options.awayWorkload !== undefined ? BSBL_RULES.id : undefined);
   const regulation = quarterLength(effectiveRules) * regulationPeriods(effectiveRules);
-  for (const [side, supplied] of [[home, options.homeWorkload], [away, options.awayWorkload]] as const) {
+  for (const [side, supplied, featured] of [[home, options.homeWorkload, options.homeFeaturedPlayerId], [away, options.awayWorkload, options.awayFeaturedPlayerId]] as const) {
     if (supplied !== undefined) side.workload = normaliseWorkload(supplied, side.team, regulation);
-    side.rotation = selectFixtureRotation(side.team, side.rotation, effectiveRules, side.workload);
+    side.rotation = selectFixtureRotation(side.team, side.rotation, effectiveRules, side.workload, featured);
     if (side.workload !== undefined) side.rotation = workloadRotation(side.team, side.rotation, side.workload, regulation);
   }
   // New workload-aware fixtures always use the shared minute clock. An older

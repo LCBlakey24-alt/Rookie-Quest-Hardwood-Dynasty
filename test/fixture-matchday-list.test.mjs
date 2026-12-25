@@ -104,3 +104,15 @@ test('legacy pending match keeps former list while new NABL and FIBA use distinc
  assert.equal(selectFixtureRotation(nba,plan,NABL_RULES.id).length,15);
  assert.equal(selectFixtureRotation(nba,plan,BSBL_RULES.id).length,12);
 });
+
+test('Solo Career featured player reserves a legal place without changing GM selection or selecting an unavailable player',()=>{
+ const team=old('BSBL',16), plan=createDefaultRotation(team);
+ const original=selectFixtureRotation(team,plan,BSBL_RULES.id);
+ const omitted=plan.find(row=>!ids(original).has(row.playerId)).playerId;
+ const selected=selectFixtureRotation(team,plan,BSBL_RULES.id,undefined,omitted);
+ assert.equal(selected.length,12); assert.ok(ids(selected).has(omitted));
+ assert.equal(getTotalRotationMinutes(selected),200);
+ const unavailable=selectFixtureRotation(team,plan,BSBL_RULES.id,{[omitted]:0},omitted);
+ assert.ok(!ids(unavailable).has(omitted));
+ assert.deepEqual(selectFixtureRotation(team,plan,BSBL_RULES.id),original);
+});

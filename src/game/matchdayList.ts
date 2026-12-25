@@ -22,7 +22,7 @@ export function matchdayTeam(team: Team, rotation: RotationPlan): Team {
  * Keep usable players ahead of injured/rest-capped players, then starters,
  * positive planned minutes and ranked bench order. The zero-minute last slots
  * are emergency bench cover, not promised appearances. No RNG or nationality. */
-export function selectFixtureRotation(team: Team, rotation: RotationPlan, rules: unknown, workload?: FixtureWorkload): RotationPlan {
+export function selectFixtureRotation(team: Team, rotation: RotationPlan, rules: unknown, workload?: FixtureWorkload, featuredPlayerId?: string): RotationPlan {
   const limit = matchdayListLimit(rules);
   if (!limit || rotation.length <= limit) return rotation;
   const players = new Map(team.roster.map(player => [player.id, player]));
@@ -33,6 +33,9 @@ export function selectFixtureRotation(team: Team, rotation: RotationPlan, rules:
   };
   const selected = [...rotation].sort((a, b) =>
     Number(capacity(b.playerId) > 0) - Number(capacity(a.playerId) > 0)
+    // Player-career mode promises the user an eligible matchday place; the
+    // normal GM/CPU ranking stays unchanged when no featured player is supplied.
+    || Number(b.playerId === featuredPlayerId && capacity(b.playerId) > 0) - Number(a.playerId === featuredPlayerId && capacity(a.playerId) > 0)
     || Number(Boolean(players.get(a.playerId)?.injury)) - Number(Boolean(players.get(b.playerId)?.injury))
     || Number(b.isStarter) - Number(a.isStarter)
     || Number(b.minutes > 0) - Number(a.minutes > 0)
