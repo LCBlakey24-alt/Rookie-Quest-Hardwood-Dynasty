@@ -132,6 +132,7 @@ type MatchSide = {
 };
 
 export type MatchAtBreak = {
+  aggregateLeg?: import('./liveCoaching').AggregateLegClock; // Separate optional cup clock only.
   postseasonCondition?: import('./postseasonCondition').PostseasonCondition;
   matchdayListVersion?: 1; // Frozen by tip-off; old pending fixtures remain unchanged.
   kits?: import('./fixtureUniforms').KitPair;

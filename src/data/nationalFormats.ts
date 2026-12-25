@@ -24,7 +24,7 @@ export const nationalFormats = {
     entry: 'top-sixteen', lengths: [5,5,5,5], sources: ['https://lnb.com.br/noticias/lnb-define-participantes-e-formato-da-temporada-2026-27-do-nbb-caixa/','https://lnb.com.br/noticias/nbb-caixa-2026-27-e-lancado-na-gavea-com-promessa-de-temporada-de-alto-nivel/'] },
   APL: { title: 'Argentine Premier League', region: 'Argentina', zone: 'Americas', season: '2026–27', games: 34,
     entry: 'top-twelve', lengths: [5,5,5,7],
-    sources: ['https://basquetplus.com/articulo/lleg%C3%B3-la-gu%C3%ADa-oficial-de-la-liga-nacional-202627','https://basquetplus.com/liga-nacional-fechas-clave-temporada-26-27-temporada-regular-copa-playoffs?page=1'] },
+    sources: ['https://webadc.gesdeportiva.es/laliga/formato','https://webadc.gesdeportiva.es/laliga/noticia/53784/ya-esta-disponible-la-guia-oficial-2026-27'] },
   OPS: { title: 'Oceania Premier Series', region: 'Australia & New Zealand', zone: 'Oceania', season: '2026–27 schedule / NBL26 finals', games: 33,
     entry: 'oceania', schedule: 'oceania', lengths: [3,5], venues: 'alternating',
     sources: ['https://www.nbl.com.au/news/each-teams-biggest-game-of-nbl27-schedule','https://www.nbl.com.au/news/the-nbl26-finals-format-explained'] },

@@ -88,6 +88,7 @@ with sync_playwright() as pw:
     button('Next month').click()
     page.locator('.full-month-cell:has(time[datetime="2026-10-04"])').click()
     review(page.locator('.full-month-fixtures .game-report-open').first, games[1])
+    button('Close calendar').click()
     button('Results').click()
     review(page.locator('.box-score-row .game-report-open').last, games[0])
     assert save['results'] == export()['results']
