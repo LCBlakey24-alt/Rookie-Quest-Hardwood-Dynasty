@@ -12,6 +12,7 @@ import { describeIntervalTalk, intervalSharpness, makeIntervalTalk, talkOptions,
 import { openingTimeouts, requestTimeout, resolveTimeout, cancelTimeout, endTimeout, validTimeouts, type LiveTimeouts } from './liveTimeouts';
 import type { GMCommunications } from './gmCommunications';
 import type { TacticalSettings } from './tactics';
+import { plannedFive } from './rotationTimeline';
 
 type End = 'home' | 'away';
 type Side = MatchAtBreak[End];
@@ -190,6 +191,10 @@ export function selectLiveFive(match: MatchAtBreak, live: LiveCoaching, end: End
   const ordered = liveRotationOrder(match, live, end);
   const managed = managedMinute(match, live, end, ordered);
   if (end === live.sides && live.manualFive && (!managed || managed.isValid(live.manualFive))) return live.manualFive;
+  const tactics=end===live.sides?live.tactics:match[end].tactics;
+  const regulation=regulationPeriods(live.rules)*quarterLength(live.rules);
+  const scheduled=plannedFive(tactics.rotationTimeline,match[end].rotation.map(p=>p.playerId),regulation,liveTime(live).total);
+  if(scheduled&&scheduled.every(id=>ordered.includes(id))&&(!managed||managed.isValid(scheduled)))return scheduled;
   return managed?.five ?? ordered.slice(0, 5);
 }
 

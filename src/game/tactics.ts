@@ -1,3 +1,4 @@
+import type { RotationTimeline } from './rotationTimeline';
 import type { OffensiveRole } from './playerSkills';
 
 export type Pace = 'Slow' | 'Balanced' | 'Fast';
@@ -31,6 +32,7 @@ export type TacticalSettings = {
   offensiveRotation?: OffensiveRotation;
   scoringPriority?: ScoringPriority;
   scoringPlayerIds?: string[];
+  rotationTimeline?: RotationTimeline;
   playerRoles?: Record<string, OffensiveRole>;
 };
 

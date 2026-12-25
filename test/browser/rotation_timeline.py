@@ -1,0 +1,46 @@
+"""Actual tactics playbook, new call persistence, schematic and alternatives."""
+import os
+from playwright.sync_api import sync_playwright,expect
+URL=os.getenv('GAME_URL','http://127.0.0.1:4173')
+os.makedirs('/tmp/hardwood-rotation-previews',exist_ok=True)
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ for width,height in [(1280,720),(1920,1080),(844,390)]:
+  page=browser.new_page(viewport={'width':width,'height':height},reduced_motion='reduce')
+  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+  page.goto(URL)
+  def button(name): return page.get_by_role('button',name=name,exact=True)
+  for name in ('New GM Career','Confirm manager profile','View club offer: Bristol Breakers','Accept job'):button(name).click()
+  def playbook():
+   nav=page.get_by_role('navigation',name='Main navigation')
+   group=nav.get_by_role('button',name='Squad',exact=True)
+   if group.is_visible() and group.get_attribute('aria-expanded')=='false':group.click()
+   nav.get_by_role('button',name='Tactics',exact=True).click()
+   button('Playbook').click()
+   return page.get_by_role('article',name='Basketball playbook')
+  box=playbook()
+  button('Manual minutes').click()
+  entry=page.get_by_role('spinbutton',name=' expected minutes',exact=False).first
+  expect(entry).to_be_visible()
+  entry.fill('12');entry.press('Tab')
+  expect(page.get_by_text('200/200 minutes',exact=True)).to_be_visible()
+  button('Timeline').click()
+  button('Generate from minutes').click()
+  chart=page.get_by_label('Planned on-court minutes')
+  expect(chart).to_be_visible()
+  expect(page.get_by_text('40 minutes · 200 player-minutes',exact=True)).to_be_visible()
+  page.screenshot(path=f'/tmp/hardwood-rotation-previews/timeline-{width}x{height}.png')
+  button('Q2').click()
+  outgoing=page.get_by_label('Scheduled outgoing player')
+  incoming=page.get_by_label('Scheduled incoming player')
+  outgoing.select_option(index=1)
+  incoming.select_option(index=1)
+  button('Apply stint').click()
+  expect(page.get_by_role('status').filter(has_text='Rotation updated')).to_be_visible()
+  page.reload();button('Continue').click()
+  playbook();button('Timeline').click()
+  expect(page.get_by_label('Planned on-court minutes')).to_be_visible()
+  assert not errors,errors
+  page.close()
+  print(f'Rotation planner {width}x{height}: 200 minutes, chart swap, persisted rotation.')
+ browser.close()
