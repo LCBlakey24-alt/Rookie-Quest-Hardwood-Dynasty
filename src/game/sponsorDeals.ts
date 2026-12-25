@@ -1,12 +1,23 @@
 import type { Competition } from '../data/competitions';
 import { isSponsor, sponsorFor, sponsors, type SponsorId } from '../data/sponsors';
 import { seededDrawKey } from './competitionRules';
+import { leaguePrestige } from './leaguePrestige';
 import { kitSpots, spotsFor, type Held, type SponsorSpot } from './kitPlacement';
 
 /** A company buys one place for its logo. It pays when the deal is signed, for every home game, and sometimes for a home win. */
 export type SponsorTerms = { signing: number; perGame: number; winBonus: number; seasons: number };
 export type SponsorOffer = SponsorTerms & { id: string; sponsor: SponsorId; spot: SponsorSpot };
-export type SponsorDeal = Omit<SponsorOffer, 'seasons'> & { from: number; until: number; ended?: { season: number; round: number } };
+export type SponsorDeal = Omit<SponsorOffer, 'seasons'> & { from: number; until: number; ended?: { season: number; round: number };
+  /** Immutable when signed. Absent on old deals; never extend a legacy expiry. */
+  agreed?: { version: 1; seasons: number; gamesPlayed: number; signedDay?: number } };
+/** Fixed printed placements cannot be sold for only a partial season. */
+export const fullSeasonPlacement = (spot: SponsorSpot) => ['front','badge','leg','centre','corners','apron'].includes(spot);
+export const offerEndSeason = (offer: Pick<SponsorOffer,'spot'|'seasons'>, market: Pick<Market,'season'|'played'>) =>
+  market.season + offer.seasons - 1 + (fullSeasonPlacement(offer.spot) && market.played > 0 ? 1 : 0);
+export const offerTerm = (offer: Pick<SponsorOffer,'spot'|'seasons'>, market: Pick<Market,'played'>) =>
+  fullSeasonPlacement(offer.spot)
+    ? `${offer.seasons} full season${offer.seasons === 1 ? '' : 's'}${market.played > 0 ? ' + remainder' : ''}`
+    : offer.seasons === 1 ? (market.played > 0 ? 'Rest of this season' : 'This season') : `${offer.seasons} seasons incl. this season`;
 export type OfferAnswer = 'declined' | 'improved' | 'firm' | 'walked';
 /** What a club has signed, and what it has said to the offers on the table now. */
 export type SponsorNegotiation = {
@@ -44,7 +55,7 @@ const keep = 40;
 
 export type Market = { seed: number; season: number; clubId: string; competition: Competition; seats: number; reputation: number;
   /** Games the club has played this season. New offers arrive as the season goes on. */
-  played: number; total: number; today?: number };
+  played: number; total: number; today?: number; /** Most recent actual home attendance, if known. */ attendance?: number };
 
 const roundOf = ({ played }: Pick<Market, 'played'>) => Math.floor(played / gamesPerRound);
 /** Games left until the next offers come in. */
@@ -52,7 +63,11 @@ export const gamesToNextRound = ({ played }: Pick<Market, 'played'>) => gamesPer
 const tidy = (amount: number) => Math.max(10, Math.round(amount / 10) * 10);
 export const emptyBook = (): PartnerBook => ({ deals: [], answers: {} });
 export const running = (deal: SponsorDeal, season: number) => !deal.ended && season >= deal.from && season <= deal.until;
-export const activeDeals = (book: PartnerBook | undefined, season: number) => (book?.deals ?? []).filter(deal => running(deal, season));
+export const activeDeals = (book: PartnerBook | undefined, season: number) => {
+  // An imported malformed book must not sell or pay the same place twice. The earliest recorded active contract wins.
+  const occupied = new Set<SponsorSpot>();
+  return (book?.deals ?? []).filter(deal => running(deal,season) && !occupied.has(deal.spot) && occupied.add(deal.spot));
+};
 
 /** The places a club has sold this season, and to whom. */
 export const heldSpots = (book: PartnerBook | undefined, season: number): Held =>
@@ -60,14 +75,23 @@ export const heldSpots = (book: PartnerBook | undefined, season: number): Held =
 
 function terms(market: Market, id: string, spot: SponsorSpot): SponsorTerms {
   const roll = (name: string) => seededDrawKey(`${market.seed}/${market.clubId}/${id}`, name) / 0xffffffff;
-  // Money follows the size of the hall and the club's name. A second place on the kit is smaller, so it earns half as much.
-  const standing = Math.max(.8, Math.min(1.3, 1 + (market.reputation - 68) * .012));
+  // Indicative first full-season package value, based on audience, fictional league/club reputation and placement.
+  // A venue extension alone is not assumed to fill new seats. Without actual attendance use a conservative 55% estimate.
+  const capacity = Math.max(1,market.seats), attendance = Number.isFinite(market.attendance)
+    ? Math.max(0,Math.min(capacity,market.attendance!)) : capacity * .55;
+  const audience = Math.max(100,attendance), prestige = market.competition === 'college' ? 58 : leaguePrestige[market.competition];
+  const leagueScale = Math.pow(2,(prestige-59)/9);
+  const standing = Math.max(.5,Math.min(2.2,Math.pow(1.045,market.reputation-68)));
   const smaller = kitSpots(market.competition)[1] === spot ? .5 : 1;
-  const nightly = market.seats * .3 * worth[spot] * smaller * standing * (.88 + .3 * roll('fee'));
+  const value = Math.min(market.competition==='NABL' ? 2000000 : prestige>=80 ? 750000 : 75000,
+    Math.max(300,audience * 3.1 * leagueScale * worth[spot] * smaller * standing * (.88+.3*roll('fee'))));
   const late = roundOf(market) * gamesPerRound > market.total * .6;
   const seasons = Math.min(longest, 1 + Math.floor(roll('length') * longest) + (late ? 1 : 0));
-  const [signing, perGame, winBonus] = ([[2, 1, 0], [8, .7, 0], [2, .75, .6]] as const)[Math.floor(roll('shape') * 2.999)];
-  return { signing: tidy(nightly * signing), perGame: tidy(nightly * perGame), winBonus: winBonus ? tidy(nightly * winBonus) : 0, seasons };
+  const [upfront, bonus] = ([[.12,0],[.25,0],[.12,.4]] as const)[Math.floor(roll('shape')*2.999)];
+  const homeGames = Math.max(1,Math.round(market.total/2));
+  const remaining = Math.max(.25,1-roundOf(market)*gamesPerRound/Math.max(1,market.total));
+  const perGame = tidy(value * (1-upfront)/homeGames);
+  return { signing: tidy(value*upfront*remaining), perGame, winBonus: bonus ? tidy(perGame*bonus) : 0, seasons };
 }
 
 const better = (offer: SponsorOffer): SponsorOffer => ({ ...offer, signing: tidy(offer.signing * 1.15), perGame: tidy(offer.perGame * 1.15),
@@ -104,6 +128,9 @@ export function settleSponsorNegotiations(book:PartnerBook|undefined,market:Mark
 }
 
 /** Who is asking for a place now. The same moment of the same career always gives the same offers, and answering one never brings another. */
+export const renewalOf = (book: PartnerBook | undefined, season:number, sponsor:SponsorId, spot:SponsorSpot) =>
+  book?.deals.find(deal=>!deal.ended && deal.until===season-1 && deal.sponsor===sponsor && deal.spot===spot);
+
 export function offersFor(book: PartnerBook | undefined, market: Market): SponsorOffer[] {
   if (market.played >= market.total) return [];
   const { season } = market, round = roundOf(market), stamp = `${season}-${round}-`;
@@ -118,7 +145,7 @@ export function offersFor(book: PartnerBook | undefined, market: Market): Sponso
   const asks = sponsors.flatMap(([sponsor]) => waiting.some(row=>row.offer.sponsor===sponsor)||before.filter(deal => deal.sponsor === sponsor).length >= dealsPerCompany ? []
     : tastes[sponsor].filter(spot => free.includes(spot)).map((spot, rank) => ({ sponsor, spot,
       // An unsold shirt always draws a company. After that a favourite place comes first more often than not.
-      order: (spot === main ? -1 : 0) + seededDrawKey(`${market.seed}/${market.clubId}/${stamp}`, `${sponsor}/${spot}`) / 0xffffffff + rank * .18 })));
+      order: (spot === main ? -4 : 0) - (round === 0 && renewalOf(book,season,sponsor,spot) ? 2 : 0) + seededDrawKey(`${market.seed}/${market.clubId}/${stamp}`, `${sponsor}/${spot}`) / 0xffffffff + rank * .18 })));
   asks.sort((a, b) => a.order - b.order);
   const picked: typeof asks = [];
   for (const ask of asks) {
@@ -128,7 +155,7 @@ export function offersFor(book: PartnerBook | undefined, market: Market): Sponso
     const id = `${stamp}${sponsor}-${spot}`, answer = book?.answers[id];
     if (answer === 'declined' || answer === 'walked' || book?.deals.some(deal => deal.id === id) || book?.negotiations?.some(row=>row.offer.id===id)) return [];
     const offer = { id, sponsor, spot, ...terms(market, id, spot) };
-    return [answer === 'improved' ? better(offer) : offer];
+    return availableSpace(book,market,offer) ? [answer === 'improved' ? better(offer) : offer] : [];
   });
   const returned=sponsorNegotiations(book,market).filter(row=>resolvedOffer(row,market)&&availableSpace(book,market,row.offer))
     .map(row=>row.reply==='improved'?better(row.offer):row.offer);
@@ -156,7 +183,8 @@ export function signOffer<T extends Funded>(club: T, market: Market, id: string)
   const offer = live(club, market, id);
   if (!offer || !availableSpace(club.partners,market,offer)) return club;
   const { seasons, ...rest } = offer, book = club.partners ?? emptyBook();
-  const deal: SponsorDeal = { ...rest, from: market.season, until: market.season + seasons - 1 };
+  const deal: SponsorDeal = { ...rest, from: market.season, until: offerEndSeason(offer,market),
+    agreed: { version:1, seasons, gamesPlayed:market.played, ...(validDay(market) ? {signedDay:market.today} : {}) } };
   return { ...club, balance: club.balance + deal.signing, partners: { ...book, deals: trimmed([...book.deals, deal], market.season), ...(book.negotiations?{negotiations:book.negotiations.map(row=>row.offer.id===id?{...row,closed:'accepted' as const}:row)}:{}) } };
 }
 
@@ -180,14 +208,9 @@ export function askForMore<T extends Funded>(club: T, market: Market, id: string
   return {...club,partners:{...book,negotiations:[...retained,row]}};
 }
 
-export const exitFee = (deal: SponsorDeal) => deal.perGame * 6;
-
-/** Ending a deal early costs a fee, and frees the place for the next round of offers. */
-export function endDeal<T extends Funded>(club: T, market: Market, id: string): T {
-  const deal = activeDeals(club.partners, market.season).find(row => row.id === id);
-  if (!deal || !club.partners || exitFee(deal) > club.balance) return club;
-  return { ...club, balance: club.balance - exitFee(deal), partners: { ...club.partners,
-    deals: club.partners.deals.map(row => row.id === id ? { ...row, ended: { season: market.season, round: roundOf(market) } } : row) } };
+/** Stale callers cannot void a binding sponsorship. A place becomes free at its agreed expiry. */
+export function endDeal<T extends Funded>(club:T, _market:Market, _id:string):T {
+  return club;
 }
 
 /** What a club's partners pay for one home game. */
@@ -199,6 +222,13 @@ export function normalisePartners(book: unknown): PartnerBook | undefined {
   if (!book || typeof book !== 'object') return undefined;
   const { deals, answers, negotiations } = book as Partial<PartnerBook>, whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
   const seen = new Set<string>();
+  const validTerm = (deal:SponsorDeal) => {
+    if (!deal.agreed) return deal.until < deal.from + longest;
+    const {version,seasons,gamesPlayed,signedDay} = deal.agreed;
+    return version===1 && whole(seasons) && seasons>=1 && seasons<=longest && whole(gamesPlayed)
+      && (signedDay===undefined || whole(signedDay)&&signedDay<=3000000)
+      && deal.until===offerEndSeason({spot:deal.spot,seasons},{season:deal.from,played:gamesPlayed});
+  };
   const negotiationIds=new Set<string>();
   const validNegotiations=(Array.isArray(negotiations)?negotiations:[]).filter(row=>row&&row.offer&&typeof row.offer.id==='string'
     &&!negotiationIds.has(row.offer.id)&&isSponsor(row.offer.sponsor)&&Object.hasOwn(spotNames,row.offer.spot)
@@ -209,9 +239,9 @@ export function normalisePartners(book: unknown): PartnerBook | undefined {
     &&(row.closed===undefined||['accepted','declined','expired'].includes(row.closed))&&negotiationIds.add(row.offer.id));
   return {
     ...(validNegotiations.length?{negotiations:validNegotiations}:{}),
-    deals: (Array.isArray(deals) ? deals : []).filter(deal => deal && typeof deal.id === 'string' && !seen.has(deal.id) && seen.add(deal.id)
+    deals: (Array.isArray(deals) ? deals : []).filter(deal => deal && typeof deal.id === 'string' && !seen.has(deal.id)
       && isSponsor(deal.sponsor) && Object.hasOwn(spotNames, deal.spot) && [deal.signing, deal.perGame, deal.winBonus, deal.from, deal.until].every(whole)
-      && deal.from > 0 && deal.until >= deal.from && deal.until < deal.from + longest && (!deal.ended || whole(deal.ended.season) && whole(deal.ended.round))),
+      && deal.from > 0 && deal.until >= deal.from && validTerm(deal) && (!deal.ended || whole(deal.ended.season) && whole(deal.ended.round)) && seen.add(deal.id)),
     answers: Object.fromEntries(Object.entries(answers && typeof answers === 'object' ? answers : {})
       .filter(([, answer]) => ['declined', 'improved', 'firm', 'walked'].includes(answer))),
   };

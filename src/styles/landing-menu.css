@@ -535,7 +535,7 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 .hd-opening .hd-studio-signature > span { font-size: clamp(1.75rem, 3.5vw, 3.5rem); }
 .hd-opening .hd-studio-signature img { width: clamp(2rem, 5.4vw, 5.4rem); }
 .hd-presents { color: #c9c7bd; letter-spacing: .27em; }
-.gm-title-frame[inert] :is(.hd-studio-bar, .gm-title-menu, .hd-title-footer, .gm-menu-notice) { visibility: hidden; }
+.gm-title-frame[inert] :is(.hd-studio-bar, .gm-title-menu, .hd-future-modes, .hd-title-footer, .gm-menu-notice) { visibility: hidden; }
 .hd-skip {
   pointer-events: auto; position: absolute; bottom: max(1.3rem, 5vh); right: max(1.5rem, 5vw);
   border: 1px solid #b3ab9366; background: #0a1116dd; padding-inline: .85rem;
@@ -702,4 +702,71 @@ body:has(.gm-title-screen) { overflow-y: auto; }
 /* Leave the extra difficulty field inside the existing short-console viewport budget. */
 @media (min-width:981px) and (max-height:680px) {
   body.density-console .gm-setup-page { padding-bottom:.4rem; }
+}
+
+/* Keep the playable controls separate from the five explicitly unavailable modes. */
+.hd-mode-heading {
+  font: 750 1.15rem/1.1 system-ui, sans-serif; margin: 0 0 .2rem;
+  display: flex; gap: .4em .75em; align-items: baseline; flex-wrap: wrap;
+}
+.hd-mode-heading small { font-size: .78rem; color: #d8f2c3; font-weight: 650; }
+.hd-future-modes {
+  min-width: 0; color: #f5f0e4; background: #10191ef2; border: 1px solid #8e9fa66b;
+  padding: clamp(.65rem, 1.45vw, 1rem); align-self: end;
+}
+.hd-future-modes h2 { font: 750 1.13rem/1.2 system-ui, sans-serif; margin: 0 0 .5rem; }
+.hd-mode-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: .35rem; }
+.hd-mode-card {
+  display: grid; grid-template-columns: 1.25rem minmax(0,1fr) 1.2rem; align-items: center; gap: .6rem;
+  text-align: left; min-width: 0; min-height: 44px; padding: .4rem .7rem;
+  border: 1px solid #8399a75e; background: #18242b; color: #e5ebed;
+}
+.hd-mode-card:disabled { opacity: 1; cursor: default; }
+.hd-mode-card span { display: grid; min-width: 0; gap: .12rem; }
+.hd-mode-card strong { font-size: .94rem; line-height: 1.18; overflow-wrap: anywhere; }
+.hd-mode-card small { font-size: .78rem; color: #c7d3d7; line-height: 1.2; }
+.hd-mode-card > svg:last-child { color: #d2b286; }
+.density-tv .hd-mode-card strong { font-size: 1.07rem; }
+.density-tv .hd-mode-card small { font-size: .9rem; }
+@media (max-width: 47rem) {
+  .hd-launch-layout { padding-top: clamp(.8rem, 3vh, 2rem); gap: .8rem; }
+  .hd-future-modes { width: min(100%, 27rem); }
+  .hd-mode-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hd-mode-card { grid-template-columns: minmax(0,1fr) 1rem; gap: .3rem; padding-inline: .48rem; }
+  .hd-mode-card > svg:first-child { display: none; }
+  .hd-mode-card > svg:last-child { width: 1rem; }
+}
+@media (max-width: 47rem) and (max-height: 900px) {
+  .hd-launch-command .gm-title-menu { margin-top: .65rem; }
+}
+@media (min-width: 47.01rem) and (max-height: 35rem) {
+  .hd-mode-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hd-future-modes { padding: .5rem; }
+  .hd-mode-card { grid-template-columns: minmax(0,1fr) 1rem; gap: .3rem; padding-inline: .35rem; }
+  .hd-mode-card > svg:first-child { display: none; }
+}
+@media (max-width: 24rem) {
+  .hd-mode-grid { grid-template-columns: minmax(0,1fr); }
+}
+/* TV touch/controller targets must not shrink below 44 physical CSS pixels in compact viewports. */
+.density-tv .gm-title-menu .gm-menu-button { min-height: 44px; }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 47.01rem) {
+  .hd-launch-layout { padding-block: .3rem; align-items: center; }
+  .hd-launch-command .hd-wordmark-logo { max-height: 17vh; }
+  .hd-launch-command .gm-title-menu { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: .4rem; gap: .25rem; }
+  .hd-launch-command .gm-title-menu > :is(.hd-mode-heading,.gm-menu-career) { grid-column: 1 / -1; }
+  .hd-launch-command .gm-title-menu .gm-menu-button:not(.hd-continue) {
+    grid-template-columns: minmax(0,1fr); padding-inline: .6rem; font-size: .93rem; min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .hd-launch-command .gm-title-menu .gm-menu-button:not(.hd-continue) > svg { display: none; }
+  .hd-launch-command .hd-menu-pair:has(#hd-title-quit) { grid-template-columns: minmax(0,1fr); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 47.01rem) {
+  .gm-title-frame:has(.gm-menu-career) { padding-block: .25rem; }
+  .hd-launch-layout:has(.gm-menu-career) .hd-wordmark-logo { max-height: 12vh; }
+  .hd-launch-command .gm-title-menu .hd-continue { padding-block: .3rem; gap: .55rem; grid-template-columns: 3.5rem minmax(0,1fr) 1.2rem; }
+  .hd-launch-command .hd-career-mark { min-height: 2.7rem; padding: .22rem; }
+  .hd-launch-command .gm-menu-club { font-size: 1.3rem; }
+  .hd-launch-command .hd-career-footnote { padding-block: .2rem; }
 }
