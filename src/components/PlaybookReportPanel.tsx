@@ -1,8 +1,11 @@
+import { playZoneWeight } from '../game/playbook';
+import { shotZones,zoneLabels } from '../game/playerSkills';
+import type { SetPlay } from '../game/tactics';
 import { playOrder } from '../game/playbookReport';
 import type { SimulatedGameResult } from '../game/simulateGame';
 import '../styles/shooting-stats.css';
 
-const targets = {
+const targets:Partial<Record<SetPlay,string>> = {
   'Corner Kickout': 'Corner threes',
   'High Pick-and-Roll': 'Rim or short paint',
   'Early Outlet': 'Rim or above-the-break threes',
@@ -37,7 +40,7 @@ export function PlaybookReportPanel({ game, teamId, openTactics }: { game: Simul
         </div>
         {unassigned > 0 && <p className="muted">{unassigned} scoreboard point{unassigned === 1 ? '' : 's'} outside the tracked possessions (such as the overtime tiebreak).</p>}
         {entries.some(({ call }) => call !== 'No set play') && <p className="muted">
-          {entries.flatMap(({ call }) => call === 'No set play' ? [] : [`${call}: ${targets[call].toLowerCase()}`]).join(' · ')}.
+          {entries.flatMap(({ call }) => call === 'No set play' ? [] : [`${call}: ${(targets[call]??shotZones.filter(zone=>playZoneWeight(call,zone)>1).map(zone=>zoneLabels[zone]).join(' or ')).toLowerCase()}`]).join(' · ')}.
           {' '}Coach-fit shots are attempts where the coach’s preferred set and the on-court roles aligned and earned a small execution boost.
         </p>}
         {entries.some((row) => row.livePair) && <section aria-label="On-court pair availability">
