@@ -3,6 +3,20 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.8',
+    title: 'Your club at practice',
+    date: '2026-12-25',
+    pages: [{
+      title: 'Living main menu',
+      changes: [
+        'Return to the title menu to see the saved club at its actual arena.',
+        'On capable devices, healthy starters and substitutes practise in home and away kits using the lightweight match renderer.',
+        'The background never changes your career, and automatically uses still art when 3D is unavailable or motion is reduced.',
+        'Choose Auto, 3D or Static in Game preferences.',
+      ],
+    }],
+  },
+  {
     version: '0.1.7',
     title: 'Studio opening and loading screen',
     date: '2026-12-25',

@@ -60,6 +60,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/mode_locks.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/release_notes.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/startup_intro.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/title_practice.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/report_issue.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/sponsor_fixed_terms.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/theme_nights.py
@@ -115,6 +116,14 @@ jobs:
         with:
           name: Hardwood-Startup-Previews
           path: /tmp/hardwood-startup-previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Keep practice menu previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hardwood-Practice-Previews
+          path: /tmp/hardwood-practice-previews/*.png
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload fictional roster viewport screenshots

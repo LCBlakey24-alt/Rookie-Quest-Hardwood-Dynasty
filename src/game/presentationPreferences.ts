@@ -20,12 +20,13 @@ export type PresentationPreferences = {
   tint: typeof screenTints[number];
   highContrast: boolean;
   playIntro: boolean;
+  practiceBackground?: 'Auto' | '3D' | 'Static';
   sound: SoundPreferences;
   keys: KeyBindings;
 };
 export const defaultPresentation: PresentationPreferences = {
   currency: 'league',
-  brightness: 100, textSize: 100, tint: 'Neutral', highContrast: false, playIntro: true, sound: defaultSound, keys: standardKeys,
+  brightness: 100, textSize: 100, tint: 'Neutral', highContrast: false, playIntro: true, practiceBackground: 'Auto', sound: defaultSound, keys: standardKeys,
 };
 const preferenceKey = 'hardwood-display-settings-v1';
 
@@ -52,6 +53,7 @@ export function readPresentation(): PresentationPreferences {
       tint: screenTints.includes(stored.tint) ? stored.tint : 'Neutral',
       highContrast: stored.highContrast === true,
       playIntro: typeof stored.playIntro === 'boolean' ? stored.playIntro : !legacyHideIntro,
+      practiceBackground: stored.practiceBackground === 'Static' || stored.practiceBackground === '3D' ? stored.practiceBackground : 'Auto',
       sound: readSound(stored.sound),
       keys: readKeys(stored.keys),
     };

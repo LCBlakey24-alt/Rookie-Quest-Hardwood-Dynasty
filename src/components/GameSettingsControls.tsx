@@ -204,6 +204,13 @@ export function GameSettingsControls(props: GameSettingsProps) {
           onChange={e => onPresentation({ ...presentation, playIntro: e.target.checked })}/>
         <span>Play opening sequence on launch</span>
       </label>
+      <label className="hd-options-row"><span>Title practice backdrop</span>
+        <select aria-label="Title practice backdrop" value={presentation.practiceBackground ?? 'Auto'}
+          onChange={e => onPresentation({ ...presentation, practiceBackground: e.target.value === '3D' ? '3D' : e.target.value === 'Static' ? 'Static' : 'Auto' })}>
+          <option>Auto</option><option>3D</option><option>Static</option>
+        </select>
+      </label>
+      <p className="hd-options-help">Auto animates the saved club on capable graphics devices. Reduced motion and unavailable 3D use a still arena.</p>
       <div className="hd-options-row"><span>Interface language</span><strong lang="en-GB">English (UK)</strong></div>
     </section>
     <KeySettings keys={presentation.keys} change={keys => onPresentation({ ...presentation, keys })} />

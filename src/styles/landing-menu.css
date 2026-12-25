@@ -812,3 +812,16 @@ body:has(.gm-title-screen) { overflow-y: auto; }
   .hd-update-content li { font-size: .9rem; line-height: 1.2; }
   .hd-update-meta { padding-top: .25rem; }
 }
+
+/* Decorative practice lives behind the title, never in its focus or layout tree. */
+.hd-practice-menu { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; background:#0a1116; }
+.hd-practice-menu .hd-practice-still { width:100%;height:100%;object-fit:cover;object-position:center; }
+.hd-practice-3d { position:absolute; inset:0; opacity:0; transition:opacity .3s ease; }
+.hd-practice-menu[data-practice-mode="3d"] .hd-practice-3d { opacity:1; }
+.hd-practice-3d canvas { display:block;width:100%;height:100%; }
+.hd-practice-floor { position:absolute;width:1px;height:1px;opacity:0;pointer-events:none; }
+.hd-practice-menu::after { content:'';position:absolute;inset:0;background:
+  linear-gradient(90deg,#071015ee,#0a1116bb 35%,#0a11164d 70%,#0a111659),
+  linear-gradient(0deg,#0a0f12eb,transparent 45%); }
+@media(max-width:47rem){.hd-practice-menu::after{background:linear-gradient(0deg,#080e13f5,#080e13a6 66%,#080e134d)}}
+@media(prefers-reduced-motion:reduce){.hd-practice-3d{transition:none}}
