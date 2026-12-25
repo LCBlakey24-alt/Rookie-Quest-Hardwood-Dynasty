@@ -253,10 +253,21 @@ function cyclePage(step: number) {
   return true;
 }
 
-/** Menu/Start: open settings, or close whichever dialog is open. */
+/** Match the browser's Escape behavior. A direct close bypasses cancel handlers,
+ * leaving profile state mounted or abandoning an in-flight report. Required
+ * decisions are never dismissed by an unrelated controller button. */
+function requestDialogClose(dialog: HTMLDialogElement) {
+  if (dialog.hasAttribute('data-controller-required')) return;
+  // requestClose dispatches a cancelable cancel event before closing; older
+  // browsers need the same sequence explicitly.
+  if (typeof dialog.requestClose === 'function') dialog.requestClose();
+  else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true })) && dialog.open) dialog.close();
+}
+
+/** Menu/Start: open settings, or request cancellation of the open dialog. */
 function toggleMenu() {
   const dialog = currentDialog();
-  if (dialog) { if (!dialog.hasAttribute('data-controller-required')) dialog.close(); return; }
+  if (dialog) { requestDialogClose(dialog); return; }
   const trigger = document.querySelector<HTMLButtonElement>('[data-controller-menu]');
   if (trigger && !trigger.disabled && trigger.getClientRects().length) trigger.click();
 }
@@ -345,7 +356,7 @@ function padFace(id: string) {
 function back(fromPad: boolean) {
   const dialog = currentDialog();
   if (dialog) {
-    if (fromPad && !dialog.hasAttribute('data-controller-required')) dialog.close();
+    if (fromPad) requestDialogClose(dialog);
     return fromPad;
   }
   // Several bids can have draft replies open. Cancel the one being edited first.
