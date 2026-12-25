@@ -41,10 +41,11 @@ def check(browser,w,h):
  # Dev-only fixture: call the actual saved-career codec and new aging function
  # rather than inventing opaque fields. No production or live player records.
  result=page.evaluate("""async()=>{
- const {loadLocalSeasonSave,writeLocalSeason}=await import('/src/game/localSave.ts');
+ const {encodeLocalSeasonSave}=await import('/src/game/localSave.ts');
+ const {readSelectedCareer,checkpointCareer}=await import('/src/game/namedSaves.ts');
  const {ageCareerPlayer}=await import('/src/game/careerPipeline.ts');
  const {competitions}=await import('/src/data/competitions.ts');
- const s=loadLocalSeasonSave();if(!s)throw Error('No fictional save record');
+ const current=await readSelectedCareer();const s=current?.save;if(!s||!current.selection)throw Error('No fictional named save record');
  const ownTeam=s.selectedTeamState??competitions.BSBL.teams.find(t=>t.id===s.selectedTeamId);
  if(!ownTeam)throw Error('No fictional club');
  const own=ownTeam.roster.find(p=>p.name==='Dante Vale');
@@ -53,7 +54,8 @@ def check(browser,w,h):
  const aged=other.roster.map(p=>ageCareerPlayer(p,true));
  s.selectedTeamState={...ownTeam,roster:ownTeam.roster.map(p=>ageCareerPlayer(p,true))};
  s.currentSeason=2;s.careerHistory={...s.careerHistory,agingCurveStartSeason:2,rivalRosters:{...s.careerHistory.rivalRosters,[other.id]:aged}};
- return {saved:writeLocalSeason(s).primary,external:aged[0].name,externalId:aged[0].id};
+ await checkpointCareer(current.selection,s,encodeLocalSeasonSave(s));
+ return {saved:'saved',external:aged[0].name,externalId:aged[0].id};
  }""")
  assert result['saved']=='saved',result
  page.reload();button('Continue').click();directory=open_directory()
