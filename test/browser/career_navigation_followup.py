@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         page.get_by_role('textbox', name='Player name').fill('Test Rookie')
         button('Back to main menu').click()
     else:
-        locked = button('Solo Player Career — Coming Soon')
+        locked = button('Player Career Mode — Coming Soon')
         expect(locked).to_be_disabled()
         expect(locked).to_contain_text('Coming Soon')
         # Synthetic click cannot bypass the disabled button and navigation guard.

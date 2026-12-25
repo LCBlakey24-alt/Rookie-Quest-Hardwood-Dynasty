@@ -57,6 +57,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:4173/ >/dev/null
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_setup_navigation.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/mode_locks.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/xbox_controller_safety.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/office_single_screen.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/inbox_single_screen.py
