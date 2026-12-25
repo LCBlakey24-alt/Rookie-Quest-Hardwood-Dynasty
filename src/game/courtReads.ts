@@ -1,7 +1,8 @@
 import type { Position } from '../types/basketball';
 import { courtPlan, courtPlanIds, parts, type CourtPlan, type CourtPlanId, type Look, type Opening, type Option, type Part, type RecordedPlay, type Situation } from './courtActions';
 import { shotZones, type OffensiveRole, type PlayerSkills, type ShotZone } from './playerSkills';
-import type { SetPlay, TacticalSettings } from './tactics';
+import { validPlayFrequency, type SetPlay, type TacticalSettings } from './tactics';
+import { playNotes } from './playbook';
 
 // How a team decides what to run and how five basketball brains carry it out. The match engine calls these once a trip and
 // records the answers; the court only ever draws what was recorded. Basketball IQ never makes a shot go in by itself. It
@@ -77,6 +78,7 @@ const called: Record<SetPlay, Partial<Record<CourtPlanId, number>>> = {
   'Zone Flash': {zoneFlash:5},
   'Zone Overload': {zoneOverload:5},
   'Press Break': {pressBreak:5},
+  'Spain Pick-and-Roll': {spainPickAndRoll:5}, 'Double Drag': {doubleDrag:5}, 'Stagger Screens': {staggerScreen:5}, 'High-Low Post': {highLow:5}, 'Hammer': {hammer:5},
 };
 const focus: Record<TacticalSettings['offensiveFocus'], Partial<Record<CourtPlanId, number>>> = {
   Inside: { postUp: 2.2, giveAndGo: 1.3, backdoor: 1.4, flareScreen: .5, pickAndPop: .6 },
@@ -99,12 +101,16 @@ function planWeight(id: CourtPlanId, plan: CourtPlan, cast: Cast, attack: Tactic
     : id === 'driveAndKick' ? share(corner.skills.corner, 52, 20) : 1;
   const usage = attack.usageFocus === 'Star Player' && (id === 'isolation' || id === 'pinDown') ? 1.6 : attack.usageFocus === 'Bigs' && (id === 'postUp' || id === 'horns') ? 1.8
     : attack.usageFocus === 'Guards' && (id === 'highPickAndRoll' || id === 'handOff' || id === 'pinDown') ? 1.2 : 1;
-  return plan.weight * fit * usage * (focus[attack.offensiveFocus][id] ?? 1) * (call ? called[call][id] ?? 1 : 1) * (defence === 'Zone' && !plan.against ? zoned[id] ?? 1 : 1);
+  return (plan.weight || (call && playNotes[call].plan===id ? 5 : 0)) * fit * usage * (focus[attack.offensiveFocus][id] ?? 1) * (call ? called[call][id] ?? 1 : 1) * (defence === 'Zone' && !plan.against ? zoned[id] ?? 1 : 1);
 }
 
 /** The play a team runs with these five, against this defence, at this moment. */
 export function choosePlan(cast: Cast, when: Situation, attack: TacticalSettings, defence: TacticalSettings['defensiveStyle'], call: SetPlay | undefined, rng: Rng): CourtPlanId {
   const roll = rng();
+  if (call && validPlayFrequency(attack.setPlayFrequency)!==undefined && (when==='set'||when==='early')) {
+    const id=playNotes[call].plan, plan=courtPlan(id);
+    if (id!=='fastBreak' && (!plan.against || plan.against.includes(defence))) return id;
+  }
   if (when === 'break') return defence === 'Press' && roll < (call === 'Press Break' ? .85 : .5) ? 'pressBreak' : 'fastBreak';
   const usable = courtPlanIds.filter(id => id !== 'fastBreak' && id !== 'putback' && !(when === 'again' && id === 'pressBreak'));
   return pick(usable, id => planWeight(id, courtPlan(id), cast, attack, defence, call), rng);

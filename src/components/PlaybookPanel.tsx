@@ -5,6 +5,7 @@ import { shotSpots } from '../game/courtMotion';
 import { zoneLabels, type ShotZone } from '../game/playerSkills';
 import { setPlays, type SetPlay } from '../game/tactics';
 import '../styles/playbook-panel.css';
+import { PlayFrequency } from './PlayFrequency';
 
 const symbols:Record<Part,string>={lead:'1',big:'5',wing:'2',corner:'3',link:'4'};
 const colour={lead:'#fee2a0',big:'#f4b376',wing:'#a8d8ef',corner:'#b6e6bd',link:'#dae0ef'};
@@ -37,7 +38,7 @@ function PlayDiagram({plan,option}:{plan:CourtPlan;option:number}){
  </svg>;
 }
 
-export function PlaybookPanel({play,onChoose}:{play?:SetPlay;onChoose:(value:SetPlay|undefined)=>void}){
+export function PlaybookPanel({play,onChoose,frequency,onFrequency}:{play?:SetPlay;onChoose:(value:SetPlay|undefined)=>void;frequency?:number;onFrequency:(v:number|undefined)=>void}){
  const [view,setView]=useState<'Overview'|'Diagram'|'Reads'>('Overview'), [option,setOption]=useState(0);
  const selected=play??'High Pick-and-Roll',note=playNotes[selected], plan=courtPlan(note.plan), i=Math.min(option,plan.options.length-1), chosen=plan.options[i];
  return <article className="panel detailed-playbook" aria-label="Basketball playbook">
@@ -47,6 +48,7 @@ export function PlaybookPanel({play,onChoose}:{play?:SetPlay;onChoose:(value:Set
   <nav aria-label="Playbook details" className="playbook-tabs">{(['Overview','Diagram','Reads'] as const).map(t=><button key={t} type="button" className={view===t?'option-button active':'option-button'} aria-pressed={view===t} onClick={()=>setView(t)}>{t}</button>)}</nav>
   <h3>{selected}{!play&&' · example'}</h3>
   {view==='Overview'&&<div className="playbook-copy">
+   <PlayFrequency value={frequency} disabled={!play} onChange={onFrequency}/>
    <p>{note.description}</p><p><strong>Personnel:</strong> {note.fit}</p><p><strong>When:</strong> {note.when}</p><p><strong>Risk:</strong> {note.risk}</p>
    <p className="muted">A preferred call increases the chance of running the set. The players still read the defence.</p>
    <a href={note.source.url} target="_blank" rel="noreferrer">Coaching reference: {note.source.name}</a>

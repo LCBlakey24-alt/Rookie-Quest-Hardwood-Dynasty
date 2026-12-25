@@ -29,6 +29,7 @@ import { activeWorkload, liveMinutesPlayed, eligibleLivePlayers, foulOutAt, live
 import { courtRatingLoss } from '../game/matchWorkload';
 import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
+import { PlayFrequency } from './PlayFrequency';
 import { livePlayPair, playbookCall, playNotes, usesPlayPair } from '../game/playbook';
 import '../styles/match-first.css';
 import { availableTimeouts } from '../game/liveTimeouts';
@@ -440,6 +441,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
           <option value="">No set play</option>
           {setPlays.map((name) => <option key={name}>{name}</option>)}
         </select><span className="muted">{play ? playNotes[play].fit : coach ? `${coach.name} favours ${coach.preferredPlay}.` : 'Use your standard offence.'}</span></label>}
+        {match.playbookEnabled && <PlayFrequency value={live.tactics.setPlayFrequency} disabled={!play} onChange={setPlayFrequency=>onTactics({...live.tactics,setPlayFrequency})}/>}
         {match.playbookEnabled && play && usesPlayPair(play) && !time.finished && <p className="muted" role="status" aria-label="Set-play lineup fit">
           {pair ? `Pair on court next minute: ${pair.handler.name} → ${pair.receiver.name}.`
             : `No matching pair in this five. Look for ${playNotes[play].fit}.`}

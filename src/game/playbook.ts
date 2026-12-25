@@ -12,6 +12,10 @@ export type CoachPlayProfile = {
 };
 
 const sources = {
+  spain: {name:'NBA Film Study — Spain action',url:'https://www.nba.com/news/film-study-key-plays-actions-2022-playoffs'},
+  drag: {name:'NBA Film Study — double drag',url:'https://www.nba.com/news/schuhmann-film-study-boston-celtics'},
+  stagger: {name:'Jr. NBA — screening reactions',url:'https://jr.nba.com/basketball-practice-plans/all-star/page/5/'},
+  hammer: {name:'NBA Film Study — baseline hammer pass',url:'https://www.nba.com/news/schuhmann-film-study-denver-nuggets'},
   screen: {name:'Jr. NBA — pick-and-roll',url:'https://jr.nba.com/pick-and-roll/'},
   reads: {name:'Jr. NBA — guard and screen reads',url:'https://jr.nba.com/basketball-practice-plans/mvp/page/4/'},
   pass: {name:'USA Basketball — passing and spacing',url:'https://www.usab.com/news/2014/01/6-tips-to-polish-your-teams-passing'},
@@ -40,6 +44,11 @@ export const playNotes: Record<SetPlay, Note> = {
   'Horns': {description:'Start with two frontcourt players at the elbows and wide corners.',fit:'Creator → mobile frontcourt player',plan:'horns',when:'Reliable screeners can roll or pop after the first read.',risk:'Weak passing or shooting from the elbows reduces the options.',source:sources.clinics},
   'Zone Flash': {description:'Show a passer in the high post and read the back line.',fit:'Creator and passing PF/C',plan:'zoneFlash',when:'Against zone defence only.',risk:'A congested middle or poor passing invites deflections.',source:sources.zone},
   'Zone Overload': {description:'Shift the zone with reversals, a baseline cutter and extra passes.',fit:'Creator → perimeter spacer',plan:'zoneOverload',when:'Against zone defence only.',risk:'Slow reversal gives the zone time to recover.',source:sources.zone},
+  'Spain Pick-and-Roll': {description:'Back-screen the roller’s defender while a third player lifts outside.',fit:'Creator, rolling big and perimeter shooter',plan:'spainPickAndRoll',when:'Help defenders commit to the ball screen.',risk:'Three-player coordination and timing are demanding; switching can disrupt it.',source:sources.spain},
+  'Double Drag': {description:'Run consecutive high ball screens, with one big rolling and the other spacing.',fit:'Creator and two mobile screeners',plan:'doubleDrag',when:'The defence has not settled its high-screen coverage.',risk:'Two mistimed screens crowd the handler.',source:sources.drag},
+  'Stagger Screens': {description:'A shooter uses two successive off-ball screens before catching or curling.',fit:'Passer, shooter and two screeners',plan:'staggerScreen',when:'The shooter’s defender trails the first screen.',risk:'Switching and denying the route can remove the catch.',source:sources.stagger},
+  'High-Low Post': {description:'Pass through the high post and look for a low-post seal.',fit:'Passing frontcourt player and strong interior finisher',plan:'highLow',when:'The interior defender is behind a teammate with position.',risk:'Fronting or crowded help can intercept the entry.',source:sources.post},
+  'Hammer': {description:'Drive baseline while a weak-side screen opens the opposite corner.',fit:'Baseline creator and corner shooter',plan:'hammer',when:'Help collapses on a baseline drive.',risk:'The cross-court pass is difficult under pressure.',source:sources.hammer},
   'Press Break': {description:'Advance with a central outlet and wide passing options.',fit:'Secure passer and fast guard/wing',plan:'pressBreak',when:'Against pressure defence only; use available space.',risk:'Holding the ball or forcing a pass toward a trap is costly.',source:sources.advance},
 };
 
@@ -66,17 +75,17 @@ export function coachPlayProfile(department?: StaffDepartment): CoachPlayProfile
 function receiverFits(play: SetPlay, role: OffensiveRole, position: Position) {
   if (play === 'Corner Kickout') return role === 'Corner Spacer';
   if (play === 'High Pick-and-Roll') return role === 'Roll Big';
-  if (play === 'Side Pick-and-Roll') return role === 'Roll Big';
-  if (play === 'Pick-and-Pop' || play === 'Post Split' || play === 'Horns' || play === 'Zone Flash') return position === 'PF' || position === 'C';
-  if (play === 'Zone Overload') return role === 'Corner Spacer' || position === 'SG' || position === 'SF';
+  if (play === 'Side Pick-and-Roll' || play === 'Spain Pick-and-Roll' || play === 'Double Drag') return role === 'Roll Big';
+  if (play === 'Pick-and-Pop' || play === 'Post Split' || play === 'Horns' || play === 'Zone Flash' || play === 'High-Low Post') return position === 'PF' || position === 'C';
+  if (play === 'Zone Overload' || play === 'Hammer') return role === 'Corner Spacer' || position === 'SG' || position === 'SF';
   if (play === 'Isolation') return role === 'Lead Creator';
   return position === 'PG' || position === 'SG' || position === 'SF';
 }
 function zoneFits(play: SetPlay, zone: ShotZone) {
-  if (play === 'Corner Kickout') return zone === 'corner';
+  if (play === 'Corner Kickout' || play === 'Hammer') return zone === 'corner';
   if (play === 'High Pick-and-Roll') return zone === 'rim' || zone === 'paint';
   if (play === 'Early Outlet') return zone === 'rim' || zone === 'above';
-  if (play === 'Pick-and-Pop' || play === 'Pin-down' || play === 'Flare Screen') return zone === 'above' || zone === 'mid';
+  if (play === 'Pick-and-Pop' || play === 'Pin-down' || play === 'Flare Screen' || play === 'Stagger Screens') return zone === 'above' || zone === 'mid';
   if (play === 'Dribble Hand-off' || play === 'Horns' || play === 'Isolation') return zone === 'rim' || zone === 'above' || zone === 'mid';
   if (play === 'Zone Overload') return zone === 'above' || zone === 'corner';
   if (play === 'Zone Flash') return zone === 'mid' || zone === 'paint';

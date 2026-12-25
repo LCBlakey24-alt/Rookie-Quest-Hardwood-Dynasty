@@ -7,10 +7,10 @@ export const releaseNotes = [
     title:'Expanded basketball playbook',
     date:'2026-12-25',
     pages:[{title:'Coaching depth',changes:[
-      'Choose 16 featured set plays, including screening, cuts, post, isolation, zone attacks and press break.',
+      'Choose 21 featured set plays, including screening, cuts, post, isolation, zone attacks and press break.',
       'New calls change recorded plan selection and shot preferences without guaranteeing a successful possession.',
       'The Tactics playbook shows original diagrams, alternative defensive reads, personnel fit, risk and coaching references.',
-      'The same calls are available during Coach Live; the three original calls retain their previous tuning.',
+      'Adjust set-play frequency from 0–100% in Tactics, Coach Live and charged timeouts; Auto retains the original weighting.',
     ]}],
   },
   {

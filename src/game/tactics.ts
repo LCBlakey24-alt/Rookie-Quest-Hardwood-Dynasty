@@ -8,7 +8,7 @@ export type UsageFocus = 'Balanced' | 'Star Player' | 'Guards' | 'Bigs';
 
 export const setPlays = ['Corner Kickout', 'High Pick-and-Roll', 'Early Outlet', 'Side Pick-and-Roll', 'Pick-and-Pop',
   'Dribble Hand-off', 'Give-and-Go', 'Pin-down', 'Flare Screen', 'Backdoor Cut', 'Post Split', 'Isolation', 'Horns',
-  'Zone Flash', 'Zone Overload', 'Press Break'] as const;
+  'Zone Flash', 'Zone Overload', 'Press Break', 'Spain Pick-and-Roll', 'Double Drag', 'Stagger Screens', 'High-Low Post', 'Hammer'] as const;
 export type SetPlay = typeof setPlays[number];
 
 export type TacticalSettings = {
@@ -18,8 +18,21 @@ export type TacticalSettings = {
   reboundingFocus: ReboundingFocus;
   usageFocus: UsageFocus;
   setPlay?: SetPlay;
+  /** Undefined keeps the original automatic weighting for legacy saves. Explicit values are desired call probability. */
+  setPlayFrequency?: number;
   playerRoles?: Record<string, OffensiveRole>;
 };
+
+export function validPlayFrequency(value: unknown): number | undefined {
+  return typeof value==='number' && Number.isFinite(value) ? Math.max(0,Math.min(100,Math.round(value))) : undefined;
+}
+
+/** Select whether to call the preference on this trip. Older saves consume no extra RNG. */
+export function chooseFeaturedPlay<T>(play: T | undefined, value: unknown, random: () => number): T | undefined {
+  const percentage=validPlayFrequency(value);
+  if(!play||percentage===0)return undefined;
+  return percentage===undefined||percentage===100||random()<percentage/100 ? play : undefined;
+}
 
 export const defaultTactics: TacticalSettings = {
   pace: 'Fast',
