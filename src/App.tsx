@@ -2487,7 +2487,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           profile={readManagerProfile(careerHistory.managerProfile)} profileLocked={Boolean(pendingMatch)||isSimulating}
           onProfileCreate={handleCreateManagerProfile} onProfileAllocate={handleAllocateManagerPoint}
           bounded={pagedOffice} confidence={clubConfidence(selectedTeam,careerHistory,currentSeason,[...results,...playoffResults],boardConfidence)}
-          grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} celebrations={titleCelebrations(careerHistory)} championId={champion?.standing.teamId}
+          grade={arena.site.grade} site={arena.site} today={arenaDay} balance={arena.balance} champions={careerHistory.champions} celebrations={titleCelebrations(careerHistory)} championId={champion?.standing.teamId}
           last={latestResult} next={opponent ?? (nextPlayoffFixture ? getTeam(nextPlayoffFixture.homeTeamId === selectedTeam.id
             ? nextPlayoffFixture.awayTeamId : nextPlayoffFixture.homeTeamId, effectiveTeams) : undefined)}
           playoff={scheduleView === 'Playoffs'} navigate={setActiveView} phone={button => phoneHome.current?.(button)}
