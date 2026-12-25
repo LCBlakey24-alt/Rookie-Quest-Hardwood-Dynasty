@@ -111,9 +111,10 @@ import { coachPlayProfile } from './game/playbook';
 import { FirstWeekPanel, FirstWeekReview } from './components/FirstWeekPanel';
 import { lineupForOpeningChoice, openingFixture, suggestedProspectMove, type FirstWeekChoice } from './game/firstWeek';
 import { MatchScoreboard } from './components/MatchScoreboard';
+import { intervalSettlement, type IntervalTone } from './game/intervalTalks';
 import { LiveCoachingScreen } from './components/LiveCoachingScreen';
 import { compactRecording } from './game/replayArchive';
-import { finishLiveCoaching, livePeriodLabel, liveTime, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
+import { finishLiveCoaching, livePeriodLabel, liveTime, setIntervalTalk, setLiveFive, setLiveWorkload, startLiveCoaching, tickLiveCoaching } from './game/liveCoaching';
 import { requestMatchReview, resolveReportLead } from './game/postgameStaff';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Activity, Banknote, BarChart3, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, House, Inbox, Medal, Menu, ScrollText, Shield, Trophy, TrendingUp, UserPlus, Users } from 'lucide-react';
@@ -1540,7 +1541,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const development = applyPostGameDevelopment(condition.team, lineup,state.marketHistory.peakForecastVersion===1?{season:currentSeason,fixtureId,box:played}:undefined);
     const clubGames = state.clubGames + 1;
     const settledRoom = recordedMinutes ? settleRoom(team, development.team, state.communications, currentSeason,
-      clubGames, fixtureId, recordedMinutes, (result.homeScore > result.awayScore) === (side === 'home'))
+      clubGames, fixtureId, recordedMinutes, (result.homeScore > result.awayScore) === (side === 'home'), intervalSettlement(result.intervalTalks))
       : { team: development.team, communications: state.communications };
     if (newSocial) {
       settledRoom.team = rivalryPostgame(settledRoom.team, state.marketHistory, result);
@@ -2136,6 +2137,15 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       <LiveCoachingScreen match={match} live={live} onTick={handleLiveTick} onFinal={handleLiveFinal}
         onWorkload={(plan) => setPendingMatch({ ...pendingMatch, live: setLiveWorkload(match, live, plan) })}
         onFive={(five) => setPendingMatch({ ...pendingMatch, live: setLiveFive(match, live, five) })}
+        onTeamTalk={(period: number, tone: IntervalTone) => {
+          const current = livePendingRef.current;
+          if (!current?.live || current.fixtureId !== pendingMatch.fixtureId || simulationLock.current) return;
+          const nextLive = setIntervalTalk(current.match, current.live, period, tone, careerHistory.gmCommunications);
+          if (nextLive === current.live) return;
+          const next = {...current, live: nextLive};
+          livePendingRef.current = next;
+          setPendingMatch(next);
+        }}
         onTactics={(tactics) => {
           const current=livePendingRef.current;
           if(!current?.live || current.fixtureId!==pendingMatch.fixtureId || liveTime(current.live).finished) return;

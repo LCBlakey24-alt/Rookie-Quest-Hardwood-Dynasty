@@ -30,12 +30,15 @@ import type { MatchAtBreak } from '../game/simulateGame';
 import { setPlays, tacticOptions, type TacticalSettings } from '../game/tactics';
 import { livePlayPair, playbookCall, playNotes } from '../game/playbook';
 import '../styles/match-first.css';
+import { IntervalTeamTalk } from './IntervalTeamTalk';
+import type { IntervalTone } from '../game/intervalTalks';
 import { MatchLiveNumbers } from './MatchLiveNumbers';
 
-export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, exportSave, onFinal, reducedMotion, sound, onSound }: {
+export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onWorkload, onTeamTalk, exportSave, onFinal, reducedMotion, sound, onSound }: {
   match: MatchAtBreak; live: LiveCoaching; onTick: () => void; onFive: (five: string[] | null) => void;
   onFinal: () => void; reducedMotion: boolean;
   sound: SoundPreferences; onSound: (value: SoundPreferences) => void;
+  onTeamTalk: (period: number, tone: IntervalTone) => void;
   onWorkload?: (plan: FixtureWorkload) => void;
   onTactics: (tactics: TacticalSettings) => void; exportSave: () => void;
 }) {
@@ -247,6 +250,7 @@ export function LiveCoachingScreen({ match, live, onTick, onFive, onTactics, onW
             <SkipForward aria-hidden="true" /> {animating && !watching ? 'Finish this minute' : atBreak ? 'Advance to next period' : 'Play Next Minute'}
           </button>}
         </div>
+        {atBreak && !time.finished && <IntervalTeamTalk key={time.index} match={match} live={live} onChoose={onTeamTalk} />}
         <label>Playback speed <select aria-label="Playback speed" value={speed} onChange={(e) => {
           const next = playbackSpeed(e.target.value);
           setPicked(next);

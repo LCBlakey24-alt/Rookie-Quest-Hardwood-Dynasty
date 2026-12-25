@@ -71,6 +71,7 @@ export type SimulatedGameResult = {
   teamFouls?: LiveTeamFouls;
   competitionRulesId?: CompetitionRulesId;
   workloadExceptions?: WorkloadException[];
+  intervalTalks?: import('./intervalTalks').IntervalTalk[];
   secondHalfPace?: { home: Pace; away: Pace };
 };
 
@@ -111,6 +112,7 @@ export type MatchPeriod = {
 };
 
 type MatchSide = {
+  talkSharpness?: Readonly<Record<string, number>>;
   workload?: FixtureWorkload;
   strain?: CourtStrain;
   team: Team;

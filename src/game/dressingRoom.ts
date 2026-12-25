@@ -185,7 +185,8 @@ export function holdTalk(team: Team, history: CareerHistory, season: number, gam
 // One pass after a managed fixture, including batched simulations and resumed games.
 // Only the team sheet before tip-off knows who was medically available.
 export function settleRoom(before: Team, after: Team, comm: GMCommunications | undefined, season: number,
-  game: number, fixtureId: string, minutes: ReadonlyMap<string, number>, won: boolean) {
+  game: number, fixtureId: string, minutes: ReadonlyMap<string, number>, won: boolean,
+  intervalEffects: Readonly<Record<string, {morale: number; trust: number}>> = {}) {
   const r = roomState(comm, after, season);
   if (!fixtureId || r.fixtures.includes(fixtureId)) return { team: after, communications: comm };
   r.tick++;
@@ -261,5 +262,10 @@ export function settleRoom(before: Team, after: Team, comm: GMCommunications | u
     if (success) tx.adjust(link.b, 2, 2);
     return next;
   });
+  // A talk is recorded during the game but lasting effects settle only once,
+  // behind the same historical fixture guard as minutes and dressing-room events.
+  for (const [id, effect] of Object.entries(intervalEffects)) if (eligible.has(id)) {
+    tx.adjust(id, clamp(effect.trust, -2, 2), clamp(effect.morale, -3, 3));
+  }
   return tx.finish();
 }
