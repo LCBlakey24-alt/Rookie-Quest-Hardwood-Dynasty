@@ -84,3 +84,40 @@
   padding: 0;
   list-style: none;
 }
+
+/* One-screen club offer for normal-text TV/Console layout. Each tab preserves
+   its underlying state; content is paged rather than clipped or scaled. */
+.club-offer[data-offer-paged] {
+  gap: .55rem; width: 100%;
+}
+.club-offer[data-offer-paged] [hidden] { display: none !important; }
+.club-offer[data-offer-paged] .offer-masthead { padding: .65rem .95rem; gap: .7rem; }
+.club-offer[data-offer-paged] .offer-club-lockup { gap: .75rem; }
+.club-offer[data-offer-paged] .offer-club-lockup > :first-child { width: 76px; height: 76px; flex: none; }
+.club-offer[data-offer-paged] .offer-club-lockup .club-identity-title { font-size: clamp(1.65rem, 2.45vw, 2.7rem); }
+.club-offer[data-offer-paged] .offer-objective { padding: .55rem .8rem; }
+.club-offer[data-offer-paged] .offer-objective > strong { font-size: 1.9rem; }
+.club-offer[data-offer-paged] .offer-columns { grid-template-columns: minmax(0,1fr); gap: .55rem; }
+.club-offer[data-offer-section="Overview"] .offer-columns { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.club-offer[data-offer-paged] .offer-club-brief { gap: .45rem; }
+.club-offer[data-offer-paged] :is(.offer-panel,.offer-signature) { padding: .65rem .85rem; }
+.club-offer[data-offer-paged] .offer-routine { gap: .55rem; }
+.club-offer[data-offer-paged] .offer-routine .gm-job-controls label { padding: .45rem .65rem; }
+.club-offer[data-offer-paged] .offer-routine .gm-job-controls { gap: .3rem; }
+.club-offer[data-offer-paged] .offer-players { grid-template-columns: repeat(3,minmax(0,1fr)); padding: .4rem 0 .55rem; gap: .5rem; }
+.club-offer[data-offer-paged] .offer-players li { display: flex; align-items:center; min-height:70px; gap: .4rem; }
+.club-offer[data-offer-paged] .offer-players .player-portrait { width: 58px; height: 70px; flex: none; object-fit: cover; border: 0; aspect-ratio: auto; }
+.club-offer[data-offer-paged] .offer-players li > div { padding: .25rem; min-width: 0; }
+.club-offer[data-offer-paged] .offer-players li > div:not(.offer-rating) > strong { font-size:1rem; }
+.club-offer[data-offer-paged] .offer-rating { position: static; align-self: start; margin-left:auto; }
+.club-offer[data-offer-paged] .offer-rating b { font-size:1.2rem; }
+.club-offer[data-offer-paged] .offer-roster { grid-template-columns: repeat(3,minmax(0,1fr)); margin:.4rem 0; gap:.3rem .65rem; }
+.club-offer[data-offer-paged] .offer-kits .club-kits { display:grid; grid-template-columns:repeat(3,minmax(0,220px)); justify-content:center; }
+.club-offer[data-offer-paged] .offer-kits .club-kits figure > svg { height: min(22vh,240px); width:auto; margin-inline:auto; }
+.club-offer[data-offer-paged] .offer-signature { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.club-offer[data-offer-paged] .offer-signature button { min-height: 2.6rem; }
+
+.gm-setup-page:has(.club-offer[data-offer-paged]) { padding-bottom: .5rem; }
+.club-offer[data-offer-paged] .offer-kits .club-kit-studio { width: min(100%, 48rem); margin-inline:auto; }
+.club-offer[data-offer-paged] .offer-kits .club-kit-perspective { justify-content:center; }
+.club-offer[data-offer-paged] .offer-kits .kit-player-picker select { color:var(--ui-11); background:var(--ui-3); color-scheme:dark; min-height:2.2rem; padding:.25rem .45rem; }

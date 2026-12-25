@@ -3,6 +3,20 @@
 // never describe a locked or experimental feature as playable.
 export const releaseNotes = [
   {
+    version: '0.1.4',
+    title: 'One-screen job offers',
+    date: '2026-12-25',
+    pages: [{
+      title: 'TV & Console layouts',
+      changes: [
+        'Club offers have six selectable pages for budget, squad, responsibilities, arena, kits and the career overview.',
+        'Accept job and Back stay visible on normal-size TV and Console layouts.',
+        'Browse every squad player with page controls; Y focuses Accept job and A confirms.',
+        'Smaller screens and enlarged text retain the readable original scrolling layout.',
+      ],
+    }],
+  },
+  {
     version: '0.1.3',
     title: 'Controller navigation polish',
     date: '2026-12-25',

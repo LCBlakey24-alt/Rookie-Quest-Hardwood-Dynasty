@@ -40,3 +40,17 @@ The browser gate exercises the selected sections and all unique standings rows a
 The world player directory retains all country, age, position and league filters while using bounded two-column player pages with exact counts. Profile return restores the original player control and its directory page. A normal-sized desktop/TV scouting dossier now uses Overview, Match record, Core skills, Shooting (18 locations), Movement and technique, Physical profile, and Scouting reports pages. Active-club attributes remain exact; external ratings still use the same observed/stale/unknown evidence, not hidden private ratings. All profile cards remain reachable via explicit previous/next pages. On small screens or enlarged text, the original full-detail reflow remains.
 
 The free-agent list has a bounded player pool, an explicit More filters page (age, style, sorting, affordability, shortlist), and dedicated league rules, academy, comparison and past decision sections. Search, position, shortlist, negotiation, academy and evidence logic are unchanged. Expanded public sample details, comparison/academy, transfer negotiation, regional scouting maps, the team's separate roster-specific full dossier, and mobile landscape remain further layout work, not claimed single-screen. Actual CI browser coverage exercises both 1280×720 and 1920×1080, filtered results, page/focus restoration, own attribute coverage and unknown opposing skills. No production deployment or native console claim.
+
+## Club offer: normal-text TV and Console layout (25 December candidate)
+
+The existing offer measured 1,021 px tall on a 720 px TV viewport, with the Accept
+job action over 200 px below the screen. At 1080p it measured 1,289 px. The new
+TV/Console offer splits into Overview, Budget, Squad, Responsibilities, Arena and
+Kits. The board objective and accept/back actions stay visible, manager name and
+identity remain on Overview, and roster pages preserve every player without
+clipping. Y focuses Accept job (A confirms), while B returns to the original
+club card. Preserve the readable original flow in Standard/Compact, narrow or
+enlarged-text layouts; detailed popups such as manager customization and uniform
+inspection retain their own layout. Browser acceptance at 720p and 1080p must
+verify actual document extent and hit targets, all squad rows, kit front/back,
+pad launch, acceptance, and cold reload. No native Xbox release is implied.
