@@ -73,6 +73,22 @@ jobs:
             exit 1
           fi
 
+      - name: Private Solo Career regression
+        timeout-minutes: 5
+        run: |
+          # This separate, non-published build keeps the original Solo Career
+          # browser coverage while the public production build remains locked.
+          npx vite build --mode solo-qa --outDir /tmp/hardwood-solo-qa
+          npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir /tmp/hardwood-solo-qa > /tmp/hardwood-solo-qa.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/hardwood-solo-qa.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4174/ >/dev/null
+          SOLO_CAREER_QA=1 GAME_URL=http://127.0.0.1:4174 python -u test/browser/career_navigation_followup.py
+
       - name: Upload fictional roster viewport screenshots
         if: always()
         uses: actions/upload-artifact@v4
