@@ -69,6 +69,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/xbox_controller_safety.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/controller_dialog_safety.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_offer_single_screen.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/bristol_kit_retention.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/manager_first_career.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/staff_overview_single_screen.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/staff_offers.py
