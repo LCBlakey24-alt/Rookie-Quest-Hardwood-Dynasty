@@ -1,0 +1,43 @@
+name: Private multiplayer native PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'src/game/**'
+      - 'src/data/**'
+      - 'db/hardwood/**'
+      - 'test/private-beta/**'
+      - '.github/workflows/private-multiplayer-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  private-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hardwood-ci-test-only
+          POSTGRES_DB: hardwood_disposable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_disposable_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Install pinned QA-only native PostgreSQL driver
+        run: npm install --prefix "$RUNNER_TEMP/hc-native-qa" --no-audit --no-fund pg@8.16.3
+      - name: Verify compiled two-client league against disposable native database
+        run: |
+          HC_NATIVE_PRIVATE_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-native-qa/node_modules/pg/lib/index.js" node --test test/private-beta/native-postgres.test.mjs

@@ -1,0 +1,104 @@
+/** Synthetic only. No production connection or owner private key accepted. */
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createHash} from 'node:crypto';
+import {mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,isAbsolute} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {build} from 'vite';
+import {createSharedLeaguePostgresStore} from '../../server/sharedLeaguePostgresStore.mjs';
+import {createSharedLeagueRequestAdapter} from '../../server/sharedLeagueRequestAdapter.mjs';
+import {scopePublicLeaguePool,verifyPublicLeagueIsolation} from '../../server/publicLeagueNamespace.mjs';
+import {makeUntimedTrialEngine} from '../../private-trial/hostCore.mjs';
+import {archiveQuery,connectorArchiveSQL,manifestSQL,normalizedManifest,verifiedCiphertext,restoreDisposableArchive} from './populated-archive-core.mjs';
+const enabled=process.env.HC_PUBLIC_POPULATED_ARCHIVE_QA==='1';
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const migration=name=>readFileSync(new URL('../../db/hardwood/'+name,import.meta.url),'utf8');
+const host='11111111-1111-4111-8111-111111111111',friend='22222222-2222-4222-8222-222222222222';
+const privateOnly='33333333-3333-4333-8333-333333333333',ids=[host,friend];
+const privateWorld='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',world='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const quiet=(cmd,args)=>execFileSync(cmd,args,{stdio:['ignore','pipe','ignore'],maxBuffer:67108864});
+test('encrypted populated public realm restores all six manifests and actual shared Ready continuity',{skip:!enabled,timeout:240000},async()=>{
+ const entry=process.env.HC_NATIVE_PG_MODULE;assert.ok(entry&&isAbsolute(entry));
+ const {default:pg}=await import(pathToFileURL(entry).href);
+ const base={host:'127.0.0.1',user:'postgres',password:'hardwood-public-populated-ci-test-only',ssl:false,connectionTimeoutMillis:5000};
+ const configSource={...base,port:5432,database:'hardwood_public_populated_source_ci'};
+ const configTarget={...base,port:5433,database:'hardwood_public_populated_restore_ci'};
+ const source=new pg.Pool({...configSource,max:3}),target=new pg.Pool({...configTarget,max:3});
+ const tmp=mkdtempSync(join(tmpdir(),'hardwood-public-populated-')),keyDir=join(tmp,'ephemeral-key');mkdirSync(keyDir,{mode:0o700});
+ let sourceRuntime,targetRuntime,restoring;
+ const manifest=async c=>normalizedManifest((await c.query(manifestSQL)).rows[0].manifest);
+ const privateFingerprint=async c=>hash(JSON.stringify((await c.query("SELECT (SELECT jsonb_agg(to_jsonb(x)) FROM hardwood_private.worlds x) AS worlds,(SELECT jsonb_agg(to_jsonb(x)) FROM public.hc_career_checkpoints x) AS checkpoints")).rows[0]));
+ try{
+  for(const [c,db] of [[source,configSource.database],[target,configTarget.database]]){
+   assert.deepEqual((await c.query("SELECT current_database() AS db,current_setting('server_version_num')::int/10000 AS major,to_regnamespace('auth') IS NULL AND to_regnamespace('hardwood_public_beta') IS NULL AND to_regnamespace('hardwood_private') IS NULL AS fresh")).rows[0],{db,major:17,fresh:true});
+   await c.query('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE authenticator; CREATE ROLE service_role; CREATE ROLE supabase_auth_admin');
+   await c.query("CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULL::uuid$$; CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;");
+   for(const file of ['account-foundation.sql','shared-league-server-role.sql','shared-league-provisioner-role.sql','public-beta-isolated-schema.sql','public-beta-admissions-hook.sql'])await c.query(migration(file));
+   await c.query('INSERT INTO auth.users VALUES($1),($2),($3)',[host,friend,privateOnly]);
+   await c.query("INSERT INTO hardwood_private.worlds(id,host_id,engine_version,difficulty,phase,snapshot) VALUES($1,$2,'sentinel','standard','lobby','{}')",[privateWorld,privateOnly]);
+   await c.query("INSERT INTO public.hc_career_checkpoints(owner_id,career_id,revision,label,payload) VALUES($1,$2,1,'private sentinel','{}')",[privateOnly,privateWorld]);
+   await c.query("CREATE ROLE hardwood_public_beta_archiveqa LOGIN PASSWORD 'synthetic-role-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; GRANT hardwood_public_server TO hardwood_public_beta_archiveqa;");
+  }
+  await source.query('CREATE SCHEMA extensions; CREATE EXTENSION pgcrypto WITH SCHEMA extensions');
+  const runtime=c=>new pg.Pool({...c,user:'hardwood_public_beta_archiveqa',password:'synthetic-role-only',max:3});
+  sourceRuntime=runtime(configSource);targetRuntime=runtime(configTarget);
+  for(const p of [sourceRuntime,targetRuntime])assert.equal(await verifyPublicLeagueIsolation(p,'hardwood_public_beta_archiveqa'),true);
+  const privateSource=await privateFingerprint(source),privateTarget=await privateFingerprint(target);
+  await build({configFile:false,publicDir:false,logLevel:'warn',build:{ssr:'src/game/sharedLeagueWorld.ts',outDir:join(tmp,'engine'),emptyOutDir:true}});
+  const engine=await import(pathToFileURL(join(tmp,'engine/sharedLeagueWorld.js')).href),safe=makeUntimedTrialEngine(engine,'safe');
+  const state=engine.newSharedWorld(world,host,[friend],42,'balanced-v1',['BSBL']);
+  await source.query('INSERT INTO hardwood_public_beta.worlds(id,host_id,revision,engine_version,difficulty,phase,snapshot) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[world,host,state.lobby.revision,String(state.opening.engineVersion),state.difficulty,state.phase,JSON.stringify(state)]);
+  for(const m of state.lobby.managers)await source.query('INSERT INTO hardwood_public_beta.memberships(world_id,account_id,club_id) VALUES($1,$2,$3)',[world,m.accountId,m.clubId??null]);
+  await source.query('INSERT INTO hardwood_public_beta.invites(token_hash,world_id,expires_at,redeemed_by,redeemed_at) VALUES($1,$2,$3,$4,$5)',[hash('synthetic-invite'),world,new Date(900000),friend,new Date(100000)]);
+  await source.query("INSERT INTO hardwood_public_admissions.slots(slot,email_digest,expires_at,active) VALUES(1,$1,'2026-12-31T00:00:00Z',false)",[hash('synthetic@example.invalid')]);
+  const adapter=p=>createSharedLeagueRequestAdapter({verifyIdentity:async token=>token==='h'?{accountId:host}:token==='f'?{accountId:friend}:null,store:createSharedLeaguePostgresStore(scopePublicLeaguePool(p)),...safe,now:()=>100000});
+  const original=adapter(sourceRuntime),restoredAdapter=adapter(targetRuntime);
+  const view=async(handler,token)=>{const r=await handler(new Request('https://synthetic.invalid/worlds/'+world,{headers:{Authorization:'Bearer '+token}}));assert.equal(r.status,200);return r.json();};
+  const act=async(handler,token,revision,actionId,command)=>{const r=await handler(new Request('https://synthetic.invalid/worlds/'+world+'/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({actionId,expectedRevision:revision,command})}));return {status:r.status,body:await r.json()};};
+  let v=await view(original,'h'),n=0;
+  const cmd=async(token,command)=>{const r=await act(original,token,v.revision,'qa-'+(++n),command);assert.equal(r.status,200);v=r.body.view;};
+  const fixture=state.opening.fixtures[0].game;
+  await cmd('h',{kind:'claim',clubId:fixture.homeTeamId});await cmd('f',{kind:'claim',clubId:fixture.awayTeamId});
+  for(let i=0;i<132;i++)await cmd('h',{kind:'ready',ready:i%2===0});
+  await cmd('h',{kind:'ready',ready:true});await cmd('f',{kind:'ready',ready:true});await cmd('h',{kind:'start'});
+  const day=v.calendar.day;
+  await cmd('h',{kind:'day-ready',day,ready:true});await cmd('f',{kind:'day-ready',day,ready:true});
+  assert.equal(v.calendar.day,day+1);
+  const expected=await manifest(source);
+  assert.equal(expected.worlds.count,1);assert.equal(expected.memberships.count,2);assert.equal(expected.invites.count,1);assert.equal(expected.admission_slots.count,1);
+  assert.ok(expected.action_receipts.count>128&&expected.fixture_settlements.count>0);
+  quiet('gpg',['--homedir',keyDir,'--batch','--pinentry-mode','loopback','--passphrase','','--quick-generate-key','Public Disposable QA <archive-qa@example.invalid>','rsa2048','cert','1d']);
+  const listing=quiet('gpg',['--homedir',keyDir,'--batch','--with-colons','--list-keys']).toString('utf8'),fp=listing.split('\n').find(x=>x.startsWith('fpr:'))?.split(':')[9];
+  assert.ok(/^[A-F0-9]{40}$/.test(fp??''));quiet('gpg',['--homedir',keyDir,'--batch','--pinentry-mode','loopback','--passphrase','','--quick-add-key',fp,'rsa2048','encr','1d']);
+  const ownerPublicKey=quiet('gpg',['--homedir',keyDir,'--batch','--armor','--export',fp]).toString('utf8');
+  const options={ownerPublicKey,expectedSyntheticIds:ids,expectedManifest:expected,maxCiphertextBytes:1048576};
+  const packed=(await source.query(connectorArchiveSQL(options))).rows[0],bytes=verifiedCiphertext(packed,expected);
+  const path=join(tmp,'public-test-archive.pgp');writeFileSync(path,bytes,{mode:0o600});
+  const plaintext=quiet('gpg',['--homedir',keyDir,'--batch','--pinentry-mode','loopback','--passphrase','','--decrypt',path]).toString('utf8');
+  assert.equal(plaintext.includes(privateOnly),false);assert.equal(plaintext.includes(privateWorld),false);
+  assert.throws(()=>verifiedCiphertext({...packed,ciphertext_base64:packed.ciphertext_base64.slice(0,-4)},expected),/verification failed/);
+  for(const [opt,status] of [[{...options,expectedSyntheticIds:[host]},'identity-mismatch'],[{...options,expectedManifest:{...expected,admission_slots:{...expected.admission_slots,count:9}}},'manifest-mismatch'],[{...options,maxCiphertextBytes:1},'ciphertext-too-large']]){
+   const q=archiveQuery(opt),r=(await source.query(q.sql,q.params)).rows[0];assert.equal(r.status,status);assert.equal(r.ciphertext_base64,null);
+  }
+  restoring=await target.connect();const empty=await manifest(target);
+  const tampered=JSON.parse(plaintext);tampered.tables.admission_slots[0].active=true;
+  await assert.rejects(restoreDisposableArchive({client:restoring,plaintext:JSON.stringify(tampered),expectedSyntheticIds:ids,expectedManifest:expected}),/verification failed/);
+  assert.deepEqual(await manifest(target),empty);
+  assert.deepEqual(await restoreDisposableArchive({client:restoring,plaintext,expectedSyntheticIds:ids,expectedManifest:expected}),expected);
+  await assert.rejects(restoreDisposableArchive({client:restoring,plaintext,expectedSyntheticIds:ids,expectedManifest:expected}),/verification failed/);
+  restoring.release();restoring=undefined;
+  for(const token of ['h','f'])assert.deepEqual(await view(restoredAdapter,token),await view(original,token));
+  const retry=await act(restoredAdapter,'h',0,'qa-1',{kind:'claim',clubId:fixture.homeTeamId});
+  assert.equal(retry.status,200);assert.equal(retry.body.duplicate,true);
+  const conflict=await act(restoredAdapter,'h',v.revision,'qa-1',{kind:'claim',clubId:fixture.awayTeamId});
+  assert.equal(conflict.status,409);assert.deepEqual(await manifest(target),expected);
+  let next=await view(restoredAdapter,'h');
+  for(const token of ['h','f']){const r=await act(restoredAdapter,token,next.revision,'after-restore-'+token,{kind:'day-ready',day:day+1,ready:true});assert.equal(r.status,200);next=r.body.view;}
+  assert.equal(next.calendar.day,day+2);assert.deepEqual(await manifest(source),expected);
+  assert.equal(await privateFingerprint(source),privateSource);assert.equal(await privateFingerprint(target),privateTarget);
+  console.log('Synthetic public encrypted archive: six independent table digests, no private-only identity export, admission tamper rollback, ancient retry, restored Ready continuation verified.');
+ }finally{if(restoring)restoring.release();if(sourceRuntime)await sourceRuntime.end();if(targetRuntime)await targetRuntime.end();await source.end();await target.end();try{quiet('gpgconf',['--homedir',keyDir,'--kill','all'])}catch{}rmSync(tmp,{recursive:true,force:true});}
+});
