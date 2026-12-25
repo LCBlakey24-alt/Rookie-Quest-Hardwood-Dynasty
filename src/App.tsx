@@ -1,3 +1,4 @@
+import { allocateManagerPoint, creditManagerFixture, readManagerProfile, type ManagerProfile, type ManagerSkill } from './game/managerProfile';
 import { completeMatchdayRotation } from './game/matchdayList';
 import { pageWindow, useRosterPageCapacity } from './singleScreen';
 import { ViewportPages } from './components/ViewportPages';
@@ -1013,7 +1014,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     ? lineupForOpeningChoice(preparedTeam, normalPreview, nextFixture.id, weekChoice, routine.department, rotation)
     : normalPreview;
   const chooseFirstWeek = (firstWeek: FirstWeekChoice) => setCareerHistory((current) => ({ ...current, firstWeek }));
-  const preparationEdge = getPreparationEdge(preparedForOdds?.routine.completed ?? []);
+  const preparationEdge = getPreparationEdge(preparedForOdds?.routine.completed ?? [],careerHistory.managerProfile);
   const nextMatchup = nextHomeTeam && nextAwayTeam
     ? calculateWinProbability(
       nextHomeTeam.id === selectedTeam.id ? preparedTeam : nextHomeTeam,
@@ -1163,7 +1164,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     await loadFromMenu(save, name);
   }
 
-  async function confirmNewClub(team: Team, openingRoutine: ManagerRoutine, name: string) {
+  async function confirmNewClub(team: Team, openingRoutine: ManagerRoutine, name: string, managerProfile:ManagerProfile) {
     if (setupLock.current) return;
     setupLock.current = true;
     setSetupSaving(true);
@@ -1175,7 +1176,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const fresh: LocalSeasonSave = {
       version: SAVE_VERSION, currentSeason: 1, careerPhase: 'Regular Season',
       careerHistory: recordAppointmentWelcome(openingBoardHistory(establishMarketBaseline({
-        ...createEmptyCareerHistory(), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, postseasonConditionVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
+        ...createEmptyCareerHistory(), managerProfile:readManagerProfile(managerProfile), difficulty: setupDifficulty, talentSeed: seed, peakForecastVersion:1, postseasonConditionVersion:1, portraitCohort, freeAgentMarket: openingFreeAgentMarket(portraitCohort),
         competitionRulesId: competitions[leagueForClub(team.id)].id, clubBudgetVersion: 1 }, team), team, 1, []),team,1,openingRoutine.department),
       rngSeed: seed, rngCalls: 0,
       playoffResults: [], results: [], selectedTeamId: team.id, selectedTeamState: team,
@@ -1199,6 +1200,20 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     setSetupError(null);
     setReturnToCustom(false);
     setOfferTeam(lockRosterContracts(getTeam(teamId)));
+  }
+
+  function handleCreateManagerProfile(profile:ManagerProfile){
+    if(pendingMatch||simulationLock.current)return;
+    const valid=readManagerProfile(profile);
+    if(!valid||valid.startSeason!==currentSeason||valid.background!=='rookie'||valid.experience!==0)return;
+    setCareerHistory(history=>readManagerProfile(history.managerProfile)?history:{...history,managerProfile:valid});
+  }
+  function handleAllocateManagerPoint(skill:ManagerSkill,spent:number){
+    if(pendingMatch||simulationLock.current)return;
+    setCareerHistory(history=>{
+      const next=allocateManagerPoint(history.managerProfile,skill,spent);
+      return next?{...history,managerProfile:next}:history;
+    });
   }
 
   function handleRenewContract(action: RenewalAction) {
@@ -1439,7 +1454,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
     const prepared = homeIsUser || awayIsUser ? prepareDatedMatch({ team: state.managedTeam, routine: state.routine,
       manualFocus: trainingFocus, clearDays: fixtureRest, recoveryFixture: recoveryFor(fixture.id),
       dates, plan: detailedTraining, log: state.trainingLog }) : null;
-    const edge = { ...getPreparationEdge(prepared?.routine.completed ?? []),
+    const edge = { ...getPreparationEdge(prepared?.routine.completed ?? [],state.marketHistory.managerProfile),
       ...(prepared ? { playCoach: coachPlayProfile(prepared.routine.department) } : {}) };
     const lineup = prepared ? lineupForOpeningChoice(prepared.team, resolveLineup(prepared.team, rotation, prepared.routine, fixtureRest),
       fixture.id, weekChoice, prepared.routine.department, rotation) : null;
@@ -1524,6 +1539,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       }
     }
     if (!preparedRoutine) return { result, state };
+    const profile=creditManagerFixture(state.marketHistory.managerProfile,currentSeason,selectedTeam.id,fixtureId,result);
+    if(profile && profile!==state.marketHistory.managerProfile)state={...state,marketHistory:{...state.marketHistory,managerProfile:profile}};
     const { team, rotation: plan } = match[side];
     const played = side === 'home' ? result.homeBoxScore : result.awayBoxScore;
     const playingLineup = liveResult || match.quickClock ? plan.map((row) => ({
@@ -1683,12 +1700,13 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
       const directorChanged = state.directorOffice && state.directorOffice!==previous.boardDirectors?.[selectedTeam.id];
       const governorChanged = state.governorOffice && state.governorOffice!==previous.nablGovernors?.[selectedTeam.id];
       return (!directorChanged && !governorChanged && previous.gmCommunications === state.communications
+      && previous.managerProfile === state.marketHistory.managerProfile
       && previous.worldSocial === state.marketHistory.worldSocial
       && previous.transferMarket === state.marketHistory.transferMarket
       && previous.rivalWorkload === state.rivalWorkload
       && previous.arenas === state.arenas && previous.matchdayReceipts === state.matchdayReceipts
       && (previous.teamTrainingLog === state.trainingLog || !previous.teamTrainingLog && !state.trainingLog.length)) ? previous
-      : { ...previous, worldSocial: state.marketHistory.worldSocial, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
+      : { ...previous, managerProfile:state.marketHistory.managerProfile, worldSocial: state.marketHistory.worldSocial, transferMarket: state.marketHistory.transferMarket, rivalRosters: state.marketHistory.rivalRosters,
         clubTradeOffer: state.marketHistory.clubTradeOffer,
         freeAgentMarket: state.marketHistory.freeAgentMarket, replacementWageLimit: state.marketHistory.replacementWageLimit,
         gmCommunications: state.communications, arenas: state.arenas, rivalWorkload: state.rivalWorkload, teamTrainingLog: state.trainingLog, matchdayReceipts: state.matchdayReceipts,
@@ -2104,7 +2122,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           boardBrief={startBoardEmployment(offerTeam, 1,
             fixturesForLeague(offerLeague, 1).filter(f => f.homeTeamId === offerTeam.id || f.awayTeamId === offerTeam.id).length,
             undefined, openingClubBudget(offerTeam, competitions[offerLeague].id).limit)}
-          accept={(openingRoutine, name) => { void confirmNewClub(offerTeam, openingRoutine, name); }}
+          accept={(openingRoutine, name, profile) => { void confirmNewClub(offerTeam, openingRoutine, name,profile); }}
           back={() => { setReturnClubId(offerTeam.id); setSetupError(null); setOfferTeam(null); }} /> : null}
         <div className="career-market-layout" hidden={Boolean(offerTeam)}>
           <TeamSelectScreen consoleMode={displayDensity === 'Console'} leagueName={setupLeague} selectedTeamId={competitions[setupLeague].teams[0].id}
@@ -2389,6 +2407,8 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
         {saveStatus}
         <div className="gm-career-view" data-office={!['Dashboard', 'Results', 'Playoffs'].includes(activeView) || undefined} ref={careerView} onFocusCapture={event => { lastViewControl.current = event.target; }}>
         {activeView === 'GM Office' && <GMOffice team={selectedTeam} clubs={effectiveTeams} league={leagueName} season={currentSeason}
+          profile={readManagerProfile(careerHistory.managerProfile)} profileLocked={Boolean(pendingMatch)||isSimulating}
+          onProfileCreate={handleCreateManagerProfile} onProfileAllocate={handleAllocateManagerPoint}
           bounded={pagedOffice} confidence={clubConfidence(selectedTeam,careerHistory,currentSeason,[...results,...playoffResults],boardConfidence)}
           grade={arena.site.grade} balance={arena.balance} champions={careerHistory.champions} championId={champion?.standing.teamId}
           last={latestResult} next={opponent ?? (nextPlayoffFixture ? getTeam(nextPlayoffFixture.homeTeamId === selectedTeam.id

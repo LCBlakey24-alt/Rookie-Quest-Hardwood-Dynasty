@@ -1,3 +1,4 @@
+import { managerTalkTrust } from './managerProfile';
 import type { Player, Team } from '../types/basketball';
 import type { CareerHistory } from '../types/careerSave';
 import type { GMCommunications, GMMessage } from './gmCommunications';
@@ -170,11 +171,11 @@ export function holdTalk(team: Team, history: CareerHistory, season: number, gam
     } else if (action === 'check-in') {
       const close = outlook.priority === 'loyalty' || outlook.priority === 'security';
       tx.record(id, 'check-in', 'You listened', close ? 'Knowing you’ve got my back makes a difference. Thanks for hearing me out.'
-        : 'Thanks for checking in. What matters to me now is how we play.', close ? 3 : 1, close ? 2 : 1);
+        : 'Thanks for checking in. What matters to me now is how we play.', managerTalkTrust(history.managerProfile, close ? 3 : 1), close ? 2 : 1);
     } else if (action === 'challenge') {
       const keen = outlook.priority === 'minutes' || outlook.priority === 'winning';
       tx.record(id, 'challenge', 'A frank conversation', keen ? 'You want me to fight for my spot? Give me the matchup. I’m ready.'
-        : 'I was looking for a clear plan. That sounded like a warning.', keen ? 2 : -2, keen ? 3 : -1);
+        : 'I was looking for a clear plan. That sounded like a warning.', managerTalkTrust(history.managerProfile, keen ? 2 : -2), keen ? 3 : -1);
     } else return null;
     room.players[id] = row;
   }

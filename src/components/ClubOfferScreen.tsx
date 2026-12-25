@@ -1,3 +1,5 @@
+import { ManagerProfileSetup } from './ManagerProfilePanel';
+import { defaultNewProfile, type ManagerProfile } from '../game/managerProfile';
 import { useCurrency } from './useCurrency';
 import { startingGrade } from '../game/arenaDevelopment';
 import { venueArt } from './venueArt';
@@ -25,10 +27,11 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
   boardBrief?: BoardEmployment;
   rules?: CompetitionRulesId;
   saving: boolean;
-  accept: (routine: ManagerRoutine, name: string) => void;
+  accept: (routine: ManagerRoutine, name: string, profile:ManagerProfile) => void;
   back: () => void;
 }) {
   const [name, setName] = useState(team.name);
+  const [profile,setProfile]=useState(()=>defaultNewProfile());
   const [preset, setPreset] = useState<ManagementPreset>('hands-on');
   const [squadOpen, setSquadOpen] = useState(false);
   const [reviewer, setReviewer] = useState('');
@@ -132,11 +135,12 @@ export function ClubOfferScreen({ team, saving, accept, back, boardBrief, rules 
             </select>
           </label>
           <p className="offer-note">You can change these responsibilities in Staff.</p>
+          <ManagerProfileSetup profile={profile} onChange={setProfile} disabled={saving}/>
           <label className="gm-career-name">Career name <input maxLength={60} value={name} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
         </section>
       </div>
       <div className="offer-signature">
-        <button className="primary-action" disabled={saving} onClick={() => accept(routine, name)}>{saving ? 'Creating career…' : 'Accept job'}</button>
+        <button className="primary-action" disabled={saving} onClick={() => accept(routine, name, profile)}>{saving ? 'Creating career…' : 'Accept job'}</button>
         <div className="offer-signature-info">
           <button className="secondary-action" disabled={saving} data-controller-back onClick={back}>Back to clubs</button>
           <p className="offer-note">The optional first-week guide is available after you accept.</p>
