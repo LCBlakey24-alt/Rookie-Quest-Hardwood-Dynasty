@@ -249,11 +249,11 @@ function Approach({ desk, target, kind, onAction, onShortlist, publicGames }: Pr
       <div><dt>{loan ? 'Loan ends' : 'Contract left'}</dt><dd>{loan ? 'Season end' : yearsRemaining + (yearsRemaining === 1 ? ' year' : ' years')}</dd></div>
     </dl>
     <section className="ts-knowledge" aria-label="Player knowledge">
-      <strong>{knowledge.level === 'unknown' ? 'Not scouted' : knowledge.level === 'star' ? 'Widely known player' : knowledge.level === 'known' ? 'Public profile' : 'Scouted player'}</strong>
-      {knowledge.overall ? <p>Estimated overall {knowledge.overall.low}–{knowledge.overall.high}{knowledge.author ? ` · ${knowledge.author}` : ' · public estimate'}</p> : <p>Overall, potential and detailed attributes unknown. Scouting is needed to establish ability.</p>}
+      <strong>{knowledge.level === 'unknown' ? 'Not scouted' : knowledge.level === 'star' ? 'Widely known player' : knowledge.level === 'known' ? 'Public profile' : knowledge.level === 'registered' ? 'Registered player' : 'Scouted player'}</strong>
+      {knowledge.overall ? <p>Estimated overall {knowledge.overall.low}–{knowledge.overall.high}{knowledge.author ? ` · ${knowledge.author}` : ` · ${knowledge.publicSource ?? 'public estimate'}`}</p> : <p>Overall, potential and detailed attributes unknown. Scouting is needed to establish ability.</p>}
       {(knowledge.level !== 'unknown' || stats.length>0) && <PublicRecruitmentStats name={player.name} lines={stats}/>}
       {knowledge.reports.slice(0,6).map((report,index) => <p key={report.focus+index}>{report.focus} · {report.author}: {report.bands.map(b=>`${b.skill} ${b.low}–${b.high}`).join(' · ')}</p>)}
-      <small>Private ability and potential are estimates, not exact ratings. Public box scores use actual recorded games.</small>
+      <small>Registration and career context are broad estimates, not measured ability. Individual skills and potential require scouting. Public box scores use actual recorded games.</small>
     </section>
     <div className="ts-deal">
       <div className="ts-agent">

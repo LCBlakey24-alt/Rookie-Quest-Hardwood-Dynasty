@@ -88,7 +88,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
   const {player,team}=row;const own=team?.id===context.team.id;
   const {history,clock}=context;
   const stats=publicRecruitmentIndex(history.resultArchive,new Set([player.id]),publicGames)[player.id]??[];
-  const info=team?recruitmentKnowledge(player,team,context.team.id,history,clock,stats,leagueKeys.includes(row.league as LeagueKey)?row.league as LeagueKey:undefined):undefined;
+  const info=recruitmentKnowledge(player,team,context.team.id,history,clock,stats,leagueKeys.includes(row.league as LeagueKey)?row.league as LeagueKey:undefined);
   const reports=(history.recruitmentReports??[]).filter(r=>r.playerId===player.id&&scoutReportArrived(r,clock));
   const findings=missionsFor(history,context.team.id).filter(m=>m.completedDay!==undefined).flatMap(m=>
     m.findings?.filter(f=>f.playerId===player.id).map(f=>({m,f}))??[]);
@@ -129,7 +129,7 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
     const band=currentScoutingEstimate(observed,publicBand);
     if(observed.length&&band)return displayBand(band);
     const stale=datedAttributeBands.filter(b=>b.key===key).sort((a,b)=>b.season-a.season)[0];
-    return stale?stale.low+'–'+stale.high+' (Season '+stale.season+' · stale)':publicBand?publicBand.low+'–'+publicBand.high+' (public estimate)':'Unknown';
+    return stale?stale.low+'–'+stale.high+' (Season '+stale.season+' · stale)':publicBand?publicBand.low+'–'+publicBand.high+' ('+publicBand.source+')':'Unknown';
   }
   const athleticKeys:Record<string,AttributeKey>={
     'Speed without ball':'detail:speedOffBall','Speed with ball':'detail:speedWithBall','Acceleration':'detail:acceleration',
@@ -164,12 +164,12 @@ export function DirectoryPlayerProfile({row,context,publicGames,recruitment,view
       <div><dt>Expected Peak</dt><dd>{own?player.potential:potential?displayBand(potential):oldPotential&&oldPotential.potentialBand?oldPotential.potentialBand.low+'–'+oldPotential.potentialBand.high+' (Season '+oldPotential.season+' · stale)':'Unknown'}</dd></div></dl>;
   const tendencyItems=Object.entries(tendencyLabels).map(([key,title])=>['tendency:'+key,title] as [AttributeKey,string]);
   const tendencyPanel=<section className="world-profile-abilities"><h3>Court tendencies</h3>{grid(tendencyItems)}<p className="muted">Plan commitment, improvisation and team-first preferences. Unknown until observed; a tendency is not a measure of skill.</p></section>;
-  const coverageSummary=<p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' individual attributes covered by current reports. Public estimates are broad and do not count as scouting coverage.'}</p>;
+  const coverageSummary=<p className="muted">{own?'All current club ratings available.':coverage+' of '+fullAttributeKeys.length+' attributes covered by current reports. '+(info.publicSource&&!evidence.length?info.publicSource+' · broad estimate, not a scout assessment.':'Public estimates do not count as scouting coverage.')}</p>;
   const measurementSummary=<p className="muted">{physicalVisibility==='exact'?'Club measurements and current athletic ratings.':physicalVisibility==='assessed'?'Recorded current-season scouting estimates, not verified combine tests.':physicalVisibility==='public'?'Publicly familiar height and weight estimates only. Complete a scouting report to learn more.':'Physical details are unknown. Complete a current scouting report to reveal estimated ranges.'}</p>;
   return <article className="world-profile-card" data-paged={paged||undefined}>
     <header className="world-profile-identity">{team&&<PlayerPortrait player={player} team={team} compact decorative/>}
       <div><p className="eyebrow">Player scouting profile</p><h2>{player.name}</h2>
-      <p>{team?.name??'Free agent'} · {row.league}</p><div className="world-profile-facts"><span>Age <strong>{player.age}</strong></span><span>Position <strong>{player.position}</strong></span><span>Playing style <strong>{own?player.archetype:info?.role??'Unknown'}</strong></span></div></div>
+      <p>{team?.name??'Free agent'} · {row.league}</p><div className="world-profile-facts"><span>Age <strong>{player.age}</strong></span><span>Position <strong>{player.position}</strong></span><span>{own||info.level==='scouted'?'Playing style':'Public roster role'} <strong>{own?player.archetype:info.role??'Unknown'}</strong></span></div></div>
     </header>
     {paged?<><nav className="viewport-sections world-profile-sections" aria-label="Player profile sections">
       {(['Overview','Match record','Core skills','Shooting','Movement and technique','Physical profile','Tendencies',...(!own?['Scouting reports']:[])] as typeof section[]).map(value=>

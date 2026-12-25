@@ -1,7 +1,7 @@
 import { leagueForClub, competitions, type LeagueKey } from '../data/competitions';
 import type { PublicRecruitmentLine } from './publicRecruitment';
+import { leaguePrestige } from './leaguePrestige';
 import { currentScoutingEstimate } from './scoutingEvidence';
-import { coreAttributeKeys } from './scoutingAttributes';
 import { scoutAssessment, type ScoutAssessment } from './scoutAssessment';
 import { ownerScoutingGrant } from './ownerFinance';
 import type { CareerHistory } from '../types/careerSave';
@@ -13,7 +13,7 @@ import { recruitmentScouts, scoutReportArrived, type ScoutReport } from './recru
 import type { GMClock } from './gmCommunications';
 import type { TransferClub } from './transferWorld';
 import {observeAttributes,regionalAttributeKeys,physicalObservation,type AttributeBand,type PhysicalObservation} from './scoutingAttributes';
-import { getPlayerContract, getTeamAnnualWages, publicRegisteredContract } from './contracts';
+import { getPlayerContract, getTeamAnnualWages } from './contracts';
 import { transferAsk } from './transferAgents';
 import { hasScoutBrief, validateScoutBrief, scoutBriefEvidence, type ScoutBrief, type BriefEvidence } from './regionalScoutBrief';
 
@@ -130,43 +130,87 @@ export function settleRegionalScouts(history: CareerHistory, clubId: string, tod
   });
   return {...history,regionalScouting:missions};
 }
-export type PublicFamiliarity = 'unknown'|'known'|'star';
-const wageMedians = new Map<LeagueKey,number>();
-function leagueMedianWage(league:LeagueKey) {
-  const cached=wageMedians.get(league);if(cached!==undefined)return cached;
-  const wages=competitions[league].teams.flatMap(team=>team.roster.map(player=>publicRegisteredContract(player,team)?.annualWage)).filter((n):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
-  const median=wages[Math.floor(wages.length/2)]??Infinity;wageMedians.set(league,median);return median;
+export type PublicFamiliarity = 'unknown'|'registered'|'known'|'star';
+function currentLeagueRegistration(player:Player,club?:Team,league?:LeagueKey) {
+  // Explicit league comes from the current world registration; without it,
+  // a club must be a recognised stock competition member, not a guessed label.
+  return !!club && club.roster.some(row=>row.id===player.id) &&
+    (league!==undefined || competitions[leagueForClub(club.id)].teams.some(t=>t.id===club.id));
 }
-/** Earned familiarity only uses appearances actually recorded by publicRecruitmentIndex.
- * A contract is a supporting signal, not a substitute for playing evidence. */
-export function publicFamiliarity(player:Player,club:Team,lines:readonly PublicRecruitmentLine[], season:number, league:LeagueKey=leagueForClub(club.id)):PublicFamiliarity {
-  const relevant=lines.filter(line=>line.playerId===player.id&&line.season>=season-2&&line.season<=season&&line.games>0&&line.minutes>0);
-  const games=relevant.reduce((n,line)=>n+line.games,0);
-  const minutes=relevant.reduce((n,line)=>n+line.minutes,0);
-  const points=relevant.reduce((n,line)=>n+line.points,0);
-  const wage=publicRegisteredContract(player,club)?.annualWage;
-  const prominent=typeof wage==='number'&&wage>=leagueMedianWage(league);
+const recentPublicLines=(player:Player,lines:readonly PublicRecruitmentLine[],season:number)=>lines.filter(line=>line.playerId===player.id&&line.season>=season-2&&line.season<=season&&line.games>0&&line.minutes>0);
+/** Registered professional players have a basic public footprint. Fame requires
+ * actual playing evidence or exceptional public club context; hidden abilities,
+ * potential, health and private wages never establish that footprint. */
+export function publicFamiliarity(player:Player,club:Team|undefined,lines:readonly PublicRecruitmentLine[],season:number,league?:LeagueKey):PublicFamiliarity {
+  const registered=currentLeagueRegistration(player,club,league);
+  const recent=recentPublicLines(player,lines,season);
+  const games=recent.reduce((n,line)=>n+line.games,0),minutes=recent.reduce((n,line)=>n+line.minutes,0),points=recent.reduce((n,line)=>n+line.points,0);
+  const competition=league??(club?leagueForClub(club.id):recent[0]?leagueForClub(recent[0].teamId):undefined);
   const regular=games>=4&&minutes/games>=15;
   const standout=games>=5&&minutes/games>=23&&points/games>=15;
-  if(regular && (league==='NABL' && games>=8 || standout&&(club.reputation>=68||games>=12)))return 'star';
-  if(regular&&(prominent||club.reputation>=70||games>=8||league==='NABL'))return 'known';
-  // A prominent opening starter can be publicly familiar before the first match.
-  // No ability or potential is used to decide who gets media coverage.
-  if(club.roster.some(row=>row.id===player.id)&&player.role==='Starter'&&club.reputation>=85&&league==='NABL')return 'known';
-  return 'unknown';
+  if(regular&&(competition==='NABL'&&games>=8||standout&&((club?.reputation??0)>=68||games>=12)))return 'star';
+  if(regular)return 'known';
+  if(registered&&player.role==='Starter'&&(club?.reputation??0)>=85&&competition==='NABL')return 'known';
+  return registered?'registered':'unknown';
 }
-export type RecruitmentKnowledge = { publicLevel:PublicFamiliarity; publicOverall?:{low:number;high:number}; publicAttributes:AttributeBand[]; level:'unknown'|'known'|'star'|'scouted'; overall?: {low:number;high:number}; role?:string; author?:string; reports: ScoutReport[] };
-/** Reputation is a public familiarity proxy, not a public copy of hidden player skills. */
-export function recruitmentKnowledge(player: Player, club: Team, managedClubId: string, history: CareerHistory, clock: GMClock, lines:readonly PublicRecruitmentLine[]=[], league?:LeagueKey): RecruitmentKnowledge {
+/** A contextual range, NOT a reading of the hidden overall. The role and
+ * fictional league strength indicate likely opposition, not talent. A low
+ * ceiling/floor is deliberately broad: elite newcomers and weak public stars
+ * remain possible. Domestic familiarity and recorded coverage reduce width. */
+function publicContextBand(level:PublicFamiliarity,player:Player,club:Team|undefined,lines:readonly PublicRecruitmentLine[],season:number,league:LeagueKey|undefined,managedClubId:string) {
+  if(level==='unknown')return undefined;
+  const recent=recentPublicLines(player,lines,season), competition=league??(club?leagueForClub(club.id):recent[0]?leagueForClub(recent[0].teamId):undefined);
+  const prestige=competition?leaguePrestige[competition]:60;
+  const domestic=competition===leagueForClub(managedClubId);
+  const exposure=level==='star'?12:level==='known'?6:0;
+  const role=currentLeagueRegistration(player,club,league)?player.role:undefined;
+  const starter=role==='Starter'?4:0;
+  // Academy/prospect, very low exposure and foreign registrations start wider.
+  // No hidden injury field changes the public estimate; a public lack of minutes
+  // is the only relevant signal of low visibility.
+  const lowExposure=role==='Prospect'||recent.reduce((n,l)=>n+l.minutes,0)<60;
+  const centre=52+Math.round((prestige-60)*.16)+starter;
+  const width=37-exposure-(domestic?3:0)+(lowExposure?7:0);
+  return {low:Math.max(25,Math.min(45,centre-width)),high:Math.min(99,Math.max(90,centre+width))};
+}
+type PublicAttributeBand=AttributeBand&{source:string};
+/** Broad performance proxies use only actual public stat categories. Assists
+ * do not measure passing exactly; total rebounds do not distinguish either end;
+ * combined three-point percentages never imply precise location ratings. */
+function publicPerformanceBands(player:Player,lines:readonly PublicRecruitmentLine[],season:number):PublicAttributeBand[] {
+  const recent=recentPublicLines(player,lines,season),games=recent.reduce((n,l)=>n+l.games,0),minutes=recent.reduce((n,l)=>n+l.minutes,0);
+  if(games<4||minutes<60)return [];
+  const range=(key:AttributeBand['key'],centre:number,width:number,source:string):PublicAttributeBand=>{
+    const mid=Math.max(40,Math.min(85,Math.round(centre)));
+    return {key,low:Math.max(25,mid-width),high:Math.min(99,mid+width),source};
+  };
+  const assist=recent.reduce((n,l)=>n+l.assists,0)*36/minutes,reb=recent.reduce((n,l)=>n+l.rebounds,0)*36/minutes;
+  const width=minutes>=300?24:30;
+  const result:PublicAttributeBand[]=[range('pass',62+(assist-4)*2,width,'public assist proxy'),range('offensiveBoard',62+(reb-6)*2,width+4,'public total-rebound proxy'),range('defensiveBoard',62+(reb-6)*2,width+4,'public total-rebound proxy')];
+  const sample=recent.reduce((sum,l)=>({made:sum.made+(l.shootingSample?.threesMade??0),attempts:sum.attempts+(l.shootingSample?.threes??0)}),{made:0,attempts:0});
+  if(sample.attempts>=20&&sample.made>=0&&sample.made<=sample.attempts){
+    const centre=62+(sample.made/sample.attempts-.33)*80;
+    result.push(range('corner',centre,width+3,'public combined 3P proxy'),range('above',centre,width+3,'public combined 3P proxy'));
+  }
+  return result;
+}
+export type RecruitmentKnowledge = { publicLevel:PublicFamiliarity; publicOverall?:{low:number;high:number}; publicAttributes:PublicAttributeBand[]; publicSource?:string; level:PublicFamiliarity|'scouted'; overall?: {low:number;high:number}; role?:string; author?:string; reports: ScoutReport[] };
+/** Contextual public familiarity never reads exact external attributes. A free
+ * agent can retain recent recorded career evidence even without a current club. */
+export function recruitmentKnowledge(player: Player, club: Team|undefined, managedClubId: string, history: CareerHistory, clock: GMClock, lines:readonly PublicRecruitmentLine[]=[], league?:LeagueKey): RecruitmentKnowledge {
   const reports=(Array.isArray(history.recruitmentReports)?history.recruitmentReports:[]).filter(r=>r.playerId===player.id&&scoutReportArrived(r,clock));
   const found=missionsFor(history,managedClubId).filter(m=>m.completedDay!==undefined).sort((a,b)=>(b.completedDay??0)-(a.completedDay??0)).find(m=>m.findings?.some(f=>f.playerId===player.id));
   const finding=found?.findings?.find(f=>f.playerId===player.id);
-  const level=club.id===managedClubId?'star':publicFamiliarity(player,club,lines,clock.season,league);
-  const publicBand=level==='unknown'?undefined:ratingBand(player,level==='star'?6:12,`public:${player.id}`);
-  // Broad core ranges only. No exact attributes, potential, detailed techniques,
-  // physical traits or tendencies become public from a contract or reputation.
-  const publicAttributes=level==='unknown'?[]:observeAttributes(player,coreAttributeKeys,level==='star'?14:20,`public:${player.id}`);
-  const background={publicLevel:level,publicOverall:publicBand,publicAttributes};
+  const own=club?.id===managedClubId;
+  const level=own?'star':publicFamiliarity(player,club,lines,clock.season,league);
+  const publicBand=publicContextBand(level,player,club,lines,clock.season,league,managedClubId);
+  // Public performance proxies use covered categories only; detailed or
+  // unobserved abilities remain unknown until scouting.
+  const publicAttributes=level==='unknown'||level==='registered'?[]:publicPerformanceBands(player,lines,clock.season);
+  const registered=currentLeagueRegistration(player,club,league);
+  const publicRole=own?player.archetype:registered?player.role:undefined;
+  const publicSource=level==='registered'?'Registration context':level==='known'||level==='star'?'Public career context':undefined;
+  const background={publicLevel:level,publicOverall:publicBand,publicAttributes,publicSource};
   // Use the very same current evidence as the player profile. Old reports
   // do not masquerade as a new current estimate on the transfer desk.
   const currentRegional=missionsFor(history,managedClubId).filter(m=>m.season===clock.season&&m.completedDay!==undefined).flatMap(m=>m.findings?.filter(f=>f.playerId===player.id).map(f=>({band:{low:f.low,high:f.high},author:m.scout}))??[]);
@@ -175,6 +219,6 @@ export function recruitmentKnowledge(player: Player, club: Team, managedClubId: 
   const overall=merged?{low:merged.low,high:merged.high}:undefined;
   const author=evidence.length>1?'Multiple observations':evidence[0]?.author;
   if(finding)return {...background,level:'scouted',overall,role:finding.role,author,reports};
-  if(reports.length)return {...background,level:'scouted',overall,role:reports[0].background?.role??(level==='unknown'?undefined:player.archetype),author,reports};
-  return {...background,level,overall:publicBand,role:level==='unknown'?undefined:player.archetype,reports};
+  if(reports.length)return {...background,level:'scouted',overall,role:reports[0].background?.role??publicRole,author,reports};
+  return {...background,level,overall,role:publicRole,reports};
 }
