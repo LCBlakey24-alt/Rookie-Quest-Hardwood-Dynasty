@@ -10,9 +10,9 @@ export function setGuidePreference(value: GuidePreference) { writeLocalPreferenc
 
 export type GuideScreen = 'Dashboard' | 'Inbox' | 'GM Office' | 'Roster' | 'Dressing room' | 'Development' | 'Training' | 'Tactics' |
   'Transfer market' | 'Free Agents' | 'Trade Centre' | 'College Basketball' | 'Draft Room' | 'Contracts' | 'Contract Offers' |
-  'Board & Finance' | 'Arena Management' | 'Staff' | 'Schedule' | 'Results' | 'League' | 'Playoffs' | 'Summary' | 'Analytics';
+  'Board & Finance' | 'Arena Management' | 'Staff' | 'Schedule' | 'Results' | 'League' | 'Argentine cup' | 'Playoffs' | 'Summary' | 'Analytics';
 
-type Topic = { title: string; screen?: GuideScreen; description: string; next: string; nablOnly?: boolean };
+type Topic = { title: string; screen?: GuideScreen; description: string; next: string; nablOnly?: boolean; aplCupOnly?:boolean };
 export const helpTopics: readonly Topic[] = [
   { title: 'Dashboard', screen: 'Dashboard', description: 'Your daily hub shows the calendar, upcoming match and club priorities. The Advance action moves the career forward. Coach Live lets you watch and manage a game; Quick Sim resolves it without the live view.', next: 'Check your next fixture and set the opening lineup before choosing how to play.' },
   { title: 'Inbox', screen: 'Inbox', description: 'Club messages, offers, reports and decisions arrive here. Open a message to read its details and respond when a decision is available.', next: 'Read outstanding decisions before advancing the day.' },
@@ -35,6 +35,7 @@ export const helpTopics: readonly Topic[] = [
   { title: 'Schedule', screen: 'Schedule', description: 'See the fixture calendar and upcoming opponents. Training and recovery can be planned between games.', next: 'Identify congested weeks and schedule rest when needed.' },
   { title: 'Results', screen: 'Results', description: 'Review finished games, scores, player statistics and available replays or coach reports. These help you diagnose what happened in the simulation.', next: 'After your first match, inspect the result and see where your team struggled.' },
   { title: 'League', screen: 'League', description: 'Compare standings, form and other teams in your competition. League and promotion structures differ by country and season.', next: 'Check position and your board target, rather than looking only at wins.' },
+  { title: 'Argentine cup', screen: 'Argentine cup', aplCupOnly:true, description:'The top four Argentine clubs after the first 17 league games qualify for a separate neutral-venue cup. The bracket and date cannot be skipped; regular standings remain unchanged by cup results.', next:'Open the cup workbench when the calendar stops at its checkpoint. Choose Coach Live or Quick Sim for your club, or simulate the other fixtures.' },
   { title: 'Playoffs', screen: 'Playoffs', description: 'Follow postseason qualification and brackets where your competition has them. Playoff availability and structure depend on league rules.', next: 'Review qualification and the upcoming series when the regular season ends.' },
   { title: 'Summary', screen: 'Summary', description: 'Review the season’s outcomes, performance and available rollover decisions.', next: 'Check the year’s results and squad needs before starting a new season.' },
   { title: 'Analytics', screen: 'Analytics', description: 'Inspect available statistical trends and performance analysis to help diagnose squad strengths and weaknesses.', next: 'Compare the statistics with actual game results before changing your tactics.' },
@@ -56,6 +57,6 @@ export const walkthrough: readonly Topic[] = [
 export function chapterForScreen(screen: string, topics: readonly Topic[]) {
   return topics.findIndex(topic => topic.screen === screen);
 }
-export function topicsForLeague(isNabl: boolean) {
-  return helpTopics.filter(topic => isNabl || !topic.nablOnly);
+export function topicsForLeague(isNabl: boolean,hasAplCup=false) {
+  return helpTopics.filter(topic => (isNabl || !topic.nablOnly) && (hasAplCup || !topic.aplCupOnly));
 }

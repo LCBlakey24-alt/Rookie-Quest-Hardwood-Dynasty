@@ -2472,7 +2472,7 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           <GMDashboardSettings presentation={presentation} onPresentation={setPresentation} display={displayDensity} focus={focusMode} motion={motionMode}
             onDisplay={setDisplayDensity} onFocus={setFocusMode} onMotion={setMotionMode}
             save={{ savedAt, onExport: () => handleExportSave(), onLoad: () => openMainMenu('load') }} />
-          <CareerGuide screen={activeView} isNabl={isNabl} offered={guideOffered} onDismiss={() => {
+          <CareerGuide screen={activeView} isNabl={isNabl} hasAplCup={cupEnabled} offered={guideOffered} onDismiss={() => {
             setGuidePreference('dismissed'); setGuideOffered(false);
           }} onNavigate={screen => {
             closeMobileNav(); setRecruitmentLead(undefined);

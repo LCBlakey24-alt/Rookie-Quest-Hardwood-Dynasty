@@ -3,13 +3,13 @@ import { BookOpen } from 'lucide-react';
 import { chapterForScreen, topicsForLeague, walkthrough, type GuideScreen } from '../game/careerGuide';
 import './career-guide.css';
 
-type GuideProps = { screen: string; isNabl: boolean; offered: boolean; onDismiss: () => void; onNavigate?: (screen: GuideScreen) => void };
-export function CareerGuide({ screen, isNabl, offered, onDismiss, onNavigate }: GuideProps) {
+type GuideProps = { screen: string; isNabl: boolean; hasAplCup?:boolean; offered: boolean; onDismiss: () => void; onNavigate?: (screen: GuideScreen) => void };
+export function CareerGuide({ screen, isNabl, hasAplCup, offered, onDismiss, onNavigate }: GuideProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<'walkthrough' | 'help'>('help');
   const [step, setStep] = useState(0);
   const [topicIndex, setTopicIndex] = useState(0);
-  const topics = topicsForLeague(isNabl);
+  const topics = topicsForLeague(isNabl,hasAplCup);
   const current = mode === 'walkthrough' ? walkthrough[step] : (topics[topicIndex] ?? topics[0]);
   const close = () => dialog.current?.close();
   function open(button: HTMLButtonElement) {
