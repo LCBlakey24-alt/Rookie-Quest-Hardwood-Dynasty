@@ -42,7 +42,11 @@ def exercise(browser,w,h,density):
  def fits(name,capture=True):
   page.evaluate("window.scrollTo(0,0);const d=document.querySelector('dialog.world-player-profile[open]');if(d)d.scrollTop=0")
   try:page.wait_for_function(f'()=>!({FITS})()',timeout=7000)
-  except Exception as error:raise AssertionError(f'{w}x{h} {name}: {page.evaluate(FITS)}') from error
+  except Exception as error:
+   if CAPTURE:
+    path=Path(CAPTURE);path.mkdir(parents=True,exist_ok=True)
+    page.screenshot(path=path/f'{w}x{h}-{name.lower().replace(" ","-")}-FAILED.png',full_page=False,animations='disabled')
+   raise AssertionError(f'{w}x{h} {name}: {page.evaluate(FITS)}') from error
   if CAPTURE and capture:
    path=Path(CAPTURE);path.mkdir(parents=True,exist_ok=True)
    page.screenshot(path=path/f'{w}x{h}-{name}.png',full_page=False,animations='disabled')

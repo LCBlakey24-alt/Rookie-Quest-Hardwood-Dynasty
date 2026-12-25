@@ -58,6 +58,14 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/club_setup_navigation.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/career_navigation_followup.py
           GAME_URL=http://127.0.0.1:4173 ROSTER_SCREENSHOT_DIR=roster-preview-screenshots python -u test/browser/roster_single_screen.py
+          dashboard_status=0
+          GAME_URL=http://127.0.0.1:4173 DASHBOARD_SCREENSHOT_DIR=/tmp/hardwood-dashboard-previews python -u test/browser/dashboard_single_screen.py || dashboard_status=$?
+          recruitment_status=0
+          GAME_URL=http://127.0.0.1:4173 RECRUITMENT_SCREENSHOT_DIR=/tmp/hardwood-recruitment-previews python -u test/browser/recruitment_single_screen.py || recruitment_status=$?
+          if [ "$dashboard_status" -ne 0 ] || [ "$recruitment_status" -ne 0 ]; then
+            echo "Dashboard status: $dashboard_status; recruitment status: $recruitment_status"
+            exit 1
+          fi
 
       - name: Upload fictional roster viewport screenshots
         if: always()
@@ -74,7 +82,7 @@ jobs:
         with:
           name: Hardwood-Dashboard-Viewport-Previews
           path: /tmp/hardwood-dashboard-previews/*.png
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
       - name: Keep recruitment viewport captures
@@ -83,7 +91,7 @@ jobs:
         with:
           name: Hardwood-Recruitment-Viewport-Previews
           path: /tmp/hardwood-recruitment-previews/*.png
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
   desktop:
