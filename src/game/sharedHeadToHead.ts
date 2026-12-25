@@ -1,5 +1,5 @@
 import { startMatch, type MatchAtBreak, type SimulatedGameResult } from './simulateGame';
-import { finishLiveCoaching, liveTime, setLiveFive, startLiveCoaching, tickLiveCoaching, type LiveCoaching } from './liveCoaching';
+import { eligibleLivePlayers, selectLiveFive, finishLiveCoaching, liveTime, setLiveFive, startLiveCoaching, tickLiveCoaching, type LiveCoaching } from './liveCoaching';
 import { createSeededRng } from './rng';
 import { seededDrawKey } from './competitionRules';
 import type { TacticalSettings } from './tactics';
@@ -16,7 +16,12 @@ export type FixtureCommand = {kind:'fixture-ready'|'fixture-resume';fixture:stri
 export const newHeadsUp=(key:string):HeadsUp=>({key,phase:'waiting',ready:{home:false,away:false},pauseUsed:{home:0,away:0},lastStepAt:0,draws:0});
 export function headsUpView(s:HeadsUp,side:Side){
  const time=s.live&&liveTime(s.live);
- return {fixture:s.key,side,phase:s.phase,ready:s.ready,pauseRemaining:MAX_PAUSES-s.pauseUsed[side],clock:time??null};
+ const own=s.match&&s.live?{
+  five:selectLiveFive(s.match,s.live,side),
+  eligible:eligibleLivePlayers(s.match,{...s.live,sides:side}).map(p=>({id:p.id,name:p.name,position:p.position})),
+  tactics:s.match[side].tactics,
+ }:null;
+ return {fixture:s.key,side,phase:s.phase,ready:s.ready,pauseRemaining:MAX_PAUSES-s.pauseUsed[side],clock:time??null,own};
 }
 /** One committed game minute at a time, from the persisted possession RNG stream.
  * Server-authenticated clients may request ticks; neither submits score nor time. */

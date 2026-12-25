@@ -39,6 +39,8 @@ test('fixture-only ready, pause, two-sided legal controls, independent play and 
  cmd('b',{kind:'fixture-tactics',fixture:key,tactics});
  assert.deepEqual(s.headsUp[0].match.away.tactics,tactics);
  assert.notDeepEqual(s.headsUp[0].match.home.tactics,tactics);
+ assert.deepEqual(projectSharedWorld(s,'b').liveFixtures[0].own.tactics,tactics);
+ assert.notDeepEqual(projectSharedWorld(s,'a').liveFixtures[0].own.tactics,tactics);
  cmd('a',{kind:'fixture-resume',fixture:key});cmd('a',{kind:'fixture-five',fixture:key,five:h},false);
  s=JSON.parse(JSON.stringify(s));assert.equal(s.headsUp[0].phase,'paused');
  cmd('b',{kind:'fixture-resume',fixture:key});assert.equal(s.headsUp[0].phase,'playing');
