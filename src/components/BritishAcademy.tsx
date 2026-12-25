@@ -1,6 +1,8 @@
 import { useCurrency } from './useCurrency';
 import { PlayerPortraitName } from './PlayerPortrait';
 import { useState } from 'react';
+import { AcademyGuardians } from './AcademyGuardians';
+import type { GuardianPlan } from '../game/academyGuardians';
 import { ACADEMY_DEAL_WAGE, ACADEMY_DEAL_YEARS, ACADEMY_FINAL_AGE, ACADEMY_SENIOR_MIN_AGE,
   academyPromotionStatus, academyScouts, type BritishAcademyState } from '../game/britishAcademy';
 import { positionSkills, secondaryPositions } from '../game/positionFamiliarity';
@@ -17,11 +19,12 @@ type Props = {
   blocked?: boolean;
   onScout: (id: string, scoutId: string) => void;
   onPromote: (id: string) => void;
+  onGuardianReview?: (id: string, plan: GuardianPlan, lead: string) => void;
   /** Eyebrow naming the pathway, from `academyPathway`. */
   pathway?: string;
 };
 
-export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote, pathway = 'British development pathway' }: Props) {
+export function BritishAcademy({ academy, team, season, wageLimit, department, blocked, onScout, onPromote, onGuardianReview, pathway = 'British development pathway' }: Props) {
   const { compact: formatMoney } = useCurrency();
   const [scoutId, setScoutId] = useState('');
   const scouts = academyScouts(department);
@@ -36,6 +39,7 @@ export function BritishAcademy({ academy, team, season, wageLimit, department, b
     <details><summary>Academy and promotion rules</summary>
       <p className="muted">Academy ages: 16–{ACADEMY_FINAL_AGE}. Senior promotion starts at {ACADEMY_SENIOR_MIN_AGE} and requires a squad place and wage budget. Youth deals last {ACADEMY_DEAL_YEARS} seasons at {formatMoney(ACADEMY_DEAL_WAGE)}/year.</p>
     </details>
+    {onGuardianReview && <AcademyGuardians academy={academy} department={department} blocked={blocked} onReview={onGuardianReview} />}
     <label>Academy scout <select value={scout?.id ?? ''} disabled={!scout || blocked} onChange={(event) => setScoutId(event.target.value)}>
       {!scout && <option value="">No scout available</option>}
       {scouts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}

@@ -65,6 +65,7 @@ import { confirmContractOffer, contractNegotiationOpen, makeContractOffer } from
 import { TeamTrainingCalendar } from './components/TeamTrainingCalendar';
 import { IberianPyramidPanel } from './components/IberianPyramidPanel';
 import { BritishAcademy } from './components/BritishAcademy';
+import { reviewAcademyGuardian } from './game/academyGuardians';
 import { academyFor, academyNamesFor, academyPathway, promoteAcademyProspect, scoutAcademyProspect } from './game/britishAcademy';
 import { iberianMembership } from './game/iberianPyramid';
 import { iberianPromotion } from './game/iberianPromotion';
@@ -2251,6 +2252,14 @@ export function App({ initialNamed, storageNotice, restartNotice }: {
           academy={clubAcademy(careerHistory)} team={selectedTeam}
           season={currentSeason} wageLimit={replacementWageLimit(careerHistory, selectedTeam)} department={routine.department}
           blocked={isSimulating || Boolean(pendingMatch || champion)}
+          onGuardianReview={(id, plan, lead) => {
+            if (simulationLock.current || pendingMatch || champion) return;
+            setCareerHistory(previous => {
+              const academy = clubAcademy(previous);
+              const updated = reviewAcademyGuardian(academy, selectedTeam, id, currentSeason, plan, lead, routine.department);
+              return updated === academy ? previous : { ...previous, britishAcademy: updated };
+            });
+          }}
           onScout={(id, scoutId) => {
             if (simulationLock.current || pendingMatch || champion) return;
             setCareerHistory(previous => ({ ...previous, britishAcademy: scoutAcademyProspect(

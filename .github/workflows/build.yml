@@ -63,6 +63,7 @@ jobs:
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/interval_team_talk.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/postseason_world_clock.py
           GAME_URL=http://127.0.0.1:4173 python -u test/browser/result_balance.py
+          GAME_URL=http://127.0.0.1:4173 python -u test/browser/academy_guardians.py
           GAME_URL=http://127.0.0.1:4173 ROSTER_SCREENSHOT_DIR=roster-preview-screenshots python -u test/browser/roster_single_screen.py
           dashboard_status=0
           GAME_URL=http://127.0.0.1:4173 DASHBOARD_SCREENSHOT_DIR=/tmp/hardwood-dashboard-previews python -u test/browser/dashboard_single_screen.py || dashboard_status=$?
