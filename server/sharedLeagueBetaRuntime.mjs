@@ -7,6 +7,7 @@ import {createClient} from '@supabase/supabase-js';
 import {createHash} from 'node:crypto';
 import {createSupabaseIdentityVerifier,createSharedLeagueRequestAdapter} from './sharedLeagueRequestAdapter.mjs';
 import {createSharedLeaguePostgresStore} from './sharedLeaguePostgresStore.mjs';
+import {createPlayerHostedLeagueHandler} from './playerHostedLeagueService.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const answer=(status,value)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -93,17 +94,23 @@ export async function listPrivateCampaigns(pool,accountId,after=null){
   }catch(e){discard=e;throw e;}finally{client.release(discard);}
 }
 
-export function createPrivateSharedLeagueRuntime({enabled=false,auth,pool,applyCommand,projectWorld,now=Date.now}={}){
+export function createPrivateSharedLeagueRuntime({enabled=false,auth,pool,applyCommand,projectWorld,now=Date.now,hostedRealm}={}){
   // No configuration or auth network calls when disabled.
   if(enabled!==true)return async()=>error(404,'Private league unavailable');
   if(typeof pool?.connect!=='function')throw new Error('Restricted server PostgreSQL pool required');
   const verifyIdentity=auth?.authorization==='verified-approved-invite-v1'?createHardwoodPublicBetaIdentityVerifier(auth):createHardwoodBetaIdentityVerifier(auth);
+  // Explicit unmounted candidate: nothing in existing host configuration
+  // supplies this object. Public directory is independently false by default.
+  const hostedEnabled=hostedRealm?.mode==='staged-hosted-leagues-v1';
+  const communityEnabled=hostedEnabled&&hostedRealm.communityEnabled===true;
+  const hostedEndpoint=hostedEnabled?createPlayerHostedLeagueHandler({enabled:true,verifyIdentity,communityEnabled,timedDaysEnabled:hostedRealm.timedDaysEnabled===true,store:hostedRealm.store,newSharedWorld:hostedRealm.newSharedWorld,serviceOrigin:hostedRealm.serviceOrigin}):null;
   const memberEndpoint=createSharedLeagueRequestAdapter({
-    verifyIdentity,store:createSharedLeaguePostgresStore(pool),applyCommand,projectWorld,now,
+    verifyIdentity,store:createSharedLeaguePostgresStore(pool),applyCommand,projectWorld,now,communityEnabled,
   });
   return async request=>{
     try{
       const url=new URL(request.url);
+      if(url.pathname==='/hosted-leagues'||url.pathname==='/community-leagues')return hostedEndpoint?hostedEndpoint(request):error(404,'Hosted leagues unavailable');
       if(url.pathname!=='/worlds')return memberEndpoint(request);
       if(spoofed(request))return error(400,'Unsupported identity header');
       const token=/^Bearer ([^\s]{1,8192})$/.exec(request.headers.get('authorization')??'')?.[1];

@@ -3,6 +3,7 @@
  * Supabase getUser(token) validates the access token with the configured auth server;
  * never decode a client JWT or use a posted account ID as its identity. */
 import { createHash, randomBytes } from 'node:crypto';
+import {hostedWorldCapacity,validHostedLeagueMetadata} from '../src/game/hostedLeaguePolicy.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=token=>createHash('sha256').update(token).digest('hex');
@@ -56,7 +57,7 @@ async function bodyOf(request){
  * as rollback. Never implement this with independent REST writes. Reads use same lock
  * for consistency. The injected fake in tests models serialization, not DB durability.
  */
-export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyCommand,projectWorld,now=Date.now}={}){
+export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyCommand,projectWorld,now=Date.now,communityEnabled=false}={}){
   if(typeof verifyIdentity!=='function'||typeof store?.transact!=='function'||typeof applyCommand!=='function'||typeof projectWorld!=='function')throw new Error('Private league dependencies required');
   return async request=>{
     try{
@@ -69,9 +70,10 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
       if(!identity||typeof identity.accountId!=='string'||!uuid.test(identity.accountId))return fail(401,'Verified account required');
       const actor=identity.accountId;
       const url=new URL(request.url);
-      const route=/^\/worlds\/([0-9a-f-]{36})(?:\/(action|invite|invites|redeem|revoke-invite))?$/.exec(url.pathname);
+      const route=/^\/worlds\/([0-9a-f-]{36})(?:\/(action|invite|invites|redeem|revoke-invite|join-public))?$/.exec(url.pathname);
       if(!route||!uuid.test(route[1])||url.search)return fail(404,'Unknown endpoint');
       const [,worldId,op]=route;
+      if(op==='join-public'&&communityEnabled!==true)return fail(404,'Unknown endpoint');
       const readOnly=!op||op==='invites';
       if(request.method!==(readOnly?'GET':'POST'))return fail(405,'Unsupported method');
       let body;
@@ -86,6 +88,16 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
         const state=record.state;
         if(state?.lobby?.worldId!==worldId)throw new Error('Mismatched world record');
         const member=state.lobby.managers.find(m=>m.accountId===actor);
+        if(op==='join-public'){
+          // Public listing and joining are a separate launch switch. Even an
+          // authenticated caller cannot discover or join a private world here.
+          if(!exact(body)||state.hostedLeague?.visibility!=='public'||!validHostedLeagueMetadata(state.hostedLeague,state.opening))return denied();
+          if(member)return response(200,projectWorld(state,actor));
+          if(state.phase!=='lobby'||state.lobby.managers.length>=hostedWorldCapacity(state))return denied();
+          const lobby={...state.lobby,revision:state.lobby.revision+1,managers:[...state.lobby.managers.map(m=>({...m,ready:false})),{accountId:actor,ready:false}]};
+          const nextState={...state,lobby};
+          return response(200,projectWorld(nextState,actor),{...record,state:nextState});
+        }
         if(op==='redeem'){
           if(!exact(body,'token')||typeof body.token!=='string'||!tokenPattern.test(body.token))return denied();
           const hash=digest(body.token), invite=record.invites.find(i=>i.hash===hash);
@@ -95,7 +107,7 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
           if(invite?.redeemedBy===actor&&member)return response(200,projectWorld(state,actor));
           const at=now();
           if(!invite||invite.expiresAt<=at||invite.redeemedBy||state.phase!=='lobby'||member)return denied();
-          if(state.lobby.managers.length>=Math.min(16,state.opening.clubs.length))return denied();
+          if(state.lobby.managers.length>=hostedWorldCapacity(state))return denied();
           const lobby={...state.lobby,revision:state.lobby.revision+1,managers:[...state.lobby.managers.map(m=>({...m,ready:false})),{accountId:actor,ready:false}]};
           const nextState={...state,lobby};
           const next={...record,state:nextState,invites:record.invites.map(i=>i.hash!==hash?i:{...i,redeemedBy:actor,redeemedAt:at})};
@@ -121,7 +133,7 @@ export function createSharedLeagueRequestAdapter({verifyIdentity,store,applyComm
         const nextState={...state,lobby:{...state.lobby,revision:state.lobby.revision+1}};
         if(op==='invite'){
           if(!exact(body,'expectedRevision','expiresInSeconds')||!Number.isSafeInteger(body.expiresInSeconds)||body.expiresInSeconds<60||body.expiresInSeconds>604800)return response(400,{error:'Invalid invitation expiry'});
-          if(state.lobby.managers.length>=Math.min(16,state.opening.clubs.length)||record.invites.filter(i=>!i.redeemedBy&&i.expiresAt>at).length>=16)return response(409,{error:'Lobby or invitation limit reached'});
+          if(state.lobby.managers.length>=hostedWorldCapacity(state)||record.invites.filter(i=>!i.redeemedBy&&i.expiresAt>at).length>=16)return response(409,{error:'Lobby or invitation limit reached'});
           const token=randomBytes(32).toString('base64url'),hash=digest(token),expiresAt=at+body.expiresInSeconds*1000;
           const next={...record,state:nextState,invites:[...record.invites.filter(i=>i.redeemedBy||i.expiresAt>at),{hash,expiresAt}]};
           // Raw invite token shown once; never store or return from a GET projection.

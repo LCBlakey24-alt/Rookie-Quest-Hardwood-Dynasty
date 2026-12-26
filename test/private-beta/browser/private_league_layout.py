@@ -29,9 +29,9 @@ def run(browser,w,h):
  for p,seat in ((a,'host'),(b,'friend')):
   p.goto(URL+'/test/private-beta/browser/harness.html?seat='+seat,wait_until='domcontentloaded');expect(btn(p,'Find my leagues')).to_be_visible();fits(p,'entry')
  open_campaign(a,FIRST);tabs(a,'Club','Settings','Invites','Schedule','Results','Lobby')
- click(a,'Invites');click(a,'Create one-hour invite');code=a.get_by_label('One-time code, share privately').input_value();assert len(code)==43;fits(a,'invite')
+ click(a,'Invites');click(a,'Create one-hour invite');code=a.get_by_label('One-time code, share privately').input_value();assert code.startswith("HC1.") and len(code)==84;fits(a,'invite')
  a.get_by_label('One-time code, share privately').focus();a.keyboard.press('Tab');expect(btn(a,'Clear code')).to_be_focused()
- b.get_by_label('League ID').fill(FIRST);b.get_by_label('Invitation code').fill(code);click(b,'Join invited league');expect(b.get_by_role('region',name='Shared league lobby')).to_be_visible();fits(b,'guest joined')
+ b.get_by_label('Invitation code').fill(code);click(b,'Join invited league');expect(b.get_by_role('region',name='Shared league lobby')).to_be_visible();fits(b,'guest joined')
  click(a,'Clear code');click(a,'List invitations');expect(a.get_by_role('list',name='Invitation status')).to_contain_text('redeemed');click(a,'Lobby');refresh(a)
  clubs=a.get_by_label('Available club').locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')
  a.get_by_label('Available club').select_option(clubs[0]);click(a,'Claim club');expect(btn(a,'Release club')).to_be_visible();fits(a,'claim')

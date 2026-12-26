@@ -35,3 +35,4 @@ jobs:
           trap 'kill "$pid" || true; cat "$RUNNER_TEMP/private-browser.log"' EXIT
           for attempt in $(seq 1 40); do curl -fsS http://127.0.0.1:4197/__qa/state >/dev/null && break; sleep 1; done
           python -u test/private-beta/browser/private_league_layout.py
+          python -u test/private-beta/browser/private_hosted_league_setup.py

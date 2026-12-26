@@ -1,3 +1,4 @@
+import {validHostedLeagueMetadata,hostedWorldCapacity} from '../src/game/hostedLeaguePolicy.mjs';
 /** Server-only transaction adapter for a node-postgres-compatible Pool. The caller
  * supplies a private server pool; no driver, connection string or listener is created.
  * Use the accompanying least-privilege migration only after isolated DB validation. */
@@ -26,6 +27,7 @@ const byKeyEqual=(left,right,getKey,message)=>{
 };
 function validState(s,id){
  if(!s||s.version!==1||s.lobby?.worldId!==id||!uuid.test(s.lobby.hostId)||!Number.isSafeInteger(s.lobby.revision)||s.lobby.revision<0)throw new Error('Invalid world snapshot');
+ if(s.hostedLeague!==undefined&&(!validHostedLeagueMetadata(s.hostedLeague,s.opening)||s.lobby.managers.length>hostedWorldCapacity(s)))throw new Error('Invalid hosted league scope or capacity');
  const members=membersOf(s);
  if(members.some(m=>!uuid.test(m.account_id))||!members.some(m=>m.account_id===s.lobby.hostId))throw new Error('Invalid world members');
  keyed(members,memberKey);keyed(members.filter(m=>m.club_id!==null),m=>m.club_id);
@@ -107,6 +109,7 @@ export function createSharedLeaguePostgresStore(pool){
     validState(next,worldId);validInvites(nextInvites);
     if(next.lobby.revision!==current.lobby.revision+1||next.lobby.hostId!==current.lobby.hostId||next.seed!==current.seed)throw new Error('Invalid next world revision or identity');
     equal(next.opening,current.opening,'Cannot change immutable opening');
+    equal(next.hostedLeague??null,current.hostedLeague??null,'Cannot change hosted league visibility or scope');
     if(current.phase!=='lobby'){
      if(current.timedDays?.minutes!==next.timedDays?.minutes)throw new Error('Cannot change started world timing');
      if(current.timedDays){

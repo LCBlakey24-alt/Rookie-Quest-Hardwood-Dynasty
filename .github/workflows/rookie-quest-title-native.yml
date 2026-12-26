@@ -1,0 +1,93 @@
+name: Rookie Quest title link isolated HTTP, PG17 and browser
+on:
+  pull_request:
+    paths:
+      - 'server/rookieQuestTitle/**'
+      - 'api/auth/rookie-quest/**'
+      - 'db/hardwood/rookie-quest-title-attempts-candidate.sql'
+      - 'db/hardwood/rookie-quest-title-app-sessions-candidate.sql'
+      - 'prototype/rookie-quest-title-link.mjs'
+      - 'test/rookie-quest-title/**'
+      - 'test/rookie-quest-title.test.mjs'
+      - '.github/workflows/rookie-quest-title-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  title-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hc-rq-title-ci-only
+          POSTGRES_DB: hardwood_title_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_title_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Focused hard-off, cryptography and interface tests
+        run: node --test test/rookie-quest-title.test.mjs
+      - name: Install pinned isolated PG and browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hc-rq-title-qa" --ignore-scripts --no-audit --no-fund pg@8.16.3 playwright@1.56.1
+          "$RUNNER_TEMP/hc-rq-title-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Disposable native PostgreSQL, actual HTTP and real popup browser
+        run: |
+          HC_RQ_TITLE_NATIVE_QA=1 \
+          HC_RQ_PG_MODULE="$RUNNER_TEMP/hc-rq-title-qa/node_modules/pg/lib/index.js" \
+          HC_RQ_PLAYWRIGHT_MODULE="$RUNNER_TEMP/hc-rq-title-qa/node_modules/playwright/index.mjs" \
+          node --test test/rookie-quest-title/native-flow.test.mjs
+      - name: Existing public production build contains no staged route or UI controls
+        run: |
+          npm run build
+          if grep -R -a -l 'rookie-quest-title-link\|/api/auth/rookie-quest\|Shared sign-in is not available yet' dist; then
+            echo "Staged account route leaked into public bundle"; exit 1
+          fi
+
+  title-lease:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hc-rq-title-ci-only
+          POSTGRES_DB: hardwood_title_lease_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_title_lease_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install pinned isolated PG and browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hc-rq-title-qa" --ignore-scripts --no-audit --no-fund pg@8.16.3 playwright@1.56.1
+          "$RUNNER_TEMP/hc-rq-title-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Disposable title session, scoped admission and own campaigns
+        run: |
+          HC_RQ_TITLE_NATIVE_QA=1 \
+          HC_RQ_PG_MODULE="$RUNNER_TEMP/hc-rq-title-qa/node_modules/pg/lib/index.js" \
+          HC_RQ_PLAYWRIGHT_MODULE="$RUNNER_TEMP/hc-rq-title-qa/node_modules/playwright/index.mjs" \
+          node --test test/rookie-quest-title/native-lease.test.mjs
