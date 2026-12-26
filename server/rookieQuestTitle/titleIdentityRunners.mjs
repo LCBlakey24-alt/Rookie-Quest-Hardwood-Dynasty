@@ -27,3 +27,7 @@ function scoped(pool,login,role){
  return Object.freeze({transaction});
 }
 export function createPgTitleAttemptRunner(pool){return scoped(pool,'rq_title_oidc_login','rq_title_oidc_writer');}
+
+export function createPgTitleAdmissionRunner(pool){return scoped(pool,'rq_title_admission_login','rq_title_admission_reader');}
+export function createPgTitleAppSessionRunner(pool){return scoped(pool,'rq_title_app_session_login','rq_title_app_session_writer');}
+export function createPgTitleCampaignRunner(pool){return scoped(pool,'rq_title_campaign_login','rq_title_campaign_reader');}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomBytes,randomUUID,createHmac,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createHardwoodRookieQuestHandler,TITLE_ORIGIN,TITLE_PATH} from '../server/rookieQuestTitle/titleHttp.mjs';
+import {createTitleSessionCipher} from '../server/rookieQuestTitle/titleSessionStore.mjs';
 import {createTitleAttemptCipher,validTitleAttempt} from '../server/rookieQuestTitle/titleAttemptCipher.mjs';
 import {createTitleBackchannel,CENTRAL_BACKCHANNEL} from '../server/rookieQuestTitle/titleBackchannel.mjs';
 import {signTitleBackchannelRequest} from '../server/rookieQuestTitle/backchannelSigner.mjs';
@@ -55,4 +56,31 @@ test('title backchannel signs exact body, requires confirmed canonical HTTPS, va
  assert.equal(captured.url,CENTRAL_BACKCHANNEL);assert.equal(captured.options.redirect,'error');assert.equal(captured.options.body,JSON.stringify(body));
  const wrong=createTitleBackchannel({...args,fetchImpl:async()=>new Response(JSON.stringify({status:'confirm-link',receipt,accessToken:'do-not-return'}),{headers:{'content-type':'application/json'}})});
  assert.deepEqual(await wrong(body),{status:'denied'});
+});
+
+test('central grant transport refuses wrong title subject, overlong/expired lease, and extra response fields',async()=>{
+ const now=Date.now(),subject=randomUUID(),grant=token();
+ const args={mode:TITLE_OIDC_STAGE,target:CENTRAL_BACKCHANNEL,transportConfirmed:true,sharedKey:randomBytes(32).toString('base64'),clock:()=>now};
+ const body={action:'introspect-title-grant',grant,nativeSubject:subject};
+ const identity={issuer:HARDWOOD_ISSUER,subject};
+ const response=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
+ const inspect=value=>createTitleBackchannel({...args,fetchImpl:async()=>response(value)})(body);
+ assert.deepEqual(await inspect({status:'active',leaseExpiresAt:now+30000,titleIdentity:identity}),{status:'active',leaseExpiresAt:now+30000,titleIdentity:identity});
+ for(const v of [
+   {status:'active',leaseExpiresAt:now+30001,titleIdentity:identity},
+   {status:'active',leaseExpiresAt:now,titleIdentity:identity},
+   {status:'active',leaseExpiresAt:now+1000,titleIdentity:{...identity,subject:randomUUID()}},
+   {status:'active',leaseExpiresAt:now+1000,titleIdentity:identity,accessToken:'forbidden'}
+ ])assert.deepEqual(await inspect(v),{status:'denied'});
+});
+
+test('opaque title app-session grant encryption authenticates subject, admission generation, lifetime and cookie digest',()=>{
+ const key=randomBytes(32).toString('base64'),cipher=createTitleSessionCipher({activeKeyId:'app',keys:{app:key}});
+ const now=Date.now(),meta={digest:hash(token()),subject:randomUUID(),generation:7,createdAt:now,expiresAt:now+300000},grant=token();
+ const sealed=cipher.seal(meta,grant);assert.equal(cipher.open(sealed,meta),grant);assert.ok(!sealed.toString('utf8').includes(grant));
+ for(const patch of [{subject:randomUUID()},{generation:8},{digest:hash(token())},{expiresAt:now+200000}])assert.equal(cipher.open(sealed,{...meta,...patch}),null);
+ const damaged=Buffer.from(sealed);damaged[damaged.length-1]^=1;assert.equal(cipher.open(damaged,meta),null);
+ assert.throws(()=>cipher.seal(meta,'not-an-opaque-grant'));
+ const rotated=createTitleSessionCipher({activeKeyId:'next',keys:{app:key,next:randomBytes(32).toString('base64')}});
+ assert.equal(rotated.open(sealed,meta),grant);
 });

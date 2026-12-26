@@ -5,11 +5,15 @@ import {HARDWOOD_CALLBACK,TITLE_OIDC_STAGE,opaque} from './titleOidcClient.mjs';
 import {LINK_CONSENT_VERSION,FLOW_COOKIE,CONFIRM_COOKIE,flowCookie,confirmCookie} from './titleFlow.mjs';
 export const TITLE_ORIGIN=new URL(HARDWOOD_CALLBACK).origin;
 export const TITLE_PATH='/api/auth/rookie-quest';
+export const SESSION_COOKIE='__Host-rq-title-session';
+const sessionCookie=(v,seconds)=>SESSION_COOKIE+'='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+seconds;
+const clearSession=[sessionCookie('',0)];
 const security={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
  'X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
 const returnCopy=Object.freeze({
  confirm:['Confirmation required','Return to your original Hardwood tab. Review and explicitly confirm linking while your original native sign-in remains active. No account has been linked yet.'],
  unlinked:['Use your existing Hardwood sign-in','If you have an existing Hardwood account, sign in there and opt in to link it. No account or save has been created.'],
+ 'signed-in':['Staged sign-in return','If your isolated title session was established, return to the original Hardwood tab and open your own campaign summaries. This page itself is not proof of authentication.'],
  unavailable:['Shared sign-in is not available yet','Keep using your existing Hardwood sign-in. A linked reference cannot grant access until independent title session issuance and revocation are reviewed.'],
  denied:['Unable to continue','No sign-in or link was completed by this page. Return to Hardwood and restart if needed.'],
 });
@@ -50,7 +54,7 @@ function returnPage(kind){
  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hardwood Champions • Rookie Quest</title><style>body{margin:0;background:#15112c;color:#f7f1fe;font:18px/1.5 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:18px;box-sizing:border-box}main{max-width:42rem;border:1px solid #735ca5;border-radius:1.1rem;padding:1.5rem;background:#211941}small{color:#e0c763}h1{font-size:clamp(24px,5vw,40px);line-height:1.15}</style><main><small>ROOKIE QUEST · HARDWOOD CHAMPIONS</small><h1>'+words[0]+'</h1><p>'+words[1]+'</p><p>You can close this tab.</p></main></html>',
   {status:200,headers:headers('text/html; charset=utf-8')});
 }
-export function createHardwoodRookieQuestHandler({enabled=false,mode,flow}={}){
+export function createHardwoodRookieQuestHandler({enabled=false,mode,flow,appSessions}={}){
  if(enabled!==true||mode!==TITLE_OIDC_STAGE||!flow||typeof flow.begin!=='function'||typeof flow.complete!=='function'||typeof flow.confirm!=='function')
   return async()=>notFound();
  return async request=>{
@@ -65,18 +69,33 @@ export function createHardwoodRookieQuestHandler({enabled=false,mode,flow}={}){
     const browserToken=cookie(request,FLOW_COOKIE);
     const result=await flow.complete({callbackUrl:request.url,browserToken});
     if(result.status==='confirm-link')return redirect('confirm',[confirmCookie(result.confirmation)]);
+    if(result.status==='title-session-issued'&&appSessions&&typeof result.sessionToken==='string'&&opaque.test(result.sessionToken)){
+     const seconds=Math.min(300,Math.floor((result.expiresAt-Date.now())/1000));
+     if(seconds>0)return redirect('signed-in',[...clear,sessionCookie(result.sessionToken,seconds)]);
+    }
     if(result.status==='unlinked')return redirect('unlinked',clear);
     if(result.status==='linked-session-unavailable')return redirect('unavailable',clear);
     return redirect('denied');
    }
    if(method==='GET'&&path.startsWith(TITLE_PATH+'/return/')&&!url.search)return returnPage(path.slice((TITLE_PATH+'/return/').length));
-   if(method!=='POST'||url.search||![TITLE_PATH+'/start',TITLE_PATH+'/confirm'].includes(path))return notFound();
+   if(method!=='POST'||url.search||![TITLE_PATH+'/start',TITLE_PATH+'/confirm',TITLE_PATH+'/campaigns',TITLE_PATH+'/logout'].includes(path))return notFound();
    const fetchSite=request.headers.get('sec-fetch-site');
    if(request.headers.get('origin')!==TITLE_ORIGIN||(fetchSite!==null&&fetchSite!=='same-origin'))return denied();
    // Caller-supplied IDs, arbitrary next/return URLs and browser auth tokens
    // in JSON are unsupported: native proof only via authenticated header.
    if(['x-account','x-account-id','x-user-id','x-title-subject'].some(k=>request.headers.has(k)))return denied();
    const body=await smallJson(request);if(!body)return json(400,{status:'denied'});
+   if(path===TITLE_PATH+'/campaigns'||path===TITLE_PATH+'/logout'){
+    if(!appSessions)return notFound();
+    if(!only(body,[])||request.headers.has('authorization'))return json(400,{status:'denied'});
+    const sessionToken=cookie(request,SESSION_COOKIE);
+    if(path===TITLE_PATH+'/logout'){
+     const result=await appSessions.logout(sessionToken);
+     return result.status==='signed-out'?json(200,result,clearSession):denied(clearSession);
+    }
+    const result=await appSessions.campaigns(sessionToken);
+    return result.status==='signed-in'?json(200,result):denied(clearSession);
+   }
    if(path===TITLE_PATH+'/start'){
     let args;
     if(only(body,['operation'])&&body.operation==='sign-in'&&!request.headers.has('authorization'))args={operation:'sign-in'};

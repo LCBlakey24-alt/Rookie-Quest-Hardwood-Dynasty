@@ -1,5 +1,6 @@
 /** Title-local one-use authorization-code orchestration. No native session is
- * minted and no title save/campaign/entitlement is touched. Central's private
+ * minted; optional staged title app sessions read only separately admitted
+ * owned summaries, never mutate saves/campaigns/entitlements. Central's private
  * link database is accessible only by the authenticated backchannel. */
 import {randomBytes} from 'node:crypto';
 import {CENTRAL_ISSUER,HARDWOOD_ISSUER,HARDWOOD_CALLBACK,TITLE_OIDC_STAGE,uuid,opaque,sha256} from './titleOidcClient.mjs';
@@ -15,7 +16,7 @@ export const FLOW_COOKIE='__Host-rq-title-flow';
 export const CONFIRM_COOKIE='__Host-rq-link-confirm';
 export const flowCookie=(value,seconds=300)=>FLOW_COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds;
 export const confirmCookie=(value,seconds=120)=>CONFIRM_COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+seconds;
-export function createBackchannelTitleFlow({mode,oidc,verifyNativeTitleSession,attempts,backchannel,clock=Date.now}={}){
+export function createBackchannelTitleFlow({mode,oidc,verifyNativeTitleSession,attempts,backchannel,appSessions,clock=Date.now}={}){
  if(mode!==TITLE_OIDC_STAGE||!oidc||typeof oidc.authorization!=='function'||typeof oidc.exchangeForBackchannel!=='function'||
   typeof verifyNativeTitleSession!=='function'||!attempts||typeof attempts.put!=='function'||typeof attempts.claim!=='function'||
   typeof backchannel!=='function')return null;
@@ -59,6 +60,17 @@ export function createBackchannelTitleFlow({mode,oidc,verifyNativeTitleSession,a
      const result=await backchannel(body);
      if(row.operation==='sign-in'){
       if(result?.status==='unlinked')return {status:'unlinked'};
+      if(result?.status==='grant-issued'){
+       if(appSessions&&typeof appSessions.issue==='function'){
+        const issued=await appSessions.issue(result);
+        if(issued?.status==='title-session-issued')return issued;
+       }else if(safeOpaque(result.grant)&&result.titleIdentity?.issuer===HARDWOOD_ISSUER&&uuid.test(result.titleIdentity.subject)){
+        // A centrally granted handle must not linger when the title's current
+        // authority/session service is not configured.
+        await backchannel({action:'revoke-title-grant',grant:result.grant,nativeSubject:result.titleIdentity.subject});
+       }
+       return {status:'linked-session-unavailable'};
+      }
       if(result?.status==='verified-linked-title'&&result.titleIdentity?.issuer===HARDWOOD_ISSUER&&
         typeof result.titleIdentity.subject==='string'&&uuid.test(result.titleIdentity.subject)){
        // Never promote a linked reference to an authenticated title session.

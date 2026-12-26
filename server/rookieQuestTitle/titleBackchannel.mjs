@@ -24,8 +24,11 @@ export function createTitleBackchannel({mode,target,transportConfirmed=false,sha
    try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>4096){await reader.cancel();return deny();}chunks.push(value);}}
    finally{reader.releaseLock();}
    const result=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+   const identity=v=>only(v,['issuer','subject'])&&v.issuer===HARDWOOD_ISSUER&&typeof v.subject==='string'&&uuid.test(v.subject);
    if(body?.action==='stage-central'&&body.operation==='sign-in'){
     if(only(result,['status'])&&result.status==='unlinked')return result;
+    if(only(result,['status','grant','expiresAt','titleIdentity'])&&result.status==='grant-issued'&&identity(result.titleIdentity)&&
+      typeof result.grant==='string'&&opaque.test(result.grant)&&Number.isSafeInteger(result.expiresAt)&&result.expiresAt>clock()&&result.expiresAt<=clock()+300000)return result;
     if(only(result,['status','titleIdentity'])&&result.status==='verified-linked-title'&&
       only(result.titleIdentity,['issuer','subject'])&&result.titleIdentity.issuer===HARDWOOD_ISSUER&&
       typeof result.titleIdentity.subject==='string'&&uuid.test(result.titleIdentity.subject))return result;
@@ -33,6 +36,10 @@ export function createTitleBackchannel({mode,target,transportConfirmed=false,sha
    if(body?.action==='stage-central'&&body.operation==='link'&&only(result,['status','receipt'])&&
      result.status==='confirm-link'&&typeof result.receipt==='string'&&opaque.test(result.receipt))return result;
    if(body?.action==='confirm-link'&&only(result,['status'])&&['linked','already-linked','conflict'].includes(result.status))return result;
+   if(body?.action==='introspect-title-grant'&&only(result,['status','leaseExpiresAt','titleIdentity'])&&result.status==='active'&&
+     identity(result.titleIdentity)&&result.titleIdentity.subject===body.nativeSubject&&Number.isSafeInteger(result.leaseExpiresAt)&&
+     result.leaseExpiresAt>clock()&&result.leaseExpiresAt<=clock()+30000)return result;
+   if(body?.action==='revoke-title-grant'&&only(result,['status'])&&result.status==='revoked')return result;
    return deny();
   }catch{return deny();}
  };
