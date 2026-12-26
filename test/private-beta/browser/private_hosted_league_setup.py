@@ -21,8 +21,11 @@ def run(browser,w,h):
     fit(host,'host settings')
     btn(host,'Create league lobby').click()
     expect(host.get_by_role('region',name='Shared league lobby')).to_be_visible()
-    league_options=host.get_by_label('League',exact=True).locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')
-    assert set(league_options)=={'IBL','IB2'}
+    league_select=host.get_by_role('combobox',name='League',exact=True)
+    expect(league_select).to_be_visible()
+    expect(league_select.locator('option')).to_have_count(3)
+    league_options=league_select.locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')
+    assert set(league_options)=={'IBL','IB2'},league_options
     btn(host,'Invites').click();btn(host,'Create one-hour invite').click()
     invitation=host.get_by_label('One-time code, share privately').input_value()
     assert invitation.startswith('HC1.')
