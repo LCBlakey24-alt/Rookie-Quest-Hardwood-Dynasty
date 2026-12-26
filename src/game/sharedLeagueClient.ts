@@ -2,6 +2,7 @@ import type { FixtureCommand } from './sharedHeadToHead';
 import type { projectSharedWorld } from './sharedLeagueWorld';
 import type { RotationPlan } from '../types/basketball';
 import type { TacticalSettings } from './tactics';
+import {hostedLeagueSystem} from './hostedLeaguePolicy.mjs';
 export type LeagueView=NonNullable<ReturnType<typeof projectSharedWorld>>;
 export type BasicTactics=Pick<TacticalSettings,'pace'|'offensiveFocus'|'defensiveStyle'|'reboundingFocus'|'usageFocus'>;
 export type LeagueCommand=
@@ -14,6 +15,9 @@ export type LeagueAction={actionId:string;expectedRevision:number;command:League
 export type InviteState={inviteId:string;expiresAt:number;status:'pending'|'expired'|'redeemed'};
 export type CampaignSummary={worldId:string;phase:LeagueView['phase'];revision:number;difficulty:LeagueView['difficulty'];isHost:boolean;clubId:string|null};
 export type CampaignPage={campaigns:CampaignSummary[];nextCursor:string|null};
+export type HostedLeagueSettings={systemId:string;visibility:'private'|'public';difficulty:'rookie'|'standard'|'veteran';maxManagers:number;timedDayMinutes:number|null};
+export type CommunityLeague={worldId:string;systemId:string;label:string;difficulty:'rookie'|'standard'|'veteran';managers:number;maxManagers:number};
+export type CommunityPage={leagues:CommunityLeague[];nextCursor:string|null};
 export type IssuedInvite={token:string;inviteId:string;expiresAt:number;revision:number};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -27,10 +31,10 @@ export class SharedLeagueClientError extends Error {constructor(public status:nu
  * boundary; no token is written to local storage, a URL or the UI's error messages. */
 export function createSharedLeagueClient({getToken,fetchImpl=fetch,basePath=''}:{getToken:()=>Promise<string|null>;fetchImpl?:typeof fetch;basePath?:string}){
  if(!/^(?:\/[a-z0-9_-]+)*$/i.test(basePath))throw new Error('Private league API must be same-origin');
- async function request(worldId:string,op:string,body?:unknown,after?:string){
+ async function request(worldId:string,op:string,body?:unknown,after?:string,globalPath?:string){
   if(worldId&&!uuid.test(worldId))throw new SharedLeagueClientError(400,'Enter a valid league ID');
   if(after!==undefined&&!uuid.test(after))throw new SharedLeagueClientError(400,'Invalid campaign cursor');
-  const path=worldId?'/worlds/'+worldId+(op?'/'+op:''):'/worlds'+(after?'?after='+encodeURIComponent(after):'');
+  const path=globalPath??(worldId?'/worlds/'+worldId+(op?'/'+op:''):'/worlds'+(after?'?after='+encodeURIComponent(after):''));
   let token:string|null;try{token=await getToken();}catch{throw new SharedLeagueClientError(401,'Sign in required');}
   if(!token||/\s/.test(token)||token.length>8192)throw new SharedLeagueClientError(401,'Sign in required');
   let res:Response;
@@ -54,6 +58,21 @@ export function createSharedLeagueClient({getToken,fetchImpl=fetch,basePath=''}:
     throw new SharedLeagueClientError(502,'Invalid campaign list');
    return v as unknown as CampaignPage;
   },
+  async host(requestId:string,settings:HostedLeagueSettings){
+   if(!uuid.test(requestId)||!hostedLeagueSystem(settings.systemId))throw new SharedLeagueClientError(400,'Invalid league settings');
+   const v=await request('','',{requestId,settings},undefined,'/hosted-leagues');
+   if(!plain(v)||typeof v.worldId!=='string'||!uuid.test(v.worldId))throw new SharedLeagueClientError(502,'Invalid created league');
+   return {worldId:v.worldId};
+  },
+  async communityLeagues(systemId?:string,after?:string):Promise<CommunityPage>{
+   if(systemId!==undefined&&!hostedLeagueSystem(systemId)||after!==undefined&&!uuid.test(after))throw new SharedLeagueClientError(400,'Invalid league filter');
+   const q=new URLSearchParams();if(systemId)q.set('system',systemId);if(after)q.set('after',after);
+   const v=await request('','',undefined,undefined,'/community-leagues'+(q.size?'?'+q.toString():''));
+   if(!plain(v)||!Array.isArray(v.leagues)||v.leagues.length>25||!(v.nextCursor===null||typeof v.nextCursor==='string'&&uuid.test(v.nextCursor))||
+     v.leagues.some(r=>!plain(r)||typeof r.worldId!=='string'||!uuid.test(r.worldId)||!hostedLeagueSystem(r.systemId)||typeof r.label!=='string'||r.label!==hostedLeagueSystem(r.systemId)?.label||!['rookie','standard','veteran'].includes(String(r.difficulty))||!Number.isSafeInteger(r.managers)||!Number.isSafeInteger(r.maxManagers)||Number(r.managers)<1||Number(r.maxManagers)>16||Number(r.managers)>=Number(r.maxManagers)))throw new SharedLeagueClientError(502,'Invalid community list');
+   return v as unknown as CommunityPage;
+  },
+  async joinPublic(id:string){return requireView(await request(id,'join-public',{}),id)},
   async view(id:string){return requireView(await request(id,''),id)},
   async redeem(id:string,token:string){return requireView(await request(id,'redeem',{token}),id)},
   newAction(expectedRevision:number,command:LeagueCommand):LeagueAction{return {actionId:crypto.randomUUID(),expectedRevision,command:structuredClone(command)}},

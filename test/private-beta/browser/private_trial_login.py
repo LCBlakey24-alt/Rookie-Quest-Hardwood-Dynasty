@@ -40,7 +40,7 @@ def run(browser,w,h):
  resp=a.request.post(URL+'/api/private-league/worlds/'+FIRST+'/action',headers={'Authorization':'Bearer local-test-host'},data={'actionId':'tamper-live','expectedRevision':revision,'command':{'kind':'fixture-live','enabled':True}})
  assert resp.status==409
  click(a,'Invites');click(a,'Create one-hour invite');code=a.get_by_label('One-time code, share privately').input_value();fits(a,'invite')
- login(b,'friend@example.invalid');b.get_by_label('League ID').fill(FIRST);b.get_by_label('Invitation code').fill(code);click(b,'Join invited league')
+ login(b,'friend@example.invalid');b.get_by_label('Invitation code').fill(code);click(b,'Join invited league')
  expect(b.get_by_role('region',name='Shared league lobby')).to_be_visible();fits(b,'invited guest')
  click(a,'Clear code');click(a,'Lobby');click(a,'Refresh');expect(btn(a,'Refresh')).to_be_enabled()
  clubs=a.get_by_label('Available club').locator('option').evaluate_all('xs=>xs.map(x=>x.value).filter(Boolean)')

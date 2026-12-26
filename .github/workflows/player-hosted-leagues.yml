@@ -1,0 +1,43 @@
+name: Player-hosted league boundaries
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'src/game/**'
+      - 'src/components/**'
+      - 'db/hardwood/**'
+      - 'test/**'
+      - '.github/workflows/player-hosted-leagues.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosted-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hosted-ci-test-only
+          POSTGRES_DB: hardwood_hosted_disposable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hardwood_hosted_disposable_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Install pinned disposable PostgreSQL driver
+        run: npm install --prefix "$RUNNER_TEMP/hc-native-qa" --no-audit --no-fund pg@8.16.3
+      - name: Verify hosted directory, invite and separate server role
+        run: |
+          node --test test/hosted-league-directory.test.mjs test/shared-league-invite-code.test.mjs
+          HC_HOSTED_REALM_QA=1 HC_NATIVE_PG_MODULE="$RUNNER_TEMP/hc-native-qa/node_modules/pg/lib/index.js" node --test test/private-beta/player-hosted-leagues-native.test.mjs

@@ -20,7 +20,7 @@ with sync_playwright() as pw:
   click(p,'Find my leagues');p.get_by_label('My campaigns').select_option(FIRST);click(p,'Open league')
   expect(p.get_by_role('region',name='Shared league lobby')).to_be_visible()
  open_host(a);click(a,'Invites');click(a,'Create one-hour invite');code=a.get_by_label('One-time code, share privately').input_value()
- g.get_by_label('League ID').fill(FIRST);g.get_by_label('Invitation code').fill(code);click(g,'Join invited league')
+ g.get_by_label('Invitation code').fill(code);click(g,'Join invited league')
  expect(g.get_by_role('region',name='Shared league lobby')).to_be_visible()
  fixture=(a.request.get(URL+'/worlds/'+FIRST,headers={'Authorization':'Bearer local-test-host'}).json())['schedule'][0]
  click(a,'Lobby');refresh(a);a.get_by_label('Available club').select_option(fixture['homeTeamId']);click(a,'Claim club')

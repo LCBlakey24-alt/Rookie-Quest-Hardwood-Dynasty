@@ -58,6 +58,8 @@ export type SharedWorld = {
   version:1; seed:number; opening:WorldOpening; lobby:SharedLeagueLobby;
   difficulty:SharedDifficulty; phase:'lobby'|'match'|'complete'; plans:SharedMatchPlan[];
   managedFixtures:WorldFixture[]; settled:SettledFixture[]; receipts:WorldReceipt[];
+  // Only new self-hosted worlds carry this immutable, server-authored visibility and scope.
+  hostedLeague?: {systemId:string;visibility:'private'|'public';maxManagers:number};
   // Missing means the legacy self-contained full-history prototype.
   // ledger-v1 is exclusively for a locked, immutable durable receipt store.
   receiptPolicy?:'ledger-v1';
@@ -415,6 +417,7 @@ export function projectSharedWorld(state:SharedWorld,actorId:string){
       return side?[headsUpView(session,side)]:[];
     })}:{}),
     worldId:state.lobby.worldId,phase:state.phase,revision:state.lobby.revision,difficulty:state.difficulty,
+    ...(state.hostedLeague?{hostedLeague:structuredClone(state.hostedLeague)}:{}),
     recipe:state.opening.recipe,season:state.opening.season,engineVersion:state.opening.engineVersion,
     isHost:actorId===state.lobby.hostId,
     timedDays:state.timedDays?structuredClone(state.timedDays):null,
