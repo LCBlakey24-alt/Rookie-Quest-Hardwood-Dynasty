@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
-import {createServer} from 'node:http';
+import {createServer,request as nodeRequest} from 'node:http';
 import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
 import {randomBytes,createHash} from 'node:crypto';
@@ -93,7 +93,14 @@ test('disposable PG17, actual canonical HTTP and browser: link fresh entitled id
   assert.equal((await post('/start',linkBody,a.token,undefined,'https://evil.invalid')).status,403);
   assert.equal((await post('/start',{...linkBody,returnUrl:'https://evil.invalid'},a.token)).status,400);
   assert.equal((await post('/start',linkBody,a.token,undefined,TITLE_ORIGIN,{'x-user-id':a.subject})).status,403);
-  assert.equal((await http(TITLE_PATH+'/start',{method:'POST',body:linkBody,token:a.token,origin:TITLE_ORIGIN,requestHost:'evil.invalid'})).status,404);
+  // Fetch normalizes the forbidden Host header to the URL's host; use raw
+  // Node HTTP to exercise the adapter's actual received-host rejection.
+  const wrongHost=await new Promise((resolve,reject)=>{
+   const raw=JSON.stringify(linkBody),req=nodeRequest(localOrigin+TITLE_PATH+'/start',{method:'POST',headers:{Host:'evil.invalid',Origin:TITLE_ORIGIN,
+     Authorization:'Bearer '+a.token,'Content-Type':'application/json','Content-Length':Buffer.byteLength(raw)}},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});
+   req.on('error',reject);req.end(raw);
+  });
+  assert.equal(wrongHost,404);
   for(const t of [fixture.nativeToken(fixture.other,{admitted:true}).token,fixture.nativeToken(fixture.ownerA,{old:true}).token,fixture.nativeToken(fixture.ownerA,{admitted:false}).token]){
    assert.equal((await post('/start',linkBody,t)).status,403,'unadmitted or stale ownership cannot start');
   }
