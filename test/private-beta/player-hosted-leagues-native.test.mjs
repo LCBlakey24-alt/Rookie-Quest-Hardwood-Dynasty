@@ -51,7 +51,34 @@ test('native isolated realm: host atomically creates, private codes remain priva
   assert.deepEqual(contenders.map(r=>r.status).sort(),[200,404]);
   // Full public world is no longer listed; private world never appears.
   assert.deepEqual((await (await handler(req('/community-leagues','friend'))).json()).leagues,[]);
-  const checks=await admin.query('SELECT count(*)::int AS worlds FROM hardwood_public_beta.worlds');assert.equal(checks.rows[0].worlds,2);
-  assert.equal((await admin.query('SELECT count(*)::int AS memberships FROM hardwood_public_beta.memberships')).rows[0].memberships,3);
+  // A cross-border league system is not a country-equality filter: the
+  // Andorran top-flight club and a Spanish second-division club share a
+  // private calendar, while unrelated competitions are excluded.
+  const iberianReply=await handler(req('/hosted-leagues','host',{requestId:randomUUID(),settings:{...settings,systemId:'iberia'}}));
+  assert.equal(iberianReply.status,201);const iberian=(await iberianReply.json()).worldId;
+  const view=async seat=>{const r=await shared(req('/worlds/'+iberian,seat));assert.equal(r.status,200);return r.json()};
+  const action=async(seat,command)=>{const before=await view(seat);const r=await shared(req('/worlds/'+iberian+'/action',seat,{actionId:randomUUID(),expectedRevision:before.revision,command}));assert.equal(r.status,200);return (await r.json()).view};
+  const opening=await view('host');
+  assert.deepEqual([...new Set(opening.clubs.map(c=>c.league))].sort(),['IB2','IBL']);
+  assert.ok(opening.schedule.every(f=>f.league==='IBL'||f.league==='IB2'));
+  const picos=opening.clubs.find(c=>c.league==='IBL'&&c.nation==='Andorra'&&/Picos/i.test(c.name));
+  const spanish=opening.clubs.find(c=>c.league==='IB2'&&c.nation==='Spain');
+  assert.ok(picos&&spanish,'Both connected cross-border tiers must be represented');
+  const issued=await shared(req('/worlds/'+iberian+'/invite','host',{expectedRevision:opening.revision,expiresInSeconds:3600}));
+  assert.equal(issued.status,201);
+  const redeemed=await shared(req('/worlds/'+iberian+'/redeem','friend',{token:(await issued.json()).token}));assert.equal(redeemed.status,200);
+  assert.equal((await action('host',{kind:'claim',clubId:picos.id})).own.clubId,picos.id);
+  assert.equal((await action('friend',{kind:'claim',clubId:spanish.id})).own.clubId,spanish.id);
+  await action('host',{kind:'ready',ready:true});await action('friend',{kind:'ready',ready:true});
+  const started=await action('host',{kind:'start'});assert.equal(started.phase,'match');
+  const initialDay=started.calendar.day;assert.equal((await view('friend')).calendar.day,initialDay);
+  assert.equal((await action('host',{kind:'day-ready',day:initialDay,ready:true})).calendar.day,initialDay);
+  const advanced=await action('friend',{kind:'day-ready',day:initialDay,ready:true});
+  assert.equal(advanced.calendar.day,initialDay+1);
+  const reloaded=await view('host');assert.equal(reloaded.calendar.day,advanced.calendar.day);assert.deepEqual(reloaded.results,advanced.results);
+  assert.equal(reloaded.own.clubId,picos.id);assert.equal(advanced.own.clubId,spanish.id);
+  assert.deepEqual((await (await handler(req('/community-leagues','friend'))).json()).leagues,[]);
+  const checks=await admin.query('SELECT count(*)::int AS worlds FROM hardwood_public_beta.worlds');assert.equal(checks.rows[0].worlds,3);
+  assert.equal((await admin.query('SELECT count(*)::int AS memberships FROM hardwood_public_beta.memberships')).rows[0].memberships,5);
  }finally{await creator?.end();await member?.end();await admin.end();rmSync(dir,{recursive:true,force:true});}
 });
